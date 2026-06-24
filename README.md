@@ -1,0 +1,3 @@
+# WorkBuddy
+
+AI for work
