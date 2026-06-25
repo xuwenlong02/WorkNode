@@ -1,0 +1,25 @@
+{
+  "name": "rn-plugin-example-generator",
+  "description": "WorkBuddy 的 SKILL 管理模块，提供技能的扫描、加载、内容读取和 AI 分析功能，支持从目录结构自动同步技能列表，并通过 PyQt6 界面展示技能详情与 AI 生成的结构化分析结果。",
+  "usage": "在 WorkBuddy 主界面中通过左侧菜单栏选择「SKILL管理」进入面板；点击「🔄 刷新」扫描并加载 skills 目录下的子目录作为技能列表；选中技能后右侧显示基本信息、参数列表和内容预览；点击「🤖 AI 分析当前技能」调用 Claude 生成 description、usage、parameters 并持久化到 .workbuddy/skills/<name>.json。",
+  "parameters": [
+    {
+      "name": "skill_dir",
+      "type": "str",
+      "description": "SKILL 根目录路径，子目录名即技能名",
+      "required": true
+    },
+    {
+      "name": "list_file",
+      "type": "str",
+      "description": "skill_list.json 的完整路径，用于持久化技能元数据",
+      "required": true
+    },
+    {
+      "name": "skill_path",
+      "type": "str",
+      "description": "单个技能目录或文件路径，用于读取内容",
+      "required": true
+    }
+  ]
+}

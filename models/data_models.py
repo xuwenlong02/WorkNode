@@ -1,0 +1,89 @@
+"""数据模型定义"""
+
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Optional
+
+
+class WorkStatus(Enum):
+    NOT_STARTED = "未开始"
+    IN_PROGRESS = "正在进行"
+    COMPLETED = "已完成"
+    BLOCKED = "阻塞"
+
+
+@dataclass
+class WorkStep:
+    """工作步骤节点"""
+    level: int  # 1=#, 2=##, 3=###
+    title: str
+    content: list[str] = field(default_factory=list)  # 工作内容行
+    comments: list[str] = field(default_factory=list)  # > 开头的评论
+    status: WorkStatus = WorkStatus.NOT_STARTED
+    output_files: list[str] = field(default_factory=list)  # 产出文件路径
+    skills: list[str] = field(default_factory=list)  # @SKILLS 使用的技能
+    lessons: list[str] = field(default_factory=list)  # @LESSON 经验教训
+    children: list["WorkStep"] = field(default_factory=list)
+
+    def get_full_title(self) -> str:
+        return f"{'#' * self.level} {self.title}"
+
+    def has_children(self) -> bool:
+        return len(self.children) > 0
+
+
+@dataclass
+class Project:
+    """项目数据模型"""
+    name: str  # 英文名，也是目录名
+    url: str  # git clone URL
+    local_path: str  # 本地路径
+    schedule_path: str  # schedule.md 路径
+    root_step: Optional[WorkStep] = None  # 工作树根节点
+    session_id: str = ""  # Claude 会话 ID，用于保持同一个项目的 AI 会话上下文
+
+
+@dataclass
+class MergeRequest:
+    """MR/PR 信息"""
+    iid: int
+    title: str
+    url: str
+    author_name: str
+    author_email: str
+    state: str  # merged / opened / closed
+    created_at: str
+    merged_at: Optional[str] = None
+
+
+@dataclass
+class Repository:
+    """仓库信息"""
+    id: int
+    name: str
+    path_with_namespace: str
+    url: str
+    description: Optional[str] = None
+
+
+@dataclass
+class SkillInfo:
+    """SKILL 信息"""
+    name: str
+    path: str
+    description: str = ""
+    usage: str = ""
+    parameters: list[str] = field(default_factory=list)
+
+
+@dataclass
+class AppSettings:
+    """应用设置"""
+    workspace_dir: str = ""  # 基本工作目录
+    gitcode_token: str = ""
+    email: str = ""
+    organizations: list[str] = field(default_factory=list)  # GitCode 组织（多个）
+    personal_org: str = ""  # 个人开发组织
+    skill_path: str = ""  # SKILL 文件存放路径
+    knowledge_path: str = ""  # 知识库路径（如鸿蒙接口文档）
+    lesson_path: str = ""  # 经验教训/经验路径
