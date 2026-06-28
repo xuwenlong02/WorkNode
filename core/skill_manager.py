@@ -75,7 +75,9 @@ def save_skill_list(skills: list[SkillInfo], list_file: str) -> None:
             "usage": s.usage,
             "parameters": s.parameters,
         })
-    os.makedirs(os.path.dirname(list_file), exist_ok=True)
+    parent = os.path.dirname(list_file)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     with open(list_file, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 

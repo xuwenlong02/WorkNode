@@ -3,7 +3,7 @@
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox,
     QTableWidget, QTableWidgetItem, QLabel, QSpinBox, QMessageBox,
-    QHeaderView,
+    QHeaderView, QSizePolicy,
 )
 from PyQt6.QtCore import Qt, pyqtSignal
 
@@ -63,13 +63,14 @@ class WorkProductsPanel(QWidget):
 
         # PR 表格
         self.table = QTableWidget()
+        self.table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.table.setColumnCount(6)
         self.table.setHorizontalHeaderLabels(["IID", "标题", "作者", "状态", "创建时间", "合入时间"])
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.cellDoubleClicked.connect(self._on_cell_double_clicked)
-        layout.addWidget(self.table)
+        layout.addWidget(self.table, 1)  # stretch factor = 1
 
     def on_show(self) -> None:
         pass

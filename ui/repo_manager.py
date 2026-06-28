@@ -48,7 +48,7 @@ class RepoManagerPanel(QWidget):
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.cellDoubleClicked.connect(self._on_cell_double_clicked)
-        layout.addWidget(self.table)
+        layout.addWidget(self.table, 1)  # stretch factor = 1
 
     def on_show(self) -> None:
         """界面显示时刷新组织列表"""

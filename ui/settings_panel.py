@@ -123,7 +123,6 @@ class SettingsPanel(QWidget):
         org_layout.addLayout(personal_layout)
 
         layout.addWidget(org_group)
-        layout.addStretch()
 
         # 保存按钮
         save_btn = QPushButton("💾 保存设置")
@@ -142,6 +141,7 @@ class SettingsPanel(QWidget):
         """)
         save_btn.clicked.connect(self._save)
         layout.addWidget(save_btn, alignment=Qt.AlignmentFlag.AlignCenter)
+        layout.addStretch()  # 将保存按钮推到上方，而不是底部
 
     def _browse_workspace(self) -> None:
         path = QFileDialog.getExistingDirectory(self, "选择工作目录")

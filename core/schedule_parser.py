@@ -2,9 +2,19 @@
 
 import os
 import re
+import unicodedata
 from typing import Optional
 
 from models.data_models import WorkStep, WorkStatus
+
+
+def normalize_title(title: str) -> str:
+    """归一化标题：去除首尾空白、合并连续空格、全角转半角"""
+    # 全角转半角（NFKC 归一化）
+    normalized = unicodedata.normalize('NFKC', title)
+    # 合并连续空格
+    normalized = ' '.join(normalized.split())
+    return normalized
 
 
 def parse_schedule(file_path: str) -> Optional[WorkStep]:
@@ -73,7 +83,7 @@ def parse_schedule(file_path: str) -> Optional[WorkStep]:
         heading_match = re.match(r"^(#{1,3})\s+(.+)", stripped)
         if heading_match:
             level = len(heading_match.group(1))
-            title = heading_match.group(2).strip()
+            title = normalize_title(heading_match.group(2))
             step = WorkStep(level=level, title=title)
 
             # 找到正确的父节点
@@ -152,7 +162,8 @@ def add_output_file(root: WorkStep, step_title: str, file_path: str) -> bool:
 
 def find_step_by_title(root: WorkStep, title: str) -> Optional[WorkStep]:
     """按标题查找步骤"""
-    if root.title == title:
+    title = normalize_title(title)
+    if normalize_title(root.title) == title:
         return root
     for child in root.children:
         result = find_step_by_title(child, title)
