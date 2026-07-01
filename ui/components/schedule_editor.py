@@ -6,10 +6,11 @@ import re
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox,
     QTextEdit, QLabel, QTabWidget, QDialog, QListWidget,
-    QListWidgetItem, QLineEdit, QMessageBox,
+    QListWidgetItem, QLineEdit, QMessageBox, QMenu, QFrame,
+    QGridLayout, QScrollArea,
 )
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QTextCursor
+from PyQt6.QtCore import Qt, pyqtSignal, QSize
+from PyQt6.QtGui import QTextCursor, QFont
 
 from models.data_models import WorkStep, WorkStatus
 from core.schedule_parser import (
@@ -82,31 +83,41 @@ class ScheduleEditor(QWidget):
             else None
         )
 
+        # 连接预览区的保存信号
+        self.detail_preview.save_requested.connect(self.save)
+
         layout.addWidget(self.detail_tabs, 1)
 
-        # 按钮栏
+        # 按钮栏（紧凑图标按钮 + 弹出菜单）
         btn_layout = QHBoxLayout()
+        btn_layout.setSpacing(4)
 
-        skills_btn = QPushButton("➕ @SKILLS")
-        skills_btn.clicked.connect(self._insert_skills)
+        # 状态按钮（带颜色指示）
+        self.status_btn = QPushButton("🚦 状态")
+        self.status_btn.setToolTip("切换步骤状态")
+        self.status_btn.setStyleSheet("padding: 4px 8px;")
+        self.status_btn.clicked.connect(self._show_status_menu)
+        btn_layout.addWidget(self.status_btn)
+
+        # SKILL 按钮
+        skills_btn = QPushButton("🛠️ SKILL")
+        skills_btn.setToolTip("添加技能")
+        skills_btn.setStyleSheet("padding: 4px 8px;")
+        skills_btn.clicked.connect(self._show_skills_menu)
         btn_layout.addWidget(skills_btn)
 
-        lesson_btn = QPushButton("➕ @LESSON")
-        lesson_btn.clicked.connect(self._insert_lessons)
+        # LESSON 按钮
+        lesson_btn = QPushButton("📚 LESSON")
+        lesson_btn.setToolTip("添加经验")
+        lesson_btn.setStyleSheet("padding: 4px 8px;")
+        lesson_btn.clicked.connect(self._show_lessons_menu)
         btn_layout.addWidget(lesson_btn)
-
-        self.status_combo = QComboBox()
-        self.status_combo.addItems(["未开始", "正在进行", "已完成", "阻塞"])
-        self.status_combo.setToolTip("切换步骤状态")
-        self.status_combo.currentTextChanged.connect(self._on_status_changed)
-        btn_layout.addWidget(QLabel("@STATUS:"))
-        btn_layout.addWidget(self.status_combo)
 
         btn_layout.addStretch()
 
-        save_btn = QPushButton("💾 保存步骤")
+        save_btn = QPushButton("💾 保存")
         save_btn.setStyleSheet(
-            "background-color: #3498db; color: white; padding: 6px; font-size: 14px;"
+            "background-color: #3498db; color: white; padding: 4px 12px; font-size: 13px;"
         )
         save_btn.clicked.connect(self.save)
         btn_layout.addWidget(save_btn)
@@ -128,10 +139,8 @@ class ScheduleEditor(QWidget):
         """加载步骤并显示其内容"""
         self._current_step = step
         self._schedule_path = schedule_path
-        self.step_title_label.setText(f"{'#' * step.level} {step.title}")
-        self.status_combo.setCurrentText(
-            _STATUS_TO_LABEL.get(step.status, "未开始")
-        )
+        status_label = _STATUS_TO_LABEL.get(step.status, "未开始")
+        self.step_title_label.setText(f"{'#' * step.level} {step.title} [{status_label}]")
 
         self.detail_edit.setPlainText("")
         self.detail_preview.clear()
@@ -147,7 +156,10 @@ class ScheduleEditor(QWidget):
         self._refresh_preview()
 
     def save(self) -> None:
-        """保存编辑框内容到 schedule.md，返回新的 root_step 通过 saved 信号"""
+        """保存编辑框内容到 schedule.md，返回新的 root_step 通过 saved 信号。
+
+        注意：状态写在标题末尾 [未开始]，编辑器内容和文件内容一致。
+        """
         if not self._current_step or not self._schedule_path:
             return
 
@@ -192,7 +204,7 @@ class ScheduleEditor(QWidget):
                     file_lines, temp_step
                 )
 
-        # 构建新内容
+        # 构建新内容：标题末尾追加 [状态]
         new_lines = file_lines.copy()
         if start_idx >= 0:
             if end_idx == -1:
@@ -201,6 +213,14 @@ class ScheduleEditor(QWidget):
             new_content_lines = raw.splitlines(keepends=True)
             if not raw.endswith("\n"):
                 new_content_lines[-1] += "\n"
+            # 标题行末尾追加 [状态]
+            status_text = _STATUS_TO_LABEL.get(self._current_step.status, "未开始")
+            # 找到标题行（第一行），在末尾追加 [状态]
+            if new_content_lines:
+                first_line = new_content_lines[0].rstrip('\n')
+                # 如果标题末尾已有 [状态]，先移除（使用非捕获组 (?:...)）
+                first_line = re.sub(r'\s*\[(?:未开始|正在进行|已完成|阻塞)\]\s*$', '', first_line)
+                new_content_lines[0] = f"{first_line} [{status_text}]\n"
             new_lines[start_idx:end_idx] = new_content_lines
         else:
             # 找不到标题行 → 报错，不追加（避免文件内容重复）
@@ -237,26 +257,8 @@ class ScheduleEditor(QWidget):
     # ---- 内部 ----
 
     def _on_status_changed(self, text: str) -> None:
-        if not self._current_step:
-            return
-        new_status = _LABEL_TO_STATUS.get(text)
-        if new_status is None:
-            return
-        self._current_step.status = new_status
-
-        raw = self.detail_edit.toPlainText()
-        lines = raw.splitlines()
-        new_lines = []
-        updated = False
-        for line in lines:
-            if line.strip().upper().startswith("@STATUS"):
-                new_lines.append(f"@STATUS {text}")
-                updated = True
-            else:
-                new_lines.append(line)
-        if not updated:
-            new_lines.append(f"@STATUS {text}")
-        self.detail_edit.setPlainText("\n".join(new_lines))
+        """状态下拉框变化时的回调（保留用于兼容）"""
+        self._set_status(text)
 
     def _extract_heading_from_raw(self, raw: str) -> str | None:
         """从编辑内容中提取第一条标题的文本，用于检测用户是否修改了标题"""
@@ -269,14 +271,18 @@ class ScheduleEditor(QWidget):
     def _find_heading_range(
         self, lines: list[str], step: WorkStep
     ) -> tuple[int, int]:
-        """在文件行列表中定位步骤的起止行号"""
+        """在文件行列表中定位步骤的起止行号（支持标题末尾 [状态]）"""
         normalized_target = normalize_title(step.title)
         start_idx = -1
         for i, line in enumerate(lines):
             m = _HEADING_RE.match(line.strip())
-            if m and normalize_title(m.group(2)) == normalized_target:
-                start_idx = i
-                break
+            if m:
+                # 去除标题末尾的 [状态] 再比较
+                raw_title = m.group(2)
+                title_without_status = re.sub(r'\s*\[(未开始|正在进行|已完成|阻塞)\]\s*$', '', raw_title)
+                if normalize_title(title_without_status) == normalized_target:
+                    start_idx = i
+                    break
 
         if start_idx == -1:
             return -1, -1
@@ -309,7 +315,65 @@ class ScheduleEditor(QWidget):
         else:
             self.detail_preview.clear()
 
-    def _insert_skills(self) -> None:
+    def _show_status_menu(self) -> None:
+        """弹出状态选择菜单"""
+        menu = QMenu(self)
+        menu.setStyleSheet("""
+            QMenu {
+                border: 1px solid #ddd;
+                border-radius: 4px;
+                padding: 4px;
+                background: white;
+            }
+            QMenu::item {
+                padding: 6px 20px;
+                border-radius: 3px;
+            }
+            QMenu::item:selected {
+                background-color: #e3f2fd;
+                color: #1565c0;
+            }
+        """)
+        statuses = [
+            ("未开始", "⚪"),
+            ("正在进行", "🔵"),
+            ("已完成", "🟢"),
+            ("阻塞", "🔴"),
+        ]
+        for label, icon in statuses:
+            action = menu.addAction(f"{icon} {label}")
+            action.triggered.connect(lambda checked, l=label: self._set_status(l))
+        menu.exec(self.status_btn.mapToGlobal(self.status_btn.rect().bottomLeft()))
+
+    def _set_status(self, status_text: str) -> None:
+        """设置步骤状态：更新标题、更新编辑器中的标题行、触发保存同步树"""
+        if not self._current_step:
+            return
+        new_status = _LABEL_TO_STATUS.get(status_text)
+        if new_status is None:
+            return
+        self._current_step.status = new_status
+
+        # 更新标题标签显示 [状态]
+        title = self._current_step.title
+        level = self._current_step.level
+        self.step_title_label.setText(f"{'#' * level} {title} [{status_text}]")
+
+        # 更新编辑器中的标题行（第一行），追加 [状态]
+        raw = self.detail_edit.toPlainText()
+        lines = raw.splitlines()
+        if lines:
+            first_line = lines[0]
+            # 如果标题末尾已有 [状态]，先移除（使用非捕获组 (?:...) 包裹所有状态选项）
+            first_line = re.sub(r'\s*\[(?:未开始|正在进行|已完成|阻塞)\]\s*$', '', first_line)
+            lines[0] = f"{first_line} [{status_text}]"
+            self.detail_edit.setPlainText("\n".join(lines))
+
+        # 触发保存以更新 schedule.md 和树图标
+        self.save()
+
+    def _show_skills_menu(self) -> None:
+        """弹出 SKILL 选择菜单"""
         settings = load_settings()
         skill_dir = settings.skill_path
         if not skill_dir:
@@ -324,8 +388,46 @@ class ScheduleEditor(QWidget):
 
         dialog = QDialog(self)
         dialog.setWindowTitle("选择 SKILL")
-        dialog.resize(400, 300)
+        dialog.setFixedSize(320, 280)
+        dialog.setStyleSheet("""
+            QDialog {
+                background: #f8f9fa;
+            }
+            QListWidget {
+                border: 1px solid #e0e0e0;
+                border-radius: 4px;
+                background: white;
+                outline: none;
+            }
+            QListWidget::item {
+                padding: 6px 10px;
+                border-bottom: 1px solid #f0f0f0;
+            }
+            QListWidget::item:selected {
+                background-color: #e3f2fd;
+                color: #1565c0;
+            }
+            QPushButton {
+                padding: 5px 16px;
+                border-radius: 4px;
+                border: 1px solid #ddd;
+                background: white;
+            }
+            QPushButton:hover {
+                background: #f0f0f0;
+            }
+            QPushButton#primary {
+                background: #3498db;
+                color: white;
+                border: none;
+            }
+            QPushButton#primary:hover {
+                background: #2980b9;
+            }
+        """)
         dlg_layout = QVBoxLayout(dialog)
+        dlg_layout.setContentsMargins(12, 12, 12, 12)
+        dlg_layout.setSpacing(8)
 
         lw = QListWidget()
         lw.setSelectionMode(QListWidget.SelectionMode.MultiSelection)
@@ -338,6 +440,7 @@ class ScheduleEditor(QWidget):
         btn_row = QHBoxLayout()
         btn_row.addStretch()
         ok_btn = QPushButton("确定")
+        ok_btn.setObjectName("primary")
         cancel_btn = QPushButton("取消")
         btn_row.addWidget(ok_btn)
         btn_row.addWidget(cancel_btn)
@@ -354,7 +457,8 @@ class ScheduleEditor(QWidget):
             for name in selected:
                 self._insert_at_cursor(f"@SKILLS {name}\n")
 
-    def _insert_lessons(self) -> None:
+    def _show_lessons_menu(self) -> None:
+        """弹出 LESSON 选择菜单"""
         settings = load_settings()
         lesson_dir = settings.lesson_path
         if not lesson_dir:
@@ -373,8 +477,52 @@ class ScheduleEditor(QWidget):
 
         dialog = QDialog(self)
         dialog.setWindowTitle("选择 LESSON")
-        dialog.resize(400, 350)
+        dialog.setFixedSize(320, 340)
+        dialog.setStyleSheet("""
+            QDialog {
+                background: #f8f9fa;
+            }
+            QListWidget {
+                border: 1px solid #e0e0e0;
+                border-radius: 4px;
+                background: white;
+                outline: none;
+            }
+            QListWidget::item {
+                padding: 6px 10px;
+                border-bottom: 1px solid #f0f0f0;
+            }
+            QListWidget::item:selected {
+                background-color: #e3f2fd;
+                color: #1565c0;
+            }
+            QLineEdit {
+                padding: 6px 10px;
+                border: 1px solid #ddd;
+                border-radius: 4px;
+                background: white;
+            }
+            QPushButton {
+                padding: 5px 16px;
+                border-radius: 4px;
+                border: 1px solid #ddd;
+                background: white;
+            }
+            QPushButton:hover {
+                background: #f0f0f0;
+            }
+            QPushButton#primary {
+                background: #3498db;
+                color: white;
+                border: none;
+            }
+            QPushButton#primary:hover {
+                background: #2980b9;
+            }
+        """)
         dlg_layout = QVBoxLayout(dialog)
+        dlg_layout.setContentsMargins(12, 12, 12, 12)
+        dlg_layout.setSpacing(8)
 
         lw = QListWidget()
         lw.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
@@ -384,15 +532,16 @@ class ScheduleEditor(QWidget):
         dlg_layout.addWidget(lw)
 
         dlg_layout.addWidget(
-            QLabel("变量替换 (可选，格式: key1=value1,key2=value2):")
+            QLabel("变量替换 (可选):")
         )
         params_edit = QLineEdit()
-        params_edit.setPlaceholderText("package_name=react-native-ble")
+        params_edit.setPlaceholderText("key1=value1,key2=value2")
         dlg_layout.addWidget(params_edit)
 
         btn_row = QHBoxLayout()
         btn_row.addStretch()
         ok_btn = QPushButton("确定")
+        ok_btn.setObjectName("primary")
         cancel_btn = QPushButton("取消")
         btn_row.addWidget(ok_btn)
         btn_row.addWidget(cancel_btn)

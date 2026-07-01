@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (
     QDockWidget,
     QSizePolicy,
 )
+from typing import Callable
 from PyQt6.QtCore import Qt, QSize, pyqtSignal, QSettings, QByteArray, QProcess
 from PyQt6.QtGui import QAction, QFont, QTextDocument
 
@@ -17,6 +18,7 @@ from ui.skill_manager import SkillManagerPanel
 from ui.settings_panel import SettingsPanel
 from ui.terminal_widget import TerminalWidget
 from ui.markdown_preview import MarkdownPreview
+from core.ai_module import run_claude
 
 
 class MainWindow(QMainWindow):
@@ -212,6 +214,9 @@ class MainWindow(QMainWindow):
         # 用 splitDockWidget 垂直分割：主视图在上，输出面板在下
         self.splitDockWidget(self.dock_center, self.dock_ai_output, Qt.Orientation.Vertical)
 
+        # 初始默认激活 AI 输出 tab（而非 Log），避免启动停在日志页
+        self.dock_ai_output.raise_()
+
     def _create_dock(
         self,
         title: str,
@@ -311,12 +316,9 @@ class MainWindow(QMainWindow):
     # ===== 输出面板公共方法 =====
 
     def append_log(self, text: str) -> None:
-        """追加 Log 信息"""
+        """追加 Log 信息（不自动切换标签页，Log 优先级最低）"""
         self.log_output.append(text)
-        # 自动切换到 Log 标签页（只在首次输出时切换）
-        if not hasattr(self, '_log_shown') or not self._log_shown:
-            self.dock_log_output.raise_()
-            self._log_shown = True
+        # 不自动切换到 Log 标签页，保持当前标签页
 
     def append_ai_output(self, text: str) -> None:
         """追加 AI 输出（支持 Markdown 渲染）"""
@@ -341,23 +343,143 @@ class MainWindow(QMainWindow):
             self._ai_output_shown = True
 
     def _on_execute_command(self, command: str, terminal_type: str) -> None:
-        """处理 Markdown 预览中代码块的执行请求"""
+        """处理 Markdown 预览中代码块的执行请求（底部 AI 输出面板）"""
+        # 获取当前项目和步骤信息（从 start_work_panel）
+        project_path = ""
+        step_title = ""
+        if hasattr(self, 'start_work_panel') and self.start_work_panel._project:
+            project_path = self.start_work_panel._project.local_path
+            if self.start_work_panel.editor.current_step:
+                step_title = self.start_work_panel.editor.current_step.title
+
         if terminal_type == "wsl":
             # 切换到 WSL 标签页并执行命令
             self.dock_wsl.raise_()
             if self.wsl_widget.process and self.wsl_widget.process.state() != QProcess.ProcessState.NotRunning:
-                self.wsl_widget.process.write((command + "\n").encode("utf-8"))
+                self.wsl_widget.set_project_info(project_path, step_title)
+                # 连接命令完成信号（只连接一次）
+                if not hasattr(self.wsl_widget, '_mw_command_connected'):
+                    self.wsl_widget.command_finished.connect(self._on_command_finished)
+                    self.wsl_widget._mw_command_connected = True
+                # 使用程序内部执行方式（会保存输出）
+                self.wsl_widget.execute_command_directly(command)
             else:
                 self.append_log("[错误] WSL 进程未运行\n")
         elif terminal_type in ("powershell", "ps", "pwsh"):
             # 切换到 PowerShell 标签页并执行命令
             self.dock_ps.raise_()
             if self.ps_widget.process and self.ps_widget.process.state() != QProcess.ProcessState.NotRunning:
-                self.ps_widget.process.write((command + "\n").encode("utf-8"))
+                self.ps_widget.set_project_info(project_path, step_title)
+                # 连接命令完成信号（只连接一次）
+                if not hasattr(self.ps_widget, '_mw_command_connected'):
+                    self.ps_widget.command_finished.connect(self._on_command_finished)
+                    self.ps_widget._mw_command_connected = True
+                # 使用程序内部执行方式（会保存输出）
+                self.ps_widget.execute_command_directly(command)
             else:
                 self.append_log("[错误] PowerShell 进程未运行\n")
         else:
             self.append_log(f"[警告] 未知的终端类型: {terminal_type}\n")
+
+    def _on_command_finished(self, command: str, filepath: str) -> None:
+        """处理命令执行完成事件（从 TerminalWidget 的 command_finished 信号）"""
+        if not filepath:
+            return
+        # 将结果添加到当前步骤
+        if hasattr(self, 'start_work_panel'):
+            self.start_work_panel._on_command_finished(command, filepath)
+
+    def run_ai(
+        self,
+        user_prompt: str,
+        system_prompt: str = "",
+        cwd: str | None = None,
+        add_dirs: list[str] | None = None,
+        allowed_tools: list[str] | None = None,
+        on_result: Callable[[str], None] | None = None,
+        max_turns: int = 5,
+        model: str | None = None,
+        init: bool = False,
+        compact: bool = False,
+        strict: bool = False,
+    ) -> None:
+        """
+        统一的 AI 调用接口。
+
+        封装 run_claude，自动处理：
+        - system_prompt 通过 --system-prompt 传入
+        - 流式输出显示到 AI 输出面板
+        - subtype 过滤（只显示 assistant/success/tool 等，过滤 system:status）
+        - 最终结果通过 on_result 回调返回
+
+        Args:
+            user_prompt: 用户提示词（必填）
+            system_prompt: 系统提示词（通过 --system-prompt 传入）
+            cwd: 工作目录，Claude 将在此目录下执行
+            add_dirs: 额外要加载的目录列表
+            allowed_tools: 允许的工具白名单，默认使用 DEFAULT_ALLOWED_TOOLS
+            on_result: 最终结果回调（当 subtype="success" 时触发）
+            max_turns: 最大对话轮数，默认 5
+            model: 指定模型（sonnet/opus/haiku 或全名）
+            init: 是否执行 init 等价操作（重新扫描生成 CLAUDE.md）
+            compact: 是否压缩对话历史以节省上下文
+        """
+        # 收集 AI 输出（用于最终结果）
+        result_parts: list[str] = []
+
+        def _on_output(text: str, subtype: str = "") -> None:
+            # 只收集 success 类型的输出作为最终结果
+            if subtype == "success":
+                result_parts.append(text)
+            # 处理操作调用占位符
+            elif subtype.startswith("tool_use("):
+                action_id = subtype[9:-1]  # 提取 action_id
+                # text 已经是 "🔧 summary" 格式，去掉前缀
+                summary = text.strip().lstrip("🔧 ").strip()
+                self.ai_output.append_action_placeholder(action_id, summary)
+            # 处理操作结果
+            elif subtype.startswith("tool_result("):
+                action_id = subtype[12:-1]  # 提取 action_id
+                # text 包含状态图标和内容，解析出 content
+                lines = text.strip().split("\n", 1)
+                content = lines[1] if len(lines) > 1 else text.strip()
+                is_error = lines[0].startswith("❌") if lines else False
+                self.ai_output.append_action_result(action_id, content, is_error=is_error)
+            # 显示到 AI 输出面板（过滤 system:status 等）
+            # assistant 是 markdown 文本，直接追加不加前缀，避免破坏 markdown 渲染
+            elif not subtype.startswith("system:"):
+                if subtype == "assistant":
+                    self.append_ai_output(text)
+                else:
+                    self.append_ai_output(f"[{subtype}] {text}")
+
+        def _on_error(text: str) -> None:
+            self.append_ai_output(f"[错误] {text}")
+
+        def _on_finished(code: int) -> None:
+            self.append_ai_output(f"\n=== AI 调用完成（退出码: {code}）===\n")
+            # 触发 on_result 回调
+            if on_result:
+                full_result = "".join(result_parts)
+                on_result(full_result)
+
+        # 调用底层 run_claude
+        run_claude(
+            user_prompt=user_prompt,
+            system_prompt=system_prompt,
+            cwd=cwd,
+            add_dirs=add_dirs,
+            max_turns=max_turns,
+            output_format="stream-json",
+            allowed_tools=allowed_tools,
+            model=model,
+            on_output=_on_output,
+            on_error=_on_error,
+            on_finished=_on_finished,
+            init=init,
+            compact=compact,
+            strict=strict,
+        )
 
     def closeEvent(self, event) -> None:
         """窗口关闭事件，保存布局并清理进程"""

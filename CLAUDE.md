@@ -25,6 +25,10 @@ WorkBuddy is a PyQt6 desktop application that helps manage development workflows
 
 # Run the application
 .venv\Scripts\python.exe main.py
+
+# Run tests
+.venv\Scripts\python.exe tests\test_schedule_parser.py
+.venv\Scripts\python.exe tests\test_ai_module.py
 ```
 
 ## Architecture
@@ -74,3 +78,28 @@ The application follows a layered architecture:
 | `core/ai_module.py` | Execute `claude` CLI with SKILL context, provide callback for streaming output |
 | `core/skill_manager.py` | Discover SKILLs, sync `skill_list.json` with actual files, AI-generated descriptions |
 | `core/project_manager.py` | Create/select/load projects, clone repos, manage `.workbuddy/` directory |
+
+## Terminal Implementation Notes
+
+The application embeds two interactive terminals via `QProcess`:
+- **PowerShell**: Launched with `powershell.exe -NoLogo -NoExit -Command -`. Prompt is set via `function prompt { 'PS ' + ($PWD.Path) + '> ' }` sent after startup.
+- **WSL**: Launched with `wsl.exe bash -i`. Output goes through ANSI/OSC escape sequence stripping (`_remove_ansi_escapes`, `_remove_osc_sequences`) and WSL startup noise filtering (`_filter_wsl_startup_noise`) before display.
+
+Both terminals use `TerminalWidget` which implements custom key event filtering for terminal-like input (arrow keys, home/end, backspace, Ctrl+C to terminate).
+
+### Tab Completion (WSL)
+
+The WSL terminal implements local file/command completion via Python's `os.listdir` instead of bash `compgen` to avoid command echo issues:
+
+- **Trigger**: Tab key in WSL terminal
+- **Command completion**: First word → searches `PATH` for executables
+- **File completion**: After first word → lists files/directories in current WSL working directory
+- **Selection**: Tab/Shift+Tab or Up/Down arrows to cycle, Enter to confirm, click to select
+- **Popup**: `QListWidget` popup shows candidates with current selection highlighted
+
+**Key implementation details**:
+- `_current_wsl_cwd` tracks the WSL working directory (updated by parsing bash prompt in `on_stdout_ready`)
+- `_wsl_to_win_path()` converts `/mnt/x/...` paths to Windows format for Python file access
+- `_get_local_file_completions()` handles relative paths (e.g., `./`, `../`) by resolving against `_current_wsl_cwd`
+- The completion prefix is extracted from `_input_buffer` based on cursor position
+- When applying completion, the prefix text is replaced with the selected candidate

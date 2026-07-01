@@ -90,7 +90,10 @@ class WorkProductsPanel(QWidget):
             self._repos = search_projects(query, settings.gitcode_token)
             self.repo_combo.clear()
             for r in self._repos:
-                self.repo_combo.addItem(f"{r.path_with_namespace} (ID:{r.id})", r.id)
+                # path_with_namespace 形如 "owner/repo"，存为 (owner, repo) 供 PR 查询使用
+                parts = r.path_with_namespace.split("/", 1)
+                owner_repo = parts[0] if len(parts) == 1 else (parts[0], parts[1])
+                self.repo_combo.addItem(f"{r.path_with_namespace} (ID:{r.id})", owner_repo)
             self.log_signal.emit(f"找到 {len(self._repos)} 个仓库\n")
         except Exception as e:
             self.log_signal.emit(f"搜索仓库失败: {e}\n")
@@ -102,16 +105,22 @@ class WorkProductsPanel(QWidget):
             QMessageBox.warning(self, "提示", "请先在设置中配置 GitCode Token")
             return
 
-        repo_id = self.repo_combo.currentData()
-        if not repo_id:
+        owner_repo = self.repo_combo.currentData()
+        if not owner_repo:
             QMessageBox.warning(self, "提示", "请先搜索并选择仓库")
             return
+
+        # 兼容两种存储："(owner, repo)" 元组 或 单字符串 owner
+        if isinstance(owner_repo, (tuple, list)) and len(owner_repo) == 2:
+            owner, repo = owner_repo
+        else:
+            owner, repo = str(owner_repo), ""
 
         state = self.state_combo.currentText()
         days = self.days_spin.value()
 
         try:
-            self._mrs = list_merge_requests(repo_id, settings.gitcode_token, state=state, days=days)
+            self._mrs = list_merge_requests(owner, repo, settings.gitcode_token, state=state, days=days)
             self._populate_table()
             self.log_signal.emit(f"获取到 {len(self._mrs)} 个 PR\n")
         except Exception as e:

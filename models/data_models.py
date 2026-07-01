@@ -44,6 +44,14 @@ class Project:
 
 
 @dataclass
+class LabelInfo:
+    """PR 标签信息（带颜色）"""
+    name: str
+    color: str = ""        # 背景色（如 "#3498db" 或 "3498db"）
+    text_color: str = ""   # 文字色
+
+
+@dataclass
 class MergeRequest:
     """MR/PR 信息"""
     iid: int
@@ -54,6 +62,13 @@ class MergeRequest:
     state: str  # merged / opened / closed
     created_at: str
     merged_at: Optional[str] = None
+    # 合并就绪状态（CI / 检查 / 冲突 / ff / 讨论），均可能为 None（API 未返回）
+    ci_state_passed: Optional[bool] = None        # CI 状态是否通过
+    can_merge_check: Optional[bool] = None        # 合并前置检查是否全过
+    mergeable: Optional[bool] = None              # 是否无冲突可合并
+    non_ff_passed: Optional[bool] = None          # fast-forward 检查
+    resolve_discussion_passed: Optional[bool] = None  # 评审讨论是否都已解决
+    labels: list = field(default_factory=list)  # PR 标签：list[LabelInfo]，含颜色
 
 
 @dataclass

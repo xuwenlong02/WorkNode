@@ -80,24 +80,51 @@ class _AIOutputBridge(QObject):
 
 # 全局进程实例（单例，避免重复启动）
 _process: Optional[subprocess.Popen] = None
+# 已启动进程的 PID（用于进程树强制 kill，应对 .cmd 派生的子进程）
+_process_pid: Optional[int] = None
+
+
+def _kill_process_tree(pid: int) -> bool:
+    """杀掉进程及其所有子进程（进程树，强制 kill）。
+
+    Windows 上 claude.cmd 会派生 Node 子进程，单杀 .cmd 壳会导致 Node 孤儿进程残留，
+    故用 taskkill /T /F 杀整棵树。非 Windows 用 pkill -P。
+    """
+    import sys
+    try:
+        if sys.platform == "win32":
+            # /T 杀进程树，/F 强制
+            subprocess.run(
+                ["taskkill", "/T", "/F", "/PID", str(pid)],
+                capture_output=True, timeout=10,
+            )
+        else:
+            # Unix：先 kill 子进程，再 kill 主进程
+            subprocess.run(["pkill", "-9", "-P", str(pid)],
+                           capture_output=True, timeout=5)
+            try:
+                os.kill(pid, 9)
+            except ProcessLookupError:
+                pass
+        return True
+    except Exception as e:
+        print(f"[DEBUG] 进程树 kill 失败 pid={pid}: {e}")
+        return False
 
 
 def stop_claude() -> bool:
-    """强制停止当前运行的 Claude 进程。
+    """温和停止当前 Claude 进程（先 terminate，超时才 kill 单进程）。
 
-    Returns:
-        bool: 是否成功停止进程
+    适用于正常停止场景，让 Claude 有机会收尾。
     """
-    global _process
+    global _process, _process_pid
     if _process is None:
         return False
     try:
-        # 先尝试优雅终止
         _process.terminate()
         try:
             _process.wait(timeout=2)
         except subprocess.TimeoutExpired:
-            # 超时后强制 kill
             _process.kill()
             _process.wait(timeout=1)
         return True
@@ -105,6 +132,30 @@ def stop_claude() -> bool:
         return False
     finally:
         _process = None
+        _process_pid = None
+
+
+def force_kill_claude() -> bool:
+    """强制停止：杀掉整个进程树（含所有 Node 子进程）。
+
+    适用于 stop_claude 无效（进程卡住、孤儿进程残留）时手动触发。
+    """
+    global _process, _process_pid
+    if _process_pid is None and _process is None:
+        return False
+    pid = _process_pid
+    proc = _process
+    _process = None
+    _process_pid = None
+    if pid is not None:
+        _kill_process_tree(pid)
+    if proc is not None:
+        try:
+            proc.kill()
+            proc.wait(timeout=2)
+        except Exception:
+            pass
+    return True
 
 
 def is_claude_running() -> bool:
@@ -205,8 +256,8 @@ def _parse_stream_json(
         return
     import json
 
-    # 维护 tool_use_id -> tool_name 映射，用于 TOOL_RESULT 显示工具名称
-    _tool_id_to_name: dict[str, str] = {}
+    # 工具调用跟踪：tool_use_id -> 工具信息
+    # 格式: {tool_id: {"name": str, "summary": str}}
 
     for raw_line in text.splitlines():
         line = raw_line.strip()
@@ -298,9 +349,6 @@ def _parse_stream_json(
                                 tool_id = block.get("id", "")
                                 tool_name = block.get("name", "")
                                 tool_input = block.get("input", {})
-                                # 记录 tool_use_id -> tool_name 映射
-                                if tool_id and tool_name:
-                                    _tool_id_to_name[tool_id] = tool_name
                                 if tool_name and on_output:
                                     # 提取关键输入用于摘要
                                     input_summary = ""
@@ -314,11 +362,10 @@ def _parse_stream_json(
                                                 if isinstance(v, str):
                                                     input_summary = v
                                                     break
-                                    # 组装 summary
+                                    # 组装 summary: tool_name: command
                                     summary = f"{tool_name}: {input_summary}" if input_summary else tool_name
-                                    # 输出特殊标记，包含 tool_name 和 summary
-                                    # 格式: [TOOL_USE:{tool_name}]{summary}
-                                    on_output(f"\n[TOOL_USE:{tool_name}]{summary}\n", "tool_use")
+                                    # 通过 subtype 传递 tool_id，格式: tool_use({tool_id})
+                                    on_output(f"\n🔧 {summary}\n", f"tool_use({tool_id})")
                 continue
 
             # 7. user: 工具执行结果（来自 server 的 tool_result）
@@ -340,14 +387,10 @@ def _parse_stream_json(
                                     display_content = result_content
                                     if len(display_content) > 500:
                                         display_content = display_content[:500] + "... (已截断)"
-                                    # 使用 tool_name 替代 tool_use_id
-                                    tool_name = _tool_id_to_name.get(tool_use_id, tool_use_id)
-                                    # 输出特殊标记，包含 tool_name 和结果内容
-                                    # 格式: [TOOL_RESULT:{tool_name}]{status_icon}\n{content}
+                                    # 通过 subtype 传递 tool_id，格式: tool_result({tool_id})
                                     on_output(
-                                        f"\n[TOOL_RESULT:{tool_name}]{status_icon}\n"
-                                        f"{display_content}\n",
-                                        "tool_result"
+                                        f"\n{status_icon} 工具结果\n{display_content}\n",
+                                        f"tool_result({tool_use_id})"
                                     )
                 continue
 
@@ -386,6 +429,7 @@ def _parse_stream_json(
 
 
 # 完整的 allowedTools 白名单（支持网络搜索和更多工具）
+# 完整工具白名单（含探索类：Glob/Grep/WebSearch/WebFetch）
 DEFAULT_ALLOWED_TOOLS = [
     "Read", "Write", "Edit", "Glob", "Grep",
     "Bash(git:*)", "Bash(npm:*)", "Bash(pip:*)", "Bash(python:*)",
@@ -394,9 +438,19 @@ DEFAULT_ALLOWED_TOOLS = [
     "AskUserQuestion",
 ]
 
+# 严格模式工具白名单：禁用主动探索类工具（Glob/Grep/WebSearch/WebFetch），
+# 避免任务内容已提供时 Claude 仍到处扫文件/搜索。
+STRICT_ALLOWED_TOOLS = [
+    "Read", "Write", "Edit",
+    "Bash(git:*)", "Bash(npm:*)", "Bash(pip:*)", "Bash(python:*)",
+    "TaskCreate", "TaskGet", "TaskList", "TaskUpdate", "TaskStop",
+    "AskUserQuestion",
+]
+
 
 def run_claude(
-    prompt: str,
+    user_prompt: str,
+    system_prompt: str = "",
     session_id: Optional[str] = None,
     resume: bool = False,
     cwd: Optional[str] = None,
@@ -413,14 +467,15 @@ def run_claude(
     output_format: str = "stream-json",
     max_turns: int = 5,
     allowed_tools: Optional[list[str]] = None,
-    raw_output: bool = False,
+    strict: bool = False,
 ) -> None:
     """
     异步调用 claude 命令行，支持实时流式输出、会话续接和额外目录加载。
     使用 threading + subprocess 实现实时输出（替代 QProcess，解决 WSL 兼容性问题）。
 
     Args:
-        prompt: 用户提示
+        user_prompt: 用户提示
+        system_prompt: 系统提示（通过 --system-prompt 传入）
         session_id: Claude 会话 ID，用于保持同一个项目的 AI 会话上下文
         resume: 是否使用 --resume 参数恢复会话（需要配合 session_id）
         cwd: 工作目录，Claude 将在此目录下执行
@@ -434,23 +489,15 @@ def run_claude(
         on_usage: 用量统计回调（接收 message_delta/result 中的 usage 字典）
         model: 指定模型（sonnet/opus/haiku 或全名）
         compact: 是否压缩对话历史
-        init: 是否执行 init 等价操作（重新扫描生成 CLAUDE.md）
         output_format: 输出格式，可选 "stream-json"（默认）或 "json"
         max_turns: 最大对话轮数，默认 5
         allowed_tools: 允许的工具白名单，默认使用 DEFAULT_ALLOWED_TOOLS
-        raw_output: 是否返回原始未解析的输出（默认 False）。
-                    为 True 时，on_output 回调接收原始 JSON 字符串（不做 stream-json 解析），
-                    由调用方自行解析。适用于需要完整 JSON 输出的场景。
     """
-    global _process
+    global _process, _process_pid
 
-    # 如果已有进程在运行，先终止
+    # 若已有进程在运行，先停止（含子进程树）
     if _process is not None and _process.poll() is None:
-        _process.terminate()
-        try:
-            _process.wait(timeout=2)
-        except subprocess.TimeoutExpired:
-            _process.kill()
+        stop_claude()
 
     # 构建命令行参数
     if cwd is None:
@@ -458,11 +505,33 @@ def run_claude(
     cmd, wsl_cwd, wsl_claude = _get_claude_cmd(cwd)
 
     # 根据 output_format 构建参数
-    if output_format == "json":
+    # init 模式：设置固定提示词
+    if init:
+        user_prompt = "请扫描项目代码，完善 CLAUDE.md 中的技术栈和关键信息。增加约束：不可以读取.workbuddy/schedule.md"
+
+    # 当 prompt 过长时（超过 Windows 命令行安全阈值），通过 stdin 传入，避免命令行长度限制
+    # Windows 命令行限制约 32767 字符，留出余量用 2000 作为阈值
+    _USE_STDIN_THRESHOLD = 2000
+    _use_stdin = len(user_prompt) > _USE_STDIN_THRESHOLD
+
+    if _use_stdin:
+        # stdin 模式：不传 -p，prompt 通过 stdin 写入
+        base_args = ["--permission-mode", "auto"]
+        if output_format == "json":
+            base_args = ["--output-format", "json"] + base_args
+        else:
+            base_args = [
+                "--output-format", "stream-json",
+                "--include-partial-messages",
+                "--verbose",
+            ] + base_args
+        claude_args = base_args
+    elif output_format == "json":
         # json 模式：单次输出完整 JSON，不需要流式参数
         claude_args = [
             "--output-format", "json",
-            "-p", prompt,
+            "--permission-mode", "auto",
+            "-p", user_prompt,
         ]
     else:
         # stream-json 模式：流式 JSON 输出（每行一个 JSON 对象）
@@ -470,7 +539,8 @@ def run_claude(
             "--output-format", "stream-json",
             "--include-partial-messages",
             "--verbose",
-            "-p", prompt,
+            "--permission-mode", "auto",
+            "-p", user_prompt,
         ]
 
     # WSL 模式下，将 claude_args 拼入 shell 命令
@@ -502,13 +572,22 @@ def run_claude(
     if compact:
         claude_args.append("--compact")
 
-    # init 等价：使用 system prompt 指示扫描项目
-    if init:
-        claude_args.extend(["--append-system-prompt", "请扫描项目代码，完善 CLAUDE.md 中的技术栈和关键信息。增加约束：不可以读取.workbuddy/schedule.md"])
+    # system_prompt：通过 --system-prompt 传入
+    if system_prompt:
+        claude_args.extend(["--system-prompt", system_prompt])
+    print(f"[DEBUG] user_prompt: {user_prompt}")
+    print(f"[DEBUG] system_prompt: {system_prompt}")
 
     # 权限白名单：支持网络搜索、文件操作、任务管理等
     # 注意：Read 工具会限制不能读取 schedule.md，由界面控制传入内容
-    tools = allowed_tools if allowed_tools is not None else DEFAULT_ALLOWED_TOOLS
+    # 工具白名单：strict=True 禁用探索类工具（Glob/Grep/WebSearch/WebFetch），
+    # 避免任务内容已在 prompt 中提供时 Claude 仍到处扫文件/搜索。
+    if allowed_tools is not None:
+        tools = allowed_tools
+    elif strict:
+        tools = STRICT_ALLOWED_TOOLS
+    else:
+        tools = DEFAULT_ALLOWED_TOOLS
     for tool in tools:
         claude_args.extend(["--allowedTools", tool])
 
@@ -528,8 +607,9 @@ def run_claude(
     env["NODE_ENV"] = "development"
     env["NO_COLOR"] = "1"
 
-    # 启动进程（设置 stdin=PIPE 并立即关闭，防止 claude CLI 等待 stdin 导致3秒延迟）
+    # 启动进程
     print(f"[DEBUG] full_cmd: {full_cmd}")
+    print(f"[DEBUG] use_stdin: {_use_stdin}, prompt_len: {len(user_prompt)}")
     _process = subprocess.Popen(
         full_cmd,
         stdout=subprocess.PIPE,
@@ -541,8 +621,18 @@ def run_claude(
         env=env,
         bufsize=1,  # 行缓冲
     )
-    # 立即关闭 stdin，告诉 claude CLI 没有 stdin 数据，避免3秒等待警告
-    _process.stdin.close()
+    # 记录 PID，供进程树强制 kill 使用（claude.cmd 会派生 Node 子进程）
+    _process_pid = _process.pid
+    if _use_stdin:
+        # stdin 模式：写入 prompt 后关闭，claude 会从 stdin 读取
+        try:
+            _process.stdin.write(user_prompt)
+            _process.stdin.close()
+        except Exception as e:
+            print(f"[DEBUG] 写入 stdin 失败: {e}")
+    else:
+        # 立即关闭 stdin，告诉 claude CLI 没有 stdin 数据，避免3秒等待警告
+        _process.stdin.close()
     print(f"[DEBUG] 进程已启动，pid={_process.pid}")
 
     # 创建 Qt 信号桥接器，确保回调在主线程执行
@@ -556,8 +646,8 @@ def run_claude(
     # stdout 读取线程
     def _read_stdout():
         if _process.stdout:
-            # json 模式 或 raw_output=True：直接输出原始内容，不做 stream-json 解析
-            if output_format == "json" or raw_output:
+            # json 模式：直接输出原始内容，不做 stream-json 解析
+            if output_format == "json":
                 raw_lines = []
                 for line in _process.stdout:
                     if line:
@@ -565,11 +655,11 @@ def run_claude(
                 # 拼接所有行并输出
                 full_output = "".join(raw_lines)
                 if full_output:
-                    bridge.emit_output(full_output)
+                    bridge.emit_output(full_output, "success")
             else:
                 # stream-json 模式：逐行解析
                 for line in _process.stdout:
-                    print(f"[json raw] {line}")
+                    # print(f"[json raw] {line}")
                     if line:
                         clean = _remove_ansi_escapes(line)
                         # 打印原始 stdout 行以便诊断长 prompt 问题

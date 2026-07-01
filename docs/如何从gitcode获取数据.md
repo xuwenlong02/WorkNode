@@ -1,134 +1,184 @@
-你要在 **Python 中通过 GitCode（类似 GitLab 的国产平台）API**，用 **Private Token（具备 api 权限）** 拉取**近一个月已合并/创建的 Merge Request（PR）**，直接用 GitCode 的 **GitLab REST API v4** 即可。
+有，**GitCode 有现成的 Python SDK**——`gitcode-api`（PyPI 上就有），拉 PR 直接调 `client.pulls.list()` / `client.pulls.get()` 就行，不用自己拼 REST。
 
----
+## 装包
 
-## ✅ GitCode API 基本信息
-
-GitCode 兼容 **GitLab API v4**，端点格式：
-
-```
-https://gitcode.net/api/v4/projects/{project_id}/merge_requests
+```bash
+pip install -U gitcode-api
 ```
 
-> ⚠️ 注意域名：GitCode 是 `gitcode.net`（不是 github / gitee）
+> 顺手设个环境变量，后面不用每次传 token：
+> ```bash
+> export GITCODE_ACCESS_TOKEN="你的token"
+> # 或从 GITCODE_TOKEN 读也行，逻辑一样
+> ```
 
----
+## 拉 PR 示例
 
-## ✅ Python 示例（requests）
+**同步版**——列某个仓库的 open PR：
 
 ```python
-import requests
-from datetime import datetime, timedelta, timezone
+from gitcode_api import GitCode
 
-# ===== 配置 =====
-GITCODE_TOKEN = "glpat-xxxxxxxxxxxxxxxxxxxx"   # 你的 Private Token（api 权限）
-PROJECT_ID   = 123456                           # 项目 ID（URL 里能看到，或调 /projects 查）
-BASE_URL     = "https://gitcode.net/api/v4"
-
-# 近一个月
-since = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-
-# ===== 请求 MR 列表 =====
-url = f"{BASE_URL}/projects/{PROJECT_ID}/merge_requests"
-params = {
-    "state": "merged",      # 或 "opened"/"closed"/"all"
-    "created_after": since,  # 按创建时间过滤；也可用 updated_after
-    "order_by": "updated_at",
-    "sort": "desc",
-    "per_page": 100,         # 最多 100，翻页需处理 pagination
-    "scope": "all",          # all / created_by_me / assigned_to_me
-}
-headers = {
-    "PRIVATE-TOKEN": GITCODE_TOKEN
-}
-
-resp = requests.get(url, params=params, headers=headers, timeout=30)
-resp.raise_for_status()
-mrs = resp.json()
-
-# ===== 简单输出 =====
-for mr in mrs:
-    print(
-        f"!{mr['iid']:>5}  [{mr['state']}]  {mr['title']}"
-        f"  author={mr['author']['username']}"
-        f"  merged_at={mr.get('merged_at', '-')}"
-    )
+with GitCode(
+    api_key="你的token",
+    owner="SushiNinja",
+    repo="GitCode-API",
+) as client:
+    pulls = client.pulls.list(state="open", per_page=20)
+    for p in pulls:
+        print(p.number, p.title, p.state)
 ```
 
----
-
-## ✅ 关键参数说明
-
-| 参数 | 说明 |
-|---|---|
-| `state` | `merged` / `opened` / `closed` / `all` |
-| `created_after` | ISO8601，过滤近一个月创建的 MR |
-| `updated_after` | 按最后更新时间过滤（有时更实用） |
-| `per_page` / `page` | 默认 20，最大 100；超过需翻页 |
-| `scope` | `created_by_me` / `assigned_to_me` / `all` |
-| `PRIVATE-TOKEN` Header | 放你的 GitCode Token（不是 Bearer） |
-
----
-
-## ✅ 获取 PROJECT_ID（两种方式）
-
-### 方式 1：从 URL 看
-```
-https://gitcode.net/your-group/your-repo/-/merge_requests/1
-```
-→ 有时项目 ID 直接显示在设置 → General → Project ID
-
-### 方式 2：API 查（搜项目名）
-```python
-resp = requests.get(
-    "https://gitcode.net/api/v4/projects",
-    params={"search": "your-repo-name"},
-    headers={"PRIVATE-TOKEN": GITCODE_TOKEN}
-)
-for p in resp.json():
-    print(p["id"], p["path_with_namespace"])
-```
-
----
-
-## ✅ 翻页示例（超过 100 条 MR）
+**异步版**：
 
 ```python
-all_mrs = []
-page = 1
-while True:
-    params["page"] = page
-    r = requests.get(url, params=params, headers=headers, timeout=30)
-    r.raise_for_status()
-    batch = r.json()
-    if not batch:
-        break
-    all_mrs.extend(batch)
-    if len(batch) < 100:
-        break
-    page += 1
+import asyncio
+from gitcode_api import AsyncGitCode
+
+async def main():
+    async with AsyncGitCode(owner="xxx", repo="yyy") as client:
+        pulls = await client.pulls.list(state="open")
+        print(len(pulls))
+
+asyncio.run(main())
 ```
 
+**单 PR 详情** + 文件变更也能拿：
+
+```python
+pull = client.pulls.get(number=42)          # 单 PR
+files = client.pulls.files(number=42)        # 变更文件列表
+commits = client.pulls.commits(number=42)    # PR 内 commits
+```
+
+SDK 还带个 CLI，不想写代码直接 shell 跑也行：
+
+```bash
+gitcode-api pulls list --owner xxx --repo yyy --state open
+```
+
+
+
 ---
 
-## ✅ Token 权限要求
+## 不想装 SDK？直接 curl 也行
 
-你的 Private Token 需勾选：
-- ✅ `api`（必须）
-- ✅ `read_api`（通常包含在 api 里）
-- ✅ `read_repository`（如要查 repo 信息）
+GitCode 的 REST 是 v5 风格，Base URL：
 
-在 GitCode → **用户设置 → 访问令牌（Access Tokens）** 创建。
+```
+https://api.gitcode.com/api/v5
+```
+
+拉 PR 列表：
+
+```bash
+curl -H "PRIVATE-TOKEN: $GITCODE_TOKEN" \
+  "https://api.gitcode.com/api/v5/repos/{owner}/{repo}/pulls?state=open&per_page=20"
+```
+
+返回的字段跟 GitLab MR 很像：`number` / `iid` / `title` / `state` / `source_branch` / `target_branch` / `mergeable` 这些都有。
 
 ---
 
-## ✅ 一句话总结
+## 几个踩坑提醒
 
-> **GitCode 兼容 GitLab v4 API，用 `GET /api/v4/projects/{id}/merge_requests?created_after=<近30天>&state=merged` + `PRIVATE-TOKEN` Header 即可拉取近一个月 PR，Python 侧用 `requests` 调。**
+1. **Token 权限**：去 https://gitcode.com/setting/token-classic 开 `read_api`、`read_repository`，不然 pulls 接口会 401
+2. **限流**：默认 50/分钟、4000/小时，脚本批量扫的时候注意下
+3. **PR vs MR**：GitCode 接口路径叫 `pulls`，但返回体里字段名（如 `mergeable`、`source_branch`）其实是 GitLab MR 那套，别跟 GitHub 的 PR schema 混了
+4. **CLI 还能启 MCP**：`pip install "gitcode-api[mcp]" && gitcode-api serve`，给 Claude Code / OpenAI tools 当 function calling 用，更省事
 
-如果你要：
-- 只统计你本人提交的 MR（`scope=created_by_me` + 登录用户 ID 过滤）
-- 输出为 CSV / JSON / 发企微通知
-- 同时拉 **Commit 列表（非 MR）**
+> 💡 如果你只是想接入 CI/CD 或做个 PR 巡检机器人，`gitcode-api` + WebHook（MR 事件 `action=open/update/merge`）组合就够了，WebHook 配在仓库 设置 → WebHooks 里。
 
-告诉我，我给你补全。
+你要的是 Python 还是别的语言（Go/JS）？JS 那边目前没看到官方 SDK，基本都是直接调 v5 REST 或找个 axios/fetch 包自己封。
+
+
+可以的，`pulls.list()` 原生就带 `page` / `per_page`（max 100），SDK 层不会自动给你翻完所有页，所以"一次性太卡"多半是 `per_page` 设太大，或者你想全量但要自己分页。 的 `PullsResource.list()` 签名里 `page`/`per_page` 都齐了。
+
+## 基础：手动翻页
+
+最稳的写法，一页一页来，内存也小：
+
+```python
+import asyncio
+from gitcode_api import AsyncGitCode
+
+async def list_all_pulls(owner, repo, state="open", page_size=50):
+    async with AsyncGitCode(api_key="xxx", owner=owner, repo=repo) as client:
+        all_pulls = []
+        page = 1
+        while True:
+            chunk = await client.pulls.list(
+                state=state, page=page, per_page=page_size
+            )
+            if not chunk:
+                break
+            all_pulls.extend(chunk)
+            # 不满一页说明到尾了
+            if len(chunk) < page_size:
+                break
+            page += 1
+        return all_pulls
+
+pulls = asyncio.run(list_all_pulls("xxx", "yyy", page_size=50))
+print(len(pulls))
+```
+
+`per_page` 建议 **50 或 100**，太小会多一次 RTT，太大单页 payload 胀。
+
+## 进阶：并发翻多页（AsyncGitCode 的正确姿势）
+
+如果你 PR 总量几百上千，单页串行翻仍然慢，可以 `asyncio.gather` 并发几页一起拉——但**别贪多**，GitCode 限流 50/分钟，Semaphore 控一下：
+
+```python
+import asyncio
+from gitcode_api import AsyncGitCode
+
+async def list_pulls_concurrent(owner, repo, state="open", per_page=100, max_pages=5):
+    async with AsyncGitCode(api_key="xxx", owner=owner, repo=repo) as client:
+        sem = asyncio.Semaphore(5)  # 并发 ≤5，防限流
+
+        async def fetch_page(p):
+            async with sem:
+                return await client.pulls.list(
+                    state=state, page=p, per_page=per_page
+                )
+
+        # 先并发拉前 N 页
+        tasks = [fetch_page(p) for p in range(1, max_pages + 1)]
+        pages = await asyncio.gather(*tasks)
+
+        # 拍平，遇到空页截断（简单版，严格点要再补拉）
+        result = []
+        for chunk in pages:
+            if not chunk:
+                break
+            result.extend(chunk)
+        return result
+```
+
+> 💡 `max_pages` 先估一下：比如你知道仓库 open PR 大概 300 个，`per_page=100` + `max_pages=3` 就够了，不用真的扫到尾。
+
+## 如果你目的是"巡检 CI 状态"，还有更快的路子
+
+接上一轮你问的 CI 编译状态——如果最终目标是"把所有 PR 的 `ci_state_passed` 扫一遍"，**不要每页拉完再拉详情**，`pulls.list()` 返回里其实已经有 `ci_state_passed` / `can_merge_check` 这些字段了，根本不用 `pulls.get(number)` 逐个补。所以最轻的量级是：
+
+```python
+async def scan_ci_status(owner, repo):
+    async with AsyncGitCode(api_key="xxx", owner=owner, repo=repo) as client:
+        pulls = await client.pulls.list(state="open", per_page=100)
+        for p in pulls:
+            print(p.number, p.title, p.ci_state_passed, p.can_merge_check)
+```
+
+一页 100 条，open PR 一般几十个的话**一次请求就够**，不存在"太卡"。
+
+只有当你需要每 PR 的 **commit statuses 明细**（每步 job 的 success/pending/failure）时，才需要 list → 取 `head.sha` → 并发拉 statuses，那种场景下 `asyncio.gather` + Semaphore 才有价值。
+
+## 几个容易踩的
+
+- **`only_count=True`** 可以只拿计数不拿数组，先 `list(only_count=True)` 探总数，再决定翻几页，避免盲循环
+- **`since` / `updated_after`** 参数可以裁掉老 PR，列表瞬间变小：`pulls.list(state="open", updated_after="2026-06-01T00:00:00+08:00")`
+- 并发翻页别超过 5~8 路，GitCode 限流 50/分钟，撞了会 429
+- 如果你用的是 `owner/repo` 在 client 构造器里定了，调 `pulls.list()` 不用再传 owner/repo，少打俩参数
+
+你现在卡的是"PR 总数太多单页慢"，还是"拉完列表还要逐个拉详情导致慢"？前者调 `per_page=100` + 分页就够，后者得换 `gather` 并发详情。

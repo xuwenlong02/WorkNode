@@ -13,7 +13,6 @@ from core.skill_manager import (
     load_skill_list, save_skill_list, get_skill_content,
     find_skill_by_name,
 )
-from core.ai_module import run_claude
 from config.settings import load_settings
 from ui.markdown_preview import MarkdownPreview
 
@@ -145,16 +144,7 @@ class SkillManagerPanel(QWidget):
             QMessageBox.warning(self, "提示", "请先选择一个 SKILL")
             return
 
-        # content = get_skill_content(self._current_skill.path)
-        # if not content:
-        #     QMessageBox.warning(self, "提示", "无法读取 SKILL 文件内容")
-        #     return
-
-        # 获取设置中的路径
-        settings = load_settings()
-
         # 构建提示词：要求 AI 分析技能并输出 Markdown 格式
-        skill_file_name = os.path.basename(self._current_skill.path)
         prompt = (
             f"请分析 {self._current_skill.path}/SKILL.md 文件的内容，弄清楚这个技能的功能、如何使用，参数、用法，生成结构化的分析结果。\n\n"
             f"当前分析的文件路径是: {self._current_skill.path}\n"
@@ -171,47 +161,30 @@ class SkillManagerPanel(QWidget):
         # 更新按钮为停止状态
         self._set_analyze_button(True)
 
-        # 收集 AI 输出
-        ai_output_parts: list[str] = []
-
-        def on_output(text: str, subtype: str = "") -> None:
-            # 只收集 assistant 和 success 类型的输出
-            if subtype == "success":
-                ai_output_parts.append(text)
-            # 只在 AI 输出窗口显示非 system 类型的消息
-            if not subtype.startswith("system:"):
-                self.ai_output_signal.emit(f"[{subtype}] {text}")
-
-        def on_error(text: str) -> None:
-            self.ai_output_signal.emit(f"[错误] {text}")
-
-        def on_finished(code: int) -> None:
-            self.ai_output_signal.emit(f"\n=== 分析完成 ===\n")
-            # 拼接所有输出
-            full_output = "".join(ai_output_parts)
+        def _on_result(full_output: str) -> None:
+            """AI 分析完成后的回调"""
             # 保存并显示
             self._save_skill_analysis(self._current_skill.name, full_output)
             self.skill_detail_preview.set_markdown(full_output)
             # 恢复按钮状态
             self._set_analyze_button(False)
 
-        # 构建 add_dirs：知识库、经验库（帮助 AI 理解技能上下文）
-        
-
-        # 设置 cwd 为 SKILL 所在目录，让 AI 能读取该目录下的相关文件
-        # skill_dir = os.path.dirname(self._current_skill.path)
-
-        run_claude(
-            prompt,
-            cwd=self._current_skill.path,
-            on_output=on_output,
-            on_error=on_error,
-            on_finished=on_finished,
-            output_format="stream-json",
-            max_turns=3,
-            allowed_tools=["Read", "Glob", "Grep"],
-            add_dirs=[self._current_skill.path]
-        )
+        # 获取 MainWindow 实例并调用 run_ai
+        from PyQt6.QtWidgets import QApplication
+        app = QApplication.instance()
+        main_window = app.activeWindow() if app else None
+        if hasattr(main_window, 'run_ai'):
+            main_window.run_ai(
+                user_prompt=prompt,
+                cwd=self._current_skill.path,
+                add_dirs=[self._current_skill.path],
+                allowed_tools=["Read", "Glob", "Grep"],
+                on_result=_on_result,
+                max_turns=3,
+            )
+        else:
+            QMessageBox.warning(self, "错误", "无法获取 MainWindow 实例")
+            self._set_analyze_button(False)
 
     def _set_analyze_button(self, running: bool) -> None:
         """设置分析按钮状态：running=True 显示停止按钮，running=False 显示分析按钮"""

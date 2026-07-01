@@ -48,13 +48,18 @@ class WorkTreeWidget(QTreeView):
         self.expandAll()
 
     def sync(self, new_root: WorkStep) -> None:
-        """增量同步树：对比新旧结构，只更新变化的部分。若模型为空则回退到 build。"""
+        """增量同步树：对比新旧结构，只更新变化的部分。若模型为空则回退到 build。
+
+        同步后保持所有节点展开状态。
+        """
         self._root_step = new_root
         root_item = self._model.invisibleRootItem().child(0)
         if root_item:
             # 更新根节点的数据
             root_item.setData(new_root, Qt.ItemDataRole.UserRole)
             self._sync_children(root_item, new_root)
+            # 同步后保持所有节点展开
+            self.expandAll()
         else:
             # 模型为空（如从未调用 build 或被意外清空），回退到全量构建
             self.build("", new_root)

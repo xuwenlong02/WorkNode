@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QPlainTextEdit,
     QSizePolicy, QListWidget, QListWidgetItem,
 )
-from PyQt6.QtCore import Qt, QProcess, pyqtSlot
+from PyQt6.QtCore import Qt, QProcess, pyqtSlot, pyqtSignal
 from PyQt6.QtGui import QFont, QTextCursor, QGuiApplication
 
 
@@ -16,6 +16,9 @@ class TerminalWidget(QWidget):
     通用终端控件，支持 PowerShell 和 WSL。
     用户直接在输出区域输入命令，效果类似真实终端。
     """
+
+    # 信号：命令执行完成（命令文本，结果文件路径）
+    command_finished = pyqtSignal(str, str)
 
     def __init__(self, name: str, program: str, args: list[str] = None, parent=None):
         super().__init__(parent)
@@ -39,6 +42,17 @@ class TerminalWidget(QWidget):
         self._cmd_cache_last_attempt = 0
         # 路径转换缓存（避免每次补全都启动 wsl.exe wslpath）
         self._wsl_path_cache: dict[str, str] = {}
+        # 命令执行结果保存相关
+        self._last_command: str = ""
+        self._command_output_buffer: list[str] = []
+        self._is_collecting_output: bool = False
+        self._save_output_enabled: bool = False  # 只有程序内部执行时才保存输出
+        self._project_path: str = ""
+        self._step_title: str = ""
+        # 命令历史
+        self._command_history: list[str] = []
+        self._history_index: int = -1
+        self._history_temp_buffer: str = ""
         self._init_ui()
         self._init_process()
 
@@ -64,20 +78,29 @@ class TerminalWidget(QWidget):
         # 当前输入的缓冲区
         self._input_buffer = ""
 
-        # 拦截鼠标点击事件，强制光标保持在命令输入位置
-        self.output.mousePressEvent = self._on_mouse_press
-        self.output.mouseDoubleClickEvent = self._on_mouse_double_click
+        # 鼠标事件：只在非选择模式下强制光标位置
+        # 允许用户框选文本进行复制
 
     # ---------- 事件过滤器 ----------
     def eventFilter(self, obj, event):
-        """拦截键盘事件，实现终端式输入"""
+        """拦截键盘事件，实现终端式输入。
+
+        支持复制/粘贴、命令历史、终端式输入。
+        """
         if obj is self.output and event.type() == event.Type.KeyPress:
             key_event = event
             key = key_event.key()
             modifiers = key_event.modifiers()
 
-            # Ctrl+V 粘贴（从剪贴板读取并逐字符写入终端）
-            if key == Qt.Key.Key_V and modifiers == Qt.KeyboardModifier.ControlModifier:
+            # Ctrl+Shift+C / Ctrl+Insert: 复制选中的文本
+            if (key == Qt.Key.Key_C and modifiers == (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)) or \
+               (key == Qt.Key.Key_Insert and modifiers == Qt.KeyboardModifier.ControlModifier):
+                self.output.copy()
+                return True
+
+            # Ctrl+Shift+V / Shift+Insert: 粘贴
+            if (key == Qt.Key.Key_V and modifiers == (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)) or \
+               (key == Qt.Key.Key_Insert and modifiers == Qt.KeyboardModifier.ShiftModifier):
                 clipboard = QGuiApplication.clipboard()
                 text = clipboard.text()
                 if text:
@@ -85,11 +108,22 @@ class TerminalWidget(QWidget):
                         self._insert_input_char(ch)
                 return True
 
-            # Ctrl+C 终止当前进程
+            # Ctrl+C: 如果有选中文本则复制，否则终止当前进程
             if key == Qt.Key.Key_C and modifiers == Qt.KeyboardModifier.ControlModifier:
-                if self.process and self.process.state() != QProcess.ProcessState.NotRunning:
-                    self._append_output("^C\n")
-                    self.process.terminate()
+                if self.output.textCursor().hasSelection():
+                    self.output.copy()
+                else:
+                    if self.process and self.process.state() != QProcess.ProcessState.NotRunning:
+                        self._append_output("^C\n")
+                        self.process.terminate()
+                return True
+
+            # Ctrl+A: 全选（只选输入区域）
+            if key == Qt.Key.Key_A and modifiers == Qt.KeyboardModifier.ControlModifier:
+                cursor = self.output.textCursor()
+                cursor.setPosition(self._clamp_pos(self._input_start_pos))
+                cursor.movePosition(QTextCursor.MoveOperation.End, QTextCursor.MoveMode.KeepAnchor)
+                self.output.setTextCursor(cursor)
                 return True
 
             # Enter/Return 执行命令（如果有补全候选，先确认补全）
@@ -119,7 +153,7 @@ class TerminalWidget(QWidget):
                     self._recalc_input_buffer()
                 return True
 
-            # 方向键处理
+            # 方向键处理（只在输入区域有效）
             if key == Qt.Key.Key_Left:
                 cursor = self.output.textCursor()
                 if cursor.position() > self._input_start_pos:
@@ -136,7 +170,7 @@ class TerminalWidget(QWidget):
             # Home 移动到行首
             if key == Qt.Key.Key_Home:
                 cursor = self.output.textCursor()
-                cursor.setPosition(self._input_start_pos)
+                cursor.setPosition(self._clamp_pos(self._input_start_pos))
                 self.output.setTextCursor(cursor)
                 return True
 
@@ -165,17 +199,21 @@ class TerminalWidget(QWidget):
                         self._insert_input_char("    ")
                         return True
 
-            # 上下箭头：有补全候选时循环选择，否则忽略（阻止默认光标移动）
+            # 上下箭头：命令历史或补全候选循环
             if key == Qt.Key.Key_Up:
                 if self._is_wsl and self._completer_candidates:
                     self._cycle_completer(-1)
-                # 始终拦截，避免 QPlainTextEdit 默认行为移动光标
+                    return True
+                # 命令历史：上一条
+                self._history_navigate(-1)
                 return True
 
             if key == Qt.Key.Key_Down:
                 if self._is_wsl and self._completer_candidates:
                     self._cycle_completer(1)
-                # 始终拦截，避免 QPlainTextEdit 默认行为移动光标
+                    return True
+                # 命令历史：下一条
+                self._history_navigate(1)
                 return True
 
             # 普通字符输入（如果有补全候选，先取消补全）
@@ -244,8 +282,30 @@ class TerminalWidget(QWidget):
             self._apply_completion(candidates[0])
             return
 
-        # 多个候选时：在控制台输出候选列表（类似 bash 的 tab 补全行为）
+        # 多个候选时：先尝试最长公共前缀补齐
+        common_prefix = self._get_common_prefix(candidates)
+        if common_prefix and common_prefix != word:
+            # 有更长公共前缀，直接补齐到最长公共前缀
+            self._apply_completion(common_prefix)
+            return
+
+        # 没有更长公共前缀：在控制台输出候选列表（类似 bash 的 tab 补全行为）
         self._show_candidates_in_console(candidates, is_command)
+
+    def _get_common_prefix(self, candidates: list[str]) -> str:
+        """获取候选列表的最长公共前缀"""
+        if not candidates:
+            return ""
+        prefix = candidates[0]
+        for candidate in candidates[1:]:
+            # 逐个字符比较，缩短公共前缀
+            i = 0
+            while i < len(prefix) and i < len(candidate) and prefix[i] == candidate[i]:
+                i += 1
+            prefix = prefix[:i]
+            if not prefix:
+                break
+        return prefix
 
     def _show_candidates_in_console(self, candidates: list[str], is_command: bool):
         """在控制台输出候选列表，并重新显示当前输入行"""
@@ -272,24 +332,21 @@ class TerminalWidget(QWidget):
         self.output.setTextCursor(cursor)
 
     def _on_mouse_press(self, event):
-        """拦截鼠标点击事件，强制光标保持在命令输入位置"""
-        # 调用原始的 mousePressEvent
+        """鼠标点击事件：允许选择文本，只在点击输入区域时保持光标位置"""
+        # 调用原始的 mousePressEvent，允许正常选择文本
         QPlainTextEdit.mousePressEvent(self.output, event)
-        # 强制光标回到输入区域
+        # 如果点击位置在输入区域下方，强制光标回到输入区域
         cursor = self.output.textCursor()
         if cursor.position() < self._input_start_pos:
-            cursor.setPosition(self._input_start_pos)
-            self.output.setTextCursor(cursor)
+            # 只有在不是选择模式时才强制回到输入区
+            if not cursor.hasSelection():
+                cursor.setPosition(self._clamp_pos(self._input_start_pos))
+                self.output.setTextCursor(cursor)
 
     def _on_mouse_double_click(self, event):
-        """拦截鼠标双击事件，强制光标保持在命令输入位置"""
+        """鼠标双击事件：允许选择文本"""
         # 调用原始的 mouseDoubleClickEvent
         QPlainTextEdit.mouseDoubleClickEvent(self.output, event)
-        # 强制光标回到输入区域
-        cursor = self.output.textCursor()
-        if cursor.position() < self._input_start_pos:
-            cursor.setPosition(self._input_start_pos)
-            self.output.setTextCursor(cursor)
 
     def _get_local_file_completions(self, prefix: str) -> list[str]:
         """获取当前工作目录下匹配 prefix 的文件/目录名（本地实现）"""
@@ -357,7 +414,7 @@ class TerminalWidget(QWidget):
                     ["wsl.exe", "bash", "-c", "compgen -abck | sort -u"],
                     capture_output=True, text=True, timeout=5,
                 )
-                if result.returncode == 0:
+                if result.returncode == 0 and result.stdout:
                     self._cached_wsl_commands = sorted(set(
                         line.strip() for line in result.stdout.splitlines() if line.strip()
                     ))
@@ -533,7 +590,7 @@ class TerminalWidget(QWidget):
         cursor = self.output.textCursor()
         # 删除前缀
         prefix_len = len(self._completer_prefix)
-        cursor.setPosition(self._input_start_pos + self._completer_word_start)
+        cursor.setPosition(self._clamp_pos(self._input_start_pos + self._completer_word_start))
         cursor.movePosition(
             QTextCursor.MoveOperation.Right,
             QTextCursor.MoveMode.KeepAnchor,
@@ -569,9 +626,25 @@ class TerminalWidget(QWidget):
     def _recalc_input_buffer(self):
         """重新计算输入缓冲区"""
         cursor = self.output.textCursor()
-        cursor.setPosition(self._input_start_pos)
+        cursor.setPosition(self._clamp_pos(self._input_start_pos))
         cursor.movePosition(QTextCursor.MoveOperation.End, QTextCursor.MoveMode.KeepAnchor)
         self._input_buffer = cursor.selectedText()
+
+    def _clamp_pos(self, pos: int) -> int:
+        """将光标位置限制在文档有效范围内，避免 setPosition 越界警告"""
+        doc_len = self.output.document().characterCount()
+        # characterCount 含末尾隐含的块分隔符，有效范围 [0, doc_len-1]
+        max_pos = max(0, doc_len - 1)
+        return max(0, min(pos, max_pos))
+
+    def execute_command_directly(self, command: str) -> None:
+        """程序内部执行命令（点击执行按钮时使用），会保存输出到文件"""
+        # 设置保存输出标志
+        self._save_output_enabled = True
+        # 写入命令到输入缓冲区
+        self._input_buffer = command
+        # 执行命令
+        self._execute_command()
 
     def _execute_command(self):
         """执行当前输入的命令"""
@@ -580,6 +653,19 @@ class TerminalWidget(QWidget):
         cursor.movePosition(QTextCursor.MoveOperation.End)
         cursor.insertText("\n")
         self.output.setTextCursor(cursor)
+
+        # 记录当前命令，用于后续保存输出和命令历史
+        cmd = self._input_buffer.strip()
+        self._last_command = cmd
+        self._command_output_buffer = []
+        self._is_collecting_output = True
+
+        # 添加到命令历史（不重复添加相同命令）
+        if cmd:
+            if not self._command_history or self._command_history[-1] != cmd:
+                self._command_history.append(cmd)
+            self._history_index = len(self._command_history)
+            self._history_temp_buffer = ""
 
         # 写入进程 - 使用原始缓冲区内容（保留空格等）
         if self.process and self.process.state() != QProcess.ProcessState.NotRunning:
@@ -640,11 +726,86 @@ class TerminalWidget(QWidget):
     def _show_prompt(self):
         """显示命令提示符"""
         self._append_output(f">>> ")
+
+    def _history_navigate(self, direction: int) -> None:
+        """导航命令历史（direction: -1=上一条, 1=下一条）"""
+        if not self._command_history:
+            return
+
+        if direction == -1:
+            # 上一条
+            if self._history_index > 0:
+                if self._history_index == len(self._command_history):
+                    # 第一次按上箭头，保存当前输入
+                    self._history_temp_buffer = self._input_buffer
+                self._history_index -= 1
+                self._set_input_buffer(self._command_history[self._history_index])
+        elif direction == 1:
+            # 下一条
+            if self._history_index < len(self._command_history) - 1:
+                self._history_index += 1
+                self._set_input_buffer(self._command_history[self._history_index])
+            elif self._history_index == len(self._command_history) - 1:
+                # 到最后一条后再按，恢复临时输入
+                self._history_index = len(self._command_history)
+                self._set_input_buffer(self._history_temp_buffer)
+
+    def _set_input_buffer(self, text: str) -> None:
+        """设置输入缓冲区内容（替换当前输入行）"""
+        # 删除当前输入行内容
+        cursor = self.output.textCursor()
+        cursor.setPosition(self._clamp_pos(self._input_start_pos))
+        cursor.movePosition(QTextCursor.MoveOperation.End, QTextCursor.MoveMode.KeepAnchor)
+        cursor.removeSelectedText()
+        # 插入新内容
+        cursor.insertText(text)
+        self.output.setTextCursor(cursor)
+        self._input_buffer = text
         cursor = self.output.textCursor()
         cursor.movePosition(QTextCursor.MoveOperation.End)
         self.output.setTextCursor(cursor)
         self._input_start_pos = cursor.position()
         self._input_buffer = ""
+
+    def set_project_info(self, project_path: str = "", step_title: str = "") -> None:
+        """设置当前项目和步骤信息，用于保存命令输出"""
+        self._project_path = project_path
+        self._step_title = step_title
+
+    def _save_command_result(self, command: str, output: str) -> str | None:
+        """保存命令执行结果到 .workbuddy/results/ 目录"""
+        import datetime
+        import random
+        import os
+
+        if not self._project_path:
+            return None
+
+        try:
+            # 创建 results 目录
+            results_dir = os.path.join(self._project_path, ".workbuddy", "results")
+            os.makedirs(results_dir, exist_ok=True)
+
+            # 生成文件名
+            timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+            random_num = random.randint(1000, 9999)
+            filename = f"{timestamp}_{random_num}.md"
+            filepath = os.path.join(results_dir, filename)
+
+            # 写入结果
+            with open(filepath, "w", encoding="utf-8") as f:
+                f.write(f"# 命令执行结果\n\n")
+                f.write(f"**终端**: {self.name}\n\n")
+                f.write(f"**命令**: `{command}`\n\n")
+                f.write(f"**时间**: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n")
+                f.write("---\n\n")
+                f.write("```\n")
+                f.write(output)
+                f.write("\n```\n")
+
+            return filepath
+        except Exception:
+            return None
 
     # ---------- 进程管理 ----------
     def _init_process(self):
@@ -681,8 +842,12 @@ class TerminalWidget(QWidget):
     def stop(self):
         """终止进程"""
         if self.process and self.process.state() != QProcess.ProcessState.NotRunning:
+            # 先尝试优雅终止
             self.process.terminate()
-            self.process.waitForFinished(3000)
+            if not self.process.waitForFinished(2000):
+                # 超时后强制 kill
+                self.process.kill()
+                self.process.waitForFinished(1000)
 
     def closeEvent(self, event):
         self.stop()
@@ -703,16 +868,84 @@ class TerminalWidget(QWidget):
         clean_text = clean_text.replace('\x07', '')
         # 过滤 WSL 启动时的噪声输出
         clean_text = self._filter_wsl_startup_noise(clean_text)
+
+        # 收集命令输出（用于保存到文件）
+        if self._is_collecting_output and clean_text.strip():
+            self._command_output_buffer.append(clean_text)
+
         self._append_output(clean_text)
-        # 输出后更新输入起始位置（shell 会输出提示符如 root@note240417:/mnt/e/work# ）
+
+        # 尝试从 WSL 提示符中提取当前工作目录
+        if self._is_wsl:
+            self._extract_wsl_cwd_from_prompt(clean_text)
+
+        # 检测命令执行完成（通过提示符）
+        if self._is_collecting_output and self._detect_prompt(clean_text):
+            self._is_collecting_output = False
+            # 只有程序内部执行时才保存输出
+            if self._save_output_enabled and self._last_command and self._command_output_buffer:
+                full_output = "".join(self._command_output_buffer)
+                # 过滤掉提示符本身
+                full_output = self._strip_prompt_from_output(full_output)
+                if full_output.strip():
+                    self._save_and_emit_command_result(self._last_command, full_output)
+            # 重置保存标志
+            self._save_output_enabled = False
+            self._command_output_buffer = []
+            self._last_command = ""
+
+        # 每次输出后都更新输入起始位置，并显示命令提示符
         cursor = self.output.textCursor()
         cursor.movePosition(QTextCursor.MoveOperation.End)
         self._input_start_pos = cursor.position()
         self._input_buffer = ""
 
-        # 尝试从 WSL 提示符中提取当前工作目录
-        if self._is_wsl:
-            self._extract_wsl_cwd_from_prompt(clean_text)
+    def _detect_prompt(self, text: str) -> bool:
+        """检测文本中是否包含 shell 提示符（表示命令执行完成）。
+
+        策略：简单检测，只要检测到提示符模式就认为命令完成。
+        因为命令执行后，shell 会输出新的提示符。
+        """
+        lines = text.split('\n')
+        for line in lines:
+            stripped = line.strip()
+            if not stripped:
+                continue
+            # 检测常见提示符模式
+            # PowerShell: PS C:\path> 或 >
+            # WSL bash: user@host:/path$ 或 /path# 或 /path$
+            if stripped.startswith('PS ') and '>' in stripped:
+                return True
+            if stripped.endswith('$') or stripped.endswith('#') or stripped.endswith('>'):
+                # 确保不是普通文本行（提示符通常包含路径或特殊字符）
+                if any(c in stripped for c in [':', '/', '\\', '@', '~']):
+                    return True
+        return False
+
+    def _strip_prompt_from_output(self, output: str) -> str:
+        """从输出中移除提示符行"""
+        lines = output.split('\n')
+        filtered = []
+        for line in lines:
+            stripped = line.strip()
+            if stripped.startswith('PS ') and '>' in stripped:
+                continue
+            # 只移除明确的 bash 提示符（包含路径信息），不移除普通以 $ 结尾的行
+            if stripped.endswith('$') or stripped.endswith('#'):
+                if any(c in stripped for c in [':', '/', '\\', '@', '~']):
+                    continue
+            filtered.append(line)
+        return '\n'.join(filtered)
+
+    def _save_and_emit_command_result(self, command: str, output: str) -> None:
+        """保存命令结果，在本终端输出区显示保存路径，并发射信号通知外部"""
+        filepath = self._save_command_result(command, output)
+        if filepath:
+            # 在本终端的输出区显示保存路径（命令是在这里执行的）
+            self._append_output(f"[命令结果已保存] {filepath}\n")
+            if hasattr(self, 'command_finished'):
+                # 发射信号：命令完成，附带文件路径（外部不再需要重复显示）
+                self.command_finished.emit(command, filepath)
 
     @pyqtSlot(int, QProcess.ExitStatus)
     def on_process_finished(self, exit_code, _):

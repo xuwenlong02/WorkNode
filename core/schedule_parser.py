@@ -42,18 +42,8 @@ def parse_schedule(file_path: str) -> Optional[WorkStep]:
                 stack[-1].comments.append(comment)
             continue
 
-        # 解析 @STATUS 指令（新格式优先）
-        if stripped.upper().startswith("@STATUS"):
-            status_str = stripped[7:].strip()
-            status_map = {
-                "未开始": WorkStatus.NOT_STARTED,
-                "正在进行": WorkStatus.IN_PROGRESS,
-                "已完成": WorkStatus.COMPLETED,
-                "阻塞": WorkStatus.BLOCKED,
-            }
-            if status_str in status_map and stack[-1] is not root:
-                stack[-1].status = status_map[status_str]
-            continue
+        # 解析标题中的状态 [未开始]、[正在进行] 等
+        # 注意：标题行可能包含状态标记，如 "## 步骤标题 [未开始]"
 
         # 解析 @SKILLS 指令
         if stripped.upper().startswith("@SKILLS"):
@@ -79,12 +69,27 @@ def parse_schedule(file_path: str) -> Optional[WorkStep]:
                 stack[-1].output_files.append(output_str)
             continue
 
-        # 解析标题
+        # 解析标题（支持末尾状态标记 [未开始]、[正在进行] 等）
         heading_match = re.match(r"^(#{1,3})\s+(.+)", stripped)
         if heading_match:
             level = len(heading_match.group(1))
-            title = normalize_title(heading_match.group(2))
-            step = WorkStep(level=level, title=title)
+            raw_title = heading_match.group(2)
+            # 提取末尾的状态标记，如 "步骤标题 [未开始]"
+            status_match = re.match(r"(.+?)\s*\[(未开始|正在进行|已完成|阻塞)\]\s*$", raw_title)
+            if status_match:
+                title = normalize_title(status_match.group(1))
+                status_str = status_match.group(2)
+                status_map = {
+                    "未开始": WorkStatus.NOT_STARTED,
+                    "正在进行": WorkStatus.IN_PROGRESS,
+                    "已完成": WorkStatus.COMPLETED,
+                    "阻塞": WorkStatus.BLOCKED,
+                }
+                step_status = status_map.get(status_str, WorkStatus.NOT_STARTED)
+            else:
+                title = normalize_title(raw_title)
+                step_status = WorkStatus.NOT_STARTED
+            step = WorkStep(level=level, title=title, status=step_status)
 
             # 找到正确的父节点
             while len(stack) > 1 and stack[-1].level >= level:
@@ -101,20 +106,21 @@ def parse_schedule(file_path: str) -> Optional[WorkStep]:
 
 
 def save_schedule(file_path: str, root: WorkStep) -> None:
-    """将工作树写回 schedule.md，元数据统一放在末尾"""
+    """将工作树写回 schedule.md，状态写在标题末尾 [未开始]"""
     lines: list[str] = []
 
     def write_step(step: WorkStep) -> None:
         if step.level > 0:
-            lines.append(f"{'#' * step.level} {step.title}")
+            # 状态写在标题末尾
+            status_label = step.status.value
+            lines.append(f"{'#' * step.level} {step.title} [{status_label}]")
         # 评论
         for c in step.comments:
             lines.append(f"> {c}")
         # 工作内容
         for content_line in step.content:
             lines.append(content_line)
-        # 元数据统一放在末尾
-        lines.append(f"@STATUS {step.status.value}")
+        # 其他元数据放在末尾（不含 @STATUS）
         for s in step.skills:
             lines.append(f"@SKILLS {s}")
         for lesson in step.lessons:
@@ -173,9 +179,8 @@ def find_step_by_title(root: WorkStep, title: str) -> Optional[WorkStep]:
 
 
 def get_step_content_text(step: WorkStep) -> str:
-    """获取步骤的完整内容文本（用于显示）"""
+    """获取步骤的完整内容文本（用于显示，不含 @STATUS）"""
     parts: list[str] = []
-    parts.append(f"@STATUS {step.status.value}")
     if step.skills:
         parts.append("--- 技能 ---")
         for s in step.skills:

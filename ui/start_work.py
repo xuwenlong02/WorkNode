@@ -298,6 +298,9 @@ class StartWorkPanel(QWidget):
         schedule_path = (
             self._project.schedule_path if self._project else ""
         )
+        # 设置 MarkdownPreview 的项目路径，用于解析相对路径
+        if self._project and self._project.local_path:
+            self.editor.detail_preview.set_project_path(self._project.local_path)
         self.editor.set_step(step, schedule_path)
 
     def _on_step_saved(self) -> None:
@@ -321,22 +324,321 @@ class StartWorkPanel(QWidget):
         self._run_ai_with_prompt(raw)
 
     def _run_ai_with_prompt(self, user_input: str) -> None:
+        """执行 AI 协助：构建提示词并调用 main_window.run_ai"""
+        print(f"[DEBUG] StartWorkPanel._run_ai_with_prompt: {user_input[:50]}...")
         step = self.editor.current_step
         if not step:
+            self.ai_output_signal.emit("[提示] 请先在左侧工作树中选择一个步骤，再执行 AI\n")
             return
         editor_text = self.editor.editor_text
 
-        started, _ = self.ai_assistant.run(
-            user_input=user_input,
-            current_step=step,
-            editor_text=editor_text,
-            project=self._project,
-            session_id=self._project.session_id if self._project else None,
-            session_started=self._ai_session_started,
-            ai_output_handler=self.ai_output_signal.emit,
-        )
-        if started:
+        # 解析命令
+        clean_prompt, extra_args = self._parse_ai_command(user_input)
+
+        # 处理特殊命令
+        if extra_args.get("help"):
+            self.ai_output_signal.emit(self._get_ai_help_text())
+            self.ai_assistant.clear_input()
+            return
+
+        if extra_args.get("clear"):
+            self.ai_output_signal.emit("\n=== AI 输出已清空 ===\n\n")
+            self.ai_assistant.clear_input()
+            return
+
+        if extra_args.get("model") and not clean_prompt and not editor_text:
+            self.ai_output_signal.emit(f"\n=== 已切换模型: {extra_args['model']} ===\n")
+            return
+
+        # 构建提示词
+        scope_title = "整个项目" if step.level == 0 else step.title
+        full_prompt = self._build_ai_prompt(clean_prompt, editor_text, scope_title, extra_args)
+
+        # 构建 add_dirs
+        add_dirs = self._build_ai_add_dirs()
+
+        self.ai_assistant.clear_input()
+        self.ai_output_signal.emit(f"\n{'='*60}\n")
+        self.ai_output_signal.emit("【发送给 AI 的完整提示词】\n\n")
+        self.ai_output_signal.emit(full_prompt)
+        self.ai_output_signal.emit(f"\n{'='*60}\n\n")
+        self.ai_output_signal.emit(f"=== AI 开始处理: {scope_title} ===\n")
+
+        # 获取 MainWindow 实例（通过父级链查找，避免 activeWindow() 返回悬浮窗口）
+        main_window = self._get_main_window()
+        if main_window is None:
+            self.ai_output_signal.emit("[错误] 无法获取 MainWindow 实例\n")
+            return
+
+        # 设置 AI 运行状态
+        self.ai_assistant.set_running(True)
+
+        def _on_result(result: str) -> None:
+            """AI 完成回调"""
+            self.ai_assistant.set_running(False)
             self._ai_session_started = True
+            # 保存 AI 结果到文件
+            self._save_ai_result(result, step.title if step else "AI结果")
+
+        # 构建 system_prompt（项目信息、资源路径、约束等）
+        system_prompt = self._build_system_prompt(extra_args)
+
+        # 调用 main_window.run_ai
+        main_window.run_ai(
+            user_prompt=full_prompt,
+            system_prompt=system_prompt,
+            cwd=self._project.local_path if self._project else None,
+            add_dirs=add_dirs,
+            on_result=_on_result,
+            max_turns=5,
+            **self._build_extra_args(extra_args),
+        )
+
+    def _get_main_window(self):
+        """通过父级链查找 MainWindow 实例"""
+        parent = self.parent()
+        while parent is not None:
+            if hasattr(parent, 'run_ai'):
+                return parent
+            parent = parent.parent()
+        return None
+
+    def _parse_ai_command(self, text: str) -> tuple[str, dict]:
+        """解析 AI / 命令，返回 (clean_prompt, extra_args)"""
+        _SLASH_COMMANDS = {
+            "/init": "init",
+            "/compact": "compact",
+            "/clear": "clear",
+            "/cost": "cost",
+            "/memory": "memory",
+            "/help": "help",
+            "/model": "model",
+        }
+        lines = text.splitlines()
+        extra_args: dict = {}
+        clean_lines: list[str] = []
+
+        for line in lines:
+            stripped = line.strip()
+            if stripped.startswith("/"):
+                parts = stripped.split(None, 1)
+                cmd = parts[0].lower()
+                arg = parts[1] if len(parts) > 1 else ""
+
+                if cmd == "/model":
+                    extra_args["model"] = arg or "sonnet"
+                elif cmd in _SLASH_COMMANDS:
+                    extra_args[_SLASH_COMMANDS[cmd]] = True
+                else:
+                    clean_lines.append(line)
+            else:
+                clean_lines.append(line)
+
+        return "\n".join(clean_lines), extra_args
+
+    def _get_ai_help_text(self) -> str:
+        """获取 AI 帮助文本"""
+        return (
+            "\n=== AI 命令帮助 ===\n"
+            "/init       - 重新扫描项目，生成 CLAUDE.md\n"
+            "/model <名>  - 切换模型 (sonnet/opus/haiku)\n"
+            "/compact    - 压缩对话历史以节省上下文\n"
+            "/clear      - 清空当前 AI 输出\n"
+            "/cost       - 查看当前会话 token 用量\n"
+            "/memory     - 编辑项目 CLAUDE.md\n"
+            "/help       - 显示此帮助\n"
+            "Shift+Enter 换行，Enter 执行\n"
+            "========================\n\n"
+        )
+
+    def _build_ai_prompt(self, clean_prompt: str, editor_text: str, scope_title: str, extra_args: dict) -> str:
+        """构建 AI 用户提示词（工作步骤内容为核心任务，用户输入为辅助要求）"""
+        settings = load_settings()
+
+        prompt_parts = []
+        # 1. 当前工作步骤内容作为核心任务（放在最前，明确是要执行的工作）
+        prompt_parts.append(f"## 当前任务步骤：{scope_title}")
+        if editor_text:
+            processed = self._process_step_content(editor_text, settings)
+            prompt_parts.append("以下是当前步骤的具体工作内容，请按此内容执行：")
+            prompt_parts.append("```")
+            prompt_parts.append(processed)
+            prompt_parts.append("```")
+        else:
+            prompt_parts.append("（当前步骤无详细工作内容）")
+
+        # 2. 用户输入作为针对该任务的补充要求
+        prompt_parts.append(f"\n## 针对上述任务的补充要求")
+        if clean_prompt:
+            prompt_parts.append(clean_prompt)
+        else:
+            prompt_parts.append(
+                "请分析上述工作内容，提供详细的实现方案、代码或文档。"
+                "如果有代码需要修改，请给出完整的修改说明和代码片段。"
+            )
+
+        prompt_parts.append(
+            "\n请严格基于上方【当前任务步骤】的内容开展工作，结合补充要求执行，"
+            "不要脱离步骤内容自行发挥。"
+        )
+        return "\n".join(prompt_parts)
+
+    def _build_system_prompt(self, extra_args: dict) -> str:
+        """构建 AI 系统提示词（项目信息、资源路径、约束等）"""
+        settings = load_settings()
+
+        prompt_parts = []
+        # 1. 项目信息
+        if self._project:
+            prompt_parts.append("--- 项目信息 ---")
+            prompt_parts.append(f"项目名称: {self._project.name}")
+            prompt_parts.append(f"项目路径: {self._project.local_path}")
+            if self._project.url:
+                prompt_parts.append(f"Git URL: {self._project.url}")
+
+        # 2. 可用资源路径
+        prompt_parts.append("\n--- 可用资源路径 ---")
+        resource_paths = []
+        
+        p = getattr(settings, "knowledge_path", "")
+        if p and os.path.isdir(p):
+            resource_paths.append(f"  鸿蒙开发文档、参考资料可以优先查找知识库，路径为: {p}")
+        if resource_paths:
+            prompt_parts.extend(resource_paths)
+        else:
+            prompt_parts.append("  （未配置）")
+
+        # 3. 约束：禁止 AI 读取 schedule.md（仅非 init 命令时）
+        if not extra_args.get("init"):
+            prompt_parts.append("\n--- 重要约束 ---")
+            prompt_parts.append("⚠️ 禁止读取 .workbuddy/schedule.md 文件。")
+            prompt_parts.append("⚠️ 当前工作步骤的内容已在用户提示词中提供，请勿尝试读取该文件。")
+            prompt_parts.append("⚠️ 如有需要，请基于已提供的工作步骤内容进行分析。")
+            prompt_parts.append("⚠️ 不要分析整个项目计划，只关注当前工作步骤的内容。")
+
+        return "\n".join(prompt_parts)
+
+    def _build_ai_add_dirs(self) -> list[str]:
+        """构建 AI add_dirs（知识库、技能库、经验库）"""
+        settings = load_settings()
+        add_dirs: list[str] = []
+        for path_attr in ("knowledge_path", "skill_path", "lesson_path"):
+            p = getattr(settings, path_attr, "")
+            if p and os.path.isdir(p):
+                add_dirs.append(p)
+        return add_dirs
+
+    def _build_extra_args(self, extra_args: dict) -> dict:
+        """构建额外参数（支持 init, compact, model, strict 等）"""
+        result: dict = {}
+        if extra_args.get("model"):
+            result["model"] = extra_args["model"]
+        if extra_args.get("init"):
+            result["init"] = True
+            # init 需要扫描项目生成 CLAUDE.md，必须允许探索
+            result["strict"] = False
+        else:
+            # 非 init：任务内容已在 prompt 提供，禁用探索类工具，避免到处乱翻
+            result["strict"] = True
+        if extra_args.get("compact"):
+            result["compact"] = True
+        return result
+
+    def _save_ai_result(self, result: str, step_title: str) -> None:
+        """保存 AI 执行结果到 .workbuddy/results/ 目录"""
+        import datetime
+        import random
+
+        if not self._project or not self._project.local_path:
+            return
+
+        # 创建 results 目录
+        results_dir = os.path.join(self._project.local_path, ".workbuddy", "results")
+        os.makedirs(results_dir, exist_ok=True)
+
+        # 生成文件名：时间_随机数.md
+        timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        random_num = random.randint(1000, 9999)
+        filename = f"{timestamp}_{random_num}.md"
+        filepath = os.path.join(results_dir, filename)
+
+        # 写入结果
+        try:
+            with open(filepath, "w", encoding="utf-8") as f:
+                f.write(f"# AI 执行结果\n\n")
+                f.write(f"**步骤**: {step_title}\n\n")
+                f.write(f"**时间**: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n")
+                f.write("---\n\n")
+                f.write(result)
+
+            # 在当前步骤下添加 @OUTPUT（使用相对路径）
+            rel_path = os.path.relpath(filepath, self._project.local_path)
+            self._add_output_to_step(rel_path)
+
+            self.ai_output_signal.emit(f"\n[结果已保存] {filepath}\n")
+        except Exception as e:
+            self.ai_output_signal.emit(f"\n[错误] 保存结果失败: {e}\n")
+
+    def _add_output_to_step(self, filepath: str) -> None:
+        """在当前步骤的编辑器中添加 @OUTPUT 标记"""
+        if not self.editor.current_step or self.editor.current_step.level == 0:
+            return
+
+        # 获取当前编辑器内容
+        current_text = self.editor.editor_text
+        if not current_text:
+            return
+
+        # 检查是否已经存在该 @OUTPUT
+        if f"@OUTPUT {filepath}" in current_text:
+            return
+
+        # 在文件末尾添加 @OUTPUT（放在元数据区域，工作内容之后）
+        new_text = current_text.rstrip() + f"\n@OUTPUT {filepath}\n"
+        self.editor.detail_edit.setPlainText(new_text)
+        # 自动保存
+        self.editor.save()
+
+    def _process_step_content(self, text: str, settings) -> str:
+        """处理 @SKILLS / @OUTPUT 等标记，为 AI 构建上下文"""
+        lines = text.splitlines()
+        result: list[str] = []
+        output_files: list[str] = []
+
+        for line in lines:
+            stripped = line.strip()
+
+            if stripped.upper().startswith("@SKILLS"):
+                skills_str = stripped[7:].strip()
+                skill_path = getattr(settings, "skill_path", "")
+                if skills_str and skill_path:
+                    entries = []
+                    for s in skills_str.split(","):
+                        s = s.strip()
+                        if s:
+                            entries.append(f"{s}: {os.path.join(skill_path, f'{s}/SKILL.md')}")
+                    if entries:
+                        result.append("相关技能：")
+                        result.extend(f"  {e}" for e in entries)
+                continue
+
+            if stripped.upper().startswith("@OUTPUT"):
+                name = stripped[7:].strip()
+                if name:
+                    output_files.append(name)
+                continue
+
+            if stripped.startswith("@"):
+                continue
+
+            result.append(line)
+
+        # if output_files and self._project and self._project.local_path:
+        #     result.append("\n请将输出结果保存到以下文件：")
+        #     for name in output_files:
+        #         result.append(f"  {os.path.join(self._project.local_path, '.workbuddy', f'results/{name}')}")
+
+        return "\n".join(result)
 
     # ============================================================
     # 项目更新 / 终端同步
@@ -397,6 +699,10 @@ class StartWorkPanel(QWidget):
             self.log_signal.emit("[错误] 无法找到主窗口终端\n")
             return
 
+        # 设置终端的项目信息，用于保存命令输出
+        project_path = self._project.local_path if self._project else ""
+        step_title = self.editor.current_step.title if self.editor.current_step else ""
+
         term = terminal_type.lower()
         if term == "wsl":
             dock = getattr(parent, "dock_wsl", None)
@@ -404,11 +710,13 @@ class StartWorkPanel(QWidget):
             if dock is not None:
                 dock.raise_()
             if widget is not None:
-                proc = widget.process
-                if proc is not None and proc.state() != QProcess.ProcessState.NotRunning:
-                    proc.write((command + "\n").encode("utf-8"))
-                else:
-                    self.log_signal.emit("[错误] WSL 进程未运行\n")
+                widget.set_project_info(project_path, step_title)
+                # 连接命令完成信号（只连接一次）
+                if not hasattr(widget, '_command_connected'):
+                    widget.command_finished.connect(self._on_command_finished)
+                    widget._command_connected = True
+                # 使用程序内部执行方式（会保存输出）
+                widget.execute_command_directly(command)
             else:
                 self.log_signal.emit("[错误] WSL 终端组件未找到\n")
         elif term in ("powershell", "ps", "pwsh"):
@@ -417,14 +725,25 @@ class StartWorkPanel(QWidget):
             if dock is not None:
                 dock.raise_()
             if widget is not None:
-                proc = widget.process
-                if proc is not None and proc.state() != QProcess.ProcessState.NotRunning:
-                    proc.write((command + "\n").encode("utf-8"))
-                else:
-                    self.log_signal.emit("[错误] PowerShell 进程未运行\n")
+                widget.set_project_info(project_path, step_title)
+                # 连接命令完成信号（只连接一次）
+                if not hasattr(widget, '_command_connected'):
+                    widget.command_finished.connect(self._on_command_finished)
+                    widget._command_connected = True
+                # 使用程序内部执行方式（会保存输出）
+                widget.execute_command_directly(command)
             else:
                 self.log_signal.emit("[错误] PowerShell 终端组件未找到\n")
         else:
             self.log_signal.emit(
                 f"[警告] 未知的终端类型: {terminal_type}\n"
             )
+
+    def _on_command_finished(self, command: str, filepath: str) -> None:
+        """处理命令执行完成事件。
+
+        保存路径已在执行命令的终端窗口显示（由 TerminalWidget 负责），
+        这里无需再重复输出。
+        """
+        if not filepath:
+            return
