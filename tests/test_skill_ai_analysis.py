@@ -75,15 +75,19 @@ def test_run_claude_json_mode():
 
     # 获取 tests 目录路径作为 cwd
 
-    run_claude(
-        prompt,
+    from core.ai_module import ClaudeConfig
+    config = ClaudeConfig(
         cwd=tests_dir,
-        on_output=on_output,
-        on_error=on_error,
-        on_finished=on_finished,
         output_format="stream-json",
         max_turns=3,
         allowed_tools=["Read"],
+    )
+    run_claude(
+        prompt,
+        config=config,
+        on_output=on_output,
+        on_error=on_error,
+        on_finished=on_finished,
     )
 
     # 等待进程完成

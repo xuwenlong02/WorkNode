@@ -18,7 +18,7 @@ from ui.skill_manager import SkillManagerPanel
 from ui.settings_panel import SettingsPanel
 from ui.terminal_widget import TerminalWidget
 from ui.markdown_preview import MarkdownPreview
-from core.ai_module import run_claude
+from core.ai_module import run_claude, ClaudeConfig
 
 
 class MainWindow(QMainWindow):
@@ -466,24 +466,28 @@ class MainWindow(QMainWindow):
                 full_result = "".join(result_parts)
                 on_result(full_result)
 
+        # 构建 ClaudeConfig
+        config = ClaudeConfig(
+            system_prompt=system_prompt,
+            session_id=session_id,
+            resume=resume,
+            cwd=cwd,
+            add_dirs=add_dirs,
+            model=model,
+            compact=compact,
+            init=init,
+            strict=strict,
+            allowed_tools=allowed_tools,
+            max_turns=max_turns,
+        )
+
         # 调用底层 run_claude
         run_claude(
             user_prompt=user_prompt,
-            system_prompt=system_prompt,
-            cwd=cwd,
-            add_dirs=add_dirs,
-            max_turns=max_turns,
-            output_format="stream-json",
-            allowed_tools=allowed_tools,
-            model=model,
+            config=config,
             on_output=_on_output,
             on_error=_on_error,
             on_finished=_on_finished,
-            init=init,
-            compact=compact,
-            strict=strict,
-            session_id=session_id,
-            resume=resume,
             on_session_id=on_session_id,
         )
 
