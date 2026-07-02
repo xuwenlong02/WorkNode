@@ -118,6 +118,14 @@ class TerminalWidget(QWidget):
                         self.process.terminate()
                 return True
 
+            # Ctrl+Z: 发送挂起信号（PowerShell/WSL 中暂停前台进程）
+            if key == Qt.Key.Key_Z and modifiers == Qt.KeyboardModifier.ControlModifier:
+                if self.process and self.process.state() != QProcess.ProcessState.NotRunning:
+                    self._append_output("^Z\n")
+                    # 发送 Ctrl+Z 字符到进程（ASCII 26 = SUB/EOF）
+                    self.process.write(b'\x1a')
+                return True
+
             # Ctrl+A: 全选（只选输入区域）
             if key == Qt.Key.Key_A and modifiers == Qt.KeyboardModifier.ControlModifier:
                 cursor = self.output.textCursor()
@@ -220,6 +228,11 @@ class TerminalWidget(QWidget):
             if key_event.text() and not modifiers & (
                 Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.MetaModifier
             ):
+                # 确保光标在输入区域内
+                cursor = self.output.textCursor()
+                if cursor.position() < self._input_start_pos:
+                    cursor.movePosition(QTextCursor.MoveOperation.End)
+                    self.output.setTextCursor(cursor)
                 if self._is_wsl and self._completer_candidates:
                     self._hide_completer_popup()
                 self._insert_input_char(key_event.text())
@@ -332,7 +345,7 @@ class TerminalWidget(QWidget):
         self.output.setTextCursor(cursor)
 
     def _on_mouse_press(self, event):
-        """鼠标点击事件：允许选择文本，只在点击输入区域时保持光标位置"""
+        """鼠标点击事件：允许选择文本，点击后如果开始输入则光标回到输入区域末尾"""
         # 调用原始的 mousePressEvent，允许正常选择文本
         QPlainTextEdit.mousePressEvent(self.output, event)
         # 如果点击位置在输入区域下方，强制光标回到输入区域
@@ -611,7 +624,12 @@ class TerminalWidget(QWidget):
 
     def _insert_input_char(self, text: str):
         """插入字符到输入缓冲区"""
+        # 确保光标在输入区域内，如果不在则强制回到末尾
         cursor = self.output.textCursor()
+        if cursor.position() < self._input_start_pos:
+            cursor.movePosition(QTextCursor.MoveOperation.End)
+            self.output.setTextCursor(cursor)
+
         # 获取当前光标位置相对于输入起始位置的偏移
         rel_pos = cursor.position() - self._input_start_pos
         rel_pos = max(0, min(rel_pos, len(self._input_buffer)))
@@ -648,6 +666,9 @@ class TerminalWidget(QWidget):
 
     def _execute_command(self):
         """执行当前输入的命令"""
+        # 重新计算输入缓冲区（从提示符后到文档末尾），确保包含所有输入内容
+        self._recalc_input_buffer()
+
         # 换行，准备显示输出
         cursor = self.output.textCursor()
         cursor.movePosition(QTextCursor.MoveOperation.End)
@@ -752,7 +773,7 @@ class TerminalWidget(QWidget):
 
     def _set_input_buffer(self, text: str) -> None:
         """设置输入缓冲区内容（替换当前输入行）"""
-        # 删除当前输入行内容
+        # 删除当前输入行内容（从提示符后开始到文档末尾）
         cursor = self.output.textCursor()
         cursor.setPosition(self._clamp_pos(self._input_start_pos))
         cursor.movePosition(QTextCursor.MoveOperation.End, QTextCursor.MoveMode.KeepAnchor)
@@ -761,11 +782,10 @@ class TerminalWidget(QWidget):
         cursor.insertText(text)
         self.output.setTextCursor(cursor)
         self._input_buffer = text
-        cursor = self.output.textCursor()
+        # 光标移到行尾
         cursor.movePosition(QTextCursor.MoveOperation.End)
         self.output.setTextCursor(cursor)
-        self._input_start_pos = cursor.position()
-        self._input_buffer = ""
+        # 保持 _input_start_pos 不变（提示符位置），不要更新为新内容的末尾
 
     def set_project_info(self, project_path: str = "", step_title: str = "") -> None:
         """设置当前项目和步骤信息，用于保存命令输出"""
@@ -897,7 +917,9 @@ class TerminalWidget(QWidget):
         # 每次输出后都更新输入起始位置，并显示命令提示符
         cursor = self.output.textCursor()
         cursor.movePosition(QTextCursor.MoveOperation.End)
-        self._input_start_pos = cursor.position()
+        # 只有在没有用户输入时才更新 _input_start_pos，避免覆盖用户正在输入的内容
+        if not self._input_buffer:
+            self._input_start_pos = cursor.position()
         self._input_buffer = ""
 
     def _detect_prompt(self, text: str) -> bool:

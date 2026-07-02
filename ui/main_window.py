@@ -402,6 +402,9 @@ class MainWindow(QMainWindow):
         init: bool = False,
         compact: bool = False,
         strict: bool = False,
+        session_id: str | None = None,
+        resume: bool = False,
+        on_session_id: Callable[[str], None] | None = None,
     ) -> None:
         """
         统一的 AI 调用接口。
@@ -479,6 +482,9 @@ class MainWindow(QMainWindow):
             init=init,
             compact=compact,
             strict=strict,
+            session_id=session_id,
+            resume=resume,
+            on_session_id=on_session_id,
         )
 
     def closeEvent(self, event) -> None:

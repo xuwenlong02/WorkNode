@@ -321,9 +321,9 @@ class StartWorkPanel(QWidget):
     def _run_ai(self) -> None:
         """从悬浮窗口获取输入并执行 AI（供外部调用）"""
         raw = self.ai_assistant.get_input()
-        self._run_ai_with_prompt(raw)
+        self._run_ai_with_prompt(raw, [])
 
-    def _run_ai_with_prompt(self, user_input: str) -> None:
+    def _run_ai_with_prompt(self, user_input: str, selected_tools: list[str] | None = None) -> None:
         """执行 AI 协助：构建提示词并调用 main_window.run_ai"""
         print(f"[DEBUG] StartWorkPanel._run_ai_with_prompt: {user_input[:50]}...")
         step = self.editor.current_step
@@ -383,6 +383,23 @@ class StartWorkPanel(QWidget):
         # 构建 system_prompt（项目信息、资源路径、约束等）
         system_prompt = self._build_system_prompt(extra_args)
 
+        # 会话续接：用项目的 session_id，首次用 --session-id 指定，后续用 --resume 延续
+        project_session_id = self._project.session_id if self._project else ""
+        resume = self._ai_session_started and bool(project_session_id)
+
+        def _on_session_id(new_sid: str) -> None:
+            """Claude 返回的 session_id，回写到项目并持久化"""
+            if new_sid and self._project and self._project.session_id != new_sid:
+                self._project.session_id = new_sid
+                self._persist_session_id(new_sid)
+
+        # 用户在悬浮窗口勾选的工具白名单；非空时覆盖默认白名单，并关闭 strict
+        # （让用户完全控制工具权限；空则用默认 strict 白名单）
+        extra = self._build_extra_args(extra_args)
+        if selected_tools:
+            extra["allowed_tools"] = selected_tools
+            extra["strict"] = False
+
         # 调用 main_window.run_ai
         main_window.run_ai(
             user_prompt=full_prompt,
@@ -391,7 +408,10 @@ class StartWorkPanel(QWidget):
             add_dirs=add_dirs,
             on_result=_on_result,
             max_turns=5,
-            **self._build_extra_args(extra_args),
+            session_id=project_session_id or None,
+            resume=resume,
+            on_session_id=_on_session_id,
+            **extra,
         )
 
     def _get_main_window(self):
@@ -402,6 +422,19 @@ class StartWorkPanel(QWidget):
                 return parent
             parent = parent.parent()
         return None
+
+    def _persist_session_id(self, session_id: str) -> None:
+        """将 session_id 写回项目的 .workbuddy/session_id.txt（跨进程重启续接）"""
+        if not self._project or not self._project.local_path or not session_id:
+            return
+        try:
+            session_file = os.path.join(
+                self._project.local_path, ".workbuddy", "session_id.txt"
+            )
+            with open(session_file, "w", encoding="utf-8") as f:
+                f.write(session_id)
+        except Exception as e:
+            print(f"[DEBUG] 持久化 session_id 失败: {e}")
 
     def _parse_ai_command(self, text: str) -> tuple[str, dict]:
         """解析 AI / 命令，返回 (clean_prompt, extra_args)"""
@@ -496,24 +529,30 @@ class StartWorkPanel(QWidget):
             if self._project.url:
                 prompt_parts.append(f"Git URL: {self._project.url}")
 
-        # 2. 可用资源路径
-        prompt_parts.append("\n--- 可用资源路径 ---")
-        resource_paths = []
-        
-        p = getattr(settings, "knowledge_path", "")
-        if p and os.path.isdir(p):
-            resource_paths.append(f"  鸿蒙开发文档、参考资料可以优先查找知识库，路径为: {p}")
-        if resource_paths:
-            prompt_parts.extend(resource_paths)
+        # 2. 知识库（鸿蒙文档等）：明确告诉 AI 遇到不懂的去这里查
+        prompt_parts.append("\n--- 知识库（优先查询） ---")
+        kp = getattr(settings, "knowledge_path", "")
+        if kp and os.path.isdir(kp):
+            prompt_parts.append(f"知识库路径: {kp}")
+            prompt_parts.append(
+                "当遇到鸿蒙接口、API、组件用法等不确定的内容时，"
+                "请优先用 Grep/Glob 在上述知识库路径下检索查询，再作答。"
+            )
+            prompt_parts.append(
+                "技能库路径: " + (getattr(settings, "skill_path", "") or "（未配置）")
+                + "  经验库路径: " + (getattr(settings, "lesson_path", "") or "（未配置）")
+            )
         else:
-            prompt_parts.append("  （未配置）")
+            prompt_parts.append("（未配置知识库）")
 
-        # 3. 约束：禁止 AI 读取 schedule.md（仅非 init 命令时）
+        # 3. 约束：禁止漫游项目代码，但知识库/技能库/经验库可查
         if not extra_args.get("init"):
-            prompt_parts.append("\n--- 重要约束 ---")
+            prompt_parts.append("\n--- 行为约束 ---")
+            prompt_parts.append("⚠️ 当前工作步骤内容已在用户提示词中提供，直接基于该内容分析。")
             prompt_parts.append("⚠️ 禁止读取 .workbuddy/schedule.md 文件。")
-            prompt_parts.append("⚠️ 当前工作步骤的内容已在用户提示词中提供，请勿尝试读取该文件。")
-            prompt_parts.append("⚠️ 如有需要，请基于已提供的工作步骤内容进行分析。")
+            prompt_parts.append("⚠️ 不要漫游、扫描、遍历【项目源码目录】（不要 ls/find 项目代码、不要 glob 项目文件结构）。")
+            prompt_parts.append("⚠️ 仅当用户明确要求修改某文件、或步骤内容指明具体文件路径时，才读取该源码文件。")
+            prompt_parts.append("✅ 上述知识库/技能库/经验库目录可以用 Grep/Glob 检索查询（这是允许的）。")
             prompt_parts.append("⚠️ 不要分析整个项目计划，只关注当前工作步骤的内容。")
 
         return "\n".join(prompt_parts)

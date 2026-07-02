@@ -24,7 +24,7 @@ class AIAssistant(QWidget):
     """
 
     ai_output_signal = pyqtSignal(str)  # 流式输出（给主窗口显示）
-    ai_run_requested = pyqtSignal(str)  # 请求执行 AI（携带用户输入文本）
+    ai_run_requested = pyqtSignal(str, list)  # 请求执行 AI（用户输入文本, 勾选的工具列表）
     tool_placeholder_signal = pyqtSignal(str, str)  # 工具调用占位符 (tool_id, summary)
     tool_result_signal = pyqtSignal(str, str, str, bool, bool)  # 工具结果 (tool_id, content, summary, is_error, expanded)
 
@@ -56,7 +56,7 @@ class AIAssistant(QWidget):
             "padding: 6px 10px;"
         )
         self.force_stop_btn.clicked.connect(self._on_force_stop_clicked)
-        self.force_stop_btn.setVisible(False)  # 默认隐藏，运行时显示
+        self.force_stop_btn.setVisible(True)  # 始终可见，随时可强制停止
         layout.addWidget(self.force_stop_btn)
 
     # ---- 公共接口 ----
@@ -107,9 +107,12 @@ class AIAssistant(QWidget):
             self._set_active(True)
 
     def _on_execute_requested(self, text: str) -> None:
-        """处理执行请求，发射 ai_run_requested 信号"""
+        """处理执行请求，发射 ai_run_requested 信号（携带勾选的工具）"""
         print(f"[DEBUG] AIAssistant._on_execute_requested: {text[:50]}...")
-        self.ai_run_requested.emit(text)
+        tools = []
+        if self._ai_window and hasattr(self._ai_window, "get_selected_tools"):
+            tools = self._ai_window.get_selected_tools()
+        self.ai_run_requested.emit(text, tools)
 
     def _set_active(self, active: bool) -> None:
         """设置悬浮窗口激活状态（按钮样式切换）。
@@ -163,9 +166,13 @@ class AIAssistant(QWidget):
         # （可选：发射信号让业务层检查）
 
     def _set_running(self, running: bool) -> None:
-        """设置 AI 运行状态，更新按钮显示"""
+        """设置 AI 运行状态，更新按钮显示。
+
+        强制停止按钮始终可见（无法可靠判断进程是否真停，保留兜底入口）。
+        """
         self._is_running = running
-        self.force_stop_btn.setVisible(running)
+        # 强制停止按钮始终可见，用户随时可点
+        self.force_stop_btn.setVisible(True)
         if running:
             self.ai_float_btn.setText("⏹️ 停止 AI")
             self.ai_float_btn.setToolTip("点击温和停止 AI（失败再用 💀强制停止）")

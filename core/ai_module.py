@@ -116,6 +116,7 @@ def stop_claude() -> bool:
     """温和停止当前 Claude 进程（先 terminate，超时才 kill 单进程）。
 
     适用于正常停止场景，让 Claude 有机会收尾。
+    只有在进程确实被停止后才重置全局变量，失败时保留以便后续强制停止。
     """
     global _process, _process_pid
     if _process is None:
@@ -127,35 +128,40 @@ def stop_claude() -> bool:
         except subprocess.TimeoutExpired:
             _process.kill()
             _process.wait(timeout=1)
-        return True
-    except Exception:
-        return False
-    finally:
+        # 进程成功停止后才重置全局变量
         _process = None
         _process_pid = None
+        return True
+    except Exception:
+        # 进程停止失败，保留全局变量以便后续强制停止
+        return False
 
 
 def force_kill_claude() -> bool:
     """强制停止：杀掉整个进程树（含所有 Node 子进程）。
 
     适用于 stop_claude 无效（进程卡住、孤儿进程残留）时手动触发。
+    即使 _process 为 None，只要 _process_pid 还在就尝试杀进程树。
     """
     global _process, _process_pid
     if _process_pid is None and _process is None:
         return False
     pid = _process_pid
     proc = _process
+    # 先重置全局变量，避免重复操作
     _process = None
     _process_pid = None
+    killed = False
     if pid is not None:
-        _kill_process_tree(pid)
+        killed = _kill_process_tree(pid) or killed
     if proc is not None:
         try:
             proc.kill()
             proc.wait(timeout=2)
+            killed = True
         except Exception:
             pass
-    return True
+    return killed
 
 
 def is_claude_running() -> bool:
@@ -438,10 +444,10 @@ DEFAULT_ALLOWED_TOOLS = [
     "AskUserQuestion",
 ]
 
-# 严格模式工具白名单：禁用主动探索类工具（Glob/Grep/WebSearch/WebFetch），
-# 避免任务内容已提供时 Claude 仍到处扫文件/搜索。
+# 严格模式工具白名单：保留 Glob/Grep 供查询知识库/技能库，
+# 仅禁用 WebSearch/WebFetch（避免上网漫游），靠 prompt 约束禁止漫游项目代码。
 STRICT_ALLOWED_TOOLS = [
-    "Read", "Write", "Edit",
+    "Read", "Write", "Edit", "Glob", "Grep",
     "Bash(git:*)", "Bash(npm:*)", "Bash(pip:*)", "Bash(python:*)",
     "TaskCreate", "TaskGet", "TaskList", "TaskUpdate", "TaskStop",
     "AskUserQuestion",
@@ -572,9 +578,11 @@ def run_claude(
     if compact:
         claude_args.append("--compact")
 
-    # system_prompt：通过 --system-prompt 传入
+    # system_prompt：用 --append-system-prompt 追加（保留默认 system prompt，
+    # 这样 Claude 仍会自动发现并读取项目的 CLAUDE.md）。
+    # 若用 --system-prompt 会覆盖默认 prompt，导致 CLAUDE.md 不被注入。
     if system_prompt:
-        claude_args.extend(["--system-prompt", system_prompt])
+        claude_args.extend(["--append-system-prompt", system_prompt])
     print(f"[DEBUG] user_prompt: {user_prompt}")
     print(f"[DEBUG] system_prompt: {system_prompt}")
 
@@ -588,8 +596,14 @@ def run_claude(
         tools = STRICT_ALLOWED_TOOLS
     else:
         tools = DEFAULT_ALLOWED_TOOLS
+    print(f"[DEBUG] strict={strict}, tools={tools}")
     for tool in tools:
         claude_args.extend(["--allowedTools", tool])
+
+    # strict 模式：禁用网络搜索（避免上网漫游），保留 Glob/Grep 供查询知识库
+    if strict:
+        for tool in ("WebSearch", "WebFetch"):
+            claude_args.extend(["--disallowedTools", tool])
 
     claude_args.extend(["--max-turns", str(max_turns)])
     # 构建最终命令

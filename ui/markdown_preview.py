@@ -749,23 +749,24 @@ class MarkdownPreview(QWidget):
 
     def _markdown_to_html(self, text: str) -> str:
         """Markdown 转 HTML，处理 @LESSON 指令并添加执行按钮"""
-        # 1. 处理 @LESSON 指令：加载外部 .md 文件并替换变量
+        # 1. 自动将纯文本中的 URL 转换为 Markdown 链接语法（必须在 @LESSON 展开前执行，
+        #    避免 LESSON 内容生成 HTML 后再次匹配到 <a> 标签内的 URL）
+        text = self._auto_link_urls(text)
+
+        # 2. 处理 @LESSON 指令：加载外部 .md 文件并替换变量
         text = self._expand_lessons(text)
 
-        # 2. 处理 @OUTPUT 指令：渲染为可折叠块
+        # 3. 处理 @OUTPUT 指令：渲染为可折叠块
         text = self._expand_output_blocks(text)
 
-        # 3. 处理 <!-- @OUTPUT_SHOW path --> 指令：手动显示输出文件
+        # 4. 处理 <!-- @OUTPUT_SHOW path --> 指令：手动显示输出文件
         text = self._expand_output_show(text)
 
-        # 4. 处理操作调用和结果标记（[ACTION_USE:id] 和 [ACTION_RESULT:id]）
+        # 5. 处理操作调用和结果标记（[ACTION_USE:id] 和 [ACTION_RESULT:id]）
         text = self._expand_action_markers(text)
 
-        # 5. 处理 IN/OUT 折叠块
+        # 6. 处理 IN/OUT 折叠块
         text = self._expand_inout_blocks(text)
-
-        # 6. 自动将纯文本中的 URL 转换为 Markdown 链接语法
-        text = self._auto_link_urls(text)
 
         # 7. 使用 markdown 库转换基础 HTML
         html = md_lib.markdown(text, extensions=["extra", "tables", "fenced_code", "toc", "sane_lists"])
@@ -948,6 +949,9 @@ class MarkdownPreview(QWidget):
                 for key, value in params.items():
                     content = content.replace(f"{{{key}}}", value)
 
+                # 自动将纯文本 URL 转换为 Markdown 链接（LESSON 内部也启用自动链接）
+                content = self._auto_link_urls(content)
+
                 # 将内容中的 markdown 转换为 HTML
                 content_html = md_lib.markdown(
                     content,
@@ -1047,6 +1051,11 @@ class MarkdownPreview(QWidget):
 
         return self._OUTPUT_SHOW_RE.sub(_replace_show, text)
 
+    # 行内代码正则：匹配 `...` 或 ``...`` 包裹的内容
+    _INLINE_CODE_RE = re.compile(r'`[^`]+`')
+    # 引用块行正则：匹配以 > 开头的行（包括 > 后的空格）
+    _BLOCKQUOTE_RE = re.compile(r'^>[ \t].*$', re.MULTILINE)
+
     def _auto_link_urls(self, text: str) -> str:
         """
         自动将纯文本中的 URL 转换为 Markdown 链接语法 [text](url)。
@@ -1054,26 +1063,32 @@ class MarkdownPreview(QWidget):
         只转换未被 Markdown 链接语法包裹的 URL，避免重复转换。
         支持的协议：http://, https://, ftp://, file://
 
-        跳过代码块（``` 包裹的内容），避免代码中的 URL 被转成链接，
-        导致可编辑代码块执行时取到链接文本而非原始 URL。
+        跳过以下区域中的 URL：
+        - 代码块（``` 或 ~~~ 包裹的内容）
+        - 行内代码（`...` 包裹的内容）
+        - 引用块（> 开头的行）
+        避免代码/配置中的 URL 被转成链接，导致显示异常或执行错误。
         """
         import html as _html
 
         def _replace_url(match):
             url = match.group(0)
-            # 对 URL 中的特殊字符进行转义（用于 Markdown 链接语法）
-            # 但保留原始 URL 作为链接文本
+            # 保留原始 URL 作为链接文本
             return f"[{url}]({url})"
 
-        # 按 fenced code block 分割，只对非代码块部分做 URL 替换
-        # 匹配 ```...``` 或 ~~~...~~~ 包裹的代码块
-        _FENCE_RE = re.compile(r'(```|~~~)[\s\S]*?\1', re.MULTILINE)
+        # 保护区域正则：匹配 fenced code block、inline code、blockquote 行
+        # 按优先级排序：先匹配 fenced code block（跨行），再匹配其他
+        _PROTECTED_RE = re.compile(
+            r'(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`]+`|^>[ \t].*$)',
+            re.MULTILINE
+        )
+
         result_parts = []
         last_end = 0
-        for m in _FENCE_RE.finditer(text):
-            # 替换代码块之前的普通文本
+        for m in _PROTECTED_RE.finditer(text):
+            # 替换保护区域之前的普通文本
             result_parts.append(self._URL_RE.sub(_replace_url, text[last_end:m.start()]))
-            # 代码块原样保留
+            # 保护区域原样保留
             result_parts.append(m.group(0))
             last_end = m.end()
         # 替换最后一段普通文本

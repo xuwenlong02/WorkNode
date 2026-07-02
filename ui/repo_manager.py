@@ -137,14 +137,14 @@ class RepoManagerPanel(QWidget):
         header = self.pr_table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)   # 标题
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Interactive)   # 状态
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Interactive)   # 创建时间
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Interactive)   # 创建者
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Interactive)   # CI/合并
         header.setSectionResizeMode(4, QHeaderView.ResizeMode.Interactive)   # Labels
         header.setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)        # PR 地址（填满右侧）
         # 初始列宽，合理分配
         self.pr_table.setColumnWidth(0, 300)   # 标题
         self.pr_table.setColumnWidth(1, 80)    # 状态
-        self.pr_table.setColumnWidth(2, 100)   # 创建时间
+        self.pr_table.setColumnWidth(2, 160)   # 创建者（用户名/时间/邮箱多行）
         self.pr_table.setColumnWidth(3, 90)    # CI/合并
         self.pr_table.setColumnWidth(4, 180)   # Labels
         # 拖拽整列调整，按需隐藏多余头部

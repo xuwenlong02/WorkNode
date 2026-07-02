@@ -14,7 +14,7 @@ from models.data_models import MergeRequest
 PR_COLUMNS = [
     ("标题", "title"),
     ("状态", "state"),
-    ("创建时间", "created_at"),
+    ("创建者", "author"),  # 用户名/创建时间/邮箱 多行
     ("CI/合并", "ci_merge"),  # CI + 可合并 + 合并检查 合并为一列
     ("Labels", "labels"),
     ("PR 地址", "url"),
@@ -67,8 +67,16 @@ class PRTableModel(QStandardItemModel):
             state_item.setForeground(_STATE_COLORS.get(pr.state, QColor("#7f8c8d")))
             state_item.setEditable(False)
             row_items.append(state_item)
-            # 创建时间
-            row_items.append(self._plain(pr.created_at[:10] if pr.created_at else ""))
+            # 创建者列：紧凑单行 "用户名（邮箱）创建时间：2026-07-01"
+            name = pr.author_name or "未知"
+            email_part = f"（{pr.author_email}）" if pr.author_email else ""
+            created = pr.created_at[:10] if pr.created_at else ""
+            time_part = f" 创建时间：{created}" if created else ""
+            author_text = f"{name}{email_part}{time_part}" if (email_part or time_part) else name
+            author_item = QStandardItem(author_text)
+            author_item.setEditable(False)
+            author_item.setToolTip(author_text)
+            row_items.append(author_item)
             # CI/合并列：多行显示，icon 列对齐（"CI:"补全角空格对齐"可合并:"）
             ci_text = _check_text(pr.ci_state_passed)
             merge_ok = (pr.can_merge_check is True) and (pr.mergeable is True)
