@@ -404,7 +404,6 @@ class StartWorkPanel(QWidget):
             cwd=self._project.local_path if self._project else None,
             add_dirs=add_dirs,
             on_result=_on_result,
-            max_turns=5,
             session_id=project_session_id or None,
             resume=resume,
             on_session_id=_on_session_id,

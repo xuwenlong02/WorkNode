@@ -8,9 +8,11 @@ from typing import Callable, Optional
 
 from claude_agent_sdk import ClaudeSDKClient, ClaudeAgentOptions
 
+import json
+
 from core.ai_module.config import ClaudeConfig
 from core.ai_module.utils import format_api_error
-from core.ai_module.logger import logger, _truncate
+from core.ai_module.logger import logger, _truncate, _to_json_serializable
 from core.ai_module.options_builder import (
     check_input_length,
     check_session_exists,
@@ -59,6 +61,7 @@ class ClaudeAIClient:
         options: ClaudeAgentOptions,
         emit_output: OutputCallback,
         emit_error: ErrorCallback,
+        emit_usage: Optional[UsageCallback] = None,
     ) -> None:
         """执行 SDK 查询并分发消息"""
         logger.info("SDK 连接开始")
@@ -88,27 +91,24 @@ class ClaudeAIClient:
                         emit_error("")  # 占位，触发 finished
                     return
 
-                from claude_agent_sdk import (
-                    SystemMessage, AssistantMessage,
-                    UserMessage, ResultMessage,
-                )
+                # 用 type name 判断，避免不同模块的类导致 isinstance 失败
+                msg_type_name = type(message).__name__
+                logger.debug("收到 SDK 消息: %s", msg_type_name)
 
-                logger.debug("收到 SDK 消息: %s", msg_type)
-
-                if isinstance(message, SystemMessage):
+                if msg_type_name == "SystemMessage":
                     handle_system_message(message, emit_output)
                     continue
 
-                if isinstance(message, AssistantMessage):
+                if msg_type_name == "AssistantMessage":
                     handle_assistant_message(message, emit_output)
                     continue
 
-                if isinstance(message, UserMessage):
+                if msg_type_name == "UserMessage":
                     handle_user_message(message, emit_output)
                     continue
 
-                if isinstance(message, ResultMessage):
-                    handle_result_message(message, emit_output, emit_error)
+                if msg_type_name == "ResultMessage":
+                    handle_result_message(message, emit_output, emit_error, emit_usage)
                     continue
 
         logger.info("SDK 流正常结束")
@@ -121,6 +121,7 @@ class ClaudeAIClient:
         config: ClaudeConfig,
         emit_output: OutputCallback,
         emit_error: ErrorCallback,
+        emit_usage: Optional[UsageCallback] = None,
     ) -> None:
         """带完整错误处理的 SDK 调用"""
         # init 模式替换提示词
@@ -130,22 +131,15 @@ class ClaudeAIClient:
                 "增加约束：不可以读取.workbuddy/schedule.md"
             )
 
-        # ===== 关键日志：入口（提示词、系统提示词、核心配置）=====
-        logger.info(
-            "=== AI 调用入口 ===\n"
-            "  model=%s\n"
-            "  cwd=%s\n"
-            "  permission_mode=%s\n"
-            "  max_turns=%s strict=%s init=%s\n"
-            "  session_id=%s resume=%s\n"
-            "  system_prompt=%s\n"
-            "  user_prompt=%s",
-            config.model, config.cwd, config.permission_mode,
-            config.max_turns, config.strict, config.init,
-            config.session_id, config.resume,
-            _truncate(config.system_prompt, 500),
-            _truncate(user_prompt, 1000),
-        )
+        # ===== 关键日志：入口（ClaudeConfig JSON 格式）=====
+        try:
+            config_dict = _to_json_serializable(config)
+            logger.info(
+                "=== AI 调用入口 (ClaudeConfig JSON):\n%s",
+                json.dumps(config_dict, ensure_ascii=False, indent=2),
+            )
+        except Exception:
+            logger.warning("ClaudeConfig JSON 序列化失败，降级为 repr")
 
         # 输入长度检查
         ok, error_msg = check_input_length(user_prompt, config.system_prompt)
@@ -160,26 +154,19 @@ class ClaudeAIClient:
         # 构建选项
         options = build_options(config, session_exists, emit_output)
 
-        # ===== 关键日志：最终传给 SDK 的 options 关键字段 =====
-        logger.info(
-            "构建 ClaudeAgentOptions:\n"
-            "  allowed_tools=%s\n"
-            "  disallowed_tools=%s\n"
-            "  setting_sources=%s settings=%s\n"
-            "  has model=%s has resume=%s has session_id=%s has cwd=%s",
-            getattr(options, 'allowed_tools', None),
-            getattr(options, 'disallowed_tools', None),
-            getattr(options, 'setting_sources', None),
-            getattr(options, 'settings', None),
-            bool(getattr(options, 'model', None)),
-            bool(getattr(options, 'resume', None)),
-            bool(getattr(options, 'session_id', None)),
-            bool(getattr(options, 'cwd', None)),
-        )
+        # ===== 关键日志：最终传给 SDK 的 options（JSON 格式递归展开）=====
+        try:
+            opts_dict = _to_json_serializable(options)
+            logger.info(
+                "构建 ClaudeAgentOptions (JSON):\n%s",
+                json.dumps(opts_dict, ensure_ascii=False, indent=2),
+            )
+        except Exception:
+            logger.warning("options JSON 序列化失败，降级为 repr: %r", options)
 
         # 执行查询（带降级重试）
         try:
-            await self._run_query(user_prompt, options, emit_output, emit_error)
+            await self._run_query(user_prompt, options, emit_output, emit_error, emit_usage)
         except asyncio.CancelledError:
             logger.info("查询被取消 (CancelledError)")
             pass
@@ -262,6 +249,10 @@ class ClaudeAIClient:
             if on_finished:
                 on_finished(1 if text else 0)
 
+        def _emit_usage(usage: dict) -> None:
+            if on_usage:
+                on_usage(usage)
+
         def _run_async():
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
@@ -272,6 +263,7 @@ class ClaudeAIClient:
                         config=config,
                         emit_output=_emit_output,
                         emit_error=_emit_error,
+                        emit_usage=_emit_usage,
                     )
                 )
             finally:

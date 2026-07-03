@@ -80,9 +80,10 @@ def build_base_opts(config: ClaudeConfig) -> dict:
     """构建基础 opts 字典"""
     opts: dict = {
         "allowed_tools": get_tools(config.allowed_tools, config.strict),
-        "max_turns": config.max_turns,
         "permission_mode": config.permission_mode,
     }
+    if config.max_turns is not None:
+        opts["max_turns"] = config.max_turns
     if config.strict:
         opts["disallowed_tools"] = ["WebSearch", "WebFetch"]
     opts["system_prompt"] = build_system_prompt_config(config)

@@ -1,3 +1,6 @@
+--index-url https://mirrors.aliyun.com/pypi/simple/
+--trusted-host mirrors.aliyun.com
+
 PyQt6>=6.6.0
 PyQt6-WebEngine>=6.6.0
 requests>=2.31.0

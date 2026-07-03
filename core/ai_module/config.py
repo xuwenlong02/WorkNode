@@ -18,7 +18,7 @@ class ClaudeConfig:
     init: bool = False
     clear: bool = False
     output_format: str = "stream-json"
-    max_turns: int = 5
+    max_turns: Optional[int] = None
     allowed_tools: Optional[list[str]] = None
     strict: bool = False
     permission_mode: str = "bypassPermissions"

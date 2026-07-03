@@ -40,25 +40,38 @@ def _emit_tool_use_summary(block: ToolUseBlock, emit_output: EmitOutput) -> None
 
 
 def handle_system_message(message: SystemMessage, emit_output: EmitOutput) -> None:
-    """处理 SystemMessage"""
+    """处理 SystemMessage
+
+    SDK dataclass: subtype: str, data: dict[str, Any]
+    """
     subtype = getattr(message, "subtype", None)
+    data = getattr(message, "data", {})
+    if not isinstance(data, dict):
+        data = {}
+
     if subtype == "init":
-        sid = getattr(message, "session_id", None)
-        if not sid:
-            data = getattr(message, "data", {})
-            if isinstance(data, dict):
-                sid = data.get("session_id")
-        # session_id 通过 on_session_id 回调传递，这里不处理
+        sid = data.get("session_id")
         if sid:
             logger.info("SystemMessage init: session_id=%s", sid)
+        # 初始化系统信息文本
+        cwd = data.get("cwd", "")
+        model = data.get("model", "")
+        if cwd or model:
+            info_parts = [f"cwd: {cwd}" if cwd else "", f"model: {model}" if model else ""]
+            emit_output("\n".join(p for p in info_parts if p), f"system:{subtype}")
     elif subtype == "status":
-        status = getattr(message, "status", None)
+        status = data.get("status", "")
         if status:
             logger.debug("SystemMessage status: %s", status)
-    text = getattr(message, "text", "")
-    if text:
-        logger.debug("分发 system: subtype=%s text=%s", subtype, _truncate(text, 100))
-        emit_output(text, f"system:{subtype}")
+    elif subtype == "compact":
+        compact_text = data.get("text", "")
+        if compact_text:
+            emit_output(compact_text, f"system:{subtype}")
+    else:
+        text = data.get("text", "")
+        if text:
+            logger.debug("分发 system: subtype=%s text=%s", subtype, _truncate(text, 100))
+            emit_output(text, f"system:{subtype}")
 
 
 def handle_assistant_message(
@@ -66,12 +79,24 @@ def handle_assistant_message(
     emit_output: EmitOutput,
 ) -> None:
     """处理 AssistantMessage"""
+    # 先完整 dump 消息结构，确认 SDK 实际返回的字段
+    try:
+        # 只 dump content 类型的摘要，避免 TextBlock 全量文本
+        block_types = [type(b).__name__ for b in (getattr(message, "content", None) or [])]
+        logger.info("AssistantMessage raw: model=%s content_types=%s",
+                     getattr(message, "model", "?"), block_types)
+    except Exception:
+        logger.info("AssistantMessage raw: (无法读取结构)")
+
     for block in message.content:
         if isinstance(block, TextBlock):
             logger.debug("分发 assistant 文本: %s", _truncate(block.text, 200))
             emit_output(block.text, "assistant")
         elif isinstance(block, ToolUseBlock):
             _emit_tool_use_summary(block, emit_output)
+        else:
+            # 未知 block 类型，打印出来看
+            logger.warning("AssistantMessage 未知 block 类型: %s", type(block).__name__)
 
 
 def _extract_tool_result_content(msg: dict) -> tuple[str, bool]:
@@ -93,29 +118,45 @@ def handle_user_message(
     emit_output: EmitOutput,
 ) -> None:
     """处理 UserMessage（工具结果）"""
-    msg = getattr(message, "message", {})
-    if not isinstance(msg, dict):
-        return
-    for block in msg.get("content", []):
-        if not isinstance(block, dict):
-            continue
-        if block.get("type") != "tool_result":
-            continue
-        tool_use_id = block.get("tool_use_id", "")
-        content = block.get("content", "")
-        is_err = block.get("is_error", False)
-        formatted = _format_tool_result(tool_use_id, content, is_err)
-        logger.debug(
-            "分发 tool_result: id=%s is_err=%s content=%s",
-            tool_use_id, is_err, _truncate(content, 100),
-        )
-        emit_output(formatted, f"tool_result({tool_use_id})")
+    # 先完整 dump 消息结构，确认 SDK 实际返回的字段名
+    try:
+        raw = {
+            k: _truncate(str(v), 200)
+            for k, v in message.__dict__.items()
+        }
+    except Exception:
+        raw = {"_error": "无法读取 __dict__"}
+    logger.info("UserMessage raw: %s", raw)
+
+    # 处理 ToolResultBlock（SDK 直接返回的 block 对象）
+    content = getattr(message, "content", None)
+    if isinstance(content, list):
+        for block in content:
+            if isinstance(block, dict):
+                block_dict = block
+            else:
+                # 可能是 ToolResultBlock 对象，提取其属性
+                block_dict = getattr(block, "__dict__", {})
+                if not block_dict:
+                    continue
+            # 支持 ToolResultBlock 的字段名
+            tool_use_id = (
+                block_dict.get("tool_use_id", "")
+                or block_dict.get("tool_use_id", "")
+            )
+            content_val = block_dict.get("content", "")
+            is_err = block_dict.get("is_error", False)
+            if tool_use_id:
+                formatted = _format_tool_result(tool_use_id, content_val, is_err)
+                logger.debug("分发 tool_result: id=%s is_err=%s", tool_use_id, is_err)
+                emit_output(formatted, f"tool_result({tool_use_id})")
 
 
 def handle_result_message(
     message: ResultMessage,
     emit_output: EmitOutput,
     emit_error: EmitError,
+    emit_usage=None,
 ) -> None:
     """处理 ResultMessage"""
     result = getattr(message, "result", "")
@@ -131,6 +172,5 @@ def handle_result_message(
             emit_error(result)
         else:
             emit_output(result, subtype)
-    if usage:
-        # usage 通过 on_usage 回调传递，这里不处理
-        pass
+    if usage and emit_usage:
+        emit_usage(usage)
