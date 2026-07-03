@@ -7,7 +7,8 @@ from claude_agent_sdk import ClaudeAgentOptions, list_sessions
 
 from core.ai_module.config import ClaudeConfig
 from core.ai_module.constants import MAX_INPUT_LENGTH
-from core.ai_module.utils import get_tools, format_api_error
+from core.ai_module.utils import get_tools
+from core.ai_module.logger import logger
 
 
 def check_input_length(user_prompt: str, system_prompt: str) -> tuple[bool, str]:
@@ -25,21 +26,24 @@ def check_input_length(user_prompt: str, system_prompt: str) -> tuple[bool, str]
     return False, error_msg
 
 
-async def check_session_exists(
+def check_session_exists(
     config: ClaudeConfig,
     emit_output,
 ) -> tuple[Optional[bool], list]:
     """检查 session 是否存在，返回 (exists, sessions)"""
     if not (config.resume and config.session_id):
+        logger.debug("session 检查跳过: resume=%s session_id=%s", config.resume, config.session_id)
         return None, []
     try:
         project_dir = config.cwd or os.getcwd()
-        sessions = []
-        async for s in list_sessions(directory=project_dir, limit=100):
-            sessions.append(s)
+        sessions = list_sessions(directory=project_dir, limit=100)
         session_exists = any(
             getattr(s, 'session_id', None) == config.session_id
             for s in sessions
+        )
+        logger.info(
+            "session 检查: dir=%s 目标=%s 结果=%s (共 %d 个 session)",
+            project_dir, config.session_id, '存在' if session_exists else '不存在', len(sessions),
         )
         if emit_output:
             emit_output(
@@ -49,6 +53,7 @@ async def check_session_exists(
             )
         return session_exists, sessions
     except Exception as e:
+        logger.warning("session 检查异常 (list_sessions 失败): %s", e, exc_info=True)
         if emit_output:
             emit_output(
                 f"[WARN] list_sessions 失败，将尝试 resume 并降级: {e}",
@@ -129,7 +134,7 @@ def resolve_session_control(
 def build_options(
     config: ClaudeConfig,
     session_exists: Optional[bool],
-    emit_output,
+    emit_output=None,
 ) -> ClaudeAgentOptions:
     """构建完整的 ClaudeAgentOptions"""
     opts = build_base_opts(config)

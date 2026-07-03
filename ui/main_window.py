@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (
     QDockWidget,
     QSizePolicy,
 )
-from typing import Callable
+from typing import Callable, Optional
 from PyQt6.QtCore import Qt, QSize, pyqtSignal, QSettings, QByteArray, QProcess
 from PyQt6.QtGui import QAction, QFont, QTextDocument
 
@@ -26,6 +26,10 @@ class MainWindow(QMainWindow):
 
     # 页面切换信号，参数为页面索引
     page_changed = pyqtSignal(int)
+    # AI 输出跨线程投递信号（后台 asyncio 线程 → 主线程，安全操作 Qt 控件）
+    ai_output_signal = pyqtSignal(str, str)   # (text, subtype)
+    ai_error_signal = pyqtSignal(str)         # (text)
+    ai_finished_signal = pyqtSignal(int)      # (exit_code)
 
     def __init__(self):
         super().__init__()
@@ -256,6 +260,11 @@ class MainWindow(QMainWindow):
         self.skill_manager_panel.log_signal.connect(self.append_log)
         self.skill_manager_panel.ai_output_signal.connect(self.append_ai_output)
 
+        # AI 跨线程输出信号 → 主线程槽（QueuedConnection 由默认连接自动处理跨线程）
+        self.ai_output_signal.connect(self._handle_ai_output)
+        self.ai_error_signal.connect(self._handle_ai_error)
+        self.ai_finished_signal.connect(self._handle_ai_finished)
+
     def _on_menu_changed(self, index: int) -> None:
         """菜单项切换时更新中间工作区"""
         if index < 0 or index >= self.stacked_widget.count():
@@ -402,6 +411,7 @@ class MainWindow(QMainWindow):
         init: bool = False,
         compact: bool = False,
         strict: bool = False,
+        permission_mode: str = "acceptEdits",
         session_id: str | None = None,
         resume: bool = False,
         on_session_id: Callable[[str], None] | None = None,
@@ -427,44 +437,20 @@ class MainWindow(QMainWindow):
             init: 是否执行 init 等价操作（重新扫描生成 CLAUDE.md）
             compact: 是否压缩对话历史以节省上下文
         """
-        # 收集 AI 输出（用于最终结果）
-        result_parts: list[str] = []
+        # 收集 AI 输出（用于最终结果）—— 在主线程槽里收集
+        self._ai_result_parts: list[str] = []
+        # 保存 on_result，供 finished 槽在主线程触发
+        self._ai_on_result: Optional[Callable[[str], None]] = on_result
 
         def _on_output(text: str, subtype: str = "") -> None:
-            # 只收集 success 类型的输出作为最终结果
-            if subtype == "success":
-                result_parts.append(text)
-            # 处理操作调用占位符
-            elif subtype.startswith("tool_use("):
-                action_id = subtype[9:-1]  # 提取 action_id
-                # text 已经是 "🔧 summary" 格式，去掉前缀
-                summary = text.strip().lstrip("🔧 ").strip()
-                self.ai_output.append_action_placeholder(action_id, summary)
-            # 处理操作结果
-            elif subtype.startswith("tool_result("):
-                action_id = subtype[12:-1]  # 提取 action_id
-                # text 包含状态图标和内容，解析出 content
-                lines = text.strip().split("\n", 1)
-                content = lines[1] if len(lines) > 1 else text.strip()
-                is_error = lines[0].startswith("❌") if lines else False
-                self.ai_output.append_action_result(action_id, content, is_error=is_error)
-            # 显示到 AI 输出面板（过滤 system:status 等）
-            # assistant 是 markdown 文本，直接追加不加前缀，避免破坏 markdown 渲染
-            elif not subtype.startswith("system:"):
-                if subtype == "assistant":
-                    self.append_ai_output(text)
-                else:
-                    self.append_ai_output(f"[{subtype}] {text}")
+            # 后台线程：只发信号，由主线程槽安全操作控件
+            self.ai_output_signal.emit(text, subtype)
 
         def _on_error(text: str) -> None:
-            self.append_ai_output(f"[错误] {text}")
+            self.ai_error_signal.emit(text)
 
         def _on_finished(code: int) -> None:
-            self.append_ai_output(f"\n=== AI 调用完成（退出码: {code}）===\n")
-            # 触发 on_result 回调
-            if on_result:
-                full_result = "".join(result_parts)
-                on_result(full_result)
+            self.ai_finished_signal.emit(code)
 
         # 构建 ClaudeConfig
         config = ClaudeConfig(
@@ -477,6 +463,7 @@ class MainWindow(QMainWindow):
             compact=compact,
             init=init,
             strict=strict,
+            permission_mode=permission_mode,
             allowed_tools=allowed_tools,
             max_turns=max_turns,
         )
@@ -490,6 +477,42 @@ class MainWindow(QMainWindow):
             on_finished=_on_finished,
             on_session_id=on_session_id,
         )
+
+    # ===== AI 跨线程输出槽（主线程执行，安全操作 Qt 控件）=====
+    def _handle_ai_output(self, text: str, subtype: str) -> None:
+        """主线程槽：处理 AI 输出"""
+        # 只收集 success 类型的输出作为最终结果
+        if subtype == "success":
+            self._ai_result_parts.append(text)
+        # 处理操作调用占位符
+        elif subtype.startswith("tool_use("):
+            action_id = subtype[9:-1]
+            summary = text.strip().lstrip("🔧 ").strip()
+            self.ai_output.append_action_placeholder(action_id, summary)
+        # 处理操作结果
+        elif subtype.startswith("tool_result("):
+            action_id = subtype[12:-1]
+            lines = text.strip().split("\n", 1)
+            content = lines[1] if len(lines) > 1 else text.strip()
+            is_error = lines[0].startswith("❌") if lines else False
+            self.ai_output.append_action_result(action_id, content, is_error=is_error)
+        # 显示到 AI 输出面板（过滤 system:status 等）
+        elif not subtype.startswith("system:"):
+            if subtype == "assistant":
+                self.append_ai_output(text)
+            else:
+                self.append_ai_output(f"[{subtype}] {text}")
+
+    def _handle_ai_error(self, text: str) -> None:
+        """主线程槽：处理 AI 错误"""
+        self.append_ai_output(f"[错误] {text}")
+
+    def _handle_ai_finished(self, code: int) -> None:
+        """主线程槽：处理 AI 完成，触发 on_result"""
+        self.append_ai_output(f"\n=== AI 调用完成（退出码: {code}）===\n")
+        if getattr(self, "_ai_on_result", None):
+            full_result = "".join(self._ai_result_parts)
+            self._ai_on_result(full_result)
 
     def closeEvent(self, event) -> None:
         """窗口关闭事件，保存布局并清理进程"""

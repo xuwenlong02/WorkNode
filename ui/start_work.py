@@ -321,9 +321,9 @@ class StartWorkPanel(QWidget):
     def _run_ai(self) -> None:
         """从悬浮窗口获取输入并执行 AI（供外部调用）"""
         raw = self.ai_assistant.get_input()
-        self._run_ai_with_prompt(raw, [])
+        self._run_ai_with_prompt(raw)
 
-    def _run_ai_with_prompt(self, user_input: str, selected_tools: list[str] | None = None) -> None:
+    def _run_ai_with_prompt(self, user_input: str, permission_mode: str = "acceptEdits") -> None:
         """执行 AI 协助：构建提示词并调用 main_window.run_ai"""
         print(f"[DEBUG] StartWorkPanel._run_ai_with_prompt: {user_input[:50]}...")
         step = self.editor.current_step
@@ -393,12 +393,9 @@ class StartWorkPanel(QWidget):
                 self._project.session_id = new_sid
                 self._persist_session_id(new_sid)
 
-        # 用户在悬浮窗口勾选的工具白名单；非空时覆盖默认白名单，并关闭 strict
-        # （让用户完全控制工具权限；空则用默认 strict 白名单）
+        # 使用悬浮窗口选择的权限模式
         extra = self._build_extra_args(extra_args)
-        if selected_tools:
-            extra["allowed_tools"] = selected_tools
-            extra["strict"] = False
+        extra["permission_mode"] = permission_mode
 
         # 调用 main_window.run_ai
         main_window.run_ai(

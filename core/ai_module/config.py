@@ -13,7 +13,7 @@ class ClaudeConfig:
     resume: bool = False
     cwd: Optional[str] = None
     add_dirs: Optional[list[str]] = None
-    model: Optional[str] = None
+    model: Optional[str] = "glm-5.2"
     compact: bool = False
     init: bool = False
     clear: bool = False

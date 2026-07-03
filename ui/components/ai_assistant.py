@@ -24,7 +24,7 @@ class AIAssistant(QWidget):
     """
 
     ai_output_signal = pyqtSignal(str)  # 流式输出（给主窗口显示）
-    ai_run_requested = pyqtSignal(str, list)  # 请求执行 AI（用户输入文本, 勾选的工具列表）
+    ai_run_requested = pyqtSignal(str, str)  # 请求执行 AI（用户输入文本, 权限模式）
     tool_placeholder_signal = pyqtSignal(str, str)  # 工具调用占位符 (tool_id, summary)
     tool_result_signal = pyqtSignal(str, str, str, bool, bool)  # 工具结果 (tool_id, content, summary, is_error, expanded)
 
@@ -107,12 +107,12 @@ class AIAssistant(QWidget):
             self._set_active(True)
 
     def _on_execute_requested(self, text: str) -> None:
-        """处理执行请求，发射 ai_run_requested 信号（携带勾选的工具）"""
+        """处理执行请求，发射 ai_run_requested 信号（携带选择的权限模式）"""
         print(f"[DEBUG] AIAssistant._on_execute_requested: {text[:50]}...")
-        tools = []
-        if self._ai_window and hasattr(self._ai_window, "get_selected_tools"):
-            tools = self._ai_window.get_selected_tools()
-        self.ai_run_requested.emit(text, tools)
+        permission_mode = "acceptEdits"
+        if self._ai_window and hasattr(self._ai_window, "get_selected_permission_mode"):
+            permission_mode = self._ai_window.get_selected_permission_mode()
+        self.ai_run_requested.emit(text, permission_mode)
 
     def _set_active(self, active: bool) -> None:
         """设置悬浮窗口激活状态（按钮样式切换）。
