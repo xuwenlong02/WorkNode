@@ -97,6 +97,7 @@ class StartWorkPanel(QWidget):
         self.ai_assistant = AIAssistant()
         self.ai_assistant.ai_output_signal.connect(self.ai_output_signal.emit)
         self.ai_assistant.ai_run_requested.connect(self._run_ai_with_prompt)
+        self.ai_assistant.session_manage_requested.connect(self._on_session_manage_requested)
         self.editor.add_ai_button(self.ai_assistant)
 
         right_layout.addWidget(self.editor, 1)
@@ -326,14 +327,19 @@ class StartWorkPanel(QWidget):
     def _run_ai_with_prompt(self, user_input: str, permission_mode: str = "acceptEdits") -> None:
         """执行 AI 协助：构建提示词并调用 main_window.run_ai"""
         print(f"[DEBUG] StartWorkPanel._run_ai_with_prompt: {user_input[:50]}...")
-        step = self.editor.current_step
-        if not step:
-            self.ai_output_signal.emit("[提示] 请先在左侧工作树中选择一个步骤，再执行 AI\n")
-            return
-        editor_text = self.editor.editor_text
 
         # 解析命令
         clean_prompt, extra_args = self._parse_ai_command(user_input)
+
+        # 定义不需要选择步骤的命令集合
+        _NO_STEP_REQUIRED_COMMANDS = {"init", "compact", "model", "clear", "help", "cost", "memory"}
+        is_no_step_cmd = bool(extra_args and extra_args.keys() & _NO_STEP_REQUIRED_COMMANDS)
+
+        step = self.editor.current_step
+        if not step and not is_no_step_cmd:
+            self.ai_output_signal.emit("[提示] 请先在左侧工作树中选择一个步骤，再执行 AI\n")
+            return
+        editor_text = self.editor.editor_text
 
         # 处理特殊命令
         if extra_args.get("help"):
@@ -351,7 +357,10 @@ class StartWorkPanel(QWidget):
             return
 
         # 构建提示词
-        scope_title = "整个项目" if step.level == 0 else step.title
+        if step:
+            scope_title = "整个项目" if step.level == 0 else step.title
+        else:
+            scope_title = "整个项目"
         full_prompt = self._build_ai_prompt(clean_prompt, editor_text, scope_title, extra_args)
 
         # 构建 add_dirs
@@ -398,6 +407,8 @@ class StartWorkPanel(QWidget):
         extra["permission_mode"] = permission_mode
 
         # 调用 main_window.run_ai
+        # 注意：init 参数需要显式传入，因为 _build_extra_args 不再返回 init 键
+        # （init 键会导致 ClaudeAgentOptions 抛出 TypeError）
         main_window.run_ai(
             user_prompt=full_prompt,
             system_prompt=system_prompt,
@@ -407,6 +418,7 @@ class StartWorkPanel(QWidget):
             session_id=project_session_id or None,
             resume=resume,
             on_session_id=_on_session_id,
+            init=extra_args.get("init", False),
             **extra,
         )
 
@@ -431,6 +443,31 @@ class StartWorkPanel(QWidget):
                 f.write(session_id)
         except Exception as e:
             print(f"[DEBUG] 持久化 session_id 失败: {e}")
+
+    def _on_session_manage_requested(self) -> None:
+        """打开会话管理对话框"""
+        if not self._project or not self._project.local_path:
+            from PyQt6.QtWidgets import QMessageBox
+            QMessageBox.warning(self, "提示", "请先选择一个项目")
+            return
+
+        from ui.components.session_manager_dialog import SessionManagerDialog
+
+        dialog = SessionManagerDialog(
+            project_path=self._project.local_path,
+            current_session_id=self._project.session_id if self._project else "",
+            parent=self,
+        )
+
+        def on_session_selected(sid: str) -> None:
+            """用户选择并保存了新的会话"""
+            if self._project:
+                self._project.session_id = sid
+                self._ai_session_started = True
+                self.ai_output_signal.emit(f"\n✅ 已切换会话: {sid[:8]}...\n")
+
+        dialog.session_selected.connect(on_session_selected)
+        dialog.exec()
 
     def _parse_ai_command(self, text: str) -> tuple[str, dict]:
         """解析 AI / 命令，返回 (clean_prompt, extra_args)"""
@@ -508,7 +545,7 @@ class StartWorkPanel(QWidget):
 
         prompt_parts.append(
             "\n请严格基于上方【当前任务步骤】的内容开展工作，结合补充要求执行，"
-            "不要脱离步骤内容自行发挥。"
+            "不要编造，不知道的或觉得无法实现的，请如实告知原因和缺少什么。修改代码要符合目标代码规范。"
         )
         return "\n".join(prompt_parts)
 
@@ -569,8 +606,7 @@ class StartWorkPanel(QWidget):
         if extra_args.get("model"):
             result["model"] = extra_args["model"]
         if extra_args.get("init"):
-            result["init"] = True
-            # init 需要扫描项目生成 CLAUDE.md，必须允许探索
+            # init 模式：允许探索类工具（扫描项目生成 CLAUDE.md）
             result["strict"] = False
         else:
             # 非 init：任务内容已在 prompt 提供，禁用探索类工具，避免到处乱翻

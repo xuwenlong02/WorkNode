@@ -27,6 +27,7 @@ class AIAssistant(QWidget):
     ai_run_requested = pyqtSignal(str, str)  # 请求执行 AI（用户输入文本, 权限模式）
     tool_placeholder_signal = pyqtSignal(str, str)  # 工具调用占位符 (tool_id, summary)
     tool_result_signal = pyqtSignal(str, str, str, bool, bool)  # 工具结果 (tool_id, content, summary, is_error, expanded)
+    session_manage_requested = pyqtSignal()  # 请求打开会话管理窗口
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -38,6 +39,16 @@ class AIAssistant(QWidget):
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+
+        # 会话管理按钮
+        self.session_manage_btn = QPushButton("📋 会话管理")
+        self.session_manage_btn.setToolTip("管理 Claude 会话：查看、切换历史会话")
+        self.session_manage_btn.setStyleSheet(
+            "background-color: #6c5ce7; color: white; font-weight: bold; "
+            "padding: 6px 12px;"
+        )
+        self.session_manage_btn.clicked.connect(self._on_session_manage_clicked)
+        layout.addWidget(self.session_manage_btn)
 
         self.ai_float_btn = QPushButton("🤖 AI 协助")
         self.ai_float_btn.setToolTip("打开 AI 协助悬浮窗口")
@@ -147,6 +158,10 @@ class AIAssistant(QWidget):
         else:
             # 未运行，切换悬浮窗口
             self._toggle_ai_window()
+
+    def _on_session_manage_clicked(self) -> None:
+        """会话管理按钮点击处理：发射信号让业务层打开会话管理窗口"""
+        self.session_manage_requested.emit()
 
     def _on_force_stop_clicked(self) -> None:
         """强制停止按钮：杀掉整个进程树（含 Node 子进程）"""

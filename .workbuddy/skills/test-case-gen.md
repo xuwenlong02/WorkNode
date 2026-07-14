@@ -1,51 +1,59 @@
-我来分析您提到的 SKILL.md 文件。首先让我查看一下当前目录中的 SKILL 文件。
-[TOOL_USE:Glob]Glob: **/*.md
+- ## 基本信息
+本技能名为 `failure-lessons`（失败经验总结），用于收录 Agent 在 coding-library 和 testing 阶段遇到的编译/运行错误及其修复方案，帮助 Agent 在鸿蒙适配等编码和测试过程中主动吸取经验、避免重复犯错。经验库以 `lessons.json` 文件形式存储，按阶段和模块类型分类管理。
 
-[TOOL_USE:Glob]Glob: **/skill*.md
+- ## 用法
+1. **阶段开始时预读**：在 `primary-03-coding-library` 和 `primary-04-testing` 阶段开始时，必须先调用本 Skill：
+   ```
+   skill({ name: "failure-lessons" })
+   ```
+   然后通过 `read_file` 加载 `.claude/skills/failure-lessons/lessons.json`。
+2. **编码/测试时对照检查**：根据当前模块类型（`target_module_types` 或 `module_types`），筛选 `stage` 与当前阶段匹配且 `module_types` 包含当前类型的经验条目，对照 `wrong_pattern` 检查代码是否存在相同问题，若有风险则提前采用 `fix_pattern` 中的正确做法。
+3. **新增经验条目**：在 testing 阶段修复编译/运行错误后，若发现新的、有代表性的失败经验，可追加到 `lessons.json`。新增前需检查是否已有相似条目（按 `error_type` + `category` 判断），无重复则追加到 `lessons` 数组末尾，并用 `write` 工具更新文件。
 
-[TOOL_RESULT:functions.Glob:0]❌
-Claude requested permissions to read from E:\work\RN\WorkBuddy, but you haven't granted it yet.
+- ## 参数
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `name` | string | Skill 名称，固定为 `"failure-lessons"` |
 
-[TOOL_RESULT:functions.Glob:1]❌
-Claude requested permissions to read from E:\work\RN\WorkBuddy, but you haven't granted it yet.
-我需要先获取文件读取权限。让我先查看一下当前目录结构：
-[TOOL_USE:Bash]Bash: ls -la E:/work/RN/WorkBuddy/.workbuddy/skills/
+经验条目（`lessons.json` 中每条记录）包含以下字段：
 
-[TOOL_RESULT:functions.Bash:2]❌
-ls in 'E:\work\RN\WorkBuddy\.workbuddy\skills' was blocked. For security, Claude Code may only list files in the allowed working directories for this session: 'E:\work\RN\WorkBuddy\externals\skills'.
-我看到当前工作目录是 `E:\work\RN\WorkBuddy\externals\skills`。让我查看这个目录下的 SKILL.md 文件：
-[TOOL_USE:Bash]Bash: ls -la /e/work/RN/WorkBuddy/externals/skills/
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `id` | string | 唯一标识，格式 `{stage}-{category}-{seq}` |
+| `stage` | string | 发生阶段：`coding-library` / `testing` |
+| `category` | string | 错误类别：`import` / `type` / `permission` / `cmake` / `api` / `config` / `access` |
+| `module_types` | array | 适用模块类型，如 `type-turbo-module`、`type-fabric-component` 等 |
+| `error_type` | string | 具体错误类型（如 ArkTS 编译错误 ID） |
+| `wrong_pattern` | string | 错误写法/模式（代码片段或描述） |
+| `fix_pattern` | string | 正确写法/修复方案（代码片段或描述） |
+| `reason` | string | 错误原因解释 |
+| `example_source` | string | 经验来源项目（可选） |
 
-[TOOL_RESULT:functions.Bash:3]✅
-total 32
-drwxr-xr-x 1 Administrator 197121 0 Jun 25 11:07 .
-drwxr-xr-x 1 Administrator 197121 0 Jun 27 03:00 ..
-drwxr-xr-x 1 Administrator 197121 0 Jun 25 11:06 analysis-review
-drwxr-xr-x 1 Administrator 197121 0 Jun 25 11:06 arkts-rules
-drwxr-xr-x 1 Administrator 197121 0 Jun 25 11:06 case-review
-drwxr-xr-x 1 Administrator 197121 0 Jun 25 11:06 code-stats
-drwxr-xr-x 1 Administrator 197121 0 Jun 25 11:06 failure-lessons
-drwxr-xr-x 1 Administrator 197121 0 Jun 25 11:06 harmonyos-docs-lookup
-drwxr... (已截断)
-我看到有很多技能目录。请告诉我您想分析哪个具体的 SKILL.md 文件？例如：
-- `analysis-review`
-- `arkts-rules`
-- `case-review`
-- `code-stats`
-- `failure-lessons`
-- `harmonyos-docs-lookup`
-- `harmonyos-sdk-api-lookup`
-- `ohos-coding-guide`
-- `rn-adapted-library`
-- `rn-docs-lookup`
-- `rn-plugin-example-generator`
-- `test-analysis`
-- `test-case-gen`
-- `test-design`
-- `tool-example`
-- `tool-ohos-plugin-repo`
-- `tool-schema-validation`
-- `tool-summary`
-- `tool-testing`
+- ## 示例
+**调用 Skill：**
+```
+skill({ name: "failure-lessons" })
+```
 
-请提供具体的技能名称，或者如果您想分析所有技能，我可以逐一进行分析。
+**读取经验库：**
+```
+read_file({ path: ".claude/skills/failure-lessons/lessons.json" })
+```
+
+**新增经验条目示例流程：**
+1. 检查 `lessons.json` 是否已有相似条目（按 `error_type` + `category` 判断）
+2. 若无重复，追加新条目到 `lessons` 数组末尾，例如：
+```json
+{
+  "id": "testing-import-001",
+  "stage": "testing",
+  "category": "import",
+  "module_types": ["type-turbo-module"],
+  "error_type": "ArkTS-Import-Not-Found",
+  "wrong_pattern": "import { foo } from 'bar';",
+  "fix_pattern": "import { foo } from '@ohos/bar';",
+  "reason": "鸿蒙环境下需要使用 @ohos 前缀导入系统模块",
+  "example_source": "project-name"
+}
+```
+3. 用 `write` 工具更新 `lessons.json`

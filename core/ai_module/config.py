@@ -1,7 +1,7 @@
 """Claude AI 调用配置类"""
 
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Callable, Optional
 
 
 @dataclass
@@ -23,5 +23,6 @@ class ClaudeConfig:
     strict: bool = False
     permission_mode: str = "bypassPermissions"
     settings: Optional[str] = None
-    setting_sources: Optional[list[str]] = None
+    setting_sources: Optional[list[str]] = field(default_factory=lambda: ["user", "project"])
     fork_session: bool = False
+    on_task_event: Optional[Callable[[str, dict, str], None]] = None
