@@ -89,44 +89,38 @@ class FloatingAIWindow(QWidget):
         self.ai_prompt.installEventFilter(self)
         main_layout.addWidget(self.ai_prompt, 1)
 
-        # ===== 工具权限勾选区（可折叠） =====
+        # ===== 权限模式选择区（可折叠） =====
         from PyQt6.QtWidgets import QCheckBox, QFrame, QGridLayout
-        self._tool_toggle_btn = QPushButton("🛠 工具权限 ▶")
-        self._tool_toggle_btn.setToolTip("展开/收起工具权限勾选")
-        self._tool_toggle_btn.setCheckable(True)
-        self._tool_toggle_btn.setStyleSheet("text-align: left; padding: 2px 6px;")
-        self._tool_toggle_btn.toggled.connect(self._toggle_tools_panel)
-        main_layout.addWidget(self._tool_toggle_btn)
+        self._perm_toggle_btn = QPushButton("🔒 权限模式 ▶")
+        self._perm_toggle_btn.setToolTip("展开/收起权限模式选择")
+        self._perm_toggle_btn.setCheckable(True)
+        self._perm_toggle_btn.setStyleSheet("text-align: left; padding: 2px 6px;")
+        self._perm_toggle_btn.toggled.connect(self._toggle_perm_panel)
+        main_layout.addWidget(self._perm_toggle_btn)
 
-        self._tools_frame = QFrame()
-        self._tools_frame.setStyleSheet("QFrame{background:#2a2a2a; border-radius:4px;}")
-        tools_layout = QGridLayout(self._tools_frame)
-        tools_layout.setContentsMargins(8, 6, 8, 6)
-        tools_layout.setSpacing(4)
-        # 工具定义：(key, 标签, 默认勾选, 说明)
-        self._tool_defs = [
-            ("Read", "Read 读取", True, "读取文件"),
-            ("Edit", "Edit 编辑", False, "修改文件（默认关，需手动开）"),
-            ("Write", "Write 写入", False, "新建/覆盖文件"),
-            ("Glob", "Glob 文件匹配", True, "按模式查找文件"),
-            ("Grep", "Grep 内容搜索", True, "搜索文件内容"),
-            ("Bash(git:*)", "Bash git", True, "执行 git 命令"),
-            ("Bash(npm:*)", "Bash npm", False, "执行 npm 命令"),
-            ("Bash(pip:*)", "Bash pip", False, "执行 pip 命令"),
-            ("Bash(python:*)", "Bash python", False, "执行 python 命令"),
-            ("WebSearch", "网络搜索", False, "联网搜索"),
-            ("WebFetch", "网页抓取", False, "抓取网页内容"),
+        self._perm_frame = QFrame()
+        self._perm_frame.setStyleSheet("QFrame{background:#2a2a2a; border-radius:4px;}")
+        perm_layout = QGridLayout(self._perm_frame)
+        perm_layout.setContentsMargins(8, 6, 8, 6)
+        perm_layout.setSpacing(4)
+        # 权限模式定义：(key, 标签, 默认勾选, 说明)
+        self._perm_defs = [
+            ("default", "default", False, "标准权限行为"),
+            ("acceptEdits", "acceptEdits", True, "自动接受文件编辑（推荐）"),
+            ("plan", "plan", False, "规划模式 - 只探索不编辑"),
+            ("dontAsk", "dontAsk", False, "拒绝未预先批准的操作"),
+            ("bypassPermissions", "bypassPermissions", False, "绕过权限检查（谨慎使用）"),
         ]
-        self._tool_checkboxes: dict[str, QCheckBox] = {}
-        for i, (key, label, default, tip) in enumerate(self._tool_defs):
+        self._perm_checkboxes: dict[str, QCheckBox] = {}
+        for i, (key, label, default, tip) in enumerate(self._perm_defs):
             cb = QCheckBox(label)
             cb.setChecked(default)
             cb.setToolTip(tip)
             cb.setStyleSheet("color: #e0e0e0;")
-            self._tool_checkboxes[key] = cb
-            tools_layout.addWidget(cb, i // 3, i % 3)
-        self._tools_frame.setVisible(False)
-        main_layout.addWidget(self._tools_frame)
+            self._perm_checkboxes[key] = cb
+            perm_layout.addWidget(cb, i // 3, i % 3)
+        self._perm_frame.setVisible(False)
+        main_layout.addWidget(self._perm_frame)
 
         # ===== 底部按钮栏 =====
         btn_layout = QHBoxLayout()
@@ -320,14 +314,17 @@ class FloatingAIWindow(QWidget):
             self.hide()
             self.closed.emit()
 
-    def _toggle_tools_panel(self, checked: bool) -> None:
-        """展开/收起工具权限勾选区"""
-        self._tools_frame.setVisible(checked)
-        self._tool_toggle_btn.setText("🛠 工具权限 ▼" if checked else "🛠 工具权限 ▶")
+    def _toggle_perm_panel(self, checked: bool) -> None:
+        """展开/收起权限模式选择区"""
+        self._perm_frame.setVisible(checked)
+        self._perm_toggle_btn.setText("🔒 权限模式 ▼" if checked else "🔒 权限模式 ▶")
 
-    def get_selected_tools(self) -> list[str]:
-        """返回用户勾选的工具白名单（供 run_claude 的 allowed_tools 使用）"""
-        return [key for key, cb in self._tool_checkboxes.items() if cb.isChecked()]
+    def get_selected_permission_mode(self) -> str:
+        """返回用户选择的权限模式（默认 acceptEdits）"""
+        for key, cb in self._perm_checkboxes.items():
+            if cb.isChecked():
+                return key
+        return "acceptEdits"
 
     def _on_close(self):
         """关闭窗口"""

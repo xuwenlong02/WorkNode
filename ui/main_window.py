@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (
     QDockWidget,
     QSizePolicy,
 )
-from typing import Callable
+from typing import Callable, Optional
 from PyQt6.QtCore import Qt, QSize, pyqtSignal, QSettings, QByteArray, QProcess
 from PyQt6.QtGui import QAction, QFont, QTextDocument
 
@@ -18,7 +18,7 @@ from ui.skill_manager import SkillManagerPanel
 from ui.settings_panel import SettingsPanel
 from ui.terminal_widget import TerminalWidget
 from ui.markdown_preview import MarkdownPreview
-from core.ai_module import run_claude
+from core.ai_module import run_claude, ClaudeConfig
 
 
 class MainWindow(QMainWindow):
@@ -26,6 +26,11 @@ class MainWindow(QMainWindow):
 
     # 页面切换信号，参数为页面索引
     page_changed = pyqtSignal(int)
+    # AI 输出跨线程投递信号（后台 asyncio 线程 → 主线程，安全操作 Qt 控件）
+    ai_output_signal = pyqtSignal(str, str)   # (text, subtype)
+    ai_error_signal = pyqtSignal(str)         # (text)
+    ai_finished_signal = pyqtSignal(int)      # (exit_code)
+    ai_usage_signal = pyqtSignal(dict)        # (usage_dict)
 
     def __init__(self):
         super().__init__()
@@ -256,6 +261,12 @@ class MainWindow(QMainWindow):
         self.skill_manager_panel.log_signal.connect(self.append_log)
         self.skill_manager_panel.ai_output_signal.connect(self.append_ai_output)
 
+        # AI 跨线程输出信号 → 主线程槽（QueuedConnection 由默认连接自动处理跨线程）
+        self.ai_output_signal.connect(self._handle_ai_output)
+        self.ai_error_signal.connect(self._handle_ai_error)
+        self.ai_finished_signal.connect(self._handle_ai_finished)
+        self.ai_usage_signal.connect(self._handle_ai_usage)
+
     def _on_menu_changed(self, index: int) -> None:
         """菜单项切换时更新中间工作区"""
         if index < 0 or index >= self.stacked_widget.count():
@@ -397,14 +408,16 @@ class MainWindow(QMainWindow):
         add_dirs: list[str] | None = None,
         allowed_tools: list[str] | None = None,
         on_result: Callable[[str], None] | None = None,
-        max_turns: int = 5,
+        max_turns: int | None = None,
         model: str | None = None,
         init: bool = False,
         compact: bool = False,
         strict: bool = False,
+        permission_mode: str = "acceptEdits",
         session_id: str | None = None,
         resume: bool = False,
         on_session_id: Callable[[str], None] | None = None,
+        on_usage: Callable[[dict], None] | None = None,
     ) -> None:
         """
         统一的 AI 调用接口。
@@ -422,70 +435,107 @@ class MainWindow(QMainWindow):
             add_dirs: 额外要加载的目录列表
             allowed_tools: 允许的工具白名单，默认使用 DEFAULT_ALLOWED_TOOLS
             on_result: 最终结果回调（当 subtype="success" 时触发）
-            max_turns: 最大对话轮数，默认 5
+            max_turns: 最大对话轮数，默认 None（不限制）
             model: 指定模型（sonnet/opus/haiku 或全名）
             init: 是否执行 init 等价操作（重新扫描生成 CLAUDE.md）
             compact: 是否压缩对话历史以节省上下文
         """
-        # 收集 AI 输出（用于最终结果）
-        result_parts: list[str] = []
+        # 收集 AI 输出（用于最终结果）—— 在主线程槽里收集
+        self._ai_result_parts: list[str] = []
+        # 保存 on_result / on_usage，供主线程槽调用
+        self._ai_on_result: Optional[Callable[[str], None]] = on_result
+        self._ai_on_usage: Optional[Callable[[dict], None]] = on_usage
 
         def _on_output(text: str, subtype: str = "") -> None:
-            # 只收集 success 类型的输出作为最终结果
-            if subtype == "success":
-                result_parts.append(text)
-            # 处理操作调用占位符
-            elif subtype.startswith("tool_use("):
-                action_id = subtype[9:-1]  # 提取 action_id
-                # text 已经是 "🔧 summary" 格式，去掉前缀
-                summary = text.strip().lstrip("🔧 ").strip()
-                self.ai_output.append_action_placeholder(action_id, summary)
-            # 处理操作结果
-            elif subtype.startswith("tool_result("):
-                action_id = subtype[12:-1]  # 提取 action_id
-                # text 包含状态图标和内容，解析出 content
-                lines = text.strip().split("\n", 1)
-                content = lines[1] if len(lines) > 1 else text.strip()
-                is_error = lines[0].startswith("❌") if lines else False
-                self.ai_output.append_action_result(action_id, content, is_error=is_error)
-            # 显示到 AI 输出面板（过滤 system:status 等）
-            # assistant 是 markdown 文本，直接追加不加前缀，避免破坏 markdown 渲染
-            elif not subtype.startswith("system:"):
-                if subtype == "assistant":
-                    self.append_ai_output(text)
-                else:
-                    self.append_ai_output(f"[{subtype}] {text}")
+            # 后台线程：只发信号，由主线程槽安全操作控件
+            self.ai_output_signal.emit(text, subtype)
 
         def _on_error(text: str) -> None:
-            self.append_ai_output(f"[错误] {text}")
+            self.ai_error_signal.emit(text)
 
         def _on_finished(code: int) -> None:
-            self.append_ai_output(f"\n=== AI 调用完成（退出码: {code}）===\n")
-            # 触发 on_result 回调
-            if on_result:
-                full_result = "".join(result_parts)
-                on_result(full_result)
+            self.ai_finished_signal.emit(code)
+
+        def _on_usage(usage: dict) -> None:
+            self.ai_usage_signal.emit(usage)
+
+        # 构建 ClaudeConfig
+        config = ClaudeConfig(
+            system_prompt=system_prompt,
+            session_id=session_id,
+            resume=resume,
+            cwd=cwd,
+            add_dirs=add_dirs,
+            model=model,
+            compact=compact,
+            init=init,
+            strict=strict,
+            permission_mode=permission_mode,
+            allowed_tools=allowed_tools,
+            max_turns=max_turns,
+        )
 
         # 调用底层 run_claude
         run_claude(
             user_prompt=user_prompt,
-            system_prompt=system_prompt,
-            cwd=cwd,
-            add_dirs=add_dirs,
-            max_turns=max_turns,
-            output_format="stream-json",
-            allowed_tools=allowed_tools,
-            model=model,
+            config=config,
             on_output=_on_output,
             on_error=_on_error,
             on_finished=_on_finished,
-            init=init,
-            compact=compact,
-            strict=strict,
-            session_id=session_id,
-            resume=resume,
             on_session_id=on_session_id,
+            on_usage=_on_usage,
         )
+
+    # ===== AI 跨线程输出槽（主线程执行，安全操作 Qt 控件）=====
+    def _handle_ai_output(self, text: str, subtype: str) -> None:
+        """主线程槽：处理 AI 输出"""
+        # 只收集 success 类型的输出作为最终结果
+        if subtype == "success":
+            self._ai_result_parts.append(text)
+        # 处理操作调用占位符
+        elif subtype.startswith("tool_use("):
+            action_id = subtype[9:-1]
+            summary = text.strip().lstrip("🔧 ").strip()
+            self.ai_output.append_action_placeholder(action_id, summary)
+        # 处理操作结果
+        elif subtype.startswith("tool_result("):
+            action_id = subtype[12:-1]
+            lines = text.strip().split("\n", 1)
+            content = lines[1] if len(lines) > 1 else text.strip()
+            is_error = lines[0].startswith("❌") if lines else False
+            self.ai_output.append_action_result(action_id, content, is_error=is_error)
+        # 显示到 AI 输出面板（过滤 system:status 等）
+        elif not subtype.startswith("system:"):
+            if subtype == "assistant":
+                self.append_ai_output(text)
+            else:
+                self.append_ai_output(f"[{subtype}] {text}")
+
+    def _handle_ai_error(self, text: str) -> None:
+        """主线程槽：处理 AI 错误"""
+        self.append_ai_output(f"[错误] {text}")
+
+    def _handle_ai_finished(self, code: int) -> None:
+        """主线程槽：处理 AI 完成，触发 on_result"""
+        self.append_ai_output(f"\n=== AI 调用完成（退出码: {code}）===\n")
+        if getattr(self, "_ai_on_result", None):
+            full_result = "".join(self._ai_result_parts)
+            self._ai_on_result(full_result)
+
+    def _handle_ai_usage(self, usage: dict) -> None:
+        """主线程槽：处理 AI usage（token 用量等），显示到面板并触发 on_usage 回调"""
+        # 格式化 usage 为 Markdown 表格
+        lines = ["\n---\n**Token 用量统计**\n"]
+        lines.append("| 指标 | 值 |")
+        lines.append("|---|---|")
+        for key, value in usage.items():
+            if key == "iterations":
+                continue
+            lines.append(f"| {key} | `{value}` |")
+        self.append_ai_output("\n".join(lines) + "\n")
+        # 触发外部 on_usage 回调
+        if getattr(self, "_ai_on_usage", None):
+            self._ai_on_usage(usage)
 
     def closeEvent(self, event) -> None:
         """窗口关闭事件，保存布局并清理进程"""
