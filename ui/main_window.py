@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (
     QSizePolicy,
 )
 from typing import Callable, Optional
-from PyQt6.QtCore import Qt, QSize, pyqtSignal, QSettings, QByteArray, QProcess
+from PyQt6.QtCore import Qt, QSize, pyqtSignal, QSettings, QByteArray, QTimer
 from PyQt6.QtGui import QAction, QFont, QTextDocument
 
 from ui.start_work import StartWorkPanel
@@ -16,9 +16,11 @@ from ui.work_products import WorkProductsPanel
 from ui.repo_manager import RepoManagerPanel
 from ui.skill_manager import SkillManagerPanel
 from ui.settings_panel import SettingsPanel
+# from ui.knowledge_base_panel import KnowledgeBasePanel
 from ui.terminal_widget import TerminalWidget
 from ui.markdown_preview import MarkdownPreview
 from core.ai_module import run_claude, ClaudeConfig
+from core.ai_module.task_tracker import TaskTracker
 
 
 class MainWindow(QMainWindow):
@@ -39,6 +41,9 @@ class MainWindow(QMainWindow):
 
         # 当前命令进程引用
         self._cmd_process = None
+
+        # TaskTracker 实例（延迟初始化）
+        self._task_tracker = None
 
         self._setup_ui()
         self._connect_signals()
@@ -75,11 +80,12 @@ class MainWindow(QMainWindow):
         self.action_settings = QAction("⚙️ 设置", self)
         self.toolbar.addAction(self.action_settings)
 
-        # ===== 创建5个面板 =====
+        # ===== 创建6个面板 =====
         self.start_work_panel = StartWorkPanel()
         self.work_products_panel = WorkProductsPanel()
         self.repo_manager_panel = RepoManagerPanel()
         self.skill_manager_panel = SkillManagerPanel()
+        # self.knowledge_base_panel = KnowledgeBasePanel()
         self.settings_panel = SettingsPanel()
 
         # 中间工作区（堆叠部件）
@@ -89,6 +95,7 @@ class MainWindow(QMainWindow):
         self.stacked_widget.addWidget(self.work_products_panel)   # 1 - 工作产出
         self.stacked_widget.addWidget(self.repo_manager_panel)    # 2 - 库管理
         self.stacked_widget.addWidget(self.skill_manager_panel)   # 3 - SKILL管理
+        # self.stacked_widget.addWidget(self.knowledge_base_panel)  # 4 - 知识库
         self.stacked_widget.addWidget(self.settings_panel)        # 4 - 设置
 
         # ===== 左侧导航栏 Dock =====
@@ -105,6 +112,7 @@ class MainWindow(QMainWindow):
             ("工作产出", "products"),
             ("库管理", "repos"),
             ("SKILL管理", "skills"),
+            # ("知识库", "knowledge"),
             ("设置", "settings"),
         ]
         for text, data in menu_items:
@@ -160,8 +168,10 @@ class MainWindow(QMainWindow):
         """窗口首次显示时触发，确保第一个菜单项的 on_show 被调用"""
         super().showEvent(event)
         # 延迟触发一次，确保所有 UI 初始化完成
-        from PyQt6.QtCore import QTimer
-        QTimer.singleShot(0, lambda: self.menu_list.setCurrentRow(0))
+        # 只在首次显示时设置默认页面，避免隐藏/最小化后切回时重置
+        if not hasattr(self, '_first_shown'):
+            QTimer.singleShot(0, lambda: self.menu_list.setCurrentRow(0))
+            self._first_shown = True
 
     def _setup_dock_output(self) -> None:
         """设置底部 Dock 输出面板（参考 MainWindow.cpp 的 createDock 模式）"""
@@ -247,7 +257,7 @@ class MainWindow(QMainWindow):
 
         # 工具栏按钮
         self.action_refresh.triggered.connect(self._on_refresh)
-        self.action_settings.triggered.connect(lambda: self.switch_page(4))
+        self.action_settings.triggered.connect(lambda: self.switch_page(5))
 
         # TerminalWidget 的信号由 TerminalWidget 自身处理，无需外部连接
 
@@ -260,6 +270,7 @@ class MainWindow(QMainWindow):
         self.repo_manager_panel.log_signal.connect(self.append_log)
         self.skill_manager_panel.log_signal.connect(self.append_log)
         self.skill_manager_panel.ai_output_signal.connect(self.append_ai_output)
+        # self.knowledge_base_panel.log_signal.connect(self.append_log)
 
         # AI 跨线程输出信号 → 主线程槽（QueuedConnection 由默认连接自动处理跨线程）
         self.ai_output_signal.connect(self._handle_ai_output)
@@ -366,29 +377,23 @@ class MainWindow(QMainWindow):
         if terminal_type == "wsl":
             # 切换到 WSL 标签页并执行命令
             self.dock_wsl.raise_()
-            if self.wsl_widget.process and self.wsl_widget.process.state() != QProcess.ProcessState.NotRunning:
-                self.wsl_widget.set_project_info(project_path, step_title)
-                # 连接命令完成信号（只连接一次）
-                if not hasattr(self.wsl_widget, '_mw_command_connected'):
-                    self.wsl_widget.command_finished.connect(self._on_command_finished)
-                    self.wsl_widget._mw_command_connected = True
-                # 使用程序内部执行方式（会保存输出）
-                self.wsl_widget.execute_command_directly(command)
-            else:
-                self.append_log("[错误] WSL 进程未运行\n")
+            self.wsl_widget.set_project_info(project_path, step_title)
+            # 连接命令完成信号（只连接一次）
+            if not hasattr(self.wsl_widget, '_mw_command_connected'):
+                self.wsl_widget.command_finished.connect(self._on_command_finished)
+                self.wsl_widget._mw_command_connected = True
+            # 使用程序内部执行方式（会保存输出）
+            self.wsl_widget.execute_command_directly(command)
         elif terminal_type in ("powershell", "ps", "pwsh"):
             # 切换到 PowerShell 标签页并执行命令
             self.dock_ps.raise_()
-            if self.ps_widget.process and self.ps_widget.process.state() != QProcess.ProcessState.NotRunning:
-                self.ps_widget.set_project_info(project_path, step_title)
-                # 连接命令完成信号（只连接一次）
-                if not hasattr(self.ps_widget, '_mw_command_connected'):
-                    self.ps_widget.command_finished.connect(self._on_command_finished)
-                    self.ps_widget._mw_command_connected = True
-                # 使用程序内部执行方式（会保存输出）
-                self.ps_widget.execute_command_directly(command)
-            else:
-                self.append_log("[错误] PowerShell 进程未运行\n")
+            self.ps_widget.set_project_info(project_path, step_title)
+            # 连接命令完成信号（只连接一次）
+            if not hasattr(self.ps_widget, '_mw_command_connected'):
+                self.ps_widget.command_finished.connect(self._on_command_finished)
+                self.ps_widget._mw_command_connected = True
+            # 使用程序内部执行方式（会保存输出）
+            self.ps_widget.execute_command_directly(command)
         else:
             self.append_log(f"[警告] 未知的终端类型: {terminal_type}\n")
 
@@ -418,6 +423,7 @@ class MainWindow(QMainWindow):
         resume: bool = False,
         on_session_id: Callable[[str], None] | None = None,
         on_usage: Callable[[dict], None] | None = None,
+        on_task_event: Callable[[str, dict, str], None] | None = None,
     ) -> None:
         """
         统一的 AI 调用接口。
@@ -459,6 +465,10 @@ class MainWindow(QMainWindow):
         def _on_usage(usage: dict) -> None:
             self.ai_usage_signal.emit(usage)
 
+        # 初始化 TaskTracker（如果尚未初始化）
+        if self._task_tracker is None:
+            self._task_tracker = TaskTracker(self.ai_output)
+
         # 构建 ClaudeConfig
         config = ClaudeConfig(
             system_prompt=system_prompt,
@@ -473,6 +483,7 @@ class MainWindow(QMainWindow):
             permission_mode=permission_mode,
             allowed_tools=allowed_tools,
             max_turns=max_turns,
+            on_task_event=self._task_tracker.on_task_event,
         )
 
         # 调用底层 run_claude

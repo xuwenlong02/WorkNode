@@ -3,9 +3,28 @@
 import os
 import re
 import unicodedata
+from dataclasses import dataclass, field
 from typing import Optional
 
 from models.data_models import WorkStep, WorkStatus
+
+
+@dataclass
+class PRInfo:
+    """从 schedule.md 中提取的 PR 信息"""
+    raw_line: str           # 原始行内容
+    url: str = ""           # PR 链接
+    number: int = 0         # PR 编号
+    owner: str = ""         # 仓库所有者（gitcode）
+    repo: str = ""          # 仓库名（gitcode）
+    is_gitcode: bool = False  # 是否为 gitcode 上的 PR
+    title: str = ""         # PR 标题（从 API 获取）
+    author: str = ""        # 作者（从 API 获取）
+    state: str = ""         # 状态（从 API 获取）
+    created_at: str = ""    # 创建时间（从 API 获取）
+    merged_at: Optional[str] = None  # 合入时间（从 API 获取）
+    mergeable: Optional[bool] = None  # 是否可合入
+    error: str = ""         # 获取详情时的错误信息
 
 
 def normalize_title(title: str) -> str:
@@ -202,3 +221,78 @@ def get_step_content_text(step: WorkStep) -> str:
         for line in step.content:
             parts.append(line)
     return "\n".join(parts) if parts else "（无详细内容）"
+
+
+# ============================================================
+# PR 提取相关
+# ============================================================
+
+# 匹配 PR 链接的正则表达式：支持 gitcode.com / gitcode.net / github.com 等
+_PR_URL_PATTERN = re.compile(
+    r"(https?://[^\s/]+)/([^/\s]+)/([^/\s]+)/pull/(\d+)",
+    re.IGNORECASE,
+)
+
+
+def extract_prs_from_schedule(file_path: str) -> list[PRInfo]:
+    """从 schedule.md 文件中提取所有 PR 链接信息。
+
+    扫描文件中所有行，匹配 `仓库地址/pull/{number}` 格式的链接。
+    如果是 gitcode 上的 PR，解析出 owner 和 repo 供后续 API 查询。
+    如果不是 gitcode 上的 PR，保留整行原始信息。
+    """
+    prs: list[PRInfo] = []
+    if not os.path.exists(file_path):
+        return prs
+
+    with open(file_path, "r", encoding="utf-8") as f:
+        for line in f:
+            stripped = line.strip()
+            if not stripped:
+                continue
+            match = _PR_URL_PATTERN.search(stripped)
+            if match:
+                domain = match.group(1).lower()
+                owner = match.group(2)
+                repo = match.group(3)
+                number = int(match.group(4))
+                is_gitcode = "gitcode" in domain
+                prs.append(
+                    PRInfo(
+                        raw_line=stripped,
+                        url=match.group(0),
+                        number=number,
+                        owner=owner,
+                        repo=repo,
+                        is_gitcode=is_gitcode,
+                    )
+                )
+    return prs
+
+
+def extract_outputs_from_schedule(file_path: str) -> str:
+    """从 schedule.md 中提取一级标题、二级标题和 @OUTPUT 行，返回 Markdown 文本。
+
+    过滤掉三级标题、普通内容行、评论、@SKILLS、@LESSON 等，
+    只保留 # 标题、## 标题 和 @OUTPUT 行。
+    """
+    if not os.path.exists(file_path):
+        return ""
+
+    result_lines: list[str] = []
+    with open(file_path, "r", encoding="utf-8") as f:
+        for line in f:
+            stripped = line.rstrip("\n\r")
+            if not stripped.strip():
+                continue
+            # 保留一级和二级标题
+            if re.match(r"^#{1,2}\s+", stripped):
+                result_lines.append(stripped)
+                continue
+            # 保留 @OUTPUT 行
+            if stripped.upper().startswith("@OUTPUT"):
+                result_lines.append(stripped)
+                continue
+            # 其他行忽略
+
+    return "\n".join(result_lines)

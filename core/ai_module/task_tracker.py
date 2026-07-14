@@ -1,7 +1,7 @@
 """任务跟踪器：接收 AI 的 Task 事件，维护状态，刷新 UI"""
 
-from dataclasses import dataclass
-from typing import Callable, Optional
+import json
+from typing import Optional
 
 from ui.markdown_preview import MarkdownPreview, StructuredListItem
 
@@ -15,6 +15,17 @@ class TaskTracker:
 
     def on_task_event(self, tool_name: str, resp: dict, agent_id: str = "") -> None:
         """接收 ai_module 发射的 task 事件"""
+        # 打印原始数据，便于调试和了解实际格式
+        print(f"[TaskTracker] on_task_event called:")
+        print(f"  tool_name: {tool_name}")
+        print(f"  agent_id: {agent_id}")
+        print(f"  resp type: {type(resp)}")
+        try:
+            print(f"  resp content: {json.dumps(resp, ensure_ascii=False, indent=2, default=str)[:2000]}")
+        except Exception as e:
+            print(f"  resp (raw): {resp}")
+            print(f"  serialize error: {e}")
+
         if tool_name == "TaskCreate":
             self._handle_create(resp, agent_id)
         elif tool_name == "TaskUpdate":

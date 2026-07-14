@@ -150,10 +150,10 @@ class SkillManagerPanel(QWidget):
             f"当前分析的文件路径是: {self._current_skill.path}\n"
             f"该文件就是 SKILL 技能文件本身，请直接分析这个文件的内容。\n\n"
             f"按照下面的格式输出结果，不要额外标题：\n"
-            f"- ## 描述：一句话描述该技能的作用\n"
-            f"- ## 用法：该技能的使用方法和调用方式\n"
-            f"- ## 参数：参数列表及说明\n"
-            f"- ## 示例：使用示例（如有）\n\n"
+            f"- ## 基本信息 \n描述述该技能的基本信息\n"
+            f"- ## 用法 \n 该技能的使用方法和调用方式\n"
+            f"- ## 参数 \n参数列表及说明\n"
+            f"- ## 示例 \n使用示例\n\n"
         )
 
         self.ai_output_signal.emit(f"\n=== AI 分析 SKILL: {self._current_skill.name} ===\n")

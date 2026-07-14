@@ -5,12 +5,23 @@ import os
 import re
 import html as _html
 import markdown as md_lib
+from dataclasses import dataclass
 from PyQt6.QtWidgets import QWidget, QVBoxLayout
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtCore import Qt, pyqtSignal, QObject, pyqtSlot
 from PyQt6.QtWebChannel import QWebChannel
 
 from config.settings import load_settings
+
+
+@dataclass
+class StructuredListItem:
+    """通用结构化列表项，MarkdownPreview 只渲染这个，不关心业务"""
+    id: str
+    label: str
+    status: str = "pending"   # 状态标签字符串，如 "pending"/"running"/"done"/"failed"
+    meta: str = ""
+    sort_order: int = 0
 
 
 class _JsBridge(QObject):
@@ -40,7 +51,7 @@ class MarkdownPreview(QWidget):
     _CODE_BLOCK_RE = re.compile(
         r'<pre><code class="language-(\w+)">(.*?)</code></pre>', re.DOTALL
     )
-    _OUTPUT_RE = re.compile(r"^@OUTPUT\s+(.+)$", re.MULTILINE)
+    _OUTPUT_RE = re.compile(r"^[ \t]*@OUTPUT\s+(.+)$", re.MULTILINE)
     # 代码块内的 OUT: 行（声明执行结果文件路径，渲染时显示内容）
     _OUT_LINE_RE = re.compile(r"^[ \t]*OUT:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 
@@ -452,9 +463,43 @@ class MarkdownPreview(QWidget):
             border-style: solid;
             background: #ffffff;
         }
+        /* 结构化列表样式 */
+        .structured-list-area {
+            margin: 0 0 12px 0;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .structured-list-area .list-header {
+            background: #e9ecef;
+            padding: 6px 12px;
+            font-size: 13px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .structured-list-area .list-body {
+            padding: 6px 12px;
+            font-size: 13px;
+        }
+        .structured-list-item {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            padding: 2px 0;
+        }
+        .structured-list-item .item-status-icon { flex-shrink: 0; width: 18px; }
+        .structured-list-item .item-label { flex: 1; }
+        .structured-list-item .item-meta { flex-shrink: 0; color: #888; font-size: 11px; }
+        .item-status-pending .item-status-icon { color: #999; }
+        .item-status-running .item-status-icon { color: #f0ad4e; }
+        .item-status-done .item-status-icon { color: #5cb85c; }
+        .item-status-failed .item-status-icon { color: #d9534f; }
     </style>
 </head>
 <body class="markdown-body">
+<div id="structured-list-container" class="structured-list-area"></div>
 <div id="content-container">
 {content}
 </div>
@@ -650,6 +695,48 @@ class MarkdownPreview(QWidget):
         html = self._markdown_to_html(self._buffer)
         full_html = self._html_template.replace("{content}", html)
         self.web.setHtml(full_html)
+
+    # ------------------------------------------------------------------
+    # 结构化列表 UI 方法（TaskTracker 驱动）
+    # ------------------------------------------------------------------
+    def update_structured_list(self, items: list[StructuredListItem]) -> None:
+        """更新结构化列表区域（完全替换）"""
+        js = self._build_list_update_js(items)
+        self.web.page().runJavaScript(js)
+
+    def clear_structured_list(self) -> None:
+        """清空结构化列表区域"""
+        js = "document.getElementById('structured-list-container').innerHTML = '';"
+        self.web.page().runJavaScript(js)
+
+    def _build_list_update_js(self, items: list[StructuredListItem]) -> str:
+        """构建更新结构化列表的 JS 代码"""
+        status_emoji = {
+            "pending": "⚪",
+            "running": "🟡",
+            "done": "✅",
+            "failed": "❌",
+        }
+        rows = []
+        for item in sorted(items, key=lambda x: x.sort_order):
+            emoji = status_emoji.get(item.status, "⬜")
+            meta_html = _html.escape(item.meta) if item.meta else ""
+            label_html = _html.escape(item.label)
+            cls = f"structured-list-item item-status-{item.status}"
+            row = (
+                f'<div class="{cls}">'
+                f'<span class="item-status-icon">{emoji}</span>'
+                f'<span class="item-label">{label_html}</span>'
+                f'<span class="item-meta">{meta_html}</span>'
+                f'</div>'
+            )
+            rows.append(row)
+        html_content = (
+            f'<div class="list-header">📋 任务列表 <span id="list-count">{len(items)}</span></div>'
+            f'<div class="list-body">{ "".join(rows) }</div>'
+        )
+        escaped = json.dumps(html_content)
+        return f"document.getElementById('structured-list-container').innerHTML = {escaped};"
 
     def _append_html(self, text: str) -> None:
         """将新文本转换为 HTML 并追加到现有页面末尾。
@@ -1012,10 +1099,13 @@ class MarkdownPreview(QWidget):
             content = "[文件尚未生成或路径不存在]"
 
         title_text = title if title else f"📄 {filename}"
+        # 对 HTML 中的特殊字符进行转义，防止中文路径破坏 HTML 结构
+        safe_filepath = _html.escape(filepath, quote=True)
+        safe_title = _html.escape(title_text, quote=True)
         return (
             f'\n<div class="output-block">\n'
             f'<details>\n'
-            f'<summary><span class="output-title">{title_text}</span><span class="output-path">{filepath}</span></summary>\n'
+            f'<summary><span class="output-title">{safe_title}</span><span class="output-path">{safe_filepath}</span></summary>\n'
             f'<div class="output-content"><pre><code>{content}</code></pre></div>\n'
             f'</details>\n'
             f'</div>\n'
@@ -1026,8 +1116,13 @@ class MarkdownPreview(QWidget):
         解析 @OUTPUT 指令，渲染为可折叠块。
         格式: @OUTPUT <filepath>
         """
+        import os
+
         def _replace_output(match):
             filepath = match.group(1).strip()
+            # 如果路径是相对路径，基于项目根目录解析为绝对路径
+            if self._project_path and not os.path.isabs(filepath):
+                filepath = os.path.join(self._project_path, filepath)
             return self._build_output_block_html(filepath)
 
         return self._OUTPUT_RE.sub(_replace_output, text)
