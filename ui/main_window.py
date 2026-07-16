@@ -19,6 +19,7 @@ from ui.settings_panel import SettingsPanel
 # from ui.knowledge_base_panel import KnowledgeBasePanel
 from ui.terminal_widget import TerminalWidget
 from ui.markdown_preview import MarkdownPreview
+from ui.editor import EditorPanel
 from core.ai_module import run_claude, ClaudeConfig
 from core.ai_module.task_tracker import TaskTracker
 
@@ -80,13 +81,14 @@ class MainWindow(QMainWindow):
         self.action_settings = QAction("⚙️ 设置", self)
         self.toolbar.addAction(self.action_settings)
 
-        # ===== 创建6个面板 =====
+        # ===== 创建面板 =====
         self.start_work_panel = StartWorkPanel()
         self.work_products_panel = WorkProductsPanel()
         self.repo_manager_panel = RepoManagerPanel()
         self.skill_manager_panel = SkillManagerPanel()
         # self.knowledge_base_panel = KnowledgeBasePanel()
         self.settings_panel = SettingsPanel()
+        self.editor_panel = EditorPanel()
 
         # 中间工作区（堆叠部件）
         self.stacked_widget = QStackedWidget()
@@ -221,10 +223,21 @@ class MainWindow(QMainWindow):
             self.wsl_widget,
         )
 
-        # 将 Log、PowerShell、WSL 标签化（参考 tabifyDockWidget）
+        # --- 代码编辑器 Dock ---
+        self.editor_panel = EditorPanel()
+        self.dock_editor = self._create_dock(
+            "代码编辑器",
+            QDockWidget.DockWidgetFeature.DockWidgetMovable |
+            QDockWidget.DockWidgetFeature.DockWidgetClosable,
+            Qt.DockWidgetArea.RightDockWidgetArea,
+            self.editor_panel,
+        )
+
+        # 将 Log、PowerShell、WSL、代码编辑器标签化（参考 tabifyDockWidget）
         self.tabifyDockWidget(self.dock_ai_output, self.dock_log_output)
         self.tabifyDockWidget(self.dock_log_output, self.dock_ps)
         self.tabifyDockWidget(self.dock_ps, self.dock_wsl)
+        self.tabifyDockWidget(self.dock_wsl, self.dock_editor)
 
         # 用 splitDockWidget 垂直分割：主视图在上，输出面板在下
         self.splitDockWidget(self.dock_center, self.dock_ai_output, Qt.Orientation.Vertical)
@@ -547,6 +560,18 @@ class MainWindow(QMainWindow):
         # 触发外部 on_usage 回调
         if getattr(self, "_ai_on_usage", None):
             self._ai_on_usage(usage)
+
+    def set_editor_project_path(self, path: str) -> None:
+        """设置代码编辑器的项目路径"""
+        if hasattr(self, 'editor_panel'):
+            self.editor_panel.set_project_path(path)
+
+    def open_editor_file(self, file_path: str) -> None:
+        """在代码编辑器中打开文件"""
+        if hasattr(self, 'editor_panel'):
+            # 切换到代码编辑器标签页
+            self.dock_editor.raise_()
+            self.editor_panel.open_file(file_path)
 
     def closeEvent(self, event) -> None:
         """窗口关闭事件，保存布局并清理进程"""

@@ -11,7 +11,7 @@ from datetime import datetime
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
     QListWidget, QListWidgetItem, QSplitter,
-    QMessageBox, QAbstractItemView,
+    QMessageBox, QAbstractItemView, QInputDialog,
     QWidget
 )
 from PyQt6.QtCore import Qt, pyqtSignal
@@ -112,6 +112,15 @@ class SessionManagerDialog(QDialog):
         # ---- 底部按钮 ----
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
+
+        # 新增会话按钮
+        self.new_session_btn = QPushButton("➕ 新增会话")
+        self.new_session_btn.setToolTip("创建一个新的空会话")
+        self.new_session_btn.setStyleSheet(
+            "background-color: #27ae60; color: white; font-weight: bold; padding: 6px 20px;"
+        )
+        self.new_session_btn.clicked.connect(self._on_new_session_clicked)
+        btn_layout.addWidget(self.new_session_btn)
 
         self.save_btn = QPushButton("保存")
         self.save_btn.setToolTip("保存选中的会话作为当前项目的活动会话")
@@ -285,6 +294,44 @@ class SessionManagerDialog(QDialog):
     def _on_session_double_clicked(self, item: QListWidgetItem) -> None:
         """双击会话直接保存"""
         self._on_save_clicked()
+
+    def _on_new_session_clicked(self) -> None:
+        """创建新会话"""
+        # 弹出输入对话框，让用户输入会话标题
+        title, ok = QInputDialog.getText(
+            self,
+            "新建会话",
+            "请输入会话标题（可选）:",
+            text="",
+        )
+        if not ok:
+            return
+
+        # 生成新的 session_id
+        import uuid
+        new_session_id = str(uuid.uuid4())
+
+        # 创建新会话项并添加到列表
+        display_text = f"🆕 {title}" if title else f"🆕 新会话 {new_session_id[:8]}"
+        item = QListWidgetItem(display_text)
+        item.setData(Qt.ItemDataRole.UserRole, new_session_id)
+        font = item.font()
+        font.setBold(True)
+        item.setFont(font)
+        self.session_list.addItem(item)
+
+        # 选中新创建的会话
+        self.session_list.setCurrentItem(item)
+        self._selected_session_id = new_session_id
+        self.save_btn.setEnabled(True)
+
+        # 更新右侧详情
+        self.meta_label.setText(
+            f"**标题:** {title or '新会话'}<br>"
+            f"**Session ID:** `{new_session_id}`<br>"
+            f"**状态:** 新创建（尚未使用）<br>"
+        )
+        self.messages_preview.set_markdown("这是一个新创建的会话，尚未有任何消息。\n\n点击「保存」将其设为当前项目的活动会话。")
 
     def _on_save_clicked(self) -> None:
         """保存选中的会话"""

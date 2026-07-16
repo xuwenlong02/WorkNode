@@ -413,6 +413,7 @@ class TerminalWidget(QWidget):
 
     def _save_and_emit_command_result(self, command: str, output: str) -> None:
         """保存命令结果并发射信号"""
+        return
         filepath = self._save_command_result(command, output)
         if filepath:
             self._bridge.writeData.emit(f"[命令结果已保存] {filepath}\n")

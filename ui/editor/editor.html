@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8"/>
+    <title>Monaco Editor</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1e1e1e;
+        }
+        #container {
+            width: 100%;
+            height: 100%;
+        }
+        #error {
+            color: #ff6b6b;
+            padding: 20px;
+            font-family: Consolas, "Courier New", monospace;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="container"></div>
+    <div id="error"></div>
+    <!-- Monaco Editor CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs/loader.min.js"></script>
+    <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+    <script>
+        // 全局变量
+        let editor = null;
+        let bridge = null;
+        let currentFile = null;
+
+        // 显示错误信息
+        function showError(msg) {
+            const errDiv = document.getElementById('error');
+            errDiv.textContent = msg;
+            errDiv.style.display = 'block';
+        }
+
+        // 初始化 Monaco Editor
+        function initEditor() {
+            if (typeof require === 'undefined') {
+                showError('Monaco Editor 加载失败: require 未定义');
+                return;
+            }
+
+            require.config({
+                paths: {
+                    'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs'
+                }
+            });
+
+            require(['vs/editor/editor.main'], function() {
+                editor = monaco.editor.create(document.getElementById('container'), {
+                    value: '',
+                    language: 'plaintext',
+                    theme: 'vs-dark',
+                    automaticLayout: true,
+                    minimap: { enabled: true },
+                    bracketPairColorization: { enabled: true },
+                    fontSize: 14,
+                    fontFamily: 'Consolas, "Courier New", monospace',
+                    scrollBeyondLastLine: false,
+                    wordWrap: 'on',
+                    folding: true,
+                    foldingStrategy: 'indentation',
+                    showFoldingControls: 'always',
+                    lineNumbers: 'on',
+                    glyphMargin: true,
+                    renderWhitespace: 'selection',
+                    quickSuggestions: true,
+                    suggestOnTriggerCharacters: true,
+                    acceptSuggestionOnEnter: 'on',
+                    tabCompletion: 'on',
+                    wordBasedSuggestions: true,
+                    parameterHints: { enabled: true },
+                    hover: { enabled: true },
+                    definitionLinkOpensInPeek: true,
+                });
+
+                // 监听内容变化
+                editor.onDidChangeModelContent(function(e) {
+                    if (bridge && bridge.onContentChanged) {
+                        bridge.onContentChanged(currentFile, editor.getValue());
+                    }
+                });
+
+                // 监听保存快捷键
+                editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, function() {
+                    if (bridge && bridge.onSave) {
+                        bridge.onSave(currentFile, editor.getValue());
+                    }
+                });
+
+                // 监听光标位置变化
+                editor.onDidChangeCursorPosition(function(e) {
+                    if (bridge && bridge.onCursorPositionChanged) {
+                        bridge.onCursorPositionChanged(currentFile, e.position.lineNumber, e.position.column);
+                    }
+                });
+
+                // 通知 Python 编辑器已就绪
+                if (bridge && bridge.onReady) {
+                    bridge.onReady();
+                }
+            }, function(err) {
+                showError('Monaco Editor 加载失败: ' + (err.message || err));
+            });
+        }
+
+        // 打开文件
+        window.openFile = function(path, content, language) {
+            currentFile = path;
+            if (editor) {
+                var model = monaco.editor.createModel(content, language);
+                editor.setModel(model);
+            }
+        };
+
+        // 更新文件内容
+        window.updateFileContent = function(path, content) {
+            if (editor && currentFile === path) {
+                var position = editor.getPosition();
+                editor.setValue(content);
+                if (position) {
+                    editor.setPosition(position);
+                }
+            }
+        };
+
+        // 获取当前内容
+        window.getContent = function() {
+            if (editor) {
+                return editor.getValue();
+            }
+            return '';
+        };
+
+        // 获取当前文件路径
+        window.getCurrentFile = function() {
+            return currentFile;
+        };
+
+        // 初始化 WebChannel
+        new QWebChannel(qt.webChannelTransport, function(channel) {
+            bridge = channel.objects.editorBridge;
+
+            // 初始化编辑器
+            initEditor();
+        });
+    </script>
+</body>
+</html>
