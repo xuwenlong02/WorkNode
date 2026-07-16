@@ -154,6 +154,8 @@ class StartWorkPanel(QWidget):
             self.work_tree.build(self._project.name, self._project.root_step)
             self.log_signal.emit(f"已加载项目: {name}\n")
             self._sync_terminal_cwd(self._project.local_path)
+            # 同步设置代码编辑器项目路径
+            self._sync_editor_project_path(self._project.local_path)
 
     def _create_project(self) -> None:
         import markdown as md_lib
@@ -759,6 +761,14 @@ class StartWorkPanel(QWidget):
                 parent.ps_widget.set_working_directory(path)
             if hasattr(parent, "wsl_widget"):
                 parent.wsl_widget.set_working_directory(path)
+
+    def _sync_editor_project_path(self, path: str) -> None:
+        """同步代码编辑器项目路径"""
+        parent = self.parent()
+        while parent and not hasattr(parent, "editor_panel"):
+            parent = parent.parent()
+        if parent and hasattr(parent, "editor_panel"):
+            parent.set_editor_project_path(path)
 
     def _on_preview_execute_command(
         self, command: str, terminal_type: str
