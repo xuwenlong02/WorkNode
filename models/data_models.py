@@ -102,3 +102,5 @@ class AppSettings:
     skill_path: str = ""  # SKILL 文件存放路径
     knowledge_path: str = ""  # 知识库路径（如鸿蒙接口文档）
     lesson_path: str = ""  # 经验教训/经验路径
+    pr_review_prompt: str = ("根据review的结果和建议修改代码。"
+                             "如果认为没必要修改或建议不合理，可以回复不需要修改，并给出原因，20字以内。")  # PR检视AI提示词

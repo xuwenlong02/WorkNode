@@ -17,6 +17,43 @@ from .editor_widget import EditorWidget
 from .file_tree_widget import FileTreeWidget
 
 
+def _detect_line_ending(content: str) -> str:
+    """检测文本的换行符风格。
+
+    Returns:
+        'crlf' 表示 \\r\\n (Windows)
+        'cr'   表示 \\r (Classic Mac)
+        'lf'   表示 \\n (Unix/Linux/macOS)
+    """
+    if "\r\n" in content:
+        return "crlf"
+    elif "\r" in content:
+        return "cr"
+    return "lf"
+
+
+def _normalize_to_lf(content: str) -> str:
+    """将内容中的换行符统一为 LF（用于 Monaco Editor 内部）。"""
+    return content.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _restore_line_endings(content: str, line_ending: str) -> str:
+    """根据指定的换行符风格恢复保存内容的换行符。
+
+    Args:
+        content: Monaco Editor 返回的 LF 格式内容。
+        line_ending: 目标换行符风格 ('crlf', 'cr', 'lf')。
+
+    Returns:
+        恢复换行符后的内容。
+    """
+    if line_ending == "crlf":
+        return content.replace("\n", "\r\n")
+    elif line_ending == "cr":
+        return content.replace("\n", "\r")
+    return content
+
+
 class EditorPanel(QWidget):
     """编辑器面板"""
 
@@ -109,10 +146,16 @@ class EditorPanel(QWidget):
                 self.tab_widget.setCurrentIndex(index)
             return
 
-        # 读取文件内容
+        # 读取文件内容（保留原始换行符，用于后续保存时恢复）
         try:
-            with open(path, 'r', encoding='utf-8') as f:
-                content = f.read()
+            with open(path, 'rb') as f:
+                raw_bytes = f.read()
+            # 用 utf-8 解码，保留原始换行符用于后续恢复
+            original_content = raw_bytes.decode('utf-8')
+            # 检测并记录换行符风格
+            line_ending = _detect_line_ending(original_content)
+            # 转换为 LF 供 Monaco Editor 使用
+            content = _normalize_to_lf(original_content)
         except Exception as e:
             QMessageBox.warning(self, "错误", f"无法读取文件: {e}")
             return
@@ -120,6 +163,8 @@ class EditorPanel(QWidget):
         # 创建编辑器
         editor = EditorWidget()
         editor.open_file(path, content)
+        # 保存换行符风格，用于保存时恢复
+        editor._line_ending = line_ending
         editor.file_saved.connect(self._on_editor_file_saved)
         editor.content_changed.connect(self._on_editor_content_changed)
 
@@ -147,15 +192,19 @@ class EditorPanel(QWidget):
         if not path:
             return
 
-        # 获取内容
+        # 获取内容（Monaco Editor 内部为 LF）
         content = current_editor.get_content()
-        if not content:
+        if content is None:
             return
+
+        # 恢复原始换行符风格
+        line_ending = getattr(current_editor, '_line_ending', 'lf')
+        content = _restore_line_endings(content, line_ending)
 
         # 保存文件
         try:
-            with open(path, 'w', encoding='utf-8') as f:
-                f.write(content)
+            with open(path, 'wb') as f:
+                f.write(content.encode('utf-8'))
         except Exception as e:
             QMessageBox.warning(self, "错误", f"无法保存文件: {e}")
             return
@@ -189,12 +238,18 @@ class EditorPanel(QWidget):
             return
 
         try:
-            with open(path, 'r', encoding='utf-8') as f:
-                content = f.read()
+            with open(path, 'rb') as f:
+                raw_bytes = f.read()
+            original_content = raw_bytes.decode('utf-8')
+            # 检测换行符风格并转换为 LF 供 Monaco Editor 使用
+            line_ending = _detect_line_ending(original_content)
+            content = _normalize_to_lf(original_content)
         except Exception:
             return
 
         editor = self._open_files[path]
+        # 更新换行符风格缓存
+        editor._line_ending = line_ending
         editor.reload_file(path, content)
 
     # ---------- 内部方法 ----------
