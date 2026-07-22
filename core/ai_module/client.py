@@ -62,58 +62,89 @@ class ClaudeAIClient:
         emit_output: OutputCallback,
         emit_error: ErrorCallback,
         emit_usage: Optional[UsageCallback] = None,
+        max_retries: int = 3,
     ) -> None:
-        """执行 SDK 查询并分发消息"""
-        logger.info("SDK 连接开始")
-        async with ClaudeSDKClient(options=options) as client:
-            with self._lock:
-                self._client = client
-                self._loop = asyncio.get_running_loop()
+        """执行 SDK 查询并分发消息，支持初始化超时重试"""
+        last_exception = None
+        for attempt in range(1, max_retries + 1):
+            if self._cancelled:
+                logger.warning("查询已取消，跳过重试")
+                return
 
-            logger.info("发送 query: %s", _truncate(user_prompt, 300))
-            await client.query(user_prompt)
+            logger.info("SDK 连接开始 (尝试 %d/%d)", attempt, max_retries)
+            try:
+                async with ClaudeSDKClient(options=options) as client:
+                    with self._lock:
+                        self._client = client
+                        self._loop = asyncio.get_running_loop()
 
-            async for message in client.receive_response():
-                msg_type = type(message).__name__
-                if self._cancelled:
-                    logger.warning("收到取消信号，中断; 当前消息类型=%s", msg_type)
-                    await client.interrupt()
-                    from claude_agent_sdk import ResultMessage
-                    if isinstance(message, ResultMessage):
-                        result = getattr(message, "result", "")
-                        is_err = getattr(message, "is_error", False)
-                        subtype = getattr(message, "subtype", "")
-                        if result:
-                            if is_err:
-                                emit_error(result)
-                            else:
-                                emit_output(result, subtype)
-                        emit_error("")  # 占位，触发 finished
-                    return
+                    logger.info("发送 query: %s", _truncate(user_prompt, 300))
+                    await client.query(user_prompt)
 
-                # 用 type name 判断，避免不同模块的类导致 isinstance 失败
-                msg_type_name = type(message).__name__
-                logger.debug("收到 SDK 消息: %s", msg_type_name)
+                    async for message in client.receive_response():
+                        msg_type = type(message).__name__
+                        if self._cancelled:
+                            logger.warning("收到取消信号，中断; 当前消息类型=%s", msg_type)
+                            await client.interrupt()
+                            from claude_agent_sdk import ResultMessage
+                            if isinstance(message, ResultMessage):
+                                result = getattr(message, "result", "")
+                                is_err = getattr(message, "is_error", False)
+                                subtype = getattr(message, "subtype", "")
+                                if result:
+                                    if is_err:
+                                        emit_error(result)
+                                    else:
+                                        emit_output(result, subtype)
+                                emit_error("")  # 占位，触发 finished
+                            return
 
-                if msg_type_name == "SystemMessage":
-                    handle_system_message(message, emit_output)
-                    continue
+                        # 用 type name 判断，避免不同模块的类导致 isinstance 失败
+                        msg_type_name = type(message).__name__
+                        logger.debug("收到 SDK 消息: %s", msg_type_name)
 
-                if msg_type_name == "AssistantMessage":
-                    handle_assistant_message(message, emit_output)
-                    continue
+                        if msg_type_name == "SystemMessage":
+                            handle_system_message(message, emit_output)
+                            continue
 
-                if msg_type_name == "UserMessage":
-                    handle_user_message(message, emit_output)
-                    continue
+                        if msg_type_name == "AssistantMessage":
+                            handle_assistant_message(message, emit_output)
+                            continue
 
-                if msg_type_name == "ResultMessage":
-                    handle_result_message(message, emit_output, emit_error, emit_usage)
-                    continue
+                        if msg_type_name == "UserMessage":
+                            handle_user_message(message, emit_output)
+                            continue
 
-        logger.info("SDK 流正常结束")
-        # 正常完成
-        emit_error("")  # 占位，触发 finished
+                        if msg_type_name == "ResultMessage":
+                            handle_result_message(message, emit_output, emit_error, emit_usage)
+                            continue
+
+                logger.info("SDK 流正常结束")
+                # 正常完成
+                emit_error("")  # 占位，触发 finished
+                return
+
+            except asyncio.CancelledError:
+                logger.info("查询被取消 (CancelledError)")
+                raise  # 用户取消，不再重试
+            except Exception as e:
+                last_exception = e
+                error_str = str(e)
+                if "timeout" in error_str.lower() and "initialize" in error_str.lower():
+                    if attempt < max_retries:
+                        wait_time = 2 ** attempt  # 指数退避: 2, 4, 8 秒
+                        logger.warning(
+                            "初始化超时，%d 秒后重试 (%d/%d): %s",
+                            wait_time, attempt, max_retries, error_str
+                        )
+                        await asyncio.sleep(wait_time)
+                        continue
+                # 非初始化超时错误或重试耗尽，抛出异常
+                raise
+
+        # 重试耗尽
+        if last_exception:
+            raise last_exception
 
     async def _run_with_sdk(
         self,

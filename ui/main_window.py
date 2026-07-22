@@ -81,6 +81,9 @@ class MainWindow(QMainWindow):
         self.action_settings = QAction("⚙️ 设置", self)
         self.toolbar.addAction(self.action_settings)
 
+        # 主题切换菜单
+        self._setup_theme_menu()
+
         # ===== 创建面板 =====
         self.start_work_panel = StartWorkPanel()
         self.work_products_panel = WorkProductsPanel()
@@ -572,6 +575,43 @@ class MainWindow(QMainWindow):
             # 切换到代码编辑器标签页
             self.dock_editor.raise_()
             self.editor_panel.open_file(file_path)
+
+    def _setup_theme_menu(self) -> None:
+        """在工具栏设置按钮旁添加主题切换下拉菜单"""
+        from PyQt6.QtWidgets import QMenu, QToolButton
+        from ui.theme_manager import ThemeMode, theme_manager
+
+        self.theme_btn = QToolButton(self)
+        self.theme_btn.setText("🎨 主题")
+        self.theme_btn.setToolTip("切换界面主题")
+        self.theme_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+
+        self.theme_menu = QMenu(self.theme_btn)
+        self._theme_actions = {}
+
+        tm = theme_manager()
+
+        def _make_setter(mode: ThemeMode):
+            return lambda: tm.set_mode(mode)
+
+        for label, mode in [
+            ("🖥️ 跟随系统", ThemeMode.SYSTEM),
+            ("☀️ 浅色主题", ThemeMode.LIGHT),
+            ("🌙 深色主题", ThemeMode.DARK),
+        ]:
+            act = self.theme_menu.addAction(label)
+            act.triggered.connect(_make_setter(mode))
+            self._theme_actions[mode] = act
+
+        self.theme_btn.setMenu(self.theme_menu)
+        self.toolbar.addWidget(self.theme_btn)
+
+        # 监听主题变化，更新菜单勾选状态
+        def _on_theme_changed(mode: ThemeMode, _colors: dict) -> None:
+            for m, act in self._theme_actions.items():
+                act.setChecked(m == mode)
+
+        tm.theme_changed.connect(_on_theme_changed)
 
     def closeEvent(self, event) -> None:
         """窗口关闭事件，保存布局并清理进程"""

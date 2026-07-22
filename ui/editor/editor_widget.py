@@ -58,6 +58,7 @@ class EditorWidget(QWidget):
         # 设置编辑器内容
         self._monaco.set_text(content, language=language)
 
+
     def reload_file(self, path: str, content: str) -> None:
         """重新加载文件内容（AI 修改后热刷新）"""
         if self._current_file == path:

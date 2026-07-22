@@ -7,6 +7,7 @@ from claude_agent_sdk import (
     ResultMessage,
     SystemMessage,
     TextBlock,
+    ThinkingBlock,
     ToolUseBlock,
     UserMessage,
 )
@@ -92,6 +93,11 @@ def handle_assistant_message(
         if isinstance(block, TextBlock):
             logger.debug("分发 assistant 文本: %s", _truncate(block.text, 200))
             emit_output(block.text, "assistant")
+        elif isinstance(block, ThinkingBlock):
+            thinking_text = getattr(block, "thinking", "")
+            if thinking_text:
+                logger.debug("分发 assistant 思考过程: %s", _truncate(thinking_text, 200))
+                emit_output(f"\n💭 {thinking_text}\n", "thinking")
         elif isinstance(block, ToolUseBlock):
             _emit_tool_use_summary(block, emit_output)
         else:

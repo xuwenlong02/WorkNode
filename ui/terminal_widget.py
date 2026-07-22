@@ -288,6 +288,10 @@ class TerminalWidget(QWidget):
             self._bridge.writeData.emit("[错误] 终端进程未运行\n")
             return
 
+        # PowerShell：将行继续符 \\ 去掉，合并为一行（避免多行参数被解析为独立命令）
+        if self.name == "PowerShell":
+            command = self._normalize_powershell_command(command)
+
         self._save_output_enabled = True
         self._last_command = command
         self._command_output_buffer = []
@@ -305,6 +309,25 @@ class TerminalWidget(QWidget):
             self._pty.write(command + "\r\n")
         except Exception:
             pass
+
+    @staticmethod
+    def _normalize_powershell_command(command: str) -> str:
+        """规范化 PowerShell 命令：移除行继续符 \\，合并为一行。
+
+        PowerShell 的 \\ 是行继续符，但在 PTY 中多行输入会导致
+        每一行被当作独立命令解析。去掉 \\ 并把参数合并到一行。
+        """
+        lines = command.splitlines()
+        result_parts: list[str] = []
+        for line in lines:
+            stripped = line.rstrip()
+            if stripped.endswith("\\"):
+                # 去掉行尾的 \\ 和空白，保留前面内容
+                result_parts.append(stripped[:-1].rstrip())
+            else:
+                result_parts.append(stripped)
+        # 用空格连接所有部分
+        return " ".join(result_parts)
 
     def set_working_directory(self, path: str) -> None:
         """设置工作目录（cd 到指定路径）"""

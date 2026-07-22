@@ -73,14 +73,12 @@ class FileTreeWidget(QWidget):
             color: #ffffff;
         }
         /* 分支箭头 - 闭合态（▶） */
-        QTreeWidget::branch:has-children:!has-siblings:closed,
-        QTreeWidget::branch:closed:has-children:has-siblings {
+        QTreeWidget::branch:closed {
             border-image: none;
             image: url(data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9' viewBox='0 0 9 9'><path d='M2 1.5L6 4.5L2 7.5' stroke='%23cccccc' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>);
         }
         /* 分支箭头 - 展开态（▼） */
-        QTreeWidget::branch:open:has-children:has-siblings,
-        QTreeWidget::branch:open:has-children:!has-siblings {
+        QTreeWidget::branch:open {
             border-image: none;
             image: url(data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9' viewBox='0 0 9 9'><path d='M1.5 2L4.5 6L7.5 2' stroke='%23cccccc' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>);
         }

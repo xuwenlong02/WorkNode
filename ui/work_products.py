@@ -34,6 +34,7 @@ from core.gitcode_api import list_merge_requests
 from core.project_manager import list_projects
 from core.schedule_parser import PRInfo, extract_prs_from_schedule, extract_outputs_from_schedule
 from ui.markdown_preview import MarkdownPreview
+from ui.pr_review_panel import PRReviewPanel
 from utils.async_worker import AsyncWorker
 
 
@@ -191,7 +192,15 @@ class WorkProductsPanel(QWidget):
         top_layout.addStretch()
         layout.addLayout(top_layout)
 
-        # ---- 中间：左右分割（PR 表格 + 产出概览） ----
+        # ---- 中间：标签页切换 ----
+        from PyQt6.QtWidgets import QTabWidget
+        self.tab_widget = QTabWidget()
+
+        # Tab 1: PR 列表 + 产出概览
+        tab_overview = QWidget()
+        tab_layout = QVBoxLayout(tab_overview)
+        tab_layout.setContentsMargins(0, 0, 0, 0)
+
         splitter = QSplitter(Qt.Orientation.Horizontal)
 
         # 左侧：PR 表格
@@ -262,7 +271,15 @@ class WorkProductsPanel(QWidget):
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 1)
 
-        layout.addWidget(splitter, 1)
+        tab_layout.addWidget(splitter, 1)
+        self.tab_widget.addTab(tab_overview, "📋 产出概览")
+
+        # Tab 2: PR 检视
+        self.pr_review_panel = PRReviewPanel()
+        self.pr_review_panel.log_signal.connect(self.log_signal.emit)
+        self.tab_widget.addTab(self.pr_review_panel, "🔍 PR 检视")
+
+        layout.addWidget(self.tab_widget, 1)
 
     # ------------------------------------------------------------------
     # 事件
@@ -314,6 +331,8 @@ class WorkProductsPanel(QWidget):
             if not self._prs:
                 self.status_label.setText(f"项目 '{project_name}' 的 schedule.md 中未找到 PR")
                 self._model.set_prs([])
+                # 清空 PR 检视面板
+                self.pr_review_panel.clear()
             else:
                 self.status_label.setText(
                     f"项目 '{project_name}' 共找到 {len(self._prs)} 个 PR，正在获取详细信息..."
@@ -360,15 +379,35 @@ class WorkProductsPanel(QWidget):
         # 如果有 gitcode PR 且配置了 token，异步获取详情
         if gitcode_prs and token:
             self._model.set_prs(self._prs)  # 先显示基本数据
+            # 先更新 PR 检视面板（显示基本信息）
+            self._update_pr_review_panel()
             self._fetch_gitcode_prs_async(gitcode_prs, token)
         elif gitcode_prs and not token:
             for pr in gitcode_prs:
                 pr.error = "未配置 GitCode Token，无法获取详情"
             self._model.set_prs(self._prs)
             self._update_status()
+            # 更新 PR 检视面板
+            self._update_pr_review_panel()
         else:
             self._model.set_prs(self._prs)
             self._update_status()
+            # 更新 PR 检视面板
+            self._update_pr_review_panel()
+
+    def _update_pr_review_panel(self) -> None:
+        """更新 PR 检视面板"""
+        pr_list = [
+            {
+                "number": pr.number,
+                "title": pr.title or pr.raw_line,
+                "url": pr.url,
+                "owner": pr.owner,
+                "repo": pr.repo,
+            }
+            for pr in self._prs
+        ]
+        self.pr_review_panel.set_project(self._current_project, pr_list)
 
     def _fetch_gitcode_prs_async(self, prs: list[PRInfo], token: str) -> None:
         """使用 AsyncWorker 异步获取 GitCode PR 详情"""
@@ -416,6 +455,8 @@ class WorkProductsPanel(QWidget):
         """GitCode PR 详情获取完成"""
         self._model.set_prs(self._prs)
         self._update_status()
+        # 更新 PR 检视面板
+        self._update_pr_review_panel()
 
     def _on_fetch_failed(self, msg: str) -> None:
         """获取失败"""
