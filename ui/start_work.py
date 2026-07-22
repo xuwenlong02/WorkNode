@@ -60,8 +60,8 @@ class StartWorkPanel(QWidget):
         new_btn.clicked.connect(self._create_project)
         top_layout.addWidget(new_btn)
 
-        self.update_repo_btn = QPushButton("🔄 更新项目")
-        self.update_repo_btn.setToolTip("执行 git clone / git pull 更新代码")
+        self.update_repo_btn = QPushButton("🔄 扫描项目")
+        self.update_repo_btn.setToolTip("执行 /init 扫描项目代码并更新 CLAUDE.md")
         self.update_repo_btn.clicked.connect(self._update_project_repo)
         top_layout.addWidget(self.update_repo_btn)
 
@@ -725,12 +725,12 @@ class StartWorkPanel(QWidget):
             QMessageBox.information(self, "提示", "该项目没有配置 Git URL，无法更新")
             return
 
-        self.log_signal.emit(f"开始更新项目 '{self._project.name}' ...\n")
+        self.log_signal.emit(f"开始扫描项目 '{self._project.name}' ...\n")
         ok = clone_project_repo(
             self._project.local_path, self._project.url
         )
         if ok:
-            self.log_signal.emit(f"项目 '{self._project.name}' 更新成功\n")
+            self.log_signal.emit(f"项目 '{self._project.name}' 扫描完成\n")
 
             def on_log(msg: str) -> None:
                 self.ai_output_signal.emit(f"[Claude 初始化] {msg}\n")
@@ -745,7 +745,7 @@ class StartWorkPanel(QWidget):
                 )
         else:
             self.log_signal.emit(
-                f"项目 '{self._project.name}' 更新失败，请查看日志\n"
+                f"项目 '{self._project.name}' 扫描失败，请查看日志\n"
             )
             QMessageBox.warning(
                 self, "提示",
