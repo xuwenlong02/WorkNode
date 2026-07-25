@@ -92,6 +92,14 @@ class SkillInfo:
 
 
 @dataclass
+class EnvVar:
+    """环境变量定义"""
+    name: str = ""           # 变量名
+    value: str = ""          # 变量值（字符串形式）
+    var_type: str = "string" # 类型：string, bool, int, float, path
+
+
+@dataclass
 class AppSettings:
     """应用设置"""
     workspace_dir: str = ""  # 基本工作目录
@@ -104,3 +112,4 @@ class AppSettings:
     lesson_path: str = ""  # 经验教训/经验路径
     pr_review_prompt: str = ("根据review的结果和建议修改代码。"
                              "如果认为没必要修改或建议不合理，可以回复不需要修改，并给出原因，20字以内。")  # PR检视AI提示词
+    env_vars: list[EnvVar] = field(default_factory=list)  # 全局环境变量列表

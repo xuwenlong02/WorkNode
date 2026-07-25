@@ -154,10 +154,11 @@ class WorkProductsPanel(QWidget):
 
     log_signal = pyqtSignal(str)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, ai_runner=None):
         super().__init__(parent)
         self._prs: list[PRInfo] = []
         self._current_project: str = ""
+        self._ai_runner = ai_runner  # 外部注入的统一 AI 调用接口
         self._setup_ui()
 
     # ------------------------------------------------------------------
@@ -262,6 +263,7 @@ class WorkProductsPanel(QWidget):
 
         self.output_preview = MarkdownPreview()
         self.output_preview.set_project_path("")
+        self.output_preview.download_excel_requested.connect(self._on_download_excel)
         right_layout.addWidget(self.output_preview, 1)
 
         splitter.addWidget(right_widget)
@@ -275,7 +277,7 @@ class WorkProductsPanel(QWidget):
         self.tab_widget.addTab(tab_overview, "📋 产出概览")
 
         # Tab 2: PR 检视
-        self.pr_review_panel = PRReviewPanel()
+        self.pr_review_panel = PRReviewPanel(ai_runner=self._ai_runner)
         self.pr_review_panel.log_signal.connect(self.log_signal.emit)
         self.tab_widget.addTab(self.pr_review_panel, "🔍 PR 检视")
 
@@ -581,3 +583,13 @@ class WorkProductsPanel(QWidget):
             )
         else:
             return pr.raw_line
+
+    def _on_download_excel(self, file_path: str) -> None:
+        """处理下载 Excel 文件请求"""
+        import os
+        from PyQt6.QtCore import QUrl
+        from PyQt6.QtGui import QDesktopServices
+        if os.path.exists(file_path):
+            QDesktopServices.openUrl(QUrl.fromLocalFile(file_path))
+        else:
+            self.log_signal.emit(f"Excel 文件不存在: {file_path}\n")

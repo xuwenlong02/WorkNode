@@ -251,7 +251,7 @@ class TerminalWidget(QWidget):
             self._init_pty()
 
     def stop(self):
-        """终止进程"""
+        """终止进程并释放 WebChannel 资源"""
         self._running = False
         if self._pty:
             try:
@@ -259,6 +259,11 @@ class TerminalWidget(QWidget):
             except Exception:
                 pass
             self._pty = None
+        # 断开 WebChannel 释放资源
+        if self.web and self.web.page():
+            self.web.page().setWebChannel(None)
+        if self.web:
+            self.web.stop()
 
     # ---------- 数据流处理 ----------
     @pyqtSlot(str)

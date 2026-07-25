@@ -4,10 +4,11 @@ from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QFormLayout, QLineEdit, QPushButton,
     QHBoxLayout, QFileDialog, QMessageBox, QTextEdit, QLabel,
     QListWidget, QListWidgetItem, QGroupBox, QSplitter,
+    QTableWidget, QTableWidgetItem, QHeaderView, QComboBox,
 )
 from PyQt6.QtCore import Qt, pyqtSignal
 
-from models.data_models import AppSettings
+from models.data_models import AppSettings, EnvVar
 from config.settings import load_settings, save_settings
 
 
@@ -124,6 +125,35 @@ class SettingsPanel(QWidget):
 
         layout.addWidget(org_group)
 
+        # 环境变量设置组
+        env_group = QGroupBox("全局环境变量")
+        env_layout = QVBoxLayout(env_group)
+        env_layout.setSpacing(10)
+
+        # 环境变量表格
+        self.env_table = QTableWidget()
+        self.env_table.setColumnCount(3)
+        self.env_table.setHorizontalHeaderLabels(["变量名", "类型", "值"])
+        self.env_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
+        self.env_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
+        self.env_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        self.env_table.setColumnWidth(0, 180)
+        self.env_table.setColumnWidth(1, 80)
+        env_layout.addWidget(self.env_table)
+
+        # 环境变量操作按钮
+        env_btn_layout = QHBoxLayout()
+        add_env_btn = QPushButton("+ 添加")
+        add_env_btn.clicked.connect(self._add_env_var)
+        del_env_btn = QPushButton("- 删除")
+        del_env_btn.clicked.connect(self._del_env_var)
+        env_btn_layout.addWidget(add_env_btn)
+        env_btn_layout.addWidget(del_env_btn)
+        env_btn_layout.addStretch()
+        env_layout.addLayout(env_btn_layout)
+
+        layout.addWidget(env_group)
+
         # 保存按钮
         save_btn = QPushButton("💾 保存设置")
         save_btn.setStyleSheet("""
@@ -177,6 +207,37 @@ class SettingsPanel(QWidget):
             if org:
                 self.org_list.addItem(org)
 
+        # 加载环境变量
+        self.env_table.setRowCount(0)
+        for ev in self._settings.env_vars:
+            self._add_env_row(ev.name, ev.var_type, ev.value)
+
+    def _add_env_row(self, name: str = "", var_type: str = "string", value: str = "") -> None:
+        """添加一行环境变量到表格"""
+        row = self.env_table.rowCount()
+        self.env_table.insertRow(row)
+
+        name_item = QTableWidgetItem(name)
+        self.env_table.setItem(row, 0, name_item)
+
+        type_combo = QComboBox()
+        type_combo.addItems(["string", "bool", "int", "float", "path"])
+        type_combo.setCurrentText(var_type)
+        self.env_table.setCellWidget(row, 1, type_combo)
+
+        value_item = QTableWidgetItem(value)
+        self.env_table.setItem(row, 2, value_item)
+
+    def _add_env_var(self) -> None:
+        """添加环境变量"""
+        self._add_env_row("", "string", "")
+
+    def _del_env_var(self) -> None:
+        """删除选中的环境变量"""
+        current = self.env_table.currentRow()
+        if current >= 0:
+            self.env_table.removeRow(current)
+
     def _add_org(self) -> None:
         """添加组织"""
         from PyQt6.QtWidgets import QInputDialog
@@ -210,6 +271,23 @@ class SettingsPanel(QWidget):
         self._settings.skill_path = self.skill_path_edit.text().strip()
         self._settings.knowledge_path = self.knowledge_path_edit.text().strip()
         self._settings.lesson_path = self.lesson_path_edit.text().strip()
+
+        # 保存环境变量
+        env_vars = []
+        for row in range(self.env_table.rowCount()):
+            name_item = self.env_table.item(row, 0)
+            type_widget = self.env_table.cellWidget(row, 1)
+            value_item = self.env_table.item(row, 2)
+            if name_item and value_item and type_widget:
+                name = name_item.text().strip()
+                if name:
+                    env_vars.append(EnvVar(
+                        name=name,
+                        value=value_item.text().strip(),
+                        var_type=type_widget.currentText(),
+                    ))
+        self._settings.env_vars = env_vars
+
         save_settings(self._settings)
         QMessageBox.information(self, "提示", "设置已保存")
         self.settings_saved.emit()

@@ -17,7 +17,7 @@ from ui.repo_manager import RepoManagerPanel
 from ui.skill_manager import SkillManagerPanel
 from ui.settings_panel import SettingsPanel
 # from ui.knowledge_base_panel import KnowledgeBasePanel
-from ui.terminal_widget import TerminalWidget
+from ui.terminal_manager import TerminalManager
 from ui.markdown_preview import MarkdownPreview
 from ui.editor import EditorPanel
 from core.ai_module import run_claude, ClaudeConfig
@@ -53,7 +53,13 @@ class MainWindow(QMainWindow):
         self._load_layout()
 
     def _setup_ui(self) -> None:
-        """初始化用户界面 - 全部使用 Dock 布局，支持自由调整"""
+        """初始化用户界面 - 全部使用 Dock 布局，支持自由调整
+
+        参考 VSCode 布局：
+        - 左侧：导航栏
+        - 中间：主工作区（占大部分空间）
+        - 底部：AI 输出 / Log / 终端 / 代码编辑器（标签化）
+        """
         # 启用 Dock 嵌套和标签化
         self.setDockNestingEnabled(True)
         self.setDockOptions(
@@ -61,11 +67,9 @@ class MainWindow(QMainWindow):
             QMainWindow.DockOption.AllowTabbedDocks
         )
 
-        # 设置角落：左下角归属底部 Dock 区域
+        # 设置角落归属，让底部区域更宽
         self.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.BottomDockWidgetArea)
-
-        # 隐藏中央部件（所有区域都用 Dock）
-        self.setCentralWidget(QWidget())
+        self.setCorner(Qt.Corner.BottomRightCorner, Qt.DockWidgetArea.BottomDockWidgetArea)
 
         # ===== 顶部工具栏 =====
         self.toolbar = QToolBar("主工具栏")
@@ -83,10 +87,9 @@ class MainWindow(QMainWindow):
 
         # ===== 创建面板 =====
         self.start_work_panel = StartWorkPanel()
-        self.work_products_panel = WorkProductsPanel()
+        self.work_products_panel = WorkProductsPanel(ai_runner=self.run_ai)
         self.repo_manager_panel = RepoManagerPanel()
         self.skill_manager_panel = SkillManagerPanel()
-        # self.knowledge_base_panel = KnowledgeBasePanel()
         self.settings_panel = SettingsPanel()
         self.editor_panel = EditorPanel()
 
@@ -97,7 +100,6 @@ class MainWindow(QMainWindow):
         self.stacked_widget.addWidget(self.work_products_panel)   # 1 - 工作产出
         self.stacked_widget.addWidget(self.repo_manager_panel)    # 2 - 库管理
         self.stacked_widget.addWidget(self.skill_manager_panel)   # 3 - SKILL管理
-        # self.stacked_widget.addWidget(self.knowledge_base_panel)  # 4 - 知识库
         self.stacked_widget.addWidget(self.settings_panel)        # 4 - 设置
 
         # ===== 左侧导航栏 Dock =====
@@ -108,13 +110,11 @@ class MainWindow(QMainWindow):
         self.menu_list.setSpacing(4)
         self.menu_list.setFont(QFont("Microsoft YaHei", 11))
 
-        # 添加菜单项
         menu_items = [
             ("开始工作", "start"),
             ("工作产出", "products"),
             ("库管理", "repos"),
             ("SKILL管理", "skills"),
-            # ("知识库", "knowledge"),
             ("设置", "settings"),
         ]
         for text, data in menu_items:
@@ -123,7 +123,6 @@ class MainWindow(QMainWindow):
             item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.menu_list.addItem(item)
 
-        # 设置菜单样式
         self.menu_list.setStyleSheet("""
             QListWidget {
                 background-color: #2c3e50;
@@ -152,31 +151,29 @@ class MainWindow(QMainWindow):
             self.menu_list,
         )
 
-        # ===== 中间主视图 Dock =====
+        # ===== 中间主视图 Dock（占据中心区域） =====
         self.dock_center = self._create_dock(
             "主视图",
             QDockWidget.DockWidgetFeature.DockWidgetMovable |
             QDockWidget.DockWidgetFeature.DockWidgetClosable,
-            Qt.DockWidgetArea.RightDockWidgetArea,
+            Qt.DockWidgetArea.TopDockWidgetArea,
             self.stacked_widget,
         )
         # 隐藏主视图 Dock 的标题栏，节省空间
         self.dock_center.setTitleBarWidget(QWidget())
 
-        # ===== 底部输出 Dock =====
+        # ===== 底部面板（AI 输出 / Log / 终端 / 代码编辑器） =====
         self._setup_dock_output()
 
     def showEvent(self, event) -> None:
         """窗口首次显示时触发，确保第一个菜单项的 on_show 被调用"""
         super().showEvent(event)
-        # 延迟触发一次，确保所有 UI 初始化完成
-        # 只在首次显示时设置默认页面，避免隐藏/最小化后切回时重置
         if not hasattr(self, '_first_shown'):
             QTimer.singleShot(0, lambda: self.menu_list.setCurrentRow(0))
             self._first_shown = True
 
     def _setup_dock_output(self) -> None:
-        """设置底部 Dock 输出面板（参考 MainWindow.cpp 的 createDock 模式）"""
+        """设置底部 Dock 输出面板（参考 VSCode 底部面板布局）"""
 
         # --- AI 输出 Dock ---
         self.ai_output = MarkdownPreview()
@@ -185,7 +182,7 @@ class MainWindow(QMainWindow):
             "AI 输出",
             QDockWidget.DockWidgetFeature.DockWidgetMovable |
             QDockWidget.DockWidgetFeature.DockWidgetClosable,
-            Qt.DockWidgetArea.RightDockWidgetArea,
+            Qt.DockWidgetArea.BottomDockWidgetArea,
             self.ai_output,
         )
 
@@ -199,28 +196,20 @@ class MainWindow(QMainWindow):
             "Log",
             QDockWidget.DockWidgetFeature.DockWidgetMovable |
             QDockWidget.DockWidgetFeature.DockWidgetClosable,
-            Qt.DockWidgetArea.RightDockWidgetArea,
+            Qt.DockWidgetArea.BottomDockWidgetArea,
             self.log_output,
         )
 
-        # --- PowerShell 命令窗口 Dock ---
-        self.ps_widget = TerminalWidget("PowerShell", "powershell.exe", [])
-        self.dock_ps = self._create_dock(
-            "PowerShell",
+        # --- 终端管理器 Dock（动态添加/关闭终端）---
+        self.terminal_manager = TerminalManager()
+        self.terminal_manager.log_signal.connect(self.append_log)
+        self.terminal_manager.command_finished.connect(self._on_command_finished)
+        self.dock_terminal = self._create_dock(
+            "终端",
             QDockWidget.DockWidgetFeature.DockWidgetMovable |
             QDockWidget.DockWidgetFeature.DockWidgetClosable,
-            Qt.DockWidgetArea.RightDockWidgetArea,
-            self.ps_widget,
-        )
-
-        # --- WSL 命令窗口 Dock ---
-        self.wsl_widget = TerminalWidget("WSL", "wsl.exe", [])
-        self.dock_wsl = self._create_dock(
-            "WSL",
-            QDockWidget.DockWidgetFeature.DockWidgetMovable |
-            QDockWidget.DockWidgetFeature.DockWidgetClosable,
-            Qt.DockWidgetArea.RightDockWidgetArea,
-            self.wsl_widget,
+            Qt.DockWidgetArea.BottomDockWidgetArea,
+            self.terminal_manager,
         )
 
         # --- 代码编辑器 Dock ---
@@ -229,21 +218,21 @@ class MainWindow(QMainWindow):
             "代码编辑器",
             QDockWidget.DockWidgetFeature.DockWidgetMovable |
             QDockWidget.DockWidgetFeature.DockWidgetClosable,
-            Qt.DockWidgetArea.RightDockWidgetArea,
+            Qt.DockWidgetArea.BottomDockWidgetArea,
             self.editor_panel,
         )
 
-        # 将 Log、PowerShell、WSL、代码编辑器标签化（参考 tabifyDockWidget）
+        # 将底部面板全部标签化（类似 VSCode 底部面板）
         self.tabifyDockWidget(self.dock_ai_output, self.dock_log_output)
-        self.tabifyDockWidget(self.dock_log_output, self.dock_ps)
-        self.tabifyDockWidget(self.dock_ps, self.dock_wsl)
-        self.tabifyDockWidget(self.dock_wsl, self.dock_editor)
+        self.tabifyDockWidget(self.dock_log_output, self.dock_terminal)
+        self.tabifyDockWidget(self.dock_terminal, self.dock_editor)
 
-        # 用 splitDockWidget 垂直分割：主视图在上，输出面板在下
-        self.splitDockWidget(self.dock_center, self.dock_ai_output, Qt.Orientation.Vertical)
-
-        # 初始默认激活 AI 输出 tab（而非 Log），避免启动停在日志页
+        # 初始默认激活 AI 输出 tab
         self.dock_ai_output.raise_()
+
+        # 设置底部面板默认高度（类似 VSCode 底部面板高度）
+        self.dock_ai_output.setMinimumHeight(180)
+        self.dock_ai_output.setMaximumHeight(600)
 
     def _create_dock(
         self,
@@ -387,28 +376,13 @@ class MainWindow(QMainWindow):
             if self.start_work_panel.editor.current_step:
                 step_title = self.start_work_panel.editor.current_step.title
 
-        if terminal_type == "wsl":
-            # 切换到 WSL 标签页并执行命令
-            self.dock_wsl.raise_()
-            self.wsl_widget.set_project_info(project_path, step_title)
-            # 连接命令完成信号（只连接一次）
-            if not hasattr(self.wsl_widget, '_mw_command_connected'):
-                self.wsl_widget.command_finished.connect(self._on_command_finished)
-                self.wsl_widget._mw_command_connected = True
-            # 使用程序内部执行方式（会保存输出）
-            self.wsl_widget.execute_command_directly(command)
-        elif terminal_type in ("powershell", "ps", "pwsh"):
-            # 切换到 PowerShell 标签页并执行命令
-            self.dock_ps.raise_()
-            self.ps_widget.set_project_info(project_path, step_title)
-            # 连接命令完成信号（只连接一次）
-            if not hasattr(self.ps_widget, '_mw_command_connected'):
-                self.ps_widget.command_finished.connect(self._on_command_finished)
-                self.ps_widget._mw_command_connected = True
-            # 使用程序内部执行方式（会保存输出）
-            self.ps_widget.execute_command_directly(command)
+        # 使用终端管理器执行命令（自动查找或创建终端）
+        if hasattr(self, 'terminal_manager'):
+            self.terminal_manager.set_project_info(project_path, step_title)
+            self.dock_terminal.raise_()
+            self.terminal_manager.execute_command(command, terminal_type)
         else:
-            self.append_log(f"[警告] 未知的终端类型: {terminal_type}\n")
+            self.append_log(f"[错误] 终端管理器未初始化\n")
 
     def _on_command_finished(self, command: str, filepath: str) -> None:
         """处理命令执行完成事件（从 TerminalWidget 的 command_finished 信号）"""
@@ -578,8 +552,6 @@ class MainWindow(QMainWindow):
         # 保存布局
         self._save_layout()
         # 关闭所有终端进程
-        if hasattr(self, 'ps_widget'):
-            self.ps_widget.stop()
-        if hasattr(self, 'wsl_widget'):
-            self.wsl_widget.stop()
+        if hasattr(self, 'terminal_manager'):
+            self.terminal_manager.close_all_terminals()
         super().closeEvent(event)

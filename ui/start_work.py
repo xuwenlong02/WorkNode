@@ -301,9 +301,11 @@ class StartWorkPanel(QWidget):
         schedule_path = (
             self._project.schedule_path if self._project else ""
         )
-        # 设置 MarkdownPreview 的项目路径，用于解析相对路径
-        if self._project and self._project.local_path:
-            self.editor.detail_preview.set_project_path(self._project.local_path)
+        # 设置 MarkdownPreview 的项目路径和名称，用于环境变量替换
+        if self._project:
+            if self._project.local_path:
+                self.editor.detail_preview.set_project_path(self._project.local_path)
+            self.editor.detail_preview.set_project_name(self._project.name)
         self.editor.set_step(step, schedule_path)
 
     def _on_step_saved(self) -> None:
@@ -753,14 +755,12 @@ class StartWorkPanel(QWidget):
             )
 
     def _sync_terminal_cwd(self, path: str) -> None:
+        """同步终端工作目录到当前项目路径"""
         parent = self.parent()
-        while parent and not hasattr(parent, "ps_widget"):
+        while parent and not hasattr(parent, "terminal_manager"):
             parent = parent.parent()
-        if parent:
-            if hasattr(parent, "ps_widget"):
-                parent.ps_widget.set_working_directory(path)
-            if hasattr(parent, "wsl_widget"):
-                parent.wsl_widget.set_working_directory(path)
+        if parent and hasattr(parent, "terminal_manager"):
+            parent.terminal_manager.set_project_info(path)
 
     def _sync_editor_project_path(self, path: str) -> None:
         """同步代码编辑器项目路径"""
@@ -773,52 +773,22 @@ class StartWorkPanel(QWidget):
     def _on_preview_execute_command(
         self, command: str, terminal_type: str
     ) -> None:
+        """处理 Markdown 预览中的代码块执行请求"""
         parent = self.parent()
-        while parent and not hasattr(parent, "ps_widget"):
+        while parent and not hasattr(parent, "terminal_manager"):
             parent = parent.parent()
         if not parent:
-            self.log_signal.emit("[错误] 无法找到主窗口终端\n")
+            self.log_signal.emit("[错误] 无法找到主窗口终端管理器\n")
             return
 
         # 设置终端的项目信息，用于保存命令输出
         project_path = self._project.local_path if self._project else ""
         step_title = self.editor.current_step.title if self.editor.current_step else ""
 
-        term = terminal_type.lower()
-        if term == "wsl":
-            dock = getattr(parent, "dock_wsl", None)
-            widget = getattr(parent, "wsl_widget", None)
-            if dock is not None:
-                dock.raise_()
-            if widget is not None:
-                widget.set_project_info(project_path, step_title)
-                # 连接命令完成信号（只连接一次）
-                if not hasattr(widget, '_command_connected'):
-                    widget.command_finished.connect(self._on_command_finished)
-                    widget._command_connected = True
-                # 使用程序内部执行方式（会保存输出）
-                widget.execute_command_directly(command)
-            else:
-                self.log_signal.emit("[错误] WSL 终端组件未找到\n")
-        elif term in ("powershell", "ps", "pwsh"):
-            dock = getattr(parent, "dock_ps", None)
-            widget = getattr(parent, "ps_widget", None)
-            if dock is not None:
-                dock.raise_()
-            if widget is not None:
-                widget.set_project_info(project_path, step_title)
-                # 连接命令完成信号（只连接一次）
-                if not hasattr(widget, '_command_connected'):
-                    widget.command_finished.connect(self._on_command_finished)
-                    widget._command_connected = True
-                # 使用程序内部执行方式（会保存输出）
-                widget.execute_command_directly(command)
-            else:
-                self.log_signal.emit("[错误] PowerShell 终端组件未找到\n")
-        else:
-            self.log_signal.emit(
-                f"[警告] 未知的终端类型: {terminal_type}\n"
-            )
+        manager = parent.terminal_manager
+        manager.set_project_info(project_path, step_title)
+        # 使用终端管理器执行命令（自动查找或创建终端）
+        manager.execute_command(command, terminal_type)
 
     def _on_command_finished(self, command: str, filepath: str) -> None:
         """处理命令执行完成事件。

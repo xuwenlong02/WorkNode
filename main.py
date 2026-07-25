@@ -6,6 +6,17 @@ import os
 # 确保项目根目录在 path 中
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+# ── QWebEngine 性能优化：必须在 QApplication 之前设置 ──
+# 共享 OpenGL 上下文，减少 GPU 进程数
+os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (
+    "--process-per-site "
+    "--disable-gpu "
+    "--no-sandbox "
+    "--disable-dev-shm-usage "
+    "--disable-features=Translate,BackForwardCache"
+)
+
+from PyQt6.QtCore import Qt, QCoreApplication
 from PyQt6.QtWidgets import QApplication
 from ui.main_window import MainWindow
 
@@ -23,6 +34,11 @@ def _ensure_workbuddy_dir() -> str:
 def main() -> None:
     # 启动时创建 .workbuddy 共享配置目录
     _ensure_workbuddy_dir()
+
+    # 共享 OpenGL 上下文（必须在 QApplication 实例化前）
+    QCoreApplication.setAttribute(
+        Qt.ApplicationAttribute.AA_ShareOpenGLContexts, True
+    )
 
     app = QApplication(sys.argv)
     app.setApplicationName("WorkBuddy")

@@ -15,3 +15,6 @@ sentence_transformers
 # node-pty 需要通过 npm 安装: npm install -g node-pty
 # pywinpty 是 Windows 上的 Python 伪终端实现
 pywinpty>=2.0.0; platform_system == "Windows"
+
+pandas 
+openpyxl

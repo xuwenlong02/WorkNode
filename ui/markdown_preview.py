@@ -28,11 +28,23 @@ class _JsBridge(QObject):
     """JavaScript 桥接对象，用于接收前端点击事件"""
     execute_requested = pyqtSignal(int, str)
     execute_with_code_requested = pyqtSignal(int, str, str)
+    download_excel_requested = pyqtSignal(str)
+    generate_excel_requested = pyqtSignal(str)
 
     @pyqtSlot(int, str, str)
     def onExecuteClicked(self, index: int, terminal_type: str, code: str):
         """携带编辑后代码内容的执行请求"""
         self.execute_with_code_requested.emit(index, terminal_type, code)
+
+    @pyqtSlot(str)
+    def onDownloadExcel(self, file_path: str):
+        """下载 Excel 文件请求"""
+        self.download_excel_requested.emit(file_path)
+
+    @pyqtSlot(str)
+    def onGenerateExcel(self, md_path: str):
+        """生成 Excel 文件请求"""
+        self.generate_excel_requested.emit(md_path)
 
 
 class MarkdownPreview(QWidget):
@@ -45,6 +57,8 @@ class MarkdownPreview(QWidget):
     execute_command = pyqtSignal(str, str)
     # 信号：请求保存（Ctrl+S）
     save_requested = pyqtSignal()
+    # 信号：请求下载 Excel 文件 (file_path)
+    download_excel_requested = pyqtSignal(str)
 
     # 预编译正则（避免每次渲染重复编译）
     _LESSON_RE = re.compile(r"^@LESSON\s+([^\s(]+)(?:\(([^)]+)\))?\s*$", re.MULTILINE)
@@ -64,11 +78,16 @@ class MarkdownPreview(QWidget):
         self._lesson_counter = 0
         self._action_placeholders: dict[str, str] = {}  # 操作占位符缓存 {action_id: markdown_placeholder}
         self._project_path: str = ""  # 项目根目录路径（用于解析相对路径）
+        self._project_name: str = ""  # 项目名称（用于 PROJECT_NAME 环境变量）
         self._init_ui()
 
     def set_project_path(self, path: str) -> None:
         """设置项目根目录路径，用于解析 @OUTPUT 等相对路径"""
         self._project_path = path
+
+    def set_project_name(self, name: str) -> None:
+        """设置项目名称，用于 PROJECT_NAME 环境变量"""
+        self._project_name = name
 
     def _init_ui(self):
         layout = QVBoxLayout(self)
@@ -85,8 +104,13 @@ class MarkdownPreview(QWidget):
         self._channel = QWebChannel(self)
         self._bridge = _JsBridge(self)
         self._bridge.execute_with_code_requested.connect(self._on_execute_clicked)
+        self._bridge.download_excel_requested.connect(self._on_download_excel)
+        self._bridge.generate_excel_requested.connect(self._on_generate_excel)
         self._channel.registerObject("bridge", self._bridge)
         self.web.page().setWebChannel(self._channel)
+
+        # 拦截自定义协议链接（用于下载 Excel）
+        self.web.page().profile().downloadRequested.connect(self._on_download_requested)
 
         # 基础 HTML 模板
         self._html_template = """<!DOCTYPE html>
@@ -784,6 +808,39 @@ class MarkdownPreview(QWidget):
             cmd = code if code else self._code_blocks[index]["code"]
             self.execute_command.emit(cmd, terminal_type)
 
+    def _on_download_excel(self, file_path: str) -> None:
+        """处理下载 Excel 文件请求，使用 Qt 打开文件"""
+        if os.path.exists(file_path):
+            from PyQt6.QtCore import QUrl
+            from PyQt6.QtGui import QDesktopServices
+            QDesktopServices.openUrl(QUrl.fromLocalFile(file_path))
+        else:
+            self.download_excel_requested.emit(file_path)
+
+    def _on_generate_excel(self, md_path: str) -> None:
+        """点击按钮后，读取 md 文件，生成 Excel，然后打开"""
+        excel_path = self._generate_excel_from_file(md_path)
+        if excel_path and os.path.exists(excel_path):
+            from PyQt6.QtCore import QUrl
+            from PyQt6.QtGui import QDesktopServices
+            QDesktopServices.openUrl(QUrl.fromLocalFile(excel_path))
+        else:
+            self.download_excel_requested.emit(md_path)
+
+    def _on_download_requested(self, download):
+        """拦截 QWebEngine 下载请求，用于打开 Excel 文件"""
+        url = download.url().toString()
+        if url.startswith("wbexcel://"):
+            file_path = url[len("wbexcel://"):]
+            # 取消默认下载行为
+            download.cancel()
+            # 用 Qt 打开文件
+            if os.path.exists(file_path):
+                from PyQt6.QtCore import QUrl
+                from PyQt6.QtGui import QDesktopServices
+                QDesktopServices.openUrl(QUrl.fromLocalFile(file_path))
+        # 其他下载请求不做处理
+
     def eventFilter(self, obj, event):
         """拦截键盘事件，处理 Ctrl+S 保存快捷键"""
         if obj is self.web and event.type() == event.Type.KeyPress:
@@ -834,8 +891,111 @@ class MarkdownPreview(QWidget):
         r'(?<![.,;:!?\'\")])'  # 末尾不是标点符号
     )
 
+    def _to_wsl_path(self, path: str) -> str:
+        """将 Windows 路径转换为 WSL 路径格式。
+
+        例如 C:\\Users\\name\\project → /mnt/c/Users/name/project
+        """
+        wsl_path = path.replace("\\", "/")
+        if len(wsl_path) >= 2 and wsl_path[1] == ":":
+            drive = wsl_path[0].lower()
+            wsl_path = f"/mnt/{drive}" + wsl_path[2:]
+        return wsl_path
+
+    def _to_windows_path(self, path: str) -> str:
+        """将路径统一转换为 Windows 格式（使用反斜杠）。"""
+        return path.replace("/", "\\")
+
+    def _expand_env_vars_skip_codeblocks(self, text: str) -> str:
+        """替换环境变量占位符，但跳过 Markdown 代码块（```wsl 和 ```powershell 内的内容）。
+
+        普通文本中的环境变量使用 Windows 路径格式。
+        """
+        import re
+
+        # 匹配 fenced code block
+        _CODE_BLOCK_PATTERN = re.compile(
+            r'(```(?:wsl|powershell|ps|pwsh)\n[\s\S]*?```)',
+            re.MULTILINE
+        )
+
+        parts = []
+        last_end = 0
+        for m in _CODE_BLOCK_PATTERN.finditer(text):
+            # 替换代码块之前的普通文本
+            parts.append(self._expand_env_vars(text[last_end:m.start()], terminal_type=""))
+            # 代码块原样保留（不替换）
+            parts.append(m.group(0))
+            last_end = m.end()
+        # 替换最后一段普通文本
+        parts.append(self._expand_env_vars(text[last_end:], terminal_type=""))
+        return "".join(parts)
+
+    def _expand_env_vars(self, text: str, terminal_type: str = "") -> str:
+        """替换文本中的环境变量占位符 ${VAR_NAME}。
+
+        支持的环境变量：
+        - 全局环境变量：从 AppSettings.env_vars 读取
+        - 项目级别变量：PROJECT_DIR, PROJECT_NAME, PRODUCT_DIR
+
+        Args:
+            text: 要替换的文本
+            terminal_type: 终端类型，"wsl" 表示 WSL 终端，其他为 Windows/PowerShell
+        """
+        import re
+        from config.settings import load_settings
+
+        is_wsl = terminal_type == "wsl"
+
+        def _replace_var(match):
+            var_name = match.group(1)
+
+            # 项目级别变量（最高优先级）
+            if var_name == "PROJECT_DIR":
+                path = self._project_path or ""
+                return self._to_wsl_path(path) if is_wsl else self._to_windows_path(path)
+            elif var_name == "PROJECT_NAME":
+                return self._project_name or ""
+            elif var_name == "PRODUCT_DIR":
+                if self._project_path:
+                    path = os.path.join(self._project_path, ".workbuddy", "output")
+                    return self._to_wsl_path(path) if is_wsl else self._to_windows_path(path)
+                return ""
+
+            # 全局环境变量
+            settings = load_settings()
+            for ev in settings.env_vars:
+                if ev.name == var_name:
+                    # 根据类型转换值
+                    if ev.var_type == "bool":
+                        return "true" if ev.value.lower() in ("true", "1", "yes", "on") else "false"
+                    elif ev.var_type == "int":
+                        try:
+                            return str(int(ev.value))
+                        except ValueError:
+                            return ev.value
+                    elif ev.var_type == "float":
+                        try:
+                            return str(float(ev.value))
+                        except ValueError:
+                            return ev.value
+                    elif ev.var_type == "path":
+                        # path 类型根据终端类型决定格式
+                        return self._to_wsl_path(ev.value) if is_wsl else self._to_windows_path(ev.value)
+                    else:
+                        return ev.value
+
+            # 未找到匹配的变量，保持原样
+            return match.group(0)
+
+        # 匹配 ${VAR_NAME} 格式
+        return re.sub(r'\$\{([A-Za-z_][A-Za-z0-9_]*)\}', _replace_var, text)
+
     def _markdown_to_html(self, text: str) -> str:
         """Markdown 转 HTML，处理 @LESSON 指令并添加执行按钮"""
+        # 0. 替换环境变量占位符（跳过代码块，让代码块在 _add_execute_buttons 里按终端类型替换）
+        text = self._expand_env_vars_skip_codeblocks(text)
+
         # 1. 自动将纯文本中的 URL 转换为 Markdown 链接语法（必须在 @LESSON 展开前执行，
         #    避免 LESSON 内容生成 HTML 后再次匹配到 <a> 标签内的 URL）
         text = self._auto_link_urls(text)
@@ -1032,7 +1192,8 @@ class MarkdownPreview(QWidget):
                 except Exception as e:
                     return f"\n> [⚠️ 读取 LESSON 文件失败: {e}]\n"
 
-                # 替换变量
+                # 替换变量（包括环境变量 ${VAR}，LESSON 文件内使用默认 Windows 路径格式）
+                content = self._expand_env_vars_skip_codeblocks(content)
                 for key, value in params.items():
                     content = content.replace(f"{{{key}}}", value)
 
@@ -1074,11 +1235,7 @@ class MarkdownPreview(QWidget):
         """构建输出文件内容的可折叠 HTML 块（公共方法，供多处复用）。
 
         相对路径基于 _project_path 解析。文件不存在时显示提示文本。
-        内容直接放入 <pre><code>，不做 HTML 实体编码（原样显示）。
-
-        Args:
-            filepath: 文件路径（相对或绝对）
-            title: 自定义标题文本，为空则用 "📄 文件名"
+        如果文件包含 Markdown 表格，自动转换为 Excel 格式并提供下载按钮。
         """
         import os
 
@@ -1088,28 +1245,172 @@ class MarkdownPreview(QWidget):
         if self._project_path and not os.path.isabs(filepath):
             abs_path = os.path.join(self._project_path, filepath)
         content = ""
+        has_tables = False
         if os.path.exists(abs_path):
             try:
                 with open(abs_path, "r", encoding="utf-8") as f:
                     content = f.read()
-                filepath = abs_path  # 使用绝对路径显示
+                filepath = abs_path
+                has_tables = self._has_tables(content)
             except Exception as e:
                 content = f"[读取文件失败: {e}]"
         else:
             content = "[文件尚未生成或路径不存在]"
 
         title_text = title if title else f"📄 {filename}"
-        # 对 HTML 中的特殊字符进行转义，防止中文路径破坏 HTML 结构
         safe_filepath = _html.escape(filepath, quote=True)
         safe_title = _html.escape(title_text, quote=True)
+
+        # 有表格就显示按钮，点击时才生成 Excel
+        excel_button = ""
+        if has_tables:
+            js_path = filepath.replace("\\", "/")
+            safe_js_path = js_path.replace("'", "\\'")
+            onclick_js = (
+                "if(typeof bridge!=='undefined'&&bridge){"
+                "bridge.onGenerateExcel('" + safe_js_path + "');"
+                "}else{console.error('[JS] bridge not available');}"
+            )
+            excel_button = (
+                '<div style="margin:8px 0;">'
+                '<a href="javascript:void(0)" onclick="' + onclick_js + '" '
+                'style="display:inline-block;background:#217346;color:white;padding:4px 12px;'
+                'border-radius:4px;text-decoration:none;font-size:12px;cursor:pointer;">'
+                '📊 打开 Excel</a></div>'
+            )
+
+        safe_content = _html.escape(content, quote=True)
         return (
             f'\n<div class="output-block">\n'
             f'<details>\n'
             f'<summary><span class="output-title">{safe_title}</span><span class="output-path">{safe_filepath}</span></summary>\n'
-            f'<div class="output-content"><pre><code>{content}</code></pre></div>\n'
+            f'<div class="output-content">{excel_button}<pre><code>{safe_content}</code></pre></div>\n'
             f'</details>\n'
             f'</div>\n'
         )
+
+    def _has_tables(self, md_text: str) -> bool:
+        """快速检测 Markdown 文本是否包含表格（有表头行且后跟分隔行）。"""
+        import re
+        lines = md_text.splitlines()
+        for i, line in enumerate(lines):
+            stripped = line.strip()
+            if stripped.startswith("|") and not re.match(r"^\|[\s\-:|]+\|?$", stripped):
+                if i + 1 < len(lines):
+                    next_line = lines[i + 1].strip()
+                    if re.match(r"^\|[\s\-:|]+\|?$", next_line):
+                        return True
+        return False
+
+    def _generate_excel_from_file(self, md_path: str) -> str:
+        """读取 Markdown 文件，解析表格，生成带样式的 Excel，返回 xlsx 路径。"""
+        import os, re
+        try:
+            from openpyxl import Workbook
+            from openpyxl.styles import Font, Alignment, Border, Side, PatternFill
+            from openpyxl.utils import get_column_letter
+        except ImportError:
+            return ""
+
+        if not os.path.exists(md_path):
+            return ""
+
+        with open(md_path, "r", encoding="utf-8") as f:
+            md_text = f.read()
+
+        tables = []
+        current_rows = []
+        current_headers = None
+        in_table = False
+
+        for line in md_text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("|") and "|" in stripped[1:]:
+                if re.match(r"^\|[\s\-:|]+\|?$", stripped):
+                    in_table = True
+                    continue
+                cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+                if current_headers is None:
+                    current_headers = cells
+                else:
+                    while len(cells) < len(current_headers):
+                        cells.append("")
+                    current_rows.append(cells)
+                in_table = True
+            else:
+                if in_table and current_headers is not None:
+                    tables.append({"headers": current_headers, "rows": current_rows})
+                    current_headers = None
+                    current_rows = []
+                in_table = False
+
+        if in_table and current_headers is not None:
+            tables.append({"headers": current_headers, "rows": current_rows})
+
+        if not tables:
+            return ""
+
+        base, _ = os.path.splitext(md_path)
+        excel_path = base + ".xlsx"
+
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "表格1"
+
+        header_font = Font(name="微软雅黑", size=11, bold=True, color="FFFFFF")
+        header_fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
+        header_align = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        data_font = Font(name="微软雅黑", size=10)
+        data_align = Alignment(horizontal="left", vertical="center", wrap_text=True)
+        thin_border = Border(
+            left=Side(style="thin", color="999999"),
+            right=Side(style="thin", color="999999"),
+            top=Side(style="thin", color="999999"),
+            bottom=Side(style="thin", color="999999"),
+        )
+
+        for idx, table in enumerate(tables):
+            headers = table["headers"]
+            rows = table["rows"]
+
+            if idx == 0:
+                sheet_ws = wb.active
+            else:
+                sheet_ws = wb.create_sheet(title=f"表格{idx + 1}")
+
+            row_num = 1
+            for col_idx, header in enumerate(headers, 1):
+                cell = sheet_ws.cell(row=row_num, column=col_idx, value=header)
+                cell.font = header_font
+                cell.fill = header_fill
+                cell.alignment = header_align
+                cell.border = thin_border
+            row_num += 1
+
+            for r in rows:
+                for col_idx, val in enumerate(r, 1):
+                    cell = sheet_ws.cell(row=row_num, column=col_idx, value=val)
+                    cell.font = data_font
+                    cell.alignment = data_align
+                    cell.border = thin_border
+                row_num += 1
+
+            for col_idx, header in enumerate(headers, 1):
+                max_len = len(str(header))
+                for r in rows:
+                    val = str(r[col_idx - 1]) if col_idx - 1 < len(r) else ""
+                    max_len = max(max_len, len(val))
+                col_letter = get_column_letter(col_idx)
+                sheet_ws.column_dimensions[col_letter].width = min(max_len * 2 + 4, 50)
+
+        try:
+            wb.save(excel_path)
+        except PermissionError:
+            import time
+            base2, ext2 = os.path.splitext(excel_path)
+            excel_path = f"{base2}_{int(time.time())}{ext2}"
+            wb.save(excel_path)
+        return excel_path
 
     def _expand_output_blocks(self, text: str) -> str:
         """
@@ -1225,7 +1526,10 @@ class MarkdownPreview(QWidget):
                 display_lang = "wsl"
                 btn_class = "exec-btn exec-btn-wsl"
 
-            # 存储代码块信息（code 已移除 OUT 行）
+            # 对代码块内容替换环境变量（根据终端类型决定路径格式）
+            code = self._expand_env_vars(code, terminal_type=terminal_type)
+
+            # 存储代码块信息（code 已移除 OUT 行且替换环境变量后）
             index = len(self._code_blocks)
             self._code_blocks.append({
                 "code": code,
