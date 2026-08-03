@@ -5,6 +5,7 @@
 
 import os
 import re
+import shutil
 import threading
 from dataclasses import dataclass, field
 from typing import Callable
@@ -19,6 +20,77 @@ from PyQt6.QtWebChannel import QWebChannel
 
 # 导入 pywinpty
 from winpty import PtyProcess
+
+
+# ──────────────────────────── Git Bash 定位 ────────────────────────────
+
+def find_git_bash() -> str:
+    """查找 Git for Windows 的 bin/bash.exe（MINGW64 bash）。
+
+    优先 bin/bash.exe 而非 usr/bin/bash.exe：前者是 MINGW64 包装器，
+    会正确初始化 MSYS 运行时与路径转换，交互提示符与色彩完整。
+    避免 git-bash.exe（会弹独立窗口）。
+
+    查找顺序：
+      1. PATH 中的 bash → 推导其 Git 安装根目录下的 bin/bash.exe
+      2. 常见固定安装位置（含 ProgramData）
+      3. 注册表
+      4. shutil.which("bash") 回退
+
+    用户可通过设置 → 运行环境变量 配置 PATH 来添加 Git bin 目录，
+    确保 shutil.which("bash") 能正确定位。
+    """
+    # 1) PATH 中的 bash → 推导 Git 根目录，优先 bin/bash.exe
+    found = shutil.which("bash")
+    if found:
+        # usr/bin/bash.exe -> 向上三级为 Git 根目录
+        git_root = os.path.dirname(os.path.dirname(os.path.dirname(found)))
+        preferred = os.path.join(git_root, "bin", "bash.exe")
+        if os.path.isfile(preferred):
+            return preferred
+        return found
+
+    # 2) 常见固定安装位置
+    candidates: list[str] = []
+    for env_var in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData"):
+        base = os.environ.get(env_var)
+        if base:
+            candidates.append(os.path.join(base, "Git", "bin", "bash.exe"))
+    local_appdata = os.environ.get("LOCALAPPDATA")
+    if local_appdata:
+        candidates.append(os.path.join(local_appdata, "Programs", "Git", "bin", "bash.exe"))
+
+    for path in candidates:
+        if os.path.isfile(path):
+            return path
+
+    # 3) 尝试通过注册表查找 Git 安装路径
+    try:
+        import subprocess as _sp
+        for hive in (r"HKEY_LOCAL_MACHINE\SOFTWARE\GitForWindows",
+                     r"HKEY_CURRENT_USER\SOFTWARE\GitForWindows"):
+            result = _sp.run(
+                ["reg", "query", hive, "/v", "InstallPath"],
+                capture_output=True, text=True,
+            )
+            if result.returncode == 0:
+                for line in result.stdout.splitlines():
+                    if "InstallPath" in line:
+                        parts = line.strip().split(None, 2)
+                        if len(parts) >= 3:
+                            install_path = parts[-1].strip()
+                            bash_path = os.path.join(install_path, "bin", "bash.exe")
+                            if os.path.isfile(bash_path):
+                                return bash_path
+    except Exception:
+        pass
+
+    # 4) shutil.which 回退（依赖用户配置的 PATH 环境变量）
+    resolved = shutil.which("bash")
+    if resolved:
+        return resolved
+
+    return "bash"
 
 
 # ──────────────────────────── 补全源定义（保留用于未来扩展） ────────────────────────────
@@ -45,6 +117,9 @@ class _TerminalJsBridge(QObject):
     dataReceived = pyqtSignal(str)    # 用户输入数据
     resizeRequested = pyqtSignal(int, int)  # 终端大小调整请求
 
+    # 前端就绪信号，用于触发 PTY 启动
+    frontendReady = pyqtSignal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._ready = False
@@ -63,6 +138,7 @@ class _TerminalJsBridge(QObject):
     def onReady(self):
         """xterm.js 前端就绪"""
         self._ready = True
+        self.frontendReady.emit()
 
 
 # ──────────────────────────── 终端策略模式 ────────────────────────────
@@ -110,12 +186,27 @@ class WSLStrategy(TerminalStrategy):
         return "utf-8"
 
 
+class GitBashStrategy(TerminalStrategy):
+    """Git Bash 终端策略（Windows 上的 Git for Windows bash）。
+
+    使用 --login -i 启动交互式登录 shell，编码默认 UTF-8。
+    """
+
+    def __init__(self):
+        super().__init__("GitBash", find_git_bash(), ["--login", "-i"])
+
+    def get_encoding(self) -> str:
+        # Git for Windows 默认 UTF-8
+        return "utf-8"
+
+
 class TerminalStrategyFactory:
     """终端策略工厂"""
 
     _strategies = {
         "PowerShell": PowerShellStrategy,
         "WSL": WSLStrategy,
+        "GitBash": GitBashStrategy,
     }
 
     @classmethod
@@ -167,7 +258,8 @@ class TerminalWidget(QWidget):
         self._history_temp_buffer: str = ""
 
         self._init_ui()
-        self._init_pty()
+        # PTY 在前端就绪后才启动，避免前端未初始化时丢失数据
+        # self._init_pty() 由 _bridge.frontendReady 信号触发
 
     # ---------- UI 初始化 ----------
     def _init_ui(self):
@@ -185,6 +277,7 @@ class TerminalWidget(QWidget):
         self._bridge = _TerminalJsBridge(self)
         self._bridge.dataReceived.connect(self._on_user_input)
         self._bridge.resizeRequested.connect(self._on_resize)
+        self._bridge.frontendReady.connect(self._init_pty)
         self._channel.registerObject("bridge", self._bridge)
         self.web.page().setWebChannel(self._channel)
 
@@ -195,24 +288,45 @@ class TerminalWidget(QWidget):
 
     # ---------- PTY 管理 ----------
     def _init_pty(self):
-        """初始化 PTY 进程"""
+        """初始化 PTY 进程（仅在前端就绪后调用）"""
+        # 防止重复启动
+        if self._pty is not None and self._pty.isalive():
+            return
+        import sys
+        import subprocess as _subprocess
         try:
-            # 启动 PTY 进程
-            cmd = self.program + " " + " ".join(self.args)
-            self._pty = PtyProcess.spawn(cmd, dimensions=(24, 80))
+            # 使用列表形式传参给 PtyProcess.spawn，确保包含空格的路径被正确解析。
+            # 当传入字符串时，spawn 内部使用 shlex.split(posix=False)，
+            # 该模式不剥离引号，会导致带空格的路径被错误拆分。
+            argv = [self.program] + self.args
+            # 如果 program 不是绝对路径，用 which 解析，确保 PtyProcess.spawn
+            # 内部的 which() 调用能找到命令（Git Bash 的 bin 目录可能不在 PATH 中）
+            program_path = shutil.which(argv[0]) or argv[0]
+            argv[0] = program_path
+            cmd_display = _subprocess.list2cmdline(argv)
+            print(f"[Terminal] 正在启动 {self.name}: {cmd_display}", file=sys.stderr, flush=True)
+            self._pty = PtyProcess.spawn(argv, dimensions=(24, 80))
             self._running = True
+            print(f"[Terminal] {self.name} PTY 启动成功", file=sys.stderr, flush=True)
 
             # 启动读取线程
             self._read_thread = threading.Thread(target=self._read_loop, daemon=True)
             self._read_thread.start()
 
-            # 如果是 PowerShell，设置 UTF-8 编码
+            # 如果是 PowerShell，设置 UTF-8 编码并加载用户环境变量
             if self.name == "PowerShell":
                 self._pty.write("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\r\n")
                 self._pty.write("$OutputEncoding = [System.Text.Encoding]::UTF8\r\n")
+                # 加载用户环境变量（解决 pywinpty 启动的 PowerShell 不继承用户环境变量的问题）
+                self._pty.write("Get-ChildItem Env: | ForEach-Object { [Environment]::SetEnvironmentVariable($_.Name, $_.Value, 'Process') }\r\n")
+                self._pty.write("$env:PATH = [Environment]::GetEnvironmentVariable('PATH', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('PATH', 'User')\r\n")
 
         except Exception as e:
-            self._bridge.writeData.emit(f"[错误] 无法启动 PTY: {e}\n")
+            import traceback
+            print(f"[Terminal] {self.name} PTY 启动失败: {e}", file=sys.stderr, flush=True)
+            traceback.print_exc(file=sys.stderr)
+            # 前端可能尚未就绪，emit 的消息可能被丢弃；stderr 已确保可见
+            self._bridge.writeData.emit(f"[错误] 无法启动 PTY ({self.name}): {e}\r\n")
 
     def _read_loop(self):
         """后台读取线程：从 PTY 读取数据并发送到前端"""
@@ -263,9 +377,16 @@ class TerminalWidget(QWidget):
     # ---------- 数据流处理 ----------
     @pyqtSlot(str)
     def _on_user_input(self, data: str):
-        """用户输入数据 → PTY stdin"""
+        """用户输入数据 → PTY stdin
+
+        xterm.js 的 onData 对 Enter 键发送 \\r（回车），
+        但 Git Bash 的 PTY 只接受 Unix 换行 \\n。
+        PowerShell 和 WSL 均兼容 \\r 或 \\r\\n，无需转换。
+        """
         if self._pty and self._pty.isalive():
             try:
+                if self.name == "GitBash" and "\r" in data:
+                    data = data.replace("\r", "\n")
                 self._pty.write(data)
             except Exception:
                 pass
@@ -281,7 +402,10 @@ class TerminalWidget(QWidget):
 
     # ---------- 命令执行 ----------
     def execute_command_directly(self, command: str) -> None:
-        """程序内部执行命令（点击执行按钮时使用），会保存输出到文件"""
+        """程序内部执行命令（点击执行按钮时使用），会保存输出到文件。
+
+        多行命令自动写入临时脚本文件执行，避免逐行输入导致的问题。
+        """
         if not command:
             return
         if not self._pty or not self._pty.isalive():
@@ -299,20 +423,103 @@ class TerminalWidget(QWidget):
         self._history_index = len(self._command_history)
         self._history_temp_buffer = ""
 
-        # 在终端显示命令并执行
-        self._bridge.writeData.emit(command + "\n")
+        # 判断是否为多行命令
+        lines = command.strip().splitlines()
+        is_multiline = len(lines) > 1
+
+        if is_multiline:
+            # 多行命令：写入临时脚本文件执行
+            self._execute_multiline_command(command)
+        else:
+            # 单行命令：直接发送到终端
+            self._bridge.writeData.emit(command + "\n")
+            try:
+                eol = "\n" if self.name == "GitBash" else "\r\n"
+                self._pty.write(command + eol)
+            except Exception:
+                pass
+
+    def _execute_multiline_command(self, command: str) -> None:
+        """执行多行命令：写入临时脚本文件后调用终端执行。"""
+        import tempfile
+
+        # 根据终端类型确定脚本扩展名和解释器
+        if self.name == "PowerShell":
+            ext = ".ps1"
+            # 写入 UTF-8 BOM 以避免中文乱码
+            encoding = "utf-8-sig"
+        elif self.name == "GitBash":
+            ext = ".sh"
+            encoding = "utf-8"
+        else:
+            ext = ".sh"
+            encoding = "utf-8"
+
         try:
-            self._pty.write(command + "\r\n")
-        except Exception:
-            pass
+            # 创建临时脚本文件（放在系统临时目录）
+            fd, script_path = tempfile.mkstemp(suffix=ext, prefix="wb_cmd_")
+            try:
+                with os.fdopen(fd, "w", encoding=encoding, newline="\n") as f:
+                    if self.name == "PowerShell":
+                        # PowerShell 脚本：设置编码并写入命令
+                        f.write(command)
+                    elif self.name == "GitBash":
+                        # Git Bash 脚本：添加 shebang 并写入命令
+                        f.write("#!/bin/bash\n")
+                        f.write(command)
+                        f.write("\n")
+                    else:
+                        f.write(command)
+                        f.write("\n")
+            except Exception:
+                # 如果 fdopen 失败，关闭 fd
+                try:
+                    os.close(fd)
+                except Exception:
+                    pass
+                raise
+
+            # 根据终端类型构建执行命令
+            if self.name == "PowerShell":
+                # PowerShell: 使用 -File 参数执行脚本（关闭回显避免逐字符显示）
+                exec_cmd = f"$ExecutionContext.SessionState.PSCommand.GetType().Assembly.GetType('Microsoft.PowerShell.PSConsoleReadLine')::GetReadLineOptions().HistorySaveStyle = 'SaveNothing'; & '{script_path}'"
+                eol = "\r\n"
+            elif self.name == "GitBash":
+                # Git Bash: 使用 bash 执行脚本
+                bash_path = self._win_to_gitbash_path(script_path)
+                exec_cmd = f"bash '{bash_path}'"
+                eol = "\n"
+            else:
+                exec_cmd = f"bash '{script_path}'"
+                eol = "\r\n"
+
+            self._pty.write(exec_cmd + eol)
+
+        except Exception as e:
+            self._bridge.writeData.emit(f"[错误] 创建临时脚本失败: {e}\n")
+            # 回退到逐行发送
+            self._bridge.writeData.emit(command + "\n")
+            try:
+                eol = "\n" if self.name == "GitBash" else "\r\n"
+                self._pty.write(command + eol)
+            except Exception:
+                pass
 
     def set_working_directory(self, path: str) -> None:
         """设置工作目录（cd 到指定路径）"""
         if self._pty and self._pty.isalive():
+            eol = "\n" if self.name == "GitBash" else "\r\n"
             if self.name == "WSL":
                 wsl_path = self._win_to_wsl_path(path)
                 try:
                     self._pty.write(f"cd '{wsl_path}'\r\n")
+                except Exception:
+                    pass
+            elif self.name == "GitBash":
+                # Git Bash 使用 /c/Users/foo 格式（反斜杠在 bash 中是转义符，需转换）
+                bash_path = self._win_to_gitbash_path(path)
+                try:
+                    self._pty.write(f"cd '{bash_path}'{eol}")
                 except Exception:
                     pass
             else:
@@ -431,6 +638,20 @@ class TerminalWidget(QWidget):
             drive = match.group(1).lower()
             rest = match.group(2).strip('/')
             return f"/mnt/{drive}/{rest}"
+        return normalized
+
+    @staticmethod
+    def _win_to_gitbash_path(win_path: str) -> str:
+        """将 Windows 路径转换为 Git Bash 路径格式
+
+        例：C:\\Users\\foo → /c/Users/foo（区别于 WSL 的 /mnt/c/Users/foo）
+        """
+        normalized = win_path.replace('\\', '/')
+        match = re.match(r'^([A-Za-z]):[/]?(.*)$', normalized)
+        if match:
+            drive = match.group(1).lower()
+            rest = match.group(2).strip('/')
+            return f"/{drive}/{rest}"
         return normalized
 
     # ---------- 清理 ----------

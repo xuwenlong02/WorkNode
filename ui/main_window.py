@@ -1,5 +1,8 @@
 """主窗口 - 左侧菜单、顶部工具栏、中间工作区、底部Dock输出窗口"""
 
+import os
+import shutil
+from dataclasses import dataclass, field
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QTextEdit,
     QStackedWidget, QToolBar, QLabel, QFrame,
@@ -17,11 +20,101 @@ from ui.repo_manager import RepoManagerPanel
 from ui.skill_manager import SkillManagerPanel
 from ui.settings_panel import SettingsPanel
 # from ui.knowledge_base_panel import KnowledgeBasePanel
-from ui.terminal_widget import TerminalWidget
+from ui.terminal_widget import TerminalWidget, find_git_bash
 from ui.markdown_preview import MarkdownPreview
 from ui.editor import EditorPanel
 from core.ai_module import run_claude, ClaudeConfig
 from core.ai_module.task_tracker import TaskTracker
+
+
+# ──────────────────────────── 终端注册表 ────────────────────────────
+
+@dataclass
+class TerminalEntry:
+    """单个终端的注册信息。
+
+    新增终端类型只需在 TERMINAL_REGISTRY 中添加一项即可，无需修改其他代码。
+    """
+    key: str                          # 内部标识（如 "powershell"）
+    display_name: str                 # 显示名称（如 "PowerShell"）
+    widget_attr: str                  # MainWindow 上的 widget 属性名
+    dock_attr: str                    # MainWindow 上的 dock 属性名
+    aliases: list[str] = field(default_factory=list)  # 外部别名（如 ["ps", "pwsh"]）
+    # check_available: 返回 True 表示终端可用；None 表示始终可用
+    check_available: Callable[[], bool] | None = None
+    # build_widget: 创建 TerminalWidget 实例；None 表示使用默认构建方式
+    build_widget: Callable[[], TerminalWidget] | None = None
+
+    def matches(self, terminal_type: str) -> bool:
+        """判断给定的终端类型字符串是否匹配此终端。"""
+        t = terminal_type.lower()
+        if t == self.key.lower():
+            return True
+        for alias in self.aliases:
+            if t == alias.lower():
+                return True
+        return False
+
+
+# ── 可用性检查函数 ──
+
+def _check_powershell_available() -> bool:
+    return shutil.which("powershell.exe") is not None
+
+
+def _check_wsl_available() -> bool:
+    return shutil.which("wsl.exe") is not None
+
+
+def _check_gitbash_available() -> bool:
+    path = find_git_bash()
+    return path != "bash" and os.path.isfile(path)
+
+
+def _build_powershell_widget() -> TerminalWidget:
+    return TerminalWidget("PowerShell", "powershell.exe", [])
+
+
+def _build_wsl_widget() -> TerminalWidget:
+    return TerminalWidget("WSL", "wsl.exe", [])
+
+
+def _build_gitbash_widget() -> TerminalWidget:
+    return TerminalWidget("GitBash", find_git_bash(), ["--login", "-i"])
+
+
+# 全局终端注册表：新增终端只需在此列表中添加一项
+TERMINAL_REGISTRY: list[TerminalEntry] = [
+    TerminalEntry(
+        "powerShell", "PowerShell", "ps_widget", "dock_ps",
+        aliases=["ps", "pwsh"],
+        check_available=_check_powershell_available,
+        build_widget=_build_powershell_widget,
+    ),
+    TerminalEntry(
+        "wsl", "WSL", "wsl_widget", "dock_wsl",
+        check_available=_check_wsl_available,
+        build_widget=_build_wsl_widget,
+    ),
+    TerminalEntry(
+        "gitbash", "Git Bash", "gitbash_widget", "dock_gitbash",
+        aliases=["git_bash", "git-bash", "bash"],
+        check_available=_check_gitbash_available,
+        build_widget=_build_gitbash_widget,
+    ),
+]
+
+
+def _resolve_terminal(main_window, terminal_type: str) -> tuple[TerminalEntry | None,
+                                                                  QDockWidget | None,
+                                                                  TerminalWidget | None]:
+    """根据终端类型字符串，从 MainWindow 中查找对应的终端组件。"""
+    for entry in TERMINAL_REGISTRY:
+        if entry.matches(terminal_type):
+            dock = getattr(main_window, entry.dock_attr, None)
+            widget = getattr(main_window, entry.widget_attr, None)
+            return entry, dock, widget
+    return None, None, None
 
 
 class MainWindow(QMainWindow):
@@ -203,25 +296,23 @@ class MainWindow(QMainWindow):
             self.log_output,
         )
 
-        # --- PowerShell 命令窗口 Dock ---
-        self.ps_widget = TerminalWidget("PowerShell", "powershell.exe", [])
-        self.dock_ps = self._create_dock(
-            "PowerShell",
-            QDockWidget.DockWidgetFeature.DockWidgetMovable |
-            QDockWidget.DockWidgetFeature.DockWidgetClosable,
-            Qt.DockWidgetArea.RightDockWidgetArea,
-            self.ps_widget,
-        )
-
-        # --- WSL 命令窗口 Dock ---
-        self.wsl_widget = TerminalWidget("WSL", "wsl.exe", [])
-        self.dock_wsl = self._create_dock(
-            "WSL",
-            QDockWidget.DockWidgetFeature.DockWidgetMovable |
-            QDockWidget.DockWidgetFeature.DockWidgetClosable,
-            Qt.DockWidgetArea.RightDockWidgetArea,
-            self.wsl_widget,
-        )
+        # --- 终端命令窗口 Docks（由注册表驱动，自动跳过不可用的终端） ---
+        _prev_dock = self.dock_log_output
+        for entry in TERMINAL_REGISTRY:
+            if entry.check_available is not None and not entry.check_available():
+                continue  # 终端不可用，跳过
+            widget = entry.build_widget() if entry.build_widget else TerminalWidget(entry.key, entry.key, [])
+            dock = self._create_dock(
+                entry.display_name,
+                QDockWidget.DockWidgetFeature.DockWidgetMovable |
+                QDockWidget.DockWidgetFeature.DockWidgetClosable,
+                Qt.DockWidgetArea.RightDockWidgetArea,
+                widget,
+            )
+            setattr(self, entry.widget_attr, widget)
+            setattr(self, entry.dock_attr, dock)
+            self.tabifyDockWidget(_prev_dock, dock)
+            _prev_dock = dock
 
         # --- 代码编辑器 Dock ---
         self.editor_panel = EditorPanel()
@@ -232,12 +323,7 @@ class MainWindow(QMainWindow):
             Qt.DockWidgetArea.RightDockWidgetArea,
             self.editor_panel,
         )
-
-        # 将 Log、PowerShell、WSL、代码编辑器标签化（参考 tabifyDockWidget）
-        self.tabifyDockWidget(self.dock_ai_output, self.dock_log_output)
-        self.tabifyDockWidget(self.dock_log_output, self.dock_ps)
-        self.tabifyDockWidget(self.dock_ps, self.dock_wsl)
-        self.tabifyDockWidget(self.dock_wsl, self.dock_editor)
+        self.tabifyDockWidget(_prev_dock, self.dock_editor)
 
         # 用 splitDockWidget 垂直分割：主视图在上，输出面板在下
         self.splitDockWidget(self.dock_center, self.dock_ai_output, Qt.Orientation.Vertical)
@@ -377,38 +463,55 @@ class MainWindow(QMainWindow):
             self.dock_ai_output.raise_()
             self._ai_output_shown = True
 
+    # ── 终端路由（统一入口，外部通过此方法执行命令） ──
+
+    def route_command_to_terminal(
+        self, command: str, terminal_type: str,
+        project_path: str = "", step_title: str = "",
+    ) -> bool:
+        """将命令路由到对应终端执行。
+
+        新增终端类型无需修改此方法。
+
+        Returns:
+            True 表示成功路由，False 表示未找到匹配终端。
+        """
+        entry, dock, widget = _resolve_terminal(self, terminal_type)
+        if entry is None or widget is None:
+            self.append_log(f"[警告] 未知的终端类型: {terminal_type}\n")
+            return False
+
+        if dock is not None:
+            dock.raise_()
+        widget.set_project_info(project_path, step_title)
+        # 连接命令完成信号（只连接一次）
+        if not hasattr(widget, '_mw_command_connected'):
+            widget.command_finished.connect(self._on_command_finished)
+            widget._mw_command_connected = True
+        widget.execute_command_directly(command)
+        return True
+
+    def sync_all_terminals_cwd(self, path: str) -> None:
+        """同步所有终端的当前工作目录。
+
+        新增终端类型无需修改此方法。
+        """
+        for entry in TERMINAL_REGISTRY:
+            widget = getattr(self, entry.widget_attr, None)
+            if widget is not None:
+                widget.set_working_directory(path)
+
+    # ── 内部命令执行处理 ──
+
     def _on_execute_command(self, command: str, terminal_type: str) -> None:
         """处理 Markdown 预览中代码块的执行请求（底部 AI 输出面板）"""
-        # 获取当前项目和步骤信息（从 start_work_panel）
         project_path = ""
         step_title = ""
         if hasattr(self, 'start_work_panel') and self.start_work_panel._project:
             project_path = self.start_work_panel._project.local_path
             if self.start_work_panel.editor.current_step:
                 step_title = self.start_work_panel.editor.current_step.title
-
-        if terminal_type == "wsl":
-            # 切换到 WSL 标签页并执行命令
-            self.dock_wsl.raise_()
-            self.wsl_widget.set_project_info(project_path, step_title)
-            # 连接命令完成信号（只连接一次）
-            if not hasattr(self.wsl_widget, '_mw_command_connected'):
-                self.wsl_widget.command_finished.connect(self._on_command_finished)
-                self.wsl_widget._mw_command_connected = True
-            # 使用程序内部执行方式（会保存输出）
-            self.wsl_widget.execute_command_directly(command)
-        elif terminal_type in ("powershell", "ps", "pwsh"):
-            # 切换到 PowerShell 标签页并执行命令
-            self.dock_ps.raise_()
-            self.ps_widget.set_project_info(project_path, step_title)
-            # 连接命令完成信号（只连接一次）
-            if not hasattr(self.ps_widget, '_mw_command_connected'):
-                self.ps_widget.command_finished.connect(self._on_command_finished)
-                self.ps_widget._mw_command_connected = True
-            # 使用程序内部执行方式（会保存输出）
-            self.ps_widget.execute_command_directly(command)
-        else:
-            self.append_log(f"[警告] 未知的终端类型: {terminal_type}\n")
+        self.route_command_to_terminal(command, terminal_type, project_path, step_title)
 
     def _on_command_finished(self, command: str, filepath: str) -> None:
         """处理命令执行完成事件（从 TerminalWidget 的 command_finished 信号）"""

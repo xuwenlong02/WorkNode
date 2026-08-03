@@ -24,6 +24,12 @@ def main() -> None:
     # 启动时创建 .workbuddy 共享配置目录
     _ensure_workbuddy_dir()
 
+    # 注入用户配置的环境变量（在当前进程内生效）
+    from config.settings import load_settings
+    from utils.env_manager import apply_env_vars
+    settings = load_settings()
+    apply_env_vars(settings.env_vars)
+
     app = QApplication(sys.argv)
     app.setApplicationName("WorkBuddy")
 

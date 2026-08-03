@@ -1,9 +1,6 @@
-"""文件树控件
-
-左侧文件浏览器，支持分级加载、文件选择。
-"""
-
 import os
+import shutil
+import subprocess
 from pathlib import Path
 
 from PyQt6.QtWidgets import (
@@ -12,7 +9,7 @@ from PyQt6.QtWidgets import (
     QFileDialog,
 )
 from PyQt6.QtCore import pyqtSignal, Qt
-from PyQt6.QtGui import QAction, QFont
+from PyQt6.QtGui import QAction, QFont, QClipboard
 
 
 class FileTreeWidget(QWidget):
@@ -21,11 +18,13 @@ class FileTreeWidget(QWidget):
     # 信号
     file_selected = pyqtSignal(str)  # (path) 用户选择了文件
     file_opened = pyqtSignal(str)  # (path) 用户双击打开文件
+    file_created = pyqtSignal(str)  # (path) 新建文件/文件夹后刷新
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._root_path: str = ""
         self._expanded_items: set = set()
+        self._clipboard: dict | None = None  # 剪切板数据
         self._init_ui()
 
     def _init_ui(self):
@@ -100,6 +99,10 @@ class FileTreeWidget(QWidget):
         self.tree.itemDoubleClicked.connect(self._on_item_double_clicked)
         self.tree.itemExpanded.connect(self._on_item_expanded)
         self.tree.itemCollapsed.connect(self._on_item_collapsed)
+
+        # 右键菜单
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._show_context_menu)
 
         layout.addWidget(self.tree)
 
@@ -233,3 +236,273 @@ class FileTreeWidget(QWidget):
         if items:
             return items[0].data(0, Qt.ItemDataRole.UserRole) or ""
         return ""
+
+    # ── 右键菜单 ──
+
+    def _show_context_menu(self, position) -> None:
+        """显示右键菜单"""
+        item = self.tree.itemAt(position)
+        if not item:
+            return
+
+        path = item.data(0, Qt.ItemDataRole.UserRole)
+        if not path:
+            return
+
+        is_dir = os.path.isdir(path)
+
+        menu = QMenu(self)
+        menu.setStyleSheet("""
+            QMenu {
+                background-color: #3c3c3c;
+                color: #cccccc;
+                border: 1px solid #555555;
+                padding: 4px;
+            }
+            QMenu::item {
+                padding: 6px 20px;
+                border-radius: 3px;
+            }
+            QMenu::item:selected {
+                background-color: #094771;
+                color: #ffffff;
+            }
+            QMenu::separator {
+                height: 1px;
+                background-color: #555555;
+                margin: 4px 8px;
+            }
+        """)
+
+        # 新建文件（文件夹）
+        if is_dir:
+            new_file_action = menu.addAction("📄 新建文件")
+            new_file_action.triggered.connect(lambda: self._create_new_file(path))
+
+            new_folder_action = menu.addAction("📁 新建文件夹")
+            new_folder_action.triggered.connect(lambda: self._create_new_folder(path))
+
+        # 打开预览（文件）
+        if not is_dir:
+            open_preview_action = menu.addAction("👁 打开预览")
+            open_preview_action.triggered.connect(lambda: self.file_opened.emit(path))
+
+            open_with_action = menu.addAction("🔧 用...打开")
+            open_with_action.triggered.connect(lambda: self._open_with(path))
+
+        # 在资源管理器打开（二者都有）
+        open_explorer_action = menu.addAction(" 在资源管理器打开")
+        open_explorer_action.triggered.connect(lambda: self._open_in_explorer(path))
+
+        menu.addSeparator()
+
+        # 剪切
+        cut_action = menu.addAction("✂️ 剪切")
+        cut_action.triggered.connect(lambda: self._cut_item(path))
+
+        # 复制
+        copy_action = menu.addAction("📋 复制")
+        copy_action.triggered.connect(lambda: self._copy_item(path))
+
+        # 粘贴（文件夹）
+        if is_dir:
+            paste_action = menu.addAction(" 粘贴")
+            paste_action.triggered.connect(lambda: self._paste_item(path))
+
+        menu.addSeparator()
+
+        # 复制路径
+        copy_path_action = menu.addAction(" 复制路径")
+        copy_path_action.triggered.connect(lambda: self._copy_path(path))
+
+        # 复制相对路径
+        copy_rel_path_action = menu.addAction(" 复制相对路径")
+        copy_rel_path_action.triggered.connect(lambda: self._copy_relative_path(path))
+
+        menu.addSeparator()
+
+        # 重命名
+        rename_action = menu.addAction("✏️ 重命名")
+        rename_action.triggered.connect(lambda: self._rename_item(item, path))
+
+        # 删除
+        delete_action = menu.addAction("🗑️ 删除")
+        delete_action.triggered.connect(lambda: self._delete_item(path))
+
+        menu.exec(self.tree.viewport().mapToGlobal(position))
+
+    # ── 菜单动作实现 ──
+
+    def _create_new_file(self, dir_path: str) -> None:
+        """在指定目录下新建文件"""
+        name, ok = QInputDialog.getText(self, "新建文件", "请输入文件名:")
+        if not ok or not name:
+            return
+
+        file_path = os.path.join(dir_path, name)
+        if os.path.exists(file_path):
+            QMessageBox.warning(self, "警告", f"文件 '{name}' 已存在")
+            return
+
+        try:
+            # 创建空文件
+            with open(file_path, "w", encoding="utf-8") as f:
+                pass
+            self.file_created.emit(file_path)
+            self.refresh()
+        except Exception as e:
+            QMessageBox.critical(self, "错误", f"创建文件失败: {e}")
+
+    def _create_new_folder(self, dir_path: str) -> None:
+        """在指定目录下新建文件夹"""
+        name, ok = QInputDialog.getText(self, "新建文件夹", "请输入文件夹名:")
+        if not ok or not name:
+            return
+
+        folder_path = os.path.join(dir_path, name)
+        if os.path.exists(folder_path):
+            QMessageBox.warning(self, "警告", f"文件夹 '{name}' 已存在")
+            return
+
+        try:
+            os.makedirs(folder_path, exist_ok=True)
+            self.file_created.emit(folder_path)
+            self.refresh()
+        except Exception as e:
+            QMessageBox.critical(self, "错误", f"创建文件夹失败: {e}")
+
+    def _open_with(self, path: str) -> None:
+        """用外部程序打开文件"""
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "选择程序", "", "可执行文件 (*.exe);;所有文件 (*)"
+        )
+        if file_path:
+            try:
+                subprocess.Popen([file_path, path], shell=True)
+            except Exception as e:
+                QMessageBox.critical(self, "错误", f"打开文件失败: {e}")
+
+    def _open_in_explorer(self, path: str) -> None:
+        """在资源管理器中打开"""
+        try:
+            if os.path.isfile(path):
+                # 打开文件所在目录并选中文件
+                subprocess.run(["explorer", "/select,", os.path.normpath(path)])
+            else:
+                # 打开目录
+                os.startfile(os.path.normpath(path))
+        except Exception as e:
+            QMessageBox.critical(self, "错误", f"打开资源管理器失败: {e}")
+
+    def _cut_item(self, path: str) -> None:
+        """剪切项目"""
+        self._clipboard = {
+            "operation": "cut",
+            "path": path,
+        }
+
+    def _copy_item(self, path: str) -> None:
+        """复制项目"""
+        self._clipboard = {
+            "operation": "copy",
+            "path": path,
+        }
+
+    def _paste_item(self, dir_path: str) -> None:
+        """粘贴项目到指定目录"""
+        if not self._clipboard:
+            return
+
+        src_path = self._clipboard["path"]
+        operation = self._clipboard["operation"]
+
+        if not os.path.exists(src_path):
+            QMessageBox.warning(self, "警告", "源文件/文件夹不存在")
+            return
+
+        dest_path = os.path.join(dir_path, os.path.basename(src_path))
+
+        # 如果目标已存在，添加后缀
+        if os.path.exists(dest_path):
+            base, ext = os.path.splitext(dest_path)
+            counter = 1
+            while os.path.exists(dest_path):
+                dest_path = f"{base}_{counter}{ext}"
+                counter += 1
+
+        try:
+            if operation == "cut":
+                shutil.move(src_path, dest_path)
+                self._clipboard = None  # 清空剪切板
+            else:
+                if os.path.isdir(src_path):
+                    shutil.copytree(src_path, dest_path)
+                else:
+                    shutil.copy2(src_path, dest_path)
+
+            self.file_created.emit(dest_path)
+            self.refresh()
+        except Exception as e:
+            QMessageBox.critical(self, "错误", f"粘贴失败: {e}")
+
+    def _copy_path(self, path: str) -> None:
+        """复制绝对路径到剪切板"""
+        from PyQt6.QtWidgets import QApplication
+        QApplication.clipboard().setText(os.path.abspath(path))
+
+    def _copy_relative_path(self, path: str) -> None:
+        """复制相对路径到剪切板"""
+        from PyQt6.QtWidgets import QApplication
+        if self._root_path:
+            try:
+                rel_path = os.path.relpath(path, self._root_path)
+                QApplication.clipboard().setText(rel_path)
+            except ValueError:
+                QApplication.clipboard().setText(path)
+        else:
+            QApplication.clipboard().setText(path)
+
+    def _rename_item(self, item: QTreeWidgetItem, path: str) -> None:
+        """重命名项目"""
+        old_name = os.path.basename(path)
+        new_name, ok = QInputDialog.getText(self, "重命名", "新名称:", text=old_name)
+        if not ok or not new_name or new_name == old_name:
+            return
+
+        parent_dir = os.path.dirname(path)
+        new_path = os.path.join(parent_dir, new_name)
+
+        if os.path.exists(new_path):
+            QMessageBox.warning(self, "警告", f"'{new_name}' 已存在")
+            return
+
+        try:
+            os.rename(path, new_path)
+            # 更新树节点数据
+            item.setData(0, Qt.ItemDataRole.UserRole, new_path)
+            item.setText(0, new_name)
+            self.file_created.emit(new_path)
+        except Exception as e:
+            QMessageBox.critical(self, "错误", f"重命名失败: {e}")
+
+    def _delete_item(self, path: str) -> None:
+        """删除项目"""
+        name = os.path.basename(path)
+        reply = QMessageBox.question(
+            self, "确认删除",
+            f"确定要删除 '{name}' 吗？\n此操作不可撤销！",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
+        )
+
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+
+        try:
+            if os.path.isdir(path):
+                shutil.rmtree(path)
+            else:
+                os.remove(path)
+            self.refresh()
+        except Exception as e:
+            QMessageBox.critical(self, "错误", f"删除失败: {e}")

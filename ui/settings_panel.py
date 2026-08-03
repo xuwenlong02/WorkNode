@@ -4,6 +4,7 @@ from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QFormLayout, QLineEdit, QPushButton,
     QHBoxLayout, QFileDialog, QMessageBox, QTextEdit, QLabel,
     QListWidget, QListWidgetItem, QGroupBox, QSplitter,
+    QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
 )
 from PyQt6.QtCore import Qt, pyqtSignal
 
@@ -124,6 +125,42 @@ class SettingsPanel(QWidget):
 
         layout.addWidget(org_group)
 
+        # 环境变量组
+        env_group = QGroupBox("运行环境变量（仅在 WorkBuddy 内部生效，不影响系统环境）")
+        env_layout = QVBoxLayout(env_group)
+        env_layout.setSpacing(8)
+
+        env_hint = QLabel(
+            "提示：可在此添加 Git、Node.js 等工具的路径。"
+            "例如添加 PATH 变量指向 Git 的 bin 目录，确保终端能正确定位 bash。"
+        )
+        env_hint.setStyleSheet("color: #666; font-size: 11px;")
+        env_hint.setWordWrap(True)
+        env_layout.addWidget(env_hint)
+
+        env_toolbar = QHBoxLayout()
+        add_env_btn = QPushButton("+ 添加变量")
+        add_env_btn.clicked.connect(self._add_env_var)
+        env_toolbar.addWidget(add_env_btn)
+
+        del_env_btn = QPushButton("- 删除选中")
+        del_env_btn.clicked.connect(self._del_env_var)
+        env_toolbar.addWidget(del_env_btn)
+        env_toolbar.addStretch()
+        env_layout.addLayout(env_toolbar)
+
+        self.env_table = QTableWidget(0, 2)
+        self.env_table.setHorizontalHeaderLabels(["变量名", "变量值"])
+        self.env_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.env_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.env_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.env_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.env_table.setMaximumHeight(200)
+        self.env_table.verticalHeader().setVisible(False)
+        env_layout.addWidget(self.env_table)
+
+        layout.addWidget(env_group)
+
         # 保存按钮
         save_btn = QPushButton("💾 保存设置")
         save_btn.setStyleSheet("""
@@ -177,6 +214,17 @@ class SettingsPanel(QWidget):
             if org:
                 self.org_list.addItem(org)
 
+        # 加载环境变量
+        self.env_table.setRowCount(0)
+        for var in self._settings.env_vars:
+            key = var.get("key", "")
+            value = var.get("value", "")
+            if key or value:  # 即使空的也显示，方便用户删除
+                row = self.env_table.rowCount()
+                self.env_table.insertRow(row)
+                self.env_table.setItem(row, 0, QTableWidgetItem(key))
+                self.env_table.setItem(row, 1, QTableWidgetItem(value))
+
     def _add_org(self) -> None:
         """添加组织"""
         from PyQt6.QtWidgets import QInputDialog
@@ -196,6 +244,21 @@ class SettingsPanel(QWidget):
         if current >= 0:
             self.org_list.takeItem(current)
 
+    def _add_env_var(self) -> None:
+        """添加一行空的环境变量"""
+        row = self.env_table.rowCount()
+        self.env_table.insertRow(row)
+        self.env_table.setItem(row, 0, QTableWidgetItem(""))
+        self.env_table.setItem(row, 1, QTableWidgetItem(""))
+
+    def _del_env_var(self) -> None:
+        """删除选中的环境变量行"""
+        rows = set()
+        for item in self.env_table.selectedItems():
+            rows.add(item.row())
+        for row in sorted(rows, reverse=True):
+            self.env_table.removeRow(row)
+
     def _save(self) -> None:
         self._settings.workspace_dir = self.workspace_edit.text().strip()
         self._settings.gitcode_token = self.token_edit.text().strip()
@@ -210,6 +273,18 @@ class SettingsPanel(QWidget):
         self._settings.skill_path = self.skill_path_edit.text().strip()
         self._settings.knowledge_path = self.knowledge_path_edit.text().strip()
         self._settings.lesson_path = self.lesson_path_edit.text().strip()
+
+        # 保存环境变量
+        env_vars = []
+        for row in range(self.env_table.rowCount()):
+            key_item = self.env_table.item(row, 0)
+            value_item = self.env_table.item(row, 1)
+            key = key_item.text().strip() if key_item else ""
+            value = value_item.text().strip() if value_item else ""
+            if key or value:
+                env_vars.append({"key": key, "value": value})
+        self._settings.env_vars = env_vars
+
         save_settings(self._settings)
         QMessageBox.information(self, "提示", "设置已保存")
         self.settings_saved.emit()

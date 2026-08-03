@@ -25,6 +25,7 @@ def load_settings() -> AppSettings:
             knowledge_path=data.get("knowledge_path", ""),
             lesson_path=data.get("lesson_path", ""),
             pr_review_prompt=data.get("pr_review_prompt", AppSettings().pr_review_prompt),
+            env_vars=data.get("env_vars", []),
         )
     except (json.JSONDecodeError, KeyError):
         return AppSettings()
@@ -42,6 +43,7 @@ def save_settings(settings: AppSettings) -> None:
         "knowledge_path": settings.knowledge_path,
         "lesson_path": settings.lesson_path,
         "pr_review_prompt": settings.pr_review_prompt,
+        "env_vars": settings.env_vars,
     }
     with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)

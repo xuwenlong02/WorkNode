@@ -753,14 +753,10 @@ class StartWorkPanel(QWidget):
             )
 
     def _sync_terminal_cwd(self, path: str) -> None:
-        parent = self.parent()
-        while parent and not hasattr(parent, "ps_widget"):
-            parent = parent.parent()
-        if parent:
-            if hasattr(parent, "ps_widget"):
-                parent.ps_widget.set_working_directory(path)
-            if hasattr(parent, "wsl_widget"):
-                parent.wsl_widget.set_working_directory(path)
+        """同步所有终端的工作目录（通过 MainWindow 统一路由）。"""
+        mw = self._find_main_window()
+        if mw and hasattr(mw, "sync_all_terminals_cwd"):
+            mw.sync_all_terminals_cwd(path)
 
     def _sync_editor_project_path(self, path: str) -> None:
         """同步代码编辑器项目路径"""
@@ -770,55 +766,27 @@ class StartWorkPanel(QWidget):
         if parent and hasattr(parent, "editor_panel"):
             parent.set_editor_project_path(path)
 
+    def _find_main_window(self):
+        """查找 MainWindow 父窗口。"""
+        parent = self.parent()
+        while parent and not hasattr(parent, "route_command_to_terminal"):
+            parent = parent.parent()
+        return parent
+
     def _on_preview_execute_command(
         self, command: str, terminal_type: str
     ) -> None:
-        parent = self.parent()
-        while parent and not hasattr(parent, "ps_widget"):
-            parent = parent.parent()
-        if not parent:
-            self.log_signal.emit("[错误] 无法找到主窗口终端\n")
+        """处理 Markdown 预览中代码块的执行请求（通过 MainWindow 统一路由）。"""
+        mw = self._find_main_window()
+        if mw is None:
+            self.log_signal.emit("[错误] 无法找到主窗口\n")
             return
 
-        # 设置终端的项目信息，用于保存命令输出
         project_path = self._project.local_path if self._project else ""
         step_title = self.editor.current_step.title if self.editor.current_step else ""
 
-        term = terminal_type.lower()
-        if term == "wsl":
-            dock = getattr(parent, "dock_wsl", None)
-            widget = getattr(parent, "wsl_widget", None)
-            if dock is not None:
-                dock.raise_()
-            if widget is not None:
-                widget.set_project_info(project_path, step_title)
-                # 连接命令完成信号（只连接一次）
-                if not hasattr(widget, '_command_connected'):
-                    widget.command_finished.connect(self._on_command_finished)
-                    widget._command_connected = True
-                # 使用程序内部执行方式（会保存输出）
-                widget.execute_command_directly(command)
-            else:
-                self.log_signal.emit("[错误] WSL 终端组件未找到\n")
-        elif term in ("powershell", "ps", "pwsh"):
-            dock = getattr(parent, "dock_ps", None)
-            widget = getattr(parent, "ps_widget", None)
-            if dock is not None:
-                dock.raise_()
-            if widget is not None:
-                widget.set_project_info(project_path, step_title)
-                # 连接命令完成信号（只连接一次）
-                if not hasattr(widget, '_command_connected'):
-                    widget.command_finished.connect(self._on_command_finished)
-                    widget._command_connected = True
-                # 使用程序内部执行方式（会保存输出）
-                widget.execute_command_directly(command)
-            else:
-                self.log_signal.emit("[错误] PowerShell 终端组件未找到\n")
-        else:
-            self.log_signal.emit(
-                f"[警告] 未知的终端类型: {terminal_type}\n"
-            )
+        if not mw.route_command_to_terminal(command, terminal_type, project_path, step_title):
+            self.log_signal.emit(f"[警告] 未知的终端类型: {terminal_type}\n")
 
     def _on_command_finished(self, command: str, filepath: str) -> None:
         """处理命令执行完成事件。

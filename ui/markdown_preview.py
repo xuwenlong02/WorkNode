@@ -38,7 +38,7 @@ class _JsBridge(QObject):
 class MarkdownPreview(QWidget):
     """
     Markdown 预览控件，基于 QWebEngineView 增强渲染。
-    支持代码块高亮、表格、TOC 等，同时为 wsl/powershell 代码块添加执行按钮。
+    支持代码块高亮、表格、TOC 等，同时为 wsl/powershell/gitbash 代码块添加执行按钮。
     """
 
     # 信号：请求执行命令 (command, terminal_type)
@@ -180,6 +180,8 @@ class MarkdownPreview(QWidget):
         .exec-btn-wsl:hover { background: #5a32a3; }
         .exec-btn-ps { background: #0078d4; }
         .exec-btn-ps:hover { background: #006cbd; }
+        .exec-btn-gitbash { background: #f1502f; }
+        .exec-btn-gitbash:hover { background: #d43f24; }
         .code-block-wrapper {
             margin-top: 6px;
             margin-bottom: 6px;
@@ -834,8 +836,42 @@ class MarkdownPreview(QWidget):
         r'(?<![.,;:!?\'\")])'  # 末尾不是标点符号
     )
 
+    # 代码块保护占位符（用于预处理阶段隔离代码块内容）
+    _CODE_BLOCK_PLACEHOLDER_RE = re.compile(r'CODE_BLOCK_\d+')
+
+    def _protect_code_blocks(self, text: str) -> tuple[str, dict[str, str]]:
+        """保护 fenced code blocks 和 inline code，返回 (处理后的文本, 占位符映射)。
+
+        在预处理阶段将代码块内容替换为占位符，避免 # 标题等 Markdown 语法
+        在代码块内被误解析为文档结构的一部分。
+        """
+        placeholders: dict[str, str] = {}
+
+        def _replace_codeblock(match):
+            placeholder = f"CODE_BLOCK_{len(placeholders)}"
+            placeholders[placeholder] = match.group(0)
+            return placeholder
+
+        # 匹配 fenced code blocks (```...``` 或 ~~~...~~~)
+        text = re.sub(r'```[\s\S]*?```', _replace_codeblock, text)
+        text = re.sub(r'~~~[\s\S]*?~~~', _replace_codeblock, text)
+        # 匹配 inline code (`...`)
+        text = re.sub(r'`[^`]+`', _replace_codeblock, text)
+
+        return text, placeholders
+
+    def _restore_code_blocks(self, text: str, placeholders: dict[str, str]) -> str:
+        """将占位符替换回原始的代码块内容。"""
+        for placeholder, original in placeholders.items():
+            text = text.replace(placeholder, original, 1)
+        return text
+
     def _markdown_to_html(self, text: str) -> str:
         """Markdown 转 HTML，处理 @LESSON 指令并添加执行按钮"""
+        # 0. 保护代码块：将 fenced code blocks 和 inline code 替换为占位符，
+        #    避免预处理步骤误改代码块内的内容
+        text, code_placeholders = self._protect_code_blocks(text)
+
         # 1. 自动将纯文本中的 URL 转换为 Markdown 链接语法（必须在 @LESSON 展开前执行，
         #    避免 LESSON 内容生成 HTML 后再次匹配到 <a> 标签内的 URL）
         text = self._auto_link_urls(text)
@@ -855,10 +891,13 @@ class MarkdownPreview(QWidget):
         # 6. 处理 IN/OUT 折叠块
         text = self._expand_inout_blocks(text)
 
-        # 7. 使用 markdown 库转换基础 HTML
+        # 7. 恢复代码块占位符
+        text = self._restore_code_blocks(text, code_placeholders)
+
+        # 8. 使用 markdown 库转换基础 HTML
         html = md_lib.markdown(text, extensions=["extra", "tables", "fenced_code", "toc", "sane_lists"])
 
-        # 8. 处理代码块：为 wsl 和 powershell 代码块添加执行按钮（可折叠）
+        # 9. 处理代码块：为 wsl 和 powershell 代码块添加执行按钮（可折叠）
         html = self._add_execute_buttons(html)
 
         return html
@@ -1192,7 +1231,7 @@ class MarkdownPreview(QWidget):
 
     def _add_execute_buttons(self, html: str) -> str:
         """
-        在 HTML 中查找代码块，为 wsl/powershell 代码块添加执行按钮。
+        在 HTML 中查找代码块，为 wsl/powershell/gitbash 代码块添加执行按钮。
         代码块默认可折叠，使用 JS 函数 onExecClicked(index, terminalType) 与 Python 通信。
 
         支持代码块内的 OUT: <path> 语句：声明执行结果文件路径，
@@ -1204,8 +1243,8 @@ class MarkdownPreview(QWidget):
             # 解码 HTML 实体：使用标准库 html.unescape
             code = _html.unescape(code)
 
-            # 只处理 wsl 和 powershell 代码块
-            if lang not in ("wsl", "powershell", "ps", "pwsh"):
+            # 只处理 wsl、powershell、gitbash 代码块
+            if lang not in ("wsl", "powershell", "ps", "pwsh", "gitbash", "git_bash", "bash"):
                 return match.group(0)
 
             # 解析并移除 OUT: 行（声明执行结果文件路径，不当作命令执行）
@@ -1220,6 +1259,10 @@ class MarkdownPreview(QWidget):
                 terminal_type = "powershell"
                 display_lang = "powershell"
                 btn_class = "exec-btn exec-btn-ps"
+            elif lang in ("gitbash", "git_bash", "bash"):
+                terminal_type = "gitbash"
+                display_lang = "git bash"
+                btn_class = "exec-btn exec-btn-gitbash"
             else:
                 terminal_type = "wsl"
                 display_lang = "wsl"
