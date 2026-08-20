@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import (
     QLabel, QSizePolicy, QApplication, QListWidget, QListWidgetItem,
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QPoint, QSize
-from PyQt6.QtGui import QFont, QKeyEvent, QColor, QPainter, QPainterPath
+from PyQt6.QtGui import QFont, QKeyEvent, QColor, QPalette, QPainter, QPainterPath
 
 
 class FloatingAIWindow(QWidget):
@@ -24,6 +24,7 @@ class FloatingAIWindow(QWidget):
         self._is_minimized = False
         self._init_ui()
         self._setup_style()
+        self._fix_input_text_color()
 
     def _init_ui(self):
         """初始化 UI"""
@@ -72,11 +73,39 @@ class FloatingAIWindow(QWidget):
 
         main_layout.addLayout(title_layout)
 
-        # ===== 提示文本 =====
+        # ===== 提示文本 + 使用任务选择框 =====
+        hint_layout = QHBoxLayout()
+        hint_layout.setSpacing(8)
         self.hint_label = QLabel("💡 按 Enter 执行，Shift+Enter 换行 | 支持 /init /model /compact 等命令")
         self.hint_label.setFont(QFont("Microsoft YaHei", 9))
         self.hint_label.setStyleSheet("color: #a0a0a0;")
-        main_layout.addWidget(self.hint_label)
+        hint_layout.addWidget(self.hint_label)
+        hint_layout.addStretch()
+
+        from PyQt6.QtWidgets import QCheckBox
+        self.use_task_cb = QCheckBox("使用任务")
+        self.use_task_cb.setChecked(True)
+        self.use_task_cb.setToolTip(
+            "勾选：将当前工作步骤内容作为提示词核心任务\n"
+            "取消：仅使用本窗口输入的内容作为提示词"
+        )
+        self.use_task_cb.setStyleSheet("QCheckBox{color: #e0e0e0; font-size: 12px;}"
+                                       "QCheckBox::indicator{width: 14px; height: 14px;}")
+        hint_layout.addWidget(self.use_task_cb)
+
+        self.use_task_list_cb = QCheckBox("包含任务列表")
+        self.use_task_list_cb.setChecked(True)
+        self.use_task_list_cb.setToolTip(
+            "勾选：把工作计划中的任务列表（#### 📋 任务列表）作为提示词一部分，\n"
+            "AI 重点解决未解决任务、参考已解决任务内容\n"
+            "取消：不注入任务列表"
+        )
+        self.use_task_list_cb.setStyleSheet(
+            "QCheckBox{color: #e0e0e0; font-size: 12px;}"
+            "QCheckBox::indicator{width: 14px; height: 14px;}"
+        )
+        hint_layout.addWidget(self.use_task_list_cb)
+        main_layout.addLayout(hint_layout)
 
         # ===== 输入区域 =====
         self.ai_prompt = QTextEdit()
@@ -222,6 +251,22 @@ class FloatingAIWindow(QWidget):
         # 给关闭按钮设置对象名以便应用特殊样式
         self.close_btn.setObjectName("closeBtn")
 
+    def _fix_input_text_color(self) -> None:
+        """显式设置输入框文字/占位符颜色，避免 QSS color 与调色板冲突导致文字隐形。
+
+        QTextEdit 是 QAbstractScrollArea 子类，文字由 viewport 用 QPalette::Text
+        绘制；仅靠 QSS 的 `color` 有时不会同步到 viewport 调色板（透明无边框窗口
+        更易触发），会回落到应用默认调色板文字色——浅色主题下为深色，在深色背景
+        上完全看不见。这里给控件和 viewport 都显式设 palette，保证文字永远可见。
+        """
+        pal = self.ai_prompt.palette()
+        pal.setColor(QPalette.ColorRole.Text, QColor("#e0e0e0"))
+        pal.setColor(QPalette.ColorRole.PlaceholderText, QColor("#a0a0a0"))
+        self.ai_prompt.setPalette(pal)
+        vp = self.ai_prompt.viewport()
+        if vp is not None:
+            vp.setPalette(pal)
+
     def eventFilter(self, obj, event):
         """拦截键盘事件"""
         if obj is self.ai_prompt:
@@ -325,6 +370,14 @@ class FloatingAIWindow(QWidget):
             if cb.isChecked():
                 return key
         return "acceptEdits"
+
+    def is_use_task(self) -> bool:
+        """返回是否使用当前任务步骤作为提示词核心（默认 True）"""
+        return self.use_task_cb.isChecked()
+
+    def is_use_task_list(self) -> bool:
+        """返回是否把任务列表注入提示词（默认 True）"""
+        return self.use_task_list_cb.isChecked()
 
     def _on_close(self):
         """关闭窗口"""

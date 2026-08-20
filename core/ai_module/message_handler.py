@@ -1,5 +1,6 @@
 """SDK 消息处理"""
 
+import difflib
 from typing import Callable, Optional
 
 from claude_agent_sdk import (
@@ -54,6 +55,8 @@ def handle_system_message(message: SystemMessage, emit_output: EmitOutput) -> No
         sid = data.get("session_id")
         if sid:
             logger.info("SystemMessage init: session_id=%s", sid)
+            # 让用户看到会话已建立（否则长时间无输出会被误以为没信息）
+            emit_output(f"📡 会话已建立: {sid}", f"system:{subtype}")
         # 初始化系统信息文本
         cwd = data.get("cwd", "")
         model = data.get("model", "")
@@ -61,13 +64,21 @@ def handle_system_message(message: SystemMessage, emit_output: EmitOutput) -> No
             info_parts = [f"cwd: {cwd}" if cwd else "", f"model: {model}" if model else ""]
             emit_output("\n".join(p for p in info_parts if p), f"system:{subtype}")
     elif subtype == "status":
+        # 关键"活着"信号：AI 处理进度（如 Sampling / Processing），UI 去重展示
         status = data.get("status", "")
         if status:
             logger.debug("SystemMessage status: %s", status)
+            emit_output(f"⏳ {status}", f"system:{subtype}")
     elif subtype == "compact":
         compact_text = data.get("text", "")
         if compact_text:
             emit_output(compact_text, f"system:{subtype}")
+    elif subtype.startswith("task_"):
+        # 后台任务系统消息（task_started/task_progress/task_notification/task_updated）
+        desc = data.get("description") or data.get("text", "")
+        if desc:
+            logger.debug("SystemMessage task: subtype=%s desc=%s", subtype, _truncate(str(desc), 100))
+            emit_output(f"⏳ 后台任务: {desc}", f"system:{subtype}")
     else:
         text = data.get("text", "")
         if text:
@@ -119,6 +130,45 @@ def _format_tool_result(tool_use_id: str, content: str, is_err: bool) -> str:
     return f"\n{icon} 工具结果\n{dc}\n"
 
 
+def _extract_file_diff(tool_use_result) -> Optional[tuple]:
+    """从工具结果中提取文件修改内容 (path, old, new)；非文件修改返回 None。
+
+    兼容 Edit/MultiEdit（oldString/newString）与 Write（type=create / content）：
+    - Edit: {'filePath': ..., 'oldString': ..., 'newString': ...}
+    - Write: {'type': 'create', 'filePath': ..., 'content': ...}
+    """
+    if not isinstance(tool_use_result, dict):
+        return None
+    path = tool_use_result.get("filePath") or tool_use_result.get("file_path") or ""
+    old = tool_use_result.get("oldString") or tool_use_result.get("old_string")
+    new = tool_use_result.get("newString") or tool_use_result.get("new_string")
+    if isinstance(old, str) and isinstance(new, str):
+        return path, old, new
+    # Write 新建文件：type == "create"，或带 filePath+content
+    if tool_use_result.get("type") == "create":
+        content = tool_use_result.get("content")
+        if isinstance(content, str):
+            return path, "", content
+    if path and isinstance(tool_use_result.get("content"), str):
+        return path, "", tool_use_result["content"]
+    return None
+
+
+def _build_diff_text(old_str: str, new_str: str) -> str:
+    """基于 difflib 生成 unified diff 文本（去掉 ---/+++ 文件名行，限制行数）。"""
+    diff = difflib.unified_diff(
+        old_str.splitlines(),
+        new_str.splitlines(),
+        lineterm="",
+        n=1,
+    )
+    lines = [ln for ln in diff if not ln.startswith(("---", "+++"))]
+    MAX_LINES = 150
+    if len(lines) > MAX_LINES:
+        lines = lines[:MAX_LINES] + [f"... (差异超过 {MAX_LINES} 行，已截断)"]
+    return "\n".join(lines)
+
+
 def handle_user_message(
     message: UserMessage,
     emit_output: EmitOutput,
@@ -136,6 +186,11 @@ def handle_user_message(
 
     # 处理 ToolResultBlock（SDK 直接返回的 block 对象）
     content = getattr(message, "content", None)
+
+    # 尝试提取结构化文件修改（Edit/Write），用差异替代通用结果文本
+    file_diff = _extract_file_diff(getattr(message, "tool_use_result", None))
+    diff_text = _build_diff_text(file_diff[1], file_diff[2]) if file_diff else None
+
     if isinstance(content, list):
         for block in content:
             if isinstance(block, dict):
@@ -153,6 +208,12 @@ def handle_user_message(
             content_val = block_dict.get("content", "")
             is_err = block_dict.get("is_error", False)
             if tool_use_id:
+                if diff_text is not None:
+                    # 文件修改类工具：展示代码差异（只发一次）
+                    logger.debug("分发 tool_diff: id=%s", tool_use_id)
+                    emit_output(diff_text, f"tool_diff({tool_use_id})")
+                    diff_text = None
+                    continue
                 formatted = _format_tool_result(tool_use_id, content_val, is_err)
                 logger.debug("分发 tool_result: id=%s is_err=%s", tool_use_id, is_err)
                 emit_output(formatted, f"tool_result({tool_use_id})")

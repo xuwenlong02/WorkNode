@@ -25,4 +25,6 @@ class ClaudeConfig:
     settings: Optional[str] = None
     setting_sources: Optional[list[str]] = field(default_factory=lambda: ["user", "project"])
     fork_session: bool = False
-    on_task_event: Optional[Callable[[str, dict, str], None]] = None
+    # 任务队列快照回调：(items: list[dict]) -> None，每次任务变更后发射完整列表
+    on_task_list: Optional[Callable[[list[dict]], None]] = None
+    on_ask_user: Optional[Callable[[str, dict], None]] = None

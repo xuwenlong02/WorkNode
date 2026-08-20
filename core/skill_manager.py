@@ -5,6 +5,7 @@ import os
 from typing import Optional
 
 from models.data_models import SkillInfo
+from utils.helpers import to_posix_path
 
 
 def load_skill_list(skill_dir: str, list_file: str) -> list[SkillInfo]:
@@ -58,7 +59,7 @@ def scan_skills_from_path(skill_dir: str) -> list[SkillInfo]:
         return skills
     for entry in os.scandir(skill_dir):
         if entry.is_dir():
-            skills.append(SkillInfo(name=entry.name, path=entry.path))
+            skills.append(SkillInfo(name=entry.name, path=to_posix_path(entry.path)))
     # 按名称排序
     skills.sort(key=lambda s: s.name)
     return skills

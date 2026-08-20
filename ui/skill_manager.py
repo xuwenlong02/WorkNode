@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QListWidget,
     QListWidgetItem, QLabel, QSplitter, QMessageBox,
 )
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt
 
 from models.data_models import SkillInfo
 from core.skill_manager import (
@@ -18,10 +18,12 @@ from ui.markdown_preview import MarkdownPreview
 
 
 class SkillManagerPanel(QWidget):
-    """SKILL 管理界面"""
+    """SKILL 管理界面
 
-    ai_output_signal = pyqtSignal(str)
-    log_signal = pyqtSignal(str)
+    AI 输出独立于「开始工作」的 AI 输出：本面板自带底部 AI 输出区
+    （self.skill_ai_output），AI 分析流式输出直接进这里，不经过主窗口的
+    AI 输出 Dock，也不写入任何项目的 ai_out.md。
+    """
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -46,7 +48,10 @@ class SkillManagerPanel(QWidget):
         top_layout.addStretch()
         layout.addLayout(top_layout)
 
-        # 中间分割器
+        # 垂直分割器：上方 = 现有「SKILL 列表 | 详情预览」，下方 = 独立 AI 输出区
+        main_splitter = QSplitter(Qt.Orientation.Vertical)
+
+        # 中间分割器（列表 + 详情）
         splitter = QSplitter(Qt.Orientation.Horizontal)
 
         # 左侧 SKILL 列表
@@ -68,7 +73,18 @@ class SkillManagerPanel(QWidget):
         splitter.setSizes([250, 500])
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 1)
-        layout.addWidget(splitter, 1)  # stretch factor = 1
+        main_splitter.addWidget(splitter)
+
+        # 下方：本面板独立的 AI 流式输出区
+        self.skill_ai_output = MarkdownPreview()
+        self.skill_ai_output.setMinimumHeight(200)
+        self.skill_ai_output.set_markdown("*AI 分析输出将显示在这里（与开始工作的 AI 输出独立）*")
+        main_splitter.addWidget(self.skill_ai_output)
+
+        main_splitter.setSizes([600, 300])
+        main_splitter.setStretchFactor(0, 3)
+        main_splitter.setStretchFactor(1, 1)
+        layout.addWidget(main_splitter, 1)  # stretch factor = 1
 
     def on_show(self) -> None:
         self._refresh_skills()
@@ -123,7 +139,7 @@ class SkillManagerPanel(QWidget):
             item.setData(Qt.ItemDataRole.UserRole, s)
             self.skill_list.addItem(item)
 
-        self.log_signal.emit(f"已加载 {len(self._skills)} 个 SKILL\n")
+        self.skill_ai_output.append_markdown(f"已加载 {len(self._skills)} 个 SKILL\n")
 
     def _on_skill_selected(self, index: int) -> None:
         """选择 SKILL"""
@@ -156,7 +172,7 @@ class SkillManagerPanel(QWidget):
             f"- ## 示例 \n使用示例\n\n"
         )
 
-        self.ai_output_signal.emit(f"\n=== AI 分析 SKILL: {self._current_skill.name} ===\n")
+        self.skill_ai_output.append_markdown(f"\n=== AI 分析 SKILL: {self._current_skill.name} ===\n")
 
         # 更新按钮为停止状态
         self._set_analyze_button(True)
@@ -181,6 +197,7 @@ class SkillManagerPanel(QWidget):
                 allowed_tools=["Read", "Glob", "Grep"],
                 on_result=_on_result,
                 max_turns=3,
+                output_widget=self.skill_ai_output,
             )
         else:
             QMessageBox.warning(self, "错误", "无法获取 MainWindow 实例")

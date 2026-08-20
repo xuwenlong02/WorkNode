@@ -13,14 +13,14 @@ def remove_ansi_escapes(text: str) -> str:
 
 
 def get_tools(allowed_tools: list[str] | None, strict: bool) -> list[str]:
-    """获取工具白名单"""
+    """获取工具白名单（返回副本，避免调用方 append 污染模块级常量）"""
     from core.ai_module.constants import (
         DEFAULT_ALLOWED_TOOLS,
         STRICT_ALLOWED_TOOLS,
     )
     if allowed_tools is not None:
-        return allowed_tools
-    return STRICT_ALLOWED_TOOLS if strict else DEFAULT_ALLOWED_TOOLS
+        return list(allowed_tools)
+    return list(STRICT_ALLOWED_TOOLS) if strict else list(DEFAULT_ALLOWED_TOOLS)
 
 
 def format_api_error(error_str: str) -> str:

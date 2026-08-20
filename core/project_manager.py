@@ -9,7 +9,7 @@ from typing import Callable, Optional
 
 from models.data_models import Project
 from core.schedule_parser import parse_schedule
-from utils.helpers import ensure_dir
+from utils.helpers import ensure_dir, to_posix_path
 
 
 def _get_claude_cmd() -> list[str]:
@@ -284,10 +284,12 @@ def _init_claude_session(
             "| `@STATUS <状态>` | 步骤状态（未开始/正在进行/已完成/阻塞）| 可忽略，仅用于状态跟踪 |",
         ])
         if skill_path:
+            skill_path = to_posix_path(skill_path)
             lines.append(f"| `@SKILLS name1,name2` | 该步骤需要的 SKILL | 加载对应技能文件：`{skill_path}/{{name1}}/SKILL.md` |")
         else:
             lines.append("| `@SKILLS name1,name2` | 该步骤需要的 SKILL | 加载对应技能文件：`{skill_path}/{name1}/SKILL.md` |")
         if lesson_path:
+            lesson_path = to_posix_path(lesson_path)
             lines.append(f"| `@LESSON name` | 经验教训引用 | 加载对应经验库内容：`{lesson_path}/{{name}}.md` |")
         else:
             lines.append("| `@LESSON name` | 经验教训引用 | 加载对应经验库内容：`{lesson_path}/{name}.md` |")

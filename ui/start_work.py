@@ -20,6 +20,12 @@ from config.settings import load_settings
 from ui.components.work_tree_widget import WorkTreeWidget
 from ui.components.schedule_editor import ScheduleEditor
 from ui.components.ai_assistant import AIAssistant
+from utils.helpers import to_posix_path
+from core.task_list import (
+    parse_task_sections,
+    render_tasks_for_ai,
+    strip_task_sections,
+)
 
 
 class StartWorkPanel(QWidget):
@@ -27,6 +33,7 @@ class StartWorkPanel(QWidget):
 
     ai_output_signal = pyqtSignal(str)
     log_signal = pyqtSignal(str)
+    project_loaded = pyqtSignal(str)  # 参数为 project_dir，项目切换时发出
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -142,6 +149,10 @@ class StartWorkPanel(QWidget):
             return
         settings = load_settings()
         project_dir = os.path.join(settings.workspace_dir, name)
+
+        # 先发出项目切换信号（切换 AI 输出文件），再 load_project，
+        # 避免 load 期间的 [Claude 初始化] 消息写进旧项目文件
+        self.project_loaded.emit(project_dir)
 
         def on_log(msg: str) -> None:
             self.ai_output_signal.emit(f"[Claude 初始化] {msg}\n")
@@ -337,11 +348,17 @@ class StartWorkPanel(QWidget):
         _NO_STEP_REQUIRED_COMMANDS = {"init", "compact", "model", "clear", "help", "cost", "memory"}
         is_no_step_cmd = bool(extra_args and extra_args.keys() & _NO_STEP_REQUIRED_COMMANDS)
 
-        step = self.editor.current_step
-        if not step and not is_no_step_cmd:
+        # 「使用任务」选择框（悬浮窗口）：取消勾选时仅使用输入内容作为提示词
+        use_task = self.ai_assistant.use_task()
+        # 「包含任务列表」选择框：独立于「使用任务」，控制任务列表章节的注入
+        use_task_list = self.ai_assistant.use_task_list()
+
+        # 任务列表位于步骤内容中，任一开关打开时都需要读取步骤内容
+        step = self.editor.current_step if (use_task or use_task_list) else None
+        if not step and not is_no_step_cmd and use_task:
             self.ai_output_signal.emit("[提示] 请先在左侧工作树中选择一个步骤，再执行 AI\n")
             return
-        editor_text = self.editor.editor_text
+        editor_text = self.editor.editor_text if (use_task or use_task_list) else ""
 
         # 处理特殊命令
         if extra_args.get("help"):
@@ -359,11 +376,20 @@ class StartWorkPanel(QWidget):
             return
 
         # 构建提示词
-        if step:
+        if not use_task:
+            scope_title = "用户请求"
+        elif step:
             scope_title = "整个项目" if step.level == 0 else step.title
         else:
             scope_title = "整个项目"
-        full_prompt = self._build_ai_prompt(clean_prompt, editor_text, scope_title, extra_args)
+        full_prompt = self._build_ai_prompt(
+            clean_prompt,
+            editor_text,
+            scope_title,
+            extra_args,
+            use_task=use_task,
+            use_task_list=use_task_list,
+        )
 
         # 构建 add_dirs
         add_dirs = self._build_ai_add_dirs()
@@ -392,7 +418,9 @@ class StartWorkPanel(QWidget):
             self._save_ai_result(result, step.title if step else "AI结果")
 
         # 构建 system_prompt（项目信息、资源路径、约束等）
-        system_prompt = self._build_system_prompt(extra_args)
+        system_prompt = self._build_system_prompt(
+            extra_args, use_task=use_task, use_task_list=use_task_list
+        )
 
         # 会话续接：用项目的 session_id，首次用 --session-id 指定，后续用 --resume 延续
         project_session_id = self._project.session_id if self._project else ""
@@ -519,15 +547,54 @@ class StartWorkPanel(QWidget):
             "========================\n\n"
         )
 
-    def _build_ai_prompt(self, clean_prompt: str, editor_text: str, scope_title: str, extra_args: dict) -> str:
-        """构建 AI 用户提示词（工作步骤内容为核心任务，用户输入为辅助要求）"""
+    def _build_ai_prompt(
+        self,
+        clean_prompt: str,
+        editor_text: str,
+        scope_title: str,
+        extra_args: dict,
+        use_task: bool = True,
+        use_task_list: bool = True,
+    ) -> str:
+        """构建 AI 用户提示词。
+
+        use_task=True：工作步骤内容为核心任务，用户输入为辅助要求；
+        use_task=False：仅使用用户输入内容作为提示词。
+        use_task_list=True：注入任务列表章节（未解决=本次目标，已解决=仅背景参考），
+        且步骤内容中剥离任务章节避免重复。
+        """
         settings = load_settings()
 
+        # 任务列表章节（独立于步骤内容注入）
+        tasks_section = ""
+        if use_task_list and editor_text:
+            tasks = parse_task_sections(editor_text)
+            if tasks:
+                tasks_section = render_tasks_for_ai(tasks)
+
         prompt_parts = []
+
+        if not use_task:
+            # 不使用任务：仅以用户输入作为完整请求（任务列表仍可独立注入）
+            prompt_parts.append("## 用户请求")
+            if clean_prompt:
+                prompt_parts.append(clean_prompt)
+            else:
+                prompt_parts.append("（无输入内容）")
+            if tasks_section:
+                prompt_parts.append("\n" + tasks_section)
+            prompt_parts.append(
+                "\n请基于上述请求直接开展工作，不要编造，不知道的或觉得无法实现的，"
+                "请如实告知原因和缺少什么。修改代码要符合目标代码规范。"
+            )
+            return "\n".join(prompt_parts)
+
         # 1. 当前工作步骤内容作为核心任务（放在最前，明确是要执行的工作）
         prompt_parts.append(f"## 当前任务步骤：{scope_title}")
         if editor_text:
-            processed = self._process_step_content(editor_text, settings)
+            processed = self._process_step_content(
+                editor_text, settings, skip_task_sections=use_task_list
+            )
             prompt_parts.append("以下是当前步骤的具体工作内容，请按此内容执行：")
             prompt_parts.append("```")
             prompt_parts.append(processed)
@@ -535,7 +602,11 @@ class StartWorkPanel(QWidget):
         else:
             prompt_parts.append("（当前步骤无详细工作内容）")
 
-        # 2. 用户输入作为针对该任务的补充要求
+        # 2. 任务列表（未解决=本次重点分析/解决目标，已解决=仅背景参考）
+        if tasks_section:
+            prompt_parts.append("\n" + tasks_section)
+
+        # 3. 用户输入作为针对该任务的补充要求
         prompt_parts.append(f"\n## 针对上述任务的补充要求")
         if clean_prompt:
             prompt_parts.append(clean_prompt)
@@ -551,7 +622,9 @@ class StartWorkPanel(QWidget):
         )
         return "\n".join(prompt_parts)
 
-    def _build_system_prompt(self, extra_args: dict) -> str:
+    def _build_system_prompt(
+        self, extra_args: dict, use_task: bool = True, use_task_list: bool = True
+    ) -> str:
         """构建 AI 系统提示词（项目信息、资源路径、约束等）"""
         settings = load_settings()
 
@@ -568,14 +641,14 @@ class StartWorkPanel(QWidget):
         prompt_parts.append("\n--- 知识库（优先查询） ---")
         kp = getattr(settings, "knowledge_path", "")
         if kp and os.path.isdir(kp):
-            prompt_parts.append(f"知识库路径: {kp}")
+            prompt_parts.append(f"知识库路径: {to_posix_path(kp)}")
             prompt_parts.append(
                 "当遇到鸿蒙接口、API、组件用法等不确定的内容时，"
                 "请优先用 Grep/Glob 在上述知识库路径下检索查询，再作答。"
             )
             prompt_parts.append(
-                "技能库路径: " + (getattr(settings, "skill_path", "") or "（未配置）")
-                + "  经验库路径: " + (getattr(settings, "lesson_path", "") or "（未配置）")
+                "技能库路径: " + (to_posix_path(getattr(settings, "skill_path", "")) or "（未配置）")
+                + "  经验库路径: " + (to_posix_path(getattr(settings, "lesson_path", "")) or "（未配置）")
             )
         else:
             prompt_parts.append("（未配置知识库）")
@@ -583,12 +656,26 @@ class StartWorkPanel(QWidget):
         # 3. 约束：禁止漫游项目代码，但知识库/技能库/经验库可查
         if not extra_args.get("init"):
             prompt_parts.append("\n--- 行为约束 ---")
-            prompt_parts.append("⚠️ 当前工作步骤内容已在用户提示词中提供，直接基于该内容分析。")
+            if use_task:
+                prompt_parts.append("⚠️ 当前工作步骤内容已在用户提示词中提供，直接基于该内容分析。")
             prompt_parts.append("⚠️ 禁止读取 .workbuddy/schedule.md 文件。")
             prompt_parts.append("⚠️ 不要漫游、扫描、遍历【项目源码目录】（不要 ls/find 项目代码、不要 glob 项目文件结构）。")
             prompt_parts.append("⚠️ 仅当用户明确要求修改某文件、或步骤内容指明具体文件路径时，才读取该源码文件。")
             prompt_parts.append("✅ 上述知识库/技能库/经验库目录可以用 Grep/Glob 检索查询（这是允许的）。")
-            prompt_parts.append("⚠️ 不要分析整个项目计划，只关注当前工作步骤的内容。")
+            if use_task:
+                prompt_parts.append("⚠️ 不要分析整个项目计划，只关注当前工作步骤的内容。")
+            if use_task_list:
+                prompt_parts.append(
+                    "⚠️ 任务列表中的**已解决任务仅作背景参考，不要重复解决**；"
+                    "**未解决任务**是本次需要重点分析/解决的目标。"
+                )
+            prompt_parts.append(
+                "\n--- 用户交互 ---\n"
+                "当遇到需要用户确认、在多个方案间做选择、或缺少关键信息时，"
+                "调用 `mcp__workbuddy__AskUserQuestion` 工具向用户提问（提供 2-4 个互斥选项）。"
+                "调用后会暂停等待，用户在界面作答后结果会返回给你，再继续执行。"
+                "不要因为信息不足就停止，优先通过提问消除歧义。"
+            )
 
         return "\n".join(prompt_parts)
 
@@ -645,8 +732,8 @@ class StartWorkPanel(QWidget):
                 f.write(result)
 
             # 在当前步骤下添加 @OUTPUT（使用相对路径）
-            rel_path = os.path.relpath(filepath, self._project.local_path)
-            self._add_output_to_step(rel_path)
+            # rel_path = os.path.relpath(filepath, self._project.local_path)
+            # self._add_output_to_step(rel_path)
 
             self.ai_output_signal.emit(f"\n[结果已保存] {filepath}\n")
         except Exception as e:
@@ -672,8 +759,16 @@ class StartWorkPanel(QWidget):
         # 自动保存
         self.editor.save()
 
-    def _process_step_content(self, text: str, settings) -> str:
-        """处理 @SKILLS / @OUTPUT 等标记，为 AI 构建上下文"""
+    def _process_step_content(
+        self, text: str, settings, skip_task_sections: bool = False
+    ) -> str:
+        """处理 @SKILLS / @OUTPUT 等标记，为 AI 构建上下文
+
+        skip_task_sections=True：先剥离 `#### 📋 任务列表` 章节
+        （任务列表由 _build_ai_prompt 单独结构化注入，避免重复）。
+        """
+        if skip_task_sections:
+            text = strip_task_sections(text)
         lines = text.splitlines()
         result: list[str] = []
         output_files: list[str] = []
@@ -689,7 +784,7 @@ class StartWorkPanel(QWidget):
                     for s in skills_str.split(","):
                         s = s.strip()
                         if s:
-                            entries.append(f"{s}: {os.path.join(skill_path, f'{s}/SKILL.md')}")
+                            entries.append(f"{s}: {to_posix_path(os.path.join(skill_path, s, 'SKILL.md'))}")
                     if entries:
                         result.append("相关技能：")
                         result.extend(f"  {e}" for e in entries)
