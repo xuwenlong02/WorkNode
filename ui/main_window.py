@@ -24,7 +24,11 @@ from ui.terminal_widget import TerminalWidget, find_git_bash
 from ui.markdown_preview import MarkdownPreview
 from ui.editor import EditorPanel
 from core.ai_module import run_claude, ClaudeConfig
-from core.ai_module.task_tracker import TaskTracker
+from core.ai_module.task_queue import TASK_TOOLS
+from core.ai_output import (
+    read_ai_output,
+    append_ai_output as append_ai_out_file,
+)
 
 
 # ──────────────────────────── 终端注册表 ────────────────────────────
@@ -127,6 +131,10 @@ class MainWindow(QMainWindow):
     ai_error_signal = pyqtSignal(str)         # (text)
     ai_finished_signal = pyqtSignal(int)      # (exit_code)
     ai_usage_signal = pyqtSignal(dict)        # (usage_dict)
+    # AI 提问信号（后台线程 → 主线程渲染问题卡片）：(question_id, payload_json)
+    ai_ask_user_signal = pyqtSignal(str, str)
+    # 任务列表快照信号（后台 asyncio 线程 → 主线程渲染任务看板）：(items_json)
+    ai_task_list_signal = pyqtSignal(str)
 
     def __init__(self):
         super().__init__()
@@ -136,8 +144,15 @@ class MainWindow(QMainWindow):
         # 当前命令进程引用
         self._cmd_process = None
 
-        # TaskTracker 实例（延迟初始化）
-        self._task_tracker = None
+        # Task 工具调用的 action_id 集合（这些工具的零散块不展示，统一进任务看板）
+        self._task_tool_ids: set[str] = set()
+        # 上次展示的 SystemMessage 状态行（连续相同去重，避免刷屏）
+        self._last_system_line = ""
+        # 当前项目 AI 输出记录文件路径（未加载项目时为 None，不持久化）
+        self._ai_out_project_dir: str | None = None
+        # AI 输出目标控件：默认 None = 开始工作的 AI 输出 Dock（含文件持久化）；
+        # 非 None（如 SKILL 面板的自带输出区）时流式输出路由到该控件
+        self._ai_output_target: MarkdownPreview | None = None
 
         self._setup_ui()
         self._connect_signals()
@@ -269,7 +284,12 @@ class MainWindow(QMainWindow):
             self._first_shown = True
 
     def _setup_dock_output(self) -> None:
-        """设置底部 Dock 输出面板（参考 MainWindow.cpp 的 createDock 模式）"""
+        """设置底部 Dock 输出面板（参考 MainWindow.cpp 的 createDock 模式）
+
+        所有输出 Dock（AI 输出 / Log / 终端 / 代码编辑器）仅在「开始工作」界面显示，
+        切换其它页面时由 _on_menu_changed 隐藏。
+        """
+        self._output_docks: list[QDockWidget] = []
 
         # --- AI 输出 Dock ---
         self.ai_output = MarkdownPreview()
@@ -281,6 +301,7 @@ class MainWindow(QMainWindow):
             Qt.DockWidgetArea.RightDockWidgetArea,
             self.ai_output,
         )
+        self._output_docks.append(self.dock_ai_output)
 
         # --- Log 输出 Dock ---
         self.log_output = QTextEdit()
@@ -295,6 +316,7 @@ class MainWindow(QMainWindow):
             Qt.DockWidgetArea.RightDockWidgetArea,
             self.log_output,
         )
+        self._output_docks.append(self.dock_log_output)
 
         # --- 终端命令窗口 Docks（由注册表驱动，自动跳过不可用的终端） ---
         _prev_dock = self.dock_log_output
@@ -312,6 +334,7 @@ class MainWindow(QMainWindow):
             setattr(self, entry.widget_attr, widget)
             setattr(self, entry.dock_attr, dock)
             self.tabifyDockWidget(_prev_dock, dock)
+            self._output_docks.append(dock)
             _prev_dock = dock
 
         # --- 代码编辑器 Dock ---
@@ -324,6 +347,7 @@ class MainWindow(QMainWindow):
             self.editor_panel,
         )
         self.tabifyDockWidget(_prev_dock, self.dock_editor)
+        self._output_docks.append(self.dock_editor)
 
         # 用 splitDockWidget 垂直分割：主视图在上，输出面板在下
         self.splitDockWidget(self.dock_center, self.dock_ai_output, Qt.Orientation.Vertical)
@@ -363,12 +387,12 @@ class MainWindow(QMainWindow):
         # 子面板信号连接到底部输出
         self.start_work_panel.log_signal.connect(self.append_log)
         self.start_work_panel.ai_output_signal.connect(self.append_ai_output)
+        self.start_work_panel.project_loaded.connect(self._on_project_loaded)
         self.start_work_panel.ai_assistant.tool_placeholder_signal.connect(self.append_tool_placeholder)
         self.start_work_panel.ai_assistant.tool_result_signal.connect(self.append_tool_result)
         self.work_products_panel.log_signal.connect(self.append_log)
         self.repo_manager_panel.log_signal.connect(self.append_log)
-        self.skill_manager_panel.log_signal.connect(self.append_log)
-        self.skill_manager_panel.ai_output_signal.connect(self.append_ai_output)
+        # SKILL 管理界面的 AI 输出独立（自带输出区），不连接到底部输出 Dock
         # self.knowledge_base_panel.log_signal.connect(self.append_log)
 
         # AI 跨线程输出信号 → 主线程槽（QueuedConnection 由默认连接自动处理跨线程）
@@ -376,6 +400,12 @@ class MainWindow(QMainWindow):
         self.ai_error_signal.connect(self._handle_ai_error)
         self.ai_finished_signal.connect(self._handle_ai_finished)
         self.ai_usage_signal.connect(self._handle_ai_usage)
+        # AI 提问信号 → 渲染问题卡片
+        self.ai_ask_user_signal.connect(self._handle_ask_user)
+        # 用户作答 → 唤醒 SDK 等待中的工具 handler
+        self.ai_output.ask_user_answered.connect(self._on_ask_user_answered)
+        # 任务列表快照 → 渲染任务看板
+        self.ai_task_list_signal.connect(self._handle_task_list)
 
     def _on_menu_changed(self, index: int) -> None:
         """菜单项切换时更新中间工作区"""
@@ -384,6 +414,13 @@ class MainWindow(QMainWindow):
 
         self.stacked_widget.setCurrentIndex(index)
         self.page_changed.emit(index)
+
+        # 输出 Dock（AI 输出 / Log / 终端 / 代码编辑器）仅「开始工作」界面显示
+        is_start_page = (index == 0)
+        for dock in self._output_docks:
+            dock.setVisible(is_start_page)
+        if is_start_page and hasattr(self, "dock_ai_output"):
+            self.dock_ai_output.raise_()
 
         # 调用对应面板的 on_show 方法
         current_widget = self.stacked_widget.currentWidget()
@@ -442,12 +479,40 @@ class MainWindow(QMainWindow):
         # 不自动切换到 Log 标签页，保持当前标签页
 
     def append_ai_output(self, text: str) -> None:
-        """追加 AI 输出（支持 Markdown 渲染）"""
+        """追加 AI 输出（支持 Markdown 渲染），并持久化到当前项目的 ai_out.md"""
+        # 记录 AI 分析过程到项目文件（无当前项目时不持久化）
+        if self._ai_out_project_dir:
+            append_ai_out_file(self._ai_out_project_dir, text)
         self.ai_output.append_markdown(text)
         # 自动切换到 AI 输出标签页（只在首次输出时切换，避免频繁切换导致卡顿）
         if not hasattr(self, '_ai_output_shown') or not self._ai_output_shown:
             self.dock_ai_output.raise_()
             self._ai_output_shown = True
+
+    def _display_ai(self, text: str) -> None:
+        """把 AI 文本输出到当前目标。
+
+        默认（目标为开始工作的 AI 输出 Dock）走 append_ai_output：含 ai_out.md
+        持久化与 dock 提升；SKILL 等自定义目标只显示到该控件。
+        """
+        target = self._ai_output_target or self.ai_output
+        if target is self.ai_output:
+            self.append_ai_output(text)
+        else:
+            target.append_markdown(text)
+
+    def _on_project_loaded(self, project_dir: str) -> None:
+        """项目切换：把 AI 输出切换到新项目的 ai_out.md 并重新加载显示。
+
+        在 StartWorkPanel.load_project 之前触发，确保加载期间的初始化消息
+        写入新项目文件，而不是残留到上一个项目。
+        """
+        self._ai_out_project_dir = project_dir if project_dir else None
+        content = read_ai_output(project_dir) if project_dir else ""
+        self.ai_output.set_markdown(content if content else "*暂无 AI 输出记录*")
+        self._ai_output_shown = True
+        if hasattr(self, 'dock_ai_output'):
+            self.dock_ai_output.raise_()
 
     def append_tool_placeholder(self, tool_id: str, summary: str) -> None:
         """追加工具调用占位符"""
@@ -539,7 +604,7 @@ class MainWindow(QMainWindow):
         resume: bool = False,
         on_session_id: Callable[[str], None] | None = None,
         on_usage: Callable[[dict], None] | None = None,
-        on_task_event: Callable[[str, dict, str], None] | None = None,
+        output_widget: MarkdownPreview | None = None,
     ) -> None:
         """
         统一的 AI 调用接口。
@@ -561,12 +626,18 @@ class MainWindow(QMainWindow):
             model: 指定模型（sonnet/opus/haiku 或全名）
             init: 是否执行 init 等价操作（重新扫描生成 CLAUDE.md）
             compact: 是否压缩对话历史以节省上下文
+            output_widget: 自定义流式输出目标（如 SKILL 管理面板自带输出区）。
+                None 时输出到「开始工作」的 AI 输出 Dock（并持久化到 ai_out.md）。
         """
         # 收集 AI 输出（用于最终结果）—— 在主线程槽里收集
         self._ai_result_parts: list[str] = []
+        # 设置本次调用的输出目标（None = 默认 AI 输出 Dock）
+        self._ai_output_target = output_widget
         # 保存 on_result / on_usage，供主线程槽调用
         self._ai_on_result: Optional[Callable[[str], None]] = on_result
         self._ai_on_usage: Optional[Callable[[dict], None]] = on_usage
+        # 新一轮调用重置状态行去重缓存
+        self._last_system_line = ""
 
         def _on_output(text: str, subtype: str = "") -> None:
             # 后台线程：只发信号，由主线程槽安全操作控件
@@ -581,9 +652,21 @@ class MainWindow(QMainWindow):
         def _on_usage(usage: dict) -> None:
             self.ai_usage_signal.emit(usage)
 
-        # 初始化 TaskTracker（如果尚未初始化）
-        if self._task_tracker is None:
-            self._task_tracker = TaskTracker(self.ai_output)
+        def _on_ask_user(question_id: str, payload: dict) -> None:
+            # 后台线程：把问题序列化后投递到主线程渲染
+            import json as _json
+            try:
+                self.ai_ask_user_signal.emit(question_id, _json.dumps(payload, ensure_ascii=False))
+            except Exception as e:
+                print(f"[DEBUG] on_ask_user 投递失败: {e}")
+
+        def _on_task_list(items: list[dict]) -> None:
+            # 后台 asyncio 线程：任务快照序列化后投递到主线程渲染看板
+            import json as _json
+            try:
+                self.ai_task_list_signal.emit(_json.dumps(items, ensure_ascii=False))
+            except Exception as e:
+                print(f"[DEBUG] on_task_list 投递失败: {e}")
 
         # 构建 ClaudeConfig
         config = ClaudeConfig(
@@ -599,7 +682,8 @@ class MainWindow(QMainWindow):
             permission_mode=permission_mode,
             allowed_tools=allowed_tools,
             max_turns=max_turns,
-            on_task_event=self._task_tracker.on_task_event,
+            on_task_list=_on_task_list,
+            on_ask_user=_on_ask_user,
         )
 
         # 调用底层 run_claude
@@ -615,7 +699,8 @@ class MainWindow(QMainWindow):
 
     # ===== AI 跨线程输出槽（主线程执行，安全操作 Qt 控件）=====
     def _handle_ai_output(self, text: str, subtype: str) -> None:
-        """主线程槽：处理 AI 输出"""
+        """主线程槽：处理 AI 输出（路由到当前目标：默认 AI 输出 Dock 或自定义控件）"""
+        target = self._ai_output_target or self.ai_output
         # 只收集 success 类型的输出作为最终结果
         if subtype == "success":
             self._ai_result_parts.append(text)
@@ -623,28 +708,60 @@ class MainWindow(QMainWindow):
         elif subtype.startswith("tool_use("):
             action_id = subtype[9:-1]
             summary = text.strip().lstrip("🔧 ").strip()
-            self.ai_output.append_action_placeholder(action_id, summary)
+            # Task 工具的调用不单独展示，统一进任务看板
+            if self._is_task_tool_summary(summary):
+                self._task_tool_ids.add(action_id)
+            else:
+                target.append_action_placeholder(action_id, summary)
         # 处理操作结果
         elif subtype.startswith("tool_result("):
             action_id = subtype[12:-1]
+            if action_id in self._task_tool_ids:
+                return  # Task 工具结果同样只进看板
             lines = text.strip().split("\n", 1)
             content = lines[1] if len(lines) > 1 else text.strip()
             is_error = lines[0].startswith("❌") if lines else False
-            self.ai_output.append_action_result(action_id, content, is_error=is_error)
-        # 显示到 AI 输出面板（过滤 system:status 等）
-        elif not subtype.startswith("system:"):
+            target.append_action_result(action_id, content, is_error=is_error)
+        # 处理文件修改差异（Edit/Write）
+        elif subtype.startswith("tool_diff("):
+            action_id = subtype[10:-1]
+            if action_id in self._task_tool_ids:
+                return
+            target.append_action_diff(action_id, text.strip())
+        # 显示到 AI 输出面板
+        elif subtype.startswith("system:"):
+            # SystemMessage 状态行：连续相同去重，避免刷屏；
+            # 保留变化的状态，让用户看到 AI 在持续工作而非无响应
+            line = text.strip()
+            if line and line != self._last_system_line:
+                self._last_system_line = line
+                self._display_ai(f"> {line}\n")
+        else:
             if subtype == "assistant":
-                self.append_ai_output(text)
+                self._display_ai(text)
+            elif subtype == "thinking":
+                # 思考过程：渲染为引用块，逐行加 > 前缀保持多段仍在一个块内
+                quote = "\n".join(
+                    f"> {ln}" if ln.strip() else ">"
+                    for ln in text.strip().splitlines()
+                )
+                self._display_ai(quote + "\n")
             else:
-                self.append_ai_output(f"[{subtype}] {text}")
+                self._display_ai(f"[{subtype}] {text}")
+
+    @staticmethod
+    def _is_task_tool_summary(summary: str) -> bool:
+        """判断工具摘要是否属于 Task 系列工具（格式如 "TaskCreate: xxx" 或裸名）"""
+        tool_name = summary.split(":", 1)[0].strip()
+        return tool_name in TASK_TOOLS
 
     def _handle_ai_error(self, text: str) -> None:
         """主线程槽：处理 AI 错误"""
-        self.append_ai_output(f"[错误] {text}")
+        self._display_ai(f"[错误] {text}")
 
     def _handle_ai_finished(self, code: int) -> None:
         """主线程槽：处理 AI 完成，触发 on_result"""
-        self.append_ai_output(f"\n=== AI 调用完成（退出码: {code}）===\n")
+        self._display_ai(f"\n=== AI 调用完成（退出码: {code}）===\n")
         if getattr(self, "_ai_on_result", None):
             full_result = "".join(self._ai_result_parts)
             self._ai_on_result(full_result)
@@ -659,10 +776,56 @@ class MainWindow(QMainWindow):
             if key == "iterations":
                 continue
             lines.append(f"| {key} | `{value}` |")
-        self.append_ai_output("\n".join(lines) + "\n")
+        self._display_ai("\n".join(lines) + "\n")
         # 触发外部 on_usage 回调
         if getattr(self, "_ai_on_usage", None):
             self._ai_on_usage(usage)
+
+    def _handle_task_list(self, items_json: str) -> None:
+        """主线程槽：渲染任务看板（完整任务列表 + 各项状态）"""
+        import json as _json
+        try:
+            items = _json.loads(items_json)
+        except Exception as e:
+            print(f"[DEBUG] 解析任务快照失败: {e}")
+            return
+        if not isinstance(items, list) or not items:
+            return
+        # 确保 AI 输出面板可见（默认目标才提升 Dock）
+        target = self._ai_output_target or self.ai_output
+        if target is self.ai_output:
+            self.dock_ai_output.raise_()
+        target.update_task_list(items)
+
+    def _handle_ask_user(self, question_id: str, payload_json: str) -> None:
+        """主线程槽：渲染 AI 提问卡片。"""
+        import json as _json
+        try:
+            payload = _json.loads(payload_json)
+        except Exception as e:
+            self._display_ai(f"\n[错误] 解析 AI 提问失败: {e}\n")
+            return
+        # 确保 AI 输出面板可见（默认目标才提升 Dock）
+        target = self._ai_output_target or self.ai_output
+        if target is self.ai_output:
+            self.dock_ai_output.raise_()
+        target.append_ask_user(question_id, payload)
+
+    def _on_ask_user_answered(self, question_id: str, answer_json: str) -> None:
+        """主线程槽：用户已作答，把答案回传给等待中的 SDK 工具 handler。"""
+        import json as _json
+        try:
+            answer = _json.loads(answer_json)
+        except Exception as e:
+            print(f"[DEBUG] 解析用户回答失败: {e}")
+            return
+        try:
+            from core.ai_module.ask_user_tool import get_bridge
+            ok = get_bridge().resolve(question_id, answer)
+            if not ok:
+                print(f"[DEBUG] AskUserQuestion 已失效或超时，忽略回答: {question_id}")
+        except Exception as e:
+            print(f"[DEBUG] 回传用户回答失败: {e}")
 
     def set_editor_project_path(self, path: str) -> None:
         """设置代码编辑器的项目路径"""

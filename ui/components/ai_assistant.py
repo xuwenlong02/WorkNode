@@ -78,6 +78,18 @@ class AIAssistant(QWidget):
             return self._ai_window.get_text().strip()
         return ""
 
+    def use_task(self) -> bool:
+        """是否将当前任务步骤内容作为用户提示词核心（悬浮窗口「使用任务」选择框）"""
+        if self._ai_window and hasattr(self._ai_window, "is_use_task"):
+            return self._ai_window.is_use_task()
+        return True
+
+    def use_task_list(self) -> bool:
+        """是否把任务列表注入提示词（悬浮窗口「包含任务列表」选择框，无窗口时默认 True）"""
+        if self._ai_window and hasattr(self._ai_window, "is_use_task_list"):
+            return self._ai_window.is_use_task_list()
+        return True
+
     def clear_input(self) -> None:
         """清空悬浮窗口输入"""
         if self._ai_window:

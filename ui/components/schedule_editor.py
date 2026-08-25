@@ -17,6 +17,7 @@ from core.schedule_parser import (
     parse_schedule, normalize_title, find_step_by_title,
 )
 from config.settings import load_settings
+from core.task_list import toggle_task_status_in_text
 
 # 状态映射
 _STATUS_TO_LABEL = {
@@ -85,6 +86,8 @@ class ScheduleEditor(QWidget):
 
         # 连接预览区的保存信号
         self.detail_preview.save_requested.connect(self.save)
+        # 连接预览区任务列表勾选切换 → 写回 schedule.md
+        self.detail_preview.task_toggle_requested.connect(self._on_task_toggle)
 
         layout.addWidget(self.detail_tabs, 1)
 
@@ -314,6 +317,24 @@ class ScheduleEditor(QWidget):
             self.detail_preview.set_markdown(raw)
         else:
             self.detail_preview.clear()
+
+    def _on_task_toggle(self, title: str, status: str) -> None:
+        """预览区任务勾选切换：改写编辑框文本中的 @STATUS 行并持久化。
+
+        状态从 done 切回 pending 时可能收到旧的 pending 值，按信号语义强制映射：
+        title 唯一时直接切换，避免重复保存循环。
+        """
+        if not title:
+            return
+        raw = self.detail_edit.toPlainText()
+        # status 已是目标状态；但预览勾选本身来自渲染态，这里只做一次幂等写入
+        new_status = "done" if status == "done" else "pending"
+        updated = toggle_task_status_in_text(raw, title, new_status)
+        if updated == raw:
+            return
+        self.detail_edit.setPlainText(updated)
+        self._refresh_preview()
+        self.save()
 
     def _show_status_menu(self) -> None:
         """弹出状态选择菜单"""

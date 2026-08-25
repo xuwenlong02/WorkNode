@@ -4,6 +4,7 @@ import json
 import os
 import re
 import html as _html
+from textwrap import dedent
 import markdown as md_lib
 from dataclasses import dataclass
 from PyQt6.QtWidgets import QWidget, QVBoxLayout
@@ -12,27 +13,46 @@ from PyQt6.QtCore import Qt, pyqtSignal, QObject, pyqtSlot
 from PyQt6.QtWebChannel import QWebChannel
 
 from config.settings import load_settings
+from core.task_list import (
+    STATUS_DONE,
+    STATUS_PENDING,
+    TaskEntry,
+    parse_task_sections,
+    split_task_sections,
+)
 
 
 @dataclass
-class StructuredListItem:
-    """通用结构化列表项，MarkdownPreview 只渲染这个，不关心业务"""
+class TaskDisplayItem:
+    """任务看板的展示条目（TaskQueue 快照 dict 的结构）"""
     id: str
-    label: str
-    status: str = "pending"   # 状态标签字符串，如 "pending"/"running"/"done"/"failed"
-    meta: str = ""
-    sort_order: int = 0
+    subject: str
+    status: str = "pending"       # pending / running / done / failed
+    status_label: str = "未开始"
+    order: int = 0
 
 
 class _JsBridge(QObject):
     """JavaScript 桥接对象，用于接收前端点击事件"""
     execute_requested = pyqtSignal(int, str)
     execute_with_code_requested = pyqtSignal(int, str, str)
+    ask_user_answered = pyqtSignal(str, str)  # (question_id, answer_json)
+    task_toggle_requested = pyqtSignal(str, str)  # (task_title, "pending"|"done")
 
     @pyqtSlot(int, str, str)
     def onExecuteClicked(self, index: int, terminal_type: str, code: str):
         """携带编辑后代码内容的执行请求"""
         self.execute_with_code_requested.emit(index, terminal_type, code)
+
+    @pyqtSlot(str, str)
+    def onAskAnswered(self, question_id: str, answer_json: str):
+        """AskUserQuestion 用户作答回调"""
+        self.ask_user_answered.emit(question_id, answer_json)
+
+    @pyqtSlot(str, str)
+    def onTaskToggle(self, title: str, status: str):
+        """任务列表勾选状态切换回调"""
+        self.task_toggle_requested.emit(title, status)
 
 
 class MarkdownPreview(QWidget):
@@ -45,6 +65,10 @@ class MarkdownPreview(QWidget):
     execute_command = pyqtSignal(str, str)
     # 信号：请求保存（Ctrl+S）
     save_requested = pyqtSignal()
+    # 信号：AskUserQuestion 用户已作答 (question_id, answer_json)
+    ask_user_answered = pyqtSignal(str, str)
+    # 信号：任务列表勾选切换 (task_title, "pending"|"done")
+    task_toggle_requested = pyqtSignal(str, str)
 
     # 预编译正则（避免每次渲染重复编译）
     _LESSON_RE = re.compile(r"^@LESSON\s+([^\s(]+)(?:\(([^)]+)\))?\s*$", re.MULTILINE)
@@ -64,6 +88,7 @@ class MarkdownPreview(QWidget):
         self._lesson_counter = 0
         self._action_placeholders: dict[str, str] = {}  # 操作占位符缓存 {action_id: markdown_placeholder}
         self._project_path: str = ""  # 项目根目录路径（用于解析相对路径）
+        self._last_task_items: list[dict] = []  # 最近一次任务看板快照
         self._init_ui()
 
     def set_project_path(self, path: str) -> None:
@@ -85,6 +110,8 @@ class MarkdownPreview(QWidget):
         self._channel = QWebChannel(self)
         self._bridge = _JsBridge(self)
         self._bridge.execute_with_code_requested.connect(self._on_execute_clicked)
+        self._bridge.ask_user_answered.connect(self.ask_user_answered)
+        self._bridge.task_toggle_requested.connect(self.task_toggle_requested)
         self._channel.registerObject("bridge", self._bridge)
         self.web.page().setWebChannel(self._channel)
 
@@ -142,6 +169,79 @@ class MarkdownPreview(QWidget):
                     }
                 }
             }
+        }
+
+        // ===== AskUserQuestion 选择记录 =====
+        // askSelections[qid][qidx] = label | [label,...]
+        var askSelections = {};
+
+        function _blockId(el) {
+            var block = el.closest('.ask-user-block');
+            return block ? block.id.replace('ask-', '') : '';
+        }
+        function _qidx(el) {
+            var qdiv = el.closest('.ask-user-question');
+            return qdiv ? qdiv.getAttribute('data-qidx') : '';
+        }
+
+        // 单选：点击选项即记录并高亮
+        function onAskSelect(btn) {
+            var qid = _blockId(btn);
+            var qidx = _qidx(btn);
+            var label = btn.getAttribute('data-label');
+            if (!askSelections[qid]) askSelections[qid] = {};
+            askSelections[qid][qidx] = label;
+            var qdiv = btn.closest('.ask-user-question');
+            qdiv.querySelectorAll('.ask-option').forEach(function(b) {
+                b.classList.remove('selected');
+            });
+            btn.classList.add('selected');
+        }
+
+        // 多选：勾选复选框
+        function onAskCheck(cb) {
+            var qid = _blockId(cb);
+            var qidx = _qidx(cb);
+            var label = cb.getAttribute('data-label');
+            if (!askSelections[qid]) askSelections[qid] = {};
+            if (!Array.isArray(askSelections[qid][qidx])) askSelections[qid][qidx] = [];
+            var arr = askSelections[qid][qidx];
+            if (cb.checked) {
+                if (arr.indexOf(label) < 0) arr.push(label);
+            } else {
+                askSelections[qid][qidx] = arr.filter(function(l) { return l !== label; });
+            }
+        }
+
+        // 提交：收集所有问题的选择 + 自定义文本，回传 Python
+        function onAskSubmit(btn) {
+            var block = btn.closest('.ask-user-block');
+            if (!block || block.classList.contains('answered')) return;
+            var qid = block.id.replace('ask-', '');
+            var responses = [];
+            block.querySelectorAll('.ask-user-question').forEach(function(qdiv) {
+                var qidx = qdiv.getAttribute('data-qidx');
+                var qtextEl = qdiv.querySelector('.ask-q-text');
+                var qtext = qtextEl ? qtextEl.innerText : '';
+                var ftEl = qdiv.querySelector('.ask-freetext');
+                var ftVal = ftEl ? ftEl.value.trim() : '';
+                var sel = (askSelections[qid] && askSelections[qid][qidx]) || [];
+                var answers = ftVal ? [ftVal] : (Array.isArray(sel) ? sel : (sel ? [sel] : []));
+                responses.push({ question: qtext, answers: answers });
+            });
+            block.classList.add('answered');
+            if (bridge) {
+                bridge.onAskAnswered(qid, JSON.stringify({ answered: true, responses: responses }));
+            }
+        }
+
+        // 任务列表勾选切换：把状态回传 Python
+        function onTaskToggle(cb) {
+            if (!bridge) return;
+            var item = cb.closest ? cb.closest('.task-item') : null;
+            var title = cb.getAttribute('data-title') || '';
+            var status = cb.checked ? 'done' : 'pending';
+            if (title) bridge.onTaskToggle(title, status);
         }
     </script>
     <style>
@@ -465,43 +565,227 @@ class MarkdownPreview(QWidget):
             border-style: solid;
             background: #ffffff;
         }
-        /* 结构化列表样式 */
-        .structured-list-area {
-            margin: 0 0 12px 0;
-            border: 1px solid #e0e0e0;
-            border-radius: 6px;
+        /* 任务看板样式（TaskQueue 驱动，流内原位更新） */
+        .task-board {
+            margin: 12px 0;
+            border: 1px solid #b0c4de;
+            border-radius: 8px;
             overflow: hidden;
+            background: #f8fafd;
         }
-        .structured-list-area .list-header {
-            background: #e9ecef;
-            padding: 6px 12px;
+        .task-board-header {
+            background: #e3ecf7;
+            padding: 8px 12px;
             font-size: 13px;
             font-weight: bold;
+            color: #2c4a6e;
             display: flex;
             align-items: center;
             gap: 8px;
         }
-        .structured-list-area .list-body {
-            padding: 6px 12px;
-            font-size: 13px;
+        .task-board-count {
+            margin-left: auto;
+            font-weight: normal;
+            font-size: 12px;
+            color: #4a6a8e;
+            background: #ffffff;
+            border-radius: 10px;
+            padding: 1px 10px;
         }
-        .structured-list-item {
+        .task-board-body { padding: 6px 12px; }
+        .task-row {
             display: flex;
             align-items: baseline;
-            gap: 6px;
-            padding: 2px 0;
+            gap: 8px;
+            padding: 4px 0;
+            font-size: 13px;
+            border-bottom: 1px dashed #e4ecf4;
         }
-        .structured-list-item .item-status-icon { flex-shrink: 0; width: 18px; }
-        .structured-list-item .item-label { flex: 1; }
-        .structured-list-item .item-meta { flex-shrink: 0; color: #888; font-size: 11px; }
-        .item-status-pending .item-status-icon { color: #999; }
-        .item-status-running .item-status-icon { color: #f0ad4e; }
-        .item-status-done .item-status-icon { color: #5cb85c; }
-        .item-status-failed .item-status-icon { color: #d9534f; }
+        .task-row:last-child { border-bottom: none; }
+        .task-row .task-icon { flex-shrink: 0; width: 20px; text-align: center; }
+        .task-row .task-subject { flex: 1; color: #333; }
+        .task-row .task-status-label { flex-shrink: 0; font-size: 11px; color: #888; }
+        .task-row.task-status-running .task-subject { color: #b06a00; font-weight: 600; }
+        .task-row.task-status-running .task-status-label { color: #f0ad4e; font-weight: bold; }
+        .task-row.task-status-done .task-subject { color: #777; text-decoration: line-through; }
+        .task-row.task-status-done .task-status-label { color: #5cb85c; }
+        .task-row.task-status-failed .task-subject { color: #a94442; }
+        .task-row.task-status-failed .task-status-label { color: #d9534f; }
+        /* 任务列表样式（schedule.md 内 #### 任务列表 章节渲染，交互式勾选） */
+        .task-list-block {
+            margin: 12px 0;
+            border: 1px solid #b0c4de;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #f8fafd;
+        }
+        .task-list-header {
+            background: #e3ecf7;
+            padding: 8px 12px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #2c4a6e;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .task-list-count {
+            margin-left: auto;
+            font-weight: normal;
+            font-size: 12px;
+            color: #4a6a8e;
+            background: #ffffff;
+            border-radius: 10px;
+            padding: 1px 10px;
+        }
+        .task-list-body { padding: 8px 12px; }
+        .task-item { padding: 6px 0; border-bottom: 1px dashed #e4ecf4; }
+        .task-item:last-child { border-bottom: none; }
+        .task-item-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            user-select: none;
+        }
+        .task-toggle { width: 15px; height: 15px; cursor: pointer; flex-shrink: 0; accent-color: #28a745; }
+        .task-item-title { flex: 1; color: #333; }
+        .task-item-status {
+            flex-shrink: 0;
+            font-size: 11px;
+            padding: 1px 8px;
+            border-radius: 8px;
+        }
+        .task-item.task-status-pending .task-item-status { color: #b06a00; background: #fdf0d5; }
+        .task-item.task-status-done .task-item-title { color: #777; text-decoration: line-through; }
+        .task-item.task-status-done .task-item-status { color: #5cb85c; background: #e6f5e6; }
+        .task-item-body { margin-top: 6px; font-size: 13px; }
+        .task-item-body summary {
+            cursor: pointer;
+            color: #4a6a8e;
+            font-size: 12px;
+            user-select: none;
+        }
+        /* AskUserQuestion 提问卡片样式 */
+        .ask-user-block {
+            margin: 12px 0;
+            border: 1px solid #f0c419;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #fffdf5;
+        }
+        .ask-user-title {
+            background: #fff3cd;
+            padding: 8px 12px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #856404;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .ask-user-question {
+            padding: 8px 12px;
+            border-top: 1px dashed #e0d080;
+        }
+        .ask-user-question:first-of-type { border-top: none; }
+        .ask-q-header {
+            font-size: 11px;
+            font-weight: bold;
+            color: #6c757d;
+            text-transform: uppercase;
+            margin-bottom: 2px;
+        }
+        .ask-q-text {
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+        .ask-options {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+        .ask-option {
+            display: block;
+            text-align: left;
+            background: #ffffff;
+            border: 1px solid #d0d0d0;
+            border-radius: 4px;
+            padding: 6px 10px;
+            font-size: 13px;
+            cursor: pointer;
+            color: #333;
+            transition: border-color 0.15s, background 0.15s;
+        }
+        .ask-option:hover { border-color: #2196f3; background: #f0f7ff; }
+        .ask-option.selected {
+            border-color: #2e7d32;
+            background: #e8f5e9;
+            color: #1b5e20;
+            font-weight: 600;
+        }
+        .ask-option-multi {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            background: #ffffff;
+            border: 1px solid #d0d0d0;
+            border-radius: 4px;
+            padding: 6px 10px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .ask-option-multi input { margin-top: 3px; }
+        .ask-opt-label { font-weight: 500; color: #333; }
+        .ask-opt-desc { display: block; font-size: 11px; color: #888; margin-top: 2px; }
+        .ask-freetext {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 5px 8px;
+            border: 1px dashed #c0c0c0;
+            border-radius: 4px;
+            font-size: 13px;
+            margin-top: 4px;
+        }
+        .ask-submit {
+            display: block;
+            width: 100%;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 8px 12px;
+            width: calc(100% - 24px);
+        }
+        .ask-submit:hover { background: #218838; }
+        .ask-user-block.answered .ask-submit {
+            background: #999;
+            cursor: not-allowed;
+        }
+        .ask-user-block.answered .ask-option,
+        .ask-user-block.answered .ask-option-multi,
+        .ask-user-block.answered .ask-freetext {
+            opacity: 0.7;
+            pointer-events: none;
+        }
+        .ask-answered-note {
+            padding: 6px 12px;
+            font-size: 12px;
+            color: #2e7d32;
+            background: #e8f5e9;
+            border-top: 1px solid #c8e6c9;
+        }
     </style>
 </head>
 <body class="markdown-body">
-<div id="structured-list-container" class="structured-list-area"></div>
 <div id="content-container">
 {content}
 </div>
@@ -534,6 +818,7 @@ class MarkdownPreview(QWidget):
         self._lesson_cache.clear()
         self._lesson_counter = 0
         self._action_placeholders.clear()
+        self._last_task_items = []
         self._page_initialized = False
         self.web.setHtml("")
 
@@ -578,6 +863,40 @@ class MarkdownPreview(QWidget):
             f'<details{details_attr}>\n'
             f'<summary>{status_icon} {cached_summary}</summary>\n'
             f'<pre><code>{_html.escape(content)}</code></pre>\n'
+            f'</details>\n'
+            f'</div>\n'
+        )
+        self._append_html(html_block)
+
+    def append_action_diff(self, action_id: str, diff_text: str) -> None:
+        """追加文件修改差异块（默认展开，彩色渲染）。
+
+        diff_text 为 unified diff 文本：`@@` 行蓝色加粗、`+` 行绿色、`-` 行红色，
+        其余为灰色上下文行。summary 复用调用占位符（如 "Edit: E:/path/file.dart"）。
+
+        Args:
+            action_id: 操作唯一标识
+            diff_text: 差异文本（unified diff）
+        """
+        cached_summary = self._action_placeholders.get(action_id, "文件修改")
+        rows = []
+        for line in diff_text.split("\n"):
+            esc = _html.escape(line, quote=True)
+            if line.startswith("@@"):
+                rows.append(f'<span style="color:#0550ae;font-weight:bold">{esc}</span>')
+            elif line.startswith("+"):
+                rows.append(f'<span style="color:#1a7f37;background:#ecfdf3">{esc}</span>')
+            elif line.startswith("-"):
+                rows.append(f'<span style="color:#cf222e;background:#ffefef">{esc}</span>')
+            else:
+                rows.append(f'<span style="color:#57606a">{esc}</span>')
+        body = "\n".join(rows)
+        html_block = (
+            f'<div class="action-result-block">\n'
+            f'<details open>\n'
+            f'<summary>📝 {cached_summary}</summary>\n'
+            f'<pre style="white-space:pre-wrap;font-family:Consolas,Monaco,monospace;'
+            f'font-size:12px;line-height:1.4;margin:4px 0;"><code>{body}</code></pre>\n'
             f'</details>\n'
             f'</div>\n'
         )
@@ -648,6 +967,80 @@ class MarkdownPreview(QWidget):
         )
         self._append_html(html_block)
 
+    def append_ask_user(self, question_id: str, payload: dict) -> None:
+        """渲染 AskUserQuestion 提问卡片。
+
+        Args:
+            question_id: 问题唯一标识（与回传答案配对）
+            payload: ``{"questions": [...]}``，每个 question 含 question/header/options/multiSelect
+        """
+        questions = payload.get("questions") if isinstance(payload, dict) else None
+        if not isinstance(questions, list) or not questions:
+            # 没有结构化选项时，退化为纯文本提示
+            self.append_markdown("\n> ❓ AI 有问题需要您确认，但未提供可选选项。\n")
+            return
+        html = self._build_ask_user_html(question_id, questions)
+        self._append_html(html)
+
+    def _build_ask_user_html(self, question_id: str, questions: list) -> str:
+        """构建提问卡片的 HTML（含选项按钮/复选框 + 自定义文本 + 提交按钮）。"""
+        parts = [f'<div class="ask-user-block" id="ask-{_html.escape(question_id, quote=True)}">']
+        parts.append('<div class="ask-user-title">❓ AI 需要您的确认，请选择后点击「提交回答」继续</div>')
+
+        for qidx, q in enumerate(questions):
+            if not isinstance(q, dict):
+                continue
+            qtext = _html.escape(str(q.get("question", "")))
+            header = str(q.get("header", "")).strip()
+            multi = bool(q.get("multiSelect", False))
+            options = q.get("options") or []
+
+            parts.append(f'<div class="ask-user-question" data-qidx="{qidx}">')
+            if header:
+                parts.append(f'<div class="ask-q-header">{_html.escape(header)}</div>')
+            parts.append(f'<div class="ask-q-text">{qtext}</div>')
+
+            parts.append('<div class="ask-options">')
+            for opt in options:
+                if not isinstance(opt, dict):
+                    continue
+                label_raw = str(opt.get("label", "")).strip()
+                if not label_raw:
+                    continue
+                label_attr = _html.escape(label_raw, quote=True)
+                desc = str(opt.get("description", "")).strip()
+                if multi:
+                    desc_html = (
+                        f'<span class="ask-opt-desc">{_html.escape(desc)}</span>' if desc else ""
+                    )
+                    parts.append(
+                        '<label class="ask-option-multi">'
+                        f'<input type="checkbox" data-label="{label_attr}" onchange="onAskCheck(this)">'
+                        f'<span><span class="ask-opt-label">{_html.escape(label_raw)}</span>'
+                        f'{desc_html}</span>'
+                        '</label>'
+                    )
+                else:
+                    desc_html = (
+                        f'<br><span class="ask-opt-desc">{_html.escape(desc)}</span>' if desc else ""
+                    )
+                    parts.append(
+                        f'<button class="ask-option" data-label="{label_attr}" '
+                        f'onclick="onAskSelect(this)">{_html.escape(label_raw)}{desc_html}</button>'
+                    )
+            parts.append('</div>')
+
+            # 自定义文本输入（任意选项之外的手写回答）
+            parts.append(
+                f'<input type="text" class="ask-freetext" data-qidx="{qidx}" '
+                f'placeholder="或其他自定义回答（可选，填写后优先采用）">'
+            )
+            parts.append('</div>')
+
+        parts.append('<button class="ask-submit" onclick="onAskSubmit(this)">提交回答</button>')
+        parts.append('</div>')
+        return "".join(parts)
+
     def append_command_result(self, command: str, filepath: str, output: str = "") -> None:
         """追加命令执行结果折叠块（显示在代码块下方）。
 
@@ -699,46 +1092,84 @@ class MarkdownPreview(QWidget):
         self.web.setHtml(full_html)
 
     # ------------------------------------------------------------------
-    # 结构化列表 UI 方法（TaskTracker 驱动）
+    # 任务看板 UI 方法（TaskQueue 快照驱动）
     # ------------------------------------------------------------------
-    def update_structured_list(self, items: list[StructuredListItem]) -> None:
-        """更新结构化列表区域（完全替换）"""
-        js = self._build_list_update_js(items)
+    def update_task_list(self, items: list[dict]) -> None:
+        """渲染/更新完整任务看板。
+
+        看板不存在时在内容流末尾创建（#task-board）；已存在时原位重渲染
+        看板主体，不追加新块，保证始终展示整个任务列表的全量状态。
+
+        Args:
+            items: TaskQueue 快照，每项含 id/subject/status/status_label/order
+        """
+        self._last_task_items = items
+        if not items:
+            return
+        body_html, count_text = self._build_task_board_html(items)
+        board_html = (
+            f'<div class="task-board" id="task-board">'
+            f'<div class="task-board-header">📋 任务列表'
+            f'<span class="task-board-count">{_html.escape(count_text)}</span></div>'
+            f'<div class="task-board-body">{body_html}</div>'
+            f'</div>'
+        )
+        body_json = json.dumps(body_html)
+        count_json = json.dumps(count_text)
+        board_json = json.dumps(board_html)
+        js = f"""
+        (function() {{
+            var board = document.getElementById('task-board');
+            if (board) {{
+                board.querySelector('.task-board-body').innerHTML = {body_json};
+                board.querySelector('.task-board-count').textContent = {count_json};
+                return;
+            }}
+            var container = document.getElementById('content-container');
+            if (!container) return;
+            var temp = document.createElement('div');
+            temp.innerHTML = {board_json};
+            while (temp.firstChild) container.appendChild(temp.firstChild);
+            // 只有用户在底部时才滚动到底部；翻到前面时不打扰
+            var scrollTop = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop;
+            var scrollHeight = document.body.scrollHeight || document.documentElement.scrollHeight;
+            if ((scrollTop + window.innerHeight) >= (scrollHeight - 100)) {{
+                window.scrollTo(0, document.body.scrollHeight);
+            }}
+        }})();
+        """
         self.web.page().runJavaScript(js)
 
-    def clear_structured_list(self) -> None:
-        """清空结构化列表区域"""
-        js = "document.getElementById('structured-list-container').innerHTML = '';"
-        self.web.page().runJavaScript(js)
-
-    def _build_list_update_js(self, items: list[StructuredListItem]) -> str:
-        """构建更新结构化列表的 JS 代码"""
+    def _build_task_board_html(self, items: list[dict]) -> tuple[str, str]:
+        """构建看板主体 HTML 与统计文本。"""
         status_emoji = {
-            "pending": "⚪",
+            "pending": "⬜",
             "running": "🟡",
             "done": "✅",
             "failed": "❌",
         }
+        ordered = sorted(items, key=lambda x: x.get("order", 0))
         rows = []
-        for item in sorted(items, key=lambda x: x.sort_order):
-            emoji = status_emoji.get(item.status, "⬜")
-            meta_html = _html.escape(item.meta) if item.meta else ""
-            label_html = _html.escape(item.label)
-            cls = f"structured-list-item item-status-{item.status}"
-            row = (
-                f'<div class="{cls}">'
-                f'<span class="item-status-icon">{emoji}</span>'
-                f'<span class="item-label">{label_html}</span>'
-                f'<span class="item-meta">{meta_html}</span>'
+        for item in ordered:
+            status = item.get("status", "pending")
+            emoji = status_emoji.get(status, "⬜")
+            subject = _html.escape(str(item.get("subject") or item.get("id", "")))
+            label = _html.escape(str(item.get("status_label") or status))
+            rows.append(
+                f'<div class="task-row task-status-{_html.escape(status)}">'
+                f'<span class="task-icon">{emoji}</span>'
+                f'<span class="task-subject">{subject}</span>'
+                f'<span class="task-status-label">{label}</span>'
                 f'</div>'
             )
-            rows.append(row)
-        html_content = (
-            f'<div class="list-header">📋 任务列表 <span id="list-count">{len(items)}</span></div>'
-            f'<div class="list-body">{ "".join(rows) }</div>'
-        )
-        escaped = json.dumps(html_content)
-        return f"document.getElementById('structured-list-container').innerHTML = {escaped};"
+        done = sum(1 for i in ordered if i.get("status") == "done")
+        failed = sum(1 for i in ordered if i.get("status") == "failed")
+        total = len(ordered)
+        parts = [f"{done}/{total} 已完成"]
+        if failed:
+            parts.append(f"{failed} 失败")
+        count_text = " · ".join(parts)
+        return "".join(rows), count_text
 
     def _append_html(self, text: str) -> None:
         """将新文本转换为 HTML 并追加到现有页面末尾。
@@ -755,6 +1186,12 @@ class MarkdownPreview(QWidget):
         # 使用 JS 追加到页面
         js = f"""
         (function() {{
+            // 记录追加前用户是否位于底部（离底部 ≤100px）。
+            // 用户翻到前面查看旧内容时（离底部较远），追加后不强制滚动到末尾，以用户为准。
+            var scrollTop = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop;
+            var scrollHeight = document.body.scrollHeight || document.documentElement.scrollHeight;
+            var nearBottom = (scrollTop + window.innerHeight) >= (scrollHeight - 100);
+
             var container = document.getElementById('content-container');
             if (!container) {{
                 // 首次追加，创建容器
@@ -773,8 +1210,10 @@ class MarkdownPreview(QWidget):
                     hljs.highlightElement(block);
                 }});
             }}
-            // 滚动到底部
-            window.scrollTo(0, document.body.scrollHeight);
+            // 只有用户在底部时才滚动到底部（跟随输出）；否则保持当前位置不动
+            if (nearBottom) {{
+                window.scrollTo(0, document.body.scrollHeight);
+            }}
         }})();
         """
         self.web.page().runJavaScript(js)
@@ -869,38 +1308,161 @@ class MarkdownPreview(QWidget):
     def _markdown_to_html(self, text: str) -> str:
         """Markdown 转 HTML，处理 @LESSON 指令并添加执行按钮"""
         # 0. 保护代码块：将 fenced code blocks 和 inline code 替换为占位符，
-        #    避免预处理步骤误改代码块内的内容
+        #    避免预处理步骤误改代码块内的内容（先于任务章节剥离，避免代码块内
+        #    出现 `#### 任务列表` 之类的行被误识别为任务章节）
         text, code_placeholders = self._protect_code_blocks(text)
 
-        # 1. 自动将纯文本中的 URL 转换为 Markdown 链接语法（必须在 @LESSON 展开前执行，
+        # 1. 处理任务列表章节：剥离为 token，单独渲染为交互式任务列表 HTML。
+        #    此时正文中的代码已是 CODE_BLOCK_N 占位符，渲染任务正文时用同一份
+        #    占位符映射恢复，保证代码块内容不被丢弃
+        text, task_tokens = self._process_task_sections(text, code_placeholders)
+
+        # 2. 自动将纯文本中的 URL 转换为 Markdown 链接语法（必须在 @LESSON 展开前执行，
         #    避免 LESSON 内容生成 HTML 后再次匹配到 <a> 标签内的 URL）
         text = self._auto_link_urls(text)
 
-        # 2. 处理 @LESSON 指令：加载外部 .md 文件并替换变量
+        # 3. 处理 @LESSON 指令：加载外部 .md 文件并替换变量
         text = self._expand_lessons(text)
 
-        # 3. 处理 @OUTPUT 指令：渲染为可折叠块
+        # 4. 处理 @OUTPUT 指令：渲染为可折叠块
         text = self._expand_output_blocks(text)
 
-        # 4. 处理 <!-- @OUTPUT_SHOW path --> 指令：手动显示输出文件
+        # 5. 处理 <!-- @OUTPUT_SHOW path --> 指令：手动显示输出文件
         text = self._expand_output_show(text)
 
-        # 5. 处理操作调用和结果标记（[ACTION_USE:id] 和 [ACTION_RESULT:id]）
+        # 6. 处理操作调用和结果标记（[ACTION_USE:id] 和 [ACTION_RESULT:id]）
         text = self._expand_action_markers(text)
 
-        # 6. 处理 IN/OUT 折叠块
+        # 7. 处理 IN/OUT 折叠块
         text = self._expand_inout_blocks(text)
 
-        # 7. 恢复代码块占位符
+        # 8. 恢复代码块占位符（任务正文占位符已随章节剥离并恢复，这里只恢复剩余的主文本占位符）
         text = self._restore_code_blocks(text, code_placeholders)
 
-        # 8. 使用 markdown 库转换基础 HTML
+        # 9. 使用 markdown 库转换基础 HTML
         html = md_lib.markdown(text, extensions=["extra", "tables", "fenced_code", "toc", "sane_lists"])
 
-        # 9. 处理代码块：为 wsl 和 powershell 代码块添加执行按钮（可折叠）
+        # 10. 还原任务列表 HTML（token 可能被 md_lib 包进 <p> 标签）
+        for token, task_html in task_tokens:
+            html = html.replace(f"<p>{token}</p>", task_html)
+            html = html.replace(token, task_html)
+
+        # 11. 处理代码块：为 wsl 和 powershell 代码块添加执行按钮（可折叠）。
+        #     此时任务正文 HTML 已合并进全文，统一处理保证按钮索引按页面出现顺序分配
         html = self._add_execute_buttons(html)
 
         return html
+
+    def _process_task_sections(
+        self,
+        text: str,
+        code_placeholders: dict[str, str],
+    ) -> tuple[str, list[tuple[str, str]]]:
+        """剥离所有任务列表章节，渲染为交互式任务列表 HTML token。
+
+        章节判定与 core.task_list.split_task_sections 一致：任何 `####`（4 级）
+        标题、内容中带 `- [ ]` / `- [✓]` 勾选列表项的即视为任务列表（标题文字不限）。
+
+        返回 (tokenized_text, [(token, task_html), ...])。token 为 HTML 注释
+        `<!-- TASK_LIST_N -->`，md_lib 转换后由调用方替换回 task_html。
+
+        code_placeholders 是调用方（_markdown_to_html）对全文做代码块保护后的
+        占位符映射，任务正文中引用的占位符需要它来恢复代码内容。
+        """
+        lines = text.splitlines(keepends=True)
+        out: list[str] = []
+        tokens: list[tuple[str, str]] = []
+        idx = 0
+        cursor = 0
+        for start, end in split_task_sections(text):
+            # 章节之前的普通内容原样保留
+            out.extend(lines[cursor:start])
+            section_raw = "".join(lines[start:end])
+            # 章节标题（`#### xxx` 行的实际文字，如 `任务清单`/`PF review问题:`），
+            # 作为渲染头部标题原样显示，而非固定「任务列表」
+            heading_text = lines[start].strip().lstrip("#").strip()
+            tasks = parse_task_sections(section_raw)
+            if not tasks:
+                # 有勾选行但无有效任务（如空标题），保留原文，不 token 化
+                out.append("".join(lines[start:end]))
+            else:
+                token = f"<!-- TASK_LIST_{idx} -->"
+                tokens.append((token, self._build_task_list_html(tasks, code_placeholders, heading_text)))
+                idx += 1
+                out.append(token + "\n")
+            cursor = end
+        # 最后一个章节之后的剩余内容
+        out.extend(lines[cursor:])
+        return "".join(out), tokens
+
+    def _build_task_list_html(
+        self,
+        tasks: list[TaskEntry],
+        code_placeholders: dict[str, str],
+        heading_text: str = "",
+    ) -> str:
+        """把任务列表渲染为交互式 HTML（checkbox + 标题 + 状态徽标 + 可折叠正文）。
+
+        头部标题用章节的实际 `####` 标题文字（如 `任务清单`/`PF review问题:`），
+        而不是固定「任务列表」；无标题时回退到「📋 任务列表」。
+        已完成任务打勾（✓）并默认折叠正文，未完成默认展开。
+        """
+        if not tasks:
+            return ""
+        pending = [t for t in tasks if t.status != STATUS_DONE]
+        done = [t for t in tasks if t.status == STATUS_DONE]
+        count = f"{len(pending)} 未完成 · {len(done)} 已完成"
+        header = heading_text or "📋 任务列表"
+
+        rows: list[str] = []
+        for t in tasks:
+            is_done = t.status == STATUS_DONE
+            checked = " checked" if is_done else ""
+            open_attr = "" if is_done else " open"
+            badge = "✓ 已完成" if is_done else "未完成"
+            title = _html.escape(t.title, quote=True)
+            body_html = self._render_task_body(t.body, code_placeholders) if t.body else ""
+            rows.append(
+                f'<div class="task-item task-status-{t.status}">'
+                f'<label class="task-item-head">'
+                f'<input type="checkbox" class="task-toggle"{checked} '
+                f'data-title="{title}" onchange="onTaskToggle(this)">'
+                f'<span class="task-item-title">{title}</span>'
+                f'<span class="task-item-status">{badge}</span>'
+                f"</label>"
+                f'<details class="task-item-body"{open_attr}>'
+                f"<summary>正文</summary>"
+                f"{body_html}"
+                f"</details>"
+                f"</div>"
+            )
+        body = "".join(rows)
+        return (
+            '<div class="task-list-block">'
+            f'<div class="task-list-header">{_html.escape(header)}'
+            f'<span class="task-list-count">{_html.escape(count)}</span>'
+            "</div>"
+            f'<div class="task-list-body">{body}</div>'
+            "</div>"
+        )
+
+    def _render_task_body(self, body: str, code_placeholders: dict[str, str]) -> str:
+        """独立渲染任务正文为 HTML（支持表格、代码块等全部 markdown）。
+
+        正文中的代码块在 _markdown_to_html 阶段已被替换为 CODE_BLOCK_N 占位符，
+        这里先做 auto_link，再恢复占位符，最后 md 转换。执行按钮不在此处添加，
+        由 _markdown_to_html 末段对合并后的全文统一添加，保证按钮索引按页面顺序。
+
+        正文在源文件里是列表项下的缩进内容，恢复代码块后先 dedent 去掉公共缩进，
+        使其作为独立 markdown 文档正常渲染（表格、围栏代码等需在行首）。
+        """
+        body = self._auto_link_urls(body)
+        body = self._restore_code_blocks(body, code_placeholders)
+        body = dedent(body)
+        return md_lib.markdown(
+            body,
+            extensions=["extra", "tables", "fenced_code", "toc", "sane_lists"],
+        )
 
     def _expand_action_markers(self, text: str) -> str:
         """

@@ -185,44 +185,70 @@ class ClaudeAIClient:
         # 构建选项
         options = build_options(config, session_exists, emit_output)
 
-        # ===== 注册 Task 工具 hook =====
-        if not config.strict and config.on_task_event:
+        # ===== 注册 Task 工具 hook（维护任务队列）=====
+        # 不再依赖 strict 开关：任务队列始终跟踪，UI 侧展示完整任务列表
+        try:
+            from claude_agent_sdk import HookMatcher
+            from core.ai_module.task_queue import get_task_queue, TASK_TOOLS
+
+            task_queue = get_task_queue()
+            task_queue.set_callback(config.on_task_list)
+
+            async def _task_post_hook(input_data, *_unused):
+                tn = input_data.get("tool_name", "")
+                if tn in TASK_TOOLS:
+                    task_queue.handle_event(
+                        tn,
+                        input_data.get("tool_input", {}),
+                        input_data.get("tool_response", {}),
+                    )
+                return {}
+
+            # 直接操作 options 字典（ClaudeAgentOptions 支持 hooks 参数）
+            options_dict = {
+                "allowed_tools": options.allowed_tools,
+                "permission_mode": options.permission_mode,
+                "system_prompt": options.system_prompt,
+            }
+            # 复制可选属性
+            for attr in ["model", "cwd", "add_dirs", "settings", "setting_sources", "max_turns", "resume", "session_id", "fork_session", "disallowed_tools"]:
+                if hasattr(options, attr):
+                    val = getattr(options, attr)
+                    if val is not None:
+                        options_dict[attr] = val
+            # 添加 hooks
+            options_dict["hooks"] = {
+                "PostToolUse": [
+                    HookMatcher(
+                        matcher="|".join(TASK_TOOLS),
+                        hooks=[_task_post_hook]
+                    )
+                ]
+            }
+            # 重建 options
+            options = ClaudeAgentOptions(**options_dict)
+        except Exception as e:
+            logger.warning("注册 Task hook 失败: %s", e)
+
+        # ===== 注册 AskUserQuestion MCP 工具 =====
+        if config.on_ask_user:
             try:
-                from claude_agent_sdk import HookMatcher
-
-                async def _task_post_hook(input_data, *_unused):
-                    tn = input_data.get("tool_name", "")
-                    if tn in ("TaskCreate", "TaskUpdate", "TaskGet", "TaskList"):
-                        resp = input_data.get("tool_response", {})
-                        agent_id = input_data.get("agent_id", "")
-                        config.on_task_event(tn, resp, agent_id)
-                    return {}
-
-                # 直接操作 options 字典（ClaudeAgentOptions 支持 hooks 参数）
-                options_dict = {
-                    "allowed_tools": options.allowed_tools,
-                    "permission_mode": options.permission_mode,
-                    "system_prompt": options.system_prompt,
-                }
-                # 复制可选属性
-                for attr in ["model", "cwd", "add_dirs", "settings", "setting_sources", "max_turns", "resume", "session_id", "fork_session", "disallowed_tools"]:
-                    if hasattr(options, attr):
-                        val = getattr(options, attr)
-                        if val is not None:
-                            options_dict[attr] = val
-                # 添加 hooks
-                options_dict["hooks"] = {
-                    "PostToolUse": [
-                        HookMatcher(
-                            matcher="TaskCreate|TaskUpdate|TaskGet|TaskList",
-                            hooks=[_task_post_hook]
-                        )
-                    ]
-                }
-                # 重建 options
-                options = ClaudeAgentOptions(**options_dict)
+                from core.ai_module.ask_user_tool import (
+                    ASK_USER_FULL_NAME,
+                    MCP_SERVER_NAME,
+                    build_ask_user_mcp_server,
+                    get_bridge,
+                )
+                # 绑定本轮问题推送回调，并注入进程内 MCP 服务器
+                get_bridge().configure(on_ask=config.on_ask_user)
+                if ASK_USER_FULL_NAME not in options.allowed_tools:
+                    options.allowed_tools.append(ASK_USER_FULL_NAME)
+                mcp_servers = dict(options.mcp_servers) if options.mcp_servers else {}
+                mcp_servers[MCP_SERVER_NAME] = build_ask_user_mcp_server()
+                options.mcp_servers = mcp_servers
+                logger.info("已注册 AskUserQuestion MCP 工具: %s", ASK_USER_FULL_NAME)
             except Exception as e:
-                logger.warning("注册 Task hook 失败: %s", e)
+                logger.warning("注册 AskUserQuestion 工具失败: %s", e)
 
         # ===== 关键日志：最终传给 SDK 的 options（JSON 格式递归展开）=====
         try:
@@ -355,6 +381,12 @@ class ClaudeAIClient:
     def stop(self) -> bool:
         """停止当前调用"""
         self._cancelled = True
+        # 取消所有挂起的 AskUserQuestion，避免 handler 永久阻塞
+        try:
+            from core.ai_module.ask_user_tool import get_bridge
+            get_bridge().cancel_all()
+        except Exception as e:
+            logger.warning("取消挂起的 AskUserQuestion 失败: %s", e)
         interrupted = self._schedule_interrupt()
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=5)

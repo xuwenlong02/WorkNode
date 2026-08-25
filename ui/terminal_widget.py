@@ -22,6 +22,96 @@ from PyQt6.QtWebChannel import QWebChannel
 from winpty import PtyProcess
 
 
+# ──────────────────────────── 环境变量构建 ────────────────────────────
+
+def _read_registry_env(root, subkey: str) -> dict[str, tuple[str, int]]:
+    """读取注册表中的环境变量，返回 {名称大写: (原始值, 类型)}。
+
+    保留 REG_EXPAND_SZ 的原始未展开值和类型，供后续统一展开。
+    读取失败（权限等）返回空 dict。
+    """
+    import winreg
+
+    result: dict[str, tuple[str, int]] = {}
+    try:
+        with winreg.OpenKey(root, subkey) as key:
+            index = 0
+            while True:
+                try:
+                    name, value, vtype = winreg.EnumValue(key, index)
+                except OSError:
+                    break
+                index += 1
+                if name:
+                    result[name.upper()] = (value, vtype)
+    except OSError:
+        pass
+    return result
+
+
+def _expand_env_refs(value: str, lookup: dict[str, str]) -> str:
+    """展开字符串中的 %VAR% 引用（环境变量名不区分大小写）。
+
+    lookup 中不存在的引用保留原样，与 Windows 行为一致。
+    """
+    if "%" not in value:
+        return value
+    return re.sub(
+        r"%([^%]+)%",
+        lambda m: lookup.get(m.group(1).upper(), m.group(0)),
+        value,
+    )
+
+
+def _build_full_environment() -> dict[str, str]:
+    """构建嵌入式终端的完整环境变量。
+
+    pywinpty 启动的 shell 只继承 WorkBuddy 进程环境；若 WorkBuddy 的启动
+    环境过时（如 DEVECO_SDK_HOME 仍是未展开的 %TOOL_HOME%\\sdk 旧值），
+    终端里的构建工具（hvigor/flutter）就会与系统终端行为不一致。
+
+    这里从注册表合并 Machine + User 环境变量并展开 REG_EXPAND_SZ：
+    - 普通变量：User 覆盖 Machine（Windows 系统语义），再覆盖进程值
+    - PATH：Machine + User 拼接（与系统新开终端一致）
+    """
+    import winreg
+
+    machine = _read_registry_env(
+        winreg.HKEY_LOCAL_MACHINE,
+        r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
+    )
+    user = _read_registry_env(winreg.HKEY_CURRENT_USER, "Environment")
+
+    # 展开引用的查找表：进程环境 + 注册表原始值（后写入的优先）
+    lookup = {k.upper(): v for k, v in os.environ.items()}
+    for source in (machine, user):
+        for name, (value, _vtype) in source.items():
+            if name != "PATH":
+                lookup[name] = value
+
+    env = dict(os.environ)
+    for source in (machine, user):
+        for name, (value, vtype) in source.items():
+            if name == "PATH":
+                continue
+            env[name] = _expand_env_refs(value, lookup) if vtype == winreg.REG_EXPAND_SZ else value
+
+    # PATH 单独处理：Machine 在前、User 在后拼接（系统新开终端的顺序）
+    machine_path = machine.get("PATH", ("", 0))
+    user_path = user.get("PATH", ("", 0))
+
+    def _expand_path(entry: tuple[str, int]) -> str:
+        value, vtype = entry
+        if vtype == winreg.REG_EXPAND_SZ:
+            return _expand_env_refs(value, lookup)
+        return value
+
+    path_parts = [p for p in (_expand_path(machine_path), _expand_path(user_path)) if p]
+    if path_parts:
+        env["PATH"] = ";".join(path_parts)
+    return env
+
+
 # ──────────────────────────── Git Bash 定位 ────────────────────────────
 
 def find_git_bash() -> str:
@@ -243,6 +333,8 @@ class TerminalWidget(QWidget):
         self._pty: PtyProcess | None = None
         self._read_thread: threading.Thread | None = None
         self._running = False
+        # 待应用的工作目录：PTY 未就绪时 set_working_directory 先缓存，启动后应用
+        self._pending_cwd: str = ""
 
         # ── 命令执行结果保存 ──
         self._last_command: str = ""
@@ -305,7 +397,9 @@ class TerminalWidget(QWidget):
             argv[0] = program_path
             cmd_display = _subprocess.list2cmdline(argv)
             print(f"[Terminal] 正在启动 {self.name}: {cmd_display}", file=sys.stderr, flush=True)
-            self._pty = PtyProcess.spawn(argv, dimensions=(24, 80))
+            self._pty = PtyProcess.spawn(
+                argv, dimensions=(24, 80), env=_build_full_environment()
+            )
             self._running = True
             print(f"[Terminal] {self.name} PTY 启动成功", file=sys.stderr, flush=True)
 
@@ -313,13 +407,17 @@ class TerminalWidget(QWidget):
             self._read_thread = threading.Thread(target=self._read_loop, daemon=True)
             self._read_thread.start()
 
-            # 如果是 PowerShell，设置 UTF-8 编码并加载用户环境变量
+            # 如果是 PowerShell，设置 UTF-8 编码
+            # （环境变量已在 spawn 时从注册表 Machine+User 完整构建，见 _build_full_environment）
             if self.name == "PowerShell":
                 self._pty.write("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\r\n")
                 self._pty.write("$OutputEncoding = [System.Text.Encoding]::UTF8\r\n")
-                # 加载用户环境变量（解决 pywinpty 启动的 PowerShell 不继承用户环境变量的问题）
-                self._pty.write("Get-ChildItem Env: | ForEach-Object { [Environment]::SetEnvironmentVariable($_.Name, $_.Value, 'Process') }\r\n")
-                self._pty.write("$env:PATH = [Environment]::GetEnvironmentVariable('PATH', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('PATH', 'User')\r\n")
+
+            # 应用启动早期缓存的工作目录（软件启动时项目加载先于 PTY 就绪）
+            if self._pending_cwd:
+                pending = self._pending_cwd
+                self._pending_cwd = ""
+                self.set_working_directory(pending)
 
         except Exception as e:
             import traceback
@@ -506,27 +604,34 @@ class TerminalWidget(QWidget):
                 pass
 
     def set_working_directory(self, path: str) -> None:
-        """设置工作目录（cd 到指定路径）"""
-        if self._pty and self._pty.isalive():
-            eol = "\n" if self.name == "GitBash" else "\r\n"
-            if self.name == "WSL":
-                wsl_path = self._win_to_wsl_path(path)
-                try:
-                    self._pty.write(f"cd '{wsl_path}'\r\n")
-                except Exception:
-                    pass
-            elif self.name == "GitBash":
-                # Git Bash 使用 /c/Users/foo 格式（反斜杠在 bash 中是转义符，需转换）
-                bash_path = self._win_to_gitbash_path(path)
-                try:
-                    self._pty.write(f"cd '{bash_path}'{eol}")
-                except Exception:
-                    pass
-            else:
-                try:
-                    self._pty.write(f"cd '{path}'\r\n")
-                except Exception:
-                    pass
+        """设置工作目录（cd 到指定路径）。
+
+        PTY 尚未就绪时（如软件启动时 xterm 前端还在加载），先缓存路径，
+        待 PTY 启动成功后自动应用，避免 cd 命令被静默丢弃。
+        """
+        if not (self._pty and self._pty.isalive()):
+            if path:
+                self._pending_cwd = path
+            return
+        eol = "\n" if self.name == "GitBash" else "\r\n"
+        if self.name == "WSL":
+            wsl_path = self._win_to_wsl_path(path)
+            try:
+                self._pty.write(f"cd '{wsl_path}'\r\n")
+            except Exception:
+                pass
+        elif self.name == "GitBash":
+            # Git Bash 使用 /c/Users/foo 格式（反斜杠在 bash 中是转义符，需转换）
+            bash_path = self._win_to_gitbash_path(path)
+            try:
+                self._pty.write(f"cd '{bash_path}'{eol}")
+            except Exception:
+                pass
+        else:
+            try:
+                self._pty.write(f"cd '{path}'\r\n")
+            except Exception:
+                pass
 
     # ---------- 命令历史 ----------
     def _history_navigate(self, direction: int) -> None:
