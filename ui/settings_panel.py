@@ -5,6 +5,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout, QFileDialog, QMessageBox, QTextEdit, QLabel,
     QListWidget, QListWidgetItem, QGroupBox, QSplitter,
     QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
+    QComboBox,
 )
 from PyQt6.QtCore import Qt, pyqtSignal
 
@@ -28,15 +29,21 @@ class SettingsPanel(QWidget):
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(16)
 
-        # 标题
+        # 标题（主题 QSS 统一，不硬编码颜色）
         title = QLabel("⚙️ 设置")
-        title.setStyleSheet("font-size: 20px; font-weight: bold; color: #2c3e50;")
+        title.setStyleSheet("font-size: 20px; font-weight: bold;")
         layout.addWidget(title)
 
         # 基本设置组
         basic_group = QGroupBox("基本设置")
         basic_layout = QFormLayout(basic_group)
         basic_layout.setSpacing(10)
+
+        # 主题
+        self.theme_combo = QComboBox()
+        self.theme_combo.addItem("亮色", "light")
+        self.theme_combo.addItem("暗色", "dark")
+        basic_layout.addRow("界面主题:", self.theme_combo)
 
         # 工作目录
         dir_layout = QHBoxLayout()
@@ -134,7 +141,7 @@ class SettingsPanel(QWidget):
             "提示：可在此添加 Git、Node.js 等工具的路径。"
             "例如添加 PATH 变量指向 Git 的 bin 目录，确保终端能正确定位 bash。"
         )
-        env_hint.setStyleSheet("color: #666; font-size: 11px;")
+        env_hint.setStyleSheet("font-size: 11px;")
         env_hint.setWordWrap(True)
         env_layout.addWidget(env_hint)
 
@@ -161,21 +168,9 @@ class SettingsPanel(QWidget):
 
         layout.addWidget(env_group)
 
-        # 保存按钮
+        # 保存按钮（主题 QSS 的 #primaryBtn 提供 accent 配色，不硬编码）
         save_btn = QPushButton("💾 保存设置")
-        save_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #3498db;
-                color: white;
-                font-size: 14px;
-                padding: 10px 20px;
-                border: none;
-                border-radius: 4px;
-            }
-            QPushButton:hover {
-                background-color: #2980b9;
-            }
-        """)
+        save_btn.setObjectName("primaryBtn")
         save_btn.clicked.connect(self._save)
         layout.addWidget(save_btn, alignment=Qt.AlignmentFlag.AlignCenter)
         layout.addStretch()  # 将保存按钮推到上方，而不是底部
@@ -208,6 +203,10 @@ class SettingsPanel(QWidget):
         self.skill_path_edit.setText(self._settings.skill_path)
         self.knowledge_path_edit.setText(self._settings.knowledge_path)
         self.lesson_path_edit.setText(self._settings.lesson_path)
+
+        # 主题下拉
+        idx = self.theme_combo.findData(self._settings.theme)
+        self.theme_combo.setCurrentIndex(idx if idx >= 0 else 0)
 
         self.org_list.clear()
         for org in self._settings.organizations:
@@ -274,6 +273,9 @@ class SettingsPanel(QWidget):
         self._settings.knowledge_path = self.knowledge_path_edit.text().strip()
         self._settings.lesson_path = self.lesson_path_edit.text().strip()
 
+        # 界面主题
+        self._settings.theme = self.theme_combo.currentData() or "light"
+
         # 保存环境变量
         env_vars = []
         for row in range(self.env_table.rowCount()):
@@ -286,8 +288,20 @@ class SettingsPanel(QWidget):
         self._settings.env_vars = env_vars
 
         save_settings(self._settings)
+        # 主题立即生效（存盘后按新主题重设全局 QSS / palette）
+        self._apply_theme()
         QMessageBox.information(self, "提示", "设置已保存")
         self.settings_saved.emit()
+
+    def _apply_theme(self) -> None:
+        """把当前选中的主题应用到应用级（保存设置时触发）。"""
+        name = self.theme_combo.currentData() or "light"
+        try:
+            from PyQt6.QtWidgets import QApplication
+            from ui.theme import apply_theme
+            apply_theme(QApplication.instance(), name, persist=False)
+        except Exception:
+            pass
 
     def on_show(self) -> None:
         """显示时刷新"""

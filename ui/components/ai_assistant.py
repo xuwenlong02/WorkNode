@@ -33,6 +33,9 @@ class AIAssistant(QWidget):
         super().__init__(parent)
         self._ai_window = None  # FloatingAIWindow
         self._is_running = False  # AI 是否正在运行
+        # 本面板对应的 AI client key（多项目并行：停止只停本项目）。
+        # None = 未绑定，停止时停全部（兜底，兼容旧调用方）
+        self._client_key = None
         self._status_timer = QTimer(self)  # 状态检查定时器
         self._status_timer.setInterval(2000)  # 每 2 秒检查一次
         self._status_timer.timeout.connect(self._check_running_status)
@@ -94,6 +97,13 @@ class AIAssistant(QWidget):
         """清空悬浮窗口输入"""
         if self._ai_window:
             self._ai_window.set_text("")
+
+    def set_client_key(self, key: str | None) -> None:
+        """绑定本面板的 AI client key（多项目并行，随 workspace 设置）。
+
+        停止按钮只停本项目的 client；None 表示未绑定（停止时停全部，兜底）。
+        """
+        self._client_key = key
 
     def set_running(self, running: bool) -> None:
         """设置 AI 运行状态（由业务层调用）"""
@@ -159,10 +169,11 @@ class AIAssistant(QWidget):
     def _on_ai_button_clicked(self) -> None:
         """AI 按钮点击处理：运行中则温和停止，否则切换悬浮窗口"""
         if self._is_running:
-            # 正在运行，温和停止（先 terminate，超时才 kill 单进程）
+            # 正在运行，温和停止（先 terminate，超时才 kill 单进程）。
+            # 只停本项目的 client（多项目并行，其它项目不受影响）
             from core.ai_module import stop_claude
             self.ai_output_signal.emit("\n⏹️ 正在停止 AI...\n")
-            stopped = stop_claude()
+            stopped = stop_claude(self._client_key)
             self.ai_output_signal.emit(
                 f"⏹️ 停止{'成功' if stopped else '失败（可能已结束，可点 💀强制停止）'}\n"
             )
@@ -179,7 +190,7 @@ class AIAssistant(QWidget):
         """强制停止按钮：杀掉整个进程树（含 Node 子进程）"""
         from core.ai_module import force_kill_claude
         self.ai_output_signal.emit("\n💀 强制停止：杀掉 Claude 及所有子进程...\n")
-        killed = force_kill_claude()
+        killed = force_kill_claude(self._client_key)
         self.ai_output_signal.emit(f"💀 强制停止{'完成' if killed else '失败（无进程可停）'}\n")
         self._set_running(False)
 

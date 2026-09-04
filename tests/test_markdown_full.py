@@ -1,7 +1,10 @@
 """测试 MarkdownPreview 完整渲染流程"""
 
+import os
 import sys
-sys.path.insert(0, r'E:\work\RN\WorkBuddy')
+
+# 仓库根目录（tests/ 的上一级），避免依赖本机硬编码路径
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtCore import Qt

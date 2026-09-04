@@ -3,17 +3,14 @@
 import os
 
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox,
-    QTextEdit, QLabel, QSplitter,
-    QInputDialog, QFileDialog, QMessageBox, QDialog,
-    QFormLayout, QLineEdit, QTabWidget, QStackedWidget, QListWidget,
-    QListWidgetItem,
+    QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
+    QLabel, QSplitter, QMessageBox,
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QProcess
 
 from models.data_models import Project, WorkStep, WorkStatus
 from core.project_manager import (
-    create_project, load_project, list_projects, clone_project_repo,
+    load_project, clone_project_repo,
 )
 from config.settings import load_settings
 
@@ -26,22 +23,33 @@ from core.task_list import (
     render_tasks_for_ai,
     strip_task_sections,
 )
+from core.session_context import consume_inherited_context
 
 
 class StartWorkPanel(QWidget):
-    """开始工作界面 — 组合 WorkTreeWidget、ScheduleEditor、AIAssistant"""
+    """开始工作界面（一个项目一个实例）— 组合 WorkTreeWidget、ScheduleEditor、AIAssistant
+
+    多项目并行（勿回退）：面板构造即绑定项目（不再有项目下拉框，项目切换
+    由「开始工作」页的 Tab 完成——每项目一个 Tab，各自独立的 AI client/
+    输出/终端/编辑器）。新建项目入口在 ProjectPickerPage（第 0 个固定 Tab）。
+    """
 
     ai_output_signal = pyqtSignal(str)
     log_signal = pyqtSignal(str)
-    project_loaded = pyqtSignal(str)  # 参数为 project_dir，项目切换时发出
 
-    def __init__(self, parent=None):
+    def __init__(self, project_name: str, main_window=None, parent=None):
         super().__init__(parent)
         self._project: Project | None = None
         self._ai_session_started: bool = False
-        self._cached_projects: list[str] | None = None
-        self._cached_workspace: str = ""
+        self._fork_source_session_id: str | None = None  # 分叉源会话（下次 AI 调用从其继承历史）
+        self._force_new_session: bool = False  # 摘要续接：下次 AI 调用强制新建会话（仅带继承结论）
+        # MainWindow 由构造注入（不再爬父链——面板不再处于固定层级）
+        self._main_window = main_window
+        # 所属 workspace（MainWindow._create_workspace 后回填，见 set_workspace）
+        self._workspace = None
+        self._bound_project_name = project_name
         self._setup_ui()
+        self._load_initial_project(project_name)
 
     # ============================================================
     # UI 构建
@@ -50,30 +58,23 @@ class StartWorkPanel(QWidget):
     def _setup_ui(self) -> None:
         layout = QVBoxLayout(self)
 
-        # ---- 顶部：项目选择 ----
-        top_layout = QHBoxLayout()
-        top_layout.addWidget(QLabel("项目:"))
+        # ---- 顶部：项目信息 + 项目级操作（主题 QSS 的 #startBanner 提供配色）----
+        top_widget = QWidget()
+        top_widget.setObjectName("startBanner")
+        top_layout = QHBoxLayout(top_widget)
+        top_layout.setContentsMargins(10, 6, 10, 6)
+        self.project_label = QLabel(f"📁 {self._bound_project_name}")
+        self.project_label.setObjectName("startBannerTitle")
+        top_layout.addWidget(self.project_label)
 
-        self.project_combo = QComboBox()
-        self.project_combo.setMinimumWidth(200)
-        self.project_combo.currentTextChanged.connect(self._on_project_selected)
-        top_layout.addWidget(self.project_combo)
-
-        refresh_btn = QPushButton("刷新")
-        refresh_btn.clicked.connect(self._force_refresh_projects)
-        top_layout.addWidget(refresh_btn)
-
-        new_btn = QPushButton("新建项目")
-        new_btn.clicked.connect(self._create_project)
-        top_layout.addWidget(new_btn)
+        top_layout.addStretch()
 
         self.update_repo_btn = QPushButton("🔄 扫描项目")
         self.update_repo_btn.setToolTip("执行 /init 扫描项目代码并更新 CLAUDE.md")
         self.update_repo_btn.clicked.connect(self._update_project_repo)
         top_layout.addWidget(self.update_repo_btn)
 
-        top_layout.addStretch()
-        layout.addLayout(top_layout)
+        layout.addWidget(top_widget)
 
         # ---- 中间：分割器（左侧树 + 右侧编辑区） ----
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -116,43 +117,15 @@ class StartWorkPanel(QWidget):
         layout.addWidget(splitter, 1)
 
     # ============================================================
-    # 项目加载 / 创建
+    # 项目绑定（构造即加载，项目不再随面板切换）
     # ============================================================
 
-    def on_show(self) -> None:
-        self._refresh_projects()
-        if self.project_combo.count() > 0:
-            from PyQt6.QtCore import QTimer
-            QTimer.singleShot(0, lambda: self.project_combo.setCurrentIndex(0))
-
-    def _refresh_projects(self) -> None:
-        settings = load_settings()
-        if (
-            self._cached_workspace == settings.workspace_dir
-            and self._cached_projects is not None
-        ):
-            return
-        self._cached_workspace = settings.workspace_dir
-        projects = list_projects(settings.workspace_dir)
-        self._cached_projects = [p for p in projects if p != "WorkBuddy"]
-        self.project_combo.clear()
-        self.project_combo.addItems(self._cached_projects)
-
-    def _force_refresh_projects(self) -> None:
-        """强制刷新项目列表（绕过缓存）"""
-        self._cached_workspace = ""
-        self._cached_projects = None
-        self._refresh_projects()
-
-    def _on_project_selected(self, name: str) -> None:
+    def _load_initial_project(self, name: str) -> None:
+        """构造时加载绑定的项目（一 Tab 一项目，此后不再切换）。"""
         if not name:
             return
         settings = load_settings()
         project_dir = os.path.join(settings.workspace_dir, name)
-
-        # 先发出项目切换信号（切换 AI 输出文件），再 load_project，
-        # 避免 load 期间的 [Claude 初始化] 消息写进旧项目文件
-        self.project_loaded.emit(project_dir)
 
         def on_log(msg: str) -> None:
             self.ai_output_signal.emit(f"[Claude 初始化] {msg}\n")
@@ -162,146 +135,18 @@ class StartWorkPanel(QWidget):
             self._project and self._project.session_id
         )  # 项目已有 session_id 表示已初始化过，后续用 --resume
         if self._project:
+            self._bound_project_name = self._project.name
+            self.project_label.setText(f"📁 项目: {self._project.name}")
             self.work_tree.build(self._project.name, self._project.root_step)
-            self.log_signal.emit(f"已加载项目: {name}\n")
-            self._sync_terminal_cwd(self._project.local_path)
-            # 同步设置代码编辑器项目路径
-            self._sync_editor_project_path(self._project.local_path)
+            self.log_signal.emit(f"已加载项目: {self._project.name}\n")
+        # 终端/编辑器目录同步无需在此处理：workspace 惰性创建时按
+        # self._project.local_path 对齐（MainWindow._ensure_terminal/_ensure_editor）
 
-    def _create_project(self) -> None:
-        import markdown as md_lib
-
-        dialog = QDialog(self)
-        dialog.setWindowTitle("创建新项目")
-        dialog.resize(800, 600)
-        dialog.setMinimumWidth(700)
-        dialog.setMinimumHeight(450)
-
-        layout = QVBoxLayout(dialog)
-        layout.setSpacing(12)
-        layout.setContentsMargins(16, 16, 16, 16)
-
-        form_layout = QFormLayout()
-        form_layout.setSpacing(10)
-        name_edit = QLineEdit()
-        name_edit.setPlaceholderText("项目英文名称")
-        form_layout.addRow("项目名称:", name_edit)
-        url_edit = QLineEdit()
-        url_edit.setPlaceholderText("Git clone URL (可选)")
-        form_layout.addRow("Git URL:", url_edit)
-        layout.addLayout(form_layout)
-
-        layout.addWidget(QLabel("工作计划 (schedule.md):"))
-        tab_widget = QTabWidget()
-
-        edit_tab = QWidget()
-        edit_layout = QVBoxLayout(edit_tab)
-        edit_layout.setContentsMargins(4, 4, 4, 4)
-        schedule_edit = QTextEdit()
-        schedule_edit.setPlaceholderText(
-            "# 第一步\nSTATUS: 未开始\n## 子步骤1\nSTATUS: 未开始\n> 注意事项\n工作内容描述\n"
-        )
-        schedule_edit.setStyleSheet(
-            "font-family: Consolas, monospace; font-size: 13px;"
-        )
-        edit_layout.addWidget(schedule_edit)
-        tab_widget.addTab(edit_tab, "📝 编辑")
-
-        preview_tab = QWidget()
-        preview_layout = QVBoxLayout(preview_tab)
-        preview_layout.setContentsMargins(4, 4, 4, 4)
-        preview_browser = QTextEdit()
-        preview_browser.setReadOnly(True)
-        preview_browser.setStyleSheet(
-            "background-color: #fafafa; font-size: 13px;"
-        )
-        preview_layout.addWidget(preview_browser)
-        tab_widget.addTab(preview_tab, "👁 预览")
-
-        def _update_preview():
-            raw = schedule_edit.toPlainText()
-            if raw.strip():
-                html = md_lib.markdown(
-                    raw, extensions=["nl2br", "tables", "fenced_code"]
-                )
-                # 使用 str.replace 转义花括号，避免 f-string 将用户输入中的 {} 误解析
-                styled_html = (
-                    """<style>
-                    body { font-family: "Microsoft YaHei", sans-serif; font-size: 14px; line-height: 1.6; color: #333; }
-                    h1 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 4px; }
-                    h2 { color: #34495e; border-bottom: 1px solid #bdc3c7; padding-bottom: 2px; }
-                    h3 { color: #7f8c8d; }
-                    code { background: #f0f0f0; padding: 2px 6px; border-radius: 3px; font-family: Consolas, monospace; }
-                    pre { background: #f8f9fa; padding: 10px; border-radius: 4px; overflow-x: auto; }
-                    blockquote { border-left: 4px solid #3498db; margin: 0; padding-left: 12px; color: #555; }
-                    table { border-collapse: collapse; width: 100%; }
-                    th, td { border: 1px solid #ddd; padding: 6px; }
-                    th { background: #f2f2f2; }
-                </style>
-                <body>__HTML_PLACEHOLDER__</body>
-                """.replace("__HTML_PLACEHOLDER__", html)
-                )
-                preview_browser.setHtml(styled_html)
-            else:
-                preview_browser.setPlainText("（空内容，请输入 Markdown 文本）")
-
-        tab_widget.currentChanged.connect(
-            lambda idx: _update_preview() if idx == 1 else None
-        )
-        schedule_edit.textChanged.connect(
-            lambda: _update_preview()
-            if tab_widget.currentIndex() == 1
-            else None
-        )
-        layout.addWidget(tab_widget, 1)
-
-        btn_layout = QHBoxLayout()
-        btn_layout.addStretch()
-        ok_btn = QPushButton("💾 创建")
-        ok_btn.setStyleSheet("padding: 6px 20px; font-size: 14px;")
-        cancel_btn = QPushButton("取消")
-        cancel_btn.setStyleSheet("padding: 6px 20px; font-size: 14px;")
-        btn_layout.addWidget(ok_btn)
-        btn_layout.addWidget(cancel_btn)
-        layout.addLayout(btn_layout)
-
-        ok_btn.clicked.connect(dialog.accept)
-        cancel_btn.clicked.connect(dialog.reject)
-
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            name = name_edit.text().strip()
-            url = url_edit.text().strip()
-            schedule_content = schedule_edit.toPlainText().strip()
-
-            if not name or not schedule_content:
-                QMessageBox.warning(self, "提示", "项目名称和工作计划不能为空")
-                return
-
-            settings = load_settings()
-            if not settings.workspace_dir:
-                QMessageBox.warning(self, "提示", "请先在设置中配置工作目录")
-                return
-
-            def on_log(msg: str) -> None:
-                self.ai_output_signal.emit(f"[Claude 初始化] {msg}\n")
-
-            project = create_project(
-                name, url, settings.workspace_dir, schedule_content,
-                on_log=on_log,
-            )
-            if project:
-                self._project = project
-                self._ai_session_started = bool(project.session_id)
-                self.work_tree.build(project.name, project.root_step)
-                self.log_signal.emit(
-                    f"项目 '{name}' 创建成功（仅创建目录，未执行 git clone）\n"
-                )
-                self._cached_projects = None
-                self._cached_workspace = ""
-                self._refresh_projects()
-                self.project_combo.setCurrentText(name)
-            else:
-                QMessageBox.warning(self, "提示", "项目创建失败")
+    def set_workspace(self, workspace) -> None:
+        """回填所属 ProjectWorkspace（MainWindow.open_project 在创建
+        workspace 后调用）；AI 调用/终端路由据此限定到本项目。"""
+        self._workspace = workspace
+        self.ai_assistant.set_client_key(workspace.key if workspace else None)
 
     # ============================================================
     # 步骤选择 / 保存
@@ -401,8 +246,8 @@ class StartWorkPanel(QWidget):
         self.ai_output_signal.emit(f"\n{'='*60}\n\n")
         self.ai_output_signal.emit(f"=== AI 开始处理: {scope_title} ===\n")
 
-        # 获取 MainWindow 实例（通过父级链查找，避免 activeWindow() 返回悬浮窗口）
-        main_window = self._get_main_window()
+        # MainWindow 由构造注入（不再爬父链——面板处于 Tab 中，层级不固定）
+        main_window = self._main_window
         if main_window is None:
             self.ai_output_signal.emit("[错误] 无法获取 MainWindow 实例\n")
             return
@@ -417,26 +262,63 @@ class StartWorkPanel(QWidget):
             # 保存 AI 结果到文件
             self._save_ai_result(result, step.title if step else "AI结果")
 
+        # 摘要续接：一次性消费 inherited_context.md（读取并删除），注入本次 system_prompt
+        inherited_context = (
+            consume_inherited_context(self._project.local_path)
+            if self._project and self._project.local_path
+            else ""
+        )
+        if inherited_context:
+            self.ai_output_signal.emit(
+                "📄 本次 AI 调用作为新会话，携带旧会话结论（仅供背景参考）\n"
+            )
+
         # 构建 system_prompt（项目信息、资源路径、约束等）
         system_prompt = self._build_system_prompt(
-            extra_args, use_task=use_task, use_task_list=use_task_list
+            extra_args,
+            use_task=use_task,
+            use_task_list=use_task_list,
+            inherited_context=inherited_context,
         )
 
-        # 会话续接：用项目的 session_id，首次用 --session-id 指定，后续用 --resume 延续
+        # 会话续接：用项目的 session_id，首次用 --session-id 指定，后续用 --resume 延续。
+        # 若设置了分叉源，则 resume 该源会话并 fork 出新 id（继承其历史，老会话不变）
         project_session_id = self._project.session_id if self._project else ""
-        resume = self._ai_session_started and bool(project_session_id)
+        fork_source = self._fork_source_session_id
+        if fork_source:
+            resume = True
+            fork_session = True
+            session_id_for_run = fork_source
+            self._force_new_session = False  # fork 覆盖摘要续接的一次性强制新会话
+            self.ai_output_signal.emit(
+                f"🔀 将从会话 {fork_source[:8]}... 分叉（继承其历史，生成新会话）\n"
+            )
+        else:
+            # 摘要续接强制新建会话（不 resume 旧会话，仅靠 system_prompt 携带结论）
+            resume = (
+                not self._force_new_session
+                and self._ai_session_started
+                and bool(project_session_id)
+            )
+            self._force_new_session = False  # 一次性标志，消费后复位
+            fork_session = False
+            session_id_for_run = project_session_id or None
 
         def _on_session_id(new_sid: str) -> None:
             """Claude 返回的 session_id，回写到项目并持久化"""
             if new_sid and self._project and self._project.session_id != new_sid:
                 self._project.session_id = new_sid
                 self._persist_session_id(new_sid)
+            # 分叉完成后清空分叉源（本次调用已生成新会话）
+            if self._fork_source_session_id:
+                self._fork_source_session_id = None
 
         # 使用悬浮窗口选择的权限模式
         extra = self._build_extra_args(extra_args)
         extra["permission_mode"] = permission_mode
 
-        # 调用 main_window.run_ai
+        # 调用 main_window.run_ai（workspace_key = 本项目的 workspace：
+        # AI client/输出/任务队列随项目隔离，多 Tab 并行互不干扰）
         # 注意：init 参数需要显式传入，因为 _build_extra_args 不再返回 init 键
         # （init 键会导致 ClaudeAgentOptions 抛出 TypeError）
         main_window.run_ai(
@@ -445,21 +327,14 @@ class StartWorkPanel(QWidget):
             cwd=self._project.local_path if self._project else None,
             add_dirs=add_dirs,
             on_result=_on_result,
-            session_id=project_session_id or None,
+            session_id=session_id_for_run,
             resume=resume,
+            fork_session=fork_session,
             on_session_id=_on_session_id,
             init=extra_args.get("init", False),
+            workspace_key=self._workspace.key if self._workspace else None,
             **extra,
         )
-
-    def _get_main_window(self):
-        """通过父级链查找 MainWindow 实例"""
-        parent = self.parent()
-        while parent is not None:
-            if hasattr(parent, 'run_ai'):
-                return parent
-            parent = parent.parent()
-        return None
 
     def _persist_session_id(self, session_id: str) -> None:
         """将 session_id 写回项目的 .workbuddy/session_id.txt（跨进程重启续接）"""
@@ -497,7 +372,28 @@ class StartWorkPanel(QWidget):
                 self.ai_output_signal.emit(f"\n✅ 已切换会话: {sid[:8]}...\n")
 
         dialog.session_selected.connect(on_session_selected)
+        dialog.fork_requested.connect(self.set_fork_source)
+        dialog.inherit_context_ready.connect(self._on_inherit_context_ready)
         dialog.exec()
+
+    def _on_inherit_context_ready(self, source_session_id: str) -> None:
+        """摘要续接：已提炼旧会话结论（inherited_context.md 已写入），
+        下次 AI 调用强制新建会话并携带该结论。"""
+        self._force_new_session = True
+        self.ai_output_signal.emit(
+            f"📄 已从会话 {source_session_id[:8]}... 提炼结论。\n"
+            f"下次 AI 调用将作为**新会话**并携带旧结论（仅供背景参考）\n"
+        )
+
+    def set_fork_source(self, session_id: str) -> None:
+        """设置分叉源：下次 AI 调用从该会话 fork 出新会话（继承其历史，老会话不变）。"""
+        if not session_id:
+            return
+        self._fork_source_session_id = session_id
+        self.ai_output_signal.emit(
+            f"🔀 已设置分叉源: {session_id[:8]}...\n"
+            f"下次 AI 调用将创建继承其历史的新会话（老会话保持不变）\n"
+        )
 
     def _parse_ai_command(self, text: str) -> tuple[str, dict]:
         """解析 AI / 命令，返回 (clean_prompt, extra_args)"""
@@ -623,12 +519,25 @@ class StartWorkPanel(QWidget):
         return "\n".join(prompt_parts)
 
     def _build_system_prompt(
-        self, extra_args: dict, use_task: bool = True, use_task_list: bool = True
+        self,
+        extra_args: dict,
+        use_task: bool = True,
+        use_task_list: bool = True,
+        inherited_context: str = "",
     ) -> str:
         """构建 AI 系统提示词（项目信息、资源路径、约束等）"""
         settings = load_settings()
 
         prompt_parts = []
+        # 0. 摘要续接：继承自上一会话的结论（仅供背景参考）
+        if inherited_context:
+            prompt_parts.append(
+                "\n--- 继承自上一会话的结论（仅供背景参考） ---\n"
+                "以下结论来自历史会话，**仅供背景参考，不要重复解决已解决的问题**；"
+                "本次任务仍以用户提示词为准。\n"
+                + inherited_context
+            )
+
         # 1. 项目信息
         if self._project:
             prompt_parts.append("--- 项目信息 ---")
@@ -847,32 +756,11 @@ class StartWorkPanel(QWidget):
                 "项目更新失败，请检查 Git URL 和网络连接",
             )
 
-    def _sync_terminal_cwd(self, path: str) -> None:
-        """同步所有终端的工作目录（通过 MainWindow 统一路由）。"""
-        mw = self._find_main_window()
-        if mw and hasattr(mw, "sync_all_terminals_cwd"):
-            mw.sync_all_terminals_cwd(path)
-
-    def _sync_editor_project_path(self, path: str) -> None:
-        """同步代码编辑器项目路径"""
-        parent = self.parent()
-        while parent and not hasattr(parent, "editor_panel"):
-            parent = parent.parent()
-        if parent and hasattr(parent, "editor_panel"):
-            parent.set_editor_project_path(path)
-
-    def _find_main_window(self):
-        """查找 MainWindow 父窗口。"""
-        parent = self.parent()
-        while parent and not hasattr(parent, "route_command_to_terminal"):
-            parent = parent.parent()
-        return parent
-
     def _on_preview_execute_command(
         self, command: str, terminal_type: str
     ) -> None:
-        """处理 Markdown 预览中代码块的执行请求（通过 MainWindow 统一路由）。"""
-        mw = self._find_main_window()
+        """处理 Markdown 预览中代码块的执行请求（路由到本项目 workspace 的终端）。"""
+        mw = self._main_window
         if mw is None:
             self.log_signal.emit("[错误] 无法找到主窗口\n")
             return
@@ -880,7 +768,11 @@ class StartWorkPanel(QWidget):
         project_path = self._project.local_path if self._project else ""
         step_title = self.editor.current_step.title if self.editor.current_step else ""
 
-        if not mw.route_command_to_terminal(command, terminal_type, project_path, step_title):
+        # ctx 显式传本 workspace：面板在后台 Tab 时命令仍进本项目终端
+        if not mw.route_command_to_terminal(
+            command, terminal_type, project_path, step_title,
+            ctx=self._workspace,
+        ):
             self.log_signal.emit(f"[警告] 未知的终端类型: {terminal_type}\n")
 
     def _on_command_finished(self, command: str, filepath: str) -> None:

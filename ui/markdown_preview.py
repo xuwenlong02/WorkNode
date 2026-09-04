@@ -9,17 +9,36 @@ import markdown as md_lib
 from dataclasses import dataclass
 from PyQt6.QtWidgets import QWidget, QVBoxLayout
 from PyQt6.QtWebEngineWidgets import QWebEngineView
-from PyQt6.QtCore import Qt, pyqtSignal, QObject, pyqtSlot
+from PyQt6.QtCore import Qt, QUrl, QTimer, pyqtSignal, QObject, pyqtSlot
 from PyQt6.QtWebChannel import QWebChannel
 
 from config.settings import load_settings
+from core.md_plugins import PluginContext, extract_plugin_fences, restore_plugin_tokens
 from core.task_list import (
+    STATUS_ALL,
+    STATUS_AI_DONE,
     STATUS_DONE,
-    STATUS_PENDING,
     TaskEntry,
     parse_task_sections,
     split_task_sections,
+    status_label,
 )
+
+
+# 内嵌静态资源目录（github-markdown-css / highlight.js / marked.js 本地副本）。
+# 模板里把 CDN 引用改为内联，保证 setHtml(data URL) 与 setUrl(file://) 两种
+# 加载方式都不依赖外网：QtWebEngine 默认 LocalContentCanAccessRemoteUrls=False，
+# file:// 页面加载不了 https:// CDN（大文档走临时文件 + setUrl，样式会全丢）。
+_ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "markdown_assets")
+_asset_cache: dict = {}
+
+
+def _read_asset(name: str) -> str:
+    """读取 ui/markdown_assets/ 下的内嵌资源（CSS/JS），带进程级缓存。"""
+    if name not in _asset_cache:
+        with open(os.path.join(_ASSET_DIR, name), "r", encoding="utf-8") as f:
+            _asset_cache[name] = f.read()
+    return _asset_cache[name]
 
 
 @dataclass
@@ -37,7 +56,8 @@ class _JsBridge(QObject):
     execute_requested = pyqtSignal(int, str)
     execute_with_code_requested = pyqtSignal(int, str, str)
     ask_user_answered = pyqtSignal(str, str)  # (question_id, answer_json)
-    task_toggle_requested = pyqtSignal(str, str)  # (task_title, "pending"|"done")
+    permission_answered = pyqtSignal(str, str)  # (request_id, decision_json)
+    task_toggle_requested = pyqtSignal(str, str)  # (task_title, 状态名，见 core.task_list.STATUS_ALL)
 
     @pyqtSlot(int, str, str)
     def onExecuteClicked(self, index: int, terminal_type: str, code: str):
@@ -48,6 +68,11 @@ class _JsBridge(QObject):
     def onAskAnswered(self, question_id: str, answer_json: str):
         """AskUserQuestion 用户作答回调"""
         self.ask_user_answered.emit(question_id, answer_json)
+
+    @pyqtSlot(str, str)
+    def onPermissionAnswered(self, request_id: str, decision_json: str):
+        """权限卡片用户作答回调（允许/拒绝/全部允许）"""
+        self.permission_answered.emit(request_id, decision_json)
 
     @pyqtSlot(str, str)
     def onTaskToggle(self, title: str, status: str):
@@ -67,28 +92,51 @@ class MarkdownPreview(QWidget):
     save_requested = pyqtSignal()
     # 信号：AskUserQuestion 用户已作答 (question_id, answer_json)
     ask_user_answered = pyqtSignal(str, str)
-    # 信号：任务列表勾选切换 (task_title, "pending"|"done")
+    # 信号：权限卡片用户已作答 (request_id, decision_json)
+    permission_answered = pyqtSignal(str, str)
+    # 信号：任务列表状态切换 (task_title, 状态名，见 core.task_list.STATUS_ALL)
     task_toggle_requested = pyqtSignal(str, str)
+
+    # 完整 HTML 超过此字节数时，改用临时文件 + setUrl(file://) 加载。
+    # setHtml 内部把整份 HTML 塞进 data URL（base64 后 ~1.33 倍），实测
+    # ~1.7MB HTML 的导航会静默失败（页面空白、loadFinished 不触发），
+    # 表现为「切换项目后 ai_out.md 不显示」。file:// 无此限制。
+    _LARGE_HTML_BYTES = 200 * 1024
+    # 页面加载看门狗超时（毫秒）：超过仍未就绪视为 loadFinished 丢失
+    _LOAD_WATCHDOG_MS = 15000
 
     # 预编译正则（避免每次渲染重复编译）
     _LESSON_RE = re.compile(r"^@LESSON\s+([^\s(]+)(?:\(([^)]+)\))?\s*$", re.MULTILINE)
-    _CODE_BLOCK_RE = re.compile(
-        r'<pre><code class="language-(\w+)">(.*?)</code></pre>', re.DOTALL
-    )
     _OUTPUT_RE = re.compile(r"^[ \t]*@OUTPUT\s+(.+)$", re.MULTILINE)
-    # 代码块内的 OUT: 行（声明执行结果文件路径，渲染时显示内容）
-    _OUT_LINE_RE = re.compile(r"^[ \t]*OUT:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._code_blocks: list[dict] = []  # 存储代码块信息
         self._buffer = ""  # 累积原始 markdown 文本
         self._page_initialized = False  # 页面是否已初始化
+        # WebEngine 页面加载状态：setHtml 是异步加载，加载期间增量 runJavaScript
+        # 会在旧页面上下文执行并被新文档顶掉导致内容丢失。用 loadStarted/loadFinished
+        # 计数追踪，未就绪时 append 回退全量重渲（_buffer 全量），保证显示与 buffer 一致。
+        self._page_ready = True
+        self._load_count = 0  # 进行中的页面加载数
+        self._needs_render = False  # 加载期间有追加 → 加载完成后需重渲一次
+        self._rendered_buffer = ""  # 最后一次渲染进页面的 buffer（用于加载完成后的补齐）
+        # 追加日志（按序回放）：("md", 原始markdown) 或 ("html", 已组装HTML块)。
+        # 页面未就绪时 append 回退全量重渲，必须按序重放全部追加（含不写进 _buffer
+        # 的 HTML 块：操作结果/差异/提问卡片等），否则这些内容会在重渲时丢失。
+        self._append_log: list[tuple[str, str]] = []
         self._lesson_cache: dict[str, str] = {}  # LESSON 内容缓存
         self._lesson_counter = 0
         self._action_placeholders: dict[str, str] = {}  # 操作占位符缓存 {action_id: markdown_placeholder}
         self._project_path: str = ""  # 项目根目录路径（用于解析相对路径）
         self._last_task_items: list[dict] = []  # 最近一次任务看板快照
+        # 大文档用临时文件 + setUrl 加载（setHtml 的 data URL 有长度限制），
+        # 记录当前临时文件以便替换/清空时清理。
+        self._temp_html_path: str | None = None
+        # 渲染看门狗：setHtml/setUrl 的 loadFinished 可能因导航被顶掉/失败而丢失，
+        # 导致 _page_ready 永久为 False、后续 append 全部被延迟。每次 _render 递增
+        # 令牌并调度单次看门狗，超时仍未就绪则强制恢复（必要时重渲）。
+        self._last_render_token = 0
         self._init_ui()
 
     def set_project_path(self, path: str) -> None:
@@ -103,6 +151,10 @@ class MarkdownPreview(QWidget):
         self.web = QWebEngineView(self)
         layout.addWidget(self.web)
 
+        # 追踪页面加载状态：加载期间增量 append 的 runJavaScript 会丢，须等页面就绪
+        self.web.loadStarted.connect(self._on_web_load_started)
+        self.web.loadFinished.connect(self._on_web_load_finished)
+
         # 安装事件过滤器，捕获键盘快捷键
         self.web.installEventFilter(self)
 
@@ -111,18 +163,20 @@ class MarkdownPreview(QWidget):
         self._bridge = _JsBridge(self)
         self._bridge.execute_with_code_requested.connect(self._on_execute_clicked)
         self._bridge.ask_user_answered.connect(self.ask_user_answered)
+        self._bridge.permission_answered.connect(self.permission_answered)
         self._bridge.task_toggle_requested.connect(self.task_toggle_requested)
         self._channel.registerObject("bridge", self._bridge)
         self.web.page().setWebChannel(self._channel)
 
-        # 基础 HTML 模板
-        self._html_template = """<!DOCTYPE html>
+        # 基础 HTML 模板（CDN 资源改为内联本地副本，见模块顶部 _read_asset 说明）
+        self._html_template = (
+            """<!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.3.0/github-markdown.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <style>@@GITHUB_MARKDOWN_CSS@@</style>
+    <style>@@HIGHLIGHT_GITHUB_CSS@@</style>
+    <script>@@HIGHLIGHT_JS@@</script>
     <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
     <script>
         // 初始化 WebChannel
@@ -235,13 +289,33 @@ class MarkdownPreview(QWidget):
             }
         }
 
-        // 任务列表勾选切换：把状态回传 Python
-        function onTaskToggle(cb) {
+        // 权限卡片：一键 允许/拒绝（可选「本次运行内全部允许」），就地锁定并回传 Python
+        function onPermissionSelect(btn, allow) {
+            var block = btn.closest('.permission-block');
+            if (!block || block.classList.contains('answered')) return;
+            var rid = block.id.replace('perm-', '');
+            var cb = block.querySelector('.perm-always-check');
+            var always = !!(cb && cb.checked);
+            block.classList.add('answered');
+            var note = document.createElement('div');
+            note.className = 'perm-note';
+            note.textContent = allow ? ('✅ 已允许' + (always ? '（本次运行内全部允许）' : '')) : '❌ 已拒绝';
+            block.appendChild(note);
+            if (bridge) {
+                bridge.onPermissionAnswered(rid, JSON.stringify({allow: !!allow, always: always}));
+            }
+        }
+
+        // 任务列表状态：下拉框直选目标状态（选项顺序与标签由 Python 注入，勿硬编码）
+        var TASK_STATUS_ORDER = @@TASK_STATUS_ORDER@@;
+        var TASK_STATUS_LABELS = @@TASK_STATUS_LABELS@@;
+        window.TASK_STATUS_ORDER = TASK_STATUS_ORDER;
+        window.TASK_STATUS_LABELS = TASK_STATUS_LABELS;
+        function onTaskStatusChange(sel) {
             if (!bridge) return;
-            var item = cb.closest ? cb.closest('.task-item') : null;
-            var title = cb.getAttribute('data-title') || '';
-            var status = cb.checked ? 'done' : 'pending';
-            if (title) bridge.onTaskToggle(title, status);
+            var title = sel.getAttribute('data-title') || '';
+            var status = sel.value || '';
+            if (title && status) bridge.onTaskToggle(title, status);
         }
     </script>
     <style>
@@ -645,21 +719,22 @@ class MarkdownPreview(QWidget):
             display: flex;
             align-items: center;
             gap: 8px;
-            cursor: pointer;
             font-size: 13px;
-            user-select: none;
         }
-        .task-toggle { width: 15px; height: 15px; cursor: pointer; flex-shrink: 0; accent-color: #28a745; }
+        .task-toggle {
+            height: 22px; cursor: pointer; flex-shrink: 0;
+            border: 1px solid #d0d7de; border-radius: 4px;
+            background: #fff; color: #57606a;
+            font-size: 12px; padding: 0 2px;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+        .task-toggle:hover { border-color: #8c959f; }
+        .task-item.task-status-in_progress .task-toggle { color: #0969da; border-color: #54aeff; background: #ddf4ff; }
+        .task-item.task-status-ai_done .task-toggle { color: #8250df; border-color: #b083f0; background: #f0e7fb; }
+        .task-item.task-status-done .task-toggle { color: #1a7f37; border-color: #4ac26b; background: #e6f5e6; }
+        .task-item.task-status-blocked .task-toggle { color: #cf222e; border-color: #ff818266; background: #ffebe9; }
         .task-item-title { flex: 1; color: #333; }
-        .task-item-status {
-            flex-shrink: 0;
-            font-size: 11px;
-            padding: 1px 8px;
-            border-radius: 8px;
-        }
-        .task-item.task-status-pending .task-item-status { color: #b06a00; background: #fdf0d5; }
         .task-item.task-status-done .task-item-title { color: #777; text-decoration: line-through; }
-        .task-item.task-status-done .task-item-status { color: #5cb85c; background: #e6f5e6; }
         .task-item-body { margin-top: 6px; font-size: 13px; }
         .task-item-body summary {
             cursor: pointer;
@@ -783,6 +858,98 @@ class MarkdownPreview(QWidget):
             background: #e8f5e9;
             border-top: 1px solid #c8e6c9;
         }
+        /* 权限确认卡片样式（与 ask-user 同构，安全色系） */
+        .permission-block {
+            margin: 12px 0;
+            border: 1px solid #f0a020;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #fffaf0;
+        }
+        .perm-title {
+            background: #fdeecd;
+            padding: 8px 12px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #8a5a00;
+        }
+        .perm-desc {
+            padding: 6px 12px 0 12px;
+            font-size: 13px;
+            color: #555;
+        }
+        .perm-meta {
+            padding: 2px 12px;
+            font-size: 11px;
+            color: #888;
+        }
+        .perm-input {
+            margin: 6px 12px;
+            border: 1px dashed #e0c890;
+            border-radius: 4px;
+        }
+        .perm-input summary {
+            padding: 4px 8px;
+            font-size: 12px;
+            color: #4a6a8e;
+            cursor: pointer;
+            user-select: none;
+        }
+        .perm-input pre {
+            margin: 0 8px 8px 8px;
+            padding: 6px;
+            background: #fafafa;
+            border-radius: 4px;
+            font-size: 12px;
+            overflow-x: auto;
+        }
+        .perm-always {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            font-size: 12px;
+            color: #666;
+            cursor: pointer;
+            user-select: none;
+        }
+        .perm-actions {
+            display: flex;
+            gap: 8px;
+            padding: 8px 12px;
+        }
+        .perm-btn {
+            flex: 1;
+            border: none;
+            border-radius: 4px;
+            padding: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .perm-allow { background: #28a745; color: white; }
+        .perm-allow:hover { background: #218838; }
+        .perm-deny { background: #dc3545; color: white; }
+        .perm-deny:hover { background: #c82333; }
+        .permission-block.answered .perm-btn,
+        .permission-block.answered .perm-always {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+        .perm-note {
+            padding: 6px 12px;
+            font-size: 12px;
+            color: #8a5a00;
+            background: #fdf3e0;
+            border-top: 1px solid #f0dcc0;
+        }
+        .transient-line {
+            padding: 2px 0;
+            font-size: 12px;
+            color: #8a8f98;
+            font-style: italic;
+            font-family: 'Consolas', 'Courier New', 'Microsoft YaHei', monospace;
+        }
     </style>
 </head>
 <body class="markdown-body">
@@ -791,25 +958,51 @@ class MarkdownPreview(QWidget):
 </div>
 </body>
 </html>"""
+            .replace("@@GITHUB_MARKDOWN_CSS@@", _read_asset("github-markdown.min.css"))
+            .replace("@@HIGHLIGHT_GITHUB_CSS@@", _read_asset("highlight-github.min.css"))
+            .replace("@@HIGHLIGHT_JS@@", _read_asset("highlight.min.js"))
+            .replace("@@TASK_STATUS_ORDER@@", json.dumps(list(STATUS_ALL)))
+            .replace(
+                "@@TASK_STATUS_LABELS@@",
+                json.dumps({s: status_label(s) for s in STATUS_ALL}),
+            )
+        )
 
     def set_markdown(self, text: str) -> None:
         """设置 Markdown 文本并渲染"""
         self._buffer = text
         self._lesson_cache.clear()
         self._lesson_counter = 0
+        self._rendered_buffer = text
+        self._append_log = [("md", text)]
+        self._needs_render = False
+        # 清掉上一个项目的任务看板快照，避免新项目加载完成后把旧看板
+        # 注入到新页面（update_task_list 在 loadFinished 时用 _last_task_items 补齐）
+        self._last_task_items = []
         self._render()
         self._page_initialized = True
 
     def append_markdown(self, text: str) -> None:
-        """追加 Markdown 文本：使用增量方式追加到页面，避免重新渲染整个文档"""
+        """追加 Markdown 文本：页面就绪时增量追加；未就绪（如项目切换后 setHtml
+        异步加载期间）只累积并标记，待加载完成统一重渲一次——避免每个追加块都
+        整文档重渲（大文档 + 加载期间持续流式输出会把 UI 线程冻结几十秒）。"""
+        if not text:
+            return
         self._buffer += text
-        # 首次调用或页面未初始化时，使用 setHtml 初始化
+        self._append_log.append(("md", text))
+        # 首次调用：页面从未初始化，直接全量渲染
         if not self._page_initialized:
+            self._needs_render = False
             self._render()
             self._page_initialized = True
             return
-        # 增量追加：只将新文本转换为 HTML 并追加到现有页面
-        self._append_html(text)
+        # 页面仍在加载（如项目切换后 setHtml 异步加载期间）：只累积标记
+        if not self._page_ready:
+            self._needs_render = True
+            return
+        # 增量追加：只将新文本转换为 HTML 并追加到现有页面（已记日志，避免重复回放）
+        self._inject_dom(self._markdown_to_html(text))
+        self._rendered_buffer = self._buffer
 
     def clear(self) -> None:
         """清空内容"""
@@ -820,6 +1013,19 @@ class MarkdownPreview(QWidget):
         self._action_placeholders.clear()
         self._last_task_items = []
         self._page_initialized = False
+        self._page_ready = True
+        self._load_count = 0
+        self._needs_render = False
+        self._rendered_buffer = ""
+        self._append_log = []
+        self._last_render_token += 1  # 使未触发的看门狗失效
+        old = self._temp_html_path
+        if old:
+            try:
+                os.unlink(old)
+            except OSError:
+                pass
+            self._temp_html_path = None
         self.web.setHtml("")
 
     def append_action_placeholder(self, action_id: str, summary: str) -> None:
@@ -896,7 +1102,8 @@ class MarkdownPreview(QWidget):
             f'<details open>\n'
             f'<summary>📝 {cached_summary}</summary>\n'
             f'<pre style="white-space:pre-wrap;font-family:Consolas,Monaco,monospace;'
-            f'font-size:12px;line-height:1.4;margin:4px 0;"><code>{body}</code></pre>\n'
+            f'font-size:12px;line-height:1.4;margin:4px 0;">'
+            f'<code class="hljs">{body}</code></pre>\n'
             f'</details>\n'
             f'</div>\n'
         )
@@ -1041,6 +1248,69 @@ class MarkdownPreview(QWidget):
         parts.append('</div>')
         return "".join(parts)
 
+    def append_permission(self, request_id: str, payload: dict) -> None:
+        """渲染 can_use_tool 权限确认卡片（与 AskUserQuestion 卡片同构，替代原模态弹窗）。
+
+        Args:
+            request_id: 请求唯一标识（与回传决定配对）
+            payload: permission_tool.PermissionBridge.ask 组装的请求字段
+                （tool_name/title/description/blocked_path/decision_reason），
+                另含 main_window 预格式化的 ``input_preview``（工具输入可读文本）
+        """
+        html = self._build_permission_html(request_id, payload)
+        self._append_html(html)
+
+    def _build_permission_html(self, request_id: str, payload: dict) -> str:
+        """构建权限确认卡片的 HTML（元信息 + 可折叠输入预览 + 允许/拒绝按钮 + 全部允许勾选）。"""
+        parts = [f'<div class="permission-block" id="perm-{_html.escape(request_id, quote=True)}">']
+        title = str(payload.get("title") or f"AI 想使用 {payload.get('tool_name', '工具')}")
+        parts.append(f'<div class="perm-title">🔐 权限确认 · {_html.escape(title)}</div>')
+
+        description = str(payload.get("description") or "").strip()
+        if description:
+            parts.append(f'<div class="perm-desc">{_html.escape(description)}</div>')
+        blocked_path = str(payload.get("blocked_path") or "").strip()
+        if blocked_path:
+            parts.append(f'<div class="perm-meta">涉及路径：{_html.escape(blocked_path)}</div>')
+        decision_reason = str(payload.get("decision_reason") or "").strip()
+        if decision_reason:
+            parts.append(f'<div class="perm-meta">触发原因：{_html.escape(decision_reason)}</div>')
+
+        input_preview = str(payload.get("input_preview") or "").strip()
+        if input_preview:
+            parts.append(
+                '<details class="perm-input"><summary>工具输入详情</summary>'
+                f'<pre><code>{_html.escape(input_preview)}</code></pre></details>'
+            )
+
+        parts.append(
+            '<label class="perm-always"><input type="checkbox" class="perm-always-check">'
+            '本次运行内全部允许（不再询问）</label>'
+        )
+        parts.append(
+            '<div class="perm-actions">'
+            '<button class="perm-btn perm-allow" onclick="onPermissionSelect(this, true)">✅ 允许</button>'
+            '<button class="perm-btn perm-deny" onclick="onPermissionSelect(this, false)">❌ 拒绝</button>'
+            '</div>'
+        )
+        parts.append('</div>')
+        return "".join(parts)
+
+    def mark_permission_state(self, request_id: str, note: str) -> None:
+        """把未响应的权限卡片就地标记为已决（运行结束/停止后的回收），不整页重渲。"""
+        id_json = json.dumps(f"perm-{request_id}")
+        note_json = json.dumps(note)
+        js = (
+            "(function(){"
+            f"var b=document.getElementById({id_json});"
+            "if(!b||b.classList.contains('answered'))return;"
+            "b.classList.add('answered');"
+            "var n=document.createElement('div');n.className='perm-note';"
+            f"n.textContent={note_json};"
+            "b.appendChild(n);})();"
+        )
+        self.web.page().runJavaScript(js)
+
     def append_command_result(self, command: str, filepath: str, output: str = "") -> None:
         """追加命令执行结果折叠块（显示在代码块下方）。
 
@@ -1085,11 +1355,95 @@ class MarkdownPreview(QWidget):
         self._append_html(html_block)
 
     def _render(self) -> None:
-        """将累积的 markdown 渲染为 HTML 并显示"""
+        """将累积内容（markdown + HTML 块，按追加顺序）渲染为 HTML 并显示"""
+        self._needs_render = False  # 本次渲染覆盖当前全部累积内容
         self._code_blocks = []
-        html = self._markdown_to_html(self._buffer)
+        parts = []
+        for _, payload in self._append_log:
+            parts.append(self._markdown_to_html(payload))
+        html = "".join(parts)
         full_html = self._html_template.replace("{content}", html)
-        self.web.setHtml(full_html)
+        self._rendered_buffer = self._buffer
+        self._page_ready = False
+        self._load_html(full_html)
+        # 看门狗：loadFinished 丢失（导航被顶掉/失败）时强制恢复就绪，
+        # 避免 _page_ready 永久 False 导致后续 append 全部被延迟、页面看似卡死。
+        self._last_render_token += 1
+        token = self._last_render_token
+        QTimer.singleShot(self._LOAD_WATCHDOG_MS, lambda: self._on_render_watchdog(token))
+
+    def _load_html(self, full_html: str) -> None:
+        """把完整 HTML 加载到 WebEngine。
+
+        小文档用 setHtml（data URL，简单可靠）；大文档写临时文件后用
+        setUrl(file://) 加载，规避 setHtml 内部 data URL 的长度限制
+        （大 HTML 会导航静默失败 → 页面空白 + loadFinished 不触发）。
+        file:// 加载同样触发 loadStarted/loadFinished，状态机不变。
+        """
+        if len(full_html.encode("utf-8", errors="replace")) < self._LARGE_HTML_BYTES:
+            self.web.setHtml(full_html)
+            self._cleanup_temp_html()
+            return
+        import tempfile
+        fd, path = tempfile.mkstemp(suffix=".html", prefix="workbuddy_aiout_")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(full_html)
+        except Exception:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+            raise
+        # 新文件已写好，旧临时文件不再被引用 → 清理
+        self._cleanup_temp_html()
+        self._temp_html_path = path
+        self.web.setUrl(QUrl.fromLocalFile(path))
+
+    def _cleanup_temp_html(self) -> None:
+        """删除当前大文档临时文件并复位指针（页面已加载，DOM 已在内存）。"""
+        old = self._temp_html_path
+        if old:
+            try:
+                os.unlink(old)
+            except OSError:
+                pass
+            self._temp_html_path = None
+
+    def _on_render_watchdog(self, token: int) -> None:
+        """渲染看门狗：超时页面仍未就绪 → 视为 loadFinished 丢失，强制恢复。
+
+        恢复后若显示与 buffer 不一致（加载期间有追加或上次渲染未生效），
+        重新渲染一次（重渲会再启动新加载与新的看门狗）。若重渲后仍不就绪
+        （极端慢的加载），下次看门狗只强制就绪不再重渲，避免无限循环。
+        """
+        if token != self._last_render_token or self._page_ready:
+            return  # 已有更新的渲染或已就绪
+        self._load_count = 0
+        self._page_ready = True
+        if self._needs_render or self._rendered_buffer != self._buffer:
+            self._render()
+        elif self._last_task_items:
+            self.update_task_list(self._last_task_items)
+
+    def _on_web_load_started(self) -> None:
+        """页面开始加载：加载期间增量 runJavaScript 会丢，禁增量路径"""
+        self._load_count += 1
+        self._page_ready = False
+
+    def _on_web_load_finished(self, ok: bool) -> None:
+        """页面加载完成（含被新 setHtml 顶掉的旧加载）。恢复增量路径；
+        若加载期间有过追加（_needs_render），统一重渲一次，不再逐块重渲；
+        任务看板快照在页面真正就绪后补齐（重渲已开始新加载时其 runJavaScript
+        会落在旧页面被顶掉，须等下一次 loadFinished）。"""
+        self._load_count = max(0, self._load_count - 1)
+        if self._load_count == 0:
+            self._page_ready = True
+            if self._needs_render:
+                self._render()
+                return  # 新加载已开始，任务看板由下一次 loadFinished 补齐
+            if self._last_task_items:
+                self.update_task_list(self._last_task_items)
 
     # ------------------------------------------------------------------
     # 任务看板 UI 方法（TaskQueue 快照驱动）
@@ -1172,15 +1526,33 @@ class MarkdownPreview(QWidget):
         return "".join(rows), count_text
 
     def _append_html(self, text: str) -> None:
-        """将新文本转换为 HTML 并追加到现有页面末尾。
+        """追加已组装的 HTML 块（操作结果/差异/提问卡片等）到页面末尾。
 
-        注意：不清空 _code_blocks，新代码块的索引从当前列表末尾开始追加，
-        保证页面上原有代码块的执行按钮索引仍然有效。
+        记入追加日志（供未就绪时的全量重放）；页面未就绪时只累积标记、
+        由加载完成统一重渲，避免每个块都整文档重渲导致 UI 冻结。
         """
         if not text:
             return
+        self._append_log.append(("html", text))
+        # 首次调用：页面从未初始化，直接全量渲染
+        if not self._page_initialized:
+            self._needs_render = False
+            self._render()
+            self._page_initialized = True
+            return
+        # 页面仍在加载：只累积标记
+        if not self._page_ready:
+            self._needs_render = True
+            return
         # 转换新文本为 HTML（_code_blocks 会增量追加，保留原有索引）
         html = self._markdown_to_html(text)
+        self._inject_dom(html)
+
+    def _inject_dom(self, html: str) -> None:
+        """把一段 HTML 通过 runJavaScript 追加到页面末尾（页面已就绪时调用）。
+
+        使用 JSON 编码确保正确的 JS 字符串转义。
+        """
         # 使用 JSON 编码确保正确的 JS 字符串转义
         html_json = json.dumps(html)
         # 使用 JS 追加到页面
@@ -1213,6 +1585,49 @@ class MarkdownPreview(QWidget):
             // 只有用户在底部时才滚动到底部（跟随输出）；否则保持当前位置不动
             if (nearBottom) {{
                 window.scrollTo(0, document.body.scrollHeight);
+            }}
+        }})();
+        """
+        self.web.page().runJavaScript(js)
+
+    def update_transient(self, key: str, text: str) -> None:
+        """原地更新（停留式）一行内容：页面中已存在相同 key 的元素只替换其内容，
+        保持滚动位置、不换行追加；不存在则追加到末尾。key 标识同一逻辑行
+        （如 "system:thinking_tokens"），高频遥测/状态消息用它在同一位置更新，
+        避免每个消息都往后堆积新行。瞬态内容不进入 _buffer/_append_log，不持久化。
+        """
+        if not text or not text.strip():
+            return
+        html = f'<div class="transient-line" data-transient-key="{key}">{_html.escape(text)}</div>'
+        self._inject_transient(key, html)
+
+    def _inject_transient(self, key: str, html: str) -> None:
+        """通过 runJavaScript 把瞬态行插入页面：同 key 已存在则原地替换 outerHTML，
+        否则追加到 #content-container 末尾。仅在页面就绪时执行；页面加载中丢弃
+        （瞬态行不记日志，下一消息会重建，无需在未就绪时累积）。"""
+        html_json = json.dumps(html)
+        key_json = json.dumps(key)
+        js = f"""
+        (function() {{
+            var container = document.getElementById('content-container');
+            if (!container) return;
+            var sel = '[data-transient-key="' + {key_json} + '"]';
+            var el = container.querySelector(sel);
+            if (el) {{
+                // 同 key 已存在：原地替换内容（元素位置不动，滚动不变）
+                el.outerHTML = {html_json};
+            }} else {{
+                // 首次出现：追加到末尾；用户原本在底部时跟随到新行
+                var nearBottom = (window.pageYOffset || document.documentElement.scrollTop)
+                    + window.innerHeight >= (document.body.scrollHeight - 100);
+                var temp = document.createElement('div');
+                temp.innerHTML = {html_json};
+                while (temp.firstChild) {{
+                    container.appendChild(temp.firstChild);
+                }}
+                if (nearBottom) {{
+                    window.scrollTo(0, document.body.scrollHeight);
+                }}
             }}
         }})();
         """
@@ -1300,56 +1715,80 @@ class MarkdownPreview(QWidget):
         return text, placeholders
 
     def _restore_code_blocks(self, text: str, placeholders: dict[str, str]) -> str:
-        """将占位符替换回原始的代码块内容。"""
-        for placeholder, original in placeholders.items():
-            text = text.replace(placeholder, original, 1)
-        return text
+        """将占位符替换回原始的代码块内容。
+
+        用单次正则扫描替换全部占位符，避免逐项 .replace() 造成 O(K·N)
+        平方复杂度（大文本 + 大量代码块时会卡死 UI 线程几十秒）。单次
+        sub 同时更正确：逐项 replace 会把后恢复代码里恰好含有的
+        `CODE_BLOCK_N` 字样也误替换掉，而单次 sub 不会重扫替换结果。
+        """
+        if not placeholders:
+            return text
+
+        def _repl(match: re.Match) -> str:
+            return placeholders.get(match.group(0), match.group(0))
+
+        return self._CODE_BLOCK_PLACEHOLDER_RE.sub(_repl, text)
 
     def _markdown_to_html(self, text: str) -> str:
         """Markdown 转 HTML，处理 @LESSON 指令并添加执行按钮"""
-        # 0. 保护代码块：将 fenced code blocks 和 inline code 替换为占位符，
+        # 0. 提取插件围栏（wsl/tasklist/lesson/output/inout/action 等标准围栏）。
+        #    必须抢占在 _protect_code_blocks 之前：插件围栏内容交给各插件 render
+        #    处理，不能被当成普通代码块保护起来。已注册围栏被替换成 HTML 注释
+        #    token（<!-- MDPLUGIN_N -->），末段统一还原为插件 HTML。
+        text, plugin_tokens = extract_plugin_fences(
+            text,
+            PluginContext(
+                project_path=self._project_path,
+                lesson_path=load_settings().lesson_path,
+                code_blocks=self._code_blocks,
+            ),
+        )
+
+        # 1. 保护代码块：将 fenced code blocks 和 inline code 替换为占位符，
         #    避免预处理步骤误改代码块内的内容（先于任务章节剥离，避免代码块内
         #    出现 `#### 任务列表` 之类的行被误识别为任务章节）
         text, code_placeholders = self._protect_code_blocks(text)
 
-        # 1. 处理任务列表章节：剥离为 token，单独渲染为交互式任务列表 HTML。
+        # 2. 处理任务列表章节：剥离为 token，单独渲染为交互式任务列表 HTML。
         #    此时正文中的代码已是 CODE_BLOCK_N 占位符，渲染任务正文时用同一份
         #    占位符映射恢复，保证代码块内容不被丢弃
         text, task_tokens = self._process_task_sections(text, code_placeholders)
 
-        # 2. 自动将纯文本中的 URL 转换为 Markdown 链接语法（必须在 @LESSON 展开前执行，
+        # 3. 自动将纯文本中的 URL 转换为 Markdown 链接语法（必须在 @LESSON 展开前执行，
         #    避免 LESSON 内容生成 HTML 后再次匹配到 <a> 标签内的 URL）
         text = self._auto_link_urls(text)
 
-        # 3. 处理 @LESSON 指令：加载外部 .md 文件并替换变量
+        # 4. 处理 @LESSON 指令：加载外部 .md 文件并替换变量
         text = self._expand_lessons(text)
 
-        # 4. 处理 @OUTPUT 指令：渲染为可折叠块
+        # 5. 处理 @OUTPUT 指令：渲染为可折叠块
         text = self._expand_output_blocks(text)
 
-        # 5. 处理 <!-- @OUTPUT_SHOW path --> 指令：手动显示输出文件
+        # 6. 处理 <!-- @OUTPUT_SHOW path --> 指令：手动显示输出文件
         text = self._expand_output_show(text)
 
-        # 6. 处理操作调用和结果标记（[ACTION_USE:id] 和 [ACTION_RESULT:id]）
+        # 7. 处理操作调用和结果标记（[ACTION_USE:id] 和 [ACTION_RESULT:id]）
         text = self._expand_action_markers(text)
 
-        # 7. 处理 IN/OUT 折叠块
+        # 8. 处理 IN/OUT 折叠块
         text = self._expand_inout_blocks(text)
 
-        # 8. 恢复代码块占位符（任务正文占位符已随章节剥离并恢复，这里只恢复剩余的主文本占位符）
+        # 9. 恢复代码块占位符（任务正文占位符已随章节剥离并恢复，这里只恢复剩余的主文本占位符）
         text = self._restore_code_blocks(text, code_placeholders)
 
-        # 9. 使用 markdown 库转换基础 HTML
+        # 10. 使用 markdown 库转换基础 HTML
         html = md_lib.markdown(text, extensions=["extra", "tables", "fenced_code", "toc", "sane_lists"])
 
-        # 10. 还原任务列表 HTML（token 可能被 md_lib 包进 <p> 标签）
+        # 11. 还原任务列表 HTML（token 可能被 md_lib 包进 <p> 标签）
         for token, task_html in task_tokens:
             html = html.replace(f"<p>{token}</p>", task_html)
             html = html.replace(token, task_html)
 
-        # 11. 处理代码块：为 wsl 和 powershell 代码块添加执行按钮（可折叠）。
-        #     此时任务正文 HTML 已合并进全文，统一处理保证按钮索引按页面出现顺序分配
-        html = self._add_execute_buttons(html)
+        # 12. 还原插件围栏 HTML（单次正则扫描，勿回退为逐项 replace）。
+        #     在任务 token 恢复之后执行：任务正文里内嵌的插件围栏 token 已在第 11 步
+        #     并入全文，这里统一还原；若 md_lib 已把注释包进 <p>，同一条正则一并处理。
+        html = restore_plugin_tokens(html, plugin_tokens)
 
         return html
 
@@ -1401,35 +1840,44 @@ class MarkdownPreview(QWidget):
         code_placeholders: dict[str, str],
         heading_text: str = "",
     ) -> str:
-        """把任务列表渲染为交互式 HTML（checkbox + 标题 + 状态徽标 + 可折叠正文）。
+        """把任务列表渲染为交互式 HTML（状态下拉框 + 标题 + 可折叠正文）。
 
         头部标题用章节的实际 `####` 标题文字（如 `任务清单`/`PF review问题:`），
         而不是固定「任务列表」；无标题时回退到「📋 任务列表」。
-        已完成任务打勾（✓）并默认折叠正文，未完成默认展开。
+        每个任务左侧是状态下拉框（未解决/进行中/AI完成/已完成/阻塞），
+        直选目标状态——不用循环点击多次。已完成/AI完成任务默认折叠正文。
+        `.task-item` 上的 data-title/data-status 供 update_task_item_status
+        就地更新定位使用。
         """
         if not tasks:
             return ""
-        pending = [t for t in tasks if t.status != STATUS_DONE]
-        done = [t for t in tasks if t.status == STATUS_DONE]
-        count = f"{len(pending)} 未完成 · {len(done)} 已完成"
+        counts = [
+            f"{sum(1 for t in tasks if t.status == s)} {status_label(s)}"
+            for s in STATUS_ALL
+            if any(t.status == s for t in tasks)
+        ]
+        count = " · ".join(counts) or "无任务"
         header = heading_text or "📋 任务列表"
 
         rows: list[str] = []
         for t in tasks:
-            is_done = t.status == STATUS_DONE
-            checked = " checked" if is_done else ""
-            open_attr = "" if is_done else " open"
-            badge = "✓ 已完成" if is_done else "未完成"
+            collapse = t.status in (STATUS_DONE, STATUS_AI_DONE)
+            open_attr = "" if collapse else " open"
             title = _html.escape(t.title, quote=True)
+            options = "".join(
+                f'<option value="{s}"{" selected" if s == t.status else ""}>'
+                f"{status_label(s)}</option>"
+                for s in STATUS_ALL
+            )
             body_html = self._render_task_body(t.body, code_placeholders) if t.body else ""
             rows.append(
-                f'<div class="task-item task-status-{t.status}">'
-                f'<label class="task-item-head">'
-                f'<input type="checkbox" class="task-toggle"{checked} '
-                f'data-title="{title}" onchange="onTaskToggle(this)">'
+                f'<div class="task-item task-status-{t.status}" '
+                f'data-title="{title}" data-status="{t.status}">'
+                f'<div class="task-item-head">'
+                f'<select class="task-toggle" data-title="{title}" '
+                f'aria-label="任务状态" onchange="onTaskStatusChange(this)">{options}</select>'
                 f'<span class="task-item-title">{title}</span>'
-                f'<span class="task-item-status">{badge}</span>'
-                f"</label>"
+                f"</div>"
                 f'<details class="task-item-body"{open_attr}>'
                 f"<summary>正文</summary>"
                 f"{body_html}"
@@ -1450,8 +1898,9 @@ class MarkdownPreview(QWidget):
         """独立渲染任务正文为 HTML（支持表格、代码块等全部 markdown）。
 
         正文中的代码块在 _markdown_to_html 阶段已被替换为 CODE_BLOCK_N 占位符，
-        这里先做 auto_link，再恢复占位符，最后 md 转换。执行按钮不在此处添加，
-        由 _markdown_to_html 末段对合并后的全文统一添加，保证按钮索引按页面顺序。
+        这里先做 auto_link，再恢复占位符，最后 md 转换。插件围栏（wsl/tasklist 等）
+        已在 _markdown_to_html 首步提取为 MDPLUGIN_N 注释 token，会原样留在正文里，
+        由 _markdown_to_html 末段的 restore_plugin_tokens 统一还原，无需在此处理。
 
         正文在源文件里是列表项下的缩进内容，恢复代码块后先 dedent 去掉公共缩进，
         使其作为独立 markdown 文档正常渲染（表格、围栏代码等需在行首）。
@@ -1463,6 +1912,88 @@ class MarkdownPreview(QWidget):
             body,
             extensions=["extra", "tables", "fenced_code", "toc", "sane_lists"],
         )
+
+    def update_task_item_status(
+        self,
+        title: str,
+        new_status: str,
+        updated_markdown: str | None = None,
+    ) -> None:
+        """任务状态切换后**就地更新**对应任务的 DOM，不整页重渲。
+
+        整页重渲（set_markdown/_render → setHtml）会重建文档，把滚动位置打回
+        顶部——用户每次切换状态都得重新往下翻。此方法只通过 runJavaScript
+        修补匹配 data-title 的任务项（状态类/下拉框值/折叠状态）并按当前
+        DOM 重算统计行，页面其余部分与滚动位置原样保留。
+
+        Args:
+            title: 任务标题（与 .task-item 的 data-title 匹配）
+            new_status: 新状态（core.task_list.STATUS_ALL 之一）
+            updated_markdown: 切换后的完整 markdown；传入时同步 _buffer/_append_log，
+                保证后续全量重渲（如再次进入预览页）与新状态一致
+        """
+        if updated_markdown is not None:
+            self._buffer = updated_markdown
+            self._append_log = [("md", updated_markdown)]
+            self._rendered_buffer = updated_markdown
+        if not self._page_ready:
+            # 页面加载中：JS 修补会落在旧页面被顶掉，改为标记待重渲（回放已同步）
+            self._needs_render = True
+            return
+        title_json = json.dumps(title)
+        status_json = json.dumps(new_status)
+        js = f"""
+        (function() {{
+            var title = {title_json};
+            var newStatus = {status_json};
+            var order = window.TASK_STATUS_ORDER || [];
+            var labels = window.TASK_STATUS_LABELS || {{}};
+            var collapse = (newStatus === 'done' || newStatus === 'ai_done');
+            var touched = [];
+            var items = document.querySelectorAll('.task-list-block .task-item');
+            for (var i = 0; i < items.length; i++) {{
+                var it = items[i];
+                if (it.getAttribute('data-title') !== title) continue;
+                touched.push(it);
+                // 状态类替换 task-status-*（保留其余类）
+                var rm = [];
+                for (var j = 0; j < it.classList.length; j++) {{
+                    if (it.classList[j].indexOf('task-status-') === 0) rm.push(it.classList[j]);
+                }}
+                for (var k = 0; k < rm.length; k++) it.classList.remove(rm[k]);
+                it.classList.add('task-status-' + newStatus);
+                it.setAttribute('data-status', newStatus);
+                var sel = it.querySelector('select.task-toggle');
+                if (sel) sel.value = newStatus;
+                var details = it.querySelector('details.task-item-body');
+                if (details) {{
+                    if (collapse) details.removeAttribute('open');
+                    else details.setAttribute('open', 'open');
+                }}
+            }}
+            // 所在块的统计行按当前 DOM 重新计数（只列非零分组，与渲染时一致）
+            var seen = [];
+            for (var m = 0; m < touched.length; m++) {{
+                var block = touched[m].closest('.task-list-block');
+                if (!block || seen.indexOf(block) >= 0) continue;
+                seen.push(block);
+                var counts = {{}};
+                var rows = block.querySelectorAll('.task-item');
+                for (var p = 0; p < rows.length; p++) {{
+                    var s = rows[p].getAttribute('data-status') || 'pending';
+                    counts[s] = (counts[s] || 0) + 1;
+                }}
+                var parts = [];
+                for (var q = 0; q < order.length; q++) {{
+                    var st = order[q];
+                    if (counts[st]) parts.push(counts[st] + ' ' + (labels[st] || st));
+                }}
+                var countEl = block.querySelector('.task-list-count');
+                if (countEl) countEl.textContent = parts.join(' · ') || '无任务';
+            }}
+        }})();
+        """
+        self.web.page().runJavaScript(js)
 
     def _expand_action_markers(self, text: str) -> str:
         """
@@ -1791,86 +2322,6 @@ class MarkdownPreview(QWidget):
         result_parts.append(self._URL_RE.sub(_replace_url, text[last_end:]))
         return "".join(result_parts)
 
-    def _add_execute_buttons(self, html: str) -> str:
-        """
-        在 HTML 中查找代码块，为 wsl/powershell/gitbash 代码块添加执行按钮。
-        代码块默认可折叠，使用 JS 函数 onExecClicked(index, terminalType) 与 Python 通信。
-
-        支持代码块内的 OUT: <path> 语句：声明执行结果文件路径，
-        渲染时自动在该代码块下方显示文件内容（可折叠），并从代码中移除 OUT 行（不当作命令执行）。
-        """
-        def _replace_code_block(match):
-            lang = match.group(1).lower()
-            code = match.group(2)
-            # 解码 HTML 实体：使用标准库 html.unescape
-            code = _html.unescape(code)
-
-            # 只处理 wsl、powershell、gitbash 代码块
-            if lang not in ("wsl", "powershell", "ps", "pwsh", "gitbash", "git_bash", "bash"):
-                return match.group(0)
-
-            # 解析并移除 OUT: 行（声明执行结果文件路径，不当作命令执行）
-            out_paths = [m.strip() for m in self._OUT_LINE_RE.findall(code)]
-            if out_paths:
-                code = self._OUT_LINE_RE.sub('', code)
-                # 清理移除后留下的多余空行（连续空行压成单个）
-                code = re.sub(r'\n{3,}', '\n\n', code).strip()
-
-            # 确定终端类型和显示标签
-            if lang in ("powershell", "ps", "pwsh"):
-                terminal_type = "powershell"
-                display_lang = "powershell"
-                btn_class = "exec-btn exec-btn-ps"
-            elif lang in ("gitbash", "git_bash", "bash"):
-                terminal_type = "gitbash"
-                display_lang = "git bash"
-                btn_class = "exec-btn exec-btn-gitbash"
-            else:
-                terminal_type = "wsl"
-                display_lang = "wsl"
-                btn_class = "exec-btn exec-btn-wsl"
-
-            # 存储代码块信息（code 已移除 OUT 行）
-            index = len(self._code_blocks)
-            self._code_blocks.append({
-                "code": code,
-                "lang": lang,
-                "terminal": terminal_type,
-            })
-
-            # 构建带执行按钮的可折叠代码块
-            # 使用解码后的 code 重新转义，确保 < > & " 等字符被正确转义
-            # quote=True 转义引号，避免 highlight.js 安全警告
-            escaped_code = _html.escape(code, quote=True)
-            # 获取代码第一行作为摘要（使用解码后的 code），并转义防止破坏 HTML
-            first_line = code.strip().split('\n')[0][:50] if code.strip() else ""
-            if len(first_line) >= 50:
-                first_line += "..."
-            first_line = _html.escape(first_line, quote=True)
-            wrapped_html = f"""
-            <div class="collapsible-code-block">
-                <details>
-                    <summary>
-                        <div class="exec-bar">
-                            <button class="{btn_class}" onclick="event.stopPropagation(); onExecClicked({index}, '{terminal_type}')">▶ 执行</button>
-                            <span class="exec-label">{display_lang} — {first_line}</span>
-                        </div>
-                    </summary>
-                    <pre><code id="code-{index}" class="language-{lang}" contenteditable="plaintext-only" spellcheck="false">{escaped_code}</code></pre>
-                </details>
-            </div>
-            """
-            # 若有 OUT 声明，在代码块下方追加输出内容折叠块
-            if out_paths:
-                output_html = "".join(
-                    self._build_output_block_html(p) for p in out_paths
-                )
-                wrapped_html = wrapped_html + output_html
-
-            return wrapped_html
-
-        return self._CODE_BLOCK_RE.sub(_replace_code_block, html)
-
 
 class MarkdownTextEdit(QWebEngineView):
     """
@@ -1885,15 +2336,16 @@ class MarkdownTextEdit(QWebEngineView):
         self._pending_text = ""  # 累积待渲染的文本
         self._render_timer = None  # 防抖定时器
 
-        # HTML 模板：引入 marked.js 和 highlight.js，前端实时渲染
-        self._html_template = """<!DOCTYPE html>
+        # HTML 模板：引入 marked.js 和 highlight.js，前端实时渲染（资源内联，见 _read_asset）
+        self._html_template = (
+            """<!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.3.0/github-markdown.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>@@GITHUB_MARKDOWN_CSS@@</style>
+    <style>@@HIGHLIGHT_GITHUB_CSS@@</style>
+    <script>@@HIGHLIGHT_JS@@</script>
+    <script>@@MARKED_JS@@</script>
     <script>
         // 抑制 ResizeObserver 警告（频繁内容更新导致）
         window.addEventListener("error", function(e) {
@@ -1949,6 +2401,11 @@ class MarkdownTextEdit(QWebEngineView):
 <div id="content-container"></div>
 </body>
 </html>"""
+            .replace("@@GITHUB_MARKDOWN_CSS@@", _read_asset("github-markdown.min.css"))
+            .replace("@@HIGHLIGHT_GITHUB_CSS@@", _read_asset("highlight-github.min.css"))
+            .replace("@@HIGHLIGHT_JS@@", _read_asset("highlight.min.js"))
+            .replace("@@MARKED_JS@@", _read_asset("marked.min.js"))
+        )
 
         # 初始化页面
         self.setHtml(self._html_template)

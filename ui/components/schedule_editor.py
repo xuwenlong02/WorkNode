@@ -17,7 +17,7 @@ from core.schedule_parser import (
     parse_schedule, normalize_title, find_step_by_title,
 )
 from config.settings import load_settings
-from core.task_list import toggle_task_status_in_text
+from core.task_list import parse_task_sections, toggle_task_status_in_text
 
 # 状态映射
 _STATUS_TO_LABEL = {
@@ -319,22 +319,42 @@ class ScheduleEditor(QWidget):
             self.detail_preview.clear()
 
     def _on_task_toggle(self, title: str, status: str) -> None:
-        """预览区任务勾选切换：改写编辑框文本中的 @STATUS 行并持久化。
+        """预览区任务状态下拉框选择：把新状态写回任务列表项并持久化。
 
-        状态从 done 切回 pending 时可能收到旧的 pending 值，按信号语义强制映射：
-        title 唯一时直接切换，避免重复保存循环。
+        status 为下拉框直选的目标状态（pending/in_progress/ai_done/done/
+        blocked，见 core.task_list.STATUS_ALL）。预览**不整页重渲**——
+        set_markdown 会重建文档把滚动位置打回顶部，用户每次切换都得重新
+        翻回该任务；这里阻断 textChanged 触发的 _refresh_preview，改为
+        update_task_item_status 就地修补 DOM。
         """
         if not title:
             return
         raw = self.detail_edit.toPlainText()
-        # status 已是目标状态；但预览勾选本身来自渲染态，这里只做一次幂等写入
-        new_status = "done" if status == "done" else "pending"
-        updated = toggle_task_status_in_text(raw, title, new_status)
+        updated = toggle_task_status_in_text(raw, title, status)
         if updated == raw:
+            # 状态本就一致，或 DOM 与编辑文本不一致（未命中同名任务）：
+            # 把下拉框复位回该任务在文本中的实际状态，避免显示失真
+            current = self._find_task_status(raw, title)
+            if current and current != status:
+                self.detail_preview.update_task_item_status(title, current)
             return
+        # 更新编辑器文本但不触发 textChanged（其处理链会整页重渲预览）
+        self.detail_edit.blockSignals(True)
         self.detail_edit.setPlainText(updated)
-        self._refresh_preview()
+        self.detail_edit.blockSignals(False)
+        # 预览就地更新（保持滚动位置），并同步 buffer 供后续全量重渲
+        self.detail_preview.update_task_item_status(
+            title, status, updated_markdown=updated
+        )
         self.save()
+
+    def _find_task_status(self, raw: str, title: str) -> str | None:
+        """查找编辑文本中同名任务的当前状态（找不到返回 None）。"""
+        norm = title.strip()
+        for task in parse_task_sections(raw):
+            if task.title == norm:
+                return task.status
+        return None
 
     def _show_status_menu(self) -> None:
         """弹出状态选择菜单"""

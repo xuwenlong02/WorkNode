@@ -60,6 +60,7 @@ class EditorPanel(QWidget):
     # 信号
     file_saved = pyqtSignal(str, str)  # (path, content)
     file_opened = pyqtSignal(str)  # (path) 文件被打开
+    base_dir_selected = pyqtSignal(str)  # (path) 用户设置某目录为基准目录
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -110,6 +111,7 @@ class EditorPanel(QWidget):
         # 左侧：文件树
         self.file_tree = FileTreeWidget()
         self.file_tree.file_opened.connect(self._on_tree_file_opened)
+        self.file_tree.base_dir_selected.connect(self.base_dir_selected.emit)
         splitter.addWidget(self.file_tree)
 
         # 右侧：编辑器标签页
@@ -130,9 +132,9 @@ class EditorPanel(QWidget):
     # ---------- 公共接口 ----------
 
     def set_project_path(self, path: str) -> None:
-        """设置项目路径"""
+        """设置项目路径（项目根目录，作为文件树「回到根目录」的目标）"""
         self._current_project_path = path
-        self.file_tree.set_root_path(path)
+        self.file_tree.set_root_path(path, reset_original=True)
 
     def open_file(self, path: str) -> None:
         """打开文件"""

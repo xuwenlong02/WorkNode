@@ -1,6 +1,7 @@
 """SDK 消息处理"""
 
 import difflib
+import json
 from typing import Callable, Optional
 
 from claude_agent_sdk import (
@@ -13,7 +14,7 @@ from claude_agent_sdk import (
     UserMessage,
 )
 
-from core.ai_module.logger import logger, _truncate
+from .logger import logger, _truncate
 
 
 # 类型别名
@@ -41,12 +42,31 @@ def _emit_tool_use_summary(block: ToolUseBlock, emit_output: EmitOutput) -> None
     emit_output(f"\n🔧 {summary}\n", f"tool_use({block.id})")
 
 
+def _fmt_usage_compact(data: dict) -> str:
+    """从 progress/usage 的 data 里提取简洁的费用/令牌摘要（无可展示内容返回空串）。"""
+    parts = []
+    cost = data.get("cost") or data.get("total_cost")
+    if isinstance(cost, dict):
+        cost = cost.get("total_cost_usd") or cost.get("value")
+    if isinstance(cost, (int, float)) and cost:
+        parts.append(f"cost=${float(cost):.4f}")
+    tokens = data.get("tokens") or {}
+    if isinstance(tokens, dict):
+        inp = tokens.get("input")
+        out = tokens.get("output")
+        if inp is not None or out is not None:
+            parts.append(f"in={inp or 0} out={out or 0}")
+    return " ".join(parts)
+
+
 def handle_system_message(message: SystemMessage, emit_output: EmitOutput) -> None:
-    """处理 SystemMessage
+    """处理 SystemMessage（含其子类 TaskStarted/TaskProgress/TaskNotification/
+    TaskUpdated/MirrorError/HookEvent：都带 subtype + data 字段）。
 
     SDK dataclass: subtype: str, data: dict[str, Any]
+    原则：任何 SystemMessage 都要在 AI 输出面板可见，未知 subtype 兜底打印 data。
     """
-    subtype = getattr(message, "subtype", None)
+    subtype = getattr(message, "subtype", None) or ""
     data = getattr(message, "data", {})
     if not isinstance(data, dict):
         data = {}
@@ -73,17 +93,58 @@ def handle_system_message(message: SystemMessage, emit_output: EmitOutput) -> No
         compact_text = data.get("text", "")
         if compact_text:
             emit_output(compact_text, f"system:{subtype}")
+    elif subtype == "informational":
+        # 信息性消息（如模型无法恢复、自动压缩通知），字段可能是 message/content
+        info = data.get("message") or data.get("content") or data.get("text", "")
+        if info:
+            logger.debug("SystemMessage informational: %s", _truncate(str(info), 200))
+            emit_output(f"ℹ️ {info}", f"system:{subtype}")
+    elif subtype == "progress":
+        # 流式进度（费用/令牌），频率高，UI 侧节流展示
+        summary = _fmt_usage_compact(data)
+        if summary:
+            emit_output(f"📈 {summary}", f"system:{subtype}")
+    elif subtype == "usage":
+        # 会话用量汇总（费用/令牌）
+        summary = _fmt_usage_compact(data)
+        if summary:
+            emit_output(f"📊 {summary}", f"system:{subtype}")
+    elif subtype == "input":
+        # Claude 正在执行的输入（工具输入 / 提示词），截断展示
+        prompt = data.get("prompt", "")
+        if prompt:
+            emit_output(f"✏️ 输入: {_truncate(str(prompt), 300)}", f"system:{subtype}")
+    elif subtype == "mirror_error":
+        # SessionStore 镜像失败（非致命）
+        key = data.get("key") or getattr(message, "key", "")
+        error = data.get("error") or getattr(message, "error", "")
+        if error:
+            emit_output(f"⚠️ SessionStore 镜像失败: key={key} {error}", f"system:{subtype}")
     elif subtype.startswith("task_"):
         # 后台任务系统消息（task_started/task_progress/task_notification/task_updated）
         desc = data.get("description") or data.get("text", "")
         if desc:
             logger.debug("SystemMessage task: subtype=%s desc=%s", subtype, _truncate(str(desc), 100))
             emit_output(f"⏳ 后台任务: {desc}", f"system:{subtype}")
+    elif subtype == "thinking_tokens":
+        # 高频思考令牌遥测（每 ~1 token 一条，estimated_tokens_delta≈1）：
+        # 不展示原始 JSON。只发射紧凑单行，由 UI 侧节流 + 原地更新
+        # （同一位置内容变化，不换行堆积，见 main_window._handle_ai_output）
+        tokens = data.get("estimated_tokens")
+        if tokens:
+            logger.debug("SystemMessage thinking_tokens: estimated=%s", tokens)
+            emit_output(f"💭 思考中 ({tokens} tokens)", f"system:{subtype}")
     else:
-        text = data.get("text", "")
+        # 未知 subtype：取常见文本字段；都没有则兜底打印整个 data，保证信息不丢
+        text = (data.get("text") or data.get("message") or data.get("content")
+                or data.get("description") or "")
         if text:
-            logger.debug("分发 system: subtype=%s text=%s", subtype, _truncate(text, 100))
-            emit_output(text, f"system:{subtype}")
+            logger.debug("分发 system: subtype=%s text=%s", subtype, _truncate(str(text), 100))
+            emit_output(str(text), f"system:{subtype}")
+        elif data:
+            dump = json.dumps(data, ensure_ascii=False, default=str)
+            logger.debug("分发 system(unknown): subtype=%s data=%s", subtype, _truncate(dump, 200))
+            emit_output(f"[system:{subtype}] {_truncate(dump, 300)}", f"system:{subtype}")
 
 
 def handle_assistant_message(

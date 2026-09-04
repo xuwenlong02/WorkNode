@@ -19,10 +19,12 @@ class FileTreeWidget(QWidget):
     file_selected = pyqtSignal(str)  # (path) 用户选择了文件
     file_opened = pyqtSignal(str)  # (path) 用户双击打开文件
     file_created = pyqtSignal(str)  # (path) 新建文件/文件夹后刷新
+    base_dir_selected = pyqtSignal(str)  # (path) 用户设置某目录为基准目录
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._root_path: str = ""
+        self._original_root_path: str = ""  # 项目根目录（「回到根目录」的目标）
         self._expanded_items: set = set()
         self._clipboard: dict | None = None  # 剪切板数据
         self._init_ui()
@@ -106,11 +108,19 @@ class FileTreeWidget(QWidget):
 
         layout.addWidget(self.tree)
 
-    def set_root_path(self, path: str) -> None:
-        """设置根目录"""
+    def set_root_path(self, path: str, reset_original: bool = False) -> None:
+        """设置根目录。
+
+        Args:
+            path: 新的根目录。
+            reset_original: True 表示这是项目根目录，覆盖「回到根目录」的目标；
+                False（默认）表示基目录导航，保留原项目根目录不变。
+        """
         if not path or not os.path.isdir(path):
             return
 
+        if reset_original or not self._original_root_path:
+            self._original_root_path = path
         self._root_path = path
         self._expanded_items.clear()
         self._load_tree()
@@ -148,10 +158,6 @@ class FileTreeWidget(QWidget):
         files = []
 
         for entry in entries:
-            # 跳过隐藏文件和目录
-            if entry.startswith('.'):
-                continue
-
             full_path = os.path.join(path, entry)
             if os.path.isdir(full_path):
                 dirs.append(entry)
@@ -274,6 +280,23 @@ class FileTreeWidget(QWidget):
             }
         """)
 
+        # 设置基目录（文件夹）：将所选目录作为基准目录，文件树重置到该目录，终端同步切换
+        if is_dir:
+            set_base_action = menu.addAction("🗂 设置基目录")
+            set_base_action.triggered.connect(lambda: self._set_base_dir(path))
+            menu.addSeparator()
+
+        # 基目录导航：回到上一级 / 回到根目录（作用于整个文件树，与右键对象无关）
+        go_up_action = menu.addAction("⬆️ 回到上一级")
+        go_up_action.setEnabled(self._can_go_up())
+        go_up_action.triggered.connect(self.go_up_one_level)
+
+        go_root_action = menu.addAction("🏠 回到根目录")
+        go_root_action.setEnabled(self._can_go_to_root())
+        go_root_action.triggered.connect(self.go_to_root)
+
+        menu.addSeparator()
+
         # 新建文件（文件夹）
         if is_dir:
             new_file_action = menu.addAction("📄 新建文件")
@@ -332,6 +355,42 @@ class FileTreeWidget(QWidget):
         menu.exec(self.tree.viewport().mapToGlobal(position))
 
     # ── 菜单动作实现 ──
+
+    def _set_base_dir(self, dir_path: str) -> None:
+        """设置基目录：把所选目录作为基准目录（重新以该目录为根），并通知上层同步终端"""
+        if not dir_path or not os.path.isdir(dir_path):
+            return
+        # 用 set_root_path 重载树；不 reset_original，保留「回到根目录」的项目根记录
+        self.set_root_path(dir_path)
+        self.base_dir_selected.emit(dir_path)
+
+    # ── 基目录导航 ──
+
+    def _can_go_up(self) -> bool:
+        """当前基准目录是否能继续向上（存在有效父目录）"""
+        if not self._root_path:
+            return False
+        parent = os.path.dirname(self._root_path)
+        return bool(parent) and parent != self._root_path and os.path.isdir(parent)
+
+    def go_up_one_level(self) -> None:
+        """回到上一级：把当前基准目录的父目录设为新的基目录"""
+        if not self._can_go_up():
+            return
+        parent = os.path.dirname(self._root_path)
+        self.set_root_path(parent)
+        self.base_dir_selected.emit(parent)
+
+    def _can_go_to_root(self) -> bool:
+        """是否能回到项目根目录（已记录原始根目录且当前不在其上）"""
+        return bool(self._original_root_path) and self._root_path != self._original_root_path
+
+    def go_to_root(self) -> None:
+        """回到根目录：回到项目根目录（set_project_path 时记录的原始根）"""
+        if not self._can_go_to_root():
+            return
+        self.set_root_path(self._original_root_path)
+        self.base_dir_selected.emit(self._original_root_path)
 
     def _create_new_file(self, dir_path: str) -> None:
         """在指定目录下新建文件"""

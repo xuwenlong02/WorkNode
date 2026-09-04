@@ -25,10 +25,13 @@ class SkillManagerPanel(QWidget):
     AI 输出 Dock，也不写入任何项目的 ai_out.md。
     """
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, main_window=None):
         super().__init__(parent)
         self._skills: list[SkillInfo] = []
         self._current_skill: SkillInfo | None = None
+        # MainWindow 由构造注入（多项目并行后不再用 activeWindow() 爬取——
+        # 悬浮 AI 窗口激活时 activeWindow() 会拿错窗口）
+        self._main_window = main_window
         self._setup_ui()
 
     def _setup_ui(self) -> None:
@@ -185,10 +188,12 @@ class SkillManagerPanel(QWidget):
             # 恢复按钮状态
             self._set_analyze_button(False)
 
-        # 获取 MainWindow 实例并调用 run_ai
-        from PyQt6.QtWidgets import QApplication
-        app = QApplication.instance()
-        main_window = app.activeWindow() if app else None
+        # 获取 MainWindow 实例并调用 run_ai（构造注入优先，兼容旧父链查找）
+        main_window = self._main_window
+        if main_window is None:
+            from PyQt6.QtWidgets import QApplication
+            app = QApplication.instance()
+            main_window = app.activeWindow() if app else None
         if hasattr(main_window, 'run_ai'):
             main_window.run_ai(
                 user_prompt=prompt,
@@ -198,6 +203,7 @@ class SkillManagerPanel(QWidget):
                 on_result=_on_result,
                 max_turns=3,
                 output_widget=self.skill_ai_output,
+                workspace_key="_skill",
             )
         else:
             QMessageBox.warning(self, "错误", "无法获取 MainWindow 实例")

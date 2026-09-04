@@ -413,6 +413,16 @@ class TerminalWidget(QWidget):
                 self._pty.write("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\r\n")
                 self._pty.write("$OutputEncoding = [System.Text.Encoding]::UTF8\r\n")
 
+            # 同步 PTY 尺寸到 xterm.js 实际大小（修复启动期尺寸丢失导致的乱码）：
+            # PTY 启动前 fitAddon.fit() 的 onResize 被 _on_resize 丢弃（_pty 为空），
+            # 若 PTY 停在默认 80x24 而 xterm.js 宽度不同，ConPTY 输出的绝对光标
+            # 定位/换行按 80 列计算 → 渲染错位、字符重叠。fitTerminal() 会再次
+            # 触发 onResize → _on_resize → setwinsize 同步（此时 _pty 已就绪）。
+            try:
+                self.web.page().runJavaScript("fitTerminal()")
+            except Exception:
+                pass
+
             # 应用启动早期缓存的工作目录（软件启动时项目加载先于 PTY 就绪）
             if self._pending_cwd:
                 pending = self._pending_cwd
@@ -492,7 +502,7 @@ class TerminalWidget(QWidget):
     @pyqtSlot(int, int)
     def _on_resize(self, cols: int, rows: int):
         """调整终端大小"""
-        if self._pty:
+        if self._pty and cols > 0 and rows > 0:
             try:
                 self._pty.setwinsize(rows, cols)
             except Exception:
@@ -760,6 +770,20 @@ class TerminalWidget(QWidget):
         return normalized
 
     # ---------- 清理 ----------
+    def showEvent(self, event):
+        """终端变为可见时重新适配尺寸。
+
+        输出 Dock 在「开始工作」界面才显示：若 PTY 启动时容器不可见，
+        fitAddon.fit() 抛异常（0 尺寸）被忽略，PTY 会停在默认 80x24。
+        这里在每次可见时重新 fit，确保 ConPTY 与 xterm.js 宽度一致。
+        """
+        super().showEvent(event)
+        if self._pty and self._pty.isalive():
+            try:
+                self.web.page().runJavaScript("fitTerminal()")
+            except Exception:
+                pass
+
     def closeEvent(self, event):
         self.stop()
         event.accept()

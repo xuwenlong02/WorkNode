@@ -11,7 +11,7 @@ import threading
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
-from core.ai_module.logger import logger
+from .logger import logger
 
 # 快照回调：(items: list[dict]) -> None
 TaskListCallback = Callable[[list[dict]], None]

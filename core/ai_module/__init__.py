@@ -10,15 +10,20 @@
 - options_builder.py: ClaudeAgentOptions 构建
 - message_handler.py: SDK 消息处理
 - client.py: ClaudeAIClient 客户端及 run_claude 入口
+- skills.py: 技能注册表（提示词模板扩展，宿主按名注入）
+- actions.py: 动作注册表（宿主 Python 函数 → 进程内 MCP 工具）
 """
 
-from core.ai_module.config import ClaudeConfig
-from core.ai_module.client import (
+from .config import ClaudeConfig
+from .client import (
     run_claude,
     stop_claude,
     force_kill_claude,
     is_claude_running,
+    remove_client,
 )
+from .skills import SkillRegistry, Skill, get_skill_registry
+from .actions import ActionRegistry, ActionSpec, get_action_registry
 
 __all__ = [
     "ClaudeConfig",
@@ -26,4 +31,13 @@ __all__ = [
     "stop_claude",
     "force_kill_claude",
     "is_claude_running",
+    "remove_client",
+    # 技能扩展
+    "SkillRegistry",
+    "Skill",
+    "get_skill_registry",
+    # 动作扩展
+    "ActionRegistry",
+    "ActionSpec",
+    "get_action_registry",
 ]

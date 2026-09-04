@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-module"
+version = "0.2.0"
+description = "基于 Claude Agent SDK 的 AI 调用库：流式回调客户端 + skills 提示词扩展 + actions 工具扩展"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "claude-agent-sdk>=0.1.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[tool.setuptools]
+# 包源码就在仓库顶层（目录名带连字符不能直接 import），
+# 通过 package-dir 把顶层映射为 ai_module 包，pip install -e 后 `import ai_module` 即可用
+packages = ["ai_module"]
+package-dir = { "ai_module" = "." }

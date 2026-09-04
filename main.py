@@ -33,55 +33,9 @@ def main() -> None:
     app = QApplication(sys.argv)
     app.setApplicationName("WorkBuddy")
 
-    # 全局样式
-    app.setStyleSheet("""
-        QMainWindow {
-            background-color: #f5f6fa;
-        }
-        QTreeWidget {
-            font-size: 13px;
-        }
-        QTextEdit {
-            font-size: 13px;
-        }
-        QTableWidget {
-            font-size: 13px;
-        }
-        QPushButton {
-            padding: 6px 14px;
-            border: 1px solid #bdc3c7;
-            border-radius: 4px;
-            background-color: #ffffff;
-        }
-        QPushButton:hover {
-            background-color: #ecf0f1;
-        }
-        QPushButton:pressed {
-            background-color: #d5dbdb;
-        }
-        QGroupBox {
-            font-weight: bold;
-            border: 1px solid #bdc3c7;
-            border-radius: 4px;
-            margin-top: 8px;
-            padding-top: 16px;
-        }
-        QGroupBox::title {
-            subcontrol-origin: margin;
-            left: 10px;
-            padding: 0 5px;
-        }
-        QComboBox {
-            padding: 4px 8px;
-            border: 1px solid #bdc3c7;
-            border-radius: 4px;
-        }
-        QLineEdit {
-            padding: 4px 8px;
-            border: 1px solid #bdc3c7;
-            border-radius: 4px;
-        }
-    """)
+    # 全局主题：Fusion style + token QSS（由 ui.theme 生成，可切换、不随系统）
+    from ui.theme import apply_theme, current_theme_name
+    apply_theme(app, current_theme_name(app), persist=False)
 
     window = MainWindow()
     window.show()

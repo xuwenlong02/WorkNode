@@ -5,16 +5,20 @@
 """
 
 import logging
+import os
 import sys
 
 # 创建专用 logger
 logger = logging.getLogger("ai_module")
-logger.setLevel(logging.DEBUG)
+# 默认只打 WARNING（DEBUG 的 SystemMessage/thinking_tokens 逐条日志会在终端翻滚）。
+# 需要排查时用环境变量 AI_MODULE_LOG_LEVEL=DEBUG 临时打开；分析日志走工作流 UI 展示。
+_log_level = getattr(logging, os.environ.get("AI_MODULE_LOG_LEVEL", "WARNING").upper(), logging.WARNING)
+logger.setLevel(_log_level)
 
 # 避免重复添加 handler
 if not logger.handlers:
     handler = logging.StreamHandler(sys.stderr)
-    handler.setLevel(logging.DEBUG)
+    handler.setLevel(_log_level)
     formatter = logging.Formatter(
         "[AI] %(asctime)s.%(msecs)03d %(levelname)s %(message)s",
         datefmt="%H:%M:%S",
