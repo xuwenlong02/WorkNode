@@ -1,0 +1,142 @@
+# -*- coding: utf-8 -*-
+"""AI 用量展示简化验证脚本。
+
+用户反馈：每次 AI 获取结果后不应把 SDK 原始 usage 一股脑用表格显示那么多信息，
+只需 模型 / 输入输出 token 用量 / 缓存命中率 / 费用 四项。本验证覆盖：
+
+  1. build_usage_summary：model_usage 完整路径 / usage 回退 / 空 / 多模型合并
+  2. 源码断言：message_handler 用 build_usage_summary 上报精简字段；
+     main_window._handle_ai_usage 不再渲染整表（无 usage.items() 循环 + 无 表格分隔行），
+     且渲染四项指标。
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from core.ai_module.message_handler import build_usage_summary
+from core.ai_config import AIProjectConfig, compute_cost
+
+PASSED = 0
+FAILED = 0
+
+
+def check(label: str, cond: bool, detail: str = "") -> None:
+    global PASSED, FAILED
+    if cond:
+        PASSED += 1
+        print(f"[OK] {label}")
+    else:
+        FAILED += 1
+        print(f"[FAIL] {label} {detail}")
+
+
+class _FakeMsg:
+    def __init__(self, model_usage=None, usage=None, total_cost_usd=None):
+        self.model_usage = model_usage
+        self.usage = usage
+        self.total_cost_usd = total_cost_usd
+
+
+def main() -> int:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+    # 1. model_usage 完整路径
+    m = _FakeMsg(
+        model_usage={"glm-5.2": {
+            "inputTokens": 1000, "outputTokens": 50,
+            "cacheReadInputTokens": 900, "cacheCreationInputTokens": 100,
+            "costUSD": 0.0123, "canonicalModel": "glm-5.2",
+        }},
+        usage={"input_tokens": 1000, "output_tokens": 50},
+    )
+    s = build_usage_summary(m)
+    check("model_usage 完整 → 提炼 5 个指标",
+          s == {"model": "glm-5.2", "input_tokens": 1000, "output_tokens": 50,
+                "cache_read_tokens": 900, "cache_creation_tokens": 100, "cost_usd": 0.0123},
+          f"got={s}")
+    check("model_usage 路径无泄漏内部键", set(s.keys()) ==
+          {"model", "input_tokens", "output_tokens", "cache_read_tokens",
+           "cache_creation_tokens", "cost_usd"})
+
+    # 2. usage 回退路径（下划线键 + total_cost_usd）
+    m2 = _FakeMsg(
+        usage={"input_tokens": 500, "output_tokens": 20,
+               "cache_read_input_tokens": 300, "cache_creation_input_tokens": 50},
+        total_cost_usd=0.0045,
+    )
+    s2 = build_usage_summary(m2)
+    check("usage 回退 → 提炼指标",
+          s2 == {"input_tokens": 500, "output_tokens": 20,
+                 "cache_read_tokens": 300, "cache_creation_tokens": 50, "cost_usd": 0.0045},
+          f"got={s2}")
+
+    # 3. 多模型（fallback）合并
+    m3 = _FakeMsg(
+        model_usage={
+            "model-a": {"inputTokens": 100, "outputTokens": 10, "canonicalModel": "model-a"},
+            "model-b": {"inputTokens": 200, "outputTokens": 20, "canonicalModel": "model-b"},
+        },
+    )
+    s3 = build_usage_summary(m3)
+    check("多模型合并（model 用 + 连接，token 累加）",
+          s3.get("model") == "model-a + model-b" and s3.get("input_tokens") == 300,
+          f"got={s3}")
+
+    # 4. 空（无任何用量）→ {}
+    check("无用量 → 空 dict（调用方不展示）", build_usage_summary(_FakeMsg()) == {})
+
+    # 4.5 compute_cost（按配置单价自算，避免网关注虚高）
+    usage = {"input_tokens": 351294, "output_tokens": 3710,
+             "cache_read_tokens": 523264, "cache_creation_tokens": 0}
+    check("compute_cost 无配置 → 返回 fallback（网关值）",
+          compute_cost(usage, None, fallback=2.1109) == 2.1109
+          and compute_cost(usage, AIProjectConfig(), fallback=2.1109) == 2.1109)
+    c = AIProjectConfig(price_input_per_m=0.5, price_output_per_m=1.5,
+                        price_cache_read_per_m=0.1, price_cache_write_per_m=0.4)
+    got = compute_cost(usage, c)
+    expected = 351294 * 0.5 / 1e6 + 3710 * 1.5 / 1e6 + 523264 * 0.1 / 1e6
+    check("compute_cost 按配置单价自算",
+          got is not None and abs(got - expected) < 1e-9, f"got={got} expected={expected}")
+    check("compute_cost 部分配置（仅 input 价）只算该分项",
+          abs(compute_cost(usage, AIProjectConfig(price_input_per_m=1.0)) - 351294 / 1e6) < 1e-9)
+
+    # 5. 源码断言
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    src_mh = open(os.path.join(repo_root, "core", "ai_module", "message_handler.py"), encoding="utf-8").read()
+    check("message_handler 用 build_usage_summary 上报精简字段",
+          "summary = build_usage_summary(message)" in src_mh
+          and "emit_usage(summary)" in src_mh
+          and "def build_usage_summary" in src_mh)
+
+    src_mw = open(os.path.join(repo_root, "ui", "main_window.py"), encoding="utf-8").read()
+    check("main_window 不再渲染整表（无 usage.items() 循环）",
+          "for key, value in usage.items()" not in src_mw and "|---|---|" not in src_mw)
+    check("main_window 渲染四项指标",
+          all(t in src_mw for t in ["- 模型:", "- 输入 tokens:", "- 输出 tokens:",
+                                    "- 缓存命中率:", "- 费用:"]),
+          f"model={'- 模型:' in src_mw}, in={'- 输入 tokens:' in src_mw}, "
+          f"out={'- 输出 tokens:' in src_mw}, hit={'- 缓存命中率:' in src_mw}, "
+          f"cost={'- 费用:' in src_mw}")
+    check("缓存命中率按 缓存读 / (读+新鲜+写) 计算",
+          "cr / denom * 100" in src_mw and "denom = inp + cr + cc" in src_mw)
+    check("main_window 费用优先用配置单价自算并标注来源",
+          "ai_config.compute_cost(usage, cfg, fallback=None)" in src_mw
+          and 'cost_basis = "配置单价计算"' in src_mw
+          and 'cost_basis = "网关注"' in src_mw
+          and 'cfg = getattr(ctx.panel, "_ai_cfg", None) if ctx.panel else None' in src_mw)
+    src_cfg = open(os.path.join(repo_root, "core", "ai_config.py"), encoding="utf-8").read()
+    check("ai_config 支持配置单价字段",
+          all(f in src_cfg for f in ["price_input_per_m", "price_output_per_m",
+                                     "price_cache_read_per_m", "price_cache_write_per_m"])
+          and "def compute_cost" in src_cfg)
+
+    print(f"\n=== {'ALL VERIFICATIONS PASSED' if FAILED == 0 else str(FAILED) + ' FAILED'} ({PASSED} passed) ===")
+    sys.exit(1 if FAILED else 0)
+
+
+if __name__ == "__main__":
+    main()

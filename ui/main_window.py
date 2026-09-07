@@ -34,6 +34,7 @@ from core.ai_output import (
     read_ai_output,
     append_ai_output as append_ai_out_file,
 )
+import core.ai_config as ai_config
 
 
 # ──────────────────────────── 终端注册表 ────────────────────────────
@@ -1011,6 +1012,22 @@ class MainWindow(QMainWindow):
         session_id: str | None = None,
         resume: bool = False,
         fork_session: bool = False,
+        # ——— 每项目 AI 配置字段（P0+P1，默认 None/空，不影响现有调用）———
+        fallback_model: str | None = None,
+        disallowed_tools: list[str] | None = None,
+        permission_prompt_tool_name: str | None = None,
+        system_prompt_preset: str | None = None,
+        system_prompt_append: str = "",
+        skills: list[str] | None = None,
+        mcp_servers: list[dict] | None = None,
+        env_vars: list[dict] | None = None,
+        max_budget_usd: float | None = None,
+        continue_conversation: bool = False,
+        max_thinking_tokens: int | None = None,
+        thinking: bool = False,
+        effort: str | None = None,
+        output_format: str | None = None,
+        session_store_flush: str | None = None,
         on_session_id: Callable[[str], None] | None = None,
         on_usage: Callable[[dict], None] | None = None,
         output_widget: MarkdownPreview | None = None,
@@ -1107,6 +1124,22 @@ class MainWindow(QMainWindow):
             permission_mode=permission_mode,
             allowed_tools=allowed_tools,
             max_turns=max_turns,
+            # ——— 每项目 AI 配置字段 ———
+            fallback_model=fallback_model,
+            disallowed_tools=disallowed_tools,
+            permission_prompt_tool_name=permission_prompt_tool_name,
+            system_prompt_preset=system_prompt_preset,
+            system_prompt_append=system_prompt_append,
+            skills=skills,
+            mcp_servers=mcp_servers,
+            env_vars=env_vars,
+            max_budget_usd=max_budget_usd,
+            continue_conversation=continue_conversation,
+            max_thinking_tokens=max_thinking_tokens,
+            thinking=thinking,
+            effort=effort,
+            output_format=output_format or "stream-json",
+            session_store_flush=session_store_flush,
             on_task_list=_on_task_list,
             on_ask_user=_on_ask_user,
             on_permission_request=_on_permission_request,
@@ -1230,17 +1263,46 @@ class MainWindow(QMainWindow):
             ctx.ai_on_result(full_result)
 
     def _handle_ai_usage(self, ctx: ProjectWorkspace, usage: dict) -> None:
-        """主线程槽：处理 AI usage（token 用量等），显示到面板并触发 on_usage 回调"""
+        """主线程槽：处理 AI usage（token 用量等），显示到面板并触发 on_usage 回调。
+
+        只展示用户关心的 4 项：模型 / 输入输出 token 用量 / 缓存命中率 / 费用，
+        不把 SDK 原始 usage 里的全部内部键一股脑用表格往外浮（信息过载）。
+        入参为 message_handler.build_usage_summary 精简后的字段集。
+        """
         if not self._ws_alive(ctx):
             return
-        # 格式化 usage 为 Markdown 表格
-        lines = ["\n---\n**Token 用量统计**\n"]
-        lines.append("| 指标 | 值 |")
-        lines.append("|---|---|")
-        for key, value in usage.items():
-            if key == "iterations":
-                continue
-            lines.append(f"| {key} | `{value}` |")
+        inp = usage.get("input_tokens", 0)
+        out = usage.get("output_tokens", 0)
+        cr = usage.get("cache_read_tokens", 0)
+        cc = usage.get("cache_creation_tokens", 0)
+        model = usage.get("model", "")
+        cost = usage.get("cost_usd")
+
+        # 费用：优先用项目配置的真实单价自算（网关上报的 total_cost_usd 常按
+        # Claude 价/加倍率，对自有便宜模型虚高）；未配置单价则回退网关注。
+        cost_basis = "配置单价计算"
+        cfg = getattr(ctx.panel, "_ai_cfg", None) if ctx.panel else None
+        computed = ai_config.compute_cost(usage, cfg, fallback=None)
+        if computed is not None:
+            cost = computed
+        else:
+            cost_basis = "网关注"
+
+        lines = ["\n---\n**用量统计**\n"]
+        if model:
+            lines.append(f"- 模型: `{model}`")
+        in_detail = f"`{inp}`"
+        if cr or cc:
+            in_detail += f"（缓存命中 `{cr}` · 缓存写入 `{cc}`）"
+        lines.append(f"- 输入 tokens: {in_detail}")
+        lines.append(f"- 输出 tokens: `{out}`")
+        denom = inp + cr + cc
+        if denom > 0 and cr:
+            lines.append(f"- 缓存命中率: `{cr / denom * 100:.1f}%`")
+        else:
+            lines.append("- 缓存命中率: `—`")
+        if cost is not None:
+            lines.append(f"- 费用: `${cost:.4f}`（{cost_basis}）")
         self._display_ai(ctx, "\n".join(lines) + "\n")
         # 触发外部 on_usage 回调
         if ctx.ai_on_usage is not None:

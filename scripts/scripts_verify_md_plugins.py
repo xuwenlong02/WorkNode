@@ -132,6 +132,40 @@ def main() -> None:
           len(e2e_ctx.code_blocks) == 1 and e2e_ctx.code_blocks[0]["terminal"] == "wsl")
     check("端到端：标题 h1 保留", "<h1" in e2e_html)
 
+    # 5.5 嵌套围栏（外层用更多反引号 —— 标准 Markdown 嵌套语法）
+    tick = "`"
+    f3, f4 = tick * 3, tick * 4
+    # 外层 f4 围栏内嵌 f3 围栏：外层 body 完整包含内层，不提前截断
+    nested = f4 + "lesson\nouter\n" + f3 + "action\ninner\n" + f3 + "\n" + f4 + "\n"
+    n_prose, n_tokens = extract_plugin_fences(nested, PluginContext())
+    check("嵌套：外层 f4 完整切分，prose 无残留围栏",
+          "```" not in n_prose and len(n_tokens) == 1,
+          f"prose={n_prose!r}, tokens={len(n_tokens)}")
+    # 容器递归渲染：f4 tasklist 正文内嵌 f3 action → 内层被渲染成折叠块
+    nested_task = (
+        f4 + "tasklist\n清单\n- [ ] 任务一\n\n"
+        "  " + f3 + "action\n  ✅ 成功\n  细节\n  " + f3 + "\n" + f4 + "\n"
+    )
+    nested_ctx = PluginContext(project_path=os.path.abspath("."), code_blocks=[])
+    nested_html = render_markdown(nested_task, nested_ctx)
+    check("嵌套：tasklist 正文内嵌 action 递归渲染",
+          "task-list-block" in nested_html and "action-result-block" in nested_html
+          and "MDPLUGIN" not in nested_html,
+          f"task={('task-list-block' in nested_html)}, action={('action-result-block' in nested_html)}")
+    # lesson 加载的外部 .md 内容里嵌套 action 也递归渲染（用临时 lesson 目录）
+    import tempfile
+    lesson_dir = tempfile.mkdtemp(prefix="wb_lesson_nest_")
+    foo_md = os.path.join(lesson_dir, "nest_foo.md")
+    with open(foo_md, "w", encoding="utf-8") as f:
+        f.write("# 经验\n\n" + f3 + "action\n✅ 修好\n说明\n" + f3 + "\n")
+    lesson_html = render_markdown(
+        f3 + "lesson\nnest_foo\n" + f3 + "\n",
+        PluginContext(project_path=os.path.abspath("."), lesson_path=lesson_dir),
+    )
+    check("嵌套：lesson 加载内容内嵌 action 递归渲染",
+          "lesson-block" in lesson_html and "action-result-block" in lesson_html
+          and "MDPLUGIN" not in lesson_html)
+
     # 6. 源码断言：markdown_preview 已接线
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     mp_path = os.path.join(repo_root, "ui", "markdown_preview.py")

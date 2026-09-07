@@ -1558,11 +1558,23 @@ class MarkdownPreview(QWidget):
         # 使用 JS 追加到页面
         js = f"""
         (function() {{
-            // 记录追加前用户是否位于底部（离底部 ≤100px）。
-            // 用户翻到前面查看旧内容时（离底部较远），追加后不强制滚动到末尾，以用户为准。
-            var scrollTop = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop;
-            var scrollHeight = document.body.scrollHeight || document.documentElement.scrollHeight;
-            var nearBottom = (scrollTop + window.innerHeight) >= (scrollHeight - 100);
+            // 跟随输出状态机（每页只建一次监听）：默认跟随到底部。
+            //   - 一次性加载完大历史后，页面停在顶部；此时用户发起 AI 正在等输出，
+            //     新内容追加到页面末尾（距视口几千像素）。若只按「已在底部才滚动」
+            //     （旧 nearBottom 启发式），追加在末尾的新输出对顶部用户不可见 →
+            //     「只有历史文本、实时输出完全没有」。故默认跟随。
+            //   - 用户刻意翻到上方读旧内容 → 滚动事件把 _wb_follow 置 false，停止跟随；
+            //     翻回接近底部 → 恢复跟随。以用户滚动意图为准，不打扰主动阅读。
+            if (!window._wb_listen) {{
+                window._wb_listen = true;
+                window._wb_follow = true;
+                window.addEventListener('scroll', function() {{
+                    var sh = document.body.scrollHeight || document.documentElement.scrollHeight;
+                    var st = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop;
+                    var vh = window.innerHeight || document.documentElement.clientHeight;
+                    window._wb_follow = (st + vh) >= (sh - 200);
+                }}, {{ passive: true }});
+            }}
 
             var container = document.getElementById('content-container');
             if (!container) {{
@@ -1582,8 +1594,8 @@ class MarkdownPreview(QWidget):
                     hljs.highlightElement(block);
                 }});
             }}
-            // 只有用户在底部时才滚动到底部（跟随输出）；否则保持当前位置不动
-            if (nearBottom) {{
+            // 跟随输出（用户未刻意翻上去时）滚动到底部显示新内容
+            if (window._wb_follow) {{
                 window.scrollTo(0, document.body.scrollHeight);
             }}
         }})();
@@ -1709,8 +1721,12 @@ class MarkdownPreview(QWidget):
         # 匹配 fenced code blocks (```...``` 或 ~~~...~~~)
         text = re.sub(r'```[\s\S]*?```', _replace_codeblock, text)
         text = re.sub(r'~~~[\s\S]*?~~~', _replace_codeblock, text)
-        # 匹配 inline code (`...`)
-        text = re.sub(r'`[^`]+`', _replace_codeblock, text)
+        # 匹配 inline code (`...`)：内容不允许跨换行（`[^`\n]+`）。
+        #   ai_out.md 等大文档常含零散单反引号（表格单元、命令、工具输出），若允许换行，
+        #   前一行的单反引号会与几十万字符之外的下一个反引号配对成一个巨大的 inline code
+        #   占位符；restore 后把原始 markdown 源（带反引号）注入已渲染 HTML → 大段「混乱」。
+        #   限制单行后最多覆盖一行，横跨多个文档的大段吞并被消除；跨行 inline code 极罕见，可接受。
+        text = re.sub(r'`[^`\n]+`', _replace_codeblock, text)
 
         return text, placeholders
 

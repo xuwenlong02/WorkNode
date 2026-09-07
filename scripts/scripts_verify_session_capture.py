@@ -46,6 +46,10 @@ class FakeSDKClient:
         for m in self.messages:
             yield m
 
+    async def receive_messages(self):
+        for m in self.messages:
+            yield m
+
     async def interrupt(self):
         pass
 

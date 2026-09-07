@@ -21,8 +21,14 @@ import markdown as md_lib
 from .plugin import PluginContext, get
 
 # 匹配围栏：```info \n content ```。info 只允许 [A-Za-z0-9_]，匹配注册插件才处理。
-# 非贪婪（[\s\S]*?），正文内不再嵌套 ``` 围栏（与旧 _protect_code_blocks 一致）。
-_PLUGIN_FENCE_RE = re.compile(r"```([A-Za-z0-9_]+)[ \t]*\n([\s\S]*?)```")
+# 支持变长反引号（外层 >=3，闭合与开口同长），让「外层围栏内嵌套另一个围栏」能正确
+# 切分：外层用更多反引号（如 `` ````` ``），内层用更少（ ```
+# ），外层 body 完整包含内层，不提前截断。闭合候选后跟反引号时（(?!\x60)）跳过，
+# 避免把更长反引号串的前几字符误判成闭合（如 5 反引号被拆成 4+1）。
+# 非贪婪（[\s\S]*?），但遇到嵌套内层围栏（数量少于外层）时仍完整归属外层 body。
+_PLUGIN_FENCE_RE = re.compile(
+    r"(?P<mark>`{3,})(?P<info>[A-Za-z0-9_]+)[ \t]*\n(?P<body>[\s\S]*?)(?P=mark)(?!\x60)"
+)
 
 _DEFAULT_EXTENSIONS = ["extra", "tables", "fenced_code", "toc", "sane_lists"]
 
@@ -41,11 +47,11 @@ def extract_plugin_fences(md: str, ctx: PluginContext) -> tuple[str, list[tuple[
     tokens: list[tuple[str, str]] = []
 
     def _repl(m: re.Match) -> str:
-        info = m.group(1)
+        info = m.group("info")
         plugin = get(info)
         if plugin is None:
             return m.group(0)  # 未注册：留给标准代码块处理
-        content = m.group(2)
+        content = m.group("body")
         # 去掉首尾换行（围栏内容天然带一个前导换行与一个尾随换行）
         content = content.strip("\n")
         html = plugin.render(content, ctx)

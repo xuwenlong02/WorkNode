@@ -11,6 +11,7 @@ from claude_agent_sdk import ClaudeSDKClient, ClaudeAgentOptions
 import json
 
 from .config import ClaudeConfig
+from .constants import is_prompt_too_long, prompt_too_long_message
 from .utils import format_api_error
 from .logger import logger, _truncate, _to_json_serializable
 from .options_builder import (
@@ -50,8 +51,35 @@ _SYSTEM_MESSAGE_CLASS_NAMES: frozenset = frozenset({
 })
 
 
+def _error_text(error: Exception) -> str:
+    """错误 → 合并 str + stderr 的小写文本。
+
+    CLI 把真实原因（如 "Session ID ... is already in use"）写到 stderr，
+    SDK 的 ``ProcessError`` 把它存进 ``.stderr`` 而不进 ``str(error)``，
+    判错时须两者合并，否则会误判成「非 resume 错误」。
+    """
+    raw = str(error) + "\n" + (getattr(error, "stderr", "") or "")
+    return raw.lower()
+
+
+def _is_session_conflict(error_text: str) -> bool:
+    """判断错误是否提示「会话被占用」（上一个 Claude 子进程未退出）。
+
+    https:// 无关；命中 "already in use" 或 "in use" 且带 session 即可。
+    """
+    return "already in use" in error_text or (
+        "in use" in error_text and "session" in error_text
+    )
+
+
 class ClaudeAIClient:
     """Claude AI 客户端封装类。纯业务逻辑，无 Qt 依赖。"""
+
+    # 后台任务保持会话的静默兜底（秒）：AI 把工具调用挂到后台（deferred_tool_use）
+    # 或仍有运行中的后台 subagent（task_* 消息）时，_run_query 持续读取完成通知 /
+    # 结论而不在首个 ResultMessage 处终止；若长时间无消息（后台任务从未回告或已结束
+    # 但 CLI 未自动续跑），视为会话结束，避免 UI 永久停在“运行中”。
+    _STREAM_IDLE_GRACE = 600
 
     def __init__(self):
         self._cancelled = False
@@ -102,10 +130,34 @@ class ClaudeAIClient:
                     logger.info("发送 query: %s", _truncate(user_prompt, 300))
                     await client.query(user_prompt)
 
-                    async for message in client.receive_response():
-                        msg_type = type(message).__name__
+                    # ===== 后台任务保持会话：不再用 client.receive_response() =====
+                    # receive_response 在首个 ResultMessage 返回即终止，随即退出 async with
+                    # 断开关闭 CLI 进程 → AI「在后台运行、完成后给结论」的 deferred tool use /
+                    # 后台 subagent 消息全部丢失（用户只见 AI 说完就“退出运行”了）。
+                    # 改为 receive_messages() 持续读取：
+                    #   - 普通响应：ResultMessage 且无后台任务（无 deferred_tool_use 且无在跑
+                    #     task）→ 结束（与原行为一致）。
+                    #   - 后台任务：首个 ResultMessage 带 deferred_tool_use（或 active_tasks>0）
+                    #     时继续读取，直到收到无 deferred 且无在跑 task 的 ResultMessage；
+                    #     期间 task_*/最终结论继续流入 UI，Claude 进程保持存活。
+                    # 静默兜底：STREAM_IDLE_GRACE 秒无消息→视为会话结束，防后台任务从未回告挂死。
+                    active_tasks = 0
+                    iter_msgs = client.receive_messages().__aiter__()
+                    while True:
+                        try:
+                            message = await asyncio.wait_for(
+                                iter_msgs.__anext__(), timeout=self._STREAM_IDLE_GRACE
+                            )
+                        except asyncio.TimeoutError:
+                            logger.warning("SDK 流静默 %ss，结束", self._STREAM_IDLE_GRACE)
+                            break
+                        except StopAsyncIteration:
+                            break
+
+                        # 用 type name 判断，避免不同模块的类导致 isinstance 失败
+                        msg_type_name = type(message).__name__
                         if self._cancelled:
-                            logger.warning("收到取消信号，中断; 当前消息类型=%s", msg_type)
+                            logger.warning("收到取消信号，中断; 当前消息类型=%s", msg_type_name)
                             await client.interrupt()
                             from claude_agent_sdk import ResultMessage
                             if isinstance(message, ResultMessage):
@@ -120,11 +172,19 @@ class ClaudeAIClient:
                                 emit_error("")  # 占位，触发 finished
                             return
 
-                        # 用 type name 判断，避免不同模块的类导致 isinstance 失败
-                        msg_type_name = type(message).__name__
                         logger.debug("收到 SDK 消息: %s", msg_type_name)
 
                         if msg_type_name in _SYSTEM_MESSAGE_CLASS_NAMES:
+                            _sys_subtype = getattr(message, "subtype", "") or ""
+                            # 后台任务增减跟踪（CLI subagent）：task_started +1；终态 -1。
+                            # 用于 deferred_tool_use 缺省但确有后台 subagent 在跑的情形。
+                            if _sys_subtype == "task_started":
+                                active_tasks += 1
+                            elif _sys_subtype in ("task_notification", "task_updated"):
+                                _st = (getattr(message, "status", "") or "").lower()
+                                if _st in ("completed", "complete", "done", "failed",
+                                           "error", "stopped", "cancelled", "canceled"):
+                                    active_tasks = max(0, active_tasks - 1)
                             handle_system_message(message, emit_output)
                             # 捕获 SDK 生成的 session_id（SystemMessage init 携带），
                             # 回传业务层持久化到项目（session_id.txt），供下次 resume
@@ -144,7 +204,14 @@ class ClaudeAIClient:
 
                         if msg_type_name == "ResultMessage":
                             handle_result_message(message, emit_output, emit_error, emit_usage)
-                            continue
+                            # 后台任务保持：本轮把工具调用挂到后台（deferred_tool_use 非空）或
+                            # 仍有后台 subagent 在跑时，继续读取后续完成通知/结论；否则结束。
+                            if (
+                                getattr(message, "deferred_tool_use", None) is not None
+                                or active_tasks > 0
+                            ):
+                                continue
+                            break
 
                 logger.info("SDK 流正常结束")
                 # 正常完成
@@ -155,6 +222,11 @@ class ClaudeAIClient:
                 logger.info("查询被取消 (CancelledError)")
                 raise  # 用户取消，不再重试
             except Exception as e:
+                if self._cancelled:
+                    # 用户已取消：stop() 强断传输会触发流关闭异常，
+                    # 此处静默返回，不当作运行失败重试/报错。
+                    logger.info("查询已取消，忽略异常: %s", _truncate(str(e), 120))
+                    return
                 last_exception = e
                 error_str = str(e)
                 if "timeout" in error_str.lower() and "initialize" in error_str.lower():
@@ -370,25 +442,49 @@ class ClaudeAIClient:
     ) -> None:
         """处理运行错误，支持 resume 降级"""
         error_str = str(error)
-        logger.error("进入错误处理: %s", _truncate(error_str, 300))
+        # CLI 的 "session in use" 错误在 ProcessError.stderr 里（str(error) 只有壳），
+        # 这里合并 str + stderr 一起判，避免误走「非 resume 错误，直接报错」。
+        error_full = _error_text(error)
+        error_text = error_full
+        logger.error("进入错误处理: %s", _truncate(error_full, 300))
+        # 提示词过长（网关 400 max length）：给出可执行提示，不掩埋在原始 API 报错里。
+        if is_prompt_too_long(error_text):
+            logger.warning("提示词过长（400 max length）: %s", _truncate(error_full, 200))
+            emit_error(prompt_too_long_message())
+            return
+        # 会话冲突：上一个 CLI 子进程可能未退出（后台任务保持会话的 receive 循环仍在
+        # wait_for 里），仍持有该 session 锁 → resume 时 CLI 报 "already in use"。
+        session_conflict = _is_session_conflict(error_text)
         if (
-            session_exists is None
-            and config.resume
+            config.resume
             and config.session_id
-            and ("resume" in error_str.lower() or "session" in error_str.lower())
+            and (
+                session_conflict
+                or (
+                    session_exists is None
+                    and ("resume" in error_text or "session" in error_text)
+                )
+            )
         ):
-            logger.warning("resume 失败，降级为创建新会话: %s", config.session_id)
+            reason = "被占用（上一次 Claude 子进程可能未退出）" if session_conflict else "不存在"
+            logger.warning("resume 失败，降级为创建新会话: %s（%s）", config.session_id, reason)
             emit_error(
-                f"[WARN] 会话 {config.session_id} 不存在（resume 失败），"
-                f"创建新会话..."
+                f"[WARN] 会话 {config.session_id} {reason}，创建新会话..."
             )
             # 重建选项，去掉 resume；不 pin 失败的 session_id，
             # 让 SDK 自动生成全新会话（init 会回传新 id 持久化），
-            # 避免复用旧 id 导致 store/本地残留同 id 旧转录被下次 resume 误读
-            from .options_builder import build_base_opts, add_optional_opts, apply_auth_env
+            # 避免复用旧 id 导致 store/本地残留同 id 旧转录被下次 resume 误读。
+            # 与主路径对齐：项目 env_vars（apply_ai_env）+ 自定义 SessionStore
+            # （apply_session_store）一并带上，降级新会话同样镜像转录。
+            from .options_builder import (
+                build_base_opts, add_optional_opts, apply_auth_env,
+                apply_ai_env, apply_session_store,
+            )
             opts = build_base_opts(config)
             add_optional_opts(opts, config)
             apply_auth_env(opts, config)
+            apply_ai_env(opts, config)
+            apply_session_store(opts, config)
             options = ClaudeAgentOptions(**opts)
             # 降级重建同样要带上权限桥（否则降级路径权限弹窗失效）
             try:
@@ -520,9 +616,35 @@ class ClaudeAIClient:
                 logger.warning("取消挂起的权限请求失败: %s", e)
         interrupted = self._schedule_interrupt()
         if self._thread and self._thread.is_alive():
+            # interrupt 正常应能唤醒 receive 循环并关闭 CLI；若 5s 后仍存活
+            # （典型：后台任务保持会话的 receive_messages 停在 wait_for 里，interrupt
+            # 唤不醒），强断传输以终止 CLI 子进程 —— 否则子进程仍持有该 session 锁，
+            # 下次 resume 报 "Session ID is already in use"。
             self._thread.join(timeout=5)
+            if self._thread.is_alive():
+                self._force_disconnect()
+                self._thread.join(timeout=5)
         self._thread = None
         return interrupted
+
+    def _force_disconnect(self) -> None:
+        """强制断开 SDK 底层传输，终止 CLI 子进程（释放 session 锁）。
+
+        interrupt() 只是软中断；receive_messages 停在 ``wait_for`` 时不唤醒。
+        断开传输会让 receive 流抛关闭异常，``_run_query`` 因 ``self._cancelled``
+        静默返回，``async with`` 退出时再走 ``__aexit__`` 清理。仅当 ``stop()``
+        后线程仍存活时调用（避免每次 stop 都拆传输造成竞态）。
+        """
+        with self._lock:
+            client = self._client
+            loop = self._loop
+        if client is None or loop is None or loop.is_closed():
+            return
+        try:
+            asyncio.run_coroutine_threadsafe(client.disconnect(), loop)
+            logger.info("已请求强断 SDK 传输以终止子进程")
+        except Exception as e:
+            logger.warning("强断 SDK 传输失败: %s", e)
 
     def force_kill(self) -> bool:
         """强制终止"""

@@ -96,7 +96,7 @@ class RepoManagerPanel(QWidget):
 
         # 仓库名标题
         self.repo_title = QLabel("选择左侧仓库查看 PR")
-        self.repo_title.setStyleSheet("font-size: 14px; font-weight: bold; color: #2c3e50;")
+        self.repo_title.setStyleSheet("font-size: 14px; font-weight: bold;")
         right_layout.addWidget(self.repo_title)
 
         # 过滤栏：状态 + 创建者 + 关键字

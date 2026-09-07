@@ -30,6 +30,12 @@ def main() -> None:
     settings = load_settings()
     apply_env_vars(settings.env_vars)
 
+    # 注册技能注册表：把 settings.skill_path 下的 <skill>/SKILL.md 灌入全局
+    # SkillRegistry。之后每项目 AI 配置的 skills 勾选经 client.py 的 build_prompt
+    # 把技能模板（含 # 简述）注入 user_prompt，告诉 AI 该技能的用途。
+    from core.ai_config import ensure_skills_registered
+    ensure_skills_registered(getattr(settings, "skill_path", ""))
+
     app = QApplication(sys.argv)
     app.setApplicationName("WorkBuddy")
 

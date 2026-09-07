@@ -22,6 +22,56 @@ EmitOutput = Callable[[str, str], None]
 EmitError = Callable[[str], None]
 
 
+def build_usage_summary(message: ResultMessage) -> dict:
+    """把 ResultMessage 的用量精简成 UI 需要的字段集（不再一股脑把所有键塞进 a 表格）。
+
+    优先读 ``model_usage``（每个模型的明细，含 cache 与 costUSD）；缺失时回退到
+    ``usage``（按 ``input_tokens`` 下划线形式命名）。返回键：
+      model / input_tokens / output_tokens / cache_read_tokens /
+      cache_creation_tokens / cost_usd
+    无可用数据时返回 {}（调用方不展示）。
+    """
+    mu = getattr(message, "model_usage", None)
+    usage = getattr(message, "usage", None) or {}
+    total_cost = getattr(message, "total_cost_usd", None)
+
+    inp = out = cr = cc = 0
+    models: list[str] = []
+    if mu and isinstance(mu, dict):
+        for mname, mv in mu.items():
+            if not isinstance(mv, dict):
+                continue
+            models.append(str(mv.get("canonicalModel") or mname))
+            inp += int(mv.get("inputTokens") or 0)
+            out += int(mv.get("outputTokens") or 0)
+            cr += int(mv.get("cacheReadInputTokens") or 0)
+            cc += int(mv.get("cacheCreationInputTokens") or 0)
+        if total_cost is None:
+            for mv in mu.values():
+                if isinstance(mv, dict) and mv.get("costUSD"):
+                    total_cost = mv.get("costUSD")
+                    break
+    else:
+        inp = int(usage.get("input_tokens", 0) or 0)
+        out = int(usage.get("output_tokens", 0) or 0)
+        cr = int(usage.get("cache_read_input_tokens", 0) or 0)
+        cc = int(usage.get("cache_creation_input_tokens", 0) or 0)
+
+    summary: dict = {}
+    if models:
+        # 多个模型（如发生 fallback）时用「 + 」连接，避免丢掉用了哪个模型的真实信息
+        unique = list(dict.fromkeys(models))
+        summary["model"] = " + ".join(unique) if len(unique) > 1 else unique[0]
+    if inp or out or cr or cc or total_cost is not None:
+        summary["input_tokens"] = inp
+        summary["output_tokens"] = out
+        summary["cache_read_tokens"] = cr
+        summary["cache_creation_tokens"] = cc
+        if total_cost is not None:
+            summary["cost_usd"] = float(total_cost)
+    return summary
+
+
 def _emit_tool_use_summary(block: ToolUseBlock, emit_output: EmitOutput) -> None:
     """发射工具使用摘要"""
     tool_name = block.name
@@ -297,8 +347,18 @@ def handle_result_message(
     )
     if result:
         if is_err:
-            emit_error(result)
+            # 网关 400 "Prompt exceeds max length" 以 ResultMessage 错误抛给宿主
+            # （非异常），原样透传用户看不懂。识别后换成可执行的中文提示。
+            from .constants import is_prompt_too_long, prompt_too_long_message
+
+            if is_prompt_too_long(result):
+                emit_error(prompt_too_long_message())
+            else:
+                emit_error(result)
         else:
             emit_output(result, subtype)
-    if usage and emit_usage:
-        emit_usage(usage)
+    # 只把 UI 需要的精简字段上报（模型/输入输出 token/缓存/费用），
+    # 不再把原始 usage dict 里的大量内部键一股脑浮给面板。
+    summary = build_usage_summary(message)
+    if summary and emit_usage:
+        emit_usage(summary)

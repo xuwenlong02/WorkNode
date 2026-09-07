@@ -219,6 +219,26 @@ def main() -> int:
     check("4f AskUser 走 per-run bridge（源码断言）",
           "build_ask_user_mcp_server(ask_bridge)" in src and "ask_bridge.configure(on_ask=config.on_ask_user)" in src)
 
+    # ── 4.5 会话冲突检测辅助（Session ID already in use → 降级新会话）──
+    from core.ai_module.client import _error_text, _is_session_conflict
+
+    def _fake_err(stderr: str, msg: str = "Command failed with exit code 1"):
+        return type("E", (), {"stderr": stderr, "__str__": lambda self, _m=msg: _m})()
+
+    # CLI 把真实原因写 stderr（SDK ProcessError.stderr），str(error) 只有壳，
+    # 必须合并 stderr 才能判出 "already in use"。
+    in_use = _fake_err("Error: Session ID 56bd9cfb is already in use.")
+    check("4.5 会话占用错误（stderr 含 already in use）被识别为冲突",
+          _is_session_conflict(_error_text(in_use)))
+    in_use2 = _fake_err("Error: session abc is in use by another process")
+    check("4.5 会话占用错误（stderr 含 'in use'+session）被识别为冲突",
+          _is_session_conflict(_error_text(in_use2)))
+    plain = _fake_err("", "Network timeout after 5s")
+    check("4.5 非会话错误（仅 str 无 stderr）不被误判为冲突",
+          not _is_session_conflict(_error_text(plain)))
+    check("4.5 _error_text 合并 stderr 到小写文本（源码含 .stderr）",
+          "(getattr(error, \"stderr\", \"\") or \"\")" in inspect.getsource(_error_text))
+
     # ── 5. _clients 注册表（run 打桩，绝不真跑 SDK）─────────────────
     from core.ai_module import (
         run_claude, stop_claude, force_kill_claude, is_claude_running, remove_client,

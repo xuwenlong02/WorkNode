@@ -102,6 +102,8 @@ _SECTION_END_RE = re.compile(r"^#{1,4}\s")
 _SECTION_END_MARKER_RE = re.compile(r"^<!--\s*/(?:tasks?|任务列表)\s*-->$")
 # 代码围栏开始/结束行（用于跳过代码块内的伪标题/伪列表项）
 _FENCE_RE = re.compile(r"^\s*(```+|~~~+)")
+# ```tasklist``` 围栏开始行（info string 为 tasklist 时才识别为任务列表）
+_TASKLIST_FENCE_RE = re.compile(r"^\s*`{3,}\s*tasklist\s*$")
 
 
 class _FenceState:
@@ -240,6 +242,61 @@ def parse_task_sections(text: str) -> list[TaskEntry]:
     return tasks
 
 
+def extract_tasklist_fences(text: str) -> list[tuple[int, int]]:
+    """定位所有 ```tasklist``` 围栏的 [opener, closer] 行区间（含两侧围栏线）。
+
+    opener = ` ```tasklist ` 起始行，closer = 其后的 ``` 关闭行（未闭合则到文件末尾）。
+    正文区间为 [opener + 1, closer)，供 parse 与 strip 共用。普通 ```python``` 等
+    围栏不受影响（info string 不是 tasklist）。
+    """
+    lines = text.splitlines()
+    spans: list[tuple[int, int]] = []
+    i = 0
+    n = len(lines)
+    while i < n:
+        if _TASKLIST_FENCE_RE.match(lines[i]):
+            opener = i
+            i += 1
+            while i < n and not _FENCE_RE.match(lines[i]):
+                i += 1
+            if i < n:
+                spans.append((opener, i))  # i = 关闭围栏行
+                i += 1
+            else:
+                spans.append((opener, n - 1))  # 未闭合：到文件末尾
+                break
+        else:
+            i += 1
+    return spans
+
+
+def parse_tasklist_content(content: str) -> tuple[str, list[TaskEntry]]:
+    """解析 ```tasklist``` 围栏的正文（不带围栏线），返回 (标题, 任务列表)。
+
+    首非空行 = 标题，余下为任务勾选列表项；与 `####` 章节共用同一套
+    parse_task_sections 解析。md_plugins.render_tasklist 也复用它。
+    """
+    lines = content.splitlines()
+    heading = ""
+    rest: list[str] = []
+    for line in lines:
+        if line.strip() and not heading:
+            heading = line.strip()
+            continue
+        rest.append(line)
+    section = f"#### {heading}\n\n" + "\n".join(rest)
+    return heading, parse_task_sections(section)
+
+
+def parse_tasklist_fences(text: str) -> list[TaskEntry]:
+    """扫描全文的所有 ```tasklist``` 围栏，汇总其中任务（与 `####` 章节提取共享）。"""
+    tasks: list[TaskEntry] = []
+    for opener, closer in extract_tasklist_fences(text):
+        _, found = parse_tasklist_content("\n".join(text.splitlines()[opener + 1:closer]))
+        tasks.extend(found)
+    return tasks
+
+
 def toggle_task_status_in_text(text: str, title: str, new_status: str) -> str:
     """把指定任务的勾选状态切换为 new_status，返回新文本。
 
@@ -251,8 +308,12 @@ def toggle_task_status_in_text(text: str, title: str, new_status: str) -> str:
         new_status = STATUS_PENDING
     norm_title = title.strip()
     lines = text.splitlines()
-    for sec_start, sec_end in split_task_sections(text):
-        for i in range(sec_start, sec_end):
+    # 候选行：#### 章节（含标题行）+ ```tasklist``` 围栏正文（不含围栏线）
+    cand_ranges = list(split_task_sections(text))
+    for opener, closer in extract_tasklist_fences(text):
+        cand_ranges.append((opener + 1, closer))
+    for start, end in cand_ranges:
+        for i in range(start, end):
             m = _TASK_ITEM_RE.match(lines[i])
             if m and m.group(2).strip() == norm_title:
                 mark = status_mark(new_status)
@@ -309,12 +370,16 @@ def render_tasks_for_ai(tasks: list[TaskEntry]) -> str:
 
 
 def strip_task_sections(text: str) -> str:
-    """从文本中剥离所有 `#### 📋 任务列表` 章节（AI 提示词中单独注入时避免重复）。"""
+    """从文本中剥离所有任务列表（`####` 章节 + ```tasklist``` 围栏），
+    AI 提示词中单独注入时避免重复。"""
     sections = split_task_sections(text)
-    if not sections:
+    fence_spans = extract_tasklist_fences(text)
+    if not sections and not fence_spans:
         return text
     lines = text.splitlines()
     drop = set()
     for start, end in sections:
         drop.update(range(start, end))
+    for opener, closer in fence_spans:
+        drop.update(range(opener, closer + 1))
     return "\n".join(line for idx, line in enumerate(lines) if idx not in drop)

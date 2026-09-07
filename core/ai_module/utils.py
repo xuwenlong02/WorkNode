@@ -25,6 +25,10 @@ def get_tools(allowed_tools: list[str] | None, strict: bool) -> list[str]:
 
 def format_api_error(error_str: str) -> str:
     """格式化 API 错误信息"""
+    from .constants import is_prompt_too_long, prompt_too_long_message
+
+    if is_prompt_too_long(error_str):
+        return prompt_too_long_message()
     parts = ["[SDK 错误] 调用失败"]
     json_match = _re.search(r'\{.*"error".*\}', error_str, _re.DOTALL)
     if json_match:

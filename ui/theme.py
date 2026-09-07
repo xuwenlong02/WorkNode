@@ -298,6 +298,19 @@ QListWidget#leftNav::item {
 QListWidget#leftNav::item:hover { background-color: @@SIDEBAR_HOVER_BG@@; color: @@SIDEBAR_TEXT@@; }
 QListWidget#leftNav::item:selected { background-color: @@SIDEBAR_SELECTED_BG@@; color: @@SIDEBAR_SELECTED_TEXT@@; }
 
+/* 每项目 AI 配置对话框的左侧导航。行高由 setSizeHint(0,38) 决定（见 ai_config_dialog.py），
+   上下行距由 setSpacing(6) 决定；QSS 这里只负责颜色与少量内边距/圆角，**不设垂直 margin**，
+   否则会把每个 item 的着色框挤小。 */
+QListWidget#aiConfigNav {
+    background-color: @@INPUT_BG@@; color: @@TEXT@@;
+    border: 1px solid @@BORDER@@; border-radius: 4px;
+}
+QListWidget#aiConfigNav::item {
+    padding: 4px 10px; margin: 0 3px; border-radius: 4px; color: @@TEXT@@;
+}
+QListWidget#aiConfigNav::item:hover { background-color: @@TAB_HOVER_BG@@; }
+QListWidget#aiConfigNav::item:selected { background-color: @@ACCENT@@; color: #ffffff; }
+
 /* ---- 分组框 ---- */
 QGroupBox {
     font-weight: bold; border: 1px solid @@BORDER@@; border-radius: 4px;

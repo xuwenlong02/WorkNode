@@ -27,6 +27,22 @@ class ClaudeConfig:
     fork_session: bool = False
     # 会话镜像持久化：把转录写到 <项目>/.workbuddy/sessions/（可关）
     enable_session_store: bool = True
+    # ——— 每项目 AI 配置字段（P0+P1，来自 core.ai_config.AIProjectConfig）———
+    # 默认 None/空，不影响现有调用；sdk 不支持时 options_builder 不写入 opts
+    fallback_model: Optional[str] = None
+    tier_models: Optional[dict] = None
+    disallowed_tools: Optional[list[str]] = None
+    permission_prompt_tool_name: Optional[str] = None
+    system_prompt_preset: Optional[str] = None
+    system_prompt_append: str = ""
+    mcp_servers: Optional[list[dict]] = None
+    env_vars: Optional[list[dict]] = None
+    max_budget_usd: Optional[float] = None
+    continue_conversation: bool = False
+    max_thinking_tokens: Optional[int] = None
+    thinking: bool = False
+    effort: Optional[str] = None
+    session_store_flush: Optional[str] = None
     # 技能扩展：按名注入 SkillRegistry 中注册的提示词模板（拼在 user_prompt 前部）
     skills: Optional[list[str]] = None
     # 技能 {{变量}} 占位符渲染值

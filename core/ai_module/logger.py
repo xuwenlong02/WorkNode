@@ -10,9 +10,10 @@ import sys
 
 # 创建专用 logger
 logger = logging.getLogger("ai_module")
-# 默认只打 WARNING（DEBUG 的 SystemMessage/thinking_tokens 逐条日志会在终端翻滚）。
-# 需要排查时用环境变量 AI_MODULE_LOG_LEVEL=DEBUG 临时打开；分析日志走工作流 UI 展示。
-_log_level = getattr(logging, os.environ.get("AI_MODULE_LOG_LEVEL", "WARNING").upper(), logging.WARNING)
+# 默认打 INFO（SDK 连接/query 发送/流结束/权限·AskUser 触发、技能注入等关键决策点可见）。
+# DEBUG 的逐条消息日志（SystemMessage/thinking_tokens/tool_use 分发）会在终端翻滚，
+# 需要时用环境变量 AI_MODULE_LOG_LEVEL=DEBUG 临时打开；分析日志走工作流 UI 展示。
+_log_level = getattr(logging, os.environ.get("AI_MODULE_LOG_LEVEL", "INFO").upper(), logging.INFO)
 logger.setLevel(_log_level)
 
 # 避免重复添加 handler

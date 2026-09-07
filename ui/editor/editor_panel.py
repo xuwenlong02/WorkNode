@@ -99,7 +99,7 @@ class EditorPanel(QWidget):
 
         # 当前文件标签
         self.file_label = QLabel("未选择文件")
-        self.file_label.setStyleSheet("color: #333333; padding: 0 10px;")
+        self.file_label.setStyleSheet("padding: 0 10px;")
         self.file_label.setFont(QFont("Microsoft YaHei", 9))
         toolbar.addWidget(self.file_label)
 

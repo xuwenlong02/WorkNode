@@ -268,6 +268,7 @@ class FileTreeWidget(QWidget):
             QMenu::item {
                 padding: 6px 20px;
                 border-radius: 3px;
+                color: #cccccc;
             }
             QMenu::item:selected {
                 background-color: #094771;

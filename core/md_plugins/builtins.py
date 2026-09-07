@@ -23,11 +23,12 @@ from core.task_list import (
     STATUS_ALL,
     STATUS_AI_DONE,
     STATUS_DONE,
-    parse_task_sections,
+    parse_tasklist_content,
     status_label,
 )
 
 from .plugin import MarkdownPlugin, PluginContext
+from .process import render_markdown
 
 
 # ———— 通用渲染辅助 ————
@@ -166,12 +167,14 @@ def build_action_html(
     )
 
 
-def build_tasklist_html(tasks, heading_text: str = "") -> str:
+def build_tasklist_html(tasks, heading_text: str = "", ctx: PluginContext | None = None) -> str:
     """交互式任务列表 HTML（与旧 _build_task_list_html 输出一致）。
 
     Args:
         tasks: core.task_list.TaskEntry 列表。
         heading_text: 标题文字（围栏首行 / 章节 #### 标题），空则回退「📋 任务列表」。
+        ctx: 渲染上下文；提供时任务正文用 render_markdown 递归渲染嵌套插件围栏，
+            缺省（复用旧 @/章节调用）回落纯 md_lib.markdown，避免破坏旧路径。
     """
     if not tasks:
         return ""
@@ -193,7 +196,7 @@ def build_tasklist_html(tasks, heading_text: str = "") -> str:
             f"{status_label(s)}</option>"
             for s in STATUS_ALL
         )
-        body_html = md_to_html(t.body) if t.body else ""
+        body_html = render_markdown(t.body, ctx) if (t.body and ctx) else (md_to_html(t.body) if t.body else "")
         rows.append(
             f'<div class="task-item task-status-{t.status}" '
             f'data-title="{title}" data-status="{t.status}">'
@@ -242,22 +245,12 @@ def _exec_internal(content: str, ctx: PluginContext, terminal_type: str, lang: s
 
 
 def render_tasklist(content: str, ctx: PluginContext) -> str:
-    """```tasklist``` 交互式任务列表。首非空行 = 标题，余下按任务列表解析。"""
-    lines = content.splitlines()
-    heading = ""
-    rest: list[str] = []
-    idx = 0
-    while idx < len(lines):
-        line = lines[idx]
-        if line.strip() and not heading:
-            heading = line.strip()
-            idx += 1
-            continue
-        rest.append(line)
-        idx += 1
-    section = f"#### {heading}\n\n" + "\n".join(rest)
-    tasks = parse_task_sections(section)
-    return build_tasklist_html(tasks, heading)
+    """```tasklist``` 交互式任务列表。首非空行 = 标题，余下按任务列表解析。
+
+    与 AI 提示词注入共用 task_list.parse_tasklist_content，保证同一份解析逻辑。
+    """
+    heading, tasks = parse_tasklist_content(content)
+    return build_tasklist_html(tasks, heading, ctx)
 
 
 def render_lesson(content: str, ctx: PluginContext) -> str:
@@ -279,7 +272,9 @@ def render_lesson(content: str, ctx: PluginContext) -> str:
     params = _parse_params(params_str)
     for k, v in params.items():
         content_md = content_md.replace(f"{{{k}}}", v)
-    content_html = md_to_html(content_md)
+    # 用 render_markdown（而非纯 md_lib）：LESSON 内容里若嵌套插件围栏（```action 等）
+    # 也能递归渲染，而非退化为普通代码块。
+    content_html = render_markdown(content_md, ctx)
     counter = ctx.state.setdefault("lesson_counter", 0) + 1
     ctx.state["lesson_counter"] = counter
     block_id = f"lesson_fence_{counter}"

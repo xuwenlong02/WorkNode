@@ -20,10 +20,25 @@ from ui.components.ai_assistant import AIAssistant
 from utils.helpers import to_posix_path
 from core.task_list import (
     parse_task_sections,
+    parse_tasklist_fences,
     render_tasks_for_ai,
     strip_task_sections,
 )
 from core.session_context import consume_inherited_context
+import core.ai_config as ai_config
+from core.ai_module import stop_claude
+from core.ai_module.constants import (
+    MAX_INPUT_TOKENS,
+    clip_to_tokens,
+    estimate_tokens,
+)
+
+# 各可注入大段的 token 预算（背景段优先裁剪，避免把核心步骤内容挤出窗口）。
+# 均为保守上限（本地实测中文每字≈1 token），仅对真正巨大的内容才触发。
+_STEP_CONTENT_TOKEN_BUDGET = 30_000
+_TASKS_SECTION_TOKEN_BUDGET = 10_000
+_PROJECT_SPEC_TOKEN_BUDGET = 4_000
+_INHERITED_CONTEXT_TOKEN_BUDGET = 5_000
 
 
 class StartWorkPanel(QWidget):
@@ -73,6 +88,12 @@ class StartWorkPanel(QWidget):
         self.update_repo_btn.setToolTip("执行 /init 扫描项目代码并更新 CLAUDE.md")
         self.update_repo_btn.clicked.connect(self._update_project_repo)
         top_layout.addWidget(self.update_repo_btn)
+
+        # 每项目 AI 配置入口：编辑 <项目>/.workbuddy/settings.yaml
+        self.ai_config_btn = QPushButton("⚙️ AI 配置")
+        self.ai_config_btn.setToolTip("编辑本项目 AI 配置（模型/工具权限/提示词/环境变量等）")
+        self.ai_config_btn.clicked.connect(self._on_ai_config)
+        top_layout.addWidget(self.ai_config_btn)
 
         layout.addWidget(top_widget)
 
@@ -188,6 +209,12 @@ class StartWorkPanel(QWidget):
 
         # 解析命令
         clean_prompt, extra_args = self._parse_ai_command(user_input)
+
+        # 每项目 AI 配置（settings.yaml）作为**默认**；显式运行期值优先。
+        # 配置文件不存在 → 保持旧行为（allowed_tools/max_turns 等不注入）。
+        project_dir = self._project.local_path if self._project else None
+        self._ai_cfg = ai_config.load_config(project_dir) if project_dir else ai_config.default_config()
+        cfg_file_exists = bool(project_dir and os.path.exists(ai_config.project_config_path(project_dir)))
 
         # 定义不需要选择步骤的命令集合
         _NO_STEP_REQUIRED_COMMANDS = {"init", "compact", "model", "clear", "help", "cost", "memory"}
@@ -313,9 +340,47 @@ class StartWorkPanel(QWidget):
             if self._fork_source_session_id:
                 self._fork_source_session_id = None
 
-        # 使用悬浮窗口选择的权限模式
+        # 使用悬浮窗口选择的权限模式；配置文件存在时为默认，悬浮窗显式选了
+        # 非 acceptEdits 则覆盖（acceptEdits 是悬浮窗的历史默认值，视为未显式选择）
         extra = self._build_extra_args(extra_args)
-        extra["permission_mode"] = permission_mode
+        cfg = self._ai_cfg
+        if cfg_file_exists and permission_mode == "acceptEdits":
+            extra["permission_mode"] = cfg.permission_mode
+        else:
+            extra["permission_mode"] = permission_mode
+
+        # 模型：配置文件为默认，/model 命令显式覆盖
+        if not extra.get("model") and cfg_file_exists:
+            extra["model"] = cfg.model
+
+        # 配置文件存在时，把 P0+P1 配置字段一并注入 run_ai（显式运行期值仍优先）
+        cfg_kwargs: dict = {}
+        if cfg_file_exists:
+            cfg_kwargs = dict(
+                allowed_tools=list(cfg.allowed_tools) if cfg.allowed_tools else None,
+                max_turns=cfg.max_turns,
+                fallback_model=cfg.fallback_model or None,
+                disallowed_tools=list(cfg.disallowed_tools) if cfg.disallowed_tools else None,
+                permission_prompt_tool_name=cfg.permission_prompt_tool_name or None,
+                system_prompt_preset=cfg.system_prompt_preset,
+                system_prompt_append=cfg.system_prompt_append,
+                skills=list(cfg.skills) if cfg.skills else None,
+                mcp_servers=cfg.mcp_servers or None,
+                env_vars=cfg.env_vars or None,
+                max_budget_usd=cfg.max_budget_usd,
+                continue_conversation=cfg.continue_conversation,
+                max_thinking_tokens=cfg.max_thinking_tokens,
+                thinking=cfg.thinking,
+                effort=cfg.effort or None,
+                output_format=cfg.output_format or "stream-json",
+                session_store_flush=cfg.session_store_flush or None,
+            )
+            # 注意：model/permission_mode 由 extra 统一处理（含 /model 与悬浮窗覆盖），
+            # cfg_kwargs 不再重复给这两个键，避免 run_ai 收到重复关键字。
+            # 勾选了技能 → 把注册表从 settings.skill_path 灌入全局 SkillRegistry，
+            # client.py 的 build_prompt 才能取到技能模板（含 # 简述）注入 user_prompt。
+            if cfg.skills:
+                ai_config.ensure_skills_registered(getattr(load_settings(), "skill_path", ""))
 
         # 调用 main_window.run_ai（workspace_key = 本项目的 workspace：
         # AI client/输出/任务队列随项目隔离，多 Tab 并行互不干扰）
@@ -334,6 +399,7 @@ class StartWorkPanel(QWidget):
             init=extra_args.get("init", False),
             workspace_key=self._workspace.key if self._workspace else None,
             **extra,
+            **cfg_kwargs,
         )
 
     def _persist_session_id(self, session_id: str) -> None:
@@ -348,6 +414,34 @@ class StartWorkPanel(QWidget):
                 f.write(session_id)
         except Exception as e:
             print(f"[DEBUG] 持久化 session_id 失败: {e}")
+
+    def _on_ai_config(self) -> None:
+        """打开本项目 AI 配置对话框（编辑 <项目>/.workbuddy/settings.yaml）。"""
+        if not self._project or not self._project.local_path:
+            QMessageBox.warning(self, "提示", "请先选择一个项目")
+            return
+        from ui.ai_config_dialog import AIConfigDialog
+
+        dialog = AIConfigDialog(self._project.local_path, parent=self)
+        # 「重启会话」：停掉当前 AI 并清 session_id，下次调用重新初始化
+        dialog.restart_session_requested.connect(self._restart_ai_session)
+        dialog.exec()
+
+    def _restart_ai_session(self) -> None:
+        """对话框「重启会话」：停掉本项目 AI 会话并清项目 session_id，下次全新开始。"""
+        if not self._project:
+            return
+        # 停掉本项目 AI 会话（join 可能卡 UI，延迟到下一事件循环，对齐 _close_workspace）
+        if self._workspace is not None:
+            from PyQt6.QtCore import QTimer
+            QTimer.singleShot(0, lambda: stop_claude(self._workspace.key))
+        # 清项目 session_id，下次调用作为全新会话（不 resume）
+        if self._project.session_id:
+            self._project.session_id = ""
+            self._persist_session_id("")
+        self._ai_session_started = False
+        self._force_new_session = True
+        self.ai_output_signal.emit("🔃 已重启 AI 会话；下次调用将全新开始\n")
 
     def _on_session_manage_requested(self) -> None:
         """打开会话管理对话框"""
@@ -461,12 +555,14 @@ class StartWorkPanel(QWidget):
         """
         settings = load_settings()
 
-        # 任务列表章节（独立于步骤内容注入）
+        # 任务列表章节（独立于步骤内容注入；`####` 章节 + ```tasklist``` 围栏都参与）
         tasks_section = ""
         if use_task_list and editor_text:
-            tasks = parse_task_sections(editor_text)
+            tasks = parse_task_sections(editor_text) + parse_tasklist_fences(editor_text)
             if tasks:
                 tasks_section = render_tasks_for_ai(tasks)
+                # 任务列表只是背景参考，超预算优先裁掉尾部（保留未解决/进行中的条目在前）
+                tasks_section = clip_to_tokens(tasks_section, _TASKS_SECTION_TOKEN_BUDGET)
 
         prompt_parts = []
 
@@ -491,6 +587,8 @@ class StartWorkPanel(QWidget):
             processed = self._process_step_content(
                 editor_text, settings, skip_task_sections=use_task_list
             )
+            # 步骤内容是核心任务，预算给最大；仅当它本身巨大到会挤出窗口时才截尾
+            processed = clip_to_tokens(processed, _STEP_CONTENT_TOKEN_BUDGET)
             prompt_parts.append("以下是当前步骤的具体工作内容，请按此内容执行：")
             prompt_parts.append("```")
             prompt_parts.append(processed)
@@ -531,6 +629,7 @@ class StartWorkPanel(QWidget):
         prompt_parts = []
         # 0. 摘要续接：继承自上一会话的结论（仅供背景参考）
         if inherited_context:
+            inherited_context = clip_to_tokens(inherited_context, _INHERITED_CONTEXT_TOKEN_BUDGET)
             prompt_parts.append(
                 "\n--- 继承自上一会话的结论（仅供背景参考） ---\n"
                 "以下结论来自历史会话，**仅供背景参考，不要重复解决已解决的问题**；"
@@ -561,6 +660,13 @@ class StartWorkPanel(QWidget):
             )
         else:
             prompt_parts.append("（未配置知识库）")
+
+        # 2.5 项目规格（规格要求与约束）：来自每项目 AI 配置「项目规格」，用于规范本项目。
+        spec = (getattr(self._ai_cfg, "project_spec", "") or "").strip()
+        if spec:
+            spec = clip_to_tokens(spec, _PROJECT_SPEC_TOKEN_BUDGET)
+            prompt_parts.append("\n---------- 项目规格（必须遵循的规格要求与约束） ----------")
+            prompt_parts.append(spec)
 
         # 3. 约束：禁止漫游项目代码，但知识库/技能库/经验库可查
         if not extra_args.get("init"):

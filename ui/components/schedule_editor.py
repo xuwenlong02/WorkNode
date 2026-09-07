@@ -48,7 +48,7 @@ class ScheduleEditor(QWidget):
         # 步骤标题
         self.step_title_label = QLabel("步骤详情")
         self.step_title_label.setStyleSheet(
-            "font-size: 16px; font-weight: bold; color: #2c3e50;"
+            "font-size: 16px; font-weight: bold;"
         )
         layout.addWidget(self.step_title_label)
 
@@ -359,22 +359,7 @@ class ScheduleEditor(QWidget):
     def _show_status_menu(self) -> None:
         """弹出状态选择菜单"""
         menu = QMenu(self)
-        menu.setStyleSheet("""
-            QMenu {
-                border: 1px solid #ddd;
-                border-radius: 4px;
-                padding: 4px;
-                background: white;
-            }
-            QMenu::item {
-                padding: 6px 20px;
-                border-radius: 3px;
-            }
-            QMenu::item:selected {
-                background-color: #e3f2fd;
-                color: #1565c0;
-            }
-        """)
+        # 主题跟随：不硬编码背景/文字色，交给全局 QSS（亮/暗主题自动适配）
         statuses = [
             ("未开始", "⚪"),
             ("正在进行", "🔵"),
@@ -430,42 +415,7 @@ class ScheduleEditor(QWidget):
         dialog = QDialog(self)
         dialog.setWindowTitle("选择 SKILL")
         dialog.setFixedSize(320, 280)
-        dialog.setStyleSheet("""
-            QDialog {
-                background: #f8f9fa;
-            }
-            QListWidget {
-                border: 1px solid #e0e0e0;
-                border-radius: 4px;
-                background: white;
-                outline: none;
-            }
-            QListWidget::item {
-                padding: 6px 10px;
-                border-bottom: 1px solid #f0f0f0;
-            }
-            QListWidget::item:selected {
-                background-color: #e3f2fd;
-                color: #1565c0;
-            }
-            QPushButton {
-                padding: 5px 16px;
-                border-radius: 4px;
-                border: 1px solid #ddd;
-                background: white;
-            }
-            QPushButton:hover {
-                background: #f0f0f0;
-            }
-            QPushButton#primary {
-                background: #3498db;
-                color: white;
-                border: none;
-            }
-            QPushButton#primary:hover {
-                background: #2980b9;
-            }
-        """)
+        # 主题跟随：不硬编码背景/文字色，交给全局 QSS（亮/暗主题自动适配）
         dlg_layout = QVBoxLayout(dialog)
         dlg_layout.setContentsMargins(12, 12, 12, 12)
         dlg_layout.setSpacing(8)
@@ -519,48 +469,7 @@ class ScheduleEditor(QWidget):
         dialog = QDialog(self)
         dialog.setWindowTitle("选择 LESSON")
         dialog.setFixedSize(320, 340)
-        dialog.setStyleSheet("""
-            QDialog {
-                background: #f8f9fa;
-            }
-            QListWidget {
-                border: 1px solid #e0e0e0;
-                border-radius: 4px;
-                background: white;
-                outline: none;
-            }
-            QListWidget::item {
-                padding: 6px 10px;
-                border-bottom: 1px solid #f0f0f0;
-            }
-            QListWidget::item:selected {
-                background-color: #e3f2fd;
-                color: #1565c0;
-            }
-            QLineEdit {
-                padding: 6px 10px;
-                border: 1px solid #ddd;
-                border-radius: 4px;
-                background: white;
-            }
-            QPushButton {
-                padding: 5px 16px;
-                border-radius: 4px;
-                border: 1px solid #ddd;
-                background: white;
-            }
-            QPushButton:hover {
-                background: #f0f0f0;
-            }
-            QPushButton#primary {
-                background: #3498db;
-                color: white;
-                border: none;
-            }
-            QPushButton#primary:hover {
-                background: #2980b9;
-            }
-        """)
+        # 主题跟随：不硬编码背景/文字色，交给全局 QSS（亮/暗主题自动适配）
         dlg_layout = QVBoxLayout(dialog)
         dlg_layout.setContentsMargins(12, 12, 12, 12)
         dlg_layout.setSpacing(8)
