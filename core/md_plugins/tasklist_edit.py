@@ -1,0 +1,113 @@
+"""Edit a single tasklist source block by row, not by potentially duplicate title."""
+import re
+
+from core.markdown.fences import FenceState as _FenceState
+from core.md_plugins.task_list import (
+    STATUS_AI_DONE, extract_tasklist_fences, match_task_item, parse_task_sections,
+    parse_tasklist_fences, replace_task_mark, split_task_sections,
+)
+
+_AI_CONCLUSION_RE = re.compile(
+    r'^[ \t]*<!-- wb-ai-conclusion:start -->\r?\n.*?'
+    r'^[ \t]*<!-- wb-ai-conclusion:end -->[ \t]*(?:\r?\n)?',
+    re.MULTILINE | re.DOTALL,
+)
+
+
+def task_unchanged(text: str, expected) -> bool:
+    """Check a task snapshot before applying an asynchronous status update."""
+    matches = [t for t in parse_task_sections(text) + parse_tasklist_fences(text)
+               if t.title == expected.title]
+    return (len(matches) == 1 and matches[0].body == expected.body
+            and matches[0].status == expected.status and matches[0].local == expected.local)
+
+
+def write_task_ai_result(text: str, expected, conclusion: str) -> str:
+    """Atomically mark one unchanged task AI-done and replace its conclusion block."""
+    conclusion = (conclusion or '').strip()
+    if not conclusion or not task_unchanged(text, expected):
+        return text
+    kept = text.splitlines(keepends=True)
+    plain = text.splitlines()
+    ranges = list(split_task_sections(text))
+    ranges.extend((opener + 1, closer) for opener, closer in extract_tasklist_fences(text))
+    target = -1
+    target_end = -1
+    for start, end in ranges:
+        fence = _FenceState()
+        for i in range(start, end):
+            if not fence.in_fence:
+                item = match_task_item(plain[i])
+                if item is not None and item.group('title').strip() == expected.title:
+                    target = i
+                    inner = _FenceState()
+                    target_end = end
+                    for j in range(i + 1, end):
+                        if not inner.in_fence and match_task_item(plain[j]) is not None:
+                            target_end = j
+                            break
+                        inner.update(plain[j])
+                    break
+            fence.update(plain[i])
+        if target >= 0:
+            break
+    if target < 0:
+        return text
+
+    line = plain[target]
+    ending = kept[target][len(line):]
+    kept[target] = replace_task_mark(line, STATUS_AI_DONE) + ending
+    body = ''.join(kept[target + 1:target_end])
+    body = _AI_CONCLUSION_RE.sub('', body).rstrip('\r\n')
+    newline = '\r\n' if '\r\n' in text else '\n'
+    quoted = newline.join('>' if not line else f'> {line}' for line in conclusion.splitlines())
+    block = newline.join((
+        '<!-- wb-ai-conclusion:start -->',
+        '> **🤖 AI 结论**',
+        '>',
+        quoted,
+        '<!-- wb-ai-conclusion:end -->',
+    )) + newline
+    replacement = (body + newline + newline if body else '') + block
+    kept[target + 1:target_end] = replacement.splitlines(keepends=True)
+    return ''.join(kept)
+
+
+def edit_tasklist(raw: str, action: str, row: int = -1, title: str = "", *, local: bool = False) -> str:
+    lines = raw.splitlines(keepends=True)
+    spans = extract_tasklist_fences(raw)
+    if not spans or spans[0] != (0, len(lines) - 1):
+        raise ValueError("请选择完整的 tasklist 插件")
+    end = spans[0][1]
+    starts = []
+    fence = _FenceState()
+    for i in range(1, end):
+        if not fence.update(lines[i]) and not fence.in_fence and match_task_item(lines[i]):
+            starts.append(i)
+    if row < -1 or row >= len(starts):
+        raise ValueError("任务已变化，请重新打开菜单")
+    if action == "delete":
+        if row < 0:
+            raise ValueError("请在要删除的任务上打开菜单")
+        del lines[starts[row]:starts[row + 1] if row + 1 < len(starts) else end]
+    elif action == "add":
+        title = title.replace('\r\n', '\n').replace('\r', '\n').strip()
+        if not title:
+            raise ValueError("请输入任务内容")
+        at = starts[row + 1] if row >= 0 and row + 1 < len(starts) else end
+        newline = '\r\n' if '\r\n' in raw else '\n'
+        # 粘贴的 Markdown 代码块不能提前闭合 tasklist 的载体围栏。
+        inner_marks = re.findall(r'^\s*(`{3,})', title, re.MULTILINE)
+        outer = re.match(r'\s*(`{3,})', lines[0])
+        if inner_marks and outer:
+            mark = outer.group(1)
+            needed = max(map(len, inner_marks)) + 1
+            if needed > len(mark):
+                wider = '`' * needed
+                lines[0] = lines[0].replace(mark, wider, 1)
+                lines[end] = lines[end].replace(mark, wider, 1)
+        mark = '- () ' if local else '- [] '
+        lines.insert(at, mark + title.replace('\n', newline) + newline)
+    else:
+        raise ValueError("未知任务操作")
+    return ''.join(lines)

@@ -15,7 +15,7 @@
 - info string = 插件名（或别名），一个插件可有多个别名。
 - 每个插件一个 ``render(content, ctx) -> html`` 纯函数：只产出一段 HTML 片段，
   不触碰页面/信号/JS 桥——交互（执行按钮→信号、任务状态→信号）由宿主的桥接层
-  负责（WorkBuddy 走 QWebChannel 的 _JsBridge）。
+  负责（WorkNode 走 QWebChannel 的 _JsBridge）。
 - ``PluginContext`` 携带渲染所需上下文（项目根/经验路径、跨 render 共享的
   code_blocks 列表），默认值让本包可独立运行，无需宿主。
 """
@@ -51,9 +51,20 @@ class PluginContext:
         project_path: 项目根目录（解析 output/lesson 相对路径）。
         lesson_path: 经验教训目录（lesson 插件加载外部 .md）。
         code_blocks: 跨 render 共享的可执行代码登记表（exec 插件按序 append），
-            WorkBuddy 传其 MarkdownPreview._code_blocks 活引用，保证执行按钮
+            WorkNode 传其 MarkdownPreview._code_blocks 活引用，保证执行按钮
             索引与 _on_execute_clicked 对齐。
-        html_escape: 是否对产出做 HTML 转义（约定 true）。
+        state: 每次 render_markdown 共享的文档级可变状态（如 lesson 唯一 id 计数器）。
+        args: 围栏 info string 的**参数区**（``{key: value}``）经框架解析成的 dict：
+            ```` ```flow_status { name: "X", task: "T" } ```` → ``{"name": "X", "task": "T"}``。
+            **transient**：由 ``process.extract_plugin_fences`` 在每个围栏渲染前置入、
+            渲染后恢复，故插件的 ``render`` **必须在函数开头立即取用**——嵌套渲染
+            （tasklist 正文 / lesson 外部文件 / 流水线节点正文）会用同一个 ctx 覆盖它，
+            渲染完再读就是别人的值了。解析见 ``params.parse_params``（唯一事实源）。
+        raw_args: 保留的内部上下文字段；新语法解析始终置为空串。
+        document: **整篇 markdown 原文**（**非 transient**：一次 ``render_markdown``
+            从头到尾是同一个值，嵌套渲染传的也是同一个 ctx 对象，故始终可读）。
+            调用处插件（``flow_status``）要按名回查定义围栏——`@FLOW` 调用点只写了
+            流水线名，图与节点得去定义处取。
     """
 
     project_path: str = ""
@@ -61,6 +72,12 @@ class PluginContext:
     code_blocks: Optional[list] = field(default_factory=list)
     # 每次 render_markdown 共享的文档级可变状态（如 lesson 唯一 id 计数器）
     state: dict = field(default_factory=dict)
+    # 围栏 info string 参数区解析结果（见类文档的 transient 约定）
+    args: dict = field(default_factory=dict)
+    # 内部保留字段（不再解析旧裸参数）
+    raw_args: str = ""
+    # 整篇 markdown 原文（非 transient；供调用处插件回查定义）
+    document: str = ""
 
 
 # ———— 注册表 ————

@@ -15,7 +15,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core.ai_module.message_handler import build_usage_summary
-from core.ai_config import AIProjectConfig, compute_cost
+from core.ai_module.ai_config import AIProjectConfig, compute_cost
 
 PASSED = 0
 FAILED = 0
@@ -128,7 +128,7 @@ def main() -> int:
           and 'cost_basis = "配置单价计算"' in src_mw
           and 'cost_basis = "网关注"' in src_mw
           and 'cfg = getattr(ctx.panel, "_ai_cfg", None) if ctx.panel else None' in src_mw)
-    src_cfg = open(os.path.join(repo_root, "core", "ai_config.py"), encoding="utf-8").read()
+    src_cfg = open(os.path.join(repo_root, "core", "ai_module", "ai_config.py"), encoding="utf-8").read()
     check("ai_config 支持配置单价字段",
           all(f in src_cfg for f in ["price_input_per_m", "price_output_per_m",
                                      "price_cache_read_per_m", "price_cache_write_per_m"])

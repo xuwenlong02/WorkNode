@@ -18,31 +18,34 @@ app = QApplication.instance() or QApplication([])
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import core.ai_config as ac
+import core.ai_module.ai_config as ac
 from core.ai_module.constants import ALL_BUILTIN_TOOLS, DEFAULT_ALLOWED_TOOLS
 from ui.ai_config_dialog import AIConfigDialog
 
 
 def _tmp_proj():
     d = tempfile.mkdtemp(prefix="wb_aicfgdlg_")
-    os.makedirs(os.path.join(d, ".workbuddy"), exist_ok=True)
+    os.makedirs(os.path.join(d, ".worknode"), exist_ok=True)
     return d
 
 
-# ── 1. 构造 + 11 页导航 + 默认值回填 ──
+# ── 1. 构造 + 13 页导航 + 默认值回填 ──
 proj = _tmp_proj()
 dlg = AIConfigDialog(proj)
-assert dlg.nav.count() == 11, dlg.nav.count()
-assert dlg.stack.count() == 11, dlg.stack.count()
+assert dlg.nav.count() == 13, dlg.nav.count()
+assert dlg.stack.count() == 13, dlg.stack.count()
 assert dlg.model_edit.text() == ac.DEFAULT_MODEL, dlg.model_edit.text()
 assert dlg.permission_mode.currentData() == "acceptEdits"
 assert dlg.max_turns.value() == 0  # 默认 None → 0
 assert dlg.effort.currentText() == "medium"
+# hypium 默认开启 + 目录页存在
+assert dlg.hypium_enable.isChecked() is True, "hypium 默认应开启"
+assert hasattr(dlg, "add_dirs_list") and hasattr(dlg, "add_dirs_note_edit")
 # 打开后不立即标记未保存
 assert dlg._dirty is False, "打开后不应标记未保存"
 assert dlg.dirty_label.isHidden() is True
 assert dlg.status_label.text().startswith("连接状态"), dlg.status_label.text()
-print("[OK] 构造 + 11 页导航 + 默认值回填 + 打开不标记未保存")
+print("[OK] 构造 + 13 页导航 + 默认值回填 + hypium 默认开 + 目录页存在 + 打开不标记未保存")
 
 # ── 2. 工具全集 + 默认勾选 + 搜索过滤 ——
 # 工具页候选含全部内置工具（含 Bash 作用域变体），默认勾选 = DEFAULT_ALLOWED_TOOLS
@@ -78,6 +81,18 @@ if os.path.isdir(dlg._skill_path):
     assert first.data(0x0100) or "未发现技能" in first.text()
 print("[OK] 技能页：来自 settings.skill_path 的列表（或空占位）")
 
+# ── 4b. 技能两行显示：行内注释可编辑 → collect 写回 skill_descriptions ──
+if dlg._skill_checks:
+    _first = next(iter(dlg._skill_checks))
+    dlg._skill_checks[_first].setChecked(True)
+    dlg._skill_desc_edits[_first].setText("我改的注释")
+    cfg4b = dlg._collect_all()
+    assert _first in cfg4b.skills, cfg4b.skills
+    assert cfg4b.skill_descriptions.get(_first) == "我改的注释", cfg4b.skill_descriptions
+    print("[OK] 技能两行显示 + 注释可编辑写回 skill_descriptions")
+else:
+    print("[OK] （本环境无技能库，跳过两行注释编辑断言）")
+
 # ── 5. 改动 → 未保存黄点出现 ──
 dlg.model_edit.setText("opus")
 dlg._mark_dirty()
@@ -87,14 +102,14 @@ print("[OK] 改动 → 未保存黄点出现")
 
 # ── 6. 应用更改写回 yaml ──
 # _on_apply 内部会弹 QMessageBox（离线不可自动关闭），此处直接走 collect+save 验证链路
-dlg.spec_text.setPlainText("# 约束\n- 禁止改 .workbuddy/ 产物\n")
+dlg.spec_text.setPlainText("# 约束\n- 禁止改 .worknode/ 产物\n")
 cfg6 = dlg._collect_all()
 path = ac.save_config(proj, cfg6)
 loaded = ac.load_config(proj)
 assert loaded.model == "opus", loaded.model
 assert set(loaded.allowed_tools) == set(DEFAULT_ALLOWED_TOOLS), set(loaded.allowed_tools) ^ set(DEFAULT_ALLOWED_TOOLS)
 assert loaded.disallowed_tools == []
-assert "禁止改 .workbuddy/" in loaded.project_spec, "项目规格应写回并重载"
+assert "禁止改 .worknode/" in loaded.project_spec, "项目规格应写回并重载"
 print("[OK] collect 后保存/重载一致（model=opus，allowed 集合一致，项目规格往返）")
 
 # ── 7. 敏感 env 控件是密码框 ──
@@ -151,8 +166,76 @@ dlg._on_preset_load()
 assert dlg._config.thinking is True, "加载 claude_think 应启用 thinking"
 print("[OK] 预设下拉 + 载入 claude_think 使 thinking=True")
 
-# 清理临时配置（预设写入共享 .workbuddy，测试后清理）
+# ── 11. 附加目录页：默认目录（来自设置）+ 用户目录，勾选/注释往返、去重 ──
+dlg._add_dir_path("C:/extra_dir")
+dlg._add_dir_path("C:/extra_dir")      # 去重
+dlg.add_dirs_note_edit.setText("测试加目录")
+cfg11 = dlg._collect_all()
+assert cfg11.add_dirs == ["C:/extra_dir"], cfg11.add_dirs
+assert cfg11.add_dirs_note == "测试加目录", cfg11.add_dirs_note
+assert cfg11.default_dirs_disabled == [], "默认目录未取消勾选时不应禁用任何 kind"
+dlg._load_pages()
+meta_paths = [dlg.add_dirs_list.item(i).data(Qt.ItemDataRole.UserRole)[1]
+              for i in range(dlg.add_dirs_list.count())]
+assert "C:/extra_dir" in meta_paths, meta_paths
+assert meta_paths[-1] == "C:/extra_dir", meta_paths  # 用户目录项在末尾
+assert dlg.add_dirs_note_edit.text() == "测试加目录", dlg.add_dirs_note_edit.text()
+# 取消勾选一个默认目录 → 记入 default_dirs_disabled；恢复→清空
+_uncheck = None
+for i in range(dlg.add_dirs_list.count()):
+    meta = dlg.add_dirs_list.item(i).data(Qt.ItemDataRole.UserRole)
+    if meta and meta[0].startswith("default-"):
+        _uncheck = i
+        dlg.add_dirs_list.item(i).setCheckState(Qt.CheckState.Unchecked)
+        break
+if _uncheck is not None:
+    cfg13 = dlg._collect_all()
+    assert cfg13.default_dirs_disabled, cfg13.default_dirs_disabled
+    dlg.add_dirs_list.item(_uncheck).setCheckState(Qt.CheckState.Checked)
+    assert dlg._collect_all().default_dirs_disabled == [], "恢复勾选后应清空 disabled"
+print("[OK] 附加目录页：默认目录 + 用户目录勾选区分、默认目录可禁用、注释往返、去重")
+
+# ── 12. MCP 内建 hypium：默认显示 + 复选框可关 ──
+assert dlg.hypium_enable.isChecked() is True, "hypium 默认应开启"
+cfg12 = dlg._collect_all()
+assert cfg12.enable_hypium is True
+dlg.hypium_enable.setChecked(False)
+cfg12b = dlg._collect_all()
+assert cfg12b.enable_hypium is False, "关掉 hypium 应写回 False"
+print("[OK] MCP 内建 hypium：默认开启 + 复选框可关")
+
+# ── 13. initial_page 跳页（右键菜单「技能列表」直达技能页）──
+dlg13 = AIConfigDialog(proj, initial_page="技能")
+assert dlg13.nav.count() == 13, "跳页不得改变导航项数"
+assert dlg13.nav.currentRow() == dlg13._nav_row("技能") != 0, dlg13.nav.currentRow()
+assert dlg13.stack.currentIndex() == dlg13.nav.currentRow(), "stack 应同步到该页"
+assert dlg13.nav.item(dlg13.nav.currentRow()).text() == "技能"
+assert dlg13._dirty is False, "跳页不应把对话框置脏"
+assert dlg13._baseline == ac.to_dict(dlg13._config), "跳页不应改动配置基线"
+dlg13b = AIConfigDialog(proj, initial_page="附加目录")
+assert dlg13b.nav.item(dlg13b.nav.currentRow()).text() == "附加目录"
+assert dlg13b._dirty is False
+dlg13c = AIConfigDialog(proj)
+# 不传 initial_page 时维持原行为：nav 无当前行（-1）、stack 停在首屏（概览）
+assert dlg13c.nav.currentRow() == -1 and dlg13c.stack.currentIndex() == 0, \
+    (dlg13c.nav.currentRow(), dlg13c.stack.currentIndex())
+dlg13d = AIConfigDialog(proj, initial_page="不存在的页")
+assert dlg13d.nav.currentRow() == 0, "未知页名回退概览"
+print("[OK] initial_page 跳页（技能/附加目录直达、默认与未知页回退概览、不置脏、nav 仍 12 项）")
+
+# 清理临时配置（预设写入共享 .worknode，测试后清理）
 p = ac.presets_path()
 os.path.exists(p) and os.remove(p)
 
 print("\n=== ALL DIALOG VERIFICATIONS PASSED ===")
+
+predefined = '```tasklist { name: "Checks" }\n- () Analyze\n```'
+dlg_predefined = AIConfigDialog(proj, initial_page='预定义任务')
+assert dlg_predefined.stack.currentWidget() is dlg_predefined._pages['预定义任务']
+dlg_predefined.predefined_text.setPlainText(predefined)
+assert dlg_predefined._dirty
+collected = dlg_predefined._collect_all()
+assert collected.predefined_tasks == predefined
+ac.save_config(proj, collected)
+assert AIConfigDialog(proj).predefined_text.toPlainText() == predefined
+print('[OK] predefined tasks page navigates, edits and persists')

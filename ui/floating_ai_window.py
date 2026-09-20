@@ -37,9 +37,10 @@ class FloatingAIWindow(QWidget):
         # 主布局
         self.main_widget = QWidget(self)
         self.main_widget.setObjectName("mainWidget")
+        from ui.components.scroll_wrap import wrap_scroll
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.main_widget)
+        layout.addWidget(wrap_scroll(self.main_widget), 1)
 
         main_layout = QVBoxLayout(self.main_widget)
         main_layout.setContentsMargins(12, 12, 12, 12)
@@ -79,6 +80,10 @@ class FloatingAIWindow(QWidget):
         self.hint_label = QLabel("💡 按 Enter 执行，Shift+Enter 换行 | 支持 /init /model /compact 等命令")
         self.hint_label.setFont(QFont("Microsoft YaHei", 9))
         self.hint_label.setStyleSheet("color: #a0a0a0;")
+        # 单行标签会把整句宽度算进最小宽度（58 字 ≈ 696px），超过 550px 窗口宽度；
+        # 外层 wrap_scroll 又关掉了水平滚动条 → 内容右侧被裁掉，输入框跟着超出窗口。
+        # 允许换行后最小宽度降到可小，内容即可收缩回视口，输入框重新贴齐窗口。
+        self.hint_label.setWordWrap(True)
         hint_layout.addWidget(self.hint_label)
         hint_layout.addStretch()
 
@@ -109,6 +114,10 @@ class FloatingAIWindow(QWidget):
 
         # ===== 输入区域 =====
         self.ai_prompt = QTextEdit()
+        self.ai_prompt.setObjectName("aiInput")
+        # 关键：只接受纯文本，粘贴时丢弃来源颜色/字号等格式——
+        # 否则从别处复制的文字保留其黑色前景，在深色背景上完全看不见。
+        self.ai_prompt.setAcceptRichText(False)
         self.ai_prompt.setPlaceholderText(
             "输入 AI 提示...\n"
             "按 Enter 执行，Shift+Enter 换行\n"
@@ -210,17 +219,20 @@ class FloatingAIWindow(QWidget):
                 border: 1px solid #2d2d44;
                 border-radius: 12px;
             }
-            QTextEdit {
-                background-color: #16213e;
-                color: #e0e0e0;
+            /* 输入框：浅底深字，避免粘贴来源文字（黑字）在黑底上看不见 */
+            QTextEdit#aiInput {
+                background-color: #ffffff;
+                color: #1a1a2e;
                 border: 1px solid #2d2d44;
                 border-radius: 8px;
                 padding: 8px;
                 font-family: Consolas, Microsoft YaHei, monospace;
                 font-size: 13px;
                 line-height: 1.5;
+                selection-background-color: #10a37f;
+                selection-color: #ffffff;
             }
-            QTextEdit:focus {
+            QTextEdit#aiInput:focus {
                 border: 1px solid #10a37f;
             }
             QPushButton {
@@ -260,8 +272,10 @@ class FloatingAIWindow(QWidget):
         上完全看不见。这里给控件和 viewport 都显式设 palette，保证文字永远可见。
         """
         pal = self.ai_prompt.palette()
-        pal.setColor(QPalette.ColorRole.Text, QColor("#e0e0e0"))
-        pal.setColor(QPalette.ColorRole.PlaceholderText, QColor("#a0a0a0"))
+        # 输入框为浅底（#ffffff），文字/占位符用深色，与 QSS 一致（输入框是 QAbstractScrollArea
+        # 子类，文字由 viewport 用 QPalette::Text 绘制，仅靠 QSS `color` 有时不生效）。
+        pal.setColor(QPalette.ColorRole.Text, QColor("#1a1a2e"))
+        pal.setColor(QPalette.ColorRole.PlaceholderText, QColor("#8a8a9a"))
         self.ai_prompt.setPalette(pal)
         vp = self.ai_prompt.viewport()
         if vp is not None:

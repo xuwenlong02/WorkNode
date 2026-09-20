@@ -3,10 +3,16 @@
 做法（绕开 WebEngine，Bash 沙箱里实例化必崩）：
 1. 用 AST 找出两个类 __init__ 里 `self._html_template = (...)` 的赋值表达式；
 2. 在真实模块命名空间（_read_asset 已绑定）里 eval 该表达式，得到组装后的模板；
-3. 断言：无 cdnjs/jsdelivr 外链、无剩余 @@ 哨兵、内联了本地 CSS/JS、qrc qwebchannel 仍在。
+3. 断言：无 cdnjs/jsdelivr 外链、无剩余 @@ 哨兵、内联了本地 CSS/JS、qrc qwebchannel 仍在；
+4. 模板内嵌 JS 语法护栏：原始字面量里的 <script> 块做「字符串字面量不得跨行」扫描——
+   模板是 Python 普通字符串，JS 里写转义换行若不双写反斜杠，会被 Python 先吃成真实换行，
+   页面端整块 script 解析失败（SyntaxError）、所有页面函数一起 undefined（真机事故形态：
+   双击就地编辑 / ▶ 本地执行 / ▶ 执行流程全部失效）。扫描原始字面量（哨兵未替换）即可
+   覆盖全部自写 JS，又不碰压缩资产库里的正则/除号。
 """
 import ast
 import os
+import re
 import sys
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -70,5 +76,88 @@ print("[OK] MarkdownTextEdit 内联 marked.js")
 # ── 4. {content} 占位符仍在（MarkdownPreview 渲染替换点）──
 assert "{content}" in templates["MarkdownPreview"], "MarkdownPreview 的 {content} 占位符丢失"
 print("[OK] MarkdownPreview {content} 占位符保留")
+
+# ── 5. 内嵌 JS 语法护栏：原始字面量的 <script> 块里，字符串字面量不得跨行 ──
+# 状态机只追踪 '...' / "..." / 行注释 / 块注释（反引号模板字面量可合法跨行、
+# 正则字面量与除号无法区分，均不追踪——本模板自写 JS 两者都不用，够用且不误报）。
+_SCRIPT_BLOCK_RE = re.compile(r"<script[^>]*>(.*?)</script>", re.DOTALL | re.IGNORECASE)
+
+
+def _scan_js_no_multiline_string(js: str, where: str) -> None:
+    state = None  # None | "'" | '"' | "line" | "block"
+    line = 1
+    i, n = 0, len(js)
+    while i < n:
+        ch = js[i]
+        if state == "block":
+            if ch == "*" and js[i + 1:i + 2] == "/":
+                state = None
+                i += 2
+                continue
+            if ch == "\n":
+                line += 1
+            i += 1
+            continue
+        if state == "line":
+            if ch == "\n":
+                line += 1
+                state = None
+            i += 1
+            continue
+        if state in ("'", '"'):
+            if ch == "\n":
+                raise AssertionError(
+                    f"{where}: JS 第 {line} 行字符串字面量内出现真实换行——"
+                    "模板里的反斜杠转义被 Python 先解释了（源码须双写反斜杠），"
+                    "整块 script 会解析失败")
+            if ch == "\\":
+                i += 2  # 转义：跳过下一字符
+                continue
+            if ch == state:
+                state = None
+            i += 1
+            continue
+        if ch == "\n":
+            line += 1
+            i += 1
+            continue
+        if ch == "/" and js[i + 1:i + 2] == "/":
+            state = "line"
+            i += 2
+            continue
+        if ch == "/" and js[i + 1:i + 2] == "*":
+            state = "block"
+            i += 2
+            continue
+        if ch == "'" or ch == '"':
+            state = ch
+        i += 1
+    assert state not in ("'", '"'), f"{where}: JS 字符串字面量到块尾未闭合"
+    assert state != "block", f"{where}: 块注释未闭合"
+
+
+# 扫描器自检：坏样本必须被抓住（回归锚点 = 本次真机事故形态），好样本必须通过
+try:
+    _scan_js_no_multiline_string("var n = 'a\nb';", "<自检坏样本>")
+    raise SystemExit("扫描器自检失败：跨行字符串未被识别")
+except AssertionError:
+    pass
+_scan_js_no_multiline_string(
+    "var n = 'a\\nb'; var c = 'x'; // 注释里的引号 ' \" 不影响\nvar d = \"ok\";",
+    "<自检好样本>")
+
+# 扫描两个模板的原始字面量（AST Constant 已是 Python 转义处理后的最终字符串）
+raw_literals = [
+    node.value for node in ast.walk(tree)
+    if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    and "<!DOCTYPE html>" in node.value
+]
+assert len(raw_literals) == 2, f"应找到 2 个模板原始字面量，实际 {len(raw_literals)}"
+for ti, lit in enumerate(raw_literals, 1):
+    blocks = _SCRIPT_BLOCK_RE.findall(lit)
+    assert blocks, f"模板 #{ti} 应含 <script> 块"
+    for si, js in enumerate(blocks, 1):
+        _scan_js_no_multiline_string(js, f"模板 #{ti} script 块 #{si}")
+    print(f"[OK] 模板 #{ti}：{len(blocks)} 个 script 块，无跨行字符串字面量")
 
 print("\n=== ALL VERIFICATIONS PASSED ===")

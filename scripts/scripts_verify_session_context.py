@@ -5,7 +5,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import core.session_context as sc
+import core.ai_module.session_context as sc
 
 
 class FakeMsg:
@@ -80,7 +80,12 @@ with tempfile.TemporaryDirectory() as tmp:
 from ui.start_work import StartWorkPanel
 
 panel = StartWorkPanel.__new__(StartWorkPanel)
-panel._project = None  # 无项目：只验证注入逻辑
+# 假面板（不走 __init__）：_build_system_prompt 在本路径（extra_args 无 init、curated=None）
+# 只读两个 self.* 属性——self._project（项目信息/目录结构段）与 self._ai_cfg
+# （项目规格段）。缺一个都会落到 PyQt 的 sip.__getattr__ → RuntimeError
+# "super-class __init__() ... was never called"，故必须一次性补齐。
+panel._project = None   # 无项目：只验证注入逻辑
+panel._ai_cfg = None    # 无每项目 AI 配置：项目规格段跳过（getattr 取默认空串）
 prompt = panel._build_system_prompt({}, use_task=False, use_task_list=False, inherited_context="# 旧结论\n内容")
 assert "继承自上一会话的结论" in prompt, prompt
 assert "旧结论" in prompt and "内容" in prompt

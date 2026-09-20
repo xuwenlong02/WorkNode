@@ -3,6 +3,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# GBK 控制台编码不了 📋 等输出里的符号（仓库既有约定，见其他 verify 脚本）
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 from ui.markdown_preview import MarkdownPreview
 
@@ -31,7 +33,7 @@ for text, expected in samples:
     print(f"[OK] 标题原样显示: {expected!r}")
 
 # 2. 无标题回退默认（直接测 _build_task_list_html 的空 heading_text 分支）
-from core.task_list import parse_task_sections
+from core.md_plugins.task_list import parse_task_sections
 html0 = pv._build_task_list_html(parse_task_sections("#### 任务\n\n- [ ] A\n"), {}, heading_text="")
 assert "📋 任务列表" in html0, html0
 print("[OK] 空标题回退 📋 任务列表")

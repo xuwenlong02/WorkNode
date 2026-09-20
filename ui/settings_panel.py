@@ -11,6 +11,8 @@ from PyQt6.QtCore import Qt, pyqtSignal
 
 from models.data_models import AppSettings
 from config.settings import load_settings, save_settings
+from ui.components.scroll_wrap import wrap_scroll
+from ui.components.plugin_templates_view import PluginTemplatesView
 
 
 class SettingsPanel(QWidget):
@@ -25,7 +27,8 @@ class SettingsPanel(QWidget):
         self._load_values()
 
     def _setup_ui(self) -> None:
-        layout = QVBoxLayout(self)
+        content = QWidget()
+        layout = QVBoxLayout(content)
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(16)
 
@@ -133,7 +136,7 @@ class SettingsPanel(QWidget):
         layout.addWidget(org_group)
 
         # 环境变量组
-        env_group = QGroupBox("运行环境变量（仅在 WorkBuddy 内部生效，不影响系统环境）")
+        env_group = QGroupBox("运行环境变量（仅在 WorkNode 内部生效，不影响系统环境）")
         env_layout = QVBoxLayout(env_group)
         env_layout.setSpacing(8)
 
@@ -168,12 +171,26 @@ class SettingsPanel(QWidget):
 
         layout.addWidget(env_group)
 
+        # 插件模板组（只读）：右键「🧩 添加插件」菜单只列名称、点了直接插入，
+        # 模板全文（含嵌套围栏语法）在这里看——菜单保持简易、细节集中一处。
+        plugin_group = QGroupBox("插件模板（右键「添加插件」插入的就是这些原文）")
+        plugin_layout = QVBoxLayout(plugin_group)
+        plugin_layout.setSpacing(8)
+        self.plugin_templates_view = PluginTemplatesView()
+        plugin_layout.addWidget(self.plugin_templates_view)
+        layout.addWidget(plugin_group)
+
         # 保存按钮（主题 QSS 的 #primaryBtn 提供 accent 配色，不硬编码）
         save_btn = QPushButton("💾 保存设置")
         save_btn.setObjectName("primaryBtn")
         save_btn.clicked.connect(self._save)
         layout.addWidget(save_btn, alignment=Qt.AlignmentFlag.AlignCenter)
         layout.addStretch()  # 将保存按钮推到上方，而不是底部
+
+        # 窗口过小/过宽时包进垂直滚动区：控件高度不被动拉伸/压扁，过小出垂直滚动条
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(wrap_scroll(content), 1)
 
     def _browse_workspace(self) -> None:
         path = QFileDialog.getExistingDirectory(self, "选择工作目录")

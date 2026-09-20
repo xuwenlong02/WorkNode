@@ -24,6 +24,7 @@ class WorkStep:
     skills: list[str] = field(default_factory=list)  # @SKILLS 使用的技能
     lessons: list[str] = field(default_factory=list)  # @LESSON 经验教训
     children: list["WorkStep"] = field(default_factory=list)
+    source_path: Optional[tuple[int, ...]] = field(default=None, compare=False, repr=False)
 
     def get_full_title(self) -> str:
         return f"{'#' * self.level} {self.title}"

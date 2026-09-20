@@ -43,6 +43,11 @@ for name, t in theme.THEMES.items():
         "menu_selected_bg", "menu_selected_text",
         "toolbar_bg", "toolbar_text", "dock_title_bg",
         "tooltip_bg", "tooltip_text", "placeholder", "banner_bg", "banner_border",
+        # 2026-09 改版：卡片描边 + 状态徽章五对功能色（#projectCardBadge[st]）
+        "card_border",
+        "badge_ok_bg", "badge_ok_text", "badge_warn_bg", "badge_warn_text",
+        "badge_err_bg", "badge_err_text", "badge_info_bg", "badge_info_text",
+        "badge_idle_bg", "badge_idle_text",
     ):
         assert getattr(t, attr, None), f"{name}.{attr} 缺失"
 
@@ -65,17 +70,42 @@ for sel in (
     "QPushButton#primaryBtn", "QListWidget#leftNav", "QTabBar::tab",
     "QLineEdit", "QTableWidget", "QMenuBar", "QToolBar", "QScrollBar",
     "#pickerTitle", "#mutedText", "#projectList", "#startBanner", "#startBannerTitle",
+    # 首页项目卡片（objectName 主题化，勿在控件里硬编码色）
+    "QWidget#projectCard", "QLabel#projectCardTitle",
+    "QLabel#projectCardStats", "QLabel#projectCardProgress",
+    "QLabel#projectCardIcon",
+    # 左侧导航折叠（56px 图标条：动态属性选择器 + 容器/折叠按钮）
+    "QListWidget#leftNav[navCollapsed=\"true\"]",
+    "QWidget#navSidebar", "QPushButton#navFoldBtn",
+    # 2026-09 改版：页面底色 / 筛选胶囊 / 搜索框 / 徽章 / 进度条
+    "QWidget#pickerPage", "QPushButton#filterPill", "QPushButton#filterPill:checked",
+    "QLineEdit#projectSearch", "QLabel#projectCardBadge",
+    "QProgressBar#projectCardBar", "QProgressBar#projectCardBar::chunk",
 ):
     assert sel in qss_light, f"light QSS 缺选中器 {sel}"
     assert sel in qss_dark, f"dark QSS 缺选中器 {sel}"
+
+# 徽章五态属性选择器（[st="…"]）两主题都要有
+for st in ("ok", "warn", "err", "info", "idle"):
+    sel = f'QLabel#projectCardBadge[st="{st}"]'
+    assert sel in qss_light, f"light QSS 缺徽章态 {sel}"
+    assert sel in qss_dark, f"dark QSS 缺徽章态 {sel}"
 
 # 关键 token 值实际落到 QSS
 L, D = theme.THEMES["light"], theme.THEMES["dark"]
 assert L.window_bg and L.window_bg in qss_light, "light.window_bg 未落 QSS"
 assert D.window_bg and D.window_bg in qss_dark, "dark.window_bg 未落 QSS"
-assert "#3498db" in qss_light, "light 主色 #3498db 未落 QSS"
-assert "#4f8de8" in qss_dark, "dark 主色 #4f8de8 未落 QSS"
+assert L.accent == "#4f46e5" and "#4f46e5" in qss_light, "light 主色应为靛蓝 #4f46e5"
+assert D.accent == "#6366f1" and "#6366f1" in qss_dark, "dark 主色应为靛蓝 #6366f1"
+assert L.card_border in qss_light, "light.card_border 未落 QSS"
 assert "#1a1b26" in qss_dark, "dark 背景 #1a1b26 未落 QSS"
+
+# 每项目渐变图标：同名恒定、异名（大概率）互异、qlineargradient
+assert len(theme.PROJECT_ICON_COLORS) == 8, theme.PROJECT_ICON_COLORS
+sis = theme.project_icon_stylesheet
+assert "qlineargradient" in sis("alpha"), sis("alpha")
+assert sis("alpha") == sis("alpha"), "同名图标样式应恒定"
+assert len({sis(n) for n in ("alpha", "beta", "gamma", "delta")}) >= 2, "异名图标样式应互异"
 
 
 # ── 3. theme_palette：角色对齐 token ──
@@ -117,7 +147,7 @@ assert app.palette is not None and app.stylesheet is not None
 # 再切一次 light：style 不应重复设置
 theme.apply_theme(app, "light")
 assert app.style_calls == 1, "重复 apply_theme 不应重设 Fusion"
-assert app.stylesheet and "#3498db" in app.stylesheet
+assert app.stylesheet and "#4f46e5" in app.stylesheet
 
 # 持久化：persist=True 应写入 settings.json
 theme.apply_theme(app, "dark", persist=True)
@@ -146,6 +176,18 @@ def _src(path: str) -> str:
 src_picker = _src("ui/project_picker.py")
 assert "setObjectName(\"pickerTitle\")" in src_picker
 assert "setObjectName(\"projectList\")" in src_picker
+# project_card（首页项目卡片）：配色全走 objectName + 主题 QSS，零十六进制色值
+import re as _re
+
+src_card = _src("ui/components/project_card.py")
+for obj in ("projectCard", "projectCardTitle", "projectCardStats",
+            "projectCardProgress", "projectCardIcon",
+            "projectCardBadge", "projectCardBar"):
+    assert f'"{obj}"' in src_card, f"project_card 缺 objectName {obj}"
+_hex_hits = _re.findall(r"#[0-9A-Fa-f]{3,8}\b", src_card)
+assert not _hex_hits, f"project_card 出现硬编码色值: {_hex_hits}"
+# 图标渐变来自 theme.project_icon_stylesheet（卡片只挂内联样式，不带色值）
+assert "project_icon_stylesheet" in src_card, "卡片图标未走 theme 渐变助手"
 # start_work：banner 走 objectName，不再硬编码 #ebf5ff 背景
 src_start = _src("ui/start_work.py")
 assert "setObjectName(\"startBanner\")" in src_start

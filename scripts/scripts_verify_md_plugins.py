@@ -8,6 +8,15 @@
 5. render_markdown 端到端：混合插件围栏 + 普通 markdown，插件 HTML 嵌入、普通内容仍在。
 6. 源码断言：markdown_preview._markdown_to_html 首步调 extract、末段调 restore；
    _add_execute_buttons/_CODE_BLOCK_RE/_OUT_LINE_RE 已删除。
+7. 参数区（``{ key: value }``，core/md_plugins/params.py）：parse/format 往返、
+   引号/bool/列表类型、坏项宽容降级、parse_info_rest 双格式切分。
+8. 插件参数迁移：exec ``output``（str/list，与 OUT: 行并存）、lesson ``name/param``
+   （``{{project}}`` 两级占位）、output 三形态标题（参数区默认带题/false/裸围栏）、
+   flowchart ``name/direction``（主名 + 别名 + 正文 graph 行覆盖）、
+   flow_status 参数区归属、flowref 引用 chip（data 属性 + ▶ + 任务卡片内剥离）。
+9. 使用场景示例（scenarios.py，帮助对话框「使用场景」页内容源）：每插件场景
+   非空、场景 md 围栏配平（嵌套外层加反引号）、整篇端到端渲染（document =
+   场景自身）、渲染出该插件的标志性 class、flowchart 覆盖用户点名四场景。
 """
 
 import os
@@ -25,6 +34,9 @@ from core.md_plugins import (
     restore_plugin_tokens,
     registered_names,
 )
+
+# 场景标题等数据会进打印标签（含 ▶ 等非 GBK 字符），对齐兄弟脚本的 UTF-8 输出
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 PASSED = 0
 FAILED = 0
@@ -44,10 +56,11 @@ def main() -> None:
     # 1. 注册表完整性
     names = set(registered_names())
     expected = {"wsl", "powershell", "ps", "pwsh", "gitbash", "git_bash", "bash",
-                "tasklist", "lesson", "output", "output_show", "inout", "action"}
+                "tasklist", "lesson", "output", "output_show", "inout", "action",
+                "flowchart", "flowchart_ai", "flow_status", "flowref"}
     check("注册表含全部插件规范名 + 别名", expected <= names,
           f"缺少 {expected - names}, 实际 {sorted(names)}")
-    check("内置插件定义非空", len(BUILTIN_PLUGINS) >= 12,
+    check("内置插件定义非空", len(BUILTIN_PLUGINS) >= 16,
           f"{len(BUILTIN_PLUGINS)}")
     check("get('lesson') 返回插件", get("lesson") is not None)
 
@@ -56,7 +69,7 @@ def main() -> None:
     md_fences = (
         "```python\nprint(1)\n```\n\n"
         "```bash\necho hi\n```\n\n"
-        "```wsl\ngit status\nOUT: .workbuddy/results/x.md\n```\n\n"
+        "```wsl\ngit status\nOUT: .worknode/results/x.md\n```\n\n"
         "```tasklist\n清单\n- [ ] 任务\n```\n\n"
         "普通段落\n"
     )
@@ -89,6 +102,8 @@ def main() -> None:
         "output_show": "output-block",
         "inout": "inout-block",
         "action": "action-result-block",
+        # 拿不到定义（ctx.document 为空）时**也必须**降级出调用处类名
+        "flow_status": "flow-call-site",
     }
     for info, cls in cases.items():
         plugin = get(info)
@@ -107,11 +122,175 @@ def main() -> None:
             content = "标题\nIN:\na\nOUT:\nb\n"
         elif info == "action":
             content = "✅ 成功\n细节\n"
+        elif info == "flow_status":
+            content = "- [ ] build\n- [▶] test\n"
         else:
             content = ""
         html = plugin.render(content, PluginContext(project_path=os.path.abspath(".")))
         check(f"{info} render 产出 {cls}", cls in html,
               f"got prefix {html[:60]!r}")
+
+    # 4.5 插件模板（「添加插件」右键菜单的插入素材）与注册表双向漂移守卫
+    from core.md_plugins.templates import (
+        TEMPLATES,
+        template_for,
+        template_fences,
+        template_names,
+    )
+    tpl_names = template_names()
+    check("模板数量与注册表规模匹配", len(TEMPLATES) >= 10, f"{len(TEMPLATES)}")
+    check("模板规范名唯一", len(set(tpl_names)) == len(tpl_names), f"{tpl_names}")
+    tpl_registered = set(registered_names())
+    tpl_covered: set[str] = set()
+    for tpl in TEMPLATES:
+        check(f"模板 {tpl.name} 是已注册插件", tpl.name in tpl_registered)
+        for alias in tpl.aliases:
+            check(f"模板 {tpl.name} 别名 {alias} 已注册", alias in tpl_registered)
+        tpl_covered.add(tpl.name)
+        tpl_covered.update(tpl.aliases)
+        check(f"模板 {tpl.name} 有说明", bool(tpl.summary))
+        check(f"模板 {tpl.name} 有围栏", tpl.fence.startswith("```") and tpl.fence.rstrip().endswith("```"))
+        # usage = 帮助对话框/右键 tooltip 的内容源，缺了帮助就少一项
+        check(f"模板 {tpl.name} 有用法说明（usage 非空）", bool(tpl.usage.strip()))
+        if tpl.anchor:
+            check(f"模板 {tpl.name} anchor 在围栏内", tpl.anchor in tpl.fence)
+    check("注册表每个 info string 都有模板覆盖（无漏配）",
+          tpl_registered == tpl_covered,
+          f"缺模板 {sorted(tpl_registered - tpl_covered)}, 多出 {sorted(tpl_covered - tpl_registered)}")
+    # 每个模板都能被提取成恰好 1 个 token（围栏语法自洽，嵌套用外层多反引号）
+    for tpl in TEMPLATES:
+        p_prose, p_tokens = extract_plugin_fences(tpl.fence, PluginContext())
+        check(f"模板 {tpl.name} 提取为 1 个 token",
+              len(p_tokens) == 1, f"got {len(p_tokens)}, prose={p_prose!r}")
+    # 每个模板都能端到端渲染出对应插件的 HTML class
+    tpl_classes = {
+        "gitbash": "collapsible-code-block",
+        "wsl": "collapsible-code-block",
+        "powershell": "collapsible-code-block",
+        "tasklist": "task-list-block",
+        "flowchart": "flow-block",
+        "flowref": "flow-ref",
+        "flow_status": "flow-call-site",
+        "output": "output-block",
+        "output_show": "output-block",
+        "inout": "inout-block",
+        "action": "action-result-block",
+    }
+    for tpl in TEMPLATES:
+        t_ctx = PluginContext(project_path=os.path.abspath("."), code_blocks=[])
+        t_html = render_markdown(tpl.fence, t_ctx)
+        if tpl.name == "lesson":
+            # 占位名对应的经验文件不存在 → 要么正常渲染，要么给「找不到」提示，但不得崩
+            check("模板 lesson 渲染有兜底", "lesson-block" in t_html or "LESSON" in t_html)
+        else:
+            check(f"模板 {tpl.name} 渲染出 {tpl_classes[tpl.name]}",
+                  tpl_classes[tpl.name] in t_html, f"got {t_html[:60]!r}")
+        check(f"模板 {tpl.name} 渲染无 token 残留", "MDPLUGIN" not in t_html)
+    # 模板按别名反查
+    check("template_for 按规范名命中", template_for("gitbash") is not None
+          and template_for("gitbash").name == "gitbash")
+    check("template_for 按别名命中（flowchart_ai → flowchart 模板）",
+          template_for("flowchart_ai") is not None
+          and template_for("flowchart_ai").name == "flowchart")
+    check("template_for 未知名返回 None", template_for("不存在的插件") is None)
+    check("template_fences 与 TEMPLATES 等长", len(template_fences()) == len(TEMPLATES))
+    # 4.6 使用场景示例（「插件使用帮助」的场景内容源，core/md_plugins/scenarios.py）
+    from core.md_plugins.scenarios import SCENARIOS, scenarios_for
+    check("scenarios.py 纯数据零 Qt", "PyQt6" not in open(
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                     "core", "md_plugins", "scenarios.py"),
+        encoding="utf-8").read())
+    check("场景键都是模板规范名（无未知插件）",
+          set(SCENARIOS) <= set(tpl_names),
+          f"多出 {sorted(set(SCENARIOS) - set(tpl_names))}")
+    for tpl in TEMPLATES:
+        check(f"插件 {tpl.name} 配了使用场景", len(scenarios_for(tpl.name)) >= 1)
+        for sc in scenarios_for(tpl.name):
+            check(f"{tpl.name} 场景「{sc.title}」标题与文档非空",
+                  bool(sc.title.strip()) and bool(sc.md.strip()))
+    # 场景 md 围栏配平（嵌套铁律：外层 4 反引号装内层 3 个；判定对齐
+    # task_list._FenceState 语义——开启中只有「裸的、等长的」反引号行才闭合）
+    _fence_line_re = re.compile(r"^\s*(`{3,})(.*)$")
+
+    def _fences_balanced(md_text: str) -> bool:
+        stack: list[str] = []
+        for line in md_text.splitlines():
+            m = _fence_line_re.match(line)
+            if not m:
+                continue
+            mark, rest = m.group(1), m.group(2).strip()
+            if stack:
+                if not rest and mark == stack[-1]:
+                    stack.pop()
+            else:
+                stack.append(mark)
+        return not stack
+
+    for name, scs in SCENARIOS.items():
+        for sc in scs:
+            check(f"{name} 场景「{sc.title}」围栏配平（嵌套外层加反引号）",
+                  _fences_balanced(sc.md), repr(sc.md.splitlines()[:3]))
+    # 全场景整篇端到端渲染：document=场景自身（flow_status 调用处按名回查
+    # 定义），不崩、无 token 残留
+    for name, scs in SCENARIOS.items():
+        for sc in scs:
+            html = render_markdown(sc.md, PluginContext(document=sc.md))
+            check(f"{name} 场景「{sc.title}」整篇渲染无 token 残留",
+                  "MDPLUGIN" not in html)
+    # 每个插件至少一个场景渲染出该插件的标志性 class（lesson/output 在帮助
+    # 语境下无外部文件 → 占位降级，检查降级文案/字面旧行）
+    scen_markers = {
+        "gitbash": ("collapsible-code-block",),
+        "wsl": ("collapsible-code-block",),
+        "powershell": ("collapsible-code-block",),
+        "tasklist": ("task-list-block",),
+        "flowchart": ("flow-block",),
+        "flowref": ("flow-ref",),
+        "flow_status": ("flow-call-site",),
+        "lesson": ("lesson-block", "LESSON"),
+        "output": ("output-block",),
+        "output_show": ("output-block",),
+        "inout": ("inout-block",),
+        "action": ("action-result-block",),
+    }
+    for name, scs in SCENARIOS.items():
+        rendered = [render_markdown(sc.md, PluginContext(document=sc.md))
+                    for sc in scs]
+        check(f"{name} 至少一个场景渲染出 {scen_markers[name][0]}",
+              any(any(mk in h for mk in scen_markers[name]) for h in rendered))
+    # flowchart 场景覆盖用户点名的四类：定义 / tasklist 调用 / 正文直接引用 / 查看状态
+    fc_titles = [sc.title for sc in scenarios_for("flowchart")]
+    check("flowchart 场景覆盖「定义」", any("定义" in t for t in fc_titles))
+    check("flowchart 场景覆盖「tasklist 调用」",
+          any("tasklist" in t or "任务列表" in t for t in fc_titles))
+    check("flowchart 场景覆盖「正文直接引用」",
+          any("直接引用" in t or "正文" in t for t in fc_titles))
+    check("flowchart 场景覆盖「查看状态」", any("状态" in t for t in fc_titles))
+    # flowchart 模板的流水线语义（参数区 name/节点/依赖边都要真的解析出来）
+    from core.md_plugins.flowchart_ai import chart_label, parse_flowchart_content
+    from core.md_plugins.params import parse_info_rest
+    flow_tpl = template_for("flowchart")
+    flow_head = flow_tpl.fence.split("\n", 1)[0]
+    head_params, head_raw = parse_info_rest(flow_head[len("```flowchart"):])
+    flow_name = str(head_params.get("name") or head_raw or "")
+    flow_body = flow_tpl.fence.split("\n", 1)[1].rsplit("\n", 1)[0]
+    flow_chart = parse_flowchart_content(flow_body, name=flow_name)
+    check("flowchart 模板参数区 name 被解析", flow_chart.name == flow_name,
+          f"{flow_chart.name!r} != {flow_name!r}")
+    check("flowchart 模板名走 chart_label", chart_label(flow_chart) == flow_name,
+          chart_label(flow_chart))
+    check("flowchart 模板解析出 2 个普通节点",
+          [n.id for n in flow_chart.nodes] == ["build", "test"]
+          and all(n.is_local is False for n in flow_chart.nodes),
+          f"{[(n.id, n.is_local) for n in flow_chart.nodes]}")
+    check("flowchart 模板节点正文进 description",
+          flow_chart.nodes[0].description == "构建项目",
+          flow_chart.nodes[0].description)
+    check("flowchart 模板依赖边 build --> test",
+          [n.id for n in flow_chart.ordered()] == ["build", "test"],
+          f"{[n.id for n in flow_chart.ordered()]}")
+    check("flowchart 模板无可跳过节点",
+          all(n.status not in ("ai_done", "done") for n in flow_chart.nodes))
 
     # 5. render_markdown 端到端
     md_all = (
@@ -165,6 +344,279 @@ def main() -> None:
     check("嵌套：lesson 加载内容内嵌 action 递归渲染",
           "lesson-block" in lesson_html and "action-result-block" in lesson_html
           and "MDPLUGIN" not in lesson_html)
+
+    # 5.6 真实载体形态：f4 ```tasklist 装 f3 ```flow_status（@FLOW 调用处状态清单）
+    # 这层是「状态下沉到调用处」的落地产物——载体反引号必须严格多于清单块，
+    # 否则载体被内层提前截断（见 CLAUDE.md #12 的反引号方向约束）。
+    carrier = (
+        f4 + "tasklist\n清单\n- [ ] 任务甲\n  @FLOW 适配测试流程\n\n"
+        "  " + f3 + "flow_status 适配测试流程 | 任务甲\n"
+        "  - [ ] 适配补全\n  - [ ] 修复文档\n"
+        "  " + f3 + "\n" + f4 + "\n"
+    )
+    c_prose, c_tokens = extract_plugin_fences(carrier, PluginContext())
+    check("载体嵌套：只提取外层 1 个 token（外层未被内层截断）",
+          len(c_tokens) == 1, f"got {len(c_tokens)}, prose={c_prose!r}")
+    # 逐字完整：core.md_plugins.task_list 视角下载体正文**原样含**内层清单块
+    from core.md_plugins.task_list import extract_tasklist_fences as _etf
+    c_spans = _etf(carrier)
+    check("载体嵌套：tasklist 命中真闭合行", len(c_spans) == 1, f"got {len(c_spans)}")
+    if c_spans:
+        _o, _c = c_spans[0]
+        c_body = "\n".join(carrier.splitlines()[_o + 1: _c])
+        check("载体嵌套：载体正文逐字含内层 flow_status 块",
+              (f3 + "flow_status 适配测试流程 | 任务甲") in c_body
+              and c_body.count(f3) == 2,
+              f"body={c_body!r}")
+    c_ctx = PluginContext(
+        project_path=os.path.abspath("."), code_blocks=[], document=carrier)
+    c_html = render_markdown(carrier, c_ctx)
+    check("载体嵌套：内层清单递归渲染成 flow-call-site",
+          "task-list-block" in c_html and "flow-call-site" in c_html
+          and "MDPLUGIN" not in c_html,
+          f"task={('task-list-block' in c_html)}, call={('flow-call-site' in c_html)}")
+
+    # 5.6b 行锚定（用户报「// 也导致被截断」的根因修复）：开行与闭行都锚定行首，
+    # 闭行必须是「裸的、等长的、整行只有反引号」——正文行**中间**出现的 ```
+    # （常在 // 注释里）不再是闭行，行中的 ```word 也不再是开行。
+    mid_ctx = PluginContext()
+    case_e = f3 + "gitbash\ncd x // 见" + f3 + "备注\ncd y\n" + f3
+    _, e_tokens = extract_plugin_fences(case_e, mid_ctx)
+    check("行锚定：行中 ```（// 注释）不截断围栏（案例 E 完整提取）",
+          len(e_tokens) == 1 and "cd y" in e_tokens[0][1],
+          f"tokens={len(e_tokens)}")
+    e_spans: list = []
+    extract_plugin_fences(case_e, mid_ctx, token_spans=e_spans)
+    check("行锚定：token_spans 覆盖案例 E 全文（就地编辑不挂错索引）",
+          len(e_spans) == 1 and case_e[e_spans[0][0]:e_spans[0][1]] == case_e)
+    mid_open = "前言 run" + f3 + "gitbash 不算开行\n\n" + f3 + "wsl\nls\n" + f3
+    _, m_tokens = extract_plugin_fences(mid_open, mid_ctx)
+    check("行锚定：行中伪开行（run```gitbash）不识别",
+          len(m_tokens) == 1 and "ls" in m_tokens[0][1], f"tokens={len(m_tokens)}")
+    # 更长反引号串不被拆成「N + 尾巴」误判闭合：f4 围栏内的 f5 行不是闭行
+    five = tick * 5
+    longrun = f4 + "tasklist { name: \"外层\" }\n- [ ] 外任务\n" + five + "\n说明\n" + f4
+    _, l_tokens = extract_plugin_fences(longrun, mid_ctx)
+    check("行锚定：f5 行不拆成 4+1 误判 f4 的闭合",
+          len(l_tokens) == 1 and "说明" in l_tokens[0][1], f"tokens={len(l_tokens)}")
+    _, empty_tokens = extract_plugin_fences(
+        f3 + 'flowref { name: "空" }\n' + f3, mid_ctx)
+    check("行锚定：空正文围栏仍提取", len(empty_tokens) == 1, f"{len(empty_tokens)}")
+    unclosed = f3 + "wsl\nls -la"
+    u_prose, u_tokens = extract_plugin_fences(unclosed, mid_ctx)
+    check("行锚定：未闭合围栏原样保留（不产 token 不吞文本）",
+          len(u_tokens) == 0 and u_prose == unclosed)
+    _, crlf_tokens = extract_plugin_fences(f3 + "wsl\r\nls\r\n" + f3, mid_ctx)
+    check("行锚定：CRLF 文档照常提取", len(crlf_tokens) == 1, f"{len(crlf_tokens)}")
+
+    # 5.6c tasklist 双格式标题：{ name: "标题" } 参数区（新语法，正文纯任务内容）
+    # / 裸名 info string / 正文首非空行（legacy 回落）。与 flowchart 同款
+    # _fence_head_params 约定——标题写在 info string、不占正文首行，避免首个
+    # 任务被吞成标题（用户报过冲突）。
+    from core.md_plugins.task_list import (
+        parse_tasklist_content as _ptc, tasklist_head_title as _tht,
+    )
+    check("tasklist 双格式：参数区 name", _tht(f3 + 'tasklist { name: "修复清单" }') == "修复清单")
+    check("tasklist 双格式：裸名 info string", _tht(f3 + "tasklist 旧式标题") == "旧式标题")
+    check("tasklist 双格式：裸围栏无参", _tht(f3 + "tasklist") == "")
+    check("tasklist 双格式：伪名拒绝（tasklistfoo）", _tht(f3 + "tasklistfoo") == "")
+    _h, _ts = _ptc("- [ ] 第一个任务\n- [ ] 第二个", "新标题")
+    check("tasklist 双格式：新格式首个任务不被吞成标题",
+          _h == "新标题" and len(_ts) == 2 and _ts[0].title == "第一个任务",
+          f"head={_h!r}, n={len(_ts)}")
+    _h2, _ts2 = _ptc("legacy标题\n- [ ] 任务A")
+    check("tasklist 双格式：legacy 正文首非空行 = 标题",
+          _h2 == "legacy标题" and len(_ts2) == 1 and _ts2[0].title == "任务A")
+    tl_new_html = render_markdown(
+        f4 + 'tasklist { name: "功能任务" }\n- [ ] 任务一\n- [ ] 任务二\n' + f4,
+        PluginContext(project_path=os.path.abspath("."), code_blocks=[]))
+    check("tasklist 双格式：新格式端到端渲染（两条任务都在）",
+          "task-list-block" in tl_new_html and "任务一" in tl_new_html
+          and "任务二" in tl_new_html and "MDPLUGIN" not in tl_new_html)
+    tl_old_html = render_markdown(
+        f3 + "tasklist\nlegacy题\n- [ ] 任务甲\n" + f3,
+        PluginContext(project_path=os.path.abspath("."), code_blocks=[]))
+    check("tasklist 双格式：legacy 裸围栏渲染不回归",
+          "task-list-block" in tl_old_html and "任务甲" in tl_old_html
+          and "MDPLUGIN" not in tl_old_html)
+
+    # 5.7 参数区（core/md_plugins/params.py）：类型归一/引号感知/宽容降级/往返
+    from core.md_plugins import format_fence_info, format_params, parse_params
+    p_types = parse_params(
+        'name: "发布流程", direction: TD, show_title: false, tags: ["a", "b"], num: "123"')
+    check("参数区：str/bool/list 类型归一",
+          p_types == {"name": "发布流程", "direction": "TD", "show_title": False,
+                      "tags": ["a", "b"], "num": "123"}, f"{p_types}")
+    check("参数区：不做数字强转（\"123\" 保持字符串）", isinstance(p_types["num"], str))
+    p_bad = parse_params('name: "x", 坏键!: 1, 无冒号项, ok: true')
+    check("参数区：坏项宽容跳过不抛异常", p_bad == {"name": "x", "ok": True}, f"{p_bad}")
+    p_quote = parse_params('a: "x, y", b: z')
+    check("参数区：引号内逗号不分隔", p_quote == {"a": "x, y", "b": "z"}, f"{p_quote}")
+    rt = {"name": "发布 流程", "task": "A,B", "flag": True, "paths": ["p1", "p2"], "empty": ""}
+    check("参数区：format → parse 往返不变", parse_params(format_params(rt)) == rt,
+          f"{format_params(rt)!r}")
+    check("format_fence_info：空参 = 裸名", format_fence_info("flowref", {}) == "flowref")
+    check("format_fence_info：带参拼参数区（最小引号，无空格值裸写）",
+          format_fence_info("flow_status", {"name": "X"}) == "flow_status { name: X }")
+    check("parse_info_rest：参数区 → (dict, 空 raw)",
+          parse_info_rest(' { name: "X" } ') == ({"name": "X"}, ""))
+    check("parse_info_rest：非参数区 → (空 dict, 裸 raw)",
+          parse_info_rest(' 旧裸参数 ') == ({}, "旧裸参数"))
+
+    # 5.8 exec 参数区 output（与正文 OUT: 行两源并存、同路径去重）
+    exec_ctx = PluginContext(project_path=os.path.abspath("."), code_blocks=[])
+    exec_fence = (
+        '```wsl { output: ".worknode/results/a.md" }\n'
+        "echo hi\n"
+        "OUT: .worknode/results/b.md\n"
+        "OUT: .worknode/results/a.md\n"
+        "```"
+    )
+    exec_html = render_markdown(exec_fence, exec_ctx)
+    check("exec：参数区 output 与 OUT: 行两源并存",
+          "results/a.md" in exec_html and "results/b.md" in exec_html)
+    check("exec：OUT: 行从命令体剥除",
+          exec_ctx.code_blocks[0]["code"].strip() == "echo hi",
+          exec_ctx.code_blocks[0]["code"])
+    check("exec：同路径去重（恰好 2 个输出块）",
+          exec_html.count('class="output-block"') == 2,
+          f"{exec_html.count('class=\"output-block\"')}")
+    exec_ctx2 = PluginContext(project_path=os.path.abspath("."), code_blocks=[])
+    exec_html2 = render_markdown(
+        '```wsl { output: [".worknode/results/a.md", ".worknode/results/b.md"] }\n'
+        "echo hi\n```", exec_ctx2)
+    check("exec：output 参数接受 list（恰好 2 个输出块）",
+          exec_html2.count('class="output-block"') == 2
+          and exec_ctx2.code_blocks[0]["code"].strip() == "echo hi")
+
+    # 5.9 lesson 参数区：name + param 替换 {{project}}（双级占位先双后单）
+    lp_dir = tempfile.mkdtemp(prefix="wb_lesson_params_")
+    with open(os.path.join(lp_dir, "params_foo.md"), "w", encoding="utf-8") as f:
+        f.write("双括号 {{project}} 单括号 {project}\n")
+    lesson_html = render_markdown(
+        '```lesson { name: "params_foo", param: "鸿蒙" }\n```',
+        PluginContext(project_path=os.path.abspath("."), lesson_path=lp_dir),
+    )
+    check("lesson：参数区 name/param 生效（双级占位替换）",
+          "双括号 鸿蒙" in lesson_html and "单括号 鸿蒙" in lesson_html,
+          lesson_html[:120])
+    check("lesson：占位符无残留",
+          "{{project}}" not in lesson_html and "{project}" not in lesson_html)
+    lesson_legacy = render_markdown(
+        "```lesson\nlegacy_foo(k=v)\n```",
+        PluginContext(project_path=os.path.abspath("."), lesson_path=lp_dir),
+    )
+    check("lesson：正文 name(k=v) 旧式回落不回归",
+          "⚠️ 找不到 LESSON" in lesson_legacy, lesson_legacy[:120])
+
+    # 5.10 output 三形态标题（参数区默认带题 / false 无题 / 裸围栏无题）+ output_show 恒带题
+    def _out_html(fence: str) -> str:
+        return render_markdown(
+            fence, PluginContext(project_path=os.path.abspath("."), code_blocks=[]))
+
+    h_titled = _out_html('```output { path: "docs/x.md" }\n```')
+    check("output：参数区默认带题", "📄 输出: x.md" in h_titled, h_titled[:120])
+    h_notitle = _out_html('```output { path: "docs/x.md", show_title: false }\n```')
+    check("output：show_title false 无题", "📄 输出:" not in h_notitle and "📄 x.md" in h_notitle,
+          h_notitle[:120])
+    h_bare = _out_html("```output\ndocs/x.md\n```")
+    check("output：裸围栏无题（旧形态兼容）", "📄 输出:" not in h_bare and "📄 x.md" in h_bare,
+          h_bare[:120])
+    h_show = _out_html('```output_show { path: "docs/x.md", show_title: false }\n```')
+    check("output_show：force_show_title 压过 false", "📄 输出: x.md" in h_show, h_show[:120])
+
+    # 5.11 flowchart 参数区：direction 生效 / 旧裸名兼容 / 正文 graph 行覆盖
+    from core.md_plugins.flowchart_ai import find_flowchart_by_name
+    dir_doc = (
+        '```flowchart { name: "d1", direction: "LR" }\n[ ] a: 内容\n[ ] b: 内容\na --> b\n```\n'
+        "```flowchart_ai 裸名\n[ ] a: 内容\n```\n"
+    )
+    c_d1 = find_flowchart_by_name(dir_doc, "d1")
+    check("flowchart：新格式定义按名定位 + 参数区 direction",
+          c_d1 is not None and c_d1.direction == "LR",
+          f"{c_d1.direction if c_d1 else '未命中'}")
+    check("flowchart：旧裸名围栏仍可按名定位",
+          find_flowchart_by_name(dir_doc, "裸名") is not None)
+    c_body_wins = parse_flowchart_content("graph TD\n[ ] a: x\n", name="d2", direction="LR")
+    check("flowchart：正文 graph 行覆盖参数区方向", c_body_wins.direction == "TD")
+    check("flowchart：无方向声明默认 TD",
+          parse_flowchart_content("[ ] a: x\n", name="d3").direction == "TD")
+
+    # 5.12 flow_status 参数区归属（新格式；旧 `名 | 题` 兼容在 §5.6 载体夹具）
+    fs_doc = (
+        '```flowchart { name: "适配流程" }\n'
+        "[ ] build: 构建\n[ ] test: 测试\nbuild --> test\n```\n"
+        "正文段落\n\n"
+        '```flow_status { name: "适配流程", task: "任务甲" }\n- [▶] build\n```\n'
+    )
+    fs_html = render_markdown(
+        fs_doc, PluginContext(project_path=os.path.abspath("."), code_blocks=[], document=fs_doc))
+    check("flow_status：参数区归属渲染调用处块（name+task 双属性）",
+          "flow-call-site" in fs_html and 'data-flow-name="适配流程"' in fs_html
+          and 'data-flow-task="任务甲"' in fs_html, fs_html[:160])
+    check("flow_status：清单状态行渲染（build 进行中）",
+          'flow-status-item flow-status-in_progress' in fs_html
+          and 'data-node-id="build"' in fs_html, fs_html[:160])
+    check("flowchart 定义块：被 flowref 引用时不出现「还没有引用」提示",
+          "还没有地方引用" not in fs_html)
+    unref_doc = '```flowchart { name: "孤流程" }\n[ ] a: x\n```\n'
+    unref_html = render_markdown(
+        unref_doc,
+        PluginContext(project_path=os.path.abspath("."), code_blocks=[], document=unref_doc))
+    check("flowchart 定义块：无引用时给 flowref 用法提示",
+          "还没有地方引用" in unref_html and "flowref" in unref_html)
+
+    # 5.13 flowref：散文 chip + 任务卡片内剥离 + task_list 双类站点 API
+    fr_doc = (
+        "引言\n\n"
+        '```flowref { name: "发布流程" }\n```\n\n'
+        "````tasklist\n清单\n- [ ] 任务甲\n"
+        '  ```flowref { name: "适配流程", task: "任务甲" }\n  ```\n'
+        "````\n"
+    )
+    fr_html = render_markdown(
+        fr_doc, PluginContext(project_path=os.path.abspath("."), code_blocks=[], document=fr_doc))
+    check("flowref：散文位置渲染 chip（类 + data 属性）",
+          "flow-block flow-ref" in fr_html and 'data-flow-name="发布流程"' in fr_html,
+          fr_html[:200])
+    check("flowref：chip 带 ▶ 执行按钮（task 缺省为空串）",
+          "flow-run-btn" in fr_html and 'data-flow-task=""' in fr_html)
+    check("flowref：任务卡片内剥离、按钮上卡片头（显式 task 透传）",
+          'data-flow-name="适配流程"' in fr_html and 'data-flow-task="任务甲"' in fr_html
+          and "```flowref" not in fr_html)
+    empty_ref = render_markdown(
+        "```flowref\n```", PluginContext(project_path=os.path.abspath("."), code_blocks=[]))
+    check("flowref：缺 name 降级警告块", "flow-ref-empty" in empty_ref, empty_ref[:120])
+    # 私有提示词：围栏正文非空 → 渲染成块内 📝 注记行；空正文不出现该行
+    priv_ref = render_markdown(
+        '```flowref { name: "发布流程" }\n只跑 List 组件\n别动主题样式\n```\n',
+        PluginContext(project_path=os.path.abspath("."), code_blocks=[]))
+    check("flowref：私有提示词渲染 📝 注记（正文逐行保留）",
+          'class="flow-ref-note"' in priv_ref and "📝 只跑 List 组件" in priv_ref
+          and "别动主题样式" in priv_ref, priv_ref[:200])
+    check("flowref：无私有提示词的 chip 不出现注记行",
+          "flow-ref-note" not in fr_html, fr_html[:200])
+
+    from core.md_plugins.task_list import (
+        document_flow_refs,
+        find_task_flow_ref,
+        strip_task_flow_refs,
+    )
+    refs = document_flow_refs(fr_doc)
+    check("task_list：document_flow_refs 收 flowref 站点（文档序）",
+          refs == [("发布流程", ""), ("适配流程", "任务甲")], f"{refs}")
+    legacy_refs_doc = "正文\n@FLOW 旧名\n"
+    check("task_list：document_flow_refs 也收 @FLOW 行",
+          document_flow_refs(legacy_refs_doc) == [("旧名", "")],
+          f"{document_flow_refs(legacy_refs_doc)}")
+    check("task_list：find_task_flow_ref 显式 task 透传",
+          find_task_flow_ref('```flowref { name: "X", task: "T" }\n```') == ("X", "T"))
+    check("task_list：find_task_flow_ref 回落 @FLOW 行（无显式标题）",
+          find_task_flow_ref("正文\n@FLOW 旧名\n") == ("旧名", ""))
+    stripped_refs = strip_task_flow_refs(
+        '前\n```flowref { name: "X" }\n```\n中\n@FLOW Y\n尾\n')
+    check("task_list：strip_task_flow_refs 双类剥离保行尾",
+          stripped_refs == "前\n中\n尾\n", repr(stripped_refs))
 
     # 6. 源码断言：markdown_preview 已接线
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

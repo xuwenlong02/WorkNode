@@ -69,6 +69,10 @@ def build_usage_summary(message: ResultMessage) -> dict:
         summary["cache_creation_tokens"] = cc
         if total_cost is not None:
             summary["cost_usd"] = float(total_cost)
+        # 轮数（num_turns）：代表整轮 exchange 的往返数；失败/空 run 为 0，不展示
+        nt = getattr(message, "num_turns", 0) or 0
+        if nt:
+            summary["num_turns"] = int(nt)
     return summary
 
 
@@ -341,18 +345,29 @@ def handle_result_message(
     is_err = getattr(message, "is_error", False)
     subtype = getattr(message, "subtype", "")
     usage = getattr(message, "usage", {})
+    model_usage = getattr(message, "model_usage", None) or {}
+    # 同时 log usage 与 model_usage：build_usage_summary 优先读 model_usage，
+    # 网关（如 glm 走 Anthropic 兼容）可能两者语义不一致，须留原始值排查口径。
     logger.info(
-        "ResultMessage: subtype=%s is_error=%s result=%s usage=%s",
-        subtype, is_err, _truncate(result, 200), usage,
+        "ResultMessage: subtype=%s is_error=%s result=%s usage=%s model_usage=%s",
+        subtype, is_err, _truncate(result, 200), usage, model_usage,
     )
     if result:
         if is_err:
             # 网关 400 "Prompt exceeds max length" 以 ResultMessage 错误抛给宿主
             # （非异常），原样透传用户看不懂。识别后换成可执行的中文提示。
-            from .constants import is_prompt_too_long, prompt_too_long_message
+            # 传输缓冲超限（单条消息 > max_buffer_size）同理，走同一识别模式。
+            from .constants import (
+                buffer_overflow_message,
+                is_buffer_overflow,
+                is_prompt_too_long,
+                prompt_too_long_message,
+            )
 
             if is_prompt_too_long(result):
                 emit_error(prompt_too_long_message())
+            elif is_buffer_overflow(result):
+                emit_error(buffer_overflow_message())
             else:
                 emit_error(result)
         else:

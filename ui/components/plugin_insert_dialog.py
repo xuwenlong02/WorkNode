@@ -1,0 +1,550 @@
+# -*- coding: utf-8 -*-
+"""添加插件引导对话框 — 按插件类型生成表单，引导用户填内容而不是裸插模板。
+
+用户原话：「添加插件不能只是插入插件模板，而是弹出一个对话框，引导用户填入
+插件的内容。因为有些插件让用户手动输文本还是很麻烦」。
+
+链路：右键「添加插件 ▸ <名称>」（子菜单仍只列名称，保持简易）→ 弹本对话框
+（左侧插件清单与 ``core.md_plugins.templates.TEMPLATES`` 同源，右侧按插件类型
+给出引导字段：命令 / 任务清单 / 节点连线 / 文件路径 …）→ 底部实时预览将插入
+的围栏原文 → 确定后把生成的 ``(fence, anchor)`` 交给
+``ScheduleEditor.insert_plugin_template``（插入语义与旧路径完全一致）。
+
+约定：
+- **控件不能太小、按钮高度 ≥ 30**（用户明确要求）：单行输入最小高 36、多行框
+  最小高 110、对话框 760×680 起。
+- **标签独占一行、输入框在下一行占满全宽**（用户原话「标签文字没必要占左侧，
+  直接独自一行，下面是输入内容。否则不仅导致输入框无法对齐，还主次不分」）——
+  故不用 QFormLayout（左标签右输入会把输入框挤成半截、彼此参差）。
+- 字号/行高跟随应用默认（不再给输入框硬编码 13px 小字，用户抱怨「太窄了字
+  显示不下」），代码类内容只保留等宽字体族、字号不动。
+- 底部预览 = **源码 / 渲染双模式**（用户原话「改成 markdown_preview，可以切换
+  源码和渲染」）：源码页是只读 QPlainTextEdit（默认，构造零 WebEngine），
+  渲染页是真正的 ``MarkdownPreview``，经 ``preview_factory`` 注入点创建且
+  **惰性**——首次切到渲染页才建（离屏测试给 Fake 工厂即可，对齐
+  AIOutputTabs / EditorPanel 的既有先例）。
+- 表单字段定义（``PLUGIN_FORMS``）与围栏生成（``build_fence``）都是本文件的
+  纯数据/纯函数，可离屏单测；未配表单的插件回落「直接编辑模板原文」的
+  多行框（未来新增插件没配表单也有对话框，不至于退回裸插）。
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (
+    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+    QLineEdit, QPlainTextEdit, QPushButton, QStackedWidget, QWidget,
+)
+
+from core.md_plugins.params import format_fence_info
+from core.md_plugins.templates import TEMPLATES, template_for
+
+# 输入控件/按钮的最小高度（用户要求「控件不要太小，按钮高度至少30」）
+_INPUT_MIN_H = 36
+_MULTILINE_MIN_H = 110
+_BTN_MIN_H = 32
+
+
+def _default_preview():
+    """真渲染页的默认工厂（惰性 import：模块加载零 WebEngine 依赖）。"""
+    from ui.markdown_preview import MarkdownPreview
+    return MarkdownPreview()
+
+
+@dataclass(frozen=True)
+class FormField:
+    """一个引导字段（单行 QLineEdit / 多行 QPlainTextEdit）。"""
+
+    key: str                      # values dict 里的键
+    label: str                    # 表单左侧标签
+    placeholder: str = ""         # 占位提示（示例值，不是预填值）
+    multiline: bool = False       # True = 多行编辑框
+    required: bool = True         # 空值时「插入」置灰
+    default: str = ""             # 预填默认值（placeholder 之外的真值）
+
+
+# 每个插件的引导字段（键 = 模板规范名）。exec 家族（gitbash/wsl/powershell）
+# 共用一套「命令多行框」；未列出的插件走「直接编辑模板原文」的兜底形态。
+PLUGIN_FORMS: dict[str, list[FormField]] = {
+    "gitbash": [
+        FormField("command", "要执行的命令", "npm run build", multiline=True),
+        FormField("output", "输出文件路径（可选，命令跑完折叠展示）",
+                  ".worknode/output/build.log", required=False),
+    ],
+    "wsl": [
+        FormField("command", "要执行的命令", "ls -la", multiline=True),
+        FormField("output", "输出文件路径（可选，命令跑完折叠展示）",
+                  ".worknode/output/build.log", required=False),
+    ],
+    "powershell": [
+        FormField("command", "要执行的命令", "Get-ChildItem", multiline=True),
+        FormField("output", "输出文件路径（可选，命令跑完折叠展示）",
+                  ".worknode/output/build.log", required=False),
+    ],
+    "tasklist": [
+        FormField("title", "列表标题", default="任务列表"),
+        FormField(
+            "tasks", "任务清单（每行一个任务）",
+            "修复登录 Bug\n优化首页加载", multiline=True),
+    ],
+    "flowchart": [
+        FormField("name", "流水线名（引用名，可含中文）", "适配补全流程"),
+        FormField("direction", "图方向（可选：TD / LR / RL / BT）", "TD",
+                  required=False),
+        FormField(
+            "nodes", "节点（每行一个：`节点名: 任务描述`）",
+            "build: 构建项目\ntest: 跑测试", multiline=True),
+        FormField(
+            "edges", "依赖连线（每行一条：`A --> B`，可留空）",
+            "build --> test", multiline=True, required=False),
+    ],
+    "flowref": [
+        FormField("name", "要引用的流水线名", "适配补全流程"),
+        FormField("task", "归属任务标题（可选；跨任务引用同一流水线时区分状态）",
+                  "引用该流水线的任务标题", required=False),
+        FormField("prompt", "私有提示词（可选；执行时作为「本次目标」，只归这个引用）",
+                  "本次要重点处理的内容…", multiline=True, required=False),
+    ],
+    "flow_status": [
+        FormField("flow_name", "流水线名", "适配补全流程"),
+        FormField("task_title", "归属任务标题（可选；不写 = 默认/唯一调用处）",
+                  "引用该流水线的任务标题", required=False),
+        FormField(
+            "nodes", "节点清单（可留空；▶ 执行流程会按定义自动生成）",
+            "build\ntest", multiline=True, required=False),
+    ],
+    "lesson": [
+        FormField("lesson_name", "经验名（经验库里的 .md 文件名）", "经验名"),
+        FormField("param", "变量替换（可选，替换文件内 {{project}} 占位）",
+                  required=False),
+    ],
+    "output": [
+        FormField("path", "输出文件路径（相对项目根）",
+                  ".worknode/output/report.md"),
+    ],
+    "output_show": [
+        FormField("path", "输出文件路径（相对项目根）",
+                  ".worknode/output/report.md"),
+    ],
+    "inout": [
+        FormField("title", "标题", default="输入输出"),
+        FormField("inputs", "IN 输入内容", "输入内容", multiline=True),
+        FormField("outputs", "OUT 输出内容", "输出内容", multiline=True),
+    ],
+    "action": [
+        FormField("summary", "操作摘要（首行，可带 ✅/❌ 前缀）", "✅ 操作摘要"),
+        FormField("detail", "操作详情（可选）", multiline=True, required=False),
+    ],
+}
+
+# 节点行已自带状态括号（如 `[ ] build: x` / `[✓] build: x`）时的识别
+_NODE_STATUS_PREFIX_RE = re.compile(r"^\[[^\]]*\]\s*")
+
+
+def _lines(text: str) -> list[str]:
+    """按行拆分、去首尾空白行；中间的空行剔除。"""
+    return [ln.strip() for ln in text.splitlines() if ln.strip()]
+
+
+def build_fence(name: str, values: dict[str, str]) -> tuple[str, str]:
+    """按用户填的字段值组装该插件的完整围栏文本（参数区一律新语法）。
+
+    info string 的参数区统一经 ``core.md_plugins.params.format_fence_info`` 生成
+    （唯一事实源）：值带引号/转义规则与解析端互逆，勿在这里手拼字符串。
+
+    Returns:
+        ``(fence, anchor)``；必填内容缺失时 ``("", "")``（调用方提示/不插入）。
+        anchor 统一为空串——引导表单已让用户填完最终内容，无需插入后选占位符。
+    """
+    val = lambda k: (values.get(k) or "").strip()  # noqa: E731
+
+    if name in ("gitbash", "wsl", "powershell"):
+        command = "\n".join(_lines(val("command")))
+        if not command:
+            return "", ""
+        info = format_fence_info(name, {"output": val("output") or None})
+        return f"```{info}\n{command}\n```", ""
+
+    if name == "tasklist":
+        title = val("title") or "任务列表"
+        tasks = _lines(val("tasks"))
+        if not tasks:
+            return "", ""
+        body = "\n".join(f"- [ ] {t}" for t in tasks)
+        # 标题写 info string 参数区（新语法）：不占正文首行，避免跟首个任务冲突
+        info = format_fence_info("tasklist", {"name": title})
+        return f"```{info}\n{body}\n```", ""
+
+    if name == "flowchart":
+        fname = val("name")
+        nodes = _lines(val("nodes"))
+        if not fname or not nodes:
+            return "", ""
+        node_lines = []
+        for ln in nodes:
+            # 用户逐行填 `节点名: 描述`；已自带状态括号的行原样保留
+            if _NODE_STATUS_PREFIX_RE.match(ln):
+                node_lines.append(ln)
+            else:
+                node_lines.append(f"[ ] {ln}")
+        edges = _lines(val("edges"))
+        info = format_fence_info(
+            "flowchart", {"name": fname, "direction": val("direction") or None}
+        )
+        parts = [f"```{info}", "graph TD", *node_lines, *edges, "```"]
+        return "\n".join(parts), ""
+
+    if name == "flowref":
+        fname = val("name")
+        if not fname:
+            return "", ""
+        info = format_fence_info("flowref", {"name": fname, "task": val("task") or None})
+        # 围栏正文 = 私有提示词（执行时作为该调用处的「本次目标」，站点级私有）
+        body = (val("prompt") or "").strip()
+        return f"```{info}\n{body}\n```" if body else f"```{info}\n```", ""
+
+    if name == "flow_status":
+        fname = val("flow_name")
+        if not fname:
+            return "", ""
+        nodes = _lines(val("nodes"))
+        body = "".join(f"- [ ] {n}\n" for n in nodes)
+        info = format_fence_info(
+            "flow_status", {"name": fname, "task": val("task_title") or None}
+        )
+        return f"```{info}\n{body}```", ""
+
+    if name == "lesson":
+        lname = val("lesson_name")
+        if not lname:
+            return "", ""
+        info = format_fence_info("lesson", {"name": lname, "param": val("param") or None})
+        return f"```{info}\n```", ""
+
+    if name in ("output", "output_show"):
+        path = val("path")
+        if not path:
+            return "", ""
+        info = format_fence_info(name, {"path": path})
+        return f"```{info}\n```", ""
+
+    if name == "inout":
+        title = val("title") or "输入输出"
+        inputs, outputs = _lines(val("inputs")), _lines(val("outputs"))
+        if not inputs and not outputs:
+            return "", ""
+        body = "\n".join(
+            [title, "IN:", *inputs, "OUT:", *outputs])
+        return f"```inout\n{body}\n```", ""
+
+    if name == "action":
+        summary = val("summary")
+        if not summary:
+            return "", ""
+        detail = _lines(val("detail"))
+        body = "\n".join([summary, *detail])
+        return f"```action\n{body}\n```", ""
+
+    return "", ""
+
+
+class PluginInsertDialog(QDialog):
+    """「添加插件」引导式填写对话框（左选插件 → 右填字段 → 底部源码/渲染预览）。"""
+
+    def __init__(self, parent=None, plugin_name: str = "", preview_factory=None):
+        super().__init__(parent)
+        self.setWindowTitle("添加插件")
+        self.resize(760, 680)
+        self.setMinimumSize(620, 520)
+        # 渲染页工厂（测试注入点：传 Fake 桩防 WebEngine；渲染页惰性创建）
+        self._preview_factory = preview_factory or _default_preview
+        self._render_page = None          # 惰性：首次切渲染页才经工厂创建
+
+        # 当前选中插件的表单值缓存（切插件再切回来，已填内容不丢）
+        self._value_cache: dict[str, dict[str, str]] = {}
+        # 当前表单是为哪个插件建的（currentRowChanged 在行已变之后才发，
+        # 缓存键必须记「建表单时的插件名」而不是现在的选中行）
+        self._form_plugin: str = ""
+        # 表单是否已建过（构造里 setCurrentRow 会同步触发一次 _build_form，
+        # 之后不可重复再建——旧控件 deleteLater 在无事件循环时仍挂在树上）
+        self._form_built = False
+        # 兜底形态=直接编辑模板原文时的多行框
+        self._raw_edit: QPlainTextEdit | None = None
+        self._result: tuple[str, str] = ("", "")
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(14, 14, 14, 14)
+        root.setSpacing(10)
+
+        body = QHBoxLayout()
+        body.setSpacing(10)
+
+        # 左：插件清单（与右键子菜单同一份 TEMPLATES）
+        self.template_list = QListWidget()
+        self.template_list.setMinimumWidth(170)
+        # 行间留隙（用户拍板「行高、间距都要拉大」）：QSS ::item padding 只管
+        # 行内高度，setSpacing 才是行与行之间的真间隙
+        self.template_list.setSpacing(8)
+        for tpl in TEMPLATES:
+            item = QListWidgetItem(tpl.name)
+            item.setToolTip(tpl.summary)
+            self.template_list.addItem(item)
+        self.template_list.currentRowChanged.connect(self._on_template_picked)
+        body.addWidget(self.template_list)
+
+        # 右：插件说明 + 引导表单（按插件动态重建；标签独占一行、输入框占满全宽）
+        right = QVBoxLayout()
+        right.setSpacing(8)
+        self.summary_label = QLabel("")
+        self.summary_label.setWordWrap(True)
+        self.summary_label.setStyleSheet("color: #666;")
+        right.addWidget(self.summary_label)
+
+        self.form_host = QWidget()
+        self._form_box = QVBoxLayout(self.form_host)
+        self._form_box.setSpacing(6)
+        right.addWidget(self.form_host, 1)
+
+        # 预览标题行 + 源码/渲染切换（按钮显示**目标视图**，对齐 start_work 惯例）
+        preview_head = QHBoxLayout()
+        self.preview_label = QLabel("将插入的内容：")
+        preview_head.addWidget(self.preview_label)
+        preview_head.addStretch()
+        self.preview_toggle_btn = QPushButton("👁 渲染")
+        self.preview_toggle_btn.setMinimumHeight(_BTN_MIN_H)
+        self.preview_toggle_btn.setToolTip("在围栏源码与渲染效果之间切换")
+        self.preview_toggle_btn.clicked.connect(self._toggle_preview_mode)
+        preview_head.addWidget(self.preview_toggle_btn)
+        right.addLayout(preview_head)
+
+        # 预览双页：0 = 源码（只读，构造零 WebEngine）/ 1 = 渲染（惰性创建）
+        self.preview_stack = QStackedWidget()
+        self.preview_edit = QPlainTextEdit()
+        self.preview_edit.setReadOnly(True)
+        self.preview_edit.setMinimumHeight(_MULTILINE_MIN_H)
+        self.preview_edit.setStyleSheet("font-family: Consolas, monospace;")
+        self.preview_stack.addWidget(self.preview_edit)
+        self._render_placeholder = QWidget()
+        self.preview_stack.addWidget(self._render_placeholder)
+        right.addWidget(self.preview_stack, 1)
+        body.addLayout(right, 1)
+        root.addLayout(body, 1)
+
+        # 底：取消 / 插入（按钮高度 ≥ 30，用户明确要求）
+        btn_row = QHBoxLayout()
+        btn_row.addStretch()
+        self.cancel_btn = QPushButton("取消")
+        self.cancel_btn.setMinimumHeight(_BTN_MIN_H)
+        self.cancel_btn.clicked.connect(self.reject)
+        btn_row.addWidget(self.cancel_btn)
+        self.insert_btn = QPushButton("✅ 插入")
+        self.insert_btn.setMinimumHeight(_BTN_MIN_H)
+        self.insert_btn.setStyleSheet(
+            "background-color: #10a37f; color: white; font-weight: bold; "
+            "padding: 4px 18px;")
+        self.insert_btn.clicked.connect(self._on_insert)
+        btn_row.addWidget(self.insert_btn)
+        root.addLayout(btn_row)
+
+        # 预选插件（右键子菜单点的那一项）；setCurrentRow 已同步触发
+        # _build_form，仅在未触发（如 TEMPLATES 为空）时兜底建一次
+        row = self._row_of(plugin_name)
+        self.template_list.setCurrentRow(row if row >= 0 else 0)
+        if not self._form_built:
+            self._build_form()
+
+    # ---- 公共接口 ----
+
+    def result_fence(self) -> tuple[str, str]:
+        """确定后取生成的 ``(fence, anchor)``（未确定为空串，调用方跳过插入）。"""
+        return self._result
+
+    # ---- 内部 ----
+
+    @staticmethod
+    def _row_of(plugin_name: str) -> int:
+        for i, tpl in enumerate(TEMPLATES):
+            if tpl.name == plugin_name:
+                return i
+        return -1
+
+    def _current_template(self):
+        row = self.template_list.currentRow()
+        if 0 <= row < len(TEMPLATES):
+            return TEMPLATES[row]
+        return None
+
+    def _on_template_picked(self, row: int) -> None:
+        # 切插件前把已填值存进缓存，切回来恢复
+        self._stash_current_values()
+        self._build_form()
+
+    def _build_form(self) -> None:
+        """按当前插件重建右侧表单（有 PLUGIN_FORMS 走引导字段，否则兜底原文框）。
+
+        布局契约（用户原话「标签文字没必要占左侧，直接独自一行，下面是输入
+        内容」）：每个字段 = 标签 QLabel 一行 + 输入控件一行占满全宽——
+        输入框彼此对齐、标签不挤占输入宽度。"""
+        self._form_built = True
+        tpl = self._current_template()
+        # 清掉旧表单（布局条目逐个移除 + 控件删除）
+        while self._form_box.count():
+            item = self._form_box.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.deleteLater()
+        self._raw_edit = None
+        if tpl is None:
+            self._form_plugin = ""
+            self.summary_label.setText("")
+            self._refresh_preview()
+            return
+
+        self._form_plugin = tpl.name
+        self.summary_label.setText(f"🧩 {tpl.name} — {tpl.summary}")
+        cached = self._value_cache.get(tpl.name, {})
+        fields = PLUGIN_FORMS.get(tpl.name)
+        if fields:
+            for f in fields:
+                edit = self._make_editor(f)
+                edit.setProperty("wb_field_key", f.key)
+                edit.setProperty("wb_required", f.required)
+                initial = cached.get(f.key, f.default)
+                if isinstance(edit, QPlainTextEdit):
+                    edit.setPlainText(initial)
+                else:
+                    edit.setText(initial)
+                self._form_box.addWidget(QLabel(f.label))
+                self._form_box.addWidget(edit)
+        else:
+            # 兜底：没配引导表单的插件 → 直接编辑模板原文（不退回裸插）
+            self._raw_edit = QPlainTextEdit()
+            self._raw_edit.setMinimumHeight(180)
+            self._raw_edit.setStyleSheet("font-family: Consolas, monospace;")
+            self._raw_edit.setPlainText(cached.get("__raw__", tpl.fence))
+            self._form_box.addWidget(QLabel("模板原文："))
+            self._form_box.addWidget(self._raw_edit)
+        self._refresh_preview()
+
+    def _make_editor(self, field: FormField):
+        """造一个输入控件（多行 QPlainTextEdit / 单行 QLineEdit），挂变更刷新。
+
+        字号跟随应用默认（不硬编码小字，用户抱怨「太窄了字显示不下」）。"""
+        if field.multiline:
+            edit = QPlainTextEdit()
+            edit.setMinimumHeight(_MULTILINE_MIN_H)
+            edit.setPlaceholderText(field.placeholder)
+            edit.textChanged.connect(self._refresh_preview)
+        else:
+            edit = QLineEdit()
+            edit.setMinimumHeight(_INPUT_MIN_H)
+            edit.setPlaceholderText(field.placeholder)
+            edit.textChanged.connect(self._refresh_preview)
+        return edit
+
+    def _stash_current_values(self) -> None:
+        """把当前表单的已填值存进缓存（切换插件前调用，防丢输入）。
+
+        键用 ``_form_plugin``（建表单时的插件名）：``currentRowChanged``
+        在行已变之后才发，此刻 ``_current_template()`` 已是新插件。
+        """
+        if not self._form_plugin:
+            return
+        values = self.collect_values()
+        if self._raw_edit is not None:
+            values["__raw__"] = self._raw_edit.toPlainText()
+        self._value_cache[self._form_plugin] = values
+
+    def collect_values(self) -> dict[str, str]:
+        """收集当前引导表单的全部字段值（兜底形态返回空 dict）。"""
+        values: dict[str, str] = {}
+        for i in range(self._form_box.count()):
+            item = self._form_box.itemAt(i)
+            w = item.widget() if item is not None else None
+            if w is None:
+                continue
+            key = w.property("wb_field_key")
+            if not key:
+                continue
+            if isinstance(w, QPlainTextEdit):
+                values[key] = w.toPlainText()
+            elif isinstance(w, QLineEdit):
+                values[key] = w.text()
+        return values
+
+    def _missing_required(self) -> list[str]:
+        """还空着的必填字段标签（全填完返回空列表 → 插入按钮点亮）。"""
+        tpl = self._current_template()
+        if tpl is None:
+            return []
+        fields = PLUGIN_FORMS.get(tpl.name)
+        if not fields:
+            return []  # 兜底原文框：有内容即可（_on_insert 里校验非空）
+        values = self.collect_values()
+        return [f.label for f in fields
+                if f.required and not (values.get(f.key) or "").strip()]
+
+    def _current_fence(self) -> tuple[str, str]:
+        """现算当前表单将生成的围栏（兜底形态直接取原文框内容）。"""
+        tpl = self._current_template()
+        if tpl is None:
+            return "", ""
+        if self._raw_edit is not None:
+            text = self._raw_edit.toPlainText().strip()
+            return (text, "") if text else ("", "")
+        return build_fence(tpl.name, self.collect_values())
+
+    def _toggle_preview_mode(self) -> None:
+        """源码 ↔ 渲染切换（渲染页**惰性**创建：首次切过去才经工厂建真件）。"""
+        if self.preview_stack.currentIndex() == 0:
+            self._ensure_render_page()
+            # 先切页再喂内容——_push_render_preview 以「渲染页可见」为前提
+            self.preview_stack.setCurrentIndex(1)
+            self._push_render_preview()
+            self.preview_toggle_btn.setText("📝 源码")
+        else:
+            self.preview_stack.setCurrentIndex(0)
+            self.preview_toggle_btn.setText("👁 渲染")
+
+    def _ensure_render_page(self) -> None:
+        """把占位页换成真渲染页（MarkdownPreview）；已建过则复用不重建。"""
+        if self._render_page is not None:
+            return
+        page = self._preview_factory()
+        idx = self.preview_stack.indexOf(self._render_placeholder)
+        self.preview_stack.removeWidget(self._render_placeholder)
+        self._render_placeholder.deleteLater()
+        self._render_placeholder = None
+        self.preview_stack.insertWidget(idx, page)
+        self._render_page = page
+
+    def _push_render_preview(self) -> None:
+        """把当前围栏原文喂给渲染页（仅渲染页可见时才喂，避免逐键重渲空页）。"""
+        if self._render_page is None or self.preview_stack.currentIndex() != 1:
+            return
+        fence, _anchor = self._current_fence()
+        self._render_page.set_markdown(fence)
+
+    def _refresh_preview(self) -> None:
+        """预览 + 必填校验联动（任何输入变化都会走到这里）。"""
+        fence, _anchor = self._current_fence()
+        missing = self._missing_required()
+        self.insert_btn.setEnabled(bool(fence) and not missing)
+        if missing:
+            self.preview_edit.setPlaceholderText(
+                f"必填项还没填完：{'、'.join(missing)}")
+            self.preview_edit.setPlainText(fence if fence else "")
+        else:
+            self.preview_edit.setPlaceholderText("")
+            self.preview_edit.setPlainText(fence)
+        self._push_render_preview()
+
+    def _on_insert(self) -> None:
+        fence, anchor = self._current_fence()
+        if not fence:
+            return  # 必填缺失（按钮本就置灰，这里兜底）
+        self._result = (fence, anchor)
+        self.accept()

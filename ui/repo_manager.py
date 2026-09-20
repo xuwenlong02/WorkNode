@@ -18,7 +18,7 @@ from models.data_models import Repository, MergeRequest
 from models.repo_list_model import RepoListModel
 from models.pr_table_model import PRTableModel
 from ui.components.label_delegate import LabelDelegate
-from core.gitcode_api import async_list_repos_in_org, async_list_merge_requests
+from core.integrations.gitcode_api import async_list_repos_in_org, async_list_merge_requests
 from utils.async_worker import AsyncWorker
 from config.settings import load_settings
 
@@ -41,7 +41,8 @@ class RepoManagerPanel(QWidget):
         self._setup_ui()
 
     def _setup_ui(self) -> None:
-        layout = QVBoxLayout(self)
+        content = QWidget()
+        layout = QVBoxLayout(content)
         layout.setContentsMargins(4, 4, 4, 4)
 
         # ---- 顶部：组织选择 ----
@@ -173,6 +174,12 @@ class RepoManagerPanel(QWidget):
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 2)
         layout.addWidget(splitter, 1)
+
+        # 窗口过小/过宽时包进垂直滚动区：控件高度不被动拉伸/压扁，过小出垂直滚动条
+        from ui.components.scroll_wrap import wrap_scroll
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(wrap_scroll(content), 1)
 
     def on_show(self) -> None:
         """界面显示时刷新组织列表"""

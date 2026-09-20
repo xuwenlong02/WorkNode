@@ -8,7 +8,7 @@ from typing import Optional
 from claude_agent_sdk import ClaudeAgentOptions, list_sessions, list_sessions_from_store
 
 from .config import ClaudeConfig
-from .constants import MAX_INPUT_LENGTH, MAX_INPUT_TOKENS, estimate_tokens
+from .constants import MAX_INPUT_LENGTH, MAX_INPUT_TOKENS, MAX_TRANSPORT_BUFFER_BYTES, estimate_tokens
 from .utils import get_tools
 from .logger import logger
 
@@ -25,10 +25,10 @@ def _set_if_supported(opts: dict, name: str, value) -> None:
     if name in _SUPPORTED_OPTIONS:
         opts[name] = value
 
-# 会话镜像存储为可选插件（宿主项目提供 core.session_store.build_session_store；
+# 会话镜像存储为可选插件（宿主项目提供 core.ai_module.session_store.build_session_store；
 # 未安装时功能自动关闭，不影响库本身运行）
 try:
-    from core.session_store import build_session_store as _build_session_store
+    from core.ai_module.session_store import build_session_store as _build_session_store
 except ImportError:
     _build_session_store = None
 
@@ -75,7 +75,7 @@ async def check_session_exists(
     """检查 session 是否存在，返回 (exists, sessions)。
 
     同时检查本地磁盘（~/.claude/projects）与自定义 SessionStore
-    （<项目>/.workbuddy/sessions），store 里的老会话同样可 resume。
+    （<项目>/.worknode/sessions），store 里的老会话同样可 resume。
     """
     if not (config.resume and config.session_id):
         logger.debug("session 检查跳过: resume=%s session_id=%s", config.resume, config.session_id)
@@ -164,6 +164,9 @@ def build_base_opts(config: ClaudeConfig) -> dict:
     if config.permission_prompt_tool_name:
         _set_if_supported(opts, "permission_prompt_tool_name", config.permission_prompt_tool_name)
     opts["system_prompt"] = build_system_prompt_config(config)
+    # 传输缓冲上限（勿回退到 SDK 默认 1MB）：批量工具结果聚合进单条消息实测会超
+    # （4 张旧截图 base64 ≈1.36MB 直接打死 run），详见 constants.MAX_TRANSPORT_BUFFER_BYTES
+    _set_if_supported(opts, "max_buffer_size", MAX_TRANSPORT_BUFFER_BYTES)
     return opts
 
 
@@ -280,7 +283,7 @@ def apply_ai_env(opts: dict, config: ClaudeConfig) -> None:
 
 
 def apply_session_store(opts: dict, config: ClaudeConfig) -> None:
-    """把自定义 SessionStore 挂到 opts（镜像转录到 <项目>/.workbuddy/sessions/）"""
+    """把自定义 SessionStore 挂到 opts（镜像转录到 <项目>/.worknode/sessions/）"""
     if not (config.enable_session_store and config.cwd and _build_session_store):
         return
     try:

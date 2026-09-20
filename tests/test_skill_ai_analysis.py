@@ -14,7 +14,7 @@ import json
 import time
 
 # 添加项目根目录到路径
-sys.path.insert(0, r'E:\work\RN\WorkBuddy')
+sys.path.insert(0, r'E:\work\RN\WorkNode')
 
 from core.ai_module import run_claude
 
@@ -208,7 +208,7 @@ def _extract_json_from_text(text: str) -> dict:
 
 
 if __name__ == "__main__":
-    print("WorkBuddy 技能管理 AI 分析集成测试")
+    print("WorkNode 技能管理 AI 分析集成测试")
     print("=" * 70)
     print("注意: 此测试会真正调用 Claude CLI，需要 API 密钥")
     print("=" * 70)

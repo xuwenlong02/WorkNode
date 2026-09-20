@@ -124,6 +124,8 @@ print("[OK] append_action_diff 彩色渲染 + 转义")
 
 # ---------- 4. MainWindow._handle_ai_output 路由（ctx 首参版） ----------
 import ui.main_window as mw_mod
+from PyQt6.QtCore import QObject
+from ui.project_workspace import ProjectWorkspace
 
 class FakeTarget:
     def __init__(self):
@@ -133,33 +135,73 @@ class FakeTarget:
     def append_markdown(self, t):
         self.calls.append(("md", t))
 
+class _FakeTabs(FakeTarget):
+    """AI 输出会话标签容器桩（协议方法 + 唯一子 preview = 自身）。
+
+    begin_run/display_target 走真实现，只调容器协议；owns 只认自身——
+    自定义目标（FakeTarget）不属于容器，验证「skill 目标不进 dock 页/不落盘」。
+    """
+
+    def ensure_run_view(self, run_id, session_id="", label_hint=""):
+        return self
+
+    def bind_run_session(self, run_id, session_id, label_hint=""):
+        return self
+
+    def main_preview(self):
+        return self
+
+    def owns(self, target):
+        return target is self
+
+    def append_shared(self, text):
+        self.append_markdown(text)
+
+    def show_view(self, target=None):
+        pass
+
+    def load_sessions(self, project_dir, mainline_sid="", titles=None):
+        pass
+
+
+class _FakeCtx(ProjectWorkspace):
+    """真 ProjectWorkspace 的 run 级状态机 + 假输出控件。
+
+    **不写镜像假件**：同项目并发 run 的隔离（每 run 一份 target/收集区/
+    task_tool_ids）正是本次改动要保证的东西，手抄一份单值字段的假 ctx 恰好会把
+    「后开的 run 覆写先开 run 的 target」这个 bug 掩盖掉（旧的 _FakeCtx 就是如此）。
+    不调 super().__init__()：真实现会实例化 QWebEngineView（Bash 沙箱必崩）。
+    """
+
+    def __init__(self):
+        # 初始化 sip 侧（QObject），否则 sip.isdeleted(ctx) 判为已删除 → _ws_alive 恒假
+        QObject.__init__(self)
+        self.key = "_default"
+        self.main_window = None
+        self.panel = None
+        self.lightweight = False
+        self.output_target = FakeTarget()  # 自定义输出目标（SKILL 场景同构）
+        self.ai_output = _FakeTabs()
+        self.log_output = None
+        self.terminals = {}
+        self.editor_panel = None
+        self.ai_out_project_dir = None
+        self.ai_output_shown = False
+        self.runs = {}
+        self._run_seq = 0
+        self.current_run_id = None
+
+
 def _make_win():
     """MainWindow 壳 + FakeCtx（多项目并行后输出槽首参是 workspace ctx）。"""
     win = mw_mod.MainWindow.__new__(mw_mod.MainWindow)
-
-    class _FakeCtx:
-        key = "_default"
-        panel = None
-        lightweight = False
-
-        def __init__(self):
-            self.output_target = FakeTarget()  # 自定义输出目标（SKILL 场景同构）
-            self.ai_output = FakeTarget()
-            self.ai_out_project_dir = None
-            self.task_tool_ids = set()
-            self.last_system_line = ""
-            self.last_system_ts = {}
-            self.ai_result_parts = []
-
-        def display_target(self):
-            return self.output_target or self.ai_output
-
     ctx = _FakeCtx()
     win._workspaces = {"_default": ctx}
     win._active_key = "_default"
     win._pending_permission_meta = {}
+    win._pending_ask_meta = {}
     win.dock_ai_output = type("Dock", (), {"raise_": lambda s: None})()
-    for name in ("_ws_alive", "_active_workspace", "_display_ai",
+    for name in ("_ws_alive", "_active_workspace", "_display_ai", "_take_run",
                  "_append_ai_output_ctx", "_handle_ai_output"):
         setattr(win, name, getattr(mw_mod.MainWindow, name).__get__(win))
     win._is_task_tool_summary = mw_mod.MainWindow._is_task_tool_summary
@@ -169,15 +211,17 @@ def _make_win():
 win = _make_win()
 ctx = win._ctx
 target = ctx.output_target
+# run 级状态（target 按 run 存）：槽侧据此路由，故先 begin_run 拿到 run_id
+run_id = ctx.begin_run(output_widget=target).run_id
 
 # 4.1 tool_diff → append_action_diff（路由到 display_target）
-win._handle_ai_output(ctx, diff, "tool_diff(t_1)")
+win._handle_ai_output(ctx, run_id, diff, "tool_diff(t_1)")
 assert target.calls and target.calls[0][0] == "diff", target.calls
 assert target.calls[0][1] == "t_1"
 
 # 4.2 thinking → 引用块 markdown
 target.calls.clear()
-win._handle_ai_output(ctx, "\n💭 先看一下现状。\n\n再动手。\n", "thinking")
+win._handle_ai_output(ctx, run_id, "\n💭 先看一下现状。\n\n再动手。\n", "thinking")
 md_text = target.calls[0][1]
 assert "> 💭 先看一下现状。" in md_text and "> 再动手。" in md_text, repr(md_text)
 assert all(ln.startswith("> ") or ln == ">" for ln in md_text.splitlines() if ln.strip() or ln == ">"), repr(md_text)
@@ -185,9 +229,19 @@ assert all(ln.startswith("> ") or ln == ">" for ln in md_text.splitlines() if ln
 # 4.3 assistant 普通文本原样（自定义目标 → 不持久化、不进 dock 页）
 target.calls.clear()
 assert ctx.ai_output.calls == []
-win._handle_ai_output(ctx, "分析结果正文", "assistant")
+win._handle_ai_output(ctx, run_id, "分析结果正文", "assistant")
 assert target.calls[0][1] == "分析结果正文"
 assert ctx.ai_output.calls == [], "自定义目标不应同时写入 dock AI 输出页"
+
+# 4.4 同 ctx 再开一条 run（普通 AI 按钮/另一条流水线）→ 带上自己的目标，
+#     先开 run 的路由不被打乱（旧单值 output_target 会被后者覆写）
+other = FakeTarget()
+rid2 = ctx.begin_run(output_widget=other).run_id
+win._handle_ai_output(ctx, run_id, "第一条 run 的后续输出", "assistant")
+win._handle_ai_output(ctx, rid2, "第二条 run 的输出", "assistant")
+assert target.calls[-1][1] == "第一条 run 的后续输出", "先开 run 的目标被后续 run 顶掉了"
+assert other.calls[-1][1] == "第二条 run 的输出"
+assert all(c[1] != "第二条 run 的输出" for c in target.calls), "两条 run 输出串台"
 
 print("[OK] _handle_ai_output 路由（tool_diff / thinking / assistant）")
 print("\n=== ALL VERIFICATIONS PASSED ===")

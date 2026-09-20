@@ -2,7 +2,7 @@
 
 通过 claude-agent-sdk 的 list_sessions() 获取会话列表，
 左侧显示会话列表，右侧显示选中会话的消息内容。
-用户可以选择会话并保存，更新 .workbuddy/session_id.txt。
+用户可以选择会话并保存，更新 .worknode/session_id.txt。
 """
 
 import os
@@ -61,9 +61,14 @@ class SessionManagerDialog(QDialog):
 
     def _setup_ui(self) -> None:
         """初始化界面"""
-        layout = QVBoxLayout(self)
-        layout.setSpacing(10)
-        layout.setContentsMargins(12, 12, 12, 12)
+        outer = QVBoxLayout(self)
+        outer.setSpacing(10)
+        outer.setContentsMargins(12, 12, 12, 12)
+
+        # 可滚动内容：说明 + 会话分割器（过小出垂直滚动条）；底部按钮行固定在外
+        content = QWidget()
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(0, 0, 0, 0)
 
         # 顶部说明
         info_label = QLabel(
@@ -117,6 +122,8 @@ class SessionManagerDialog(QDialog):
         splitter.setSizes([350, 550])
 
         layout.addWidget(splitter, 1)
+        from ui.components.scroll_wrap import wrap_scroll
+        outer.addWidget(wrap_scroll(content), 1)
 
         # ---- 底部按钮 ----
         btn_layout = QHBoxLayout()
@@ -134,7 +141,7 @@ class SessionManagerDialog(QDialog):
         # 新会话（继承最近结论）：提炼最近会话结论 → 写 inherited_context.md → 下次 AI 作为新会话携带
         self.inherit_btn = QPushButton("📄 新会话（继承结论）")
         self.inherit_btn.setToolTip(
-            "从最近修改的会话提炼结论，下次 AI 调用将作为新会话并携带该结论"
+            "从选中的会话（未选择时用当前会话）提炼结论，下次 AI 调用将作为新会话并携带该结论"
             "（老会话保持不变）。\n"
             "适合想换全新上下文、但不想丢掉上次关键结论的场景。"
         )
@@ -169,14 +176,14 @@ class SessionManagerDialog(QDialog):
         cancel_btn.clicked.connect(self.reject)
         btn_layout.addWidget(cancel_btn)
 
-        layout.addLayout(btn_layout)
+        outer.addLayout(btn_layout)
 
     def _make_store(self):
         """构造与当前项目一致的 SessionStore（不可用返回 None）"""
         if not self.project_path:
             return None
         try:
-            from core.session_store import build_session_store
+            from core.ai_module.session_store import build_session_store
             return build_session_store(self.project_path)
         except Exception:
             return None
@@ -377,20 +384,19 @@ class SessionManagerDialog(QDialog):
             QMessageBox.warning(self, "提示", "项目路径未设置")
             return
 
-        # 从 core.session_context 提炼（纯逻辑，无 Qt）
-        from core.session_context import (
+        # 从 core.ai_module.session_context 提炼（纯逻辑，无 Qt）
+        from core.ai_module.session_context import (
             extract_session_conclusions,
             find_most_recent_session,
             write_inherited_context,
         )
 
-        # 找最近修改的会话（排除当前活动会话，避免把当前会话的进行中内容当结论）
-        source_sid = find_most_recent_session(
-            self.project_path, exclude_session_id=self.current_session_id
-        )
+        # 用户的选择优先；只有一个当前会话时也允许继承。
+        source_sid = (self._selected_session_id or self.current_session_id
+                      or find_most_recent_session(self.project_path))
         if not source_sid:
             QMessageBox.information(
-                self, "提示", "没有可继承的历史会话（当前会话或 SDK 不可用）。"
+                self, "提示", "没有可继承的历史会话，或 SDK 不可用。"
             )
             return
 
@@ -474,7 +480,7 @@ class SessionManagerDialog(QDialog):
 
         # 写入 session_id.txt
         if self.project_path:
-            session_file = os.path.join(self.project_path, ".workbuddy", "session_id.txt")
+            session_file = os.path.join(self.project_path, ".worknode", "session_id.txt")
             try:
                 os.makedirs(os.path.dirname(session_file), exist_ok=True)
                 with open(session_file, "w", encoding="utf-8") as f:

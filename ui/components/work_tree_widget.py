@@ -20,6 +20,9 @@ class WorkTreeWidget(QTreeView):
 
     step_clicked = pyqtSignal(WorkStep)
     status_changed = pyqtSignal(WorkStep, WorkStatus)  # step, new_status
+    # 右键某一行：携带该行的 WorkStep 与**全局**坐标（菜单在 start_work 里弹，
+    # 这里只报告事件，不持有业务逻辑）。空白处右键不发（step_at 返回 None）。
+    step_context_requested = pyqtSignal(object, object)  # WorkStep, QPoint(global)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -28,12 +31,26 @@ class WorkTreeWidget(QTreeView):
         self._model = QStandardItemModel()
         self.setModel(self._model)
         self.clicked.connect(self._on_clicked)
+        # 右键菜单：交给宿主自己弹（本控件不 import 业务模块）
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.customContextMenuRequested.connect(self._on_context_menu)
         self._root_step: WorkStep | None = None
 
     @property
     def item_model(self) -> QStandardItemModel:
         """获取内部 QStandardItemModel（避免与父类 model() 方法冲突）"""
         return self._model
+
+    def step_at(self, pos) -> WorkStep | None:
+        """返回 ``pos``（viewport 坐标）命中行的 WorkStep；空白处返回 None。"""
+        index = self.indexAt(pos)
+        if not index.isValid():
+            return None
+        item = self._model.itemFromIndex(index)
+        if item is None:
+            return None
+        step = item.data(Qt.ItemDataRole.UserRole)
+        return step if isinstance(step, WorkStep) else None
 
     def build(self, project_name: str, root_step: WorkStep) -> None:
         """首次构建整个树"""
@@ -103,6 +120,20 @@ class WorkTreeWidget(QTreeView):
         step = item.data(Qt.ItemDataRole.UserRole)
         if step:
             item.setText(f"{icon} {step.title}")
+
+    def _on_context_menu(self, pos) -> None:
+        """右键：命中行则先选中（视觉反馈），再报告全局坐标给宿主弹菜单。
+
+        PyQt6 里右键**不会**触发 ``clicked``（实测），故这里不会与 ``step_clicked``
+        重复；空白处右键直接忽略。
+        """
+        step = self.step_at(pos)
+        if step is None:
+            return
+        index = self.indexAt(pos)
+        if index.isValid():
+            self.setCurrentIndex(index)
+        self.step_context_requested.emit(step, self.viewport().mapToGlobal(pos))
 
     def _on_clicked(self, index: QModelIndex) -> None:
         item = self._model.itemFromIndex(index)

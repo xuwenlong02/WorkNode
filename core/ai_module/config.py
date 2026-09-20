@@ -25,9 +25,9 @@ class ClaudeConfig:
     settings: Optional[str] = None
     setting_sources: Optional[list[str]] = field(default_factory=lambda: ["user", "project"])
     fork_session: bool = False
-    # 会话镜像持久化：把转录写到 <项目>/.workbuddy/sessions/（可关）
+    # 会话镜像持久化：把转录写到 <项目>/.worknode/sessions/（可关）
     enable_session_store: bool = True
-    # ——— 每项目 AI 配置字段（P0+P1，来自 core.ai_config.AIProjectConfig）———
+    # ——— 每项目 AI 配置字段（P0+P1，来自 core.ai_module.ai_config.AIProjectConfig）———
     # 默认 None/空，不影响现有调用；sdk 不支持时 options_builder 不写入 opts
     fallback_model: Optional[str] = None
     tier_models: Optional[dict] = None
@@ -47,8 +47,23 @@ class ClaudeConfig:
     skills: Optional[list[str]] = None
     # 技能 {{变量}} 占位符渲染值
     skill_variables: Optional[dict] = None
+    # 技能名 → 自定义简述覆写（每项目 AI 配置「技能」页用户编辑的注释）；
+    # build_prompt 用它替代 SKILL.md 自带简述，不改全局注册表。
+    skill_descriptions: Optional[dict] = None
+    # 附加目录注释（随配置保存，仅展示/留档，不注入提示词）
+    add_dirs_note: Optional[str] = None
     # 动作扩展：ActionRegistry 非空时挂载进程内 MCP 工具（mcp__ai_actions__*）
     enable_actions: bool = True
+    # hypium 扩展：鸿蒙设备 UI 自动化进程内 MCP 工具（mcp__hypium__*）。
+    # 默认开；仅当宿主机装了 hypium（连得了设备）时才会真正挂载，否则自动跳过。
+    enable_hypium: bool = True
+    # user 扩展：AI↔用户互动进程内 MCP 工具（mcp__user__confirm 非阻塞确认）。
+    # 默认开；依赖 on_ask_user 回调（未设置时不挂载）。
+    enable_user_tool: bool = True
+    # 内建 MCP 的「工具提示词」（**已解析的生效文本**，{mcp名: 提示词}）：
+    # user 的文本作为 confirm 工具描述；其余由 start_work 注入系统提示词。
+    # 默认值在 config/mcp_prompt_defaults.yaml（勿写进代码），每项目可覆写。
+    mcp_prompts: Optional[dict] = None
     # 任务队列快照回调：(items: list[dict]) -> None，每次任务变更后发射完整列表
     on_task_list: Optional[Callable[[list[dict]], None]] = None
     on_ask_user: Optional[Callable[[str, dict], None]] = None

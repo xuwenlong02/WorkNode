@@ -15,7 +15,7 @@
 
 from typing import Any, Callable
 
-from PyQt6.QtCore import QThread, pyqtSignal
+from PyQt6.QtCore import QThread, QThreadPool, QRunnable, QObject, pyqtSignal
 
 
 class AsyncWorker(QThread):
@@ -40,7 +40,7 @@ class AsyncWorker(QThread):
 
     def run(self) -> None:
         """线程入口：新建事件循环运行协程。"""
-        from core.gitcode_api import run_async
+        from core.integrations.gitcode_api import run_async
         try:
             if self._with_progress:
                 # on_batch 在 worker 线程被调用，通过 progress 信号转发到主线程
@@ -53,3 +53,50 @@ class AsyncWorker(QThread):
             self.finished.emit(result)
         except Exception as e:
             self.failed.emit(str(e))
+
+
+# ———— 纯 CPU 绑定函数的「异步」执行（QThreadPool） ————
+# AsyncWorker 是给 asyncio 协程（I/O 等待）用的；tree-sitter 解析 / 符号图构建这类
+# **CPU 绑定**纯 Python 函数没有事件循环可 await，得放到 QThreadPool 跑，否则 UI 卡死。
+# 这些函数经 *同一 QThreadPool 池* 并发执行，信号把结果/错误回主线程（offscreen 安全）。
+
+class _CpuSignals(QObject):
+    """CPU worker 的信号载体（QObject 必须有）；调用方须持有它，勿让 GC 提前回收。"""
+    finished = pyqtSignal(object)
+    failed = pyqtSignal(str)
+
+
+class _CpuRunnable(QRunnable):
+    """在池某线程上执行一个同步 callable，结果经信号回主线程。"""
+
+    def __init__(self, fn, args, kwargs, signals):
+        super().__init__()
+        self._fn = fn
+        self._args = args
+        self._kwargs = kwargs
+        self._signals = signals
+
+    def run(self) -> None:
+        try:
+            result = self._fn(*self._args, **self._kwargs)
+        except Exception as e:  # noqa: BLE001
+            self._signals.failed.emit(f"{type(e).__name__}: {e}")
+        else:
+            self._signals.finished.emit(result)
+
+
+def run_cpu(fn: Callable, on_result: Callable[[Any], None], on_error: Callable[[str], None] | None = None,
+            args: tuple = (), kwargs: dict | None = None) -> _CpuSignals:
+    """在 ``QThreadPool`` 上运行 CPU 绑定函数，完成后经信号回主线程。
+
+    返回值是 ``_CpuSignals`` —— 调用方务必持有它（失败被回收则信号丢）；绝不在
+    offscreen 沙箱里调 ``processEvents``（原生崩溃，见 memory）。签名不变——函数原型
+    ``fn(*args, **kwargs)``，默认在全局线程池上排队执行。
+    """
+    signals = _CpuSignals()
+    signals.finished.connect(on_result)
+    if on_error is not None:
+        signals.failed.connect(on_error)
+    runnable = _CpuRunnable(fn, args, kwargs or {}, signals)
+    QThreadPool.globalInstance().start(runnable)
+    return signals

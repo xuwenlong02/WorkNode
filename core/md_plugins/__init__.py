@@ -1,6 +1,6 @@
 """Markdown 围栏插件系统。
 
-把 WorkBuddy 自定义的 markdown 扩展语法统一成**标准围栏代码块**形式，并提供
+把 WorkNode 自定义的 markdown 扩展语法统一成**标准围栏代码块**形式，并提供
 纯 Python（无 Qt/WebEngine）的插件注册表，可在外部项目复用。
 
     from core.md_plugins import render_markdown, PluginContext
@@ -20,6 +20,12 @@ from .plugin import (
     register,
     registered_names,
 )
+from .params import (
+    format_params,
+    format_fence_info,
+    parse_info_rest,
+    parse_params,
+)
 from .builtins import BUILTIN_PLUGINS, register_builtins
 from .process import (
     extract_plugin_fences,
@@ -37,6 +43,10 @@ __all__ = [
     "register",
     "get",
     "registered_names",
+    "format_params",
+    "format_fence_info",
+    "parse_info_rest",
+    "parse_params",
     "BUILTIN_PLUGINS",
     "register_builtins",
     "extract_plugin_fences",

@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
 
 from config.settings import load_settings, save_settings
 from ui.markdown_preview import MarkdownPreview
-from core.gitcode_api import _get_client
+from core.integrations.gitcode_api import _get_client
 from core.ai_module import run_claude
 from core.ai_module.config import ClaudeConfig
 
@@ -40,7 +40,8 @@ class PRReviewPanel(QWidget):
     # UI 构建
     # ------------------------------------------------------------------
     def _setup_ui(self) -> None:
-        layout = QVBoxLayout(self)
+        content = QWidget()
+        layout = QVBoxLayout(content)
         layout.setSpacing(12)
         layout.setContentsMargins(12, 12, 12, 12)
 
@@ -90,6 +91,12 @@ class PRReviewPanel(QWidget):
         self.comment_preview = MarkdownPreview()
         self.comment_preview.set_project_path("")
         layout.addWidget(self.comment_preview, 1)
+
+        # 窗口过小/过宽时包进垂直滚动区：控件高度不被动拉伸/压扁，过小出垂直滚动条
+        from ui.components.scroll_wrap import wrap_scroll
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(wrap_scroll(content), 1)
 
     # ------------------------------------------------------------------
     # 公共接口

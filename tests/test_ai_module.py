@@ -10,7 +10,7 @@ import time
 import json
 
 # 添加项目根目录到路径
-sys.path.insert(0, r'E:\work\RN\WorkBuddy')
+sys.path.insert(0, r'E:\work\RN\WorkNode')
 
 # ============================================================
 # 测试 1: _remove_ansi_escapes 解析实际 claude CLI 输出
@@ -162,8 +162,8 @@ def test_win_to_wsl_path():
     from ui.terminal_widget import TerminalWidget
 
     test_paths = [
-        ("E:\\work\\RN\\WorkBuddy", "/mnt/e/work/RN/WorkBuddy"),
-        ("E:/work/RN/WorkBuddy", "/mnt/e/work/RN/WorkBuddy"),
+        ("E:\\work\\RN\\WorkNode", "/mnt/e/work/RN/WorkNode"),
+        ("E:/work/RN/WorkNode", "/mnt/e/work/RN/WorkNode"),
         ("C:\\Users\\test", "/mnt/c/Users/test"),
     ]
 
@@ -598,7 +598,7 @@ def test_session_not_found_fallback():
 # ============================================================
 
 if __name__ == "__main__":
-    print("WorkBuddy AI 模块测试（新版 SDK）")
+    print("WorkNode AI 模块测试（新版 SDK）")
     print("=" * 60)
 
     results = []

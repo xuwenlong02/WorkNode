@@ -7,6 +7,8 @@
 - tool_result_signal: 工具结果
 """
 
+import threading
+
 from PyQt6.QtWidgets import QWidget, QHBoxLayout, QPushButton
 from PyQt6.QtCore import pyqtSignal, QTimer
 
@@ -28,14 +30,30 @@ class AIAssistant(QWidget):
     tool_placeholder_signal = pyqtSignal(str, str)  # 工具调用占位符 (tool_id, summary)
     tool_result_signal = pyqtSignal(str, str, str, bool, bool)  # 工具结果 (tool_id, content, summary, is_error, expanded)
     session_manage_requested = pyqtSignal()  # 请求打开会话管理窗口
+    # 用户点了停止（唯一可靠的停止通知：SDK 侧取消也以退出码 0 结束，
+    # 无法从完成回调区分「跑完」与「被停」）。宿主侧串行执行器据此立即中止。
+    run_stopped = pyqtSignal()
+    # 后台停止线程的结果回报（ok）——跨线程 emit 自动排队回 UI 线程。
+    # 💀 强制停止按钮已按用户要求删除：温和 ``stop_claude`` 内部在 join 超时后
+    # 本就升级为 ``_force_disconnect`` 强断（core/ai_module/client.py），无需单独入口。
+    _stop_done = pyqtSignal(bool)
+    # 主按钮（ai_float_btn）文案/样式/tooltip 变了——「代码开发」页的镜像按钮
+    # （MainWindow._sync_code_dev_actions）监听它保持与面板内按钮同一状态。
+    button_state_changed = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._ai_window = None  # FloatingAIWindow
-        self._is_running = False  # AI 是否正在运行
+        # 在飞的 AI run id 集合（**计数制**：同项目可并发多条 run，谁结束只注销谁，
+        # 不能像旧布尔那样把别人的「运行中」一起清掉）
+        self._active_runs: set[str] = set()
         # 本面板对应的 AI client key（多项目并行：停止只停本项目）。
         # None = 未绑定，停止时停全部（兜底，兼容旧调用方）
         self._client_key = None
+        # 已有一次停止在途（防抖：停止在后台线程执行期间，连点不再叠加线程）。
+        # add_run 会复位它——停止期间用户又起了新 run，那个 run 必须还能停。
+        self._stopping = False
+        self._stop_done.connect(self._on_stop_done)
         self._status_timer = QTimer(self)  # 状态检查定时器
         self._status_timer.setInterval(2000)  # 每 2 秒检查一次
         self._status_timer.timeout.connect(self._check_running_status)
@@ -62,16 +80,13 @@ class AIAssistant(QWidget):
         self.ai_float_btn.clicked.connect(self._on_ai_button_clicked)
         layout.addWidget(self.ai_float_btn)
 
-        # 强制停止按钮：运行时显示，温和停止无效时手动强杀进程树
-        self.force_stop_btn = QPushButton("💀 强制停止")
-        self.force_stop_btn.setToolTip("温和停止无效时使用，强制杀掉 Claude 及其子进程")
-        self.force_stop_btn.setStyleSheet(
-            "background-color: #c0392b; color: white; font-weight: bold; "
-            "padding: 6px 10px;"
-        )
-        self.force_stop_btn.clicked.connect(self._on_force_stop_clicked)
-        self.force_stop_btn.setVisible(True)  # 始终可见，随时可强制停止
-        layout.addWidget(self.force_stop_btn)
+    def insert_leading_widget(self, widget: QWidget) -> None:
+        """把外部控件插到本面板最前（「📋 会话管理」左侧）。
+
+        供宿主放与 AI 无关但同住一行的控件（如开始工作页的「源码/渲染切换」
+        按钮）；AIAssistant 自身保持纯 UI、不认识编辑器。
+        """
+        self.layout().insertWidget(0, widget)
 
     # ---- 公共接口 ----
 
@@ -105,9 +120,37 @@ class AIAssistant(QWidget):
         """
         self._client_key = key
 
-    def set_running(self, running: bool) -> None:
-        """设置 AI 运行状态（由业务层调用）"""
-        self._set_running(running)
+    def add_run(self, run_id: str) -> None:
+        """登记一条在飞的 AI run（普通 run 与流水线节点共用，由业务层调用）。
+
+        **计数制而非布尔**：同项目允许并发 run，A 跑完不能把 B 还在跑时的按钮
+        切回「🤖 AI 协助」——那会让用户失去停止入口（旧 ``set_running(False)``
+        的病灶）。
+        """
+        if run_id:
+            self._active_runs.add(run_id)
+        # 新 run 登记 → 上一轮「停止中」状态已过期，允许再次停止
+        self._stopping = False
+        self._refresh_running_state()
+
+    def remove_run(self, run_id: str) -> None:
+        """注销一条已结束的 AI run（幂等）。"""
+        self._active_runs.discard(run_id)
+        self._refresh_running_state()
+
+    def clear_runs(self) -> None:
+        """清空在飞登记（用户点了停止/强杀：该项目的 run 全被停掉）。"""
+        self._active_runs.clear()
+        self._refresh_running_state()
+
+    def is_running(self) -> bool:
+        """是否还有在飞的 AI run（公开只读，供业务层做前置校验）"""
+        return bool(self._active_runs)
+
+    def trigger(self) -> None:
+        """外部触发主按钮（「代码开发」页的 AI 协助镜像按钮）：
+        运行中 → 停止；否则开/关悬浮窗。与面板内按钮同一入口。"""
+        self._on_ai_button_clicked()
 
     # ---- 内部 ----
 
@@ -150,7 +193,7 @@ class AIAssistant(QWidget):
     def _set_active(self, active: bool) -> None:
         """设置悬浮窗口激活状态（按钮样式切换）。
         注意：AI 运行时会覆盖此状态，显示停止按钮。"""
-        if self._is_running:
+        if self._active_runs:
             # AI 运行时，保持停止按钮状态
             return
         if active:
@@ -165,19 +208,14 @@ class AIAssistant(QWidget):
                 "background-color: #10a37f; color: white; "
                 "font-weight: bold; padding: 6px 16px;"
             )
+        self.button_state_changed.emit()
 
     def _on_ai_button_clicked(self) -> None:
-        """AI 按钮点击处理：运行中则温和停止，否则切换悬浮窗口"""
-        if self._is_running:
-            # 正在运行，温和停止（先 terminate，超时才 kill 单进程）。
-            # 只停本项目的 client（多项目并行，其它项目不受影响）
-            from core.ai_module import stop_claude
-            self.ai_output_signal.emit("\n⏹️ 正在停止 AI...\n")
-            stopped = stop_claude(self._client_key)
-            self.ai_output_signal.emit(
-                f"⏹️ 停止{'成功' if stopped else '失败（可能已结束，可点 💀强制停止）'}\n"
-            )
-            self._set_running(False)
+        """AI 按钮点击处理：运行中则停止，否则切换悬浮窗口"""
+        if self._active_runs:
+            # 只停本项目的 client（多项目并行，其它项目不受影响）。
+            # 前缀匹配 → 本项目**所有并发 run** 一起停。
+            self._stop_ai()
         else:
             # 未运行，切换悬浮窗口
             self._toggle_ai_window()
@@ -186,34 +224,62 @@ class AIAssistant(QWidget):
         """会话管理按钮点击处理：发射信号让业务层打开会话管理窗口"""
         self.session_manage_requested.emit()
 
-    def _on_force_stop_clicked(self) -> None:
-        """强制停止按钮：杀掉整个进程树（含 Node 子进程）"""
-        from core.ai_module import force_kill_claude
-        self.ai_output_signal.emit("\n💀 强制停止：杀掉 Claude 及所有子进程...\n")
-        killed = force_kill_claude(self._client_key)
-        self.ai_output_signal.emit(f"💀 强制停止{'完成' if killed else '失败（无进程可停）'}\n")
-        self._set_running(False)
+    def _stop_ai(self) -> None:
+        """停止（**非阻塞，勿回退成 UI 线程同步调用**）。
+
+        ``ClaudeAIClient.stop()`` 是 interrupt → join(5) → 强断 → join(5)，最坏
+        ~10 秒（join 超时后它自己会升级为 ``_force_disconnect`` 强断，杀掉 CLI
+        子进程——无需单独的强杀入口）；在 UI 线程同步调（旧实现）会把整个窗口
+        冻住——用户看到的就是「无法停止」。故分两步：
+        ① **同步**清登记 + ``run_stopped``——业务层（串行执行器）当下就中止，
+           按钮立即恢复常态；
+        ② client 的实际停止放后台 daemon 线程，结果经 ``_stop_done`` 信号
+           （跨线程自动排队）回报到 UI 线程。
+        """
+        if self._stopping:
+            return  # 已有一次停止在途，防抖
+        self._stopping = True
+        self.clear_runs()
+        # 通知业务层「这是用户主动停止」——完成回调只会给出退出码 0，
+        # 与正常跑完无法区分（见 core/ai_module/client.py 的 _emit_error）
+        self.run_stopped.emit()
+        self.ai_output_signal.emit("\n⏹️ 正在停止 AI...\n")
+        key = self._client_key
+
+        def _do_stop() -> None:
+            try:
+                from core.ai_module import stop_claude
+                ok = stop_claude(key)
+            except Exception:  # noqa: BLE001  停止失败也要回报并解除防抖
+                ok = False
+            self._stop_done.emit(bool(ok))
+
+        threading.Thread(target=_do_stop, daemon=True).start()
+
+    def _on_stop_done(self, ok: bool) -> None:
+        """后台停止线程的结果回报（UI 线程）：解除防抖 + 输出一行结果。"""
+        self._stopping = False
+        self.ai_output_signal.emit(
+            f"⏹️ 停止{'成功' if ok else '失败（可能已结束，或稍后自动强断）'}\n")
 
     def _check_running_status(self) -> None:
         """定时检查 AI 实际运行状态，同步按钮显示"""
-        if not self._is_running:
+        if not self._active_runs:
             return
         # 如果标记为运行中，但实际进程已结束，恢复状态
         # 注意：这里不再直接调用 is_claude_running()，由业务层控制
         # 如果业务层没有重置状态，这里自动重置
         # （可选：发射信号让业务层检查）
 
-    def _set_running(self, running: bool) -> None:
-        """设置 AI 运行状态，更新按钮显示。
+    def _refresh_running_state(self) -> None:
+        """按在飞 run 数刷新按钮态（唯一入口，勿绕过它直接 _set_running）。"""
+        self._set_running(bool(self._active_runs))
 
-        强制停止按钮始终可见（无法可靠判断进程是否真停，保留兜底入口）。
-        """
-        self._is_running = running
-        # 强制停止按钮始终可见，用户随时可点
-        self.force_stop_btn.setVisible(True)
+    def _set_running(self, running: bool) -> None:
+        """按给定状态切换按钮显示（调用方须保证状态是从 ``_active_runs`` 派生的）。"""
         if running:
             self.ai_float_btn.setText("⏹️ 停止 AI")
-            self.ai_float_btn.setToolTip("点击温和停止 AI（失败再用 💀强制停止）")
+            self.ai_float_btn.setToolTip("点击停止 AI（join 超时后自动强断 CLI 子进程）")
             self.ai_float_btn.setStyleSheet(
                 "background-color: #dc3545; color: white; font-weight: bold; "
                 "padding: 6px 16px;"
@@ -227,3 +293,4 @@ class AIAssistant(QWidget):
                 "padding: 6px 16px;"
             )
             self._status_timer.stop()
+        self.button_state_changed.emit()

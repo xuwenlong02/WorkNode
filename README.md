@@ -1,4 +1,4 @@
-# WorkBuddy
+# WorkNode
 
 AI 驱动的工作流管理桌面应用，帮助开发者高效管理工作任务、代码仓库、AI 协作与知识库。
 
@@ -6,7 +6,7 @@ AI 驱动的工作流管理桌面应用，帮助开发者高效管理工作任�
 
 ## 功能概述
 
-WorkBuddy 是一款基于 PyQt6 的桌面应用，集成了以下核心功能：
+WorkNode 是一款基于 PyQt6 的桌面应用，集成了以下核心功能：
 
 | 功能模块 | 说明 |
 |---------|------|
@@ -45,7 +45,7 @@ WorkBuddy 是一款基于 PyQt6 的桌面应用，集成了以下核心功能：
 
 ```bash
 git clone <repository-url>
-cd WorkBuddy
+cd WorkNode
 ```
 
 ### 2. 创建虚拟环境
@@ -89,7 +89,7 @@ python main.py
 ## 项目结构
 
 ```
-WorkBuddy/
+WorkNode/
 ├── main.py                 # 应用入口
 ├── ui/                     # PyQt6 UI 组件
 │   ├── main_window.py      # 主窗口
@@ -97,10 +97,14 @@ WorkBuddy/
 │   ├── markdown_preview.py   # Markdown 渲染
 │   └── ...
 ├── core/                   # 业务逻辑
-│   ├── ai_module/          # Claude AI 集成
-│   ├── knowledge_base/     # 向量知识库
-│   ├── schedule_parser.py  # 进度解析
-│   ├── gitcode_api.py      # GitCode API
+│   ├── bridge/            # 上层交互、终端、提问与权限桥
+│   ├── ai_module/         # AI 调用、配置、会话、任务提示词及 MCP
+│   ├── markdown/          # 通用 Markdown 语法
+│   ├── md_plugins/        # 插件语法、渲染及编辑
+│   ├── project/           # 项目管理、进度解析及统计
+│   ├── integrations/      # 外部服务 API
+│   ├── testing/           # 测试证据和复现约定
+│   ├── knowledge_base/    # 向量知识库
 │   └── ...
 ├── models/                 # 数据模型
 ├── config/                 # 配置管理
@@ -109,6 +113,8 @@ WorkBuddy/
 ├── requirements.txt        # Python 依赖
 └── settings.json           # 应用配置（运行时生成）
 ```
+
+模块职责和依赖约定见 [core/README.md](core/README.md)。
 
 ---
 

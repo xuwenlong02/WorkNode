@@ -50,10 +50,13 @@ class FakeWeb:
         pass
 
 
-def make_md():
+def make_md(run_id: str = ""):
     obj = mdp.MarkdownPreview.__new__(mdp.MarkdownPreview)
     obj._buffer = ""
     obj._append_log = []
+    # 瞬态行的插入目标由 _active_run_id 决定（并发 run 各归各组），
+    # 这里等效于真类 __init__ 里的默认值
+    obj._active_run_id = run_id
     obj.web = FakeWeb()
     obj.update_transient = mdp.MarkdownPreview.update_transient.__get__(obj)
     obj._inject_transient = mdp.MarkdownPreview._inject_transient.__get__(obj)
@@ -104,5 +107,15 @@ md5.update_transient("k1", "A")
 md5.update_transient("k2", "B")
 assert len(md5.web._page.js_calls) == 2, "不同 key 各自首次追加"
 print("[OK] 同 key 原地替换，不同 key 各占一行")
+
+# ── 5. 归属：瞬态行落进该 run 的分组体，无归属时退回内容容器 ──
+md6 = make_md("run001")
+md6.update_transient("run001:system:thinking_tokens", "A")
+js6 = md6.web._page.js_calls[0]
+assert 'wbAppendTarget("run001")' in js6, f"应按 run 定位插入目标：{js6!r}"
+md7 = make_md()
+md7.update_transient("system:thinking_tokens", "A")
+assert 'wbAppendTarget("")' in md7.web._page.js_calls[0], "无归属应退回内容容器"
+print("[OK] 瞬态行按 run 归属（并发 run 不再互相覆盖）")
 
 print("\n=== ALL VERIFICATIONS PASSED ===")

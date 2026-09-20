@@ -1,12 +1,12 @@
 """测试 schedule_parser 的标题归一化和内容获取功能"""
 
 import sys
-sys.path.insert(0, r'E:\work\RN\WorkBuddy')
+sys.path.insert(0, r'E:\work\RN\WorkNode')
 
-from core.schedule_parser import parse_schedule, find_step_by_title, get_step_content_text
+from core.project.schedule_parser import parse_schedule, find_step_by_title, get_step_content_text
 
 # 解析测试文件
-root = parse_schedule(r'E:\work\RN\WorkBuddy\tests\schedule.md')
+root = parse_schedule(r'E:\work\RN\WorkNode\tests\schedule.md')
 
 if not root:
     print("解析失败！")

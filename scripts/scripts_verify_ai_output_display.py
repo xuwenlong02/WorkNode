@@ -75,6 +75,9 @@ def make_md():
     obj._action_placeholders = {}
     obj._project_path = ""
     obj._last_task_items = []
+    obj._last_pipeline_states = {}
+    # 当前 run 归组键（并发 run 各归各组），等效真类 __init__ 的默认值
+    obj._active_run_id = ""
     obj._temp_html_path = None
     obj._last_render_token = 0
     obj._html_template = "<html><body>{content}</body></html>"
@@ -225,7 +228,7 @@ print("[OK] 场景7：set_markdown 清空旧项目任务看板快照，不注入
 # ── 场景 8：大文档用临时文件 + setUrl(file://)，避免 setHtml 的 data URL 长度限制 ──
 md8 = make_md()
 md8.set_markdown("大文档开始\n")     # 小内容 → setHtml（初始小渲染）
-big = "x" * 300000                    # 远超 200KB 阈值
+big = "x" * (1100 * 1024)             # 远超 1MB 阈值（模板本体已 ~200KB，阈值升到 1MB）
 md8.append_markdown(big)
 md8.append_markdown("\n结束\n")       # 加载中追加 → 只累积标记
 md8._on_web_load_finished(True)       # 加载完成 → 统一重渲（此时才超过阈值）→ setUrl
@@ -254,7 +257,7 @@ assert md9._needs_render is True, "加载中追加应累积标记"
 md9._on_render_watchdog(md9._last_render_token)
 assert md9._needs_render is False, "看门狗重渲应消费累积标记"
 assert md9._rendered_buffer == md9._buffer, "重渲应覆盖全部累积内容"
-assert len(md9.web.html_calls) >= 2, "看门狗应发起新一次 setHtml 重渲"
+assert md9.web.url_calls, "看门狗应切到本地文件重渲，避开 data URL 加载失败"
 assert md9._page_ready is False, "重渲发起新加载，页面进入未就绪（等新 loadFinished）"
 # 重渲的新加载完成 → 就绪且内容一致
 md9._on_web_load_started()
@@ -268,4 +271,41 @@ md9._on_render_watchdog(md9._last_render_token - 1)   # 过期令牌
 assert md9._page_ready is False, "过期看门狗不应强制就绪（有新渲染在途）"
 print("[OK] 场景9：看门狗在 loadFinished 丢失时触发重渲并恢复，过期令牌不动作")
 
+md10 = make_md()
+md10.set_markdown("```tasklist\n- [ ] 普通任务\n```\n")
+md10._on_web_load_started()
+md10.append_markdown("已经输出的前半段\n")
+md10._append_html('<div class="action-result-block">工具结果</div>')
+md10.update_task_list(items)
+saved_buffer = md10._buffer
+md10._on_web_load_finished(False)
+assert not md10._page_ready, "加载失败不能被标记为就绪"
+assert md10._buffer == saved_buffer and md10._last_task_items == items
+assert md10.web.url_calls
+with open(md10._temp_html_path, encoding='utf-8') as f:
+    recovered = f.read()
+assert '普通任务' in recovered and '已经输出的前半段' in recovered and '工具结果' in recovered, recovered[:2500]
+md10._on_web_load_started()
+md10._on_web_load_finished(True)
+assert md10._page_ready and md10._last_task_items == items
+assert any('task-board' in js for js in md10.web._page.js_calls)
+md10._on_render_process_terminated('Crashed', 1)
+assert not md10._page_ready and md10._buffer == saved_buffer
+md10._on_web_load_finished(False)
+count = len(md10.web.url_calls)
+md10._on_web_load_finished(False)
+assert len(md10.web.url_calls) == count and not md10._page_ready
+md10.append_markdown('失败期间继续输出\n')
+assert '失败期间继续输出' in md10._buffer
+md10._retry_render()
+with open(md10._temp_html_path, encoding='utf-8') as f:
+    assert '失败期间继续输出' in f.read()
+md10._cleanup_temp_html()
+print('[OK] 加载失败/进程退出保留正文、任务看板和工具卡片；重试有上限且可手动恢复')
+
+md11 = make_md()
+md11.set_markdown('中文' * 120000)
+assert md11.web.url_calls, '中文 percent-encoding 超过 data URL 上限时必须走文件加载'
+md11._cleanup_temp_html()
+print('[OK] 中文编码膨胀按实际 URL 长度判断，避免小于 1MB 的正文加载成空白')
 print("\n=== ALL VERIFICATIONS PASSED ===")

@@ -148,8 +148,14 @@ class SkillRegistry:
         return self.render_template(skill.template, variables)
 
     def build_prompt(self, names: List[str] | None = None,
-                     variables: Dict[str, object] | None = None) -> str:
-        """组装技能提示词段（未注册的技能名以提示行跳过，不中断）"""
+                     variables: Dict[str, object] | None = None,
+                     descriptions: Dict[str, str] | None = None) -> str:
+        """组装技能提示词段（未注册的技能名以提示行跳过，不中断）。
+
+        Args:
+            descriptions: 技能名 → 自定义简述覆写（每项目 AI 配置「技能」页用户编辑的注释）。
+                不覆写的技能用 SKILL.md 自带简述；该字典不改动全局注册表（多项目并行安全）。
+        """
         if names is None:
             names = list(self._skills.keys())
         sections = []
@@ -160,8 +166,11 @@ class SkillRegistry:
                 continue
             body = self.render_template(skill.template, variables)
             header = f"### 技能: {skill.name}"
-            if skill.description:
-                header += f"\n# {skill.description}"
+            desc = (descriptions or {}).get(skill_name)
+            if not desc:  # 未覆写 / 覆写为空 → 用 SKILL.md 自带简述
+                desc = skill.description
+            if desc:
+                header += f"\n# {desc}"
             sections.append(f"{header}\n\n{body}")
         if not sections:
             return ""

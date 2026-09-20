@@ -11,7 +11,12 @@ from claude_agent_sdk import ClaudeSDKClient, ClaudeAgentOptions
 import json
 
 from .config import ClaudeConfig
-from .constants import is_prompt_too_long, prompt_too_long_message
+from .constants import (
+    buffer_overflow_message,
+    is_buffer_overflow,
+    is_prompt_too_long,
+    prompt_too_long_message,
+)
 from .utils import format_api_error
 from .logger import logger, _truncate, _to_json_serializable
 from .options_builder import (
@@ -160,6 +165,8 @@ class ClaudeAIClient:
                             logger.warning("收到取消信号，中断; 当前消息类型=%s", msg_type_name)
                             await client.interrupt()
                             from claude_agent_sdk import ResultMessage
+                            # 取消时若手上正好是 ResultMessage，先把它的载荷刷出去
+                            # （有内容才刷，避免 emit_error("") 被当成失败码）
                             if isinstance(message, ResultMessage):
                                 result = getattr(message, "result", "")
                                 is_err = getattr(message, "is_error", False)
@@ -169,7 +176,11 @@ class ClaudeAIClient:
                                         emit_error(result)
                                     else:
                                         emit_output(result, subtype)
-                                emit_error("")  # 占位，触发 finished
+                            # 取消路径**必须**发 finished（占位空文本 → 退出码 0）。
+                            # 此前它在 isinstance 块内，取消时若当前消息不是 ResultMessage
+                            # 就一个 finished 都不发 → 宿主侧 on_result 永不触发、串行执行器
+                            # 会永久等待。每次 run 恰好一次 finished 是不变式，勿再挪回块内。
+                            emit_error("")  # 占位，触发 finished
                             return
 
                         logger.debug("收到 SDK 消息: %s", msg_type_name)
@@ -224,8 +235,10 @@ class ClaudeAIClient:
             except Exception as e:
                 if self._cancelled:
                     # 用户已取消：stop() 强断传输会触发流关闭异常，
-                    # 此处静默返回，不当作运行失败重试/报错。
+                    # 此处不当作运行失败重试/报错，但**仍须发 finished**——
+                    # 否则宿主侧 on_result 永不触发、串行执行器永久等待。
                     logger.info("查询已取消，忽略异常: %s", _truncate(str(e), 120))
+                    emit_error("")  # 占位，触发 finished
                     return
                 last_exception = e
                 error_str = str(e)
@@ -261,7 +274,7 @@ class ClaudeAIClient:
         if config.init:
             user_prompt = (
                 "请扫描项目代码，完善 CLAUDE.md 中的技术栈和关键信息。"
-                "增加约束：不可以读取.workbuddy/schedule.md"
+                "增加约束：不可以读取.worknode/schedule.md"
             )
 
         # ===== 关键日志：入口（ClaudeConfig JSON 格式）=====
@@ -280,6 +293,7 @@ class ClaudeAIClient:
                 from .skills import get_skill_registry
                 skills_prompt = get_skill_registry().build_prompt(
                     config.skills, config.skill_variables,
+                    descriptions=config.skill_descriptions or None,
                 )
                 if skills_prompt:
                     user_prompt = f"{skills_prompt}\n\n---\n\n{user_prompt}"
@@ -295,7 +309,16 @@ class ClaudeAIClient:
             return
 
         # 检查 session 存在性（async：同时查本地 + 自定义 SessionStore）
-        session_exists, _ = await check_session_exists(config, emit_output)
+        if config.fork_session:
+            from .session_fork import prepare_fork
+            try:
+                config = await prepare_fork(config)
+            except Exception as exc:
+                emit_error(f"分叉会话失败，源会话保持不变：{exc}")
+                return
+            session_exists = True
+        else:
+            session_exists, _ = await check_session_exists(config, emit_output)
 
         # 构建选项
         options = build_options(config, session_exists, emit_output)
@@ -338,7 +361,7 @@ class ClaudeAIClient:
             }
             # 复制可选属性（含 session_store / can_use_tool：重建 options 时不能丢，
             # 否则 resume 无法从 store 物化 / 权限弹窗失效）
-            for attr in ["model", "cwd", "add_dirs", "settings", "setting_sources", "max_turns", "resume", "session_id", "fork_session", "disallowed_tools", "session_store", "session_store_flush", "env", "can_use_tool"]:
+            for attr in ["model", "cwd", "add_dirs", "settings", "setting_sources", "max_turns", "resume", "session_id", "fork_session", "disallowed_tools", "session_store", "session_store_flush", "env", "can_use_tool", "max_buffer_size"]:
                 if hasattr(options, attr):
                     val = getattr(options, attr)
                     if val is not None:
@@ -377,6 +400,30 @@ class ClaudeAIClient:
             except Exception as e:
                 logger.warning("注册 AskUserQuestion 工具失败: %s", e)
 
+        # ===== 注册 user MCP 服务器（AI↔用户互动 → mcp__user__confirm 非阻塞确认）=====
+        # 工具描述（模型唯一能看到的说明书）来自 ClaudeConfig.mcp_prompts["user"]——
+        # 由 start_work 经 config/mcp_prompt_defaults.yaml + 每项目覆写解析后传入，
+        # 两者皆空时 user_tool.FALLBACK_CONFIRM_DESCRIPTION 兜底（默认提示词勿写进代码）。
+        if config.enable_user_tool and config.on_ask_user:
+            try:
+                from .mcp.user_tool import (
+                    USER_CONFIRM_FULL_NAME,
+                    USER_SERVER_NAME,
+                    build_user_mcp_server,
+                )
+                prompts = config.mcp_prompts or {}
+                server = build_user_mcp_server(
+                    ask_bridge, confirm_description=str(prompts.get("user") or ""),
+                )
+                mcp_servers = dict(options.mcp_servers) if options.mcp_servers else {}
+                mcp_servers[USER_SERVER_NAME] = server
+                options.mcp_servers = mcp_servers
+                if USER_CONFIRM_FULL_NAME not in options.allowed_tools:
+                    options.allowed_tools.append(USER_CONFIRM_FULL_NAME)
+                logger.info("已注册 user MCP 工具: %s", USER_CONFIRM_FULL_NAME)
+            except Exception as e:
+                logger.warning("注册 user MCP 服务器失败: %s", e)
+
         # ===== 注册 Actions MCP 服务器（宿主注册的动作 → agent 可调用工具） =====
         if config.enable_actions:
             try:
@@ -401,6 +448,48 @@ class ClaudeAIClient:
                         )
             except Exception as e:
                 logger.warning("注册 Actions MCP 服务器失败: %s", e)
+
+        # ===== 注册 hypium MCP 服务器（鸿蒙设备 UI 自动化 → mcp__hypium__*）=====
+        if config.enable_hypium:
+            try:
+                from .mcp.hypium_tool import (
+                    HYPIUM_SERVER_NAME,
+                    HYPIUM_TOOL_NAMES,
+                    build_hypium_mcp_server,
+                )
+                server = build_hypium_mcp_server(bridge=ask_bridge, project_dir=config.cwd)
+                if server is not None:
+                    mcp_servers = dict(options.mcp_servers) if options.mcp_servers else {}
+                    mcp_servers[HYPIUM_SERVER_NAME] = server
+                    options.mcp_servers = mcp_servers
+                    added = []
+                    for full_name in HYPIUM_TOOL_NAMES:
+                        if full_name not in options.allowed_tools:
+                            options.allowed_tools.append(full_name)
+                            added.append(full_name)
+                    # 图片不进上下文（勿回退）：Read 图片在权限层 deny 规则直接拒绝
+                    # 所有测试截图只交人工卡片验收，不提供模型看图工具。
+                    human_policy = ("\n测试截图必须全部交人工验收，禁止 Read 图片、调用视觉模型或绕路编码图片。"
+                                    "使用 hypium_run_batch 每步截图并自动登记非阻塞卡片；"
+                                    "执行成功仅表示操作完成，最终 PASS 必须来自用户答复。")
+                    if isinstance(options.system_prompt, dict):
+                        options.system_prompt = {**options.system_prompt, "append":
+                                                 (options.system_prompt.get("append") or "") + human_policy}
+                    else:
+                        options.system_prompt = (options.system_prompt or "") + human_policy
+                    from .image_read_guard import merge_image_deny_settings
+                    merge_image_deny_settings(options)
+                    # 降级重建（会话占用自愈）不重挂 MCP（既有行为），但 deny 规则
+                    # 要跟上——否则降级 run 图片又全量进上下文/传输层
+                    self._hypium_mounted = True
+                    logger.info(
+                        "已挂载 hypium MCP 服务器: %d 个工具（图片 Read 拦截已启用）",
+                        len(HYPIUM_TOOL_NAMES),
+                    )
+                    if added:
+                        logger.debug("hypium 新增允许工具: %s", added)
+            except Exception as e:
+                logger.warning("注册 hypium MCP 服务器失败: %s", e)
 
         # ===== 关键日志：最终传给 SDK 的 options（JSON 格式递归展开）=====
         try:
@@ -452,6 +541,12 @@ class ClaudeAIClient:
             logger.warning("提示词过长（400 max length）: %s", _truncate(error_full, 200))
             emit_error(prompt_too_long_message())
             return
+        # 单条消息超过传输缓冲（SDK 读 CLI stdout 的 max_buffer_size）：通常是批量
+        # 大文件/图片结果聚进同一条消息。不是会话问题，不走下面的 resume 降级。
+        if is_buffer_overflow(error_text):
+            logger.warning("单条消息超过传输缓冲: %s", _truncate(error_full, 200))
+            emit_error(buffer_overflow_message())
+            return
         # 会话冲突：上一个 CLI 子进程可能未退出（后台任务保持会话的 receive 循环仍在
         # wait_for 里），仍持有该 session 锁 → resume 时 CLI 报 "already in use"。
         session_conflict = _is_session_conflict(error_text)
@@ -486,6 +581,11 @@ class ClaudeAIClient:
             apply_ai_env(opts, config)
             apply_session_store(opts, config)
             options = ClaudeAgentOptions(**opts)
+            # 本 run 曾挂 hypium（Read 图片 deny 已生效）时，降级重建的 options
+            # 也要带上 deny 规则——不重挂 MCP 不影响权限层拦截。
+            if getattr(self, "_hypium_mounted", False):
+                from .image_read_guard import merge_image_deny_settings
+                merge_image_deny_settings(options)
             # 降级重建同样要带上权限桥（否则降级路径权限弹窗失效）
             try:
                 from .permission_tool import register_permission_callback
@@ -524,17 +624,18 @@ class ClaudeAIClient:
 
         if self.is_running():
             self.stop()
-        if self._thread and self._thread.is_alive():
-            self._thread.join(timeout=10)
+        th = self._thread
+        if th is not None and th.is_alive():
+            th.join(timeout=10)
 
         # 多项目并行：每 run 创建专属 AskUser/权限桥并登记模块注册表，
         # UI 侧 resolve_any 按 uuid 路由到持有者；_run_async 的 finally 摘除
-        from .ask_user_tool import (
+        from core.bridge.ask_user import (
             AskUserBridge,
             register_bridge as _reg_ask,
             unregister_bridge as _unreg_ask,
         )
-        from .permission_tool import (
+        from core.bridge.permission import (
             PermissionBridge,
             register_bridge as _reg_perm,
             unregister_bridge as _unreg_perm,
@@ -554,6 +655,12 @@ class ClaudeAIClient:
                 on_output(text, subtype)
 
         def _emit_error(text: str) -> None:
+            """错误回调 + 完成回调（兼作 finished 的触发点）。
+
+            ⚠️ 退出码语义：``text == ""`` 时退出码为 **0**，它同时表示
+            「正常完成」与「用户取消」两种情况——调用方**不可用退出码判定成功**。
+            需要区分时请用自己的停止标志（见 ui/pipeline_runner.py 的 _stop_requested）。
+            """
             if on_error:
                 on_error(text)
             if on_finished:
@@ -580,6 +687,15 @@ class ClaudeAIClient:
                     )
                 )
             finally:
+                # 先终接还挂着的 async generator 再关 loop（勿删）：SDK 的
+                # receive_messages 生成器经常未被耗尽（后台任务保持会话时停在
+                # wait_for 里），直接 close 会让 GC 终接任务（aclose/athrow）
+                # 排进已关的 loop —— 退出时刷 "Task was destroyed but it is
+                # pending!" + "aclose never awaited"
+                try:
+                    loop.run_until_complete(loop.shutdown_asyncgens())
+                except Exception:
+                    pass
                 loop.close()
                 # run 结束（含异常路径）统一摘除注册，防注册表漂移
                 _unreg_ask(run_ask_bridge)
@@ -599,7 +715,13 @@ class ClaudeAIClient:
         return False
 
     def stop(self) -> bool:
-        """停止当前调用"""
+        """停止当前调用。
+
+        并发调用安全（幂等）：用户点停止（后台线程）与 run 收尾
+        ``remove_client``（另一线程）可能同时进来——``_thread`` 必须先快照到
+        局部变量再解引用，否则一边 join 等待、另一边把 ``self._thread`` 置
+        None，醒来再解引用就是 ``NoneType has no attribute is_alive``。
+        """
         self._cancelled = True
         # 只取消本实例本轮挂起的请求（多项目并行：全局 cancel 会误杀
         # 其它项目正在等待的问答/权限请求）
@@ -615,54 +737,100 @@ class ClaudeAIClient:
             except Exception as e:
                 logger.warning("取消挂起的权限请求失败: %s", e)
         interrupted = self._schedule_interrupt()
-        if self._thread and self._thread.is_alive():
+        th = self._thread
+        if th is not None and th.is_alive():
             # interrupt 正常应能唤醒 receive 循环并关闭 CLI；若 5s 后仍存活
             # （典型：后台任务保持会话的 receive_messages 停在 wait_for 里，interrupt
             # 唤不醒），强断传输以终止 CLI 子进程 —— 否则子进程仍持有该 session 锁，
             # 下次 resume 报 "Session ID is already in use"。
-            self._thread.join(timeout=5)
-            if self._thread.is_alive():
+            th.join(timeout=5)
+            if th.is_alive():
                 self._force_disconnect()
-                self._thread.join(timeout=5)
+                th.join(timeout=5)
         self._thread = None
         return interrupted
 
-    def _force_disconnect(self) -> None:
+    def _force_disconnect(self) -> bool:
         """强制断开 SDK 底层传输，终止 CLI 子进程（释放 session 锁）。
 
         interrupt() 只是软中断；receive_messages 停在 ``wait_for`` 时不唤醒。
         断开传输会让 receive 流抛关闭异常，``_run_query`` 因 ``self._cancelled``
         静默返回，``async with`` 退出时再走 ``__aexit__`` 清理。仅当 ``stop()``
         后线程仍存活时调用（避免每次 stop 都拆传输造成竞态）。
+
+        返回是否成功调度了断连（client/loop 已不在 = 无进程可杀，返回 False）。
         """
         with self._lock:
             client = self._client
             loop = self._loop
         if client is None or loop is None or loop.is_closed():
-            return
+            return False
         try:
             asyncio.run_coroutine_threadsafe(client.disconnect(), loop)
             logger.info("已请求强断 SDK 传输以终止子进程")
+            return True
         except Exception as e:
             logger.warning("强断 SDK 传输失败: %s", e)
+            return False
 
     def force_kill(self) -> bool:
-        """强制终止"""
-        return self.stop()
+        """强制终止：**跳过温和 interrupt，直接强断传输杀 CLI 子进程**。
+
+        与 ``stop()`` 的区别：``stop()`` 先 interrupt 再等 5 秒（后台任务保持会话
+        的 receive_messages 停在 ``wait_for`` 里 interrupt 唤不醒，必吃满等待），
+        强杀不该再走这段——直接断传输才是「唤不醒」场景的解药。
+        """
+        self._cancelled = True
+        # 双桥按取消/拒绝放行，避免挂起的问答/权限 Future 永久卡死
+        for bridge in (self._ask_bridge, self._perm_bridge):
+            if bridge is not None:
+                try:
+                    bridge.cancel_all()
+                except Exception as e:
+                    logger.warning("强杀时取消挂起请求失败: %s", e)
+        disconnected = self._force_disconnect()
+        th = self._thread
+        if th is not None and th.is_alive():
+            th.join(timeout=5)
+        self._thread = None
+        return disconnected
 
     def is_running(self) -> bool:
         """检查是否正在运行"""
-        if self._thread and self._thread.is_alive():
-            return True
-        return False
+        th = self._thread
+        return th is not None and th.is_alive()
 
 
 # ------------------------------------------------------------------------------
 # 客户端注册表：多项目并行时每项目一个 client（key = workspace key）
+# 同项目内并发 run 时再细分一层：key = "<workspace key>::<run_id>"
 # 默认 "_default" 与旧全局单例语义等价，存量调用方零改动
 # ------------------------------------------------------------------------------
 _DEFAULT_KEY = "_default"
+
+# run key 的分隔符用 "::" 而非 "#"：workspace key 是 os.path.normcase(abspath(dir))，
+# "#" 在 Windows 文件名里合法（会和真实目录名撞车），":" 在 Windows 文件名分量里非法，
+# 故 "<key>::" 这个前缀不可能误命中另一个 workspace 的 key。
+_RUN_SEP = "::"
+
 _clients: dict[str, ClaudeAIClient] = {}
+
+
+def run_client_key(workspace_key: str, run_id: str) -> str:
+    """同项目内每次 run 一个 client key（run 之间互不打断）。"""
+    return f"{workspace_key}{_RUN_SEP}{run_id}"
+
+
+def _match_keys(client_key: Optional[str]) -> list[str]:
+    """None → 全部 key；否则精确命中 + 以 ``"<key>::"`` 为前缀的所有 run key。
+
+    关项目 tab / 停止 / 查询都按 workspace key 走这里，这样「一次 run 一个 key」的
+    细分对既有调用方完全透明：传 workspace key 仍然管到该项目的**所有** run。
+    """
+    if client_key is None:
+        return list(_clients)
+    prefix = client_key + _RUN_SEP
+    return [k for k in _clients if k == client_key or k.startswith(prefix)]
 
 
 def _get_client(client_key: str) -> ClaudeAIClient:
@@ -675,11 +843,14 @@ def _get_client(client_key: str) -> ClaudeAIClient:
 
 
 def remove_client(client_key: str) -> bool:
-    """停止并移除指定客户端（关项目 tab 时调用，防注册表泄漏）。"""
-    client = _clients.pop(client_key, None)
-    if client is None:
+    """停止并移除该 key（含其名下所有 run key），防注册表泄漏。"""
+    keys = _match_keys(client_key)
+    if not keys:
         return False
-    client.stop()
+    for key in keys:
+        client = _clients.pop(key, None)
+        if client is not None:
+            client.stop()
     return True
 
 
@@ -708,32 +879,29 @@ def run_claude(
 
 
 def stop_claude(client_key: Optional[str] = None) -> bool:
-    """停止指定客户端；client_key=None 时停止全部（任一被中断即 True）。"""
-    if client_key is None:
-        interrupted = False
-        for client in list(_clients.values()):
-            if client.stop():
-                interrupted = True
-        return interrupted
-    client = _clients.get(client_key)
-    return client.stop() if client is not None else False
+    """停止该 key 名下全部 run；client_key=None 时停止全部（任一被中断即 True）。"""
+    interrupted = False
+    for key in _match_keys(client_key):
+        client = _clients.get(key)
+        if client is not None and client.stop():
+            interrupted = True
+    return interrupted
 
 
 def force_kill_claude(client_key: Optional[str] = None) -> bool:
-    """强制终止指定客户端；client_key=None 时终止全部。"""
-    if client_key is None:
-        killed = False
-        for client in list(_clients.values()):
-            if client.force_kill():
-                killed = True
-        return killed
-    client = _clients.get(client_key)
-    return client.force_kill() if client is not None else False
+    """强制终止该 key 名下全部 run；client_key=None 时终止全部。"""
+    killed = False
+    for key in _match_keys(client_key):
+        client = _clients.get(key)
+        if client is not None and client.force_kill():
+            killed = True
+    return killed
 
 
 def is_claude_running(client_key: Optional[str] = None) -> bool:
-    """指定客户端是否在跑；client_key=None 时任一在跑即 True。"""
-    if client_key is not None:
-        client = _clients.get(client_key)
-        return client is not None and client.is_running()
-    return any(client.is_running() for client in _clients.values())
+    """该 key 名下是否有 run 在跑；client_key=None 时任一在跑即 True。"""
+    return any(
+        _clients[key].is_running()
+        for key in _match_keys(client_key)
+        if key in _clients
+    )

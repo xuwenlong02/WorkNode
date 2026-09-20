@@ -45,6 +45,12 @@ def make_md():
     obj._page_initialized = True   # 跳过首次全量渲染分支
     obj._page_ready = False        # _append_html 只累积标记 + 记日志
     obj._needs_render = False
+    # run 分组状态：_append_html 会经 _switch_run_marker 补归属标记，故这几个
+    # 字段必须与真 __init__ 保持一致（__new__ 造的桩漏一个就抛
+    # "super-class __init__() was never called"）
+    obj._active_run_id = ""
+    obj._last_marker_run_id = ""
+    obj._run_labels = {}
     obj.web = FakeWeb()
     obj.append_permission = mdp.MarkdownPreview.append_permission.__get__(obj)
     obj._build_permission_html = mdp.MarkdownPreview._build_permission_html.__get__(obj)
@@ -56,7 +62,7 @@ PAYLOAD = {
     "tool_name": "Bash",
     "title": "AI 想使用 Bash",
     "description": "执行 shell 命令",
-    "blocked_path": "e:\\WorkBuddy\\x.txt",
+    "blocked_path": "e:\\WorkNode\\x.txt",
     "decision_reason": "不在白名单前缀内",
     "input_preview": '{\n  "command": "hdc -t 127.0.0.1:5555 shell ls"\n}',
 }

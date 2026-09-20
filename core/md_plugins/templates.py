@@ -1,0 +1,237 @@
+"""围栏插件模板 — 「添加插件」右键菜单的插入素材。
+
+纯数据模块（零 Qt / WebEngine），只描述「一个插件长什么样」，不负责插入。
+插入由 `ui/components/schedule_editor.py:insert_plugin_template` 完成。
+
+每个模板的 ``fence`` 都是**可直接落进 markdown 的完整围栏文本**（含开合反引号、
+末尾不带换行）。插进任务正文后即可被 ``core.md_plugins`` 正常渲染。
+
+约定：
+- ``name`` 必须与 ``core.md_plugins`` 注册表里的规范名一致；``aliases`` 覆盖其余
+  已注册的 info string（终端别名等），供「按已注册名反查模板」用——二者构成
+  **双向漂移守卫**：注册表新增插件而没配模板，或模板写了不存在的插件名，
+  ``scripts_verify_md_plugins.py`` 都会报出来。
+- ``anchor`` 是插进去后**默认选中**的占位文本（用户可直接覆写）；空串表示不选中。
+- 嵌套围栏（flowchart_ai 里的本地命令、tasklist 任务正文等）外层一律用**更多**
+  反引号（4 个），否则内层围栏会被当成外层围栏的结束——见 docs/Markdown围栏插件系统.md §3.1。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class PluginTemplate:
+    """一个可直接插入任务正文的插件模板。
+
+    Attributes:
+        name: 规范 info string（如 ``wsl`` / ``tasklist``），须已在注册表里。
+        aliases: 该插件注册表里的其余 info string。
+        summary: 一句话说明（插入对话框左列展示）。
+        fence: 完整围栏文本（含开合反引号）。
+        anchor: 插入后默认选中的占位文本；空串表示不选中。
+        usage: 多行用法说明（参数 / 兼容旧形式 / 渲染效果）——
+            「插件使用帮助」对话框与右键子菜单 tooltip 的内容源，
+            写法示例本身不重复（就在 ``fence`` 里）。
+    """
+
+    name: str
+    summary: str
+    fence: str
+    aliases: tuple[str, ...] = ()
+    anchor: str = ""
+    usage: str = ""
+
+
+TEMPLATES: list[PluginTemplate] = [
+    PluginTemplate(
+        name="gitbash",
+        aliases=("git_bash", "bash"),
+        summary="在 GitBash 终端执行的命令（带 ▶ 执行按钮）",
+        fence="```gitbash\nnpm run build\n```",
+        anchor="npm run build",
+        usage=(
+            "参数（写在插件名后的 {...} 内）：output: \"输出文件路径\"——可选，"
+            "也可给列表 [\"a.log\", \"b.log\"]。\n"
+            "仅支持新围栏参数语法；旧写法会显示红色错误提示。\n"
+            "渲染：可折叠命令块 + ▶ 执行按钮（预览内部一次性执行，输出落 .worknode/output/）。"
+        ),
+    ),
+    PluginTemplate(
+        name="wsl",
+        summary="在 WSL 终端执行的命令（带 ▶ 执行按钮）",
+        fence="```wsl\nls -la\n```",
+        anchor="ls -la",
+        usage=(
+            "参数（写在插件名后的 {...} 内）：output: \"输出文件路径\"——可选，"
+            "也可给列表 [\"a.log\", \"b.log\"]。\n"
+            "仅支持新围栏参数语法；旧写法会显示红色错误提示。\n"
+            "渲染：可折叠命令块 + ▶ 执行按钮（在 WSL 里执行，输出落 .worknode/output/）。"
+        ),
+    ),
+    PluginTemplate(
+        name="powershell",
+        aliases=("ps", "pwsh"),
+        summary="在 PowerShell 终端执行的命令（带 ▶ 执行按钮）",
+        fence="```powershell\nGet-ChildItem\n```",
+        anchor="Get-ChildItem",
+        usage=(
+            "参数（写在插件名后的 {...} 内）：output: \"输出文件路径\"——可选，"
+            "也可给列表 [\"a.log\", \"b.log\"]。\n"
+            "仅支持新围栏参数语法；旧写法会显示红色错误提示。\n"
+            "渲染：可折叠命令块 + ▶ 执行按钮（在 PowerShell 里执行，输出落 .worknode/output/）。"
+        ),
+    ),
+    PluginTemplate(
+        name="tasklist",
+        summary="交互式任务列表（参数区 name = 标题；状态下拉框直选，可写回文件；小括号 = 本地执行不交给 AI）",
+        fence=(
+            "```tasklist { name: \"任务列表\" }\n"
+            "- [ ] 第一个任务\n"
+            "- [ ] 第二个任务\n"
+            "- ( ) 本地执行任务（小括号=宿主直接跑，整条不交给 AI）\n"
+            "```"
+        ),
+        anchor="第一个任务",
+        usage=(
+            "参数：name = 列表标题（推荐写在 info string，不占正文首行——正文首行"
+            "放任务也支持，未写标题时使用默认标题）。\n"
+            "任务行五态：- [ ] 未解决 / - [▶] 进行中 / - [🤖] AI完成 / - [✓] 已完成 / - [!] 阻塞；"
+            "小括号同款五态（- ( ) / - (▶) / …）= 本地执行任务：宿主直接跑正文命令围栏，整条不交给 AI。\n"
+            "任务正文 = 列表项之后、下一项之前的任意 markdown（表格、命令围栏都行）；"
+            "正文嵌命令围栏时本载体外层用 4 个反引号。\n"
+            "仅支持新围栏参数语法；旧写法会显示红色错误提示。\n"
+            "（内容带勾选列表项即生效）。\n"
+            "渲染：交互式任务列表——状态下拉框直选写回文件；本地任务带 💻 徽章与 ▶ 本地执行按钮。"
+        ),
+    ),
+    PluginTemplate(
+        name="flowchart",
+        aliases=("flowchart_ai",),
+        summary="AI 流水线定义（参数区 name = 引用名；节点五态，按 --> 推进；正文嵌命令围栏时外层用 4 反引号）",
+        fence=(
+            "```flowchart { name: \"流程名\" }\n"
+            "graph TD\n"
+            "[ ] build: 构建项目\n"
+            "[ ] test: 跑测试\n"
+            "build --> test\n"
+            "```"
+        ),
+        anchor="流程名",
+        usage=(
+            "参数：name = 引用名（flowref / flow_status 按它找到这条流水线，可省）；"
+            "direction = TD / LR（默认 TD）。\n"
+            "语法：节点行「[状态] 节点名: 任务描述」（状态可省；中文节点名要带中括号）；"
+            "推进次序只由 --> 边决定（A --> B --> C 可串链，-.-> / ==> 同义）；"
+            "节点正文嵌命令围栏时本定义外层用 4 个反引号。\n"
+            "仅支持新围栏参数语法；旧写法会显示红色错误提示。\n"
+            "渲染：定义折叠块（只读；▶ 与节点状态都在引用处，定义里没有）。"
+        ),
+    ),
+    PluginTemplate(
+        name="flowref",
+        summary="引用一条流水线（替代 @FLOW；可写任意位置，卡片/此处挂 ▶ 执行流程按钮）",
+        fence="```flowref { name: \"流程名\" }\n```",
+        anchor="流程名",
+        usage=(
+            "位置：任意——tasklist 任务正文、普通段落、#### 章节都可以。\n"
+            "参数：name = 引用的流水线名（必填）；task 可省——省略时归属所在任务（散文中 = 默认站点）。\n"
+            "围栏正文（可选）= 私有提示词：执行时作为该调用处的「本次目标」，只归这个引用、"
+            "同名流水线的其它引用不共享；正文里要放代码围栏时本围栏外层用 4 个反引号。\n"
+            "仅支持新围栏参数语法；旧写法会显示红色错误提示。\n"
+            "渲染：轻量引用块（私有提示词显示在块内）+ ▶ 执行流程；执行时 flow_status 状态清单自动物化在引用处。"
+        ),
+    ),
+    PluginTemplate(
+        name="flow_status",
+        summary="调用处的节点状态清单（图 + 勾选清单都在这里，状态按 (name, task) 各自独立）",
+        fence=(
+            "```flow_status { name: \"流程名\", task: \"任务标题\" }\n"
+            "- [ ] build\n"
+            "- [ ] test\n"
+            "```"
+        ),
+        anchor="流程名",
+        usage=(
+            "参数：name / task 组成二维键——同一条流水线被不同任务引用时，状态各自独立互不串扰。\n"
+            "仅支持新围栏参数语法；旧写法会显示红色错误提示。\n"
+            "说明：点引用处的 ▶ 会自动生成本块（幂等），一般不用手写。\n"
+            "渲染：节点图 + 状态清单（默认折叠）+ ▶ 执行流程；节点状态就存在这个块里、跟随每次调用。"
+        ),
+    ),
+    PluginTemplate(
+        name="lesson",
+        summary="加载经验目录里的 .md（param 替换文件内 {{project}} 占位）",
+        fence="```lesson { name: \"经验名\" }\n```",
+        anchor="经验名",
+        usage=(
+            "参数：name = 经验目录里的 .md 文件名；param 可选——单值替换文件内的 {{project}} 占位。\n"
+            "仅支持新围栏参数语法；旧写法会显示红色错误提示。\n"
+            "渲染：折叠块显示经验文件内容。"
+        ),
+    ),
+    PluginTemplate(
+        name="output",
+        summary="折叠展示输出文件内容（路径相对项目根；show_title: false 可去标题）",
+        fence="```output { path: \".worknode/output/report.md\" }\n```",
+        anchor=".worknode/output/report.md",
+        usage=(
+            "参数：path = 文件路径（相对项目根）；show_title 默认 true（带「输出: 文件名」标题行），"
+            "false = 无题样式。\n"
+            "仅支持新围栏参数语法；旧写法会显示红色错误提示。\n"
+            "渲染：文件内容可折叠块。"
+        ),
+    ),
+    PluginTemplate(
+        name="output_show",
+        summary="手动显示某个输出文件（带标题；已合并进 output 的 show_title，注册名保留）",
+        fence="```output_show { path: \".worknode/output/report.md\" }\n```",
+        anchor=".worknode/output/report.md",
+        usage=(
+            "已并入 output 插件的 show_title 参数（show_title 默认 true 就是本插件的带标题样式）。\n"
+            "注册名保留：继续有效，等价于 output 不写 show_title。\n"
+            "渲染：带「输出: 文件名」标题的文件内容折叠块。"
+        ),
+    ),
+    PluginTemplate(
+        name="inout",
+        summary="IN/OUT 输入输出对照（首行标题 + IN:/OUT: 两段）",
+        fence="```inout\n输入输出\nIN:\n输入内容\nOUT:\n输出内容\n```",
+        anchor="输入内容",
+        usage=(
+            "写法：首行标题，之后 IN: / OUT: 两段（各段可多行）。\n"
+            "仅支持新围栏参数语法；旧写法会显示红色错误提示。\n"
+            "渲染：IN / OUT 可折叠对照块。"
+        ),
+    ),
+    PluginTemplate(
+        name="action",
+        summary="操作结果折叠块（首行摘要可带 ✅/❌ 前缀）",
+        fence="```action\n✅ 操作摘要\n操作详情\n```",
+        anchor="操作摘要",
+        usage=(
+            "写法：首行 = 操作摘要（可带 ✅/❌ 前缀），之后为操作详情（可多行）。\n"
+            "仅支持新围栏参数语法；旧写法会显示红色错误提示。\n"
+            "渲染：操作结果折叠块（首行摘要做标题）。"
+        ),
+    ),
+]
+
+
+def template_for(info: str) -> PluginTemplate | None:
+    """按 info string（规范名或别名）取模板；没有返回 None。"""
+    for tpl in TEMPLATES:
+        if tpl.name == info or info in tpl.aliases:
+            return tpl
+    return None
+
+
+def template_names() -> list[str]:
+    """返回模板规范名列表（顺序与 TEMPLATES 一致）。"""
+    return [tpl.name for tpl in TEMPLATES]
+
+
+def template_fences() -> list[str]:
+    """返回全部模板的围栏文本（供预览/冒烟解析用）。"""
+    return [tpl.fence for tpl in TEMPLATES]

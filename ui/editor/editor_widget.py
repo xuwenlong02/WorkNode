@@ -7,7 +7,7 @@
 import os
 
 from PyQt6.QtWidgets import QWidget, QVBoxLayout
-from PyQt6.QtCore import pyqtSignal, Qt
+from PyQt6.QtCore import QEvent, pyqtSignal, Qt
 
 # 导入 qtmonaco
 from qtmonaco import Monaco
@@ -23,6 +23,7 @@ class EditorWidget(QWidget):
     file_saved = pyqtSignal(str, str)  # (path, content)
     content_changed = pyqtSignal(str, str)  # (path, content)
     cursor_position_changed = pyqtSignal(str, int, int)  # (path, line, column)
+    save_requested = pyqtSignal()  # 用户按 Ctrl+S（Monaco 内按键）：请求宿主保存（保存逻辑在宿主）
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -44,6 +45,20 @@ class EditorWidget(QWidget):
 
         # 连接信号
         self._monaco.text_changed.connect(self._on_text_changed)
+
+        # Monaco 是 QWebEngineView：接受 ShortcutOverride 后宿主的 QShortcut
+        # 收不到 Ctrl+S（qtmonaco 页面内也无保存绑定），须在控件层拦截——
+        # MarkdownPreview 同款 eventFilter 模式，见 eventFilter
+        self._monaco.installEventFilter(self)
+
+    def eventFilter(self, obj, event) -> bool:
+        """拦截 Monaco（QWebEngineView）上的 Ctrl+S → 发 save_requested 交宿主保存。"""
+        if obj is self._monaco and event.type() == QEvent.Type.KeyPress:
+            if (event.key() == Qt.Key.Key_S
+                    and event.modifiers() == Qt.KeyboardModifier.ControlModifier):
+                self.save_requested.emit()
+                return True
+        return super().eventFilter(obj, event)
 
     def _on_text_changed(self, text: str):
         """处理编辑器内容变化"""

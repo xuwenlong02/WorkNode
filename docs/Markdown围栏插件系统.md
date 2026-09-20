@@ -1,13 +1,24 @@
-# Markdown 围栏插件系统使用指南
+# Markdown 围栏插件系统使用指南（重构版）
 
-> 把 WorkBuddy 的 markdown 增强语法统一成**标准围栏代码块**，零 Qt/WebEngine 依赖，
-> 既能在本应用里用，也能被外部工具（Typora、脚本、自建渲染器等）import 复用。
+> **设计目标**：把 WorkNode 的 markdown 增强能力统一收敛成**标准围栏代码块**，零 Qt / WebEngine 依赖。
+> 一份文档既能在本应用里渲染成交互组件，也能被外部工具（Typora、GitHub、自建渲染器）当作**普通代码块优雅降级**。
+
+---
+
+## 0. 设计原则（本次重构的核心）
+
+在动手前，先定 4 条铁律，后面所有语法都服从它：
+
+1. **info string = 插件名 + 结构化参数**。插件名只允许 `A-Z a-z 0-9 _`；参数**只允许**放在花括号 `{...}` 里，用类 JSON 格式。插件名与参数之间用 `{` 显式分隔，**禁止靠空格隐式切分**。
+2. **正文区只放内容**，不放元数据。所有「文件名 / 路径 / 终端类型 / 开关」一律进参数区，不污染正文。
+3. **一个围栏只做一件事**。不再用「整行裸指令」（如 `@FLOW`）作为核心引用机制，全部围栏化。
+4. **围栏插件只接受新参数语法**。旧裸参数、tasklist 正文标题、lesson/output 正文元数据和命令正文 `OUT:` 标注均标红报错，不执行。无参数的插件可省略 `{}`。以下历史示例仅用于说明来源，不代表兼容承诺。
 
 ---
 
 ## 1. 为什么要有这个系统
 
-历史上 WorkBuddy 为了做出「可执行代码块 / 交互式任务列表 / 经验折叠块」等效果，定义了一堆**非标准语法**：
+历史上为了做出「可执行代码块 / 交互式任务列表 / 经验折叠块」等效果，定义了一堆**非标准语法**：
 
 ```text
 @LESSON name(param=v)
@@ -18,12 +29,12 @@
 #### 任务列表  +  - [ ] 列表项
 ```
 
-问题：这些在 Typora / VS Code 预览 / 其它标准 markdown 工具里会被当成**普通文本或 HTML 注释**原样显示，无法带走复用。
+问题：这些在 Typora / VS Code 预览 / GitHub 里会被当成**普通文本或 HTML 注释**原样显示，无法带走复用。
 
 本系统把每种增强能力收敛成**一段标准围栏代码块**：
 
 ````text
-```插件名
+```插件名 {参数}
 内容
 ```
 ````
@@ -31,15 +42,13 @@
 - **没有插件**的标准工具：把它当成普通代码块渲染 —— 优雅降级，内容不丢、不脏。
 - **加载了对应插件**的工具/应用：把它渲染成折叠块、执行按钮、交互式任务列表等。
 
-`@` 开头的旧语法**继续保留**（backward-compat 别名），能力与对应围栏插件是**同一份实现**，不重复。
-
 ---
 
 ## 2. 安装与快速上手
 
-### 2.1 WorkBuddy 内置
+### 2.1 WorkNode 内置
 
-WorkBuddy 启动即自动注册全部内置插件，`ui/markdown_preview.py` 渲染时已在管线首步提取插件围栏 —— **无需任何配置**。直接在你的 `schedule.md` 或 AI 输出里写标准围栏即可。
+WorkNode 启动即自动注册全部内置插件，`ui/markdown_preview.py` 渲染时已在管线首步提取插件围栏 —— **无需任何配置**。直接在你的 `schedule.md` 或 AI 输出里写标准围栏即可。
 
 ### 2.2 外部项目复用（Python）
 
@@ -48,26 +57,35 @@ WorkBuddy 启动即自动注册全部内置插件，`ui/markdown_preview.py` 渲
 **拷贝清单：**
 
 ```text
-core/md_plugins/       # plugin.py / builtins.py / process.py / __init__.py
-core/task_list.py      # 内置任务列表插件依赖它解析 `- [ ]`（纯 stdlib）
+core/md_plugins/       # plugin.py / params.py / builtins.py / process.py / __init__.py
+core/md_plugins/task_list.py      # tasklist 插件依赖它解析 `- [ ]`（纯 stdlib）
+core/md_plugins/flowchart_ai.py   # flowchart / flowref / flow_status 插件（纯 stdlib）
 ```
 
 **依赖：**
 
 - Python 3.10+
 - 仅需 `markdown` 库：`pip install markdown`
-- `core/task_list.py` 只依赖标准库（`re` / `dataclasses`）
+- `core/md_plugins/task_list.py` / `core/md_plugins/flowchart_ai.py` 只依赖标准库（`re` / `dataclasses` / `textwrap`）
 
 **一次性渲染：**
 
 ```python
 from core.md_plugins import PluginContext, render_markdown
 
-md = "```wsl\ngit status\nOUT: .workbuddy/results/git_status.md\n```\n\n" \
-     "```tasklist\n任务清单\n- [ ] 装 WSL\n- [✓] 配置代理\n```\n"
+md = (
+    "```wsl\n"
+    "git status\n"
+    "```\n\n"
+    "```tasklist\n"
+    "任务清单\n"
+    "- [ ] 装 WSL\n"
+    "- [✓] 配置代理\n"
+    "```\n"
+)
 
-ctx = PluginContext(project_path="./")          # 可空：默认值让插件可独立运行
-html = render_markdown(md, ctx)                 # -> 完整 HTML 字符串
+ctx = PluginContext(project_path="./")   # 可空：默认值让插件可独立运行
+html = render_markdown(md, ctx)          # -> 完整 HTML 字符串
 ```
 
 > `import core.md_plugins` 会**自动注册全部内置插件**（`register_builtins()` 在 import 时执行）。
@@ -79,7 +97,7 @@ html = render_markdown(md, ctx)                 # -> 完整 HTML 字符串
 - **目标工具（Typora 等）**：把 `core/md_plugins/builtins.py` 里各 `render_*` 函数**生成的静态 HTML**
   移植为工具的「自定义语法/主题片段」。生成的 HTML 片段本身是标准 HTML，可直接粘贴进
   Typora 的「自定义 CSS / 外观」或其它主题系统。
-- **只在 WorkBuddy 里希望正确渲染**：什么都不用做，已内置。
+- **只在 WorkNode 里希望正确渲染**：什么都不用做，已内置。
 
 ---
 
@@ -87,39 +105,62 @@ html = render_markdown(md, ctx)                 # -> 完整 HTML 字符串
 
 ### 3.1 语法硬性规则
 
-```text
-```插件名
+**通用形式：**
+
+````text
+```插件名 {参数}
 内容
 ```
-```
+````
 
-- **info string = 插件名**（部分插件有别名）。只允许 `A-Z a-z 0-9 _`，不能含空格 / `-`。
-- info string 后**必须紧跟一个换行**再写内容，否则不会被识别为插件围栏（会按普通代码块处理）。
-- 正文内**不要再嵌套** ` ``` ` 围栏（与非贪婪正则的约定一致），要展示嵌套代码请改用缩进或转义。
-- 未注册的 info string（如 ` ```python ` 或 ` ```json `）**原样保留**，交给标准 markdown 渲染。
+**规则：**
 
-> 说明：本文档为了保证示例能在 WorkBuddy 预览里**不被误渲染成插件**，下面的示例展示区
-> 一律套一层 ` ```text ` 的“展示外壳”，实际使用时请只保留**内层三反引号**的那段。
+1. **info string 首词 = 插件名**。只允许 `A-Z a-z 0-9 _`，不能含空格 / `-`。
+2. **参数区** = 插件名之后、同一行内的 `{...}`，内容为 `key: value` 用 `,` 分隔，value 含空格时用引号：
+   ````text
+   ```flowchart { name: "适配补全流程", direction: "TD" }
+   ````
+   - 参数 schema 由插件自己定义，解析由框架统一完成（不再是「原样交给插件自己解释」）。
+   - **参数区结束于 `}`**，其后紧跟换行才进入内容区。
+3. **无参数时可省略 `{}`**：
+   ````text
+   ```lesson
+   my-experience
+   ```
+   ````
+4. **嵌套其它插件要「外层用更多反引号」**：外层写 4 个、内层写 3 个（或 5/4…）。
+   内外层**个数必须不同**，这是 Markdown 语法本身的要求。
+5. **开行与闭行都锚定行首、成对配平（类似括号）**：闭合行必须是「裸的、与开行
+   等长、整行只有反引号」的独立一行。**正文行中间出现的 ```（哪怕在 `//` 注释里）
+   不是闭合**——行中出现的 `` ```word `` 也不是开行；更长的反引号串（如 5 个）不会被
+   拆成 4+1 误判成 4 反引号围栏的闭合。
+6. **未注册的 info string**（如 ` ```python ` 或 ` ```json `）**原样保留**，交给标准 markdown 渲染。
+7. **正文与元数据分离**：路径、文件名、输出目标等一律写在参数区（`{...}`），正文区只放真正的用户内容。
+
+> 说明：本文档为了保证示例能在 WorkNode 预览里**不被误渲染成插件**，示例展示区
+> 一律套一层 ` ```text ` 的「展示外壳」，实际使用时请只保留**内层三反引号**的那段。
 
 ### 3.2 插件速查表
 
-| 插件名（别名） | 围栏形式 | 兼容的旧形式 | 渲染 |
-|---|---|---|---|
-| `exec`（`wsl` / `powershell` / `ps` / `pwsh` / `gitbash` / `git_bash` / `bash`） | ` ```wsl\n cmd \n``` ` | 同现状（本就围栏） | 可折叠 + 执行按钮 + `OUT:` 输出行 |
-| `tasklist` | ` ```tasklist\n 标题\n - [ ] 任务\n``` ` | `#### 标题` + `- [ ]` | 交互式任务列表 |
-| `lesson` | ` ```lesson\n name(param=v)\n``` ` | `@LESSON name(params)` | 加载外部 `.md`，可折叠 |
-| `output` | ` ```output\n path\n``` ` | `@OUTPUT path` | 文件内容可折叠 |
-| `output_show` | ` ```output_show\n path\n``` ` | `<!-- @OUTPUT_SHOW path -->` | 文件内容可折叠，带「输出」标题 |
-| `inout` | ` ```inout\n IN:\n...\nOUT:\n...\n``` ` | `<!-- @INOUT -->…<!-- @ENDINOUT -->` | IN/OUT 可折叠 |
-| `action` | ` ```action\n 摘要\n 内容\n``` ` | `[ACTION_USE:x]` / `[ACTION_RESULT:x]` | 操作结果可折叠 |
+| 插件名 | 参数（均在 `{...}` 内） | 围栏形式 | 兼容旧形式 | 渲染 |
+|---|---|---|---|---|
+| `wsl` / `powershell` / `gitbash` | `output: "path"`（可选，可给 str 或 list） | ` ```wsl\n cmd \n``` ` | 同现状（本就围栏） | 可折叠 + 执行按钮 + 输出文件 |
+| `tasklist` | `name`（推荐，标题写参数区不占正文首行） | ` ```tasklist { name: "清单" }\n - [ ] 任务\n``` ` | 裸 ` ```tasklist\n 标题\n 任务 `（正文首行 = 标题）+ `#### 标题` + `- [ ]` | 交互式任务列表 |
+| `lesson` | `name`（可引号）、`param`（可选） | ` ```lesson { name: "my-exp", param: "ohos" } ` | `@LESSON name(params)` | 加载外部 `.md`，可折叠 |
+| `output` | `path`、`show_title: bool`（默认 true） | ` ```output { path: ".worknode/out/x.md" } ` | `@OUTPUT path` / `<!-- @OUTPUT_SHOW -->` | 文件内容可折叠 |
+| `inout` | 无 | ` ```inout\n IN:\n...\nOUT:\n...\n``` ` | `<!-- @INOUT -->…<!-- @ENDINOUT -->` | IN/OUT 可折叠 |
+| `action` | 无 | ` ```action\n 摘要\n 内容\n``` ` | `[ACTION_USE:x]` / `[ACTION_RESULT:x]` | 操作结果可折叠 |
+| `flowchart` | `name`、`direction`（可选） | ` ```flowchart { name: "发布流程", direction: "LR" } ` | 无（新增） | AI 流水线**定义**：折叠只读节点列表（不画图、无下拉、无 ▶）+ 嵌套本地命令 |
+| `flowref` | `name`、`task`（可选，调用处用）；围栏正文 = 私有提示词（执行时作为该调用处的「本次目标」） | ` ```flowref { name: "发布流程" } ` | `@FLOW name` | **替代 `@FLOW`**：把任务与流水线绑定 |
+| `flow_status` | `name`、`task` | ` ```flow_status { name: "发布流程", task: "按流程完成 X" } ` | 无（新增） | 调用处的**节点图 + 状态清单** + ▶ 执行流程 |
 
 ---
 
 ## 4. 各插件详解
 
-### 4.1 exec —— 可执行代码块（wsl / powershell / gitbash）
+### 4.1 wsl / powershell / gitbash —— 可执行代码块
 
-把一段命令渲染成**可折叠 + 执行按钮**的代码块。每个终端别名注册为独立插件，是同一个实现的闭包：
+把一段命令渲染成**可折叠 + 执行按钮**的代码块。每个终端名直接做 info string（与 Typora 的 `bash`/`shell` 同类型）：
 
 ````text
 ```wsl
@@ -139,22 +180,41 @@ bash --version
 ```
 ````
 
-**OUT 行（可选）**：内容里形如 `OUT: <路径>` 的行不会被当作命令执行，而是在该代码块下方自动显示对应文件内容（可折叠）：
+**输出文件（参数区声明）：**
 
 ````text
-```wsl
+```wsl { output: ".worknode/output/build_log.txt" }
 npm run build
-OUT: .workbuddy/output/build_log.txt
 ```
 ````
 
+- 多个输出文件：
+  ````text
+  ```wsl { output: [".worknode/out/a.log", ".worknode/out/b.log"] }
+  make all
+  ```
+  ````
+
 - 支持别名：`wsl` / `powershell` / `ps` / `pwsh` / `gitbash` / `git_bash` / `bash`。
-- `bash` 归到 **gitbash** 终端（与旧行为一致），`ps`/`pwsh` 归到 **powershell**。
-- 首个 `OUT:` 行会被从命令中剔除（不执行）；多个 `OUT:` 行可列出多个文件。
+  `bash` 归到 **gitbash**，`ps`/`pwsh` 归到 **powershell**。
+- `output` 声明写在参数区，正文保持纯净命令；渲染时把对应文件内容以可折叠块显示
+  在代码块下方。参数解析由框架统一处理，无需插件自行从正文里抠 `OUT:` 行。
 
 ### 4.2 tasklist —— 交互式任务列表
 
-首行非空文字 = 标题，其余行按任务列表解析：
+**推荐写法：标题写在 info string 参数区（与 flowchart 同款）**，正文纯任务内容——
+标题不占正文首行，首个任务不会被吞成标题：
+
+````text
+```tasklist { name: "📋 任务清单" }
+- [ ] 1. 修复登录 Bug
+- [▶] 2. 优化首页加载
+- [✓] 3. 清理废弃代码
+```
+````
+
+也认裸名 info string（` ```tasklist 📋 任务清单 `）与 **legacy 形式**：裸围栏 +
+正文首行非空文字 = 标题，其余行按任务列表解析：
 
 ````text
 ```tasklist
@@ -165,11 +225,13 @@ OUT: .workbuddy/output/build_log.txt
 ```
 ````
 
+标题解析优先级：参数区 `{ name: }` → 裸名 info string → 正文首非空行（legacy）。
+
 **任务状态表：**
 
 | 状态 | 规范写法 | 兼容别名 | 中文标签 |
 |---|---|---|---|
-| pending（未解决） | `- [ ] 标题`（中括号可为空） | — | 未解决 |
+| pending（未开始） | `- [ ] 标题`（中括号可为空） | — | 未解决 |
 | in_progress（进行中） | `- [▶] 标题` | `[~]` / `[⏳]` | 进行中 |
 | ai_done（AI完成） | `- [🤖] 标题` | `[A]` / `[a]` | AI完成 |
 | done（已完成） | `- [✓] 标题` | `[x]` / `[X]` / `[√]` | 已完成 |
@@ -178,47 +240,64 @@ OUT: .workbuddy/output/build_log.txt
 - 任务正文 = 该项之后、下一个列表项之前的任意 markdown（表格、代码块等）。
 - 已完成 / AI完成 的任务默认折叠正文；统计行只展示非零分组。
 
+**小括号 `()` = 本地执行标记（不是第五种状态）：**
+
+```
+- ( ) 1. 本地跑单元测试        ← 小括号：本地执行，不交给 AI
+- (▶) 2. 打包 release          ← 小括号内同样用五态字符
+- (✓) 3. 清理临时文件
+- [ ] 4. AI 补充单元测试       ← 中括号：正常任务，可提交 AI
+```
+
+规则：
+- **小括号与中括号是同一套五态**（状态字符完全一致），区别**只在于执行归属**：
+  - `[ ]` / `[▶]` / `[✓]` … → **提交给 AI**
+  - `( )` / `(▶)` / `(✓)` … → **宿主本地执行，不进 AI 提示词**
+- 小括号任务正文里若嵌了 `wsl`/`gitbash`/`powershell` 围栏，卡片上多一颗 **▶ 本地执行** 按钮：
+  点击后宿主**按出现顺序串行**执行这些围栏，全部跑完改 `(✓)`；失败/中断保持 `(▶)`，手动改。
+  无 exec 围栏则不渲染按钮（纯标记用途）。
+- 完成检测基于终端提示符启发式，长跑/交互式命令可能不回调（状态停在进行中，手动改即可）。
+
 > 提示：`##` / `###` 章节目录内的 `#### 任务列表` 形式也保留，二者渲染结果一致。
 
 ### 4.3 lesson —— 加载经验外部 `.md`
 
-从 `lesson_path` 目录加载一个 `.md` 文件并渲染成可折叠块，支持模板变量 `{name}`：
+从 `lesson_path` 目录加载一个 `.md` 文件并渲染成可折叠块，支持模板变量：
 
+**无参数（短名可直接写正文）：**
 ````text
 ```lesson
 my-experience
 ```
 ````
 
-带参数（文件内 `{{project}}` 会被替换为值）：
-
+**带参数（用参数区，不再把 `()` 拼在正文里）：**
 ````text
-```lesson
-my-experience(project=ohos)
+```lesson { name: "my-experience", param: "ohos" }
 ```
 ````
 
-- `lesson_path` 由宿主在 `PluginContext` 里传入（WorkBuddy 读 `settings.json` 的 lesson 路径）。
+- `param` 的值会替换文件内的 `{{project}}` 占位符。
+- `lesson_path` 由宿主在 `PluginContext` 里传入（WorkNode 读 `settings.json` 的 lesson 路径）。
 - 未配置 `lesson_path` 或文件不存在时，渲染出一条 `> [⚠️ ...]` 的提示块，不报错。
 
-### 4.4 output / output_show —— 输出文件内容
+### 4.4 output —— 输出文件内容
 
-把某个文件内容渲染成可折叠块：
+把某个文件内容渲染成可折叠块。**路径写在参数区：**
 
+**默认带标题（兼容原 `output_show`）：**
 ````text
-```output
-.workbuddy/output/report.md
+```output { path: ".worknode/output/report.md" }
 ```
 ````
 
-`output_show` 标题固定为「📄 输出: <文件名>」，其余同 `output`：
-
+**不带标题（兼容原 `output`）：**
 ````text
-```output_show
-.workbuddy/output/debug.log
+```output { path: ".worknode/output/debug.log", show_title: false }
 ```
 ````
 
+- `show_title` 默认 `true`，设 `false` 即等价于原 ` ```output `；由此合并掉原来的 `output_show`。
 - 相对路径以 `project_path` 为基准；文件不存在时显示 `[文件尚未生成或路径不存在]`。
 
 ### 4.5 inout —— IN/OUT 折叠块
@@ -229,11 +308,12 @@ my-experience(project=ohos)
 IN:
 - ohos 目录下新增 exports
 OUT:
-- .workbuddy/output/patch.diff
+- .worknode/output/patch.diff
 ```
 ````
 
 - 首行是标题；`IN:` 到 `OUT:` 之间的内容为输入区，`OUT:` 之后为输出区。
+- 语法与渲染行为与原版完全一致，仅归属插件体系。
 
 ### 4.6 action —— 操作结果折叠块
 
@@ -250,6 +330,357 @@ OUT:
 
 ---
 
+### 4.7 flowchart —— AI 流水线定义
+
+把一条**工作流**写成流程图形状：每个节点是一件事，节点带状态，
+状态决定它**要不要提交给 AI**，也决定它在页面上长什么样。
+
+**定义写在参数区，正文只放节点与边：**
+
+````text
+```flowchart { name: "发布流程", direction: "TD" }
+[✓] fix: 修复登录 Bug
+    已完成，仅作背景参考
+
+[▶] test: 补充单元测试
+
+[] release: 打 release 分支
+    这条命令由宿主本地执行，不交给 AI：
+
+    ```gitbash
+    npm run build
+    ```
+
+fix --> test
+test --> release
+```
+````
+
+> 注意上面是**四反引号**外层围栏（因为正文里嵌套了 ` ```gitbash `）——见 3.1 的嵌套规则。
+> `name` 可省（`` ```flowchart `` 仍是合法流水线，只是**不能被引用**）。
+
+**这张围栏本身只是「定义」**：它渲染成一个**折叠的只读节点列表**，
+**不画节点图、没有状态下拉框、没有 ▶**。名字/结构/默认状态写在这里，
+**每次调用的真实状态存在调用处**（`flow_status` 清单，见 4.9）——同一流水线被多个任务引用时，
+各自的进度**互不干扰**。
+
+点**调用处**块头部的 **▶ 执行流程**（或任务卡片上那颗）后，**宿主**按 `-->` 的顺序
+**逐节点**起 AI run —— 每个节点一次独立调用、只做当前节点，节点之间共享同一会话；
+每跑完一个节点，状态写回**该调用处**的清单。
+
+#### 4.7.1 语法
+
+**参数区（推荐，见 3.1 规则 2）：**
+
+| 参数 | 含义 |
+|---|---|
+| `name` | 流水线**引用名**，`flowref` 与调用处的 ▶ 都按它定位。可含中文与空格（引号包裹） |
+| `direction` | 图方向：`TD` / `LR` / `RL` / `BT`，仅作展示 |
+
+不写参数 = 无名流水线（照常解析渲染，但**不能被引用**）。
+
+**图声明 / 标题（正文里，可选）：**
+
+| 写法 | 含义 |
+|---|---|
+| `graph TD` / `flowchart LR` | 图方向（覆盖参数区，方便直接粘贴 mermaid） |
+| 首个非节点行 | 流水线标题（展示用，与 `name` 是两回事） |
+| `%% 任意文字` | 注释，整行忽略 |
+
+**节点定义行：**
+
+```
+[状态] 节点名称: 任务描述
+ ↑可选    ↑        ↑ 冒号后到围栏结束 = 任务描述（多行）
+```
+
+**命名规则：**
+
+| 部分 | 说明 |
+|---|---|
+| `[状态]` 在最前面（可省） | 单字符状态标记，省略 = 未开始。空 `[]` 也合法 |
+| `节点名称` | **冒号之前**的部分。字符集分两档：<br>• **写了中括号**（`[✓]打包: ...`）→ 放宽到 `[^\s\[\]{}:]+`，**中文可用**<br>• **裸定义**（`适配补全: ...`）→ 仍只允许 ASCII `[A-Za-z_][A-Za-z0-9_-]*`，中文不算节点 |
+| `:` 后 = 任务描述 | 到下一个节点定义行 / 边行 / 围栏结束，多行。渲染进载荷（悬浮/点击才看），节点上不显示 |
+
+> **记忆口诀**：`[]` 是状态、**冒号前是名称**、冒号后是描述。节点图上只显示名称。
+
+- **为什么裸定义不放宽中文**：冒号在中文里太常见，没有中括号显式声明时，`注意: 别搞错`
+  这类散文会被当成新节点、把内容切碎。要中文名称就写中括号：`[✓]适配补全: 内容`。
+- **边行两端 id 一律可中文**（与是否带中括号无关）：`适配补全 --> 修复文档 --> CodeCheck`。
+- 中括号**必须在名称之前**；`A[✓]` 这种旧写法不再识别，整行当正文。
+- 中括号里若不是单个状态字符（如引用式链接 `[链接]: http://x`），该行不算节点。
+- 内容支持多行，直到下一个节点定义行/边行；正文里的代码围栏受保护，不会变成节点或边。
+
+**引用一条流水线（`flowref`，替代 `@FLOW`）：**
+
+写在同一文档的任务正文里（`####` 任务列表章节或 ` ```tasklist ` 围栏内都可以）：
+
+````text
+```tasklist
+- [ ] 按上面的流程完成 flutter_2d_amap
+  ```flowref { name: "适配补全流程" }
+  ```
+```
+````
+
+- `flowref` 是**整块语法**（替代原「整行 `@FLOW`」），参数区 `name` 即流水线名，可含中文与空格。
+- 该任务卡片上会多一颗 **▶ 执行流程** 按钮，效果与流水线块头部那颗完全相同。
+- `flowref` 块**整块剥离、不进 AI 提示词**（避免 AI 一口气把整条流水线做完、与宿主执行器打架）。
+  没写 `flowref` 的任务正文与以前**逐字节一致**，行为不变。
+
+**状态（五态，与任务列表同一套 key）：**
+
+| 状态 | 规范写法 | 兼容别名 | 标签 | 是否提交 AI |
+|---|---|---|---|---|
+| 未开始 | `[] A: ...`（括号可为空） | — | 未开始 | ✅ 提交 |
+| 正在进行 | `[▶] A: ...` | `[~]` / `[⏳]` | 正在进行 | ✅ 提交 |
+| 阻塞 | `[!] A: ...` | `[⛔]` | 阻塞 | ✅ 提交 |
+| AI完成 | `[🤖] A: ...` | `[A]` / `[a]` | AI完成 | ❌ **不提交** |
+| 完成 | `[✓] A: ...` | `[x]` / `[X]` / `[✔]` / `[√]` | 完成 | ❌ **不提交** |
+
+- 状态标记必须是**单字符**；写回文件时一律用规范字符。
+- 从下拉框直接选目标状态（不用循环点），改完**立即写回**（定义处改定义行、调用处改清单行，见 4.9）并保存。
+
+**边（推进的唯一依据）：**
+
+| 写法 | 含义 |
+|---|---|
+| `A --> B` / `A -> B` | B **依赖** A（按依赖顺序推进） |
+| `A -.-> B` | 虚线边（语义相同，仅视觉） |
+| `A ==> B` | 粗边（语义相同，仅视觉） |
+
+边行是**整行只有 id 与箭头**的行，可串成链（`A --> B --> C` 拆成两段）。
+
+> **声明只负责「定义内容」，推进次序一律由 `-->` 决定。** 投递给 AI 时按依赖做**拓扑排序**
+> （同层按声明顺序，有环时环内按声明顺序收尾，不会死循环）。
+
+- 自环（`A --> A`）直接丢弃；重复同向边只留一条。
+- 只在边里出现、从未定义的 id 会自动补成**未开始的普通节点**（mermaid 同款行为）；这类节点
+  文件里无处写状态，**状态下拉框禁用**（灰掉 + 悬停提示）。
+- 边行之后、不再属于任何节点的文字进 `chart.loose`，**不静默丢弃**，渲染在流水线块尾部。
+
+**节点正文（= 任务描述）：**
+
+定义行之后、下一个节点定义行/边行之前的内容都算该节点的正文（markdown，可含表格、引用、代码围栏）。
+
+| 属性 | 含义 |
+|---|---|
+| `node.id` | 节点名称（渲染在节点上的那行字） |
+| `node.description` | 任务描述全文 = 冒号之后的全部内容（载荷用这个） |
+| `node.headline` | 描述首行（AI 投递摘要用） |
+| `node.detail` | 描述去掉首行后的部分 |
+
+#### 4.7.2 执行方式
+
+| 场景 | 谁来执行 | 怎么触发 |
+|---|---|---|
+| **▶ 执行流程**（推荐） | **宿主串行 + AI** | 宿主按 `-->` 顺序**逐节点**起 AI run，每节点一次独立调用 |
+| 正文里嵌套了 exec 围栏（如 ` ```gitbash `） | **本地（不经 AI）** | 点节点正文里的 ▶ 执行按钮，命令进本地终端 |
+
+**流程定义、`flow_status` 清单、`flowref` 块 —— 三者整段剥离、一概不进提示词**：
+▶ 执行流程时每个节点收到的提示词**只含当前节点**，完整流程/其他节点不出现在里面。
+本地执行节点只把**命令首行**列出来并标注「宿主直接跑，不要你执行」，命令原文不进提示词。
+
+**▶ 执行流程 —— 宿主逐节点串行：**
+
+点一下按钮（**调用处**块头部 / 引用它的任务卡片，两处等价），宿主就：
+
+1. **先物化本调用处的状态清单**（`flow_status` 块不存在则按定义括号里的默认值建一块，
+   并把装它的载体围栏自动升到 4 反引号，见 4.9）；再按 `-->` 的拓扑序算出**待跑节点**；
+   `AI完成`/`完成`、本地执行、没有定义行的节点**跳过**并各记一行日志。
+2. 对每个节点依次起一次 AI run —— 提示词带**当前节点**的任务描述、**本次目标**与**上一个节点的结论**
+   （首节点写「本节点是第一个」），并约束「本次只做当前节点」；**不列完整流程**。
+3. 节点跑完 → **该调用处清单**里这一行写成 `[🤖]`，预览**就地**变紫（滚动位置不丢）→ 再起下一个。
+4. 中途按「停止」→ 立即中断，**该节点不会被标成 AI 完成**（保持「正在进行」）。
+
+- **本次目标**优先级：① AI 输入框内容 → ② **任务标题命中**（同名流水线 + 同标题才绑定；
+  **未命中不回退第一个**）→ ③ 围栏标题 → ④ 空。
+- **节点之间共享同一会话**（resume 续接）；整条流水线的**系统提示词只算一次**。
+- 起跑前**预检提示词长度**：超预算直接停下并说明。
+- 节点边界上若有任何变化（切了步骤、改了围栏）→ 下一个节点**不启动**，日志说明原因。
+- **重名流水线拒绝执行**（提示改名），不是猜一条。
+
+#### 4.7.3 渲染效果
+
+渲染成**左→右分层的流程图**：节点是圆形，圆下是**节点名称**（加粗），名称下是灰色状态行
+（**只显示名称，不显示任务描述**）；边是三次贝塞尔曲线。几何计算在 `core/md_plugins/flowchart_layout.py`
+（`layer = max(上游层) + 1` 分层、同层按上游重心排序、每层垂直居中 → **确定性**）。
+
+| 状态 | 圆形外观 |
+|---|---|
+| 未开始 | 浅灰空心圆 |
+| 正在进行 | 蓝底 ▶ + **脉冲光圈动效** |
+| 阻塞 | 红底 `!` |
+| AI完成 | 紫底 🤖 |
+| 完成 | 绿底白 ✓ |
+
+> 这套渲染**只出现在调用处**（`flow_status` 块）。定义围栏只给折叠的只读节点列表。
+
+**节点内容默认不显示**，靠交互调出：
+
+- **悬浮**节点 → 跟随浮层（`.flow-popover`，`pointer-events:none`）；
+- **点击**节点 → 内容**移进**本块下方详情区（`.flow-detail`），再点同一节点或 ✕ 收起。
+
+**▶ 执行流程**按钮在**块头部**（`.flow-header`），不在载荷里 —— 载荷会被克隆/搬移，按钮放进去会重复。
+按钮态（`执行中 2/5` / `✅ 已完成` / `⛔ 已中断`）由宿主**就地**切换，不整页重渲。
+
+#### 4.7.4 在 WorkNode 里怎么用
+
+1. 把 ` ```flowchart { name: "..." } ` 围栏写进**步骤内容** —— 这是**定义**，渲染成折叠只读节点列表。
+2. **绑定到任务**：在任务正文里写 ` ```flowref { name: "..." } ``` `。
+3. **跑整条流水线**：点调用处块头部的 **▶ 执行流程** → 宿主逐节点起 AI run。
+4. 预览区里**悬浮/点击**节点看内容；状态下拉框直选目标，改完立即写回**该调用处清单**并保存。
+5. 正文里的 ` ```gitbash ` 等嵌套围栏渲染成可折叠 + ▶ 执行代码块，点 ▶ 在本地终端执行。
+
+#### 4.7.5 Python API
+
+```python
+from core.flowchart import (
+    parse_flowchart_fences,              # (markdown) -> list[FlowChart]
+    parse_flowchart_content,             # (围栏正文, name=...) -> FlowChart
+    extract_flowchart_fences,            # (text) -> [(名称, 正文)]
+    find_flowchart_by_name,              # (text, 名称) -> FlowChart | None
+    render_pipeline_for_node,            # (chart, node, ...) -> 单节点提示词
+    resolve_pipeline_goal,               # (text, chart, typed_input="", task_title="") -> 本次目标
+    tasks_for_ai,                        # (editor_text) -> list[TaskEntry]（剥离 flowref + flow 围栏）
+    strip_flowchart_fences,              # (text) -> 剥离全部定义围栏
+    # —— 调用处状态（flow_status，见 4.9）——
+    extract_flow_states,                 # (text) -> list[FlowState]
+    find_flow_state,                     # (text, name, task_title="") -> FlowState | None
+    update_flow_state_in_text,           # (text, name, task_title, node_id, status) -> 新文本
+    build_flow_state_fence,              # (name, chart, task_title="", entries=None) -> 清单围栏文本
+    insert_flow_state_fence,             # (text, name, task_title, block) -> 新文本（幂等）
+    FLOW_STATUS_ALL, FLOW_STATUS_LABEL, NOT_SUBMITTED_STATUSES,
+)
+```
+
+---
+
+### 4.8 flowref —— 流水线引用（替代 `@FLOW`）
+
+**为什么要有这个插件**：原系统用裸指令 `@FLOW 名称`（整行语法，游离于围栏体系外）做引用。
+重构后所有增强能力都是围栏，`flowref` 把「任务 ↔ 流水线」的绑定也收进围栏。
+
+**形式：**
+
+````text
+```flowref { name: "适配补全流程" }
+```
+````
+
+- 参数区 `name` = 要引用的流水线名（与 `flowchart { name: "..." }` 对应）。
+- 可嵌在 `tasklist` 正文、普通 markdown 段落、`####` 章节中。
+- 渲染为一个轻量占位块（或直接为透明元素），主要作用是**给宿主提供绑定关系**。
+- **整块剥离，不进 AI 提示词**。
+
+**围栏正文 = 私有提示词（可选）：**
+
+````text
+```flowref { name: "适配补全流程" }
+本次只适配 List 组件，Dialog 留给下一轮
+```
+````
+
+- opener 与 closer 之间写了内容，就是该调用处的**私有提示词**：执行时作为
+  「本次目标」传给流水线（目标解析优先级 ②，仅次于点击时 AI 输入框里的
+  现打文字；高于任务正文命中）。
+- **私有性**：写在哪条 `flowref` 里就只归那个调用处——同名流水线的其它任务/
+  引用不共享（`flowref_private_prompt` 按 `(name, task)` 双维精确匹配）。
+- 正文要放代码围栏时，本围栏外层用 4 个反引号（嵌套规则与 4.7 相同）。
+
+**迁移对照：**
+
+| 旧 | 新 |
+|---|---|
+| `@FLOW 适配补全流程`（整行裸指令） | ` ```flowref { name: "适配补全流程" } ``` ` |
+
+---
+
+### 4.9 flow_status —— 调用处的状态清单（状态跟随调用）
+
+**一句话**：定义（4.7）只说「这条流水线长什么样」，状态是**每次调用各自一份**，
+存在调用处的 `flow_status` 清单里 —— 同一流水线被 N 个任务引用，就有 N 份独立进度。
+
+**参数区声明归属：**
+
+````text
+```flow_status { name: "适配测试流程", task: "按流程完成 flutter_2d_amap" }
+- [🤖] 适配补全
+- [▶] 修复文档
+- [ ] CodeCheck
+```
+````
+
+- `name` = 流水线名；`task` = 引用它的任务标题。**二维选择器** `(name, task)` 唯一定位一份清单。
+- 不写 `task` = 这是该流水线的「默认/唯一」调用处。
+
+**同一流水线被两个任务引用：**
+
+````text
+```tasklist
+- [ ] 按流程完成 A
+  ```flowref { name: "适配测试流程", task: "按流程完成 A" }
+  ```
+- [ ] 按流程完成 B
+  ```flowref { name: "适配测试流程", task: "按流程完成 B" }
+  ```
+```
+
+两份清单各自独立：A 的节点已是「AI完成」，B 仍是「未开始」，改一边不影响另一边。
+
+#### 4.9.1 清单行语法
+
+- 每行 `- [状态字符] 节点名`，与**任务列表完全同一套**五态与别名。
+- 节点名 = 定义行冒号**之前**的名称（中文节点要用中括号写定义，见 4.7.1）。
+- **AI完成 / 完成** 的节点不提交给 AI（`NOT_SUBMITTED_STATUSES`）。
+- 清单缺失时的初值 = **定义括号里的状态**；首次点 ▶ 时按定义播种，不假设任何进度。
+
+#### 4.9.2 渲染
+
+调用处渲染成 `.flow-block.flow-call-site[data-flow-name][data-flow-task]`，内含：
+
+- **节点图**（与 4.7 同一套渲染：圆 + 名称 + 贝塞尔边 + 浮层 + 详情区）
+- **状态清单**（`.flow-status-item[data-node-id]` + `select.flow-toggle`）
+- **▶ 执行流程** 按钮
+
+**图与清单是同一份状态的两个视图**：在任一处改状态，另一处**就地**同步（不整页重渲）。
+下拉框的选项顺序/标签经 `@@FLOW_STATUS_ORDER@@` / `@@FLOW_STATUS_LABELS@@` 哨兵由 Python 注入，
+不在 JS 里硬编码。
+
+**拿不到同名定义时优雅降级**：仍渲染 `flow-call-site` 块（清单可编辑），只是没有图，并给一行提示。
+
+#### 4.9.3 写回规则（R1–R3）
+
+预览改下拉框 → `onFlowStatusChange` → 宿主写回编辑区文本：
+
+- **R1** 只改目标行，`splitlines(keepends=True)` 保住行尾换行；
+- **R2** 该行缺失（定义里新加了节点）→ **追加到闭合围栏之前**，绝不失败；
+- **R3** **整个清单块不存在** → 文本原样返回 → 调用方返回 `False` → 执行器**中断**（不假装成功）。
+
+#### 4.9.4 反引号方向（易踩）
+
+清单块要能装下嵌套的 ` ```gitbash ` 等围栏，所以**清单块本身恒用 3 个反引号**；
+装它的载体（如 `tasklist`）必须**升到 4 个或更多**。实测：
+
+- **外 3 / 内 4 → 外层被内层截断**（正则层也救不了）；
+- **外 4 / 内 3 → 正确**。
+
+宿主在点 ▶ 物化清单、以及右键「添加插件 ▸」插入 `flow_status` 模板时，会**自动把载体围栏
+从 N 升到 N+1**（已升过则不动），无需手改。
+
+#### 4.9.5 会话与续接（.worknode/flow_runs/ 哈希文件夹）
+
+流水线的 AI 会话**独立于项目主线会话**，持久化在 `.worknode/flow_runs/<hash>/`：
+
+- **哈希键** = `sha1(流水线名 + "\n" + 任务标题)` 前 12 位 —— 每条 `(名, 标题)` 组合一个文件夹。
+- 文件夹布局：`session.txt` / `fingerprint.txt`（定义结构指纹） / `meta.json` / `nodes/<节点id>.md`。
+- **节点间链式续接**：每节点 run resume 上一节点的会话 id。
+- **中断/重启后再点 ▶**：已完成节点照旧跳过，从盘上结论获得**前序上下文 seed**。
+- **定义改了**：指纹失配 → **只重置会话**，节点结论保留（按节点 id 键控）。
+- **改名 = 重新执行**：流水线名或任务标题改了 → 新哈希 → 新文件夹。
+
+---
+
 ## 5. Python API 参考
 
 ### 5.1 `PluginContext`
@@ -260,19 +691,23 @@ class PluginContext:
     project_path: str = ""      # 项目根目录：解析 output/lesson 相对路径
     lesson_path: str = ""       # 经验目录：lesson 插件加载外部 .md
     code_blocks: list | None = None  # exec 插件按序登记的命令表（默认空 list）
-    state: dict = field(default_factory=dict)  # 文档级共享状态（如 lesson 唯一 id 计数器）
+    state: dict = field(default_factory=dict)  # 文档级共享状态
+    args: dict = field(default_factory=dict)    # 【改】围栏参数区解析后的 dict（不再是无结构字符串）
 ```
 
-- 全部字段有默认值，因此**可零参数构建、独立运行**。
-- `code_blocks` 是 exec 索引的载体：第 N 个 exec 围栏按 `len(code_blocks)` 取索引、append 一条记录。
-  宿主（WorkBuddy）传入 `MarkdownPreview._code_blocks` 的**活引用**，保证 `onExecClicked(index, ...)`
-  的执行按钮索引与实际命令表严格对齐。
+- 全部字段有默认值，可零参数构建、独立运行。
+- **`args` 现在是 `dict`**：框架解析完 `{...}` 参数区后注入，插件直接 `args.get("name")` 取值，
+  不再需要自行切分字符串。
+- `args` 是**当前围栏**的参数；同一 ctx 会被嵌套渲染复用，插件 `render` 必须在函数开头立即取用，
+  不要存着以后再用。
+- `code_blocks` 是 exec 索引的载体：第 N 个 exec 围栏按 `len(code_blocks)` 取索引。
 
 ### 5.2 关键函数
 
 ```python
-extract_plugin_fences(md, ctx) -> (prose, [(token, html), ...])
-# 单次正则扫描；已注册围栏 -> "<!-- MDPLUGIN_N -->"，未注册围栏原样保留
+extract_plugin_fences(md, ctx, token_spans=None) -> (prose, [(token, html), ...])
+# 单次正则扫描；已注册围栏 -> "<!-- MDPLUGIN_N -->"，未注册围栏原样保留。
+# token_spans：可选收集器，追加 (start, end) 偏移；「双击就地编辑」靠它对回源码围栏。
 
 restore_plugin_tokens(html, tokens) -> html
 # 单次正则 sub；把 token 还原回插件 HTML；兼容 markdown 库把注释包进 <p>
@@ -286,21 +721,41 @@ render_markdown(md, ctx, extensions=None) -> html
 ```python
 from core.md_plugins import MarkdownPlugin, PluginContext, register
 
-def render_my_plugin(content: str, ctx: PluginContext) -> str:
-    return f'<div class="my-plugin">{content}</div>'
+def render_todo(content: str, ctx: PluginContext) -> str:
+    lines = [f"<li>{line}</li>" for line in content.strip().splitlines() if line.strip()]
+    return f'<details><summary>📋 TODO</summary><ul>{"".join(lines)}</ul></details>'
 
 register(MarkdownPlugin(
-    name="mine",
-    render=render_my_plugin,
-    aliases=("my", "custom"),   # 可选：额外 info string
+    name="todo",
+    render=render_todo,
+    param_schema={...},   # 可选：声明参数 schema，框架据此校验/提示
+    aliases=("my", "custom"),
 ))
 ```
 
-注册后，` ```mine\n ...\n``` ` 即会走 `render_my_plugin`；`render_markdown` / `extract_plugin_fences` 自动识别。
+注册后，` ```todo\n ...\n``` ` 即会走 `render_todo`；`render_markdown` / `extract_plugin_fences` 自动识别。
 
 ---
 
-## 6. 场景案例
+## 6. 迁移对照表（旧 → 新）
+
+| 旧 | 新 | 说明 |
+|---|---|---|
+| `@LESSON my-exp(param=ohos)` | ` ```lesson { name: "my-exp", param: "ohos" } ``` ` | 参数进参数区 |
+| `@OUTPUT .worknode/out/x.md` | ` ```output { path: ".worknode/out/x.md", show_title: false } ``` ` | 合并 output/output_show |
+| `<!-- @OUTPUT_SHOW x.md -->` | ` ```output { path: "x.md" } ``` `（默认带标题） | 同上 |
+| ` ```wsl\n cmd\n OUT: path ``` ` | ` ```wsl { output: "path" }\n cmd\n``` ` | 元数据出正文 |
+| `@FLOW 适配补全流程` | ` ```flowref { name: "适配补全流程" } ``` ` | 围栏化，入体系 |
+| ` ```flowchart_ai 名称\n` | ` ```flowchart { name: "名称" }\n` | 参数结构化；插件名缩短 |
+| ` ```flow_status 名称 \| 任务\n` | ` ```flow_status { name: "名称", task: "任务" }\n` | 去掉 `\|` 分隔 |
+| ` ```output_show\n path\n``` ` | （合并进 `output`） | 减少插件数量 |
+| ` ```flowchart\n`（别名） | 保留为 `flowchart` 的别名 | 向后兼容 |
+
+> 旧语法**继续保留、同一份实现**，不会破坏已有 `schedule.md`；新内容建议写新形式。
+
+---
+
+## 7. 场景案例
 
 ### 场景一：标准工具里优雅降级
 
@@ -312,30 +767,43 @@ git status
 ```
 ````
 
-在 WorkBuddy 里，它变成**带「▶ 执行」按钮的可折叠代码块**。同一份文本，两边都能舒服展示。
+在 WorkNode 里，它变成**带「▶ 执行」按钮的可折叠代码块**。同一份文本，两边都能舒服展示。
 
-### 场景二：外部项目 import 复用（把命令渲染成可折叠块）
-
-未安装 Qt/WebEngine 的服务端脚本，把 WSL 命令摘要渲染成 HTML 片段：
+### 场景二：外部项目 import 复用
 
 ```python
 from core.md_plugins import PluginContext, render_markdown
 
 ctx = PluginContext(project_path=".")
-html = render_markdown("```wsl\nnpm run lint\n```", ctx)
+html = render_markdown('```wsl { output: "out/lint.log" }\nnpm run lint\n```', ctx)
 # html 含 <div class="collapsible-code-block"> ... <button onclick="onExecClicked(0, 'wsl')">▶ 执行</button>
 ```
 
-拿到 `html` 后，可自行拼进模板；`onExecClicked` 由你的宿主 JS 提供（见 §7）。
+### 场景三：完整流水线示例（新语法）
 
-### 场景三：自定义插件（新增一种折叠语法）
+````text
+```flowchart { name: "发布流程", direction: "LR" }
+[] 适配补全: 按 flutter_supplement 检测并补全用例
+[] 修复文档: 依次跑 flutter-fix, flutter-md
+[] CodeCheck: 静态检查
+[] release: 打 release 分支
 
-在项目里加一个「TODO 编译清单」围栏，渲染成带标题的折叠块：
+适配补全 --> 修复文档 --> CodeCheck --> release
+```
+
+```tasklist
+- [ ] 按上面的流程完成 flutter_2d_amap
+  ```flowref { name: "发布流程", task: "按上面的流程完成 flutter_2d_amap" }
+  ```
+```
+````
+
+### 场景四：自定义插件
 
 ```python
 from core.md_plugins import MarkdownPlugin, register
 
-def render_todo(content: str, ctx) -> str:
+def render_todo(content, ctx) -> str:
     lines = [f"<li>{line}</li>" for line in content.strip().splitlines() if line.strip()]
     return f'<details><summary>📋 TODO</summary><ul>{"".join(lines)}</ul></details>'
 
@@ -344,39 +812,39 @@ register(MarkdownPlugin(name="todo", render=render_todo))
 
 之后 ` ```todo\n 修复 X\n 复测 Y\n``` ` 即被特殊渲染。
 
-### 场景四：旧 `@` 语法迁移到围栏（向后兼容）
-
-旧 `@LESSON` / `@OUTPUT` / `#### 任务列表` 继续可用（不破坏已有 schedule.md）。
-新内容建议直接写成围栏，便于拿到其它工具里复用：
-
-| 旧 | 新 |
-|---|---|
-| `@LESSON my-exp(project=ohos)` | ` ```lesson\n my-exp(project=ohos)\n``` ` |
-| `@OUTPUT .workbuddy/out/x.md` | ` ```output\n .workbuddy/out/x.md\n``` ` |
-| `<!-- @OUTPUT_SHOW x.md -->` | ` ```output_show\n x.md\n``` ` |
-| `#### 任务列表` + `- [ ]` | ` ```tasklist\n 任务列表\n - [ ] ...\n``` ` |
-
 ---
 
-## 7. 交互与宿主编程提示
+## 8. 交互与宿主编程提示
 
 插件 `render` **只产出 HTML 片段**，不触碰页面/信号/JS 桥。交互钩子以 `on*` 属性留在 HTML 里，由宿主提供：
 
 | 插件 | 留在 HTML 里的交互钩子 | 宿主需提供 |
 |---|---|---|
-| `exec` | `<button ... onclick="onExecClicked(index, 'wsl')">` | `onExecClicked(index, terminalType)` → 找到 `code_blocks[index]` 的命令并执行 |
-| `tasklist` | `<select ... onchange="onTaskStatusChange(this)">` | `onTaskStatusChange(select)` → 读 `data-title`/`data-status` 就地更新状态 |
+| `wsl`/`powershell`/`gitbash` | `<button onclick="onExecClicked(index, 'wsl')">` | `onExecClicked(index, terminalType)` |
+| `tasklist` | `<select onchange="onTaskStatusChange(this)">` | `onTaskStatusChange(select)` |
+| `tasklist`（本地执行 ▶） | `<button onclick="onTaskRunClick(this)">` | `onTaskRunClick(btn)` → 串行执行小括号任务的 exec 围栏 |
+| `flow_status` | `<select onchange="onFlowStatusChange(this)">` | `onFlowStatusChange(select)` → `flow_toggle_requested(name, task, node_id, status)` |
+| `flow_status`（▶ 执行流程） | `<button onclick="onFlowRunClick(this)">` | `onFlowRunClick(btn)` → `flow_run_requested(name, task)` |
+| `flow_status`（节点内容显隐） | `onclick="onFlowNodeClick(this)"` 等 | 纯前端：克隆/移动载荷、移动浮层 |
 
-- 在 WorkBuddy 里，这两个钩子经 `QWebChannel` 的 `_JsBridge` 接到 `MainWindow`，已内置。
-- 纯静态环境下（Typora 直接粘贴 HTML）按钮/下拉会显示但点了没反应 —— 这是预期：**交互需要宿主 JS**。
+- 在 WorkNode 里，这些钩子经 `QWebChannel` 的 `_JsBridge` 接到宿主，已内置。
+- JS 侧用 `flowOwner(el)` 取归属：先读元素自身的 `data-flow-name`/`data-flow-task`，
+  再回退 `el.closest('.flow-block')`。
+- 状态**下拉框的选项顺序与中文标签由 Python 侧注入**（`@@*_ORDER@@` / `@@*_LABELS@@` 哨兵），
+  **不要在 JS 里硬编码**状态名或「哪些状态不提交」。
+- 状态切换 / ▶ 按钮态均走**就地 DOM 修补**，不整页重渲（避免滚动位置跳顶）。
 
 ---
 
-## 8. 注意事项与性能
+## 9. 注意事项与性能
 
-1. **性能约束（勿回退）**：`extract_plugin_fences` / `restore_plugin_tokens` 都是**单次正则扫描**。
-   如果改成逐项 `.replace()`，大文档（ai_out.md 实测 1.7MB）+ 大量围栏时是 O(K·N) 平方级，会冻结 UI。
-2. **exec 每终端别名一个插件**：`render(content, ctx)` 拿不到 info string，无法从内容判断终端类型，
-   故每个别名注册成独立插件（闭包固定 `terminal_type`/`lang`），共用同一实现。
-3. **嵌套围栏限制**：围栏正文内不再嵌套 ` ``` `（非贪婪正则约定），要演示嵌套代码请用缩进或转义。
-4. **依赖清单**：插件包仅需 `markdown` 库 + `core/task_list.py`（纯 stdlib）；WorkBuddy 里零配置。
+1. **性能约束**：`extract_plugin_fences` / `restore_plugin_tokens` 都是**单次正则扫描**。
+   若改成逐项 `.replace()`，大文档（实测 1.7MB）+ 大量围栏时是 O(K·N) 平方级，会冻结 UI。
+2. **参数解析统一由框架完成**：插件通过 `ctx.args`（`dict`）取用，不再自行从正文/字符串里抠元数据。
+   这避免了「`OUT:` 行混在命令里」「`|` 切分冲突」等历史坑。
+3. **嵌套围栏**：外层反引号必须比内层多（4/3、5/4…），方向不能反（「外 3 内 4」外层会被截断）。
+   容器类插件（`tasklist`、`lesson`、`flowchart` 节点正文）都用 `render_markdown` **递归渲染**。
+4. **依赖清单**：插件包仅需 `markdown` 库 + `core/md_plugins/task_list.py`（纯 stdlib），
+   `flowchart` / `flowref` / `flow_status` 另需 `core/md_plugins/flowchart_ai.py`（纯 stdlib）；WorkNode 里零配置。
+5. **向后兼容**：所有旧语法（`@LESSON`、`@OUTPUT`、`@FLOW`、`#### 任务列表`、`OUT:` 行等）继续可用，
+   与对应新围栏是**同一份实现**，不重复维护。

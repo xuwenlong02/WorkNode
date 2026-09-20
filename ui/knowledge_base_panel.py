@@ -79,7 +79,8 @@ class KnowledgeBasePanel(QWidget):
             self._engine = None
 
     def _setup_ui(self):
-        layout = QVBoxLayout(self)
+        content = QWidget()
+        layout = QVBoxLayout(content)
         layout.setContentsMargins(8, 8, 8, 8)
 
         # 顶部工具栏
@@ -177,6 +178,12 @@ class KnowledgeBasePanel(QWidget):
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 1)
         layout.addWidget(splitter, 1)
+
+        # 窗口过小/过宽时包进垂直滚动区：控件高度不被动拉伸/压扁，过小出垂直滚动条
+        from ui.components.scroll_wrap import wrap_scroll
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(wrap_scroll(content), 1)
 
     def on_show(self):
         """显示时初始化引擎并设置 QFileSystemModel"""

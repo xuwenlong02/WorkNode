@@ -59,7 +59,7 @@ p = mp.MarkdownPreview()
 
 # 准备两个真实项目的 ai_out.md
 def load(name):
-    path = rf"E:\{name}\.workbuddy\ai_out.md"
+    path = rf"E:\{name}\.worknode\ai_out.md"
     if not os.path.exists(path):
         return ""
     with open(path, "r", encoding="utf-8", errors="replace") as f:

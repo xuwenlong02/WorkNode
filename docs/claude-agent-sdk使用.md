@@ -1717,27 +1717,34 @@ class ResultMessage:
 * `result`：在 `subtype="success"` 上为最终助手消息的文本，或在 `error_*` 子类型上为 `None`。当 `subtype="success"` 且 `is_error=True` 时，如果可用，此字段保存 API 错误字符串，但可能为空，因此请检查 `api_error_status` 和前面的 `AssistantMessage` 内容以获取详情。
 * `errors`：循环级别的错误字符串，例如最大轮次消息。仅在 `error_*` 子类型上填充。
 
-`usage` 字典在存在时包含以下键：
+`usage` 字典在存在时包含以下键（snake_case，与 Anthropic Messages API 的 `usage` 对象一致，是整个运行的一次性汇总）：
 
-| 键                             | 类型    | 描述            |
-| ----------------------------- | ----- | ------------- |
-| `input_tokens`                | `int` | 消耗的总输入令牌。     |
-| `output_tokens`               | `int` | 生成的总输出令牌。     |
-| `cache_creation_input_tokens` | `int` | 用于创建新缓存条目的令牌。 |
-| `cache_read_input_tokens`     | `int` | 从现有缓存条目读取的令牌。 |
+> **`input_tokens` 是不含缓存读取/创建的非缓存输入**——总输入 = `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`；
+> 缓存命中率 = `cache_read_input_tokens / 总输入`（WorkNode 在 `ui/main_window._handle_ai_usage` 按此口径计算，见 `message_handler.build_usage_summary`）。
 
-`model_usage` 字典将模型名称映射到每个模型的使用情况。内部字典键使用 camelCase，因为该值从底层 CLI 进程未修改地传递，匹配 TypeScript [`ModelUsage`](/zh-CN/agent-sdk/typescript#modelusage) 类型：
+| 键                             | 类型    | 描述                                                       |
+| ----------------------------- | ----- | -------------------------------------------------------- |
+| `input_tokens`                | `int` | **非缓存**消耗的输入令牌（不含缓存读取/创建）。                              |
+| `output_tokens`               | `int` | 生成的总输出令牌。                                                |
+| `cache_creation_input_tokens` | `int` | 用于创建新缓存条目的令牌（缓存「写」）。                                   |
+| `cache_read_input_tokens`     | `int` | 从现有缓存条目读取的令牌（缓存「命中」，已按输入计费、不重复计入 `input_tokens`）。     |
+
+实际返回还带 `server_tool_use`（`web_search_requests` / `web_fetch_requests` 子键，snake_case）与 `service_tier` 等非令牌元数据字段；这些不参与 token 统计。
+
+`model_usage` 字典将模型名称映射到每个模型的使用情况，**优先于 `usage`**（WorkNode 在 `build_usage_summary` 先读 `model_usage`，缺失才回退 `usage`）。内部字典键使用 camelCase，因为该值从底层 CLI 进程未修改地传递，匹配 TypeScript [`ModelUsage`](/zh-CN/agent-sdk/typescript#modelusage) 类型：
 
 | 键                          | 类型      | 描述                                                                       |
 | -------------------------- | ------- | ------------------------------------------------------------------------ |
-| `inputTokens`              | `int`   | 此模型的输入令牌。                                                                |
-| `outputTokens`             | `int`   | 此模型的输出令牌。                                                                |
-| `cacheReadInputTokens`     | `int`   | 此模型的缓存读取令牌。                                                              |
-| `cacheCreationInputTokens` | `int`   | 此模型的缓存创建令牌。                                                              |
+| `inputTokens`              | `int`   | 此模型的输入令牌（非缓存）。                                                        |
+| `outputTokens`             | `int`   | 此模型的输出令牌。                                                              |
+| `cacheReadInputTokens`     | `int`   | 此模型的缓存读取令牌。                                                            |
+| `cacheCreationInputTokens` | `int`   | 此模型的缓存创建令牌。                                                           |
 | `webSearchRequests`        | `int`   | 此模型进行的网络搜索请求。                                                            |
 | `costUSD`                  | `float` | 此模型的估计成本（美元），客户端计算。见 [跟踪成本和使用](/zh-CN/agent-sdk/cost-tracking) 了解计费注意事项。 |
 | `contextWindow`            | `int`   | 此模型的上下文窗口大小。                                                             |
 | `maxOutputTokens`          | `int`   | 此模型的最大输出令牌限制。                                                            |
+| `canonicalModel`           | `str`(可选) | 定价查找用的规范模型 ID（如 `claude-opus-4-7`），可能与映射键不同。WorkNode 用它展示真实计费模型名。  |
+| `provider`                 | `str`(可选) | 提供该模型的 API 供应商（`firstParty`/`bedrock`/`vertex`/`foundry`/`anthropicAws`/`anthropicGoogleCloud`/`mantle`/`gateway`）。 |
 
 <h3 id="streamevent">
   `StreamEvent`

@@ -1,4 +1,4 @@
-"""验证 core/ai_config.py：深合并 / yaml 往返 / 默认回退 / 预设 / 敏感 env / ping。
+"""验证 core/ai_module/ai_config.py：深合并 / yaml 往返 / 默认回退 / 预设 / 敏感 env / ping。
 
 纯逻辑，不碰 Qt / WebEngine / 真实网络（ping 用假的不可达 URL）。
 """
@@ -8,13 +8,13 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import core.ai_config as ac
+import core.ai_module.ai_config as ac
 from core.ai_module.constants import DEFAULT_ALLOWED_TOOLS
 
 
 def _tmp_proj() -> str:
     d = tempfile.mkdtemp(prefix="wb_aicfg_")
-    os.makedirs(os.path.join(d, ".workbuddy"), exist_ok=True)
+    os.makedirs(os.path.join(d, ".worknode"), exist_ok=True)
     return d
 
 
@@ -63,7 +63,7 @@ full.effort = "high"
 full.thinking = True
 full.max_budget_usd = 1.5
 full.env_vars = [{"key": "ANTHROPIC_BASE_URL", "value": "https://x.invalid"}]
-full.project_spec = "# 约束\n- 禁止改 .workbuddy/ 产物"
+full.project_spec = "# 约束\n- 禁止改 .worknode/ 产物"
 ac.save_config(proj2, full)
 back = ac.load_config(proj2)
 assert back.model == "opus" and back.effort == "high" and back.thinking is True
@@ -116,7 +116,41 @@ assert extra["system_prompt_preset"] == "claude_code"
 assert extra["continue_conversation"] is False
 assert extra["output_format"] == "stream-json"
 assert extra["skills"] is None, "默认 skills 应为 None（未勾选）"
+assert extra["add_dirs"] is None, "默认 add_dirs 应为 None"
+assert extra["add_dirs_note"] is None, "默认 add_dirs_note 应为 None"
+assert extra["skill_descriptions"] is None, "默认 skill_descriptions 应为 None"
+assert extra["enable_hypium"] is True, "enable_hypium 默认应开"
 print("[OK] build_ai_config_extra 只含 run_ai 新增字段 + skills 键")
+
+# ── 9c. 新字段往返：add_dirs / add_dirs_note / skill_descriptions / enable_hypium / default_dirs_disabled ──
+proj3 = _tmp_proj()
+full_d = ac.default_config()
+full_d.add_dirs = ["C:/extra_dir", r"Do:/extra_dir2"]
+full_d.add_dirs_note = "测试目录"
+full_d.skill_descriptions = {"sample_skill": "自定义注释"}
+full_d.enable_hypium = False
+full_d.default_dirs_disabled = ["skill_path", "knowledge_path"]
+ac.save_config(proj3, full_d)
+back_d = ac.load_config(proj3)
+assert back_d.add_dirs == ["C:/extra_dir", r"Do:/extra_dir2"], back_d.add_dirs
+assert back_d.add_dirs_note == "测试目录", back_d.add_dirs_note
+assert back_d.skill_descriptions == {"sample_skill": "自定义注释"}, back_d.skill_descriptions
+assert back_d.enable_hypium is False, back_d.enable_hypium
+assert back_d.default_dirs_disabled == ["skill_path", "knowledge_path"], back_d.default_dirs_disabled
+print("[OK] 新字段往返：add_dirs / add_dirs_note / skill_descriptions / enable_hypium / default_dirs_disabled")
+
+# ── 9d. build_prompt 支持 descriptions 覆写（技能页用户编辑的注释生效）──
+# 自带一个技能注册进全局注册表（独立于 9b 的顺序，9b 可能在后面才注册 sample_skill）
+from core.ai_module.skills import get_skill_registry
+_reg9 = get_skill_registry()
+_reg9.register("_ovr_leaf", "模板正文。", description="原简述")
+_p9 = _reg9.build_prompt(["_ovr_leaf"], descriptions={"_ovr_leaf": "我改过的注释"})
+assert "我改过的注释" in _p9, _p9
+assert "原简述" not in _p9, "覆写后不应再用旧简述"
+# 未覆写的技能仍用自带简述
+_p9b = _reg9.build_prompt(["_ovr_leaf"])
+assert "原简述" in _p9b, _p9b
+print("[OK] build_prompt descriptions 覆写生效（未覆写回落自带简述）")
 
 # ── 9b. 技能：get_skill_catalog / ensure_skills_registered ──
 skill_dir = tempfile.mkdtemp(prefix="wb_skills_")
@@ -143,7 +177,10 @@ assert sk is not None and sk.name == "sample_skill", sk
 print("[OK] 技能：get_skill_catalog 列出 name+简述 + ensure_skills_registered 灌入全局注册表")
 
 # ── 10. ping_endpoint 不可达（假 URL，不真连外网） ──
-ok, ms, detail = ac.ping_endpoint("http://127.0.0.1:9/invalid", timeout=1.0)
+from unittest.mock import patch
+import requests
+with patch('requests.get', side_effect=requests.ConnectionError('unreachable')):
+    ok, ms, detail = ac.ping_endpoint("http://127.0.0.1:9/invalid", timeout=1.0)
 assert ok is False, f"假端点应不可达，实际 {ok} {detail}"
 assert "未配置" not in detail or detail
 print("[OK] ping_endpoint 不可达返回 False")

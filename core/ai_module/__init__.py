@@ -14,16 +14,25 @@
 - actions.py: 动作注册表（宿主 Python 函数 → 进程内 MCP 工具）
 """
 
-from .config import ClaudeConfig
-from .client import (
-    run_claude,
-    stop_claude,
-    force_kill_claude,
-    is_claude_running,
-    remove_client,
-)
-from .skills import SkillRegistry, Skill, get_skill_registry
-from .actions import ActionRegistry, ActionSpec, get_action_registry
+from importlib import import_module
+
+# Reading configuration, history or usage must not initialize the SDK client.
+_EXPORT_MODULES = {
+    'ClaudeConfig': 'config',
+    **dict.fromkeys(('run_claude', 'stop_claude', 'force_kill_claude',
+                    'is_claude_running', 'remove_client', 'run_client_key'), 'client'),
+    **dict.fromkeys(('SkillRegistry', 'Skill', 'get_skill_registry'), 'skills'),
+    **dict.fromkeys(('ActionRegistry', 'ActionSpec', 'get_action_registry'), 'actions'),
+}
+
+
+def __getattr__(name):
+    module = _EXPORT_MODULES.get(name)
+    if module is None:
+        raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
+    value = getattr(import_module(f'.{module}', __name__), name)
+    globals()[name] = value
+    return value
 
 __all__ = [
     "ClaudeConfig",
@@ -32,6 +41,7 @@ __all__ = [
     "force_kill_claude",
     "is_claude_running",
     "remove_client",
+    "run_client_key",
     # 技能扩展
     "SkillRegistry",
     "Skill",

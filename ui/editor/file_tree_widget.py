@@ -6,10 +6,67 @@ from pathlib import Path
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QTreeWidget, QTreeWidgetItem,
     QAbstractItemView, QMenu, QMessageBox, QInputDialog,
-    QFileDialog,
+    QFileDialog, QHBoxLayout,
 )
-from PyQt6.QtCore import pyqtSignal, Qt
-from PyQt6.QtGui import QAction, QFont, QClipboard
+from PyQt6.QtCore import QPointF, Qt, pyqtSignal
+from PyQt6.QtGui import QAction, QClipboard, QColor, QFont, QPainter, QPen
+
+from ui.editor.directory_actions_delegate import DirectoryActionDelegate
+
+# 「打开预览」支持的后缀注册表（统一小写）。先支持 markdown；后续要预览
+# 更多格式（html/图片…）往这张表加后缀即可，右键菜单与预览标签页自动生效。
+PREVIEW_SUFFIXES = {".md"}
+
+
+def is_previewable(path: str) -> bool:
+    """文件是否支持内置预览（后缀命中 PREVIEW_SUFFIXES，大小写不敏感）。"""
+    return os.path.splitext(str(path or ""))[1].lower() in PREVIEW_SUFFIXES
+
+
+def _dir_tooltip(path: str) -> str:
+    """根目录节点 tooltip：说明右缘常驻双图标的用途（可发现性；仅根节点用）。"""
+    return f"{path}\n右侧图标：💾 保存 / 🔄 刷新"
+
+
+class _BranchArrowTree(QTreeWidget):
+    """文件树本体：自绘分支箭头（▶/▼ 简约线性 chevron）。
+
+    原 QSS 用内联 SVG 的 data URI 当分支箭头的写法 Qt 样式表解析器不吃
+    （每次启动刷 "Could not parse stylesheet of object QTreeWidget"
+    警告，且 QSS 的 image 本就不支持 data URI → 箭头从未画出来过）。改为在
+    drawBranches 里用 QPainter 画线性 chevron——与 DirectoryActionDelegate
+    的自绘图标同一套语言（1.4px RoundCap）。缩进指导线仍由 QSS 的
+    ``::branch { border-left }`` 提供（先调 super 再补画；::branch 规则命中
+    而无 image 时 Qt 不画默认箭头，不会出现双箭头）。
+    """
+
+    _ARROW_COLOR = QColor("#cccccc")  # 与树的固定 VS Code Dark 文字色一致（功能性配色不随主题）
+    _PEN_W = 1.4                       # 线性图标统一线宽（px），对齐 DirectoryActionDelegate
+
+    def drawBranches(self, painter: QPainter, rect, index) -> None:
+        super().drawBranches(painter, rect, index)
+        if not self.model().hasChildren(index):
+            return
+        indent = self.indentation()
+        slot_left = rect.right() - indent + 1  # 本节点自己的箭头槽 = 累计分支区的最后一段
+        if slot_left < rect.left():
+            return
+        cx = slot_left + indent / 2
+        cy = rect.top() + rect.height() / 2
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        pen = QPen(self._ARROW_COLOR)
+        pen.setWidthF(self._PEN_W)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        if self.isExpanded(index):
+            painter.drawLine(QPointF(cx - 3.0, cy - 2.4), QPointF(cx, cy + 3.0))   # ▼
+            painter.drawLine(QPointF(cx, cy + 3.0), QPointF(cx + 3.0, cy - 2.4))
+        else:
+            painter.drawLine(QPointF(cx - 2.4, cy - 3.0), QPointF(cx + 3.0, cy))   # ▶
+            painter.drawLine(QPointF(cx + 3.0, cy), QPointF(cx - 2.4, cy + 3.0))
+        painter.restore()
 
 
 class FileTreeWidget(QWidget):
@@ -19,7 +76,12 @@ class FileTreeWidget(QWidget):
     file_selected = pyqtSignal(str)  # (path) 用户选择了文件
     file_opened = pyqtSignal(str)  # (path) 用户双击打开文件
     file_created = pyqtSignal(str)  # (path) 新建文件/文件夹后刷新
-    base_dir_selected = pyqtSignal(str)  # (path) 用户设置某目录为基准目录
+    base_dir_selected = pyqtSignal(str)  # (path) 用户设置某目录为基准目录（轻量重挂根/终端同步）
+    base_dir_as_project_selected = pyqtSignal(str)  # (path) 用户把某目录作为独立项目空间打开
+    preview_requested = pyqtSignal(str)  # (path) 用户请求内置预览（.md 等，见 PREVIEW_SUFFIXES）
+    save_requested = pyqtSignal()  # 用户请求保存当前文件（目录右键菜单 / 💾 图标）
+    save_file_requested = pyqtSignal(str)  # (path) 文件右键「保存」：该文件已打开则保存它
+    reload_file_requested = pyqtSignal(str)  # (path) 文件右键「刷新」：从盘重载该文件（宿主侧）
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -33,9 +95,13 @@ class FileTreeWidget(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
+        from ui.editor.file_search import FileSearch
+        self.file_search = FileSearch(self)
+        self.file_search.file_selected.connect(self.file_opened)
+        layout.addWidget(self.file_search)
 
-        # 创建树形控件
-        self.tree = QTreeWidget(self)
+        # 创建树形控件（分支箭头自绘，见 _BranchArrowTree）
+        self.tree = _BranchArrowTree(self)
         self.tree.setHeaderHidden(True)
         self.tree.setColumnCount(1)
         self.tree.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -73,18 +139,10 @@ class FileTreeWidget(QWidget):
             background-color: #2a2d2e;
             color: #ffffff;
         }
-        /* 分支箭头 - 闭合态（▶） */
-        QTreeWidget::branch:has-children:!has-siblings:closed,
-        QTreeWidget::branch:closed:has-children:has-siblings {
-            border-image: none;
-            image: url(data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9' viewBox='0 0 9 9'><path d='M2 1.5L6 4.5L2 7.5' stroke='%23cccccc' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>);
-        }
-        /* 分支箭头 - 展开态（▼） */
-        QTreeWidget::branch:open:has-children:has-siblings,
-        QTreeWidget::branch:open:has-children:!has-siblings {
-            border-image: none;
-            image: url(data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9' viewBox='0 0 9 9'><path d='M1.5 2L4.5 6L7.5 2' stroke='%23cccccc' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>);
-        }
+        /* 分支箭头（▶/▼）由 _BranchArrowTree.drawBranches 自绘——QSS 的
+           image 不支持 data URI（曾用 data:image/svg+xml 写法：Qt 样式表
+           解析器不吃，启动即刷 "Could not parse stylesheet" 警告，箭头也
+           从未渲染出来），勿改回 QSS data URI 写法 */
         /* 分支箭头悬浮态 */
         QTreeWidget::branch:hover {
             background-color: #2a2d2e;
@@ -106,7 +164,17 @@ class FileTreeWidget(QWidget):
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._show_context_menu)
 
-        layout.addWidget(self.tree)
+        # 目录行内操作图标（💾 保存 / 🔄 刷新，常驻右缘，原编辑器工具栏按钮迁此）：
+        # 保存转发 save_requested 给面板；刷新只刷被点的那个目录子树
+        self._action_delegate = DirectoryActionDelegate(self.tree)
+        self._action_delegate.save_clicked.connect(lambda _path: self.save_requested.emit())
+        self._action_delegate.refresh_clicked.connect(self._refresh_dir_by_path)
+        self.tree.setItemDelegate(self._action_delegate)
+
+        layout.addWidget(self.tree, 1)
+        self.file_search.active_changed.connect(self.tree.setHidden)
+        self.file_search.active_changed.connect(
+            lambda active: layout.setStretch(0, 1 if active else 0))
 
     def set_root_path(self, path: str, reset_original: bool = False) -> None:
         """设置根目录。
@@ -122,6 +190,9 @@ class FileTreeWidget(QWidget):
         if reset_original or not self._original_root_path:
             self._original_root_path = path
         self._root_path = path
+        self.file_search.set_root(path)
+        # delegate 只在根目录节点画 💾/🔄 双图标（用户拍板：子目录不加图标）
+        self._action_delegate.root_path = path
         self._expanded_items.clear()
         self._load_tree()
 
@@ -138,6 +209,7 @@ class FileTreeWidget(QWidget):
         root_item.setText(0, root_name)
         root_item.setData(0, Qt.ItemDataRole.UserRole, self._root_path)
         root_item.setFlags(root_item.flags() | Qt.ItemFlag.ItemIsAutoTristate)
+        root_item.setToolTip(0, _dir_tooltip(self._root_path))
 
         # 加载根节点的子项
         self._load_children(root_item, self._root_path)
@@ -175,6 +247,8 @@ class FileTreeWidget(QWidget):
             dir_item.setText(0, dir_name)
             dir_item.setData(0, Qt.ItemDataRole.UserRole, dir_path)
             dir_item.setFlags(dir_item.flags() | Qt.ItemFlag.ItemIsAutoTristate)
+            # 子目录不提图标（双图标只在根目录节点，见 set_root_path 的 delegate 同步）
+            dir_item.setToolTip(0, dir_path)
 
             # 添加占位符子项，用于显示展开箭头
             placeholder = QTreeWidgetItem(dir_item)
@@ -236,6 +310,40 @@ class FileTreeWidget(QWidget):
         """刷新文件树"""
         self.set_root_path(self._root_path)
 
+    def _refresh_subtree(self, item: QTreeWidgetItem) -> None:
+        """只刷新该目录子树：摘掉全部子节点重载，其它目录与展开状态不动。
+
+        「🔄 刷新」图标 / 目录右键菜单的刷新语义（原工具栏刷新按钮是整棵树重载）。
+        """
+        path = item.data(0, Qt.ItemDataRole.UserRole)
+        if not path or not os.path.isdir(path):
+            return
+        item.takeChildren()
+        self._load_children(item, path)
+
+    def _refresh_dir_by_path(self, path: str) -> None:
+        """delegate 图标点击（带路径）→ 定位节点后刷新该目录子树。"""
+        item = self._find_item_by_path(path)
+        if item is not None:
+            self._refresh_subtree(item)
+
+    def _find_item_by_path(self, path: str) -> QTreeWidgetItem | None:
+        """按 UserRole 路径查找节点（树规模有限，递归小扫描即可）。"""
+        def scan(item: QTreeWidgetItem) -> QTreeWidgetItem | None:
+            if item.data(0, Qt.ItemDataRole.UserRole) == path:
+                return item
+            for i in range(item.childCount()):
+                found = scan(item.child(i))
+                if found is not None:
+                    return found
+            return None
+
+        for i in range(self.tree.topLevelItemCount()):
+            found = scan(self.tree.topLevelItem(i))
+            if found is not None:
+                return found
+        return None
+
     def get_selected_path(self) -> str:
         """获取当前选中的路径"""
         items = self.tree.selectedItems()
@@ -246,7 +354,7 @@ class FileTreeWidget(QWidget):
     # ── 右键菜单 ──
 
     def _show_context_menu(self, position) -> None:
-        """显示右键菜单"""
+        """显示右键菜单（构建在 _build_context_menu，便于离屏断言菜单内容）"""
         item = self.tree.itemAt(position)
         if not item:
             return
@@ -255,8 +363,11 @@ class FileTreeWidget(QWidget):
         if not path:
             return
 
-        is_dir = os.path.isdir(path)
+        menu = self._build_context_menu(item, path, os.path.isdir(path))
+        menu.exec(self.tree.viewport().mapToGlobal(position))
 
+    def _build_context_menu(self, item: QTreeWidgetItem, path: str, is_dir: bool) -> QMenu:
+        """构建右键菜单（纯构建不弹窗）。"""
         menu = QMenu(self)
         menu.setStyleSheet("""
             QMenu {
@@ -281,10 +392,33 @@ class FileTreeWidget(QWidget):
             }
         """)
 
-        # 设置基目录（文件夹）：将所选目录作为基准目录，文件树重置到该目录，终端同步切换
         if is_dir:
+            # 保存 / 刷新（原编辑器工具栏按钮迁此，勿回退）：保存当前文件；
+            # 刷新只刷被点的这个目录子树
+            save_action = menu.addAction("💾 保存")
+            save_action.triggered.connect(lambda: self.save_requested.emit())
+
+            refresh_action = menu.addAction("🔄 刷新")
+            refresh_action.triggered.connect(lambda: self._refresh_subtree(item))
+
+            menu.addSeparator()
+
+            # 设置基目录（文件夹）：将所选目录作为基准目录，文件树重置到该目录，终端同步切换
             set_base_action = menu.addAction("🗂 设置基目录")
             set_base_action.triggered.connect(lambda: self._set_base_dir(path))
+            menu.addSeparator()
+        else:
+            # 保存 / 刷新（文件右键，与目录对齐）：保存 = 该文件已打开则保存它
+            # （未打开由宿主回落保存当前文件）；刷新 = 从盘重载该文件
+            # （有未保存改动时宿主先确认，防手滑丢改动）
+            save_file_action = menu.addAction("💾 保存")
+            save_file_action.triggered.connect(
+                lambda: self.save_file_requested.emit(path))
+
+            reload_file_action = menu.addAction("🔄 刷新")
+            reload_file_action.triggered.connect(
+                lambda: self.reload_file_requested.emit(path))
+
             menu.addSeparator()
 
         # 基目录导航：回到上一级 / 回到根目录（作用于整个文件树，与右键对象无关）
@@ -306,10 +440,13 @@ class FileTreeWidget(QWidget):
             new_folder_action = menu.addAction("📁 新建文件夹")
             new_folder_action.triggered.connect(lambda: self._create_new_folder(path))
 
-        # 打开预览（文件）
+        # 打开预览 / 外部打开（文件）
         if not is_dir:
-            open_preview_action = menu.addAction("👁 打开预览")
-            open_preview_action.triggered.connect(lambda: self.file_opened.emit(path))
+            # 内置预览：仅可预览后缀显示（先支持 markdown，见 PREVIEW_SUFFIXES）；
+            # 其余文件不再挂「预览」假动作——原实现只是再次进编辑器，与双击重复
+            if is_previewable(path):
+                open_preview_action = menu.addAction("👁 打开预览")
+                open_preview_action.triggered.connect(lambda: self.preview_requested.emit(path))
 
             open_with_action = menu.addAction("🔧 用...打开")
             open_with_action.triggered.connect(lambda: self._open_with(path))
@@ -353,17 +490,21 @@ class FileTreeWidget(QWidget):
         delete_action = menu.addAction("🗑️ 删除")
         delete_action.triggered.connect(lambda: self._delete_item(path))
 
-        menu.exec(self.tree.viewport().mapToGlobal(position))
+        return menu
 
     # ── 菜单动作实现 ──
 
     def _set_base_dir(self, dir_path: str) -> None:
-        """设置基目录：把所选目录作为基准目录（重新以该目录为根），并通知上层同步终端"""
+        """设置基目录 → 把所选目录作为一个独立项目空间打开。
+
+        与「回到上一级/回到根目录」的轻量导航不同：这里不再重挂当前文件树，
+        而是发出 base_dir_as_project_selected，由 MainWindow 把它当作独立项目
+        （独立工作界面/控制台/AI/环境变量）打开在「开始工作」里，且不进项目列表。
+        """
         if not dir_path or not os.path.isdir(dir_path):
             return
-        # 用 set_root_path 重载树；不 reset_original，保留「回到根目录」的项目根记录
-        self.set_root_path(dir_path)
-        self.base_dir_selected.emit(dir_path)
+        # 不 set_root_path（新项目自己的编辑器激活时以该目录为根，原树保持不动）
+        self.base_dir_as_project_selected.emit(dir_path)
 
     # ── 基目录导航 ──
 
