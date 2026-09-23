@@ -101,7 +101,7 @@ def main() -> None:
         eq("new_record 字段齐全",
            sorted(["id", "created_at", "project", "run_key", "session_id",
                    "questions", "images", "status", "answer",
-                   "answered_at", "consumed_at"]) == sorted(rec.keys()), True)
+                   "answered_at", "consumed_at", "queue_requested"]) == sorted(rec.keys()), True)
         eq("new_record 无 answer", rec["answer"], None)
         check("new_record.created_at 非空", bool(rec["created_at"]))
 

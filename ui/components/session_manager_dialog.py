@@ -386,7 +386,6 @@ class SessionManagerDialog(QDialog):
 
         # 从 core.ai_module.session_context 提炼（纯逻辑，无 Qt）
         from core.ai_module.session_context import (
-            extract_session_conclusions,
             find_most_recent_session,
             write_inherited_context,
         )
@@ -400,12 +399,11 @@ class SessionManagerDialog(QDialog):
             )
             return
 
-        conclusions = extract_session_conclusions(source_sid, self.project_path)
-        if not conclusions:
-            QMessageBox.information(
-                self, "提示", "最近会话无可提炼的结论内容。"
-            )
+        from .session_handoff_dialog import SessionHandoffDialog
+        dialog = SessionHandoffDialog(self.project_path, source_sid, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
+        conclusions = dialog.content()
 
         if not write_inherited_context(self.project_path, conclusions):
             QMessageBox.critical(

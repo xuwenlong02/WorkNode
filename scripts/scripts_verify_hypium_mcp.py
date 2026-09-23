@@ -347,7 +347,7 @@ check("config.py 新增 enable_hypium 字段",
 check("服务器名 = hypium", HYPIUM_SERVER_NAME == "hypium")
 # SKILL.md（externals/skills/auto-testing）全部能力 ↔ 工具一一对应后的全量清单
 _EXPECT_TOOLS = [
-    "hypium_connect", "hypium_prepare", "hypium_start_app", "hypium_launch_by_name",
+    "hypium_list_devices", "hypium_connect", "hypium_prepare", "hypium_start_app", "hypium_launch_by_name",
     "hypium_stop_app", "hypium_wait", "hypium_touch", "hypium_input", "hypium_swipe",
     "hypium_slide", "hypium_drag", "hypium_select", "hypium_get_property",
     "hypium_list_texts", "hypium_current_app", "hypium_toast_listen",
@@ -355,7 +355,7 @@ _EXPECT_TOOLS = [
     "hypium_run_batch",
     "hypium_assert_exist", "hypium_diagnose", "hypium_lock_state", "hypium_disconnect",
 ]
-check("工具数 = 24", len(HYPIUM_TOOL_NAMES) == 24,
+check("工具数 = 25", len(HYPIUM_TOOL_NAMES) == 25,
       f"got {len(HYPIUM_TOOL_NAMES)}: {HYPIUM_TOOL_NAMES}")
 got_names = {n[len("mcp__hypium__"):] for n in HYPIUM_TOOL_NAMES}
 check("工具集与 SKILL.md 能力清单一致（无缺无多）",

@@ -61,6 +61,7 @@ class ContextMirrorDialog(QDialog):
 
     applied = pyqtSignal(object, bool)   # (CuratedContext, permanent) —— 编辑标签确认
     recompute_requested = pyqtSignal()   # 「用当前状态重新计算」→ 由宿主重建快照
+    handoff_requested = pyqtSignal(str, str, str)  # project, source session, reviewed content
 
     def __init__(self, snapshot: AIContextSnapshot, curated: CuratedContext | None,
                  defaults: dict, parent=None):
@@ -129,7 +130,8 @@ class ContextMirrorDialog(QDialog):
         try:
             rows = self._snapshot.context_breakdown() if self._snapshot else []
             budget = self._snapshot.context_window if self._snapshot else DEFAULT_CONTEXT_WINDOW
-            self._usage_view.set_breakdown(rows, budget)
+            self._usage_view.set_breakdown(rows, budget, source=self._snapshot.source if self._snapshot else 'current')
+            self._handoff_btn.setEnabled(bool(self._snapshot and self._snapshot.session_id))
         except Exception:  # noqa: BLE001
             self._usage_view.set_breakdown([], DEFAULT_CONTEXT_WINDOW)
 
@@ -229,26 +231,26 @@ class ContextMirrorDialog(QDialog):
         sess_form.addRow("fork_session", self._fork_label)
         sw.addLayout(sess_form)
         sess_hint = QLabel(
-            "resume 开启时会把**旧会话全文**喂给模型（补齐上下文）；首次运行无历史会话。\n"
-            "「继承结论（inherited_context）」只携带结论摘要，与 resume 全文是两种不同机制。")
+            "resume 沿用 CLI 的有效会话历史；可能已压缩，并非转录文件全文。\n"
+            "「继承结论（inherited_context）」只携带结论摘要，与 resume 续接历史是两种不同机制。")
         sess_hint.setWordWrap(True)
         sess_hint.setStyleSheet("color: #888; font-size: 12px;")
         sw.addWidget(sess_hint)
         sw.addWidget(QLabel("继承结论（inherited_context）："))
         self._inherited_text = _readonly_text(s.inherited_context or "（无）", 160)
         sw.addWidget(self._inherited_text)
-        # —— 懒加载：旧会话全文（resume 时这部分会喂给模型；可很大，点击才拉取）——
+        # —— 按需加载有效历史供查看；不改变 token 估算 ——
         load_row = QHBoxLayout()
-        self._load_session_btn = QPushButton("⏳ 加载会话全文")
+        self._load_session_btn = QPushButton("⏳ 加载有效历史")
         self._load_session_btn.setToolTip(
             "读取项目 .worknode/sessions 镜像 / 本地目录里的旧会话消息并展示；\n"
-            "resume 后这份全文会作为上下文喂给模型。会话很大，点击后才加载。")
+            "仅供查阅有效历史；展示长度不会覆盖 token 估算。")
         self._load_session_btn.clicked.connect(self._load_session_full)
         load_row.addWidget(self._load_session_btn)
         load_row.addStretch()
         sw.addLayout(load_row)
         self._session_text = _readonly_text("", 220)
-        self._session_text.setPlaceholderText("点击「加载会话全文」查看该会话的历史消息")
+        self._session_text.setPlaceholderText("点击「加载有效历史」查看该会话的历史消息")
         sw.addWidget(self._session_text, 1)
         self._tabs.addTab(self._scroll_tab(sess_w), "📚 会话续接")
 
@@ -352,17 +354,19 @@ class ContextMirrorDialog(QDialog):
         usage_w = QWidget()
         uw = QVBoxLayout(usage_w)
         uw.setContentsMargins(8, 8, 8, 8)
-        hint = QLabel("本次将发送给 AI 的各段 token 占用：真实字符串逐段实测估算；"
-                      "「工具定义 / MCP & 动态工具」为 SDK 注入、宿主不持原串，按工具数估算（⚠估算 标注）。\n"
-                      "⚠「会话续接（历史全文）」是 resume/fork 时重放的旧会话——通常最大单项（按会话镜像文件大小估算，"
-                      "可到「📚 会话续接」点「加载会话全文」看精确值）。\n"
-                      "⚠ 输入 token 是**跨多轮累计**：每轮都重发整段对话 + 新增的工具结果；上表为「发送时」的**瞬时一次性载荷**，"
-                      "会随运行持续增长，故两者不相等。\n"
-                      "▦ 横条比例分母 = 模型上下文窗口（见「⚙️ 配置」）；越接近右缘越接近窗口上限，超窗标「⚠ 超出预算」。")
+        hint = QLabel("提示词与有效历史按文本估算，内建 MCP 按本地描述和 Schema 估算。\n"
+                      "CLI/外部工具定义未知时不计入合计；上次请求输入仅作独立参考，不重复相加。\n"
+                      "这些数字不是精确 tokenizer 结果或费用预测；历史可能已被 CLI 压缩，图片成本未计入。")
         hint.setWordWrap(True)
         hint.setStyleSheet("color: #888; font-size: 12px;")
         uw.addWidget(hint)
         self._usage_view = ContextUsageView()
+        self._handoff_btn = QPushButton("📦 压缩交接并新建会话")
+        self._handoff_btn.clicked.connect(self._prepare_handoff)
+        uw.addWidget(self._handoff_btn)
+        self._handoff_status = QLabel('')
+        self._handoff_status.setWordWrap(True)
+        uw.addWidget(self._handoff_status)
         uw.addWidget(self._usage_view, 1)
         self._tabs.addTab(self._scroll_tab(usage_w), "📊 Token 占用")
 
@@ -643,42 +647,39 @@ class ContextMirrorDialog(QDialog):
         self._snapshot.curated = ctx
         self.applied.emit(ctx, permanent)
 
+    def _prepare_handoff(self) -> None:
+        from .components.session_handoff_dialog import SessionHandoffDialog
+        if not self._snapshot.session_id:
+            return
+        project, sid = self._snapshot.project_dir, self._snapshot.session_id
+        dialog = SessionHandoffDialog(project, sid, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.handoff_requested.emit(project, sid, dialog.content())
+
     def _load_session_full(self) -> None:
-        """懒加载旧会话全文（resume 时喂给模型；会话可很大，用户点击才拉取）。"""
+        """按需显示有效历史，超长内容截断展示，不影响独立估算。"""
         sid = self._snapshot.session_id if self._snapshot else ""
         proj = self._snapshot.project_dir if self._snapshot else ""
         if not sid:
             self._session_text.setPlainText("（无历史会话，首次运行）")
             return
-        try:
-            from claude_agent_sdk import get_session_messages
-            msgs = get_session_messages(sid, directory=proj, limit=500)
-        except Exception as e:  # noqa: BLE001
-            self._session_text.setPlainText(f"⚠️ 会话消息读取失败：{e}\n")
+        from core.ai_module.session_handoff import read_active_session, content_text
+        def load():
+            rows, path, partial = read_active_session(proj, sid)
+            text = "\n\n".join(f"## {r.get('type')} / {r.get('uuid', '')}\n" +
+                                 content_text((r.get('message') or {}).get('content')) for r in rows)
+            return sid, text[:200000], len(rows), partial or len(text) > 200000
+        self._session_load_worker = run_cpu(load, self._on_session_loaded,
+                                           lambda error: self._session_text.setPlainText(error))
+
+    def _on_session_loaded(self, result):
+        sid, text, count, partial = result
+        if sid != self._snapshot.session_id:
             return
-        if not msgs:
-            self._session_text.setPlainText("（该会话无消息）")
-            return
-        # 复用 core/session_context 的文本提取（跳过 tool_use/tool_result，只留纯文本）
-        try:
-            from core.ai_module.session_context import _extract_text_blocks as _extract_sess
-        except Exception:  # noqa: BLE001
-            _extract_sess = lambda m: ""  # noqa: E731
-        lines = [f"共 {len(msgs)} 条消息（resume 时作为上下文喂给模型）", ""]
-        for m in msgs:
-            role = getattr(m, "type", "") or ""
-            text = (_extract_sess(m) or "").strip()
-            if not text:
-                continue
-            lines.append(f"## {role}")
-            lines.append(text)
-            lines.append("")
-        self._session_text.setPlainText("\n".join(lines))
-        # 把实测全文回填快照 → 「📊 Token 占用」会话段据此精确估算（来源=「刚重新计算」）
-        if self._snapshot is not None:
-            self._snapshot.session_full_text = self._session_text.toPlainText()
-            self._snapshot.session_message_count = len(msgs)
-            self._refresh_usage()
+        self._session_text.setPlainText(("[部分历史展示]\n" if partial else "") + text)
+        self._snapshot.session_full_text = text
+        self._snapshot.session_message_count = count
+        self._refresh_usage()  # 展示长度不参与估算，避免把展示截断误当压缩。
 
     def set_analysis_loading(self, on: bool) -> None:
         """「🔄 用当前状态重新计算」期间：图谱页置 loading，按钮禁用，重分析完回填。"""
@@ -694,6 +695,7 @@ class ContextMirrorDialog(QDialog):
         self._snapshot = snapshot
         self._defaults = defaults
         self._system_edit.setPlainText(snapshot.system_prompt)
+        self._handoff_status.clear()
         self._session_id_label.setText(snapshot.session_id or "—")
         self._resume_label.setText(str(snapshot.resume))
         self._fork_label.setText(str(snapshot.fork_session))

@@ -239,3 +239,40 @@ assert collected.predefined_tasks == predefined
 ac.save_config(proj, collected)
 assert AIConfigDialog(proj).predefined_text.toPlainText() == predefined
 print('[OK] predefined tasks page navigates, edits and persists')
+
+dlg_context = AIConfigDialog(proj)
+dlg_context.skill_context_mode.setCurrentIndex(dlg_context.skill_context_mode.findData('full'))
+dlg_context.include_project_tree.setChecked(True)
+dlg_context.tool_output_limit.setValue(8000)
+context_cfg = dlg_context._collect_all()
+assert context_cfg.skill_context_mode == 'full'
+assert context_cfg.include_project_tree is True
+assert context_cfg.tool_output_limit == 8000
+ac.save_config(proj, context_cfg)
+dlg_context_reopen = AIConfigDialog(proj)
+assert dlg_context_reopen.skill_context_mode.currentData() == 'full'
+assert dlg_context_reopen.include_project_tree.isChecked()
+assert dlg_context_reopen.tool_output_limit.value() == 8000
+print('[OK] context budget controls persist and reload')
+
+# Copying a name must not toggle skills or mark configuration dirty.
+from unittest.mock import patch
+from PyQt6.QtWidgets import QPushButton
+from PyQt6.QtGui import QShortcut
+from ui.components.skills_picker_dialog import SkillsPickerDialog
+with patch.object(ac, 'get_skill_catalog', return_value=[{'name': 'test:技能', 'description': 'description'}]):
+    copy_dialog = AIConfigDialog(proj)
+check = copy_dialog._skill_checks['test:技能']
+before = (check.isChecked(), copy_dialog._dirty)
+next(b for b in copy_dialog.findChildren(QPushButton) if b.text() == '复制名称').click()
+assert app.clipboard().text() == 'test:技能'
+assert (check.isChecked(), copy_dialog._dirty) == before
+assert copy_dialog.auto_handoff_tokens.value() == 60000
+copy_dialog.auto_handoff_tokens.setValue(80000)
+assert copy_dialog._collect_all().auto_handoff_tokens == 80000
+picker = SkillsPickerDialog(None, ['test:技能'], ['test:技能'])
+picker._list.setCurrentRow(0)
+picker._list.findChild(QShortcut).activated.emit()
+assert app.clipboard().text() == 'test:技能'
+assert picker.checked_skills() == ['test:技能']
+print('[OK] skill name copy preserves selection/config and handoff threshold is editable')

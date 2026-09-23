@@ -22,7 +22,6 @@ from core.context_mirror.snapshot import (
     split_markdown_sections,
     _SYSTEM_SEC_RE,
     _USER_SEC_RE,
-    _TOOL_DEF_TOKENS,
     _clean_section_label,
 )
 from core.ai_module.constants import estimate_tokens
@@ -135,13 +134,13 @@ def test_breakdown():
     check("breakdown 含 MCP 估算行", any(r["key"] == "mcp" for r in rows))
 
     # 估算段一律灰色；真段色互异
-    check("估算段为灰色", all(r["color"] == "#8A8A9A" for r in rows if r["estimated"]))
-    real_colors = [r["color"] for r in rows if not r["estimated"]]
+    check("估算段为灰色", all(r["color"] == "#8A8A9A" for r in rows if r["estimated"] and r["key"] in ("tools", "mcp")))
+    real_colors = [r["color"] for r in rows if r["key"].startswith(("sys:", "usr:"))]
     check("真段色互异", len(set(real_colors)) == len(real_colors),
           f"colors={real_colors}")
 
     # 总 token 约束：真实段之和 ≤ estimate(system)+estimate(user)，且不显著低估
-    real_total = sum(int(r["tokens"]) for r in rows if not r["estimated"])
+    real_total = sum(int(r["tokens"]) for r in rows if r["key"].startswith(("sys:", "usr:")))
     upper = estimate_tokens(SYSTEM_SAMPLE) + estimate_tokens(sd + "\n\n---\n\n" + USER_SAMPLE)
     check("真实段总 token ≤ estimate(system)+estimate(user)", real_total <= upper,
           f"real={real_total} upper={upper}")
@@ -156,13 +155,12 @@ def test_breakdown():
         config_fields={"model": "x", "allowed_tools": [], "enable_hypium": False},
     )
     rows2 = snap2.context_breakdown()
-    check("无工具/无 hypium 无估算行", not any(r["estimated"] for r in rows2))
-    check("_TOOL_DEF_TOKENS 常量存在", isinstance(_TOOL_DEF_TOKENS, int) and _TOOL_DEF_TOKENS > 0,
-          f"_TOOL_DEF_TOKENS={_TOOL_DEF_TOKENS}")
+    check("关闭 hypium 后 MCP schema 估算减少", next(r["tokens"] for r in rows2 if r["key"] == "mcp") < next(r["tokens"] for r in rows if r["key"] == "mcp"))
+
 
     # empty snapshot → 空段列表（不崩）
     snap3 = AIContextSnapshot()
-    check("空快照 breakdown 为空", snap3.context_breakdown() == [])
+    check("未获取 CLI schema 明确标未知", any(r.get("unknown") for r in snap3.context_breakdown()))
 
     # context_breakdown 是稳定结果（反复调用不变），不因其它模块改动而漂移
     check("context_breakdown 结果稳定（重复调用一致）",
@@ -173,16 +171,16 @@ def test_breakdown():
         config_fields={"model": "x"},
         session={"session_id": "sid-1", "resume": True},
     )
-    row_resume = snap_resume.context_breakdown()[-1]
+    row_resume = next(r for r in snap_resume.context_breakdown() if r["key"] == "sess:full")
     check("resume 快照 tail 为会话续接段",
-          row_resume["key"] == "sess:full" and "加载会话全文" in row_resume["note"],
+          row_resume["key"] == "sess:full" and row_resume.get("unknown"),
           f"{row_resume}")
     snap_loaded = AIContextSnapshot(
         session_id="sid-1", resume=True, session_full_text="早先的对话" * 10,
     )
-    row_loaded = snap_loaded.context_breakdown()[-1]
-    check("加载全文后会话段按实测估算",
-          row_loaded["tokens"] == estimate_tokens("早先的对话" * 10),
+    row_loaded = next(r for r in snap_loaded.context_breakdown() if r["key"] == "sess:full")
+    check("加载展示文本不改变历史估算",
+          row_loaded["tokens"] == 0 and row_loaded.get("unknown"),
           f"{row_loaded['tokens']}")
 
 

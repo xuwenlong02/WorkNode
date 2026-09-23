@@ -1,7 +1,0 @@
-# 对所有文本文件强制使用 LF（跨平台兼容）
-* text=auto eol=lf
-
-# 如果某些二进制文件不希望被自动转换，可以显式排除
-*.png binary
-*.jpg binary
-*.zip binary

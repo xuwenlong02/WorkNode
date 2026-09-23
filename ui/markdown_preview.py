@@ -158,6 +158,7 @@ class _JsBridge(QObject):
     flow_toggle_requested = pyqtSignal(str, str, str, str)
     # (流水线名, 任务标题)：点了「▶ 执行流程」，由宿主的执行器逐节点串行跑
     flow_run_requested = pyqtSignal(str, str)
+    loop_action_requested = pyqtSignal(str, str)
     # (任务标题)：点了本地执行任务卡片上的「▶ 本地执行」——宿主直接跑任务
     # 正文里的命令围栏（不经 AI）
     task_run_requested = pyqtSignal(str)
@@ -165,6 +166,8 @@ class _JsBridge(QObject):
     pending_process_requested = pyqtSignal(str)
     # (question_id)：非阻塞卡片上的「🗑 删除」——用户主动丢弃这条待确认
     pending_ignore_requested = pyqtSignal(str)
+    card_analysis_requested = pyqtSignal(str)
+    human_task_requested = pyqtSignal(str)
     pending_delete_requested = pyqtSignal(str)
     # (question_id)：非阻塞卡片上的「🔄 复现」——宿主 resume 该卡片所在会话、
     # 把 AI 调工具时留下的 repro 复现指令发给 AI，让它重新呈现该场景
@@ -214,6 +217,10 @@ class _JsBridge(QObject):
         self.flow_toggle_requested.emit(name, task_title, node_id, status)
 
     @pyqtSlot(str, str)
+    def onLoopAction(self, key: str, action: str):
+        self.loop_action_requested.emit(key, action)
+
+    @pyqtSlot(str, str)
     def onFlowRun(self, name: str, task_title: str):
         """「▶ 执行流程」点击回调（流水线名 + 归属任务标题）"""
         self.flow_run_requested.emit(name, task_title)
@@ -231,6 +238,14 @@ class _JsBridge(QObject):
     @pyqtSlot(str)
     def onPendingIgnore(self, question_id: str):
         self.pending_ignore_requested.emit(question_id)
+
+    @pyqtSlot(str)
+    def onCardAnalysis(self, question_id: str):
+        self.card_analysis_requested.emit(question_id)
+
+    @pyqtSlot(str)
+    def onHumanTask(self, question_id: str):
+        self.human_task_requested.emit(question_id)
 
     @pyqtSlot(str)
     def onPendingDelete(self, question_id: str):
@@ -286,6 +301,7 @@ class MarkdownPreview(QWidget):
     flow_toggle_requested = pyqtSignal(str, str, str, str)
     # 信号：请求执行整条流水线（流水线名, 任务标题）——宿主执行器逐节点串行跑
     flow_run_requested = pyqtSignal(str, str)
+    loop_action_requested = pyqtSignal(str, str)
     # 信号：本地执行任务「▶ 本地执行」(任务标题) —— 宿主直接跑命令围栏、不经 AI
     task_run_requested = pyqtSignal(str)
     # 信号：非阻塞卡片「▶ 立即处理」(question_id) —— 答复当场交给 AI
@@ -522,9 +538,12 @@ class MarkdownPreview(QWidget):
         self._bridge.task_context_requested.connect(self._on_task_context)
         self._bridge.flow_toggle_requested.connect(self.flow_toggle_requested)
         self._bridge.flow_run_requested.connect(self.flow_run_requested)
+        self._bridge.loop_action_requested.connect(self.loop_action_requested)
         self._bridge.task_run_requested.connect(self.task_run_requested)
         self._bridge.pending_process_requested.connect(self.pending_process_requested)
         self._bridge.pending_ignore_requested.connect(self.pending_ignore_requested)
+        self._bridge.card_analysis_requested.connect(self._refresh_card_analysis, Qt.ConnectionType.QueuedConnection)
+        self._bridge.human_task_requested.connect(self._open_human_task, Qt.ConnectionType.QueuedConnection)
         self._bridge.pending_delete_requested.connect(self.pending_delete_requested)
         self._bridge.pending_repro_requested.connect(self.pending_repro_requested)
         # 双击编辑：进入编辑由预览自己注入 textarea（宿主不参与）；提交才上报宿主
@@ -737,7 +756,7 @@ class MarkdownPreview(QWidget):
         // 非阻塞卡片：「▶ 立即处理」——把已确认的答复当场交给 AI（由宿主决定能否起 run）
         function onPendingProcess(btn) {
             var block = btn.closest('.ask-user-block');
-            if (!block || !block.classList.contains('answered')) return;
+            if (!block) return;
             if (btn.classList.contains('disabled')) return;
             if (bridge) { bridge.onPendingProcess(block.id.replace('ask-', '')); }
         }
@@ -792,6 +811,7 @@ class MarkdownPreview(QWidget):
             });
         }
         document.addEventListener('contextmenu', function(ev) {
+            if (ev.target.closest('[data-plugin-instance]')) return;
             var block = ev.target.closest('.task-list-block[data-wb-edit]');
             if (!block || !bridge || block.closest('.wb-editing, .wb-edit-preview')) return;
             if (block !== ev.target.closest('.task-list-block')) return;
@@ -804,6 +824,7 @@ class MarkdownPreview(QWidget):
         });
 
         function onTaskStatusChange(sel) {
+            if (sel.closest('[data-plugin-instance]') || sel.disabled) return;
             if (!bridge) return;
             var title = sel.getAttribute('data-title') || '';
             var status = sel.value || '';
@@ -831,6 +852,7 @@ class MarkdownPreview(QWidget):
         }
 
         function onFlowStatusChange(sel) {
+            if (sel.closest('[data-plugin-instance]') || sel.disabled) return;
             if (!bridge) return;
             var nodeId = sel.getAttribute('data-node-id') || '';
             var status = sel.value || '';
@@ -852,8 +874,82 @@ class MarkdownPreview(QWidget):
 
         // 「▶ 执行流程」：把流水线名 + 任务标题交回宿主，由宿主执行器按拓扑序逐节点跑
         // （两处按钮共用：调用处块头部 / 定义块头部 + 引用它的任务卡片）
+        function onLoopActionClick(btn) {
+            if (!btn) return;
+            var key = btn.getAttribute('data-loop-key');
+            if (!bridge || typeof bridge.onLoopAction !== 'function') {
+                wbLoopFeedback(key, '执行通道尚未就绪，请等待页面加载完成；若持续出现，请刷新预览或重启应用。');
+                return;
+            }
+            wbLoopFeedback(key, '已发送请求，等待宿主响应…');
+            var block = btn.closest('[data-loop-preview]');
+            block.dataset.loopAwaiting = 'true';
+            try {
+                bridge.onLoopAction(key, btn.getAttribute('data-loop-action'));
+            } catch (error) {
+                wbLoopFeedback(key, '无法发送执行请求：' + error.message);
+            }
+            setTimeout(function() {
+                if (block.isConnected && block.dataset.loopAwaiting === 'true')
+                    wbLoopFeedback(key, '宿主尚未响应，请检查当前项目和应用日志；未自动重复提交。');
+            }, 10000);
+        }
+        function wbCardAnalysis(button) {
+            if (bridge) bridge.onCardAnalysis(button.closest('.ask-user-block').id.replace('ask-', ''));
+        }
+        function wbHumanTask(button) {
+            if (bridge) bridge.onHumanTask(button.closest('.ask-user-block').id.replace('ask-', ''));
+        }
+        function wbLoopFeedback(key, text) {
+            document.querySelectorAll('[data-loop-preview]').forEach(function(block) {
+                if (block.dataset.loopPreview !== key) return;
+                block.dataset.loopAwaiting = 'false';
+                var label = block.querySelector('[data-loop-feedback]');
+                if (label) label.textContent = text;
+            });
+        }
+        function wbLoopSelect(btn, index) {
+            var block = btn.closest('[data-loop-preview]');
+            block.querySelectorAll('[data-loop-repository]').forEach(function(el) {
+                el.style.display = Number(el.dataset.loopRepository) === index ? 'block' : 'none';
+            });
+        }
+        function wbLoopProgress(key, rows) {
+            var labels = {ai_done:'已完成', running:'执行中', failed:'失败', pending:'未开始', cancelled:'已停止'};
+            document.querySelectorAll('[data-loop-preview]').forEach(function(block) {
+                if (block.dataset.loopPreview !== key) return;
+                rows.forEach(function(row, i) {
+                    var tr = block.querySelector('[data-loop-row="'+i+'"]');
+                    var graph = block.querySelector('[data-loop-repository="'+i+'"]');
+                    if (!tr || !graph) return;
+                    var inner = graph.querySelector('[data-loop-document]');
+                    if (inner && row.document !== undefined && inner._lastHTML !== row.document) {
+                        inner.innerHTML = row.document;
+                        inner._lastHTML = row.document;
+                    }
+                    tr.querySelector('[data-loop-status]').textContent = row.status_label || labels[row.status] || row.status;
+                    tr.querySelector('[data-loop-count]').textContent = row.step+'/'+row.states.length;
+                    var manualStates = {done:'ai_done',confirmed:'done',running:'in_progress',manual_running:'in_progress',failed:'blocked',interrupted:'blocked',blocked:'blocked'};
+                    graph.querySelectorAll('[data-loop-node-state]').forEach(function(select) {
+                        var value = manualStates[row.states[Number(select.dataset.loopNodeState)]] || 'pending';
+                        select.value = value;
+                        select.dataset.savedState = value;
+                    });
+                    var results = graph.querySelector('[data-loop-results]');
+                    if (row.results_html !== undefined) results.innerHTML = row.results_html;
+                    else results.textContent = row.results;
+                });
+            });
+        }
+        setInterval(function() {
+            if (typeof bridge === 'undefined' || !bridge) return;
+            document.querySelectorAll('[data-loop-preview]').forEach(function(block) {
+                bridge.onLoopAction(block.dataset.loopPreview, 'refresh');
+            });
+        }, 1500);
         function onFlowRunClick(btn) {
             if (!btn) return;
+            if (btn.closest('[data-plugin-instance]') || btn.disabled) return;
             var owner = flowOwner(btn);
             if (owner.name && bridge) bridge.onFlowRun(owner.name, owner.task);
         }
@@ -862,6 +958,7 @@ class MarkdownPreview(QWidget):
         // 不经 AI）；按钮带 data-task-title，交给宿主按标题定位任务
         function onTaskRunClick(btn) {
             if (!btn) return;
+            if (btn.closest('[data-plugin-instance]') || btn.disabled) return;
             var title = btn.getAttribute('data-task-title') || '';
             if (title && bridge) bridge.onTaskRun(title);
         }
@@ -1079,6 +1176,7 @@ class MarkdownPreview(QWidget):
             });
         }
         document.addEventListener('dblclick', function(ev) {
+            if (ev.target.closest('[data-plugin-instance]')) return;
             if (ev.target.closest('textarea, input, button, select, a, .wb-edit-preview')) return;
             var el = ev.target && ev.target.closest ? ev.target.closest('[data-wb-edit]') : null;
             if (!el) return;
@@ -2772,6 +2870,7 @@ class MarkdownPreview(QWidget):
             top_images=top_images if isinstance(top_images, list) else None,
             resolved_images=resolved_images,
             answered=answered,
+            queue_paused=bool(payload.get('queue_paused', False)),
         )
         self._append_html(html)
 
@@ -2849,6 +2948,7 @@ class MarkdownPreview(QWidget):
         top_images: list | None = None,
         resolved_images: dict | None = None,
         answered: bool = False,
+        queue_paused: bool = False,
     ) -> str:
         """构建提问卡片的 HTML（含截图 + 选项按钮/复选框 + 自定义文本 + 提交按钮）。"""
         qid_attr = _html.escape(question_id, quote=True)
@@ -2859,6 +2959,27 @@ class MarkdownPreview(QWidget):
             # 缺了它重开窗口后点 ▶ 会静默无反应（真机报过「点击没反应」）。
             cls += " answered"
         parts = [f'<div class="{cls}" id="ask-{qid_attr}">']
+        from core.ai_module.human_tasks import needs_ai_followup
+        continue_ai = needs_ai_followup({'questions': questions})
+        if pending:
+            parts.append('<p>' + ('提交后，需要 AI 续办的事项进入任务队列。' if continue_ai
+                                  else '提交后保存人工结论并直接完成，不启动 AI。') + '</p>')
+        if pending and any(q.get('work_items') for q in questions if isinstance(q, dict)):
+            for question in questions:
+                parts.append('<div class="ask-user-title">' + _html.escape(str(question.get('header') or '人工处理')) + '</div>')
+                parts.append(_ask_md_html(str(question.get('question') or '')))
+                parts.append(f"<p>{len(question.get('work_items', []))} 项检查 / 填写事项</p>")
+            parts.append('<p>' + _html.escape(status) + '</p>')
+            parts.append('<button class="pending-btn" onclick="wbHumanTask(this)">打开人工处理面板</button>')
+            parts.append('<button class="pending-btn" onclick="wbCardAnalysis(this)">AI 处理过程与结论</button>')
+            if not answered:
+                parts.append('<button class="pending-btn" onclick="onPendingIgnore(this)">忽略</button>')
+            queue_label = '恢复执行' if queue_paused else '暂不执行'
+            if continue_ai:
+                parts.append(f'<button class="pending-btn pending-process" onclick="onPendingProcess(this)">{queue_label}</button>')
+            parts.append('<button class="pending-btn" onclick="onPendingDelete(this)">删除</button></div>')
+            return ''.join(parts)
+
         if pending:
             parts.append(
                 '<div class="ask-user-title">⏸️ AI 的非阻塞确认（AI 已继续，未在此等待）'
@@ -2942,7 +3063,8 @@ class MarkdownPreview(QWidget):
         if pending:
             # 「▶ 立即处理」在作答前置灰（已作答的卡片重渲时带 answered=True 点亮、
             # 就地作答/回填状态时由 mark_ask_user_state 点亮）
-            disabled = "" if answered else " disabled"
+            disabled = ""
+            queue_label = '恢复执行' if queue_paused else '暂不执行'
             # 「🔄 复现」：AI 调 confirm 时留了 repro 复现指令（questions 里任一
             # repro 非空）才渲染；排首位（复现→作答→处理 的自然流）。不随作答态
             # 门控（镜像 🗑 删除：pending/answered/consumed 都可再复现），
@@ -2962,14 +3084,42 @@ class MarkdownPreview(QWidget):
                 '<div class="pending-actions">'
                 f'{repro_btn}'
                 f'{ignore_btn}'
-                f'<button class="pending-btn pending-process{disabled}" '
-                'onclick="onPendingProcess(this)">▶ 立即处理</button>'
+                f'<button {"" if continue_ai else "hidden"} class="pending-btn pending-process{disabled}" '
+                f'onclick="onPendingProcess(this)">{queue_label}</button>'
                 '<button class="pending-btn pending-delete" '
                 'onclick="onPendingDelete(this)">🗑 删除</button>'
                 '</div>'
             )
+        parts.append('<button class="pending-btn" onclick="wbCardAnalysis(this)">AI 处理过程与结论</button>')
         parts.append('</div>')
         return "".join(parts)
+
+    def _refresh_card_analysis(self, question_id: str) -> None:
+        self._open_card_window(question_id, analysis=True)
+
+    def _open_human_task(self, question_id: str) -> None:
+        self._open_card_window(question_id, analysis=False)
+
+    def _open_card_window(self, question_id: str, *, analysis: bool):
+        from core.ai_module.pending_questions import card_project
+        from ui.human_task_dialog import CardAnalysisDialog, HumanTaskDialog
+        from PyQt6.QtWidgets import QMessageBox
+        project_dir = card_project(question_id)
+        if not project_dir:
+            QMessageBox.information(self, '卡片记录', '没有找到持久化记录，请先打开所属项目。')
+            return
+        windows = self.__dict__.setdefault('_card_windows', {})
+        key = (question_id, analysis)
+        dialog = windows.get(key)
+        if dialog is None or not dialog.isVisible():
+            if dialog is not None:
+                dialog.deleteLater()
+            dialog = (CardAnalysisDialog(project_dir, question_id, self) if analysis else
+                      HumanTaskDialog(project_dir, question_id, self.ask_user_answered.emit, self))
+            windows[key] = dialog
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
 
     def append_permission(self, request_id: str, payload: dict) -> None:
         """渲染 can_use_tool 权限确认卡片（与 AskUserQuestion 卡片同构，替代原模态弹窗）。
@@ -4147,6 +4297,7 @@ class MarkdownPreview(QWidget):
             var items = document.querySelectorAll('.task-list-block .task-item');
             for (var i = 0; i < items.length; i++) {{
                 var it = items[i];
+                if (it.closest('[data-plugin-instance]')) continue;
                 if (it.getAttribute('data-title') !== title) continue;
                 touched.push(it);
                 // 状态类替换 task-status-*（保留其余类）
@@ -4210,6 +4361,7 @@ class MarkdownPreview(QWidget):
             var items = document.querySelectorAll('.task-list-block .task-item');
             for (var i = 0; i < items.length; i++) {{
                 var item = items[i];
+                if (item.closest('[data-plugin-instance]')) continue;
                 if (item.getAttribute('data-title') !== title) continue;
                 var details = item.querySelector('details.task-item-body');
                 if (!details) continue;
@@ -4284,6 +4436,7 @@ class MarkdownPreview(QWidget):
             // 只改「这次调用」的块；两个维度都给定时必须同时匹配
             function inScope(block) {{
                 if (!block) return false;
+                if (block.closest('[data-plugin-instance]')) return false;
                 if (wantName && (block.getAttribute('data-flow-name') || '') !== wantName) return false;
                 if (wantTask && (block.getAttribute('data-flow-task') || '') !== wantTask) return false;
                 return true;
@@ -4401,6 +4554,7 @@ class MarkdownPreview(QWidget):
             var btns = document.querySelectorAll('.flow-run-btn');
             for (var i = 0; i < btns.length; i++) {{
                 var b = btns[i];
+                if (b.closest('[data-plugin-instance]')) continue;
                 if (b.getAttribute('data-flow-name') !== name) continue;
                 // 给了任务标题就只切这次调用——同一条流水线被两个任务引用时，
                 // 另一个调用处的按钮不该跟着变

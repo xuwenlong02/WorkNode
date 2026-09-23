@@ -26,6 +26,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QInputDialog,
     QListWidget,
     QListWidgetItem,
     QMessageBox,
@@ -134,6 +135,7 @@ class McpPromptBox(QWidget):
 
 
 class AIConfigDialog(QDialog):
+    mcp_test_finished = pyqtSignal(bool, str)
     """编辑当前项目的 AI 配置（settings.yaml）。"""
 
     # 用户在对话框里点「重启会话」时发出，start_work 借此停掉当前 AI 会话并清 session_id。
@@ -389,6 +391,11 @@ class AIConfigDialog(QDialog):
         tip.setStyleSheet("color: gray;")
         lay.addWidget(tip)
         self.skill_list = QListWidget()
+        self.skill_context_mode = QComboBox()
+        self.skill_context_mode.addItem("按需加载（仅注入技能说明与文件路径）", "on_demand")
+        self.skill_context_mode.addItem("完整注入（每次发送全部所选技能）", "full")
+        lay.addWidget(self.skill_context_mode)
+        self._hook_dirty(self.skill_context_mode)
         self.skill_list.setObjectName("aiConfigSkills")
         # 行内控件自行管理留白，避免全局 item padding 再挤占输入框空间。
         self.skill_list.setStyleSheet("QListWidget#aiConfigSkills::item { padding: 0px; }")
@@ -579,23 +586,34 @@ class AIConfigDialog(QDialog):
         w = QWidget()
         lay = QVBoxLayout(w)
 
-        # 内建 hypium（默认展示，勿需手动添加；MCP 表不再是空的）
-        hypium_box = QGroupBox("内建 MCP 服务器")
+        hypium_box = QGroupBox("内建 MCP · 勾选启用（下次 AI 调用生效）")
         hb = QVBoxLayout(hypium_box)
-        self.hypium_enable = QCheckBox("启用 hypium（鸿蒙设备 UI 自动化，mcp__hypium__*）")
-        self.hypium_enable.setToolTip("进程内建 MCP；宿主机没装 hypium / hdc 或没连设备时自动跳过")
-        hb.addWidget(self.hypium_enable)
-        self.user_tool_enable = QCheckBox("启用 user（用户互动·非阻塞确认，mcp__user__confirm）")
-        self.user_tool_enable.setToolTip(
-            "AI 登记确认卡片后立即返回、不停下等待；用户在「待确认卡片」窗口处理"
-            "（通过=PASS / 不通过=填写原因），答复随下次运行回传给 AI"
-        )
-        hb.addWidget(self.user_tool_enable)
-        info = QLabel("hypium 为 WorkNode 内建进程内 MCP（鸿蒙设备 UI 自动化），默认开启，"
-                      "自动随 AI 运行挂载，无需在此手动添加。\n"
-                      "用户自定义的 stdio / sdk MCP 服务器见下方表格（点击「添加」逐条配置）。")
+        hb.setSpacing(8)
+        self._builtin_mcp_checks = {}
+        entries = [
+            ('code_analysis', 'code_analysis_enable', 'enable_code_analysis', '代码分析', '符号、定义与局部源码；原生 crash 的工具链、ELF 检查、批量符号化与反汇编'),
+            ('hypium', 'hypium_enable', 'enable_hypium', '鸿蒙设备测试', '需要本机 hypium / hdc；按用例操作和截图验收'),
+            ('user', 'user_tool_enable', 'enable_user_tool', '非阻塞确认', '登记待确认卡片，用户稍后处理'),
+            ('worknode', 'ask_user_enable', 'enable_ask_user', '交互提问', '向用户提问并等待答复'),
+            ('ai_actions', 'actions_enable', 'enable_actions', '宿主动作', '有已注册动作时挂载'),
+            ('context_history', 'history_enable', 'enable_history', '历史检索', '存在本地交接归档时挂载，按需补查证据'),
+        ]
+        for name, attr, field, title, description in entries:
+            row = QHBoxLayout()
+            check = QCheckBox('启用')
+            check.setMinimumSize(92, 32)
+            check.setStyleSheet('QCheckBox { padding: 4px; spacing: 8px; } QCheckBox::indicator { width: 18px; height: 18px; border: 1px solid #818898; border-radius: 3px; } QCheckBox::indicator:checked { background-color: #6258dd; border-color: #6258dd; }')
+            check.toggled.connect(lambda enabled, widget=check: widget.setText('已启用' if enabled else '已关闭'))
+            setattr(self, attr, check)
+            self._builtin_mcp_checks[field] = check
+            row.addWidget(check)
+            text = QLabel(f'{title}  ·  {name}\n{description}')
+            text.setWordWrap(True)
+            row.addWidget(text, 1)
+            hb.addLayout(row)
+            self._hook_dirty(check)
+        info = QLabel('所有内建服务均按需公开工具定义，无需在下方自定义服务器表中添加。')
         info.setWordWrap(True)
-        info.setStyleSheet("color: gray;")
         hb.addWidget(info)
         lay.addWidget(hypium_box)
         lay.addSpacing(8)
@@ -605,8 +623,8 @@ class AIConfigDialog(QDialog):
         prompt_box = QGroupBox("MCP 工具提示词（每个 MCP 一段，可折叠编辑）")
         pb = QVBoxLayout(prompt_box)
         pinfo = QLabel(
-            "user 的提示词作为工具描述发给模型（模型挑选工具时读到的说明书），"
-            "其余注入系统提示词作为使用注意事项。\n"
+            "内建 MCP 按需加载：完整工具描述和使用注意事项在查询具体工具时返回，"
+            "不会全量注入初始系统提示词。\n"
             "默认值在 config/mcp_prompt_defaults.yaml；此处编辑即按项目覆写"
             "（只保存与默认不同的项），「恢复默认」清除覆写。"
         )
@@ -623,24 +641,31 @@ class AIConfigDialog(QDialog):
         lay.addSpacing(8)
 
         lay.addWidget(QLabel("用户自定义 MCP 服务器："))
-        self.mcp_table = QTableWidget(0, 4)
-        self.mcp_table.setHorizontalHeaderLabels(["名称", "类型(sdk/stdio)", "command/url", "env(K=V;…)"])
+        self.mcp_table = QTableWidget(0, 6)
+        self.mcp_table.setHorizontalHeaderLabels(["名称", "类型(stdio/http/sse)", "command/url", "env(K=V;… 或 JSON)", "args (JSON 数组)", "headers (JSON 对象)"])
         self.mcp_table.horizontalHeader().setStretchLastSection(True)
         lay.addWidget(self.mcp_table, 1)
         bar = QHBoxLayout()
-        for label, slot in [("添加", self._mcp_add), ("删除选中", self._mcp_remove), ("测试连接", self._mcp_test)]:
+        for label, slot in [("添加", self._mcp_add), ("导入 JSON", self._mcp_import), ("删除选中", self._mcp_remove), ("测试连接", self._mcp_test)]:
             b = QPushButton(label)
             b.clicked.connect(slot)
             bar.addWidget(b)
         bar.addStretch()
         lay.addLayout(bar)
+        self.mcp_test_finished.connect(self._mcp_test_done)
+        self.mcp_test_status = QLabel('测试连接会启动所选服务并读取工具列表；首次 npx 启动可能需要下载包。')
+        self.mcp_test_status.setWordWrap(True)
+        lay.addWidget(self.mcp_test_status)
+        self.mcp_table.itemChanged.connect(lambda *_: self._mark_dirty())
         self._hook_dirty(self.hypium_enable)
+        self._hook_dirty(self.user_tool_enable)
+        self._hook_dirty(self.code_analysis_enable)
         self._pages["MCP"] = w
 
     def _mcp_add(self) -> None:
         r = self.mcp_table.rowCount()
         self.mcp_table.insertRow(r)
-        for c in range(4):
+        for c in range(6):
             item = QTableWidgetItem("")
             if c == 1:
                 item.setText("stdio")
@@ -659,10 +684,55 @@ class AIConfigDialog(QDialog):
         if row < 0 or not self.mcp_table.item(row, 2):
             QMessageBox.information(self, "测试连接", "请先选中要测试的行")
             return
-        target = self.mcp_table.item(row, 2).text().strip()
-        ok, ms, detail = ai_config.ping_endpoint(target)
-        QMessageBox.information(self, "测试连接",
-                                f"{'✅ 可达' if ok else '❌ 不可达'} ({(int(ms))} ms)\n{detail}")
+        if getattr(self, '_mcp_testing', False):
+            return
+        try:
+            entries = self._mcp_collect()
+            name = self.mcp_table.item(row, 0).text().strip()
+            entry = next(e for e in entries if e['name'] == name)
+            from core.ai_module.external_mcp import normalize_servers
+            normalize_servers([entry])
+        except (ValueError, StopIteration, AttributeError) as exc:
+            QMessageBox.warning(self, 'MCP 配置错误', str(exc) or '请填写服务名称')
+            return
+        import asyncio
+        import threading
+        from core.ai_module.external_mcp import probe_server
+        self._mcp_testing = True
+        self.mcp_test_status.setText('正在启动服务并进行 MCP 握手，最长约 60 秒…')
+        def worker():
+            try:
+                names = asyncio.run(probe_server(entry, self._project_dir))
+                ok, message = True, f'握手成功，发现 {len(names)} 个工具：\n' + '\n'.join(names)
+            except Exception as exc:
+                ok, message = False, f'握手失败（{type(exc).__name__}），请检查命令、运行环境、网络和认证配置。'
+            try:
+                self.mcp_test_finished.emit(ok, message)
+            except RuntimeError:
+                pass  # Dialog has already been destroyed.
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _mcp_test_done(self, ok, message):
+        self._mcp_testing = False
+        self.mcp_test_status.setText('连接成功，已取得工具列表。' if ok else '连接失败，请检查配置及运行环境。')
+        QMessageBox.information(self, 'MCP 测试连接', message)
+
+    def _mcp_import(self):
+        text, accepted = QInputDialog.getMultiLineText(self, '导入 MCP JSON', '粘贴 servers 或 mcpServers 配置（仅导入，不启动服务）：')
+        if not accepted:
+            return
+        try:
+            from core.ai_module.external_mcp import import_servers
+            imported = import_servers(text)
+            current = self._mcp_collect()
+            names = {e['name'] for e in current}
+            duplicate = names.intersection(e['name'] for e in imported)
+            if duplicate:
+                raise ValueError('已有同名服务，请先删除或改名：' + ', '.join(sorted(duplicate)))
+            self._fill_mcp(current + imported)
+            self._mark_dirty()
+        except (ValueError, TypeError) as exc:
+            QMessageBox.warning(self, '导入失败', str(exc))
 
     def _mcp_collect(self) -> list[dict]:
         out = []
@@ -674,12 +744,16 @@ class AIConfigDialog(QDialog):
             if not name:
                 continue
             entry: dict = {"name": name, "type": mtype or "stdio"}
-            if mtype == "sdk":
+            if mtype in ("sdk", "http", "sse"):
                 entry["url"] = target
             else:
                 entry["command"] = target
             if env:
-                entry["env"] = dict(kv.split("=", 1) for kv in env.split(";") if "=" in kv)
+                entry["env"] = json.loads(env) if env.startswith('{') else dict(kv.split("=", 1) for kv in env.split(";") if "=" in kv)
+            if _cell(4):
+                entry['args'] = json.loads(_cell(4))
+            if _cell(5):
+                entry['headers'] = json.loads(_cell(5))
             out.append(entry)
         return out
 
@@ -870,6 +944,21 @@ class AIConfigDialog(QDialog):
         form.addRow("", self.enable_store)
         self.store_flush = QComboBox(); self.store_flush.addItems(["batched", "immediate"])
         form.addRow("session_store_flush:", self.store_flush)
+        self.include_project_tree = QCheckBox("每次附带项目目录树（默认关闭，按需检索）")
+        form.addRow("", self.include_project_tree)
+        self.tool_output_limit = QSpinBox()
+        self.tool_output_limit.setRange(0, 1000000)
+        self.tool_output_limit.setSpecialValueText("关闭")
+        form.addRow("工具输出字符上限：", self.tool_output_limit)
+        self._hook_dirty(self.include_project_tree)
+        self._hook_dirty(self.tool_output_limit)
+        self.auto_handoff_tokens = QSpinBox()
+        self.auto_handoff_tokens.setRange(0, 1000000)
+        self.auto_handoff_tokens.setSingleStep(10000)
+        self.auto_handoff_tokens.setSpecialValueText("关闭")
+        self.auto_handoff_tokens.setToolTip("发送前检查续接会话；超过阈值自动生成当前任务交接摘要并开启新会话。原历史保留；生成摘要会调用模型并产生费用。")
+        form.addRow("自动交接 token 阈值：", self.auto_handoff_tokens)
+        self._hook_dirty(self.auto_handoff_tokens)
         lay.addLayout(form)
         lay.addWidget(QLabel("— 以下高级字段本期只读展示（不做编辑） —"))
         for label in ["sandbox: 由 SDK 自动管理", "plugins: 见 SKILL 管理", "hooks.PostToolUse: 任务队列已内置",
@@ -909,6 +998,10 @@ class AIConfigDialog(QDialog):
         self.perm_deny.setPlainText("\n".join(cfg.disallowed_tools or []))
         # 技能
         self._fill_skills(cfg.skills or [], cfg.skill_descriptions or {})
+        self.skill_context_mode.setCurrentIndex(max(0, self.skill_context_mode.findData(cfg.skill_context_mode)))
+        self.include_project_tree.setChecked(cfg.include_project_tree)
+        self.tool_output_limit.setValue(cfg.tool_output_limit)
+        self.auto_handoff_tokens.setValue(cfg.auto_handoff_tokens)
         # 项目规格
         self.spec_text.setPlainText(cfg.project_spec)
         self.predefined_text.setPlainText(cfg.predefined_tasks)
@@ -946,6 +1039,10 @@ class AIConfigDialog(QDialog):
         self._fill_mcp(cfg.mcp_servers)
         self.hypium_enable.setChecked(cfg.enable_hypium)
         self.user_tool_enable.setChecked(getattr(cfg, "enable_user_tool", True))
+        self.code_analysis_enable.setChecked(cfg.enable_code_analysis)
+        for field, check in self._builtin_mcp_checks.items():
+            check.setChecked(getattr(cfg, field, True))
+            check.setText("已启用" if check.isChecked() else "已关闭")
         for name, box in self.mcp_prompt_boxes.items():
             override = str((cfg.mcp_prompts or {}).get(name, "") or "").strip()
             box.set_text(override if override else box.default_text)
@@ -1015,7 +1112,15 @@ class AIConfigDialog(QDialog):
             chk.setStyleSheet("font-weight: bold;")
             chk.setChecked(name in cset)
             chk.toggled.connect(self._mark_dirty)
-            rv.addWidget(chk)
+            from ui.components.skill_copy import attach_skill_copy, copy_skill_name
+            attach_skill_copy(chk, name)
+            title_row = QHBoxLayout()
+            title_row.addWidget(chk, 1)
+            copy_btn = QPushButton("复制名称")
+            copy_btn.setAutoDefault(False)
+            copy_btn.clicked.connect(lambda _checked=False, n=name: copy_skill_name(n))
+            title_row.addWidget(copy_btn)
+            rv.addLayout(title_row)
             desc = QLineEdit((descriptions or {}).get(name, s.get("description", "")))
             desc.setPlaceholderText("技能注释…")
             desc.setMinimumHeight(34)  # 注释行高：字体大/高 DPI 下仍不裁切（用户反馈「文字显示不全」）
@@ -1039,10 +1144,12 @@ class AIConfigDialog(QDialog):
             r = self.mcp_table.rowCount()
             self.mcp_table.insertRow(r)
             mtype = entry.get("type", "stdio")
-            target = entry.get("url") if mtype == "sdk" else entry.get("command")
+            target = entry.get("url") if mtype in ("sdk", "http", "sse") else entry.get("command")
             env = entry.get("env") or {}
-            env_str = ";".join(f"{k}={v}" for k, v in env.items())
-            for c, val in enumerate([entry.get("name", ""), mtype, target or "", env_str]):
+            env_str = json.dumps(env, ensure_ascii=False) if env else ''
+            for c, val in enumerate([entry.get("name", ""), mtype, target or "", env_str,
+                                     json.dumps(entry['args'], ensure_ascii=False) if 'args' in entry else '',
+                                     json.dumps(entry['headers'], ensure_ascii=False) if 'headers' in entry else '']):
                 item = QTableWidgetItem(str(val))
                 self.mcp_table.setItem(r, c, item)
 
@@ -1067,6 +1174,10 @@ class AIConfigDialog(QDialog):
         cfg.permission_prompt_tool_name = self.permission_prompt_tool.text().strip()
         # 技能（行内勾选框 + 可编辑注释）
         cfg.skills = [name for name, chk in self._skill_checks.items() if chk.isChecked()]
+        cfg.skill_context_mode = self.skill_context_mode.currentData()
+        cfg.include_project_tree = self.include_project_tree.isChecked()
+        cfg.tool_output_limit = self.tool_output_limit.value()
+        cfg.auto_handoff_tokens = self.auto_handoff_tokens.value()
         cfg.skill_descriptions = {
             name: self._skill_desc_edits[name].text().strip()
             for name in self._skill_checks
@@ -1101,6 +1212,9 @@ class AIConfigDialog(QDialog):
         cfg.mcp_servers = self._mcp_collect()
         cfg.enable_hypium = self.hypium_enable.isChecked()
         cfg.enable_user_tool = self.user_tool_enable.isChecked()
+        cfg.enable_code_analysis = self.code_analysis_enable.isChecked()
+        for field, check in self._builtin_mcp_checks.items():
+            setattr(cfg, field, check.isChecked())
         # 只存与软件默认不同的项（未展开/未改的 MCP 不进 yaml）
         cfg.mcp_prompts = {
             name: box.text() for name, box in self.mcp_prompt_boxes.items() if box.is_customized()
@@ -1143,16 +1257,22 @@ class AIConfigDialog(QDialog):
             return "model 不能为空"
         if cfg.max_budget_usd is not None and cfg.max_budget_usd < 0:
             return "max_budget_usd 不能为负数"
-        for e in cfg.mcp_servers:
-            if e.get("type") == "sdk" and "url" not in e:
-                return f"MCP 服务器 {e.get('name','')} 缺少 url"
+        try:
+            from core.ai_module.external_mcp import normalize_servers
+            normalize_servers(cfg.mcp_servers)
+        except ValueError as exc:
+            return str(exc)
         for e in cfg.env_vars:
             if not str(e.get("key", "")).strip():
                 return "环境变量存在空 key"
         return None
 
     def _on_apply(self) -> None:
-        cfg = self._collect_all()
+        try:
+            cfg = self._collect_all()
+        except ValueError as exc:
+            QMessageBox.warning(self, '配置格式错误', str(exc))
+            return
         err = self._validate(cfg)
         if err:
             QMessageBox.warning(self, "校验失败", err)

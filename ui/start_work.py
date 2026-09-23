@@ -218,6 +218,7 @@ class StartWorkPanel(QWidget):
         self._bound_project_name = project_name
         self._setup_ui()
         self._load_initial_project(project_name, project_dir)
+        self._arm_pending_card_drain()
 
     # ============================================================
     # UI 构建
@@ -279,6 +280,11 @@ class StartWorkPanel(QWidget):
         self.editor.skills_picker_requested.connect(self.pick_temp_skills)
         # 流水线「▶ 执行流程」：预览里的按钮（块头部 / 任务卡片）→ 宿主串行执行器
         self.editor.flow_run_requested.connect(self._on_flow_run_requested)
+        from ui.loop_controller import LoopController
+        self._loops = LoopController(self)
+        # Leave the WebChannel callback before opening native windows or
+        # calling back into Chromium with runJavaScript.
+        self.editor.loop_action_requested.connect(self._loops.action, Qt.ConnectionType.QueuedConnection)
         # 本地执行任务（`- ()`）的「▶ 本地执行」：宿主直接串行跑正文里的
         # exec 围栏（gitbash/powershell/wsl），整条任务不经 AI
         self.editor.task_run_requested.connect(self._on_task_run_requested)
@@ -287,6 +293,8 @@ class StartWorkPanel(QWidget):
         self.ai_assistant.ai_output_signal.connect(self.ai_output_signal.emit)
         self.ai_assistant.ai_run_requested.connect(self._run_ai_with_prompt)
         self.ai_assistant.session_manage_requested.connect(self._on_session_manage_requested)
+        self.ai_assistant.session_usage_requested.connect(self._refresh_assistant_session_usage)
+        self.ai_assistant.session_compress_requested.connect(self._compress_assistant_session)
         # 用户按「停止」→ 立即中止在跑的流水线（不等那个可能永远不来的 finished）
         self.ai_assistant.run_stopped.connect(self._on_ai_stopped)
         self.editor.add_ai_button(self.ai_assistant)
@@ -784,10 +792,7 @@ class StartWorkPanel(QWidget):
         qids = [q for q in (question_ids or []) if q]
         if not qids:
             return
-        if self._any_run_alive():
-            self._enqueue_pending_cards(qids)
-            return
-        self._launch_pending_card(qids, session_id)
+        self._enqueue_pending_cards(qids)
 
     def _enqueue_pending_cards(self, qids: list[str]) -> None:
         """把新点的待确认卡片放进 FIFO 队列（去重），等当前 run 结束自动接着跑。
@@ -802,7 +807,7 @@ class StartWorkPanel(QWidget):
             self.ai_output_signal.emit(
                 f"⏳ 已把 {len(added)} 张已确认卡片加入处理队列"
                 f"（队列共 {len(self._pending_card_queue)} 张）："
-                "等本项目正在运行的 AI 结束后自动继续\n"
+                "等所属会话空闲后自动继续，可在历史卡片中暂不执行\n"
             )
         self._arm_pending_card_drain()
 
@@ -826,7 +831,10 @@ class StartWorkPanel(QWidget):
         ``_on_node_finished`` 的既有约定）：本回调在 ``_handle_ai_finished``
         的收尾栈里到达，当场发下一条 run 会内联穿过 run 收尾/注册表清理，
         卡 UI 线程（``run()`` 对同 client 会 join 上一轮线程）。"""
-        self._pending_card_timer = None  # 若有兜底计时在跑，职责已到
+        if self._pending_card_timer is not None:
+            self._pending_card_timer.stop()
+            self._pending_card_timer.deleteLater()
+        self._pending_card_timer = None
         QTimer.singleShot(0, self._drain_pending_cards)
 
     def _drain_pending_cards(self) -> None:
@@ -836,26 +844,55 @@ class StartWorkPanel(QWidget):
         发起一张后即返回——下一张等这次 run 的 ``on_finished``（连续、不并发，
         同一会话的多张卡片严格一张接一张）。
         """
+        if self._pending_card_timer is not None:
+            self._pending_card_timer.stop()
+            self._pending_card_timer.deleteLater()
         self._pending_card_timer = None
-        if not self._pending_card_queue:
-            return
-        if self._any_run_alive():
-            self._arm_pending_card_drain()
-            return
         from core.ai_module import pending_questions as pq
         project_dir = self._project.local_path if self._project else ""
-        while self._pending_card_queue:
+        if project_dir:
+            for record in pq.unconsumed_answers(project_dir):
+                if record['id'] not in self._pending_card_queue:
+                    self._pending_card_queue.append(record['id'])
+        self._arm_pending_card_drain()  # Recover persisted queues even after reopening a project.
+        if self._workspace is None:
+            return
+        for _ in range(len(self._pending_card_queue)):
             qid = self._pending_card_queue.pop(0)
             try:
                 record = pq.find_pending(project_dir, qid) if project_dir else None
             except Exception:  # noqa: BLE001  读盘失败按失效处理，绝不抛
                 record = None
-            if record is not None and str(record.get("status") or "") == "answered":
+            if record is not None and pq.answer_ready(record):
+                if self._pending_session_busy(str(record.get('session_id') or '')):
+                    self._pending_card_queue.append(qid)
+                    continue
                 self._launch_pending_card(
                     [qid], str(record.get("session_id") or ""))
                 return  # 发出去了；下一张等这次 run 的 on_finished
             self.ai_output_signal.emit(
                 "⏭ 队列里的待确认卡片已失效（被删除或已处理），跳过\n")
+
+    def _pending_session_busy(self, session_id: str) -> bool:
+        from core.ai_module.pending_questions import read_pending
+        project = getattr(self, '_project', None)
+        if project and any(r.get('status') == 'processing' and
+                           str(r.get('session_id') or '') == session_id
+                           for r in read_pending(project.local_path)):
+            return True
+        if not session_id:
+            return self._any_run_alive()
+        for run in getattr(self._workspace, 'runs', {}).values():
+            if not run.session_id or run.session_id == session_id:
+                return True
+        for pr in self._pipelines.values():
+            if pr.session_id == session_id and pr.runner and pr.runner.is_active:
+                return True
+        if getattr(self, '_loops', None):
+            for entry in self._loops.runs.values():
+                if entry['runner'].active and any(r.get('session_id') == session_id and r['status'] == 'running' for r in entry['runner'].rows):
+                    return True
+        return False
 
     def _pending_card_needs_compact(self, session_id: str) -> bool:
         """卡片会话历史是否过长（store 转录字节量超阈值）→ 需要压缩续接。"""
@@ -870,43 +907,39 @@ class StartWorkPanel(QWidget):
             return False
 
     def _launch_pending_card(self, qids: list[str], session_id: str) -> None:
-        """真正发起一次卡片处理 run（空闲时直发 / 队列排空后续发，同一入口）。
+        """逐卡执行；原会话仅作归属和排队依据，不继承其任务指令。"""
+        from core.ai_module import pending_questions as pq
+        from core.ai_module.pending_execution import CardRun, CARD_SYSTEM, card_prompt
+        project_dir = self._project.local_path if self._project else ''
+        eligible = pq.records_for_session(pq.unconsumed_answers(project_dir), session_id) if project_dir else []
+        record = next((r for r in eligible if r['id'] in qids), None)
+        if not record:
+            return
+        prompt = card_prompt(record)
+        run = CardRun(project_dir, record)
+        if not run.start():
+            return
 
-        - 空串会话（存量旧卡）→ 主线路径（原行为不变）；
-        - 有会话且历史过长 → **压缩续接（compact）**：以本地提炼的旧会话结论
-          开**新会话**（不 resume 超长历史，避免 400 max-length），sink 把兄弟
-          卡片改指新会话——同会话的后续卡片链不悬空；
-        - 其余 → 恢复卡片记录的会话（原行为）。
+        def finished(code, error=''):
+            run.finish(code, error)
+            self._on_pending_card_run_finished(code, error)
 
-        处理提示词固定用 ``_PENDING_PROCESS_PROMPT``（复现场景从安装程序开始）。
-        """
-        prefix = f"[会话 {session_id[:8]}] " if session_id else ""
-        compact_ctx = ""
-        if session_id and self._pending_card_needs_compact(session_id):
-            from core.ai_module.session_context import build_compact_context
-            compact_ctx = build_compact_context(
-                session_id, self._project.local_path)
-            self.ai_output_signal.emit(
-                f"📦 {prefix}该会话历史过长，本次以压缩摘要续接新会话（compact）\n"
+        try:
+            run_id = self._dispatch_ai_run(
+                prompt, CARD_SYSTEM, '卡片处理', {},
+                session_sink=run.session, session_resume_id='',
+                skills_override=[], card_scope=True,
+                report_parent_session_id=session_id,
+                run_label='卡片处理 · ' + record['id'][:8],
+                session_title='卡片处理 · ' + record['id'][:8],
+                on_output=run.output, on_result=run.result_received, on_finished=finished,
             )
-        self.ai_output_signal.emit(
-            f"📬 {prefix}正在把 {len(qids)} 项已确认答复交给 AI 处理…\n"
-        )
-        self._run_ai_with_prompt(
-            _PENDING_PROCESS_PROMPT,
-            "acceptEdits",
-            no_step_required=True,
-            session_resume_id="" if compact_ctx else session_id,
-            answers_session_filter=session_id,
-            # 压缩/降级换会话时把仍指旧 id 的兄弟卡片改指新 id（队列链不悬空）
-            session_sink=(
-                functools.partial(self._pending_card_session_started, session_id)
-                if session_id
-                else None
-            ),
-            inherited_context_override=compact_ctx or None,
-            on_finished=self._on_pending_card_run_finished,
-        )
+            if run_id:
+                pq.update_pending(project_dir, record['id'], processing_run_id=run_id)
+            else:
+                finished(1, '未能启动卡片处理')
+        except Exception as exc:
+            finished(1, str(exc))
 
     def handle_pending_repro(self, question_id: str, session_id: str = "", repro: str = "") -> None:
         """「🔄 复现」入口：resume 该卡片所在会话，让 AI 重现登记卡片的场景。
@@ -1326,7 +1359,11 @@ class StartWorkPanel(QWidget):
         answers_session_filter: str | None = None,
         session_title: str = "",
         skills_override: list[str] | None = None,
-    ) -> None:
+        cwd_override: str | None = None,
+        card_scope: bool = False,
+        on_output=None,
+        report_parent_session_id: str | None = None,
+    ) -> str | None:
         """把「组好的提示词」发出去跑一次（**普通 run 与流水线执行器共用**）。
 
         与 ``_run_ai_with_prompt`` 分工：那边负责解析命令 / 组 user_prompt /
@@ -1515,10 +1552,17 @@ class StartWorkPanel(QWidget):
                 system_prompt_preset=cfg.system_prompt_preset,
                 system_prompt_append=cfg.system_prompt_append,
                 skills=skills_for_run,
+                skill_context_mode=cfg.skill_context_mode,
+                tool_output_limit=cfg.tool_output_limit,
+                auto_handoff_tokens=cfg.auto_handoff_tokens,
                 skill_descriptions=cfg.skill_descriptions or None,
                 mcp_servers=cfg.mcp_servers or None,
                 enable_hypium=cfg.enable_hypium,
                 enable_user_tool=cfg.enable_user_tool,
+                enable_code_analysis=cfg.enable_code_analysis,
+                enable_ask_user=cfg.enable_ask_user,
+                enable_history=cfg.enable_history,
+                enable_actions=cfg.enable_actions,
                 # MCP 工具提示词（已解析生效文本）：user → confirm 工具描述（client.py），
                 # 其余 → 系统提示词「内建 MCP 使用注意事项」段（见 _mcp_prompt_notes）。
                 mcp_prompts=ai_config.resolved_mcp_prompts(cfg) or None,
@@ -1539,6 +1583,11 @@ class StartWorkPanel(QWidget):
             if skills_for_run:
                 ai_config.ensure_skills_registered(getattr(load_settings(), "skill_path", ""))
 
+        if card_scope:
+            # Remove project-wide prompt additions and implicit conversation continuation.
+            cfg_kwargs.update(system_prompt_append='', continue_conversation=False,
+                              add_dirs_note=None, skills=None)
+
         # —— 捕获「本次实际发送」的完整载荷快照（供「🧭 上下文镜」对话框记录「刚发送」）——
         # 只记 payload（prompt/system/config/会话/技能/继承结论）；tree-sitter 图谱/影响面
         # 是纯分析、不属于「发送内容」，留待「🔄 用当前状态重新计算」时实时算，避免拖慢真实运行。
@@ -1548,7 +1597,9 @@ class StartWorkPanel(QWidget):
                 skill_vars = getattr(cfg, "skill_variables", None) or {}
                 try:
                     skill_def = get_skill_registry().build_prompt(
-                        skills_for_run, skill_variables=skill_vars)
+                        skills_for_run, variables=skill_vars,
+                        descriptions=cfg.skill_descriptions or None,
+                        mode=cfg.skill_context_mode)
                 except Exception:  # noqa: BLE001
                     skill_def = ""
             self._last_snapshot = build_context_snapshot(
@@ -1556,6 +1607,7 @@ class StartWorkPanel(QWidget):
                 base_user_prompt=user_prompt,
                 system_prompt=system_prompt,
                 config_fields={
+                    "auto_handoff_tokens": cfg.auto_handoff_tokens,
                     "model": extra.get("model", getattr(cfg, "model", "")),
                     "fallback_model": cfg_kwargs.get("fallback_model", getattr(cfg, "fallback_model", "")),
                     "allowed_tools": cfg_kwargs.get("allowed_tools") or getattr(cfg, "allowed_tools", []),
@@ -1576,7 +1628,12 @@ class StartWorkPanel(QWidget):
                     "mcp_servers": cfg_kwargs.get("mcp_servers") or (getattr(cfg, "mcp_servers", []) or []),
                     "session_store_flush": cfg_kwargs.get("session_store_flush", getattr(cfg, "session_store_flush", "")),
                     "enable_hypium": cfg_kwargs.get("enable_hypium", getattr(cfg, "enable_hypium", True)),
-                    "include_dir_tree": True,   # 系统提示词注入「项目目录结构」段（默认开）
+                    "enable_user_tool": cfg.enable_user_tool,
+                    "enable_code_analysis": cfg.enable_code_analysis,
+                    "enable_ask_user": cfg.enable_ask_user,
+                    "enable_actions": cfg.enable_actions,
+                    "enable_history": cfg.enable_history,
+                    "include_dir_tree": cfg.include_project_tree,
                     "skill_definition": skill_def,
                 },
                 add_dirs=add_dirs,
@@ -1597,13 +1654,16 @@ class StartWorkPanel(QWidget):
         # AI client/输出/任务队列随项目隔离，多 Tab 并行互不干扰）
         # 注意：init 参数需要显式传入，因为 _build_extra_args 不再返回 init 键
         # （init 键会导致 ClaudeAgentOptions 抛出 TypeError）
-        main_window.run_ai(
+        run_id = main_window.run_ai(
             user_prompt=user_prompt,
             system_prompt=system_prompt,
-            cwd=project_dir,
+            cwd=cwd_override or project_dir,
             add_dirs=add_dirs,
             on_result=on_result,
             on_finished=on_finished,
+            on_output=on_output,
+            report_role='card' if card_scope else ('child' if session_sink is not None or not holds_session else 'main'),
+            report_parent_session_id=(report_parent_session_id if report_parent_session_id is not None else project_session_id),
             session_id=session_id_for_run,
             resume=resume,
             fork_session=fork_session,
@@ -1625,7 +1685,9 @@ class StartWorkPanel(QWidget):
         # 过滤与组词同源（answers_session_filter）：每次 run 只消费它注入过的
         # 那些记录，别的会话的卡片留给自己的会话（流水线节点提示词无该段 →
         # 段标题不在 → no-op，现状不变）。
-        self._consume_pending_answers(user_prompt, session_filter=answers_session_filter)
+        if not card_scope:
+            self._consume_pending_answers(user_prompt, session_filter=answers_session_filter)
+        return run_id
 
     # ============================================================
     # 流水线（flowchart_ai）宿主串行执行
@@ -1952,6 +2014,8 @@ class StartWorkPanel(QWidget):
         在跑吗」，故必须把被检查的那条排除掉——否则它在 RUNNING 间隙里会自己把自己判成
         「还活着」，自愈分支永远不可达（残留执行器不再被复位 → 又回到「只能重开 Tab」）。
         """
+        if getattr(self, '_loops', None) and self._loops.active:
+            return True
         for pr in self._pipelines.values():
             if pr.pid == exclude_pid or pr.runner is None:
                 continue
@@ -2210,6 +2274,8 @@ class StartWorkPanel(QWidget):
         ``notify_stop`` 可能**同步**触发 ``finished`` 回调（进而 pop 本字典），
         故先取快照再遍历——对在迭代中的 dict 做增删会抛 RuntimeError。
         """
+        if pid is None and getattr(self, '_loops', None):
+            self._loops.stop_all(reason)
         for pr in list(self._pipelines.values()):
             if pid is not None and pr.pid != pid:
                 continue
@@ -2224,8 +2290,7 @@ class StartWorkPanel(QWidget):
         与「跑完」无法区分——执行器先查自己的停止标志）。
         """
         self._task_completion_generation = getattr(self, '_task_completion_generation', 0) + 1
-        if self._pipelines:
-            self.stop_pipeline("用户已停止")
+        self.stop_pipeline("用户已停止")
 
     def _persist_session_id(self, session_id: str) -> None:
         """将 session_id 写回项目的 .worknode/session_id.txt（跨进程重启续接）"""
@@ -2311,8 +2376,7 @@ class StartWorkPanel(QWidget):
         # **先通知流水线执行器再停 client**：被停的节点以退出码 0 收尾（client 的
         # _emit_error 对空文本给 0），不 notify_stop 的话执行器会把没跑完的节点
         # 写回 AI_DONE 并起下一个节点（虚假进度）。
-        if self._pipelines:
-            self.stop_pipeline("AI 会话已重启")
+        self.stop_pipeline("AI 会话已重启")
         # 停掉本项目 AI 会话（join 可能卡 UI，延迟到下一事件循环，对齐 _close_workspace）
         if self._workspace is not None:
             from PyQt6.QtCore import QTimer
@@ -2446,6 +2510,7 @@ class StartWorkPanel(QWidget):
                 snapshot, self._active_curated(), self._editor_defaults(), parent=self)
             dl.applied.connect(self._on_context_dialog_applied)
             dl.recompute_requested.connect(self._on_mirror_recompute)
+            dl.handoff_requested.connect(self._on_context_handoff)
             self._mirror_dialog = dl
         else:
             dl = self._mirror_dialog
@@ -2453,6 +2518,104 @@ class StartWorkPanel(QWidget):
         dl.show()
         dl.raise_()
         dl.activateWindow()
+
+    def _assistant_session_key(self):
+        project = self._project
+        return (project.local_path if project else '',
+                self._fork_source_session_id or (project.session_id if project else '') or '',
+                self._force_new_session)
+
+    def _refresh_assistant_session_usage(self):
+        if getattr(self, '_assistant_usage_loading', False):
+            return
+        from utils.async_worker import run_cpu
+        from core.ai_module.session_handoff import session_estimate
+        from core.ai_module.session_context import read_inherited_context
+        from core.ai_module.constants import estimate_tokens
+        from ui.components.context_usage_widget import fmt_tokens
+        key = self._assistant_session_key()
+        project, sid, pending = key
+        if not project or (not sid and not pending):
+            self.ai_assistant.set_session_usage('会话 token：0（新会话）')
+            return
+        self._assistant_usage_loading = True
+
+        def calculate():
+            if pending:
+                return {'summary': estimate_tokens(read_inherited_context(project))}
+            return session_estimate(project, sid)
+
+        def ready(data):
+            self._assistant_usage_loading = False
+            if self._assistant_session_key() != key:
+                self._refresh_assistant_session_usage()
+                return
+            if pending:
+                text = f'已准备压缩交接：摘要约 {fmt_tokens(data["summary"])} token；下次发送开启新会话'
+                tip = '旧会话仍保留；下一次请求另含系统提示词、当前任务及工具入口。'
+            else:
+                tokens = data['tokens']
+                text = ('会话 token：未知' if not tokens else
+                        f'会话历史约 {fmt_tokens(tokens)} token（' +
+                        ('历史不完整，上限未知）' if data['partial'] else
+                         f'{fmt_tokens(int(tokens * .65))}–{fmt_tokens(int(tokens * 1.5))}）'))
+                if data['last_request_tokens']:
+                    text += f'\n上次请求输入：{fmt_tokens(data["last_request_tokens"])}（含缓存，仅供参考）'
+                tip = data['note'] + '；范围为未再次压缩时的规划估算，不是完整请求用量或累计账单。'
+                threshold = (getattr(self, '_ai_cfg', None) or ai_config.load_config(project)).auto_handoff_tokens
+                if threshold > 0 and (data['last_request_tokens'] or tokens) >= threshold and not self._fork_source_session_id:
+                    text += '\n下次发送将自动交接新会话，摘要预算 ≤6K token'
+                    tip += '；自动交接的摘要生成会产生额外模型用量，原始历史保留。'
+
+            self.ai_assistant.set_session_usage(text, tip, bool(sid) and not pending and not self._any_run_alive())
+
+        def failed(error):
+            self._assistant_usage_loading = False
+            if self._assistant_session_key() == key:
+                self.ai_assistant.set_session_usage('会话 token：读取失败', str(error))
+        self._assistant_usage_worker = run_cpu(calculate, ready, failed)
+
+    def _compress_assistant_session(self):
+        project, sid, pending = self._assistant_session_key()
+        if not project or not sid or pending:
+            self._refresh_assistant_session_usage()
+            return
+        if self._any_run_alive():
+            QMessageBox.warning(self, '无法压缩', '请等待当前任务结束后再压缩会话。')
+            return
+        from ui.components.session_handoff_dialog import SessionHandoffDialog
+        dialog = SessionHandoffDialog(project, sid, self.ai_assistant._ai_window or self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._on_context_handoff(project, sid, dialog.content())
+        self._refresh_assistant_session_usage()
+
+    def _on_context_handoff(self, project_dir: str, sid: str, content: str) -> None:
+        from core.ai_module.constants import estimate_tokens
+        from core.ai_module.session_context import write_inherited_context
+        from pathlib import Path
+        from uuid import uuid4
+        if not self._project or self._project.local_path != project_dir:
+            QMessageBox.warning(self, '无法交接', '当前项目已改变，请重新打开上下文后操作。')
+            return
+        if self._any_run_alive():
+            QMessageBox.warning(self, '无法切换', '请等待当前任务结束后再确认交接，避免遗漏新产生的进度。')
+            return
+        if not content.strip() or estimate_tokens(content) > 5000:
+            QMessageBox.warning(self, '无法交接', '交接内容不能为空，且不能超过 5,000 token。')
+            return
+        try:
+            archive = Path(project_dir) / '.worknode/handoffs'
+            archive.mkdir(parents=True, exist_ok=True)
+            (archive / (uuid4().hex + '.md')).write_text(content, encoding='utf-8')
+            if not write_inherited_context(project_dir, content):
+                raise OSError('无法保存交接内容')
+        except OSError as exc:
+            QMessageBox.warning(self, '保存失败', str(exc))
+            return
+        self._on_inherit_context_ready(sid)
+        if self._mirror_dialog:
+            self._mirror_dialog.set_snapshot(self._assemble_context_snapshot(heavy=False), self._editor_defaults())
+            self._mirror_dialog._handoff_status.setText('✅ 交接已保存。下次发送将开启新会话，仅继承交接内容；原会话保留。')
 
     def _assemble_context_snapshot(self, target: str = "", *, heavy: bool = False,
                                    analysis: tuple | None = None) -> AIContextSnapshot:
@@ -2498,6 +2661,8 @@ class StartWorkPanel(QWidget):
         # 摘要续接：只读不消费（视图非破坏性；真实 run 才会 consume_inherited_context）
         if not holds_session:
             inherited_context = self._branch_inherited_context()
+        elif self._force_new_session:
+            inherited_context = read_inherited_context(project_dir)
         elif curated and curated.inherited_context is not None:
             inherited_context = curated.inherited_context
         else:
@@ -2522,7 +2687,9 @@ class StartWorkPanel(QWidget):
         skill_vars = getattr(cfg, "skill_variables", None) or {}
         try:
             skill_def = get_skill_registry().build_prompt(
-                skills_for_run, skill_variables=skill_vars)
+                skills_for_run, variables=skill_vars,
+                        descriptions=cfg.skill_descriptions or None,
+                        mode=cfg.skill_context_mode)
         except Exception:  # noqa: BLE001
             skill_def = ""
 
@@ -2573,6 +2740,7 @@ class StartWorkPanel(QWidget):
             base_user_prompt=full_prompt,
             system_prompt=system_prompt,
             config_fields={
+                    "auto_handoff_tokens": cfg.auto_handoff_tokens,
                 "model": getattr(cfg, "model", ""),
                 "fallback_model": getattr(cfg, "fallback_model", ""),
                 "allowed_tools": getattr(cfg, "allowed_tools", []),
@@ -2591,8 +2759,15 @@ class StartWorkPanel(QWidget):
                 "cwd": getattr(cfg, "cwd", "") or project_dir,
                 "env_vars": getattr(cfg, "env_vars", {}) or {},
                 "mcp_servers": getattr(cfg, "mcp_servers", []) or [],
+                "enable_hypium": cfg.enable_hypium,
+                "enable_user_tool": cfg.enable_user_tool,
+                "enable_code_analysis": cfg.enable_code_analysis,
+                "enable_ask_user": cfg.enable_ask_user,
+                "enable_history": cfg.enable_history,
+                "enable_actions": cfg.enable_actions,
+                "mcp_prompts": cfg.mcp_prompts,
                 "session_store_flush": getattr(cfg, "session_store_flush", ""),
-                "include_dir_tree": True,   # 系统提示词注入「项目目录结构」段（默认开）
+                "include_dir_tree": cfg.include_project_tree,
                 "skill_definition": skill_def,
             },
             add_dirs=add_dirs,
@@ -3015,6 +3190,11 @@ class StartWorkPanel(QWidget):
         settings = load_settings()
 
         prompt_parts = []
+        # Direct callers (loop/flow/context preview) need not have dispatched
+        # an AI request yet. Establish config before any prompt section reads it.
+        if getattr(self, '_ai_cfg', None) is None:
+            project_dir = self._project.local_path if self._project else ''
+            self._ai_cfg = ai_config.load_config(project_dir) if project_dir else ai_config.default_config()
         # 0. 摘要续接：继承自上一会话的结论（仅供背景参考）
         if inherited_context:
             inherited_context = clip_to_tokens(inherited_context, _INHERITED_CONTEXT_TOKEN_BUDGET)
@@ -3098,7 +3278,7 @@ class StartWorkPanel(QWidget):
         # 而不必先 ls/find 扫项目（行为约束里本就禁止漫游扫描）。init 模式允许探索建 CLAUDE.md，不注入。
         # **当前只给目录结构，"代码逻辑"（AST/CST + 符号调用/继承边）仍在研究中、暂不注入**
         # （研究完再启用 `code_context.build_code_context`，见其模块 docstring）。
-        if not extra_args.get("init"):
+        if not extra_args.get("init") and getattr(self._ai_cfg, "include_project_tree", False):
             proj_dir = self._project.local_path if self._project else ""
             if proj_dir and os.path.isdir(proj_dir):
                 try:
@@ -3118,7 +3298,7 @@ class StartWorkPanel(QWidget):
             if use_task:
                 prompt_parts.append("⚠️ 当前工作步骤内容已在用户提示词中提供，直接基于该内容分析。")
             prompt_parts.append("⚠️ 禁止读取 .worknode/schedule.md 文件。")
-            prompt_parts.append("⚠️ 不要漫游、扫描、遍历【项目源码目录】（不要 ls/find 项目代码、不要 glob 项目文件结构）。")
+            prompt_parts.append("先按已知文件路径定位；路径未知时允许在相关子目录定向 Glob/Grep，限制返回条数。避免全仓遍历和整文件重复读取。")
             # 上下文清单指定的范围文件是本次重点，允许读取
             if curated and curated.in_scope_files:
                 prompt_parts.append(
@@ -3126,6 +3306,8 @@ class StartWorkPanel(QWidget):
                     + ", ".join(f"`{s}`" for s in curated.in_scope_files)
                 )
             prompt_parts.append("⚠️ 仅当用户明确要求修改某文件、或步骤内容指明具体文件路径时，才读取该源码文件。")
+            prompt_parts.append("工具结果被截短时，允许按需分段读取提示中的 .worknode/tool_outputs 文件；"
+                                "先看失败摘要和目标行，避免一次读回完整日志。")
             prompt_parts.append("✅ 上述知识库/技能库/经验库目录可以用 Grep/Glob 检索查询（这是允许的）。")
             if use_task:
                 prompt_parts.append("⚠️ 不要分析整个项目计划，只关注当前工作步骤的内容。")
@@ -3160,24 +3342,13 @@ class StartWorkPanel(QWidget):
         return "\n".join(prompt_parts)
 
     def _mcp_prompt_notes(self) -> list[tuple[str, str]]:
-        """启用中的内建 MCP 的提示词注意事项（注入系统提示词，见 _build_system_prompt）。
+        """只注入按需入口说明；完整 MCP 注意事项随 describe 返回。"""
+        notes = [("MCP 按需工具", "内建工具只公开 describe/call 入口。需要某项能力时先 describe 查看目录，再 describe(name) 读取完整定义和注意事项，最后 call(name, arguments)。旧技能中列出的原工具名作为 name 传入。")]
+        if getattr(getattr(self, '_ai_cfg', None), 'enable_code_analysis', True):
+            from core.ai_module.mcp.code_analysis.routing import CODE_ANALYSIS_POLICY
+            notes.append(('代码分析工具选择', CODE_ANALYSIS_POLICY))
+        return notes
 
-        - ``user`` 除外：它的提示词作为 ``mcp__user__confirm`` 的工具描述发给模型
-          （client.py），再注入一遍只会浪费 token。
-        - ``hypium`` 关闭（enable_hypium=False）时不注入其注意事项。
-        - 顺序稳定：默认文件声明序（resolved_mcp_prompts 已保证），不随 dict/set 抖动。
-        """
-        cfg = getattr(self, "_ai_cfg", None)
-        if cfg is None:
-            return []
-        try:
-            resolved = ai_config.resolved_mcp_prompts(cfg)
-        except Exception:  # noqa: BLE001  配置文件异常 → 不注入，不伤提示词
-            return []
-        resolved.pop("user", None)
-        if not getattr(cfg, "enable_hypium", True):
-            resolved.pop("hypium", None)
-        return list(resolved.items())
 
     def _build_ai_add_dirs(self, disabled_kinds=None) -> list[str]:
         """构建 AI add_dirs（知识库、技能库、经验库）。

@@ -329,7 +329,7 @@ def test_remove_and_mark():
     eq("pending 卡片无状态注记",
        pqw.PendingQuestionsWindow._status_note({"status": "pending"}), "")
     check("answered 注记提到 AI 处理",
-          "等待 AI 处理" in pqw.PendingQuestionsWindow._status_note({"status": "answered"}))
+          "等待所属会话空闲后执行" in pqw.PendingQuestionsWindow._status_note({"status": "answered"}))
     check("consumed 注记提到已提交",
           "已提交给 AI" in pqw.PendingQuestionsWindow._status_note({"status": "consumed"}))
 
@@ -340,7 +340,7 @@ def test_remove_and_mark():
 def test_payload_and_images():
     win = new_window()
     p = win._payload(rec("q1"))
-    eq("payload 只有 questions", sorted(p.keys()), ["questions"])
+    eq("payload 只有 questions", sorted(p.keys()), ["questions", "queue_paused"])
     p2 = win._payload(rec("q1", images=["a.png"]))
     eq("有顶层图片时才带 images", p2.get("images"), ["a.png"])
 
@@ -487,7 +487,7 @@ def test_card_html():
     check("非阻塞卡片带 pending class", 'class="ask-user-block pending"' in pend)
     check("非阻塞卡片标题提示未等待", "未在此等待" in pend)
     tail = pend.split("pending-actions", 1)[1]
-    check("未确认时「立即处理」置灰", "pending-process disabled" in tail, tail[:120])
+    check("未确认时「立即处理」置灰", "pending-process disabled" not in tail and "暂不执行" in tail, tail[:120])
     check("删除按钮始终可用（不置灰）",
           'pending-btn pending-delete" ' in tail and "pending-delete disabled" not in tail)
     check("两个动作钩子都在", "onPendingProcess(this)" in pend and "onPendingDelete(this)" in pend)
@@ -504,7 +504,7 @@ def test_card_html():
           done.index("ask-status-note") < done.index("pending-actions"))
     check("状态注记内容正确", "✅ 已确认，等待 AI 处理" in done)
     check("「立即处理」点亮由 answered 驱动（不再嗅探状态注记文字）",
-          "if answered else \" disabled\"" in mp_src)
+          "queue_paused" in mp_src and "恢复执行" in mp_src)
 
     # 截图渲染：data URL 内联，读不回来的降级成路径文字
     data_url = f"data:image/png;base64,{_PNG_B64}"

@@ -2237,9 +2237,16 @@ class MainWindow(QMainWindow):
         system_prompt_append: str = "",
         skills: list[str] | None = None,
         skill_descriptions: dict | None = None,
+        skill_context_mode: str = "on_demand",
+        tool_output_limit: int = 12000,
+        auto_handoff_tokens: int = 60000,
         mcp_servers: list[dict] | None = None,
         enable_hypium: bool = True,
         enable_user_tool: bool = True,
+        enable_code_analysis: bool = True,
+        enable_ask_user: bool = True,
+        enable_history: bool = True,
+        enable_actions: bool = True,
         mcp_prompts: dict | None = None,
         add_dirs_note: str | None = None,
         env_vars: list[dict] | None = None,
@@ -2257,7 +2264,10 @@ class MainWindow(QMainWindow):
         workspace_key: str | None = None,
         run_label: str = "",
         session_title: str = "",
-    ) -> None:
+        on_output: Callable[[str, str], None] | None = None,
+        report_role: str = '',
+        report_parent_session_id: str = '',
+    ) -> str | None:
         """
         统一的 AI 调用接口。
 
@@ -2317,6 +2327,28 @@ class MainWindow(QMainWindow):
             session_title=session_title,
         )
         run_id = rs.run_id
+        rs.output_observer = on_output
+        report_root = self._project_dir_of(ctx) if report_role else ''
+        rs.report_root = report_root
+        rs.report_role = report_role
+        rs.report_parent = report_parent_session_id
+        rs.report_ids = []
+        report_request = user_prompt
+        try:
+            if report_root:
+                from core.ai_module import session_reports
+                if report_role != 'card':
+                    report_text, rs.report_ids = session_reports.collect(
+                        report_root, session_id if resume and not fork_session else '', main=report_role == 'main')
+                    if report_text:
+                        user_prompt += '\n\n' + report_text
+                if report_role == 'child':
+                    session_reports.publish(report_root, f'run:{run_id}:request', parent=report_parent_session_id,
+                        source=session_id or '', title=run_label or '子会话任务要求', status='开始处理',
+                        content=report_request)
+        except Exception as exc:
+            rs.report_ids = []
+            self.append_log(f'[会话回报暂未同步] {exc}\n')
         # 开输出分组：先写开始标记（落 ai_out.md）再注入分组容器，
         # 之后这条 run 的 append 都经 set_active_run(run_id) 落进它的组里
         self._begin_run_group(ctx, rs)
@@ -2364,6 +2396,15 @@ class MainWindow(QMainWindow):
         def _on_session_id(new_sid: str) -> None:
             # SDK 线程：先跑调用方闭包（主线模式在这里写回 project.session_id
             # + 落 session_id.txt），再把「run ↔ 会话」绑定投递给主线程改标签。
+            if report_root and new_sid:
+                from core.ai_module import session_reports
+                rs.report_session_id = new_sid
+                try:
+                    session_reports.bind(report_root, new_sid, parent=report_parent_session_id,
+                                         main=report_role == 'main')
+                except Exception as exc:
+                    from core.ai_module.logger import logger
+                    logger.warning('会话归属保存失败: %s', exc)
             if caller_on_session_id is not None:
                 caller_on_session_id(new_sid)
             if new_sid:
@@ -2391,10 +2432,17 @@ class MainWindow(QMainWindow):
             system_prompt_preset=system_prompt_preset,
             system_prompt_append=system_prompt_append,
             skills=skills,
+            skill_context_mode=skill_context_mode,
+            tool_output_limit=tool_output_limit,
+            auto_handoff_tokens=auto_handoff_tokens,
             skill_descriptions=skill_descriptions,
             mcp_servers=mcp_servers,
             enable_hypium=enable_hypium,
             enable_user_tool=enable_user_tool,
+            enable_code_analysis=enable_code_analysis,
+            enable_ask_user=enable_ask_user,
+            enable_history=enable_history,
+            enable_actions=enable_actions,
             mcp_prompts=mcp_prompts,
             env_vars=env_vars,
             add_dirs_note=add_dirs_note,
@@ -2428,6 +2476,8 @@ class MainWindow(QMainWindow):
             client_key=run_client_key(ctx.key, run_id),
         )
 
+        return run_id
+
     # ===== AI 跨线程输出槽（主线程执行，安全操作 Qt 控件；首参 ctx、次参 run_id）=====
     def _take_run(self, ctx: ProjectWorkspace, run_id: str):
         """槽侧统一守卫：workspace 已关或该 run 已结束 → None（丢弃迟到的排队信号）。
@@ -2444,6 +2494,12 @@ class MainWindow(QMainWindow):
         rs = self._take_run(ctx, run_id)
         if rs is None:
             return
+        observer = getattr(rs, 'output_observer', None)
+        if observer is not None:
+            try:
+                observer(text, subtype)
+            except Exception as exc:
+                self.append_log(f'[卡片处理记录保存失败] {exc}\n')
         target = ctx.display_target(run_id)
         if target is None:
             return
@@ -2547,6 +2603,27 @@ class MainWindow(QMainWindow):
         rs = self._take_run(ctx, run_id)
         if rs is None:
             return
+        report_root = getattr(rs, 'report_root', '')
+        if report_root:
+            from core.ai_module import session_reports
+            source = getattr(rs, 'report_session_id', '') or rs.session_id
+            result = ''.join(rs.result_parts)
+            succeeded = code == 0 and not rs.error_text and bool(result.strip())
+            try:
+                if rs.report_role == 'child':
+                    session_reports.publish(report_root, f'run:{run_id}:result', parent=rs.report_parent,
+                        source=source, title=rs.label or '子会话处理结果',
+                        status='处理结束' if succeeded else ('失败' if code or rs.error_text else '中断'),
+                        content=result + ('\n错误：' + rs.error_text if rs.error_text else ''),
+                        evidence=os.path.join(report_root, '.worknode', 'ai_out', source + '.md') if source else '')
+                if succeeded:
+                    session_reports.acknowledge(report_root, source, rs.report_ids)
+                    if rs.report_role == 'main':
+                        session_reports.acknowledge(report_root, 'main', rs.report_ids)
+                if rs.report_ids:
+                    self._display_ai(ctx, f"\n> 会话回报：{len(rs.report_ids)} 条{'已同步' if succeeded else '未确认接收，下次重试'}。\n", run_id)
+            except Exception as exc:
+                self.append_log(f'[会话回报保存失败] {exc}\n')
         # 先把目标取好：finish_run 之后 display_target(run_id) 会回退到 AI 输出页，
         # 而这条 run 可能是 SKILL 面板的自定义输出区（回退会让收尾落在错控件上）
         target = ctx.display_target(run_id)
@@ -2652,12 +2729,17 @@ class MainWindow(QMainWindow):
         else:
             cost_basis = "网关注"
 
-        lines = ["\n---\n**用量统计**\n"]
+        lines = ["\n---\n**自动交接摘要用量（独立请求）**\n" if usage.get("phase") == "auto_handoff" else "\n---\n**用量统计**\n"]
         if model:
             lines.append(f"- 模型: `{model}`")
         num_turns = usage.get("num_turns", 0)
         if num_turns:
-            lines.append(f"- 轮数: `{num_turns}`")
+            lines.append(f"- SDK 轮数: `{num_turns}`（非用户交互次数）")
+        for key, label in (("model_requests", "模型请求次数"), ("tool_calls", "工具调用次数"),
+                           ("first_request_tokens", "首次请求输入 token（含缓存）"),
+                           ("last_request_tokens", "末次请求输入 token（含缓存）")):
+            if key in usage:
+                lines.append(f"- {label}: `{usage[key]}`")
         total_in = inp + cr + cc
         in_detail = f"`{total_in}`"
         if cr or cc:
@@ -2917,7 +2999,7 @@ class MainWindow(QMainWindow):
         self._refresh_pending_badge()
 
     def _on_pending_process(self, question_id: str) -> None:
-        """「▶ 立即处理」：让所属项目把已确认的答复当场交给 AI。"""
+        """Toggle persisted queue pause; never launch synchronously from a card."""
         project_dir = self._pending_qid_project.get(question_id, "")
         if not project_dir:
             return
@@ -2928,18 +3010,20 @@ class MainWindow(QMainWindow):
         if record.get("status") == "consumed":
             self._display_pending_hint("这张卡片已提交给 AI，无需重复处理。")
             return
-        if record.get("status") != "answered":
-            self._display_pending_hint("请先在这张卡片上作答，再点「▶ 立即处理」。")
+        if record.get('status') not in ('pending', 'answered'):
             return
+        paused = not record.get('queue_paused', False)
+        if not pq.set_queue_paused(project_dir, question_id, paused):
+            return
+        self._on_pending_refresh()
         panel = self._panel_for_project_dir(project_dir)
         if panel is None:
-            self._display_pending_hint("该项目的工作界面未打开，答复会在下次运行时自动带上。")
+            self._display_pending_hint('已暂不执行。' if paused else '已恢复排队，打开该项目后会话空闲时处理。')
             return
         # 带上卡片记录的会话 id：面板按它恢复提问时的那个会话（流水线卡片不再
         # 串进主线）。空串 = 存量旧卡片 → 面板走原主线路径。
-        panel.handle_pending_answers(
-            [question_id], session_id=str(record.get("session_id") or "")
-        )
+        if not paused and record.get('status') == 'answered':
+            panel.handle_pending_answers([question_id], session_id=str(record.get('session_id') or ''))
 
     def _on_pending_repro(self, question_id: str) -> None:
         """「🔄 复现」：resume 该卡片所在会话，让 AI 按它留下的复现指令重现场景。
@@ -3172,9 +3256,15 @@ class MainWindow(QMainWindow):
         if not hit:
             return False
         self._pending_nonblocking.discard(question_id)
+        record = pq.find_pending(project_dir, question_id)
         if self._pending_window is not None:
-            self._pending_window.mark_answered(question_id, "✅ 已确认，等待 AI 处理")
+            from core.ai_module.pending_execution import status_label
+            self._pending_window._mark_status(question_id, record['status'], status_label(record))
         self._refresh_pending_badge()
+        record = pq.find_pending(project_dir, question_id)
+        panel = self._panel_for_project_dir(project_dir)
+        if panel is not None and record and pq.answer_ready(record):
+            panel.handle_pending_answers([question_id], session_id=str(record.get('session_id') or ''))
         return True
 
     def _handle_permission_request(self, ctx: ProjectWorkspace, run_id: str, request_id: str, payload_json: str) -> None:
@@ -3300,7 +3390,20 @@ class MainWindow(QMainWindow):
         """
         if not path or not os.path.isdir(path):
             return
+        from core.project.config_inheritance import inherit_parent_config
+        from core.ai_module.ai_config import load_config
+        try:
+            parent_project = inherit_parent_config(path)
+        except Exception as exc:
+            QMessageBox.warning(self, '继承父项目配置失败', str(exc))
+            return
         self.open_project_dir(path)
+        if parent_project is not None:
+            # open_project_dir may merely activate an existing tab; invalidate its config cache too.
+            workspace = self._workspaces.get(os.path.normcase(os.path.abspath(path)))
+            if workspace is not None and workspace.panel is not None:
+                workspace.panel._ai_cfg = load_config(path)
+            self.append_log(f'已继承父项目配置：{parent_project} → {os.path.abspath(path)}\n')
 
     def open_editor_file(self, file_path: str) -> None:
         """在代码编辑器中打开文件（当前激活 workspace 的编辑器）"""

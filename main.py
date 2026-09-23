@@ -6,10 +6,6 @@ import os
 # 确保项目根目录在 path 中
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from PyQt6.QtWidgets import QApplication
-from ui.main_window import MainWindow
-
-
 def _ensure_worknode_dir() -> str:
     """确保 .worknode 共享配置目录存在，返回其路径"""
     wb_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".worknode")
@@ -20,18 +16,29 @@ def _ensure_worknode_dir() -> str:
     return wb_dir
 
 
-def _app_icon():
-    """加载应用图标：assets/icon.ico 优先，回退 assets/logo.png；都缺失返回空 QIcon"""
+def _app_icon(logger=None):
+    """Decode and retain icon pixels before passing them to native windows."""
     from PyQt6.QtGui import QIcon
     base = os.path.dirname(os.path.abspath(__file__))
     for name in ("icon.ico", "logo.png"):
-        icon = QIcon(os.path.join(base, "assets", name))
+        path = os.path.join(base, "assets", name)
+        source = QIcon(path)
+        icon = QIcon()
+        for size in (16, 24, 32, 48, 64, 128, 256):
+            pixmap = source.pixmap(size, size)
+            if not pixmap.isNull():
+                icon.addPixmap(pixmap)
         if not icon.isNull():
+            if logger:
+                logger.info('app_icon_loaded path=%s sizes=%s', path,
+                            [(s.width(), s.height()) for s in icon.availableSizes()])
             return icon
+        if logger:
+            logger.warning('app_icon_unavailable path=%s', path)
     return QIcon()
 
 
-def _set_windows_app_user_model_id() -> None:
+def _set_windows_app_user_model_id(logger=None) -> None:
     """Windows 任务栏归属（最小化后任务栏不显示 logo 的根因，勿删）：
     裸 python.exe 进程没有显式 AppUserModelID，任务栏把窗口归到 python.exe
     名下、沿用它的图标——app.setWindowIcon 只管窗口标题栏，管不到任务栏。
@@ -39,10 +46,17 @@ def _set_windows_app_user_model_id() -> None:
     if sys.platform == "win32":
         try:
             import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
-                "WorkNode.App.1")
-        except Exception:
-            pass  # 注册失败只影响任务栏聚合，不值得让启动失败
+            register = ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID
+            register.argtypes = [ctypes.c_wchar_p]
+            register.restype = ctypes.c_long
+            result = register("WorkNode.App.1")
+            if result < 0:
+                raise OSError(f'SetCurrentProcessExplicitAppUserModelID HRESULT={result:#x}')
+            if logger:
+                logger.info('windows_app_id_ready id=WorkNode.App.1')
+        except Exception as exc:
+            if logger:
+                logger.warning('windows_app_id_failed error=%s', exc)
 
 
 def main() -> None:
@@ -51,6 +65,16 @@ def main() -> None:
     # stderr（等价命令行 -X faulthandler），崩溃至少留下现场。
     import faulthandler
     faulthandler.enable()
+    from utils.startup_diagnostics import start_diagnostics
+    startup = start_diagnostics(os.path.dirname(os.path.abspath(__file__)))
+    # Set process identity before importing modules that can initialize native UI.
+    _set_windows_app_user_model_id(startup)
+    startup.info('ui_import_begin')
+    # WebEngine must be imported before QApplication; capture failures during imports too.
+    from PyQt6.QtWidgets import QApplication
+    from PyQt6.QtCore import QTimer, QT_VERSION_STR
+    from ui.main_window import MainWindow
+    startup.info('ui_import_complete qt=%s', QT_VERSION_STR)
 
     # 启动时创建 .worknode 共享配置目录
     _ensure_worknode_dir()
@@ -67,27 +91,38 @@ def main() -> None:
     from core.ai_module.ai_config import ensure_skills_registered
     ensure_skills_registered(getattr(settings, "skill_path", ""))
 
-    # 任务栏归属：裸 python.exe 没有自己的 AppUserModelID，缩小到任务栏时
-    # 显示的是 python 的图标（详见函数 docstring）
-    _set_windows_app_user_model_id()
-
+    startup.info('qapplication_begin')
     app = QApplication(sys.argv)
+    startup.info('qapplication_ready')
     app.setApplicationName("WorkNode")
 
     # 应用图标（任务栏/窗口标题栏；QApplication 级默认图标对所有顶层窗口生效）
-    icon = _app_icon()
+    icon = _app_icon(startup)
     if not icon.isNull():
         app.setWindowIcon(icon)
+        # Top-level widgets inherit this icon. Do not mutate native windows
+        # from a global Show/WinIdChange filter while Qt creates their handles.
 
     # 全局主题：Fusion style + token QSS（由 ui.theme 生成，可切换、不随系统）
     from ui.theme import apply_theme, current_theme_name
     apply_theme(app, current_theme_name(app), persist=False)
 
+    startup.info('main_window_begin')
     window = MainWindow()
+    startup.info('main_window_ready')
     if not icon.isNull():
         window.setWindowIcon(icon)   # 主窗口显式再设一份（防未来某窗口级默认覆盖）
     window.show()
-    sys.exit(app.exec())
+    startup.info('window_show_returned')
+    def event_loop_ready():
+        startup.info('event_loop_ready')
+        print('[startup] UI event loop is running; diagnostics: .worknode/logs/startup.log', flush=True)
+    QTimer.singleShot(1000, event_loop_ready)
+    app.aboutToQuit.connect(lambda: startup.info('qt_quit_requested'))
+    startup.info('event_loop_enter')
+    exit_code = app.exec()
+    startup.info('event_loop_exit code=%s', exit_code)
+    sys.exit(exit_code)
 
 
 if __name__ == "__main__":

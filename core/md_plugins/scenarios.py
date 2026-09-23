@@ -505,6 +505,14 @@ SCENARIOS: dict[str, tuple[PluginScenario, ...]] = {
 }
 
 
+SCENARIOS['loop'] = (PluginScenario(title='按容器并发处理多个仓库', md=(
+    '队列和列表按顺序，栈从末项开始。每项使用独立会话，节点在该项内顺序执行。\n\n'
+    + template_for('loop').fence + '\n\n'
+    '在执行区使用 flowref {name: 流程名} 围栏引用已有流程；可连续引用多个流程，用 ### 标题分隔自然语言任务，技能要求写入任务正文。'
+    '流程可来自文档或 AI 配置的预定义任务，执行章节也可内嵌 flowchart（外层增加反引号）。'
+)),)
+
+
 def scenarios_for(name: str) -> tuple[PluginScenario, ...]:
     """按插件名（规范名或别名）取场景；没有返回空元组。"""
     tpl = template_for(name)

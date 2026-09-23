@@ -109,6 +109,7 @@ class ScheduleEditor(QWidget):
     # 由面板的串行执行器逐节点跑（见 ui/pipeline_runner.py）。任务标题是**调用处**
     # 的第二维度——同名流水线被多个任务引用时靠它定位哪一份状态清单。
     flow_run_requested = pyqtSignal(str, str)
+    loop_action_requested = pyqtSignal(str, str)
     # 本地执行任务「▶ 本地执行」(任务标题)：宿主直接跑任务正文里的命令围栏、
     # 不经 AI（执行编排在面板层，编辑器只转发）
     task_run_requested = pyqtSignal(str)
@@ -187,6 +188,7 @@ class ScheduleEditor(QWidget):
         self.detail_preview.flow_toggle_requested.connect(self._on_flow_toggle)
         # 「▶ 执行流程」→ 转发给面板（执行器需要客户/会话等面板级资源，编辑器不管）
         self.detail_preview.flow_run_requested.connect(self.flow_run_requested)
+        self.detail_preview.loop_action_requested.connect(self.loop_action_requested)
         # 本地执行任务「▶ 本地执行」→ 同样转发给面板（执行编排在面板层）
         self.detail_preview.task_run_requested.connect(self.task_run_requested)
         # Typora 式就地编辑：预览页双击渲染块直接改源码（见 _on_preview_edit_committed）

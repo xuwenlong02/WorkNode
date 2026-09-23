@@ -30,6 +30,8 @@ class AIAssistant(QWidget):
     tool_placeholder_signal = pyqtSignal(str, str)  # 工具调用占位符 (tool_id, summary)
     tool_result_signal = pyqtSignal(str, str, str, bool, bool)  # 工具结果 (tool_id, content, summary, is_error, expanded)
     session_manage_requested = pyqtSignal()  # 请求打开会话管理窗口
+    session_usage_requested = pyqtSignal()
+    session_compress_requested = pyqtSignal()
     # 用户点了停止（唯一可靠的停止通知：SDK 侧取消也以退出码 0 结束，
     # 无法从完成回调区分「跑完」与「被停」）。宿主侧串行执行器据此立即中止。
     run_stopped = pyqtSignal()
@@ -44,6 +46,10 @@ class AIAssistant(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._ai_window = None  # FloatingAIWindow
+        self._usage_timer = QTimer(self)
+        self._usage_timer.setInterval(5000)
+        self._usage_timer.timeout.connect(self._request_session_usage)
+        self._usage_timer.start()
         # 在飞的 AI run id 集合（**计数制**：同项目可并发多条 run，谁结束只注销谁，
         # 不能像旧布尔那样把别人的「运行中」一起清掉）
         self._active_runs: set[str] = set()
@@ -89,6 +95,16 @@ class AIAssistant(QWidget):
         self.layout().insertWidget(0, widget)
 
     # ---- 公共接口 ----
+
+    def _request_session_usage(self):
+        if self._ai_window and self._ai_window.isVisible():
+            self.session_usage_requested.emit()
+
+    def set_session_usage(self, text, tooltip='', can_compress=False):
+        if self._ai_window:
+            self._ai_window.session_tokens_label.setText(text)
+            self._ai_window.session_tokens_label.setToolTip(tooltip)
+            self._ai_window.compress_session_btn.setEnabled(can_compress and not self.is_running())
 
     def get_input(self) -> str:
         """获取悬浮窗口中的文本"""
@@ -161,6 +177,7 @@ class AIAssistant(QWidget):
 
         if self._ai_window is None:
             self._ai_window = FloatingAIWindow(self)
+            self._ai_window.compress_requested.connect(self.session_compress_requested.emit)
             self._ai_window.execute_requested.connect(
                 self._on_execute_requested
             )
@@ -181,6 +198,8 @@ class AIAssistant(QWidget):
             self._ai_window.show()
             self._ai_window.raise_()
             self._set_active(True)
+
+        self._request_session_usage()
 
     def _on_execute_requested(self, text: str) -> None:
         """处理执行请求，发射 ai_run_requested 信号（携带选择的权限模式）"""
@@ -274,6 +293,9 @@ class AIAssistant(QWidget):
     def _refresh_running_state(self) -> None:
         """按在飞 run 数刷新按钮态（唯一入口，勿绕过它直接 _set_running）。"""
         self._set_running(bool(self._active_runs))
+        if self._ai_window and self._active_runs:
+            self._ai_window.compress_session_btn.setEnabled(False)
+        self._request_session_usage()
 
     def _set_running(self, running: bool) -> None:
         """按给定状态切换按钮显示（调用方须保证状态是从 ``_active_runs`` 派生的）。"""

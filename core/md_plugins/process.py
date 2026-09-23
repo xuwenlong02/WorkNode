@@ -15,6 +15,7 @@
 """
 
 import re
+from dataclasses import replace
 from html import escape
 
 import markdown as md_lib
@@ -38,7 +39,7 @@ from .plugin import PluginContext, get
 # args **排除换行**：参数永远不可能吞掉嵌套围栏的边界。`\r?\n` 让 CRLF 文档
 # 也能提取（旧写法 `[ \t]*\n` 匹配不了 `\r\n`）。
 _PLUGIN_FENCE_RE = re.compile(
-    r"^[ \t]*(?P<mark>`{3,})(?P<info>[A-Za-z0-9_]+)(?P<args>[^\r\n]*)\r?\n"
+    r"^[ \t]*(?P<mark>`{3,})(?P<info>[A-Za-z0-9_-]+)(?P<args>[^\r\n]*)\r?\n"
     r"(?P<body>[\s\S]*?)"
     r"^[ \t]*(?P=mark)[ \t]*(?![^\r\n])",
     re.MULTILINE,
@@ -75,22 +76,21 @@ def extract_plugin_fences(
         content = m.group("body")
         # 去掉首尾换行（围栏内容天然带一个前导换行与一个尾随换行）
         content = content.strip("\n")
-        # args/raw_args 是 transient 的：置入 → 渲染 → 恢复。不恢复的话，嵌套渲染
-        # （tasklist 正文 / lesson 外部 md / 流水线节点正文里的围栏）会把值留给
-        # 下一个兄弟围栏，插件读到别人的参数（见 PluginContext.args 的约定）。
+        # 每个插件独立上下文；共享 code_blocks/state，但不污染父级 args。
         # 参数区由框架统一解析：`{key: value}` → ctx.args（dict）；非参数区形态
         # 的裸文本视为语法错误。
-        prev_args, prev_raw = ctx.args, ctx.raw_args
         try:
-            ctx.args, ctx.raw_args = parse_info_rest(m.group("args"))
-            html = plugin.render(content, ctx)
+            if ctx.render_depth >= 16:
+                raise ValueError('插件渲染嵌套超过 16 层')
+            args, raw = parse_info_rest(m.group("args"))
+            child = replace(ctx, args=args, raw_args=raw, render_depth=ctx.render_depth+1,
+                            instance_path=ctx.instance_path+(str(m.start()),) if ctx.instance_path else ())
+            html = plugin.render(content, child)
         except ValueError as exc:
             html = ('<div class="plugin-syntax-error" role="alert" '
                     'style="color:#dc2626;border:1px solid #dc2626;padding:12px;border-radius:6px">'
                     f'<strong>围栏插件语法错误：{escape(info)}</strong>'
                     f'<p>{escape(str(exc))}</p><pre>{escape(m.group(0))}</pre></div>')
-        finally:
-            ctx.args, ctx.raw_args = prev_args, prev_raw
         if not html:
             return ""  # 插件渲染为空（无内容）则不占位
         token = f"<!-- MDPLUGIN_{len(tokens)} -->"
@@ -124,6 +124,6 @@ def restore_plugin_tokens(html: str, tokens: list[tuple[str, str]]) -> str:
 
 def render_markdown(md: str, ctx: PluginContext, extensions: list[str] | None = None) -> str:
     """端到端：提取插件围栏 → 标准 markdown → 还原插件 HTML。"""
-    prose, tokens = extract_plugin_fences(md, ctx)
+    prose, tokens = extract_plugin_fences(md, replace(ctx, document=ctx.document or md))
     html = md_lib.markdown(prose, extensions=extensions or _DEFAULT_EXTENSIONS)
     return restore_plugin_tokens(html, tokens)

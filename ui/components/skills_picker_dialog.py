@@ -134,6 +134,8 @@ class SkillsPickerDialog(QDialog):
 
         self._list = QListWidget()
         self._list.setObjectName("sessionSkillsList")
+        from ui.components.skill_copy import attach_skill_list_copy
+        attach_skill_list_copy(self._list)
         self._list.setItemDelegate(_SkillDelegate(self._list))
         self._list.setSpacing(5)
         self._list.setUniformItemSizes(True)

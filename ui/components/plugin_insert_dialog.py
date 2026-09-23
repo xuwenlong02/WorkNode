@@ -36,7 +36,7 @@ from dataclasses import dataclass
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-    QLineEdit, QPlainTextEdit, QPushButton, QStackedWidget, QWidget,
+    QLineEdit, QPlainTextEdit, QPushButton, QStackedWidget, QWidget, QComboBox, QScrollArea,
 )
 
 from core.md_plugins.params import format_fence_info
@@ -64,11 +64,20 @@ class FormField:
     multiline: bool = False       # True = 多行编辑框
     required: bool = True         # 空值时「插入」置灰
     default: str = ""             # 预填默认值（placeholder 之外的真值）
+    choices: tuple[str, ...] = ()
 
 
 # 每个插件的引导字段（键 = 模板规范名）。exec 家族（gitbash/wsl/powershell）
 # 共用一套「命令多行框」；未列出的插件走「直接编辑模板原文」的兜底形态。
 PLUGIN_FORMS: dict[str, list[FormField]] = {
+    "loop": [
+        FormField("name", "循环名称", default="仓库巡检"),
+        FormField("container", "容器类型", default="queue", choices=("queue", "stack", "list")),
+        FormField("concurrency", "并发数（默认 1，最多为元素数量）", default="1"),
+        FormField("items", "容器元素（每行一个仓库路径、名称或 URL）", "E:/repos/repo-a\nE:/repos/repo-b", multiline=True),
+        FormField("prompt", "每项的目标 / 约束（支持 {{item}}、{{index}}、{{total}}）", multiline=True, default="分析 {{item}}，保持兼容，只修改必要文件。"),
+        FormField("execution", "执行内容（### 子任务、flowref 引用或内嵌 flowchart，按顺序执行）", multiline=True),
+    ],
     "gitbash": [
         FormField("command", "要执行的命令", "npm run build", multiline=True),
         FormField("output", "输出文件路径（可选，命令跑完折叠展示）",
@@ -167,6 +176,19 @@ def build_fence(name: str, values: dict[str, str]) -> tuple[str, str]:
             return "", ""
         info = format_fence_info(name, {"output": val("output") or None})
         return f"```{info}\n{command}\n```", ""
+
+    if name == "loop":
+        from core.md_plugins.loop import parse_loop
+        params = {k: val(k) for k in ("name", "container", "concurrency", "executor", "target") if val(k)}
+        body = "## 容器\n" + "\n".join('- ' + line.removeprefix('- ') for line in _lines(val('items')))
+        body += "\n## 提示词\n" + val('prompt') + "\n## 执行\n" + val('execution')
+        try:
+            parse_loop(body, params)
+        except ValueError:
+            return "", ""
+        runs = re.findall(r'`+', body)
+        mark = '`' * max(4, max((len(r) + 1 for r in runs), default=4))
+        return f"{mark}{format_fence_info('loop', params)}\n{body}\n{mark}", ""
 
     if name == "tasklist":
         title = val("title") or "任务列表"
@@ -306,7 +328,11 @@ class PluginInsertDialog(QDialog):
         self.form_host = QWidget()
         self._form_box = QVBoxLayout(self.form_host)
         self._form_box.setSpacing(6)
-        right.addWidget(self.form_host, 1)
+        self.form_scroll = QScrollArea()
+        self.form_scroll.setWidgetResizable(True)
+        self.form_scroll.setWidget(self.form_host)
+        self.form_scroll.setMinimumHeight(200)
+        right.addWidget(self.form_scroll, 1)
 
         # 预览标题行 + 源码/渲染切换（按钮显示**目标视图**，对齐 start_work 惯例）
         preview_head = QHBoxLayout()
@@ -413,7 +439,9 @@ class PluginInsertDialog(QDialog):
                 edit.setProperty("wb_field_key", f.key)
                 edit.setProperty("wb_required", f.required)
                 initial = cached.get(f.key, f.default)
-                if isinstance(edit, QPlainTextEdit):
+                if isinstance(edit, QComboBox):
+                    edit.setCurrentText(initial)
+                elif isinstance(edit, QPlainTextEdit):
                     edit.setPlainText(initial)
                 else:
                     edit.setText(initial)
@@ -433,7 +461,12 @@ class PluginInsertDialog(QDialog):
         """造一个输入控件（多行 QPlainTextEdit / 单行 QLineEdit），挂变更刷新。
 
         字号跟随应用默认（不硬编码小字，用户抱怨「太窄了字显示不下」）。"""
-        if field.multiline:
+        if field.choices:
+            edit = QComboBox()
+            edit.addItems(list(field.choices))
+            edit.setMinimumHeight(_INPUT_MIN_H)
+            edit.currentTextChanged.connect(self._refresh_preview)
+        elif field.multiline:
             edit = QPlainTextEdit()
             edit.setMinimumHeight(_MULTILINE_MIN_H)
             edit.setPlaceholderText(field.placeholder)
@@ -473,6 +506,8 @@ class PluginInsertDialog(QDialog):
                 values[key] = w.toPlainText()
             elif isinstance(w, QLineEdit):
                 values[key] = w.text()
+            elif isinstance(w, QComboBox):
+                values[key] = w.currentText()
         return values
 
     def _missing_required(self) -> list[str]:

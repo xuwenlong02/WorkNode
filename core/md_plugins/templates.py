@@ -46,6 +46,22 @@ class PluginTemplate:
 
 TEMPLATES: list[PluginTemplate] = [
     PluginTemplate(
+        name="loop",
+        summary="循环容器：队列 / 栈 / 列表，按并发数逐项执行流程、技能或任务",
+        fence=(
+            '````loop { name: "仓库巡检", container: "queue", concurrency: 1 }\n'
+            '## 容器\n- E:/repos/repo-a\n- E:/repos/repo-b\n'
+            '## 提示词\n对 {{item}} 进行分析，只修改必要文件，保留兼容性。\n'
+            '## 执行\n检查代码中的崩溃风险，说明依据并运行相关测试，最后给出结论。\n````'
+        ),
+        usage=(
+            "正文分为 ## 容器、## 提示词、## 执行；容器每行 - 元素。"
+            "container=queue/stack/list，concurrency 默认1，上限为元素数。"
+            "执行区支持 ### 子任务、flowref {name: 流程名} 引用及内嵌流程，按出现顺序执行；技能要求写入任务正文。"
+            "支持 {{item}}、{{index}}、{{total}}。每项独立会话，结果在进度窗口及 .worknode/loop_runs 保存。"
+        ),
+    ),
+    PluginTemplate(
         name="gitbash",
         aliases=("git_bash", "bash"),
         summary="在 GitBash 终端执行的命令（带 ▶ 执行按钮）",

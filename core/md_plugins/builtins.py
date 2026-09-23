@@ -231,7 +231,7 @@ def build_local_run_button(task_title: str) -> str:
     )
 
 
-def build_tasklist_html(tasks, heading_text: str = "", ctx: PluginContext | None = None, *, allow_empty=False) -> str:
+def build_tasklist_html(tasks, heading_text: str = "", ctx: PluginContext | None = None, *, allow_empty=False, body_renderer=None) -> str:
     """交互式任务列表 HTML（与旧 _build_task_list_html 输出一致）。
 
     Args:
@@ -251,7 +251,7 @@ def build_tasklist_html(tasks, heading_text: str = "", ctx: PluginContext | None
     header = heading_text or "📋 任务列表"
 
     rows: list[str] = []
-    for t in tasks:
+    for task_index, t in enumerate(tasks):
         collapse = (
             t.status in (STATUS_DONE, STATUS_AI_DONE)
             and '<!-- wb-ai-conclusion:start -->' not in t.body
@@ -269,7 +269,10 @@ def build_tasklist_html(tasks, heading_text: str = "", ctx: PluginContext | None
         # 按钮的 task = flowref 显式 task 参数（跨任务引用时的状态归属）or 卡片标题。
         flow_ref = find_task_flow_ref(t.body)
         body_md = strip_task_flow_refs(t.body) if flow_ref else t.body
-        body_html = render_markdown(body_md, ctx) if (body_md and ctx) else (md_to_html(body_md) if body_md else "")
+        if body_renderer is not None:
+            body_html = body_renderer(task_index)
+        else:
+            body_html = render_markdown(body_md, ctx) if (body_md and ctx) else (md_to_html(body_md) if body_md else "")
         run_btn = (
             build_flow_run_button(flow_ref[0], flow_ref[1] or t.title) if flow_ref else ""
         )
@@ -279,12 +282,15 @@ def build_tasklist_html(tasks, heading_text: str = "", ctx: PluginContext | None
         local_btn = (
             build_local_run_button(t.title) if (t.local and extract_exec_fences(body_md)) else ""
         )
+        if ctx and ctx.instance_path:
+            run_btn = local_btn = ''
+        readonly_attr = ' disabled title="实例状态由执行器维护"' if ctx and ctx.instance_path else ''
         rows.append(
             f'<div class="task-item task-status-{t.status}" '
             f'data-title="{title}" data-status="{t.status}">'
             f'<div class="task-item-head">'
             f'<select class="task-toggle" data-title="{title}" '
-            f'aria-label="任务状态" onchange="onTaskStatusChange(this)">{options}</select>'
+            f'aria-label="任务状态" onchange="onTaskStatusChange(this)"{readonly_attr}>{options}</select>'
             f'<span class="task-item-title">{title}</span>'
             f"{local_badge}"
             f"{run_btn}"
@@ -367,6 +373,7 @@ def build_flow_node_payload(
     node,
     ctx: PluginContext | None,
     next_of: dict[str, list[str]],
+    body_renderer=None,
 ) -> str:
     """节点内容的**惰性载荷**：常驻 DOM 但 ``hidden``，悬浮克隆进浮层 / 点击移进详情区。
 
@@ -379,8 +386,14 @@ def build_flow_node_payload(
     toggle_attr = "" if node.defined else (
         ' disabled title="该节点只在边里出现，先写成 A: 内容 定义后才能改状态"'
     )
+    if ctx and ctx.instance_path:
+        toggle_attr = ' disabled title="实例状态由执行器维护，不修改共享定义"'
     meta = _flow_node_meta(node, next_of)
-    body_html = _flow_node_body(node, ctx)
+    body_html = body_renderer(node) if body_renderer else _flow_node_body(node, ctx)
+    if ctx and ctx.instance_path and body_renderer is None:
+        # Payload can be cloned outside the enclosing instance into a popover.
+        # Carry the read-only boundary with it, not just on the parent graph.
+        body_html = '<fieldset disabled style="border:0;padding:0">' + body_html + '</fieldset>'
     return (
         f'<div class="flow-node-content" hidden data-node-id="{_esc(node.id, quote=True)}">'
         f'<div class="flow-node-head">'
@@ -396,7 +409,7 @@ def build_flow_node_payload(
     )
 
 
-def build_flow_node_card(node, layout_node, ctx: PluginContext | None, next_of) -> str:
+def build_flow_node_card(node, layout_node, ctx: PluginContext | None, next_of, body_renderer=None) -> str:
     """节点卡片：**圆 + 加粗标题 + 灰色状态行**（内容不在卡上，见 ``build_flow_node_payload``）。
 
     圆与选中态全由 ``node-status-*`` / ``flow-node-pinned`` class 驱动（UI 侧 CSS 出配色与
@@ -415,7 +428,7 @@ def build_flow_node_card(node, layout_node, ctx: PluginContext | None, next_of) 
         # 一律放进载荷，悬浮/点击才看（见 build_flow_node_payload）。
         f'<span class="flow-node-title">{_esc(node.id)}</span>'
         f'<span class="flow-node-status">{_esc(flow_status_label(node.status))}</span>'
-        + build_flow_node_payload(node, ctx, next_of)
+        + build_flow_node_payload(node, ctx, next_of, body_renderer)
         + "</div>"
     )
 
@@ -435,7 +448,7 @@ def _flow_count_text(chart: FlowChart) -> str:
     return text + ((" · " + " · ".join(kind)) if kind else "")
 
 
-def build_flow_graph_html(chart: FlowChart, ctx: PluginContext | None = None) -> str:
+def build_flow_graph_html(chart: FlowChart, ctx: PluginContext | None = None, *, body_renderer=None) -> str:
     """流水线的**左→右节点图** HTML（``<svg>`` 贝塞尔边 + 绝对定位节点卡片 + 详情区）。
 
     布局是纯函数（``core.md_plugins.flowchart_layout.layout_flowchart``）算出的**圆心坐标**，这里只贴到
@@ -461,6 +474,9 @@ def build_flow_graph_html(chart: FlowChart, ctx: PluginContext | None = None) ->
         seq = ctx.state.setdefault("flow_counter", 0) + 1
         ctx.state["flow_counter"] = seq
         arrow_id = f"flowArrowHead{seq}"
+        if ctx.instance_path:
+            from hashlib import sha256
+            arrow_id = 'flowArrowHead-' + sha256('/'.join(ctx.instance_path).encode()).hexdigest()[:20]
 
     paths: list[str] = []
     for edge in layout.edges:
@@ -471,7 +487,7 @@ def build_flow_graph_html(chart: FlowChart, ctx: PluginContext | None = None) ->
             f'{done_cls}" d="{edge.path}" marker-end="url(#{arrow_id})"></path>'
         )
     cards = [
-        build_flow_node_card(by_id[ln.id], ln, ctx, next_of)
+        build_flow_node_card(by_id[ln.id], ln, ctx, next_of, body_renderer)
         for ln in layout.nodes
         if ln.id in by_id
     ]
@@ -919,17 +935,22 @@ def _exec_plugin(lang: str, terminal_type: str) -> MarkdownPlugin:
     return MarkdownPlugin(
         name=lang,
         render=lambda content, ctx, tt=terminal_type: _exec_internal(content, ctx, tt, lang),
+        compile=lambda content, ctx, tt=terminal_type: compile_command(content, ctx, tt),
     )
 
 
 # exec 每终端别名一个插件（render 拿不到 info string，闭包固定 terminal_type/lang，
 # 共用 _exec_internal）；别名清单**唯一事实源**在 core.md_plugins.exec_fences.EXEC_TERMINAL_ALIASES
 # （flowchart_ai 本地节点判定、任务卡片的本地执行按钮共用同一份，勿再抄写）。
+from .loop import render_loop
+from .executable_builtins import compile_flow, compile_ref, compile_tasks, compile_command, compile_nested_loop, render_flow_instance, render_ref_instance, render_tasks_instance
+
 BUILTIN_PLUGINS: list[MarkdownPlugin] = [
+    MarkdownPlugin(name="loop", render=render_loop, compile=compile_nested_loop, container=True),
     *(_exec_plugin(alias, terminal) for alias, terminal in EXEC_TERMINAL_ALIASES.items()),
-    MarkdownPlugin(name="tasklist", render=render_tasklist),
-    MarkdownPlugin(name="flowchart", render=render_flowchart, aliases=("flowchart_ai",)),
-    MarkdownPlugin(name="flowref", render=render_flowref),
+    MarkdownPlugin(name="tasklist", render=render_tasklist, compile=compile_tasks, render_instance=render_tasks_instance, container=True),
+    MarkdownPlugin(name="flowchart", render=render_flowchart, aliases=("flowchart_ai",), compile=compile_flow, render_instance=render_flow_instance, container=True),
+    MarkdownPlugin(name="flowref", render=render_flowref, compile=compile_ref, render_instance=render_ref_instance),
     MarkdownPlugin(name="flow_status", render=render_flow_status),
     MarkdownPlugin(name="lesson", render=render_lesson),
     MarkdownPlugin(name="output", render=render_output),

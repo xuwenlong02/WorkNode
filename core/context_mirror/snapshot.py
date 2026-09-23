@@ -29,8 +29,6 @@ from core.ai_module.constants import DEFAULT_CONTEXT_WINDOW
 # 只对 _build_system_prompt / _build_ai_prompt 产出的固定标题行切，无段界时退化为单段。
 _SYSTEM_SEC_RE = re.compile(r"^---+[^\n]*---+\s*$", re.MULTILINE)   # --- 段名 --- / ---------- 段名 ----------
 _USER_SEC_RE = re.compile(r"^#{2,4}[^\n]*$", re.MULTILINE)          # ## 标题 / #### 标题
-# 每个工具定义（SDK 注入的工具 schema）的粗略 token 成本，估算用（非精确）
-_TOOL_DEF_TOKENS = 450
 _SECTION_COLOR_CYCLE = [
     "#4E79A7", "#F28E2B", "#E15759", "#76B7B2", "#59A14F", "#EDC948",
     "#AF7AA1", "#FF9DA7", "#9C755F", "#BAB0AC", "#86BCB6", "#D37295",
@@ -64,14 +62,14 @@ _SECTION_NOTES: list[tuple[str, str]] = [
         "（user 的提示词作为 confirm 工具描述，不在此段）",
     ),
     ("项目目录结构", "自动生成（`build_dir_tree`，仅目录与源码文件名）"),
-    ("会话续接", "项目 .worknode/sessions 镜像 · resume 时全文喂给模型"),
+    ("会话续接", "有效消息链估算；最终输入由 CLI 管理"),
 ]
 
 
 def _section_note(label: str, key: str = "") -> str:
     """按段名/键前缀返回来源备注；工具/MCP 估算段特判。"""
     if key == "tools":
-        return "SDK 注入的工具 schema（按工具数估算）"
+        return "工具定义：已知 Schema 文本估算，未知部分另行标注"
     if key == "mcp":
         return "user / hypium 进程内 / AskUserQuestion / 配置的 mcp_servers"
     for prefix, note in _SECTION_NOTES:
@@ -108,38 +106,11 @@ def split_markdown_sections(text: str, header_re: "re.Pattern[str]") -> list[tup
     return out
 
 
-def _hypium_tool_count() -> int:
-    """hypium 进程内 MCP 工具数量（宿主机没装 hypium / 无该包时返回 0，不影响估算）。"""
-    try:
-        from core.ai_module.mcp.hypium_tool import HYPIUM_TOOL_NAMES
-        return len(HYPIUM_TOOL_NAMES)
-    except Exception:  # noqa: BLE001
-        return 0
-
-
 def _estimate_session_tokens(project_dir: str, session_id: str) -> int:
-    """按会话镜像文件字节数粗估 resume/fork 时重放的旧会话全文 token（未加载全文的兜底）。
+    """按有效消息链内容估算，不使用文件字节数。"""
+    from core.ai_module.session_handoff import session_estimate
+    return session_estimate(project_dir, session_id)['tokens']
 
-    SDK resume/continue 会把整个旧会话重新喂给模型；WorkNode 的 SessionStore 把转录
-    镜像到 ``<项目>/.worknode/sessions/<project_key>/<session_id>.jsonl``（ASCII JSON 转录）。
-    这里**不解析**（懒加载），只用镜像文件字节数 ÷ ~4（UTF-8 字节/字符、字符/JSON 开销粗折）估 token，
-    标估算；找不到镜像返回 0。文件真实存在与否不影响——找不到就显示 0 并提示去「📚 会话续接」加载。
-    """
-    if not project_dir or not session_id:
-        return 0
-    base = os.path.join(project_dir, ".worknode", "sessions")
-    if not os.path.isdir(base):
-        return 0
-    target = f"{session_id}.jsonl"
-    total = 0
-    for root, _dirs, files in os.walk(base):
-        for fn in files:
-            if fn == target:
-                try:
-                    total += os.path.getsize(os.path.join(root, fn))
-                except OSError:  # noqa: PERF203
-                    pass
-    return max(0, total // 4)
 
 
 @dataclass
@@ -166,12 +137,12 @@ class AIContextSnapshot:
     resume: bool = False
     fork_session: bool = False
     inherited_context: str = ""
-    # resume/fork 时 SDK 会把旧会话**全文**喂给模型——这通常是最大单项成本。
-    # 构建快照时不读会话（懒），对话框点「加载会话全文」后才填充，供 Token 占用页实测估算。
+    # 历史展示与 token 估算分离，展示可能截短，不作为输入占用依据。
     session_full_text: str = ""
     session_message_count: int = 0
-    # 未加载全文时的兜底估算：由会话镜像文件大小粗估（SDK resume 重放的就是这份全文）。
+    # 有效消息链去重后的文本估算；不含 JSON 元数据与二进制负载。
     session_estimated_tokens: int = 0
+    session_estimate_details: dict = field(default_factory=dict)
 
     # —— tree-sitter / 影响面（未进提示词，但属「分析结果」）——
     graph_edges: dict[str, list[str]] = field(default_factory=dict)  # file -> [imported]，cap 200
@@ -198,12 +169,9 @@ class AIContextSnapshot:
 
         inv = self.inventory
         report = render_manifest(inv, blast=None) if inv is not None else ""
-        # 会话续接（resume/fork 重放的旧会话全文——通常最大单项）：
-        # 已加载全文按实测，否则按会话镜像大小估算；都没有则 0（顶栏不显示）。
+        # 会话接续按有效消息链估算，与是否加载显示文本无关。
         sess_tok = 0
-        if self.session_full_text:
-            sess_tok = estimate_tokens(self.session_full_text)
-        elif self.session_estimated_tokens:
+        if self.resume or self.fork_session:
             sess_tok = self.session_estimated_tokens
         return {
             "user_prompt": estimate_tokens(self.user_prompt),
@@ -218,8 +186,8 @@ class AIContextSnapshot:
 
         返回排序后的 ``[{key, label, tokens, color, estimated}]``：
         真实字符串（系统提示词子段 / 技能定义 / 用户提示词子段）逐段实测估算；
-        工具定义 / MCP & 动态工具为 SDK 注入、宿主不持原串，按工具数估算并标
-        ``estimated=True``。段色固定功能色（不随主题），估算段统一灰色。
+        内置 MCP 按本地描述和 schema 估算；CLI 和外部工具缺失定义时标为未知。
+        估算行标 ``estimated=True``。段色固定功能色（不随主题），估算段统一灰色。
         """
         from core.ai_module.constants import estimate_tokens
 
@@ -245,37 +213,45 @@ class AIContextSnapshot:
         for label, body in split_markdown_sections(self.base_user_prompt, _USER_SEC_RE):
             _push(f"usr:{label}", label, estimate_tokens(body))
 
-        # 会话续接（resume/fork）：SDK 会把旧会话**全文**喂给模型——通常最大单项，
-        # 单独作为一段。构建时未读全文则标 0、note 说明去「📚 会话续接」加载查看大小；
-        # 会话很大时可能远超预算（顶栏会标「⚠ 超出预算」），这点正是「输入 token 为何巨大」的答案。
-        if self.resume and self.session_id:
-            text = (self.session_full_text or "").strip()
-            if text:
-                _push("sess:full", "会话续接（历史全文）", estimate_tokens(text), estimated=True)
-            elif self.session_estimated_tokens:
-                _push("sess:full", "会话续接（历史全文）", self.session_estimated_tokens, estimated=True)
-            else:
-                rows.append({
-                    "key": "sess:full", "label": "会话续接（历史全文）", "tokens": 0,
-                    "color": _ESTIMATE_COLOR, "estimated": True,
-                    "note": "resume 时全文喂给模型；点「📚 会话续接」→「加载会话全文」查看实际大小",
-                })
+        # 历史内容估算与最近请求用量分别展示；请求用量仅供参考，不累加。
+        if (self.resume or self.fork_session) and self.session_id:
+            _push("sess:full", "会话接续（有效历史估算）", self.session_estimated_tokens, estimated=True)
+            details = self.session_estimate_details
+            rows[-1]['note'] = details.get('note', '未取得有效历史估算，不以展示文本长度替代')
+            rows[-1]['unknown'] = not bool(self.session_estimated_tokens)
+            rows[-1]['partial'] = bool(details.get('partial'))
+            if details.get('last_request_tokens'):
+                _push('sess:request', '上次模型请求输入（参考，不叠加）', details['last_request_tokens'], estimated=False)
+                rows[-1].update(included=False, note='API 报告 input + cache_read + cache_creation；含当次历史/系统/工具，不是纯会话历史，也不是下次请求预测')
+        from .tool_estimates import tool_rows
+        rows.extend(tool_rows(self.config or {}, self.project_dir))
 
-        # 工具定义（估算）：SDK 注入的 CLI 工具 schema
-        tools = (self.config or {}).get("allowed_tools") or []
-        if tools:
-            _push("tools", f"工具定义 ({len(tools)} 个)", len(tools) * _TOOL_DEF_TOKENS, estimated=True)
+        # Planning margins, not measured confidence intervals or billing predictions.
+        import math
+        for row in rows:
+            if row.get('unknown') or not row.get('included', True):
+                continue
+            history = row['key'] == 'sess:full'
+            low, high = (0.65, 1.5) if history else (0.75, 1.35)
+            row['range_min'] = math.floor(row['tokens'] * low)
+            row['range_max'] = None if row.get('partial') else math.ceil(row['tokens'] * high)
+            row['estimated'] = True
+            margin = '历史 ×0.65–1.50，假设下次未再次压缩' if history else '文本/schema ×0.75–1.35，假设内容及挂载不变'
+            row['note'] += '；规划范围：' + margin + '，非统计置信区间'
+            if row.get('partial'):
+                row['note'] += '；历史不完整，上限未知'
 
-        # MCP & 动态工具（估算）：hypium 进程内 + AskUserQuestion + 用户 mcp_servers
-        mcp_count = 0
-        if (self.config or {}).get("enable_hypium"):
-            mcp_count += _hypium_tool_count()
-        if "AskUserQuestion" in tools:
-            mcp_count += 1
-        mcp_count += len((self.config or {}).get("mcp_servers") or [])
-        if mcp_count:
-            _push("mcp", f"MCP & 动态工具 ({mcp_count} 个)", mcp_count * _TOOL_DEF_TOKENS, estimated=True)
-
+        threshold = (self.config or {}).get('auto_handoff_tokens', 60000)
+        measured = self.session_estimate_details.get('last_request_tokens') or self.session_estimated_tokens
+        if self.resume and not self.fork_session and threshold > 0 and measured >= threshold:
+            for row in rows:
+                if row['key'] == 'sess:full':
+                    row.update(included=False, label='当前历史（自动交接前，参考不叠加）')
+            rows.append(dict(key='sess:auto_handoff', label='自动交接摘要（尚未生成，预算上限）',
+                             tokens=6000, color=_ESTIMATE_COLOR, estimated=True,
+                             range_min=0, range_max=6000,
+                             note='发送前围绕当前请求生成摘要后开启新会话；0–6,000 是预算范围，非已生成摘要的实测值。'
+                                  '摘要生成另有模型用量；失败时停止本次发送，保留原会话。'))
         return rows
 
     def to_dict(self) -> dict:
@@ -379,10 +355,13 @@ def build_context_snapshot(
         capped["<_truncated_>"] = []  # 标注截断
 
     s = session or {}
-    # resume/fork 且未加载全文时，用会话镜像文件大小粗估重放的旧会话 token（懒加载兜底）。
+    # 有界读取有效历史；读取结果按文件修改时间和大小缓存。
     sess_est = 0
+    sess_details = {}
     if (s.get("resume") or s.get("fork_session")) and (s.get("session_id") or ""):
-        sess_est = _estimate_session_tokens(project_dir, s.get("session_id", ""))
+        from core.ai_module.session_handoff import session_estimate
+        sess_details = session_estimate(project_dir, s.get("session_id", ""))
+        sess_est = sess_details["tokens"]
     return AIContextSnapshot(
         project_dir=project_dir,
         generated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -398,6 +377,7 @@ def build_context_snapshot(
         fork_session=bool(s.get("fork_session", False)),
         inherited_context=inherited_context or "",
         session_estimated_tokens=sess_est,
+        session_estimate_details=sess_details,
         context_window=int((config_fields or {}).get("context_window") or DEFAULT_CONTEXT_WINDOW),
         graph_edges=capped,
         graph_stats=_graph_stats(capped),

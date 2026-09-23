@@ -37,6 +37,14 @@ from core.ai_module.pending_questions import read_image_data_url
 from ui.markdown_preview import MarkdownPreview
 
 _WINDOW_TITLE = "📋 待确认卡片"
+_VIEW_LABELS = ("待回答卡片", "历史卡片", "任务队列（排队 / 处理中）", "已完成", "失败 / 中断")
+
+
+def _matches_view(record: dict, index: int) -> bool:
+    status = record.get('status')
+    allowed = {0: {'pending'}, 2: {'answered', 'processing'},
+               3: {'completed'}, 4: {'failed', 'interrupted'}}
+    return status != 'pending' if index == 1 else status in allowed.get(index, set())
 
 
 class PendingQuestionsWindow(QWidget):
@@ -72,7 +80,7 @@ class PendingQuestionsWindow(QWidget):
         root.setSpacing(6)
 
         bar = QHBoxLayout()
-        self._hint = QLabel("处理或忽略后归入历史卡片。")
+        self._hint = QLabel("提交后保存人工结论；需要 AI 续办的进入任务队列，其余直接完成。")
         self._hint.setObjectName("mutedText")
         bar.addWidget(self._hint)
         bar.addStretch(1)
@@ -82,7 +90,9 @@ class PendingQuestionsWindow(QWidget):
 
         filters = QHBoxLayout()
         self._view_filter = QComboBox()
-        self._view_filter.addItems(["待处理卡片", "历史卡片"])
+        self._view_filter.addItems([f'{label}（0）' for label in _VIEW_LABELS])
+        self._view_filter.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self._view_filter.setToolTip('数量按当前项目和搜索条件统计；历史包含所有已提交或已忽略卡片。')
         self._project_filter = QComboBox()
         self._project_filter.addItem("全部项目", "")
         self._search = QLineEdit()
@@ -102,6 +112,11 @@ class PendingQuestionsWindow(QWidget):
             lambda index: self._on_hide_answered_toggled(index == 0))
         self._project_filter.currentIndexChanged.connect(self._render_records)
         self._search.textChanged.connect(self._render_records)
+        from PyQt6.QtCore import QTimer
+        self._queue_timer = QTimer(self)
+        self._queue_timer.setInterval(1500)
+        self._queue_timer.timeout.connect(self._poll_records)
+        self._queue_timer.start()
 
     # ------------------------------------------------------------------
     # 宿主接线
@@ -127,18 +142,12 @@ class PendingQuestionsWindow(QWidget):
     # ------------------------------------------------------------------
     @staticmethod
     def _status_note(record: dict) -> str:
-        status = record.get("status")
-        if status == "ignored":
-            return "已忽略，无需处理"
-        if status == "answered":
-            return "✅ 已确认，等待 AI 处理（可点「▶ 立即处理」当场提交）"
-        if status == "consumed":
-            return "✅ 已提交给 AI"
-        return ""
+        from core.ai_module.pending_execution import status_label
+        return '' if record.get('status') == 'pending' else status_label(record)
 
     def _payload(self, record: dict) -> dict:
         """把落盘记录包成 ``append_ask_user`` 认得的 payload。"""
-        payload: dict = {"questions": record.get("questions") or []}
+        payload: dict = {"questions": record.get("questions") or [], 'queue_paused': bool(record.get('queue_paused', False))}
         images = record.get("images") or []
         if images:
             payload["images"] = images
@@ -176,10 +185,29 @@ class PendingQuestionsWindow(QWidget):
         return resolved
 
     def _visible(self, record: dict) -> bool:
-        if (record.get("status") == "pending") != self.hide_answered():
+        if not _matches_view(record, self._view_filter.currentIndex()):
             return False
         query = self._search.text().strip().casefold()
         return not query or query in json.dumps(record, ensure_ascii=False).casefold()
+
+    def _update_counts(self):
+        selected = self._project_filter.currentData()
+        query = self._search.text().strip().casefold()
+        counts = [0] * len(_VIEW_LABELS)
+        for _, directory, records in self._records:
+            if selected not in ('', directory):
+                continue
+            for record in records:
+                if not record.get('id') or (query and query not in json.dumps(record, ensure_ascii=False).casefold()):
+                    continue
+                for index in range(len(counts)):
+                    counts[index] += _matches_view(record, index)
+        blocked = self._view_filter.blockSignals(True)
+        try:
+            for index, label in enumerate(_VIEW_LABELS):
+                self._view_filter.setItemText(index, f'{label}（{counts[index]}）')
+        finally:
+            self._view_filter.blockSignals(blocked)
 
     def _draw_card(self, project_name: str, project_dir: str, record: dict) -> None:
         qid = str(record.get("id") or "")
@@ -203,8 +231,38 @@ class PendingQuestionsWindow(QWidget):
             answered=record.get("status") != "pending",
         )
 
-        if record.get("status") in ("consumed", "ignored"):
+        if record.get("status") not in ("pending", "answered"):
             self._preview.mark_ask_user_state(qid, self._status_note(record), lock_process=True)
+
+    def _poll_records(self):
+        """Update changed cards only; preserve unanswered drafts and expanded panels."""
+        if not self.isVisible():
+            return
+        from core.ai_module.pending_questions import read_pending
+        groups = []
+        for name, directory, previous in self._records:
+            records = read_pending(directory)
+            old = {r['id']: r for r in previous}
+            current_ids = {r['id'] for r in records}
+            for qid in old.keys() - current_ids:
+                self._hide_card(qid)
+            for record in records:
+                qid = record['id']
+                if record == old.get(qid):
+                    continue
+                if not self._visible(record):
+                    self._hide_card(qid)
+                elif qid not in self._cards:
+                    self._draw_card(name, directory, record)
+                else:
+                    self._cards[qid] = record
+                    if record.get('status') != 'pending':
+                        self._preview.mark_ask_user_state(
+                            qid, self._status_note(record),
+                            lock_process=record.get('status') != 'answered')
+            groups.append((name, directory, records))
+        self._records = groups
+        self._update_counts()
 
     def _update_projects(self):
         selected = self._project_filter.currentData()
@@ -226,6 +284,7 @@ class PendingQuestionsWindow(QWidget):
         self._render_records()
 
     def _render_records(self, *_args):
+        self._update_counts()
         self._groups = []
         self._cards = {}
         self._card_project = {}
@@ -251,6 +310,7 @@ class PendingQuestionsWindow(QWidget):
         else:
             self._records.append((project_name, project_dir, [record]))
         self._update_projects()
+        self._update_counts()
         if not self._groups and not self._cards:
             self._preview.set_markdown("\n> 下面按项目列出 AI 登记的非阻塞确认项。\n")
         if not self._visible(record):
@@ -262,6 +322,7 @@ class PendingQuestionsWindow(QWidget):
         for _, _, records in self._records:
             records[:] = [r for r in records if r.get("id") != question_id]
         self._hide_card(question_id)
+        self._update_counts()
 
     def _hide_card(self, question_id):
         self._cards.pop(question_id, None)
@@ -273,6 +334,7 @@ class PendingQuestionsWindow(QWidget):
             for record in records:
                 if record.get("id") == question_id:
                     record["status"] = status
+        self._update_counts()
         if self.hide_answered():
             self._hide_card(question_id)
         else:

@@ -41,6 +41,12 @@ class MarkdownPlugin:
     aliases: tuple[str, ...] = ()
     css: str = ""
     js: str = ""
+    # Optional pure execution-plan compiler and instance renderer. Containers
+    # dispatch through these capabilities, never through plugin-name switches.
+    compile: Optional[Callable] = None
+    render_instance: Optional[Callable] = None
+    # Discovery can descend into any registered container without name switches.
+    container: bool = False
 
 
 @dataclass
@@ -56,10 +62,8 @@ class PluginContext:
         state: 每次 render_markdown 共享的文档级可变状态（如 lesson 唯一 id 计数器）。
         args: 围栏 info string 的**参数区**（``{key: value}``）经框架解析成的 dict：
             ```` ```flow_status { name: "X", task: "T" } ```` → ``{"name": "X", "task": "T"}``。
-            **transient**：由 ``process.extract_plugin_fences`` 在每个围栏渲染前置入、
-            渲染后恢复，故插件的 ``render`` **必须在函数开头立即取用**——嵌套渲染
-            （tasklist 正文 / lesson 外部文件 / 流水线节点正文）会用同一个 ctx 覆盖它，
-            渲染完再读就是别人的值了。解析见 ``params.parse_params``（唯一事实源）。
+            每个围栏使用独立的子上下文；嵌套渲染不会覆盖父级参数。
+            解析见 ``params.parse_params``（唯一事实源）。
         raw_args: 保留的内部上下文字段；新语法解析始终置为空串。
         document: **整篇 markdown 原文**（**非 transient**：一次 ``render_markdown``
             从头到尾是同一个值，嵌套渲染传的也是同一个 ctx 对象，故始终可读）。
@@ -78,6 +82,12 @@ class PluginContext:
     raw_args: str = ""
     # 整篇 markdown 原文（非 transient；供调用处插件回查定义）
     document: str = ""
+    instance_path: tuple[str, ...] = ()
+    variables: dict = field(default_factory=dict)
+    instance_states: dict = field(default_factory=dict)
+    reference_stack: tuple[str, ...] = ()
+    instance_plan: dict = field(default_factory=dict)
+    render_depth: int = 0
 
 
 # ———— 注册表 ————
