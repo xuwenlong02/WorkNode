@@ -1,7 +1,7 @@
 """测试 MarkdownPreview 的工具标记渲染（使用工具名称）"""
 
 import sys
-sys.path.insert(0, r'E:\work\RN\WorkBuddy')
+sys.path.insert(0, r'E:\work\RN\WorkNode')
 
 from ui.markdown_preview import MarkdownPreview
 

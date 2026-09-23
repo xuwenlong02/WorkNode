@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(.venv/Scripts/python.exe -m py_compile ui/markdown_preview.py)",
+      "Bash(.venv/Scripts/python.exe tests/_verify_tasklist_preview.py)",
+      "Bash(PYTHONIOENCODING=utf-8 .venv/Scripts/python.exe tests/_verify_tasklist_preview.py)",
+      "Bash(.venv/Scripts/python.exe -m py_compile core/task_list.py ui/markdown_preview.py ui/components/schedule_editor.py ui/floating_ai_window.py ui/components/ai_assistant.py ui/start_work.py)"
+    ]
+  }
+}

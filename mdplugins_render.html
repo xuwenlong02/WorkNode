@@ -1,0 +1,349 @@
+<h1 id="markdown">Markdown 围栏插件系统使用指南</h1>
+<blockquote>
+<p>把 WorkNode 的 markdown 增强语法统一成<strong>标准围栏代码块</strong>，零 Qt/WebEngine 依赖，
+既能在本应用里用，也能被外部工具（Typora、脚本、自建渲染器等）import 复用。</p>
+</blockquote>
+<hr />
+<h2 id="1">1. 为什么要有这个系统</h2>
+<p>历史上 WorkNode 为了做出「可执行代码块 / 交互式任务列表 / 经验折叠块」等效果，定义了一堆<strong>非标准语法</strong>：</p>
+<pre><code class="language-text">@LESSON name(param=v)
+@OUTPUT path
+&lt;!-- @OUTPUT_SHOW path --&gt;
+&lt;!-- @INOUT --&gt; ... &lt;!-- @ENDINOUT --&gt;
+[ACTION_USE:x] / [ACTION_RESULT:x]
+#### 任务列表  +  - [ ] 列表项
+</code></pre>
+<p>问题：这些在 Typora / VS Code 预览 / 其它标准 markdown 工具里会被当成<strong>普通文本或 HTML 注释</strong>原样显示，无法带走复用。</p>
+<p>本系统把每种增强能力收敛成<strong>一段标准围栏代码块</strong>：</p>
+<pre><code>```插件名
+内容
+```
+</code></pre>
+<ul>
+<li><strong>没有插件</strong>的标准工具：把它当成普通代码块渲染 —— 优雅降级，内容不丢、不脏。</li>
+<li><strong>加载了对应插件</strong>的工具/应用：把它渲染成折叠块、执行按钮、交互式任务列表等。</li>
+</ul>
+<p><code>@</code> 开头的旧语法<strong>继续保留</strong>（backward-compat 别名），能力与对应围栏插件是<strong>同一份实现</strong>，不重复。</p>
+<hr />
+<h2 id="2">2. 安装与快速上手</h2>
+<h3 id="21-worknode">2.1 WorkNode 内置</h3>
+<p>WorkNode 启动即自动注册全部内置插件，<code>ui/markdown_preview.py</code> 渲染时已在管线首步提取插件围栏 —— <strong>无需任何配置</strong>。直接在你的 <code>schedule.md</code> 或 AI 输出里写标准围栏即可。</p>
+<h3 id="22-python">2.2 外部项目复用（Python）</h3>
+<p><code>core/md_plugins/</code> 是<strong>零 Qt 依赖</strong>的纯 Python 包，可整体拷贝进任意工程。</p>
+<p><strong>拷贝清单：</strong></p>
+<pre><code class="language-text">core/md_plugins/       # plugin.py / builtins.py / process.py / __init__.py
+core/task_list.py      # 内置任务列表插件依赖它解析 `- [ ]`（纯 stdlib）
+</code></pre>
+<p><strong>依赖：</strong></p>
+<ul>
+<li>Python 3.10+</li>
+<li>仅需 <code>markdown</code> 库：<code>pip install markdown</code></li>
+<li><code>core/task_list.py</code> 只依赖标准库（<code>re</code> / <code>dataclasses</code>）</li>
+</ul>
+<p><strong>一次性渲染：</strong></p>
+<pre><code class="language-python">from core.md_plugins import PluginContext, render_markdown
+
+md = &quot;&quot;&quot;
+```wsl
+git status
+OUT: .worknode/results/git_status.md
+</code></pre>
+<pre><code class="language-tasklist">任务清单
+- [ ] 装 WSL
+- [✓] 配置代理
+</code></pre>
+<p>"""</p>
+<p>ctx = PluginContext(project_path="./")          # 可空：默认值让插件可独立运行
+html = render_markdown(md, ctx)                 # -&gt; 完整 HTML 字符串</p>
+<pre><code>
+&gt; `import core.md_plugins` 会**自动注册全部内置插件**（`register_builtins()` 在 import 时执行）。
+
+### 2.3 Typora / 其它工具怎么「加载插件」
+
+这些工具通常不支持运行时 import Python 插件，但本系统的设计让双方都受益：
+
+- **目标工具（Typora 等）**：把 `core/md_plugins/builtins.py` 里各 `render_*` 函数**生成的静态 HTML**
+  移植为工具的「自定义语法/主题片段」。生成的 HTML 片段本身是标准 HTML，可直接粘贴进
+  Typora 的「自定义 CSS / 外观」或其它主题系统。
+- **只在 WorkNode 里希望正确渲染**：什么都不用做，已内置。
+
+---
+
+## 3. 围栏语法总览
+
+### 3.1 语法硬性规则
+
+```text
+```插件名
+内容
+</code></pre>
+<pre><code>
+- **info string = 插件名**（部分插件有别名）。只允许 `A-Z a-z 0-9 _`，不能含空格 / `-`。
+- info string 后**必须紧跟一个换行**再写内容，否则不会被识别为插件围栏（会按普通代码块处理）。
+- 正文内**不要再嵌套** ```` ``` ```` 围栏（与非贪婪正则的约定一致），要展示嵌套代码请改用缩进或转义。
+- 未注册的 info string（如 ```` ```python``` ```` 或 ```` ```json``` ````）**原样保留**，交给标准 markdown 渲染。
+
+### 3.2 插件速查表
+
+| 插件名（别名） | 围栏形式 | 兼容的旧形式 | 渲染 |
+|---|---|---|---|
+| `exec`（`wsl` / `powershell` / `ps` / `pwsh` / `gitbash` / `git_bash` / `bash`） | ```` ```wsl\n cmd \n``` ```` | 同现状（本就围栏） | 可折叠 + 执行按钮 + `OUT:` 输出行 |
+| `tasklist` | ```` ```tasklist\n 标题\n - [ ] 任务\n``` ```` | `#### 标题` + `- [ ]` | 交互式任务列表 |
+| `lesson` | ```` ```lesson\n name(param=v)\n``` ```` | `@LESSON name(params)` | 加载外部 `.md`，可折叠 |
+| `output` | ```` ```output\n path\n``` ```` | `@OUTPUT path` | 文件内容可折叠 |
+| `output_show` | ```` ```output_show\n path\n``` ```` | `&lt;!-- @OUTPUT_SHOW path --&gt;` | 文件内容可折叠，带「输出」标题 |
+| `inout` | ```` ```inout\n IN:\n...\nOUT:\n...\n``` ```` | `&lt;!-- @INOUT --&gt;…&lt;!-- @ENDINOUT --&gt;` | IN/OUT 可折叠 |
+| `action` | ```` ```action\n 摘要\n 内容\n``` ```` | `[ACTION_USE:x]` / `[ACTION_RESULT:x]` | 操作结果可折叠 |
+
+---
+
+## 4. 各插件详解
+
+### 4.1 exec —— 可执行代码块（wsl / powershell / gitbash）
+
+把一段命令渲染成**可折叠 + 执行按钮**的代码块。每个终端别名注册为独立插件，是同一个实现的闭包：
+
+```` ```wsl
+git status
+````
+
+```` ```powershell
+Get-Process | Select-Object Name, CPU
+````
+
+```` ```gitbash
+bash --version
+````
+
+**OUT 行（可选）**：内容里形如 `OUT: &lt;路径&gt;` 的行不会被当作命令执行，而是在该代码块下方自动显示对应文件内容（可折叠）：
+
+```` ```wsl
+npm run build
+OUT: .worknode/output/build_log.txt
+````
+
+- 支持别名：`wsl` / `powershell` / `ps` / `pwsh` / `gitbash` / `git_bash` / `bash`。
+- `bash` 归到 **gitbash** 终端（与旧行为一致），`ps`/`pwsh` 归到 **powershell**。
+- 首个 `OUT:` 行会被从命令中剔除（不执行）；多个 `OUT:` 行可列出多个文件。
+
+### 4.2 tasklist —— 交互式任务列表
+
+首行非空文字 = 标题，其余行按任务列表解析：
+
+```` ```tasklist
+📋 任务清单
+- [ ] 1. 修复登录 Bug
+- [▶] 2. 优化首页加载
+- [✓] 3. 清理废弃代码
+````
+
+**任务状态表：**
+
+| 状态 | 规范写法 | 兼容别名 | 中文标签 |
+|---|---|---|---|
+| pending（未解决） | `- [ ] 标题`（中括号可为空） | — | 未解决 |
+| in_progress（进行中） | `- [▶] 标题` | `[~]` / `[⏳]` | 进行中 |
+| ai_done（AI完成） | `- [🤖] 标题` | `[A]` / `[a]` | AI完成 |
+| done（已完成） | `- [✓] 标题` | `[x]` / `[X]` / `[√]` | 已完成 |
+| blocked（阻塞） | `- [!] 标题` | `[⛔]` | 阻塞 |
+
+- 任务正文 = 该项之后、下一个列表项之前的任意 markdown（表格、代码块等）。
+- 已完成 / AI完成 的任务默认折叠正文；统计行只展示非零分组。
+
+&gt; 提示：`##` / `###` 章节目录内的 `#### 任务列表` 形式也保留，二者渲染结果一致。
+
+### 4.3 lesson —— 加载经验外部 `.md`
+
+从 `lesson_path` 目录加载一个 `.md` 文件并渲染成可折叠块，支持模板变量 `{name}`：
+
+```` ```lesson
+my-experience
+````
+
+带参数（文件内 `{{project}}` 会被替换为值）：
+
+```` ```lesson
+my-experience(project=ohos)
+````
+
+- `lesson_path` 由宿主在 `PluginContext` 里传入（WorkNode 读 `settings.json` 的 lesson 路径）。
+- 未配置 `lesson_path` 或文件不存在时，渲染出一条 `&gt; [⚠️ ...]` 的提示块，不报错。
+
+### 4.4 output / output_show —— 输出文件内容
+
+把某个文件内容渲染成可折叠块：
+
+```` ```output
+.worknode/output/report.md
+````
+
+`output_show` 标题固定为「📄 输出: &lt;文件名&gt;」，其余同 `output`：
+
+```` ```output_show
+.worknode/output/debug.log
+````
+
+- 相对路径以 `project_path` 为基准；文件不存在时显示 `[文件尚未生成或路径不存在]`。
+
+### 4.5 inout —— IN/OUT 折叠块
+
+```` ```inout
+生成补丁
+IN:
+- ohos 目录下新增 exports
+OUT:
+- .worknode/output/patch.diff
+````
+
+- 首行是标题；`IN:` 到 `OUT:` 之间的内容为输入区，`OUT:` 之后为输出区。
+
+### 4.6 action —— 操作结果折叠块
+
+```` ```action
+✅ 修复完成
+- 处理了 3 个文件
+- 重新编译通过
+````
+
+- 首行 = 摘要，可带 `✅` / `❌` 前缀（决定状态图标）；余下为内容。
+- 若首行带 `✅`/`❌` 前缀，显示的摘要会去掉前缀。
+
+---
+
+## 5. Python API 参考
+
+### 5.1 `PluginContext`
+
+```python
+@dataclass
+class PluginContext:
+    project_path: str = &quot;&quot;      # 项目根目录：解析 output/lesson 相对路径
+    lesson_path: str = &quot;&quot;       # 经验目录：lesson 插件加载外部 .md
+    code_blocks: list | None = None  # exec 插件按序登记的命令表（默认空 list）
+    state: dict = field(default_factory=dict)  # 文档级共享状态（如 lesson 唯一 id 计数器）
+</code></pre>
+<ul>
+<li>全部字段有默认值，因此<strong>可零参数构建、独立运行</strong>。</li>
+<li><code>code_blocks</code> 是 exec 索引的载体：第 N 个 exec 围栏按 <code>len(code_blocks)</code> 取索引、append 一条记录。
+  宿主（WorkNode）传入 <code>MarkdownPreview._code_blocks</code> 的<strong>活引用</strong>，保证 <code>onExecClicked(index, ...)</code>
+  的执行按钮索引与实际命令表严格对齐。</li>
+</ul>
+<h3 id="52">5.2 关键函数</h3>
+<pre><code class="language-python">extract_plugin_fences(md, ctx) -&gt; (prose, [(token, html), ...])
+# 单次正则扫描；已注册围栏 -&gt; &quot;&lt;!-- MDPLUGIN_N --&gt;&quot;，未注册围栏原样保留
+
+restore_plugin_tokens(html, tokens) -&gt; html
+# 单次正则 sub；把 token 还原回插件 HTML；兼容 markdown 库把注释包进 &lt;p&gt;
+
+render_markdown(md, ctx, extensions=None) -&gt; html
+# 端到端：extract -&gt; md_lib.markdown(prose) -&gt; restore
+</code></pre>
+<h3 id="53">5.3 注册一个自定义插件</h3>
+<pre><code class="language-python">from core.md_plugins import MarkdownPlugin, PluginContext, register
+
+def render_my_plugin(content: str, ctx: PluginContext) -&gt; str:
+    return f'&lt;div class=&quot;my-plugin&quot;&gt;{content}&lt;/div&gt;'
+
+register(MarkdownPlugin(
+    name=&quot;mine&quot;,
+    render=render_my_plugin,
+    aliases=(&quot;my&quot;, &quot;custom&quot;),   # 可选：额外 info string
+))
+</code></pre>
+<p>注册后，<code>```mine\n ...\n```</code> 即会走 <code>render_my_plugin</code>；<code>render_markdown</code> / <code>extract_plugin_fences</code> 自动识别。</p>
+<hr />
+<h2 id="6">6. 场景案例</h2>
+<h3 id="_1">场景一：标准工具里优雅降级</h3>
+<p>对 Typora / GitHub / VS Code 预览而言，下面这段只是<strong>普通代码块</strong>，内容完整可读：</p>
+<pre><code>```wsl
+git status
+```
+</code></pre>
+<p>在 WorkNode 里，它变成<strong>带「▶ 执行」按钮的可折叠代码块</strong>。同一份文本，两边都能舒服展示。</p>
+<h3 id="import">场景二：外部项目 import 复用（把命令渲染成可折叠块）</h3>
+<p>未安装 Qt/WebEngine 的服务端脚本，把 WSL 命令摘要渲染成 HTML 片段：</p>
+<pre><code class="language-python">from core.md_plugins import PluginContext, render_markdown
+
+ctx = PluginContext(project_path=&quot;.&quot;)
+html = render_markdown(&quot;```wsl\nnpm run lint\n```&quot;, ctx)
+# html 含 &lt;div class=&quot;collapsible-code-block&quot;&gt; ... &lt;button onclick=&quot;onExecClicked(0, 'wsl')&quot;&gt;▶ 执行&lt;/button&gt;
+</code></pre>
+<p>拿到 <code>html</code> 后，可自行拼进模板；<code>onExecClicked</code> 由你的宿主 JS 提供（见 §7）。</p>
+<h3 id="_2">场景三：自定义插件（新增一种折叠语法）</h3>
+<p>在项目里加一个「TODO 编译清单」围栏，渲染成带标题的折叠块：</p>
+<pre><code class="language-python">from core.md_plugins import MarkdownPlugin, register
+
+def render_todo(content: str, ctx) -&gt; str:
+    lines = [f&quot;&lt;li&gt;{line}&lt;/li&gt;&quot; for line in content.strip().splitlines() if line.strip()]
+    return f'&lt;details&gt;&lt;summary&gt;📋 TODO&lt;/summary&gt;&lt;ul&gt;{&quot;&quot;.join(lines)}&lt;/ul&gt;&lt;/details&gt;'
+
+register(MarkdownPlugin(name=&quot;todo&quot;, render=render_todo))
+</code></pre>
+<p>之后 <code>```todo\n 修复 X\n 复测 Y\n```</code> 即被特殊渲染。</p>
+<h3 id="_3">场景四：旧 <code>@</code> 语法迁移到围栏（向后兼容）</h3>
+<p>旧 <code>@LESSON</code> / <code>@OUTPUT</code> / <code>#### 任务列表</code> 继续可用（不破坏已有 schedule.md）。
+新内容建议直接写成围栏，便于拿到其它工具里复用：</p>
+<table>
+<thead>
+<tr>
+<th>旧</th>
+<th>新</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@LESSON my-exp(project=ohos)</code></td>
+<td><code>```lesson\n my-exp(project=ohos)\n```</code></td>
+</tr>
+<tr>
+<td><code>@OUTPUT .worknode/out/x.md</code></td>
+<td><code>```output\n .worknode/out/x.md\n```</code></td>
+</tr>
+<tr>
+<td><code>&lt;!-- @OUTPUT_SHOW x.md --&gt;</code></td>
+<td><code>```output_show\n x.md\n```</code></td>
+</tr>
+<tr>
+<td><code>#### 任务列表</code> + <code>- [ ]</code></td>
+<td><code>```tasklist\n 任务列表\n - [ ] ...\n```</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="7">7. 交互与宿主编程提示</h2>
+<p>插件 <code>render</code> <strong>只产出 HTML 片段</strong>，不触碰页面/信号/JS 桥。交互钩子以 <code>on*</code> 属性留在 HTML 里，由宿主提供：</p>
+<table>
+<thead>
+<tr>
+<th>插件</th>
+<th>留在 HTML 里的交互钩子</th>
+<th>宿主需提供</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>exec</code></td>
+<td><code>&lt;button ... onclick="onExecClicked(index, 'wsl')"&gt;</code></td>
+<td><code>onExecClicked(index, terminalType)</code> → 找到 <code>code_blocks[index]</code> 的命令并执行</td>
+</tr>
+<tr>
+<td><code>tasklist</code></td>
+<td><code>&lt;select ... onchange="onTaskStatusChange(this)"&gt;</code></td>
+<td><code>onTaskStatusChange(select)</code> → 读 <code>data-title</code>/<code>data-status</code> 就地更新状态</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>在 WorkNode 里，这两个钩子经 <code>QWebChannel</code> 的 <code>_JsBridge</code> 接到 <code>MainWindow</code>，已内置。</li>
+<li>纯静态环境下（Typora 直接粘贴 HTML）按钮/下拉会显示但点了没反应 —— 这是预期：<strong>交互需要宿主 JS</strong>。</li>
+</ul>
+<hr />
+<h2 id="8">8. 注意事项与性能</h2>
+<ol>
+<li><strong>性能约束（勿回退）</strong>：<code>extract_plugin_fences</code> / <code>restore_plugin_tokens</code> 都是<strong>单次正则扫描</strong>。
+   如果改成逐项 <code>.replace()</code>，大文档（ai_out.md 实测 1.7MB）+ 大量围栏时是 O(K·N) 平方级，会冻结 UI。</li>
+<li><strong>exec 每终端别名一个插件</strong>：<code>render(content, ctx)</code> 拿不到 info string，无法从内容判断终端类型，
+   故每个别名注册成独立插件（闭包固定 <code>terminal_type</code>/<code>lang</code>），共用同一实现。</li>
+<li><strong>嵌套围栏限制</strong>：围栏正文内不再嵌套 <code>```</code>（非贪婪正则约定），要演示嵌套代码请用缩进或转义。</li>
+<li><strong>依赖清单</strong>：插件包仅需 <code>markdown</code> 库 + <code>core/task_list.py</code>（纯 stdlib）；WorkNode 里零配置。</li>
+</ol>

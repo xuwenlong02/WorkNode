@@ -1,0 +1,3 @@
+[submodule "core/ai_module"]
+	path = core/ai_module
+	url = https://gitee.com/txshare/ai-module.git

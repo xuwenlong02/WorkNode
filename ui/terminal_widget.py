@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout,
     QSizePolicy,
 )
-from PyQt6.QtCore import pyqtSlot, pyqtSignal, QObject, QUrl
+from PyQt6.QtCore import pyqtSlot, pyqtSignal, QObject, QUrl, QTimer
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWebChannel import QWebChannel
 
@@ -66,7 +66,7 @@ def _expand_env_refs(value: str, lookup: dict[str, str]) -> str:
 def _build_full_environment() -> dict[str, str]:
     """构建嵌入式终端的完整环境变量。
 
-    pywinpty 启动的 shell 只继承 WorkBuddy 进程环境；若 WorkBuddy 的启动
+    pywinpty 启动的 shell 只继承 WorkNode 进程环境；若 WorkNode 的启动
     环境过时（如 DEVECO_SDK_HOME 仍是未展开的 %TOOL_HOME%\\sdk 旧值），
     终端里的构建工具（hvigor/flutter）就会与系统终端行为不一致。
 
@@ -319,6 +319,14 @@ class TerminalWidget(QWidget):
 
     # 信号：命令执行完成（命令文本，结果文件路径）
     command_finished = pyqtSignal(str, str)
+    # 信号：程序内**直发**的命令执行完（命令文本）——read 线程在「检测到提示符、
+    # 输出收集结束」时发射（跨线程 emit，Qt 自动队列到 UI 线程）。与上面的
+    # command_finished（带落盘路径）互不影响：那个信号被 _save_and_emit_command_result
+    # 开头的裸 return 禁用（逐命令落盘是刻意关掉的，勿删那行 return），本信号
+    # **不含落盘语义**、无输出的命令（cd 等）也算完成——本地任务执行链靠它推进。
+    # 提示符检测是启发式：交互式/长跑命令可能永不回调，输出恰含提示符样式行
+    # 可能提前回调（已知限制，见 CLAUDE.md #1）。
+    direct_command_finished = pyqtSignal(str)
 
     def __init__(self, name: str, program: str, args: list[str] = None, parent=None):
         super().__init__(parent)
@@ -333,6 +341,13 @@ class TerminalWidget(QWidget):
         self._pty: PtyProcess | None = None
         self._read_thread: threading.Thread | None = None
         self._running = False
+        # frontendReady 来自 Chromium/QWebChannel 的同步 IPC 回调。不能在该回调栈
+        # 里启动 ConPTY 后再调用 runJavaScript，否则 Windows COM 会以
+        # 0x8001010d（input-synchronous call 中禁止向外调用）原生终止进程。
+        # 这两个标志配合 _schedule_pty_init 把初始化推迟到下一轮 Qt 事件循环，
+        # 同时防止前端重复 onReady 或标签关闭后的迟到回调重新拉起 shell。
+        self._pty_start_pending = False
+        self._accept_pty_start = True
         # 待应用的工作目录：PTY 未就绪时 set_working_directory 先缓存，启动后应用
         self._pending_cwd: str = ""
 
@@ -369,7 +384,7 @@ class TerminalWidget(QWidget):
         self._bridge = _TerminalJsBridge(self)
         self._bridge.dataReceived.connect(self._on_user_input)
         self._bridge.resizeRequested.connect(self._on_resize)
-        self._bridge.frontendReady.connect(self._init_pty)
+        self._bridge.frontendReady.connect(self._schedule_pty_init)
         self._channel.registerObject("bridge", self._bridge)
         self.web.page().setWebChannel(self._channel)
 
@@ -379,8 +394,26 @@ class TerminalWidget(QWidget):
         self.web.load(url)
 
     # ---------- PTY 管理 ----------
+    @pyqtSlot()
+    def _schedule_pty_init(self):
+        """Escape the synchronous WebChannel callback before touching ConPTY/WebEngine."""
+        if not self._accept_pty_start or self._pty_start_pending:
+            return
+        if self._pty is not None and self._pty.isalive():
+            return
+        self._pty_start_pending = True
+        QTimer.singleShot(0, self._run_scheduled_pty_init)
+
+    @pyqtSlot()
+    def _run_scheduled_pty_init(self):
+        self._pty_start_pending = False
+        if self._accept_pty_start:
+            self._init_pty()
+
     def _init_pty(self):
         """初始化 PTY 进程（仅在前端就绪后调用）"""
+        if not self._accept_pty_start:
+            return
         # 防止重复启动
         if self._pty is not None and self._pty.isalive():
             return
@@ -412,6 +445,16 @@ class TerminalWidget(QWidget):
             if self.name == "PowerShell":
                 self._pty.write("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\r\n")
                 self._pty.write("$OutputEncoding = [System.Text.Encoding]::UTF8\r\n")
+
+            # 同步 PTY 尺寸到 xterm.js 实际大小（修复启动期尺寸丢失导致的乱码）：
+            # PTY 启动前 fitAddon.fit() 的 onResize 被 _on_resize 丢弃（_pty 为空），
+            # 若 PTY 停在默认 80x24 而 xterm.js 宽度不同，ConPTY 输出的绝对光标
+            # 定位/换行按 80 列计算 → 渲染错位、字符重叠。fitTerminal() 会再次
+            # 触发 onResize → _on_resize → setwinsize 同步（此时 _pty 已就绪）。
+            try:
+                self.web.page().runJavaScript("fitTerminal()")
+            except Exception:
+                pass
 
             # 应用启动早期缓存的工作目录（软件启动时项目加载先于 PTY 就绪）
             if self._pending_cwd:
@@ -445,25 +488,32 @@ class TerminalWidget(QWidget):
                     # 检测提示符（命令完成）
                     if self._is_collecting_output and self._detect_prompt(text):
                         self._is_collecting_output = False
-                        if self._save_output_enabled and self._last_command and self._command_output_buffer:
+                        done_command = self._last_command
+                        if self._save_output_enabled and done_command and self._command_output_buffer:
                             full_output = "".join(self._command_output_buffer)
                             full_output = self._strip_prompt_from_output(full_output)
                             if full_output.strip():
-                                self._save_and_emit_command_result(self._last_command, full_output)
+                                self._save_and_emit_command_result(done_command, full_output)
                         self._save_output_enabled = False
                         self._command_output_buffer = []
                         self._last_command = ""
+                        # 直发命令完成（read 线程 → UI 线程自动队列）：不带落盘门槛、
+                        # 无输出的命令也算完成；本地任务执行链靠它串行推进
+                        if done_command:
+                            self.direct_command_finished.emit(done_command)
 
             except Exception:
                 break
 
     def start(self):
         """启动进程（若尚未启动）"""
+        self._accept_pty_start = True
         if not self._pty or not self._pty.isalive():
             self._init_pty()
 
     def stop(self):
         """终止进程"""
+        self._accept_pty_start = False
         self._running = False
         if self._pty:
             try:
@@ -492,23 +542,25 @@ class TerminalWidget(QWidget):
     @pyqtSlot(int, int)
     def _on_resize(self, cols: int, rows: int):
         """调整终端大小"""
-        if self._pty:
+        if self._pty and cols > 0 and rows > 0:
             try:
                 self._pty.setwinsize(rows, cols)
             except Exception:
                 pass
 
     # ---------- 命令执行 ----------
-    def execute_command_directly(self, command: str) -> None:
-        """程序内部执行命令（点击执行按钮时使用），会保存输出到文件。
+    def execute_command_directly(self, command: str) -> bool:
+        """程序内部执行命令（点击执行按钮时使用）。
 
         多行命令自动写入临时脚本文件执行，避免逐行输入导致的问题。
+        返回是否成功**发出**（空命令 / 终端未运行 → False）；命令何时跑完看
+        ``direct_command_finished``（提示符检测是启发式，交互式命令可能不回调）。
         """
         if not command:
-            return
+            return False
         if not self._pty or not self._pty.isalive():
             self._bridge.writeData.emit("[错误] 终端进程未运行\n")
-            return
+            return False
 
         self._save_output_enabled = True
         self._last_command = command
@@ -536,6 +588,7 @@ class TerminalWidget(QWidget):
                 self._pty.write(command + eol)
             except Exception:
                 pass
+        return True
 
     def _execute_multiline_command(self, command: str) -> None:
         """执行多行命令：写入临时脚本文件后调用终端执行。"""
@@ -693,7 +746,7 @@ class TerminalWidget(QWidget):
         self._step_title = step_title
 
     def _save_command_result(self, command: str, output: str) -> str | None:
-        """保存命令执行结果到 .workbuddy/results/ 目录"""
+        """保存命令执行结果到 .worknode/results/ 目录"""
         import datetime
         import random
 
@@ -701,7 +754,7 @@ class TerminalWidget(QWidget):
             return None
 
         try:
-            results_dir = os.path.join(self._project_path, ".workbuddy", "results")
+            results_dir = os.path.join(self._project_path, ".worknode", "results")
             os.makedirs(results_dir, exist_ok=True)
 
             timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -760,6 +813,20 @@ class TerminalWidget(QWidget):
         return normalized
 
     # ---------- 清理 ----------
+    def showEvent(self, event):
+        """终端变为可见时重新适配尺寸。
+
+        输出 Dock 在「开始工作」界面才显示：若 PTY 启动时容器不可见，
+        fitAddon.fit() 抛异常（0 尺寸）被忽略，PTY 会停在默认 80x24。
+        这里在每次可见时重新 fit，确保 ConPTY 与 xterm.js 宽度一致。
+        """
+        super().showEvent(event)
+        if self._pty and self._pty.isalive():
+            try:
+                self.web.page().runJavaScript("fitTerminal()")
+            except Exception:
+                pass
+
     def closeEvent(self, event):
         self.stop()
         event.accept()

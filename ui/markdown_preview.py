@@ -1,25 +1,138 @@
 """Markdown 预览控件 - 基于 QWebEngineView 增强渲染，支持代码块执行按钮"""
 
 import json
+import logging
 import os
 import re
 import html as _html
 from textwrap import dedent
+from typing import Callable
 import markdown as md_lib
 from dataclasses import dataclass
-from PyQt6.QtWidgets import QWidget, QVBoxLayout
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QMenu, QMessageBox
+from PyQt6.QtGui import QCursor
 from PyQt6.QtWebEngineWidgets import QWebEngineView
-from PyQt6.QtCore import Qt, pyqtSignal, QObject, pyqtSlot
+from PyQt6.QtWebEngineCore import QWebEngineSettings
+from PyQt6.QtCore import Qt, QUrl, QTimer, pyqtSignal, QObject, pyqtSlot
 from PyQt6.QtWebChannel import QWebChannel
 
 from config.settings import load_settings
-from core.task_list import (
+from ui.components.task_input_dialog import ask_task_text
+from ui.preview_exec import _STOPPED_EXIT, PreviewCommandRunner
+from core.ai_module.ai_run_group import (
+    RUN_COLORS,
+    build_run_group_open,
+    build_run_end_marker,
+    build_run_marker,
+    wrap_run_groups,
+)
+from core.md_plugins.exec_fences import extract_exec_fences
+from core.md_plugins.flowchart_ai import FLOW_STATUS_ALL, NOT_SUBMITTED_STATUSES, flow_status_label
+from core.md_plugins import PluginContext, extract_plugin_fences, restore_plugin_tokens
+from core.md_plugins.builtins import build_flow_run_button, build_local_run_button
+from core.md_plugins.plugin import get as plugin_get
+from core.md_plugins.task_list import (
+    STATUS_ALL,
+    STATUS_AI_DONE,
     STATUS_DONE,
-    STATUS_PENDING,
     TaskEntry,
+    parse_flow_ref,
     parse_task_sections,
     split_task_sections,
+    status_label,
+    strip_flow_ref,
 )
+
+
+# 内嵌静态资源目录（github-markdown-css / highlight.js / marked.js 本地副本）。
+# 模板里把 CDN 引用改为内联，保证 setHtml(data URL) 与 setUrl(file://) 两种
+# 加载方式都不依赖外网：QtWebEngine 默认 LocalContentCanAccessRemoteUrls=False，
+# file:// 页面加载不了 https:// CDN（大文档走临时文件 + setUrl，样式会全丢）。
+_ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "markdown_assets")
+_asset_cache: dict = {}
+
+
+def _read_asset(name: str) -> str:
+    """读取 ui/markdown_assets/ 下的内嵌资源（CSS/JS），带进程级缓存。"""
+    if name not in _asset_cache:
+        with open(os.path.join(_ASSET_DIR, name), "r", encoding="utf-8") as f:
+            _asset_cache[name] = f.read()
+    return _asset_cache[name]
+
+
+#: 预览内部执行结果块正文显示上限（字符）：保**尾部**（错误/退出信息在末尾），
+#: 全文在落盘文件里，块里只留必要的一段。
+_EXEC_DISPLAY_LIMIT = 200 * 1024
+
+
+def _clip_for_display(text: str) -> str:
+    """结果块正文超限时保尾部（头部加截断标记；全文看落盘文件）。"""
+    if len(text) <= _EXEC_DISPLAY_LIMIT:
+        return text
+    return "…（前文截断，完整输出见落盘文件）\n" + text[-_EXEC_DISPLAY_LIMIT:]
+
+
+def build_run_color_css() -> str:
+    """按 ``core/ai_run_group.RUN_COLORS`` 生成分组的按色样式（每色一条）。
+
+    由 Python 生成而非在 CSS 里手抄 8 份：颜色表与「下标怎么分配/怎么回退」
+    同源（``RUN_COLOR_COUNT`` = 颜色条数），改配色只改一处。
+    """
+    lines = []
+    for idx, color in enumerate(RUN_COLORS):
+        lines.append(
+            f'.ai-run-group[data-color="{idx}"] {{ border-color: {color}55; }}'
+            f'\n.ai-run-group[data-color="{idx}"] > .ai-run-head {{ '
+            f"border-bottom-color: {color}55; }}\n"
+            f'.ai-run-group[data-color="{idx}"] .ai-run-prefix {{ color: {color}; }}'
+            f'\n.ai-run-group[data-color="{idx}"] .ai-run-status {{ color: {color}; }}'
+        )
+    return "\n".join(lines)
+
+
+# ── AskUser/confirm 卡片 statement 的 markdown 渲染 ──────────────────────────
+# 卡片 statement 超过此字符数时默认折叠（防 AI 失控写长文淹没卡片窗口）。
+_ASK_FOLD_CHARS = 300
+# md 渲染产物里 <a href> 的 scheme 白名单（其余换 #）：卡片页面挂 QWebChannel
+# 桥，javascript: 这类伪协议绝不能落卡。
+_ASK_HREF_RE = re.compile(r'(<a\s+[^>]*href=")([^"]*)(")', re.IGNORECASE)
+_ASK_HREF_OK = ("http://", "https://", "ftp://", "file://", "mailto:", "#")
+
+
+def _ask_md_html(text: str) -> str:
+    """把卡片 statement 渲染成 markdown HTML（灭内联 HTML → md → href 白名单）。
+
+    先 :func:`html.escape(quote=False)` 灭掉内联 HTML（``<script>`` 之类以文本
+    落卡、不进 DOM），再交给 md_lib（与主渲染同源的扩展集）。产物里的链接再过
+    scheme 白名单——escape 后 href 只可能来自 md 链接语法，但仍可能是
+    ``javascript:``（python-markdown 无 sanitizer）。
+    """
+    safe = _html.escape(str(text), quote=False)
+    out = md_lib.markdown(safe, extensions=["extra", "tables", "fenced_code", "sane_lists"])
+
+    def _fix(m: "re.Match") -> str:
+        href = m.group(2)
+        if href.startswith(_ASK_HREF_OK):
+            return m.group(0)
+        return f"{m.group(1)}#{m.group(3)}"
+
+    return _ASK_HREF_RE.sub(_fix, out)
+
+
+def _ask_raw_attr(text: str) -> str:
+    """statement 原文编进 ``data-raw`` 属性（onAskSubmit 回传原文的唯一来源）。
+
+    三段转义缺一不可：``escape(quote=True)`` 管引号/尖括号；``\\n→&#10;`` 防
+    ``_FENCED_BLOCK_PROTECT_RE`` 把属性里落到行首的 ``` 围栏提走（会破坏属性
+    结构）；``://→&#58;//`` 防 ``_auto_link_urls`` 改写 URL（作答回传的
+    question 与落盘记录失配 → 答复永远配不上对）。浏览器 getAttribute 把
+    数字字符引用解码回原文。
+    """
+    return (
+        _html.escape(str(text), quote=True)
+        .replace("\n", "&#10;")
+        .replace("://", "&#58;//")
+    )
 
 
 @dataclass
@@ -34,10 +147,45 @@ class TaskDisplayItem:
 
 class _JsBridge(QObject):
     """JavaScript 桥接对象，用于接收前端点击事件"""
-    execute_requested = pyqtSignal(int, str)
     execute_with_code_requested = pyqtSignal(int, str, str)
     ask_user_answered = pyqtSignal(str, str)  # (question_id, answer_json)
-    task_toggle_requested = pyqtSignal(str, str)  # (task_title, "pending"|"done")
+    permission_answered = pyqtSignal(str, str)  # (request_id, decision_json)
+    task_toggle_requested = pyqtSignal(str, str)  # (task_title, 状态名，见 core.md_plugins.task_list.STATUS_ALL)
+    task_context_requested = pyqtSignal(str, int, str)
+    # (流水线名, 任务标题, 节点 id, 状态名，见 core.md_plugins.flowchart_ai.FLOW_STATUS_ALL)。
+    # 任务标题是必需的定位维度——状态按**调用处**存，两个任务引用同一条流水线时
+    # 只按节点 id 写回会改错那个调用处。
+    flow_toggle_requested = pyqtSignal(str, str, str, str)
+    # (流水线名, 任务标题)：点了「▶ 执行流程」，由宿主的执行器逐节点串行跑
+    flow_run_requested = pyqtSignal(str, str)
+    loop_action_requested = pyqtSignal(str, str)
+    # (任务标题)：点了本地执行任务卡片上的「▶ 本地执行」——宿主直接跑任务
+    # 正文里的命令围栏（不经 AI）
+    task_run_requested = pyqtSignal(str)
+    # (question_id)：非阻塞卡片上的「▶ 立即处理」——把已确认的答复当场交给 AI
+    pending_process_requested = pyqtSignal(str)
+    # (question_id)：非阻塞卡片上的「🗑 删除」——用户主动丢弃这条待确认
+    pending_ignore_requested = pyqtSignal(str)
+    card_analysis_requested = pyqtSignal(str)
+    human_task_requested = pyqtSignal(str)
+    pending_delete_requested = pyqtSignal(str)
+    # (question_id)：非阻塞卡片上的「🔄 复现」——宿主 resume 该卡片所在会话、
+    # 把 AI 调工具时留下的 repro 复现指令发给 AI，让它重新呈现该场景
+    pending_repro_requested = pyqtSignal(str)
+    # (块索引)：双击了带 data-wb-edit 的渲染块，请求进入就地编辑
+    edit_block_requested = pyqtSignal(str)
+    # (job_id)：预览内部执行结果块上的「⏹ 停止」——停当前在跑的一次性作业
+    exec_stop_requested = pyqtSignal(str)
+    # (块索引, 新源码, 页面滚动位置)：就地编辑完成且内容有变，宿主写回源文件。
+    # 未改动/取消走页面内还原（不发这个信号），避免无谓的整页重渲。
+    edit_block_committed = pyqtSignal(str, str, str)
+    edit_block_drafted = pyqtSignal(str, str, str)
+    edit_block_cancelled = pyqtSignal(str)
+    edit_preview_requested = pyqtSignal(str, str, str)
+
+    @pyqtSlot(str, str, str)
+    def onEditPreview(self, idx: str, value: str, revision: str):
+        self.edit_preview_requested.emit(idx, value, revision)
 
     @pyqtSlot(int, str, str)
     def onExecuteClicked(self, index: int, terminal_type: str, code: str):
@@ -50,9 +198,88 @@ class _JsBridge(QObject):
         self.ask_user_answered.emit(question_id, answer_json)
 
     @pyqtSlot(str, str)
+    def onPermissionAnswered(self, request_id: str, decision_json: str):
+        """权限卡片用户作答回调（允许/拒绝/全部允许）"""
+        self.permission_answered.emit(request_id, decision_json)
+
+    @pyqtSlot(str, str)
     def onTaskToggle(self, title: str, status: str):
         """任务列表勾选状态切换回调"""
         self.task_toggle_requested.emit(title, status)
+
+    @pyqtSlot(str, int, str)
+    def onTaskContext(self, idx: str, row: int, scroll: str):
+        self.task_context_requested.emit(idx, row, scroll)
+
+    @pyqtSlot(str, str, str, str)
+    def onFlowToggle(self, name: str, task_title: str, node_id: str, status: str):
+        """流水线节点状态切换回调（按**调用处**定位：名 + 任务标题 + 节点 id）"""
+        self.flow_toggle_requested.emit(name, task_title, node_id, status)
+
+    @pyqtSlot(str, str)
+    def onLoopAction(self, key: str, action: str):
+        self.loop_action_requested.emit(key, action)
+
+    @pyqtSlot(str, str)
+    def onFlowRun(self, name: str, task_title: str):
+        """「▶ 执行流程」点击回调（流水线名 + 归属任务标题）"""
+        self.flow_run_requested.emit(name, task_title)
+
+    @pyqtSlot(str)
+    def onTaskRun(self, title: str):
+        """本地执行任务「▶ 本地执行」点击回调（按任务标题定位）"""
+        self.task_run_requested.emit(title)
+
+    @pyqtSlot(str)
+    def onPendingProcess(self, question_id: str):
+        """非阻塞卡片「▶ 立即处理」回调"""
+        self.pending_process_requested.emit(question_id)
+
+    @pyqtSlot(str)
+    def onPendingIgnore(self, question_id: str):
+        self.pending_ignore_requested.emit(question_id)
+
+    @pyqtSlot(str)
+    def onCardAnalysis(self, question_id: str):
+        self.card_analysis_requested.emit(question_id)
+
+    @pyqtSlot(str)
+    def onHumanTask(self, question_id: str):
+        self.human_task_requested.emit(question_id)
+
+    @pyqtSlot(str)
+    def onPendingDelete(self, question_id: str):
+        """非阻塞卡片「🗑 删除」回调"""
+        self.pending_delete_requested.emit(question_id)
+
+    @pyqtSlot(str)
+    def onPendingRepro(self, question_id: str):
+        """非阻塞卡片「🔄 复现」回调（不随作答态门控——pending/answered/consumed 都可复现）"""
+        self.pending_repro_requested.emit(question_id)
+
+    @pyqtSlot(str)
+    def onEditBlock(self, idx: str):
+        """双击渲染块回调（请求进入就地编辑）"""
+        self.edit_block_requested.emit(idx)
+
+    @pyqtSlot(str, str, str)
+    def onEditBlockCommit(self, idx: str, value: str, scroll_y: str):
+        """就地编辑完成回调（内容有变化才发）"""
+        self.edit_block_committed.emit(idx, value, scroll_y)
+
+    @pyqtSlot(str, str, str)
+    def onEditBlockDraft(self, idx: str, value: str, scroll_y: str):
+        """输入中实时同步草稿，宿主只暂存，不触发重渲。"""
+        self.edit_block_drafted.emit(idx, value, scroll_y)
+
+    @pyqtSlot(str)
+    def onEditBlockCancel(self, idx: str):
+        self.edit_block_cancelled.emit(idx)
+
+    @pyqtSlot(str)
+    def onExecStop(self, job_id: str):
+        """预览内部执行「⏹ 停止」回调（按 job_id 停当前作业）"""
+        self.exec_stop_requested.emit(job_id)
 
 
 class MarkdownPreview(QWidget):
@@ -61,47 +288,242 @@ class MarkdownPreview(QWidget):
     支持代码块高亮、表格、TOC 等，同时为 wsl/powershell/gitbash 代码块添加执行按钮。
     """
 
-    # 信号：请求执行命令 (command, terminal_type)
-    execute_command = pyqtSignal(str, str)
     # 信号：请求保存（Ctrl+S）
     save_requested = pyqtSignal()
     # 信号：AskUserQuestion 用户已作答 (question_id, answer_json)
     ask_user_answered = pyqtSignal(str, str)
-    # 信号：任务列表勾选切换 (task_title, "pending"|"done")
+    # 信号：权限卡片用户已作答 (request_id, decision_json)
+    permission_answered = pyqtSignal(str, str)
+    # 信号：任务列表状态切换 (task_title, 状态名，见 core.md_plugins.task_list.STATUS_ALL)
     task_toggle_requested = pyqtSignal(str, str)
+    # 信号：流水线节点状态切换 (流水线名, 任务标题, 节点 id, 状态名)
+    # —— 状态按**调用处**存，任务标题是必需的第二定位维度
+    flow_toggle_requested = pyqtSignal(str, str, str, str)
+    # 信号：请求执行整条流水线（流水线名, 任务标题）——宿主执行器逐节点串行跑
+    flow_run_requested = pyqtSignal(str, str)
+    loop_action_requested = pyqtSignal(str, str)
+    # 信号：本地执行任务「▶ 本地执行」(任务标题) —— 宿主直接跑命令围栏、不经 AI
+    task_run_requested = pyqtSignal(str)
+    # 信号：非阻塞卡片「▶ 立即处理」(question_id) —— 答复当场交给 AI
+    pending_process_requested = pyqtSignal(str)
+    # 信号：非阻塞卡片「🗑 删除」(question_id)
+    pending_ignore_requested = pyqtSignal(str)
+    pending_delete_requested = pyqtSignal(str)
+    # 信号：非阻塞卡片「🔄 复现」(question_id) —— 宿主 resume 卡片会话让 AI 重现场景
+    pending_repro_requested = pyqtSignal(str)
+    # 信号：预览块就地编辑提交 (块索引, 新源码, 页面滚动位置) —— 宿主写回源文件。
+    # 只在 enable_inline_edit() 开启（开始工作编辑器的预览页）时才会有块被标记/
+    # 被双击；ai_out 等只读预览不开启，信号永不发射。
+    edit_block_committed = pyqtSignal(str, str, str)
+    edit_block_drafted = pyqtSignal(str, str, str)
+    edit_block_cancelled = pyqtSignal(str)
+
+    # 完整 HTML 超过此字节数时，改用临时文件 + setUrl(file://) 加载。
+    # setHtml 内部把整份 HTML 编码成 data URL（中文 percent-encoding 会显著膨胀），实测
+    # ~1.7MB HTML 的导航会静默失败（页面空白、loadFinished 不触发），
+    # 表现为「切换项目后 ai_out.md 不显示」。file:// 无此限制。
+    # 阈值取 1MB（×1.33 ≈ 1.33MB data URL，离 ~2MB 上限留有余量）：模板本体
+    # 已 ~200KB（内联 css/js + 就地编辑脚本），200KB 阈值会让**所有**渲染
+    # （哪怕空文档）都走临时文件路径——小文档高频 setUrl + 落盘纯属浪费。
+    _LARGE_HTML_BYTES = 1024 * 1024
+    # 页面加载看门狗超时（毫秒）：超过仍未就绪视为 loadFinished 丢失
+    _LOAD_WATCHDOG_MS = 15000
+    # 就地编辑开关的类级默认（关闭）：`__new__` 直装的验证桩实例不经 __init__，
+    # 渲染主路径要能安全读它（关闭时整个标记路径零参与）。
+    _inline_edit = False
+    _restore_scroll_y = None
+    # 整篇文档供给者（None = 传入文本自身就是整篇）。类级默认与 _inline_edit 同理：
+    # `__new__` 直装的验证桩不经 __init__ 也能安全读。
+    _document_provider = None
+    _render_recovery_attempts = 0
+    _force_file_render = False
 
     # 预编译正则（避免每次渲染重复编译）
     _LESSON_RE = re.compile(r"^@LESSON\s+([^\s(]+)(?:\(([^)]+)\))?\s*$", re.MULTILINE)
-    _CODE_BLOCK_RE = re.compile(
-        r'<pre><code class="language-(\w+)">(.*?)</code></pre>', re.DOTALL
-    )
     _OUTPUT_RE = re.compile(r"^[ \t]*@OUTPUT\s+(.+)$", re.MULTILINE)
-    # 代码块内的 OUT: 行（声明执行结果文件路径，渲染时显示内容）
-    _OUT_LINE_RE = re.compile(r"^[ \t]*OUT:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._code_blocks: list[dict] = []  # 存储代码块信息
         self._buffer = ""  # 累积原始 markdown 文本
         self._page_initialized = False  # 页面是否已初始化
+        # WebEngine 页面加载状态：setHtml 是异步加载，加载期间增量 runJavaScript
+        # 会在旧页面上下文执行并被新文档顶掉导致内容丢失。用 loadStarted/loadFinished
+        # 计数追踪，未就绪时 append 回退全量重渲（_buffer 全量），保证显示与 buffer 一致。
+        self._page_ready = True
+        self._load_count = 0  # 进行中的页面加载数
+        self._needs_render = False  # 加载期间有追加 → 加载完成后需重渲一次
+        self._rendered_buffer = ""  # 最后一次渲染进页面的 buffer（用于加载完成后的补齐）
+        # 追加日志（按序回放）：("md", 原始markdown) 或 ("html", 已组装HTML块)。
+        # 页面未就绪时 append 回退全量重渲，必须按序重放全部追加（含不写进 _buffer
+        # 的 HTML 块：操作结果/差异/提问卡片等），否则这些内容会在重渲时丢失。
+        self._append_log: list[tuple[str, str]] = []
         self._lesson_cache: dict[str, str] = {}  # LESSON 内容缓存
         self._lesson_counter = 0
         self._action_placeholders: dict[str, str] = {}  # 操作占位符缓存 {action_id: markdown_placeholder}
         self._project_path: str = ""  # 项目根目录路径（用于解析相对路径）
         self._last_task_items: list[dict] = []  # 最近一次任务看板快照
+        # 最近一次的流水线按钮态：{流水线名: (state, detail)}。**跨整页重渲存活**——
+        # 切编辑页再切回预览会 _refresh_preview 重建文档，按钮会回到默认态；
+        # 这里留着最终态，在每次 loadFinished 后自动补推（与 _last_task_items 同款机制）。
+        # 键 = (流水线名, 任务标题)：状态按**调用处**记，两个调用处的按钮态各自独立
+        self._last_pipeline_states: dict[tuple[str, str], tuple[str, str]] = {}
+        # 大文档用临时文件 + setUrl 加载（setHtml 的 data URL 有长度限制），
+        # 记录当前临时文件以便替换/清空时清理。
+        self._temp_html_path: str | None = None
+        # 渲染看门狗：setHtml/setUrl 的 loadFinished 可能因导航被顶掉/失败而丢失，
+        # 导致 _page_ready 永久为 False、后续 append 全部被延迟。每次 _render 递增
+        # 令牌并调度单次看门狗，超时仍未就绪则强制恢复（必要时重渲）。
+        self._last_render_token = 0
+        # 「紧接着这次 append 归属哪个 run 的分组」（空 = 未分组，落在 #content-container）。
+        # 同项目并发 run 共享本控件，但**每次 append 都自带归属**，故单值字段足够：
+        # 由 MainWindow 的槽在 append 之前紧邻 set_active_run（Qt 信号槽在 UI 线程
+        # 串行投递，两次 append 之间不会插进另一条 run 的槽）——不给 10 个
+        # append_* 方法各加一个 run 形参，见 set_active_run 的说明。
+        self._active_run_id: str = ""
+        # run_id → (表头文字, 颜色下标)：切换回某条 run 时要能重建它的标记行
+        # （标记只在切换时补写，见 _switch_run_marker）。
+        self._run_labels: dict[str, tuple[str, int]] = {}
+        # 最近一次真正写进 _buffer/_append_log 的标记所属 run（"" = 尚未写/已收尾）。
+        # 它是「内容归属只在切换时才补一行标记」的依据，与落盘的标记行同源。
+        self._last_marker_run_id: str = ""
+        # Typora 式就地编辑：默认关闭（ai_out 等只读预览不标记、双击无响应），
+        # 仅开始工作的步骤预览页 enable_inline_edit() 打开。
+        self._inline_edit = False
+        # 可编辑块登记表：每次全量重渲时重建，索引即 DOM 上的 data-wb-edit 值。
+        # 条目 = {"kind": "plugin"|"task"|"code", "raw": 原始源码, "nth": 同文重复序号}。
+        # 增量 append（页面未整页重渲）时只追加，与 _code_blocks 的活引用同思路。
+        self._edit_sources: list[dict] = []
+        # 整页重渲后要恢复的滚动位置（就地编辑提交 → set_markdown 重渲 → 滚回原处，
+        # 否则每次提交都把用户打回顶部）。None = 无需恢复。
+        self._restore_scroll_y: float | dict | None = None
+        # 预览内部一次性执行（▶ 按钮 / 本地任务链共用，见 ui/preview_exec.py）：
+        # 隐藏 PTY 跑完即退（进程退出=完成、真实退出码），结果块渲染在代码块
+        # 下方，输出全文落盘 <项目>/.worknode/output/exec_*.log。
+        self._exec_runner = PreviewCommandRunner(parent=self)
+        self._exec_runner.job_output.connect(self._on_exec_job_output)
+        self._exec_runner.job_finished.connect(self._on_exec_job_finished)
+        # job_id → ▶ 按钮来源代码块索引（None = 本地任务链，结果块挂容器末尾）。
+        # 作业完成后即弹出；不清理的孤儿条目只影响已结束 job 的迟到信号（被
+        # membership 检查丢弃），不占资源。
+        self._exec_job_index: dict[str, int | None] = {}
+        # job_id → 完成回调 (exit_code, 输出路径)（本地任务链推进用，见 start_work）
+        self._exec_callbacks: dict[str, Callable] = {}
         self._init_ui()
 
     def set_project_path(self, path: str) -> None:
-        """设置项目根目录路径，用于解析 @OUTPUT 等相对路径"""
+        """设置项目根目录路径（@OUTPUT 相对路径解析 + 预览内部执行工作目录）"""
         self._project_path = path
+        self._exec_runner.set_cwd(path)
+
+    def set_document_provider(self, provider) -> None:
+        """注入「整篇文档」供给者（ctx.document 的回查源，渲染范围不变）。
+
+        默认 None：set_markdown 传入的文本自身就是整篇（ai_out / 技能面板 / 帮助
+        对话框等整篇渲染场景）。分步编辑的宿主（ScheduleEditor）传入回调（如
+        ``document_text()``）——``flow_status`` 调用处要按名回查 ``flowchart_ai``
+        定义围栏，而「定义集中在 # 项目任务计划、引用散在各 # 步骤」时步骤内回查
+        必落空，预览只能出降级块（真机 second 项目报过「⚠️ 没找到名为 X 的流水线
+        定义」）。供给者在每次渲染时求值；返回空或抛异常都回落传入文本。
+        """
+        self._document_provider = provider
+
+    def _lookup_document(self, text: str) -> str:
+        """ctx.document 的取值：供给者优先（跨步骤定义回查），空/异常回落传入文本。"""
+        if self._document_provider is None:
+            return text
+        try:
+            return self._document_provider() or text
+        except Exception:
+            return text
+
+    # ------------------------------------------------------------------
+    # Typora 式双击就地编辑（仅 enable_inline_edit 开启的预览实例生效）
+    # ------------------------------------------------------------------
+
+    def enable_inline_edit(self) -> None:
+        """开启「双击渲染块 → 就地编辑源码」交互（开始工作的步骤预览页）。
+
+        开启后渲染时才会给插件块/任务列表/普通代码块注入 data-wb-edit 标记；
+        只读预览（ai_out / 技能面板等）不调用本方法，行为与从前完全一致。
+        """
+        self._inline_edit = True
+
+    def editable_source(self, idx: int) -> dict | None:
+        """取可编辑块登记条目（{"kind", "raw", "nth"}）；越界/未开启返回 None"""
+        if 0 <= idx < len(self._edit_sources):
+            return self._edit_sources[idx]
+        return None
+
+    def _on_edit_block(self, idx: str) -> None:
+        """双击某渲染块：往页面注入 textarea 进入编辑态（未开启则忽略）"""
+        if not self._inline_edit:
+            return
+        entry = self.editable_source(int(idx) if idx.isdigit() else -1)
+        if entry is None:
+            return
+        # wbBeginEdit 是模板里的全局函数；raw 经 json.dumps 转成 JS 字符串字面量
+        # （runJavaScript 直接求值 JS，不经 <script> 标签解析，无标签逃逸问题）
+        self.web.page().runJavaScript(
+            f"wbBeginEdit({int(idx)}, {json.dumps(entry['raw'], ensure_ascii=False)})"
+        )
+
+    def _on_edit_preview(self, idx: str, value: str, revision: str) -> None:
+        """Render a draft without changing the live page's source/command registry."""
+        if not self._inline_edit or not idx.isdigit():
+            return
+        if self.editable_source(int(idx)) is None:
+            return
+        renderer = MarkdownPreview.__new__(MarkdownPreview)
+        renderer._inline_edit = False
+        renderer._code_blocks = []
+        renderer._lesson_cache = dict(self._lesson_cache)
+        renderer._lesson_counter = 0
+        renderer._action_placeholders = {}
+        renderer._project_path = self._project_path
+        renderer._document_provider = self._document_provider
+        try:
+            html = renderer._markdown_to_html(value)
+        except Exception as exc:
+            html = '<p>预览暂不可用：' + _html.escape(str(exc)) + '</p>'
+        self.web.page().runJavaScript(
+            f"wbUpdateEditPreview({json.dumps(idx)}, {json.dumps(revision)}, "
+            f"{json.dumps(html, ensure_ascii=False)})"
+        )
+
+    def inline_edit_commit_failed(self, idx: str) -> None:
+        """保存失败时保留 textarea，并解除提交锁供用户继续编辑或重试。"""
+        if idx.isdigit():
+            self.web.page().runJavaScript(f"wbEditCommitFailed({int(idx)})")
 
     def _init_ui(self):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
+        self._render_error_bar = QWidget(self)
+        error_layout = QHBoxLayout(self._render_error_bar)
+        self._render_error_label = QLabel("预览暂时无法显示，内容已保留。", self._render_error_bar)
+        self._render_error_label.setWordWrap(True)
+        error_layout.addWidget(self._render_error_label, 1)
+        retry = QPushButton("重新显示", self._render_error_bar)
+        retry.clicked.connect(self._retry_render)
+        error_layout.addWidget(retry)
+        self._render_error_bar.hide()
+        layout.addWidget(self._render_error_bar)
         self.web = QWebEngineView(self)
+        # 测试证据轮播使用 file:/// 原图并按步骤惰性加载。卡片页自身也会切到
+        # file:/// 临时 HTML；不要依赖 Qt/Chromium 不同版本的默认策略，否则
+        # 路径和文件都正确时仍会触发 img.onerror，界面只剩“截图无法加载”。
+        self.web.settings().setAttribute(
+            QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True
+        )
         layout.addWidget(self.web)
+
+        # 追踪页面加载状态：加载期间增量 append 的 runJavaScript 会丢，须等页面就绪
+        self.web.loadStarted.connect(self._on_web_load_started)
+        self.web.loadFinished.connect(self._on_web_load_finished)
+        self.web.renderProcessTerminated.connect(self._on_render_process_terminated)
 
         # 安装事件过滤器，捕获键盘快捷键
         self.web.installEventFilter(self)
@@ -111,18 +533,39 @@ class MarkdownPreview(QWidget):
         self._bridge = _JsBridge(self)
         self._bridge.execute_with_code_requested.connect(self._on_execute_clicked)
         self._bridge.ask_user_answered.connect(self.ask_user_answered)
+        self._bridge.permission_answered.connect(self.permission_answered)
         self._bridge.task_toggle_requested.connect(self.task_toggle_requested)
+        self._bridge.task_context_requested.connect(self._on_task_context)
+        self._bridge.flow_toggle_requested.connect(self.flow_toggle_requested)
+        self._bridge.flow_run_requested.connect(self.flow_run_requested)
+        self._bridge.loop_action_requested.connect(self.loop_action_requested)
+        self._bridge.task_run_requested.connect(self.task_run_requested)
+        self._bridge.pending_process_requested.connect(self.pending_process_requested)
+        self._bridge.pending_ignore_requested.connect(self.pending_ignore_requested)
+        self._bridge.card_analysis_requested.connect(self._refresh_card_analysis, Qt.ConnectionType.QueuedConnection)
+        self._bridge.human_task_requested.connect(self._open_human_task, Qt.ConnectionType.QueuedConnection)
+        self._bridge.pending_delete_requested.connect(self.pending_delete_requested)
+        self._bridge.pending_repro_requested.connect(self.pending_repro_requested)
+        # 双击编辑：进入编辑由预览自己注入 textarea（宿主不参与）；提交才上报宿主
+        self._bridge.edit_block_requested.connect(self._on_edit_block)
+        self._bridge.edit_block_drafted.connect(self.edit_block_drafted)
+        self._bridge.edit_block_cancelled.connect(self.edit_block_cancelled)
+        self._bridge.edit_block_committed.connect(self.edit_block_committed)
+        self._bridge.edit_preview_requested.connect(self._on_edit_preview)
+        # 预览内部执行：⏹ 停止按钮
+        self._bridge.exec_stop_requested.connect(self._on_exec_stop_requested)
         self._channel.registerObject("bridge", self._bridge)
         self.web.page().setWebChannel(self._channel)
 
-        # 基础 HTML 模板
-        self._html_template = """<!DOCTYPE html>
+        # 基础 HTML 模板（CDN 资源改为内联本地副本，见模块顶部 _read_asset 说明）
+        self._html_template = (
+            """<!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.3.0/github-markdown.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <style>@@GITHUB_MARKDOWN_CSS@@</style>
+    <style>@@HIGHLIGHT_GITHUB_CSS@@</style>
+    <script>@@HIGHLIGHT_JS@@</script>
     <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
     <script>
         // 初始化 WebChannel
@@ -138,6 +581,76 @@ class MarkdownPreview(QWidget):
             var codeEl = document.getElementById('code-' + index);
             var code = codeEl ? codeEl.innerText : '';
             bridge.onExecuteClicked(index, terminalType, code);
+        }
+
+        // 预览内部执行结果块上的「⏹ 停止」：结果块带 data-job-id，交回宿主
+        function onExecStopClick(btn) {
+            if (!bridge || !btn) return;
+            var block = btn.closest('details.exec-result');
+            if (!block) return;
+            var jobId = block.getAttribute('data-job-id') || '';
+            if (jobId) bridge.onExecStop(jobId);
+        }
+
+        // 预览内部执行结果块（create-or-update）：宿主每次输出/状态变化都调它。
+        //   jobId        - 作业 id（data-job-id 定位，整页重渲后同 job 也能重建）
+        //   stateClass   - exec-running / exec-ok / exec-err / exec-stopped
+        //   statusText   - summary 上的状态文字（⏳ 运行中… / ✅ exit 0 / …）
+        //   output       - 输出正文（null = 不动正文，只刷状态行）
+        //   pathText     - 落盘文件名提示（空串 = 未落盘，不显示）
+        //   anchorIndex  - 来源代码块索引（null = 本地任务链 → 容器末尾）
+        // 动态 DOM 不进宿主 buffer：整页重渲会把它冲掉，宿主靠下一次输出 tick
+        // 重建运行中块；已完成块丢失靠盘上文件兜底（已接受的取舍）。
+        function wbExecResult(jobId, stateClass, statusText, output, pathText, anchorIndex) {
+            if (!jobId) return;
+            var block = document.querySelector(
+                'details.exec-result[data-job-id="' + jobId + '"]');
+            if (!block) {
+                block = document.createElement('details');
+                block.className = 'exec-result';
+                block.setAttribute('data-job-id', jobId);
+                block.setAttribute('open', '');
+                block.innerHTML = '<summary><span class="exec-status"></span>'
+                    + '<button type="button" class="exec-stop-btn" '
+                    + 'onclick="onExecStopClick(this)">⏹ 停止</button>'
+                    + '<span class="exec-path"></span></summary>'
+                    + '<pre><code></code></pre>';
+                var anchor = null;
+                if (typeof anchorIndex === 'number' && anchorIndex >= 0) {
+                    var codeEl = document.getElementById('code-' + anchorIndex);
+                    if (codeEl && codeEl.closest) {
+                        anchor = codeEl.closest('.collapsible-code-block');
+                    }
+                }
+                if (anchor && anchor.parentNode) {
+                    // 同一代码块多次执行按时间序堆叠：越过锚点后**连续**的
+                    // 结果块链，插在链尾（最新在下）
+                    var ref = anchor;
+                    while (ref.nextSibling) {
+                        var nx = ref.nextSibling;
+                        if (nx.nodeType === 1 && nx.classList
+                                && nx.classList.contains('exec-result')) {
+                            ref = nx;
+                        } else {
+                            break;
+                        }
+                    }
+                    ref.parentNode.insertBefore(block, ref.nextSibling);
+                } else {
+                    var container = wbAppendTarget('');
+                    if (container) container.appendChild(block);
+                    else document.body.appendChild(block);
+                }
+            }
+            block.className = 'exec-result ' + stateClass;
+            var st = block.querySelector('.exec-status');
+            if (st) st.textContent = statusText;
+            var stopBtn = block.querySelector('.exec-stop-btn');
+            if (stopBtn) stopBtn.style.display = (stateClass === 'exec-running') ? '' : 'none';
+            var p = block.querySelector('.exec-path');
+            if (p) p.textContent = pathText || '';
+            var code = block.querySelector('pre code');
+            if (code && output !== null && output !== undefined) code.textContent = output;
         }
 
         // 页面加载完成后高亮代码
@@ -222,7 +735,9 @@ class MarkdownPreview(QWidget):
             block.querySelectorAll('.ask-user-question').forEach(function(qdiv) {
                 var qidx = qdiv.getAttribute('data-qidx');
                 var qtextEl = qdiv.querySelector('.ask-q-text');
-                var qtext = qtextEl ? qtextEl.innerText : '';
+                // 优先 data-raw 原文（markdown 渲染/折叠后 innerText 与落盘记录
+                // 必然失配，答复按 question 原文配对）；读不到再退 innerText
+                var qtext = qtextEl ? (qtextEl.getAttribute('data-raw') || qtextEl.innerText) : '';
                 var ftEl = qdiv.querySelector('.ask-freetext');
                 var ftVal = ftEl ? ftEl.value.trim() : '';
                 var sel = (askSelections[qid] && askSelections[qid][qidx]) || [];
@@ -233,16 +748,445 @@ class MarkdownPreview(QWidget):
             if (bridge) {
                 bridge.onAskAnswered(qid, JSON.stringify({ answered: true, responses: responses }));
             }
+            // 非阻塞卡片：作答后当场点亮「▶ 立即处理」（此前是置灰的）
+            var proc = block.querySelector('.pending-process');
+            if (proc) proc.classList.remove('disabled');
         }
 
-        // 任务列表勾选切换：把状态回传 Python
-        function onTaskToggle(cb) {
-            if (!bridge) return;
-            var item = cb.closest ? cb.closest('.task-item') : null;
-            var title = cb.getAttribute('data-title') || '';
-            var status = cb.checked ? 'done' : 'pending';
-            if (title) bridge.onTaskToggle(title, status);
+        // 非阻塞卡片：「▶ 立即处理」——把已确认的答复当场交给 AI（由宿主决定能否起 run）
+        function onPendingProcess(btn) {
+            var block = btn.closest('.ask-user-block');
+            if (!block) return;
+            if (btn.classList.contains('disabled')) return;
+            if (bridge) { bridge.onPendingProcess(block.id.replace('ask-', '')); }
         }
+
+        // 非阻塞卡片：「🗑 删除」——用户主动丢弃（宿主删记录 + 移除卡片）
+        function onPendingIgnore(btn) {
+            var block = btn.closest('.ask-user-block');
+            if (block && bridge) bridge.onPendingIgnore(block.id.replace('ask-', ''));
+        }
+
+        function onPendingDelete(btn) {
+            var block = btn.closest('.ask-user-block');
+            if (!block) return;
+            if (bridge) { bridge.onPendingDelete(block.id.replace('ask-', '')); }
+        }
+
+        // 非阻塞卡片：「🔄 复现」——resume 该卡片所在会话、把 AI 留下的复现
+        // 指令发给 AI 重现该场景。不设守卫（镜像删除：作答前后都可再复现）。
+        function onPendingRepro(btn) {
+            var block = btn.closest('.ask-user-block');
+            if (!block) return;
+            if (bridge) { bridge.onPendingRepro(block.id.replace('ask-', '')); }
+        }
+
+        // 权限卡片：一键 允许/拒绝（可选「本次运行内全部允许」），就地锁定并回传 Python
+        function onPermissionSelect(btn, allow) {
+            var block = btn.closest('.permission-block');
+            if (!block || block.classList.contains('answered')) return;
+            var rid = block.id.replace('perm-', '');
+            var cb = block.querySelector('.perm-always-check');
+            var always = !!(cb && cb.checked);
+            block.classList.add('answered');
+            var note = document.createElement('div');
+            note.className = 'perm-note';
+            note.textContent = allow ? ('✅ 已允许' + (always ? '（本次运行内全部允许）' : '')) : '❌ 已拒绝';
+            block.appendChild(note);
+            if (bridge) {
+                bridge.onPermissionAnswered(rid, JSON.stringify({allow: !!allow, always: always}));
+            }
+        }
+
+        // 任务列表状态：下拉框直选目标状态（选项顺序与标签由 Python 注入，勿硬编码）
+        var TASK_STATUS_ORDER = @@TASK_STATUS_ORDER@@;
+        var TASK_STATUS_LABELS = @@TASK_STATUS_LABELS@@;
+        window.TASK_STATUS_ORDER = TASK_STATUS_ORDER;
+        window.TASK_STATUS_LABELS = TASK_STATUS_LABELS;
+        function wbScrollAnchor(el) {
+            return JSON.stringify({
+                y: Math.round(window.scrollY || 0),
+                idx: String((el && el.dataset && el.dataset.wbEdit) || ''),
+                top: Math.round(el && el.getBoundingClientRect ? el.getBoundingClientRect().top : 0)
+            });
+        }
+        document.addEventListener('contextmenu', function(ev) {
+            if (ev.target.closest('[data-plugin-instance]')) return;
+            var block = ev.target.closest('.task-list-block[data-wb-edit]');
+            if (!block || !bridge || block.closest('.wb-editing, .wb-edit-preview')) return;
+            if (block !== ev.target.closest('.task-list-block')) return;
+            var body = block.querySelector('.task-list-body');
+            var item = ev.target.closest('.task-item');
+            var rows = body ? Array.from(body.children).filter(function(el) { return el.classList.contains('task-item'); }) : [];
+            ev.preventDefault();
+            ev.stopPropagation();
+            bridge.onTaskContext(block.dataset.wbEdit, rows.indexOf(item), wbScrollAnchor(block));
+        });
+
+        function onTaskStatusChange(sel) {
+            if (sel.closest('[data-plugin-instance]') || sel.disabled) return;
+            if (!bridge) return;
+            var title = sel.getAttribute('data-title') || '';
+            var status = sel.value || '';
+            if (title && status) bridge.onTaskToggle(title, status);
+        }
+
+        // 流水线（flowchart_ai）节点状态：同样由 Python 注入选项顺序与标签
+        var FLOW_STATUS_ORDER = @@FLOW_STATUS_ORDER@@;
+        var FLOW_STATUS_LABELS = @@FLOW_STATUS_LABELS@@;
+        var FLOW_NOT_SUBMITTED = @@FLOW_NOT_SUBMITTED@@;
+        window.FLOW_STATUS_ORDER = FLOW_STATUS_ORDER;
+        window.FLOW_STATUS_LABELS = FLOW_STATUS_LABELS;
+        window.FLOW_NOT_SUBMITTED = FLOW_NOT_SUBMITTED;
+        // 定位「这次调用」：状态按调用处存——同一条流水线被多个任务引用时，
+        // 流水线名之外还必须带上归属任务标题，否则会改错那个调用处。
+        // 元素自身先查（清单行/按钮都带 data-flow-*），再回退到最近的 .flow-block。
+        function flowOwner(el) {
+            var scope = (el && el.closest) ? el.closest('.flow-block') : null;
+            var src = (el && el.getAttribute && el.getAttribute('data-flow-name')) ? el : scope;
+            if (!src || !src.getAttribute) return { name: '', task: '' };
+            return {
+                name: src.getAttribute('data-flow-name') || '',
+                task: src.getAttribute('data-flow-task') || ''
+            };
+        }
+
+        function onFlowStatusChange(sel) {
+            if (sel.closest('[data-plugin-instance]') || sel.disabled) return;
+            if (!bridge) return;
+            var nodeId = sel.getAttribute('data-node-id') || '';
+            var status = sel.value || '';
+            var owner = flowOwner(sel);
+            if (nodeId && status) bridge.onFlowToggle(owner.name, owner.task, nodeId, status);
+        }
+
+        // 输出归属：同项目并发 AI run 共享本页面，每段输出要落进**自己那条 run**
+        // 的分组体（.ai-run-body），没有分组（run 未开启分组 / 已收尾）则退回容器。
+        // 与 flowOwner 同构：Python 侧按 data-run-id 定位，JS 侧一次查表。
+        function wbAppendTarget(runId) {
+            if (runId) {
+                var body = document.querySelector(
+                    '.ai-run-group[data-run-id="' + runId + '"] .ai-run-body');
+                if (body) return body;
+            }
+            return document.getElementById('content-container');
+        }
+
+        // 「▶ 执行流程」：把流水线名 + 任务标题交回宿主，由宿主执行器按拓扑序逐节点跑
+        // （两处按钮共用：调用处块头部 / 定义块头部 + 引用它的任务卡片）
+        function onLoopActionClick(btn) {
+            if (!btn) return;
+            var key = btn.getAttribute('data-loop-key');
+            if (!bridge || typeof bridge.onLoopAction !== 'function') {
+                wbLoopFeedback(key, '执行通道尚未就绪，请等待页面加载完成；若持续出现，请刷新预览或重启应用。');
+                return;
+            }
+            wbLoopFeedback(key, '已发送请求，等待宿主响应…');
+            var block = btn.closest('[data-loop-preview]');
+            block.dataset.loopAwaiting = 'true';
+            try {
+                bridge.onLoopAction(key, btn.getAttribute('data-loop-action'));
+            } catch (error) {
+                wbLoopFeedback(key, '无法发送执行请求：' + error.message);
+            }
+            setTimeout(function() {
+                if (block.isConnected && block.dataset.loopAwaiting === 'true')
+                    wbLoopFeedback(key, '宿主尚未响应，请检查当前项目和应用日志；未自动重复提交。');
+            }, 10000);
+        }
+        function wbCardAnalysis(button) {
+            if (bridge) bridge.onCardAnalysis(button.closest('.ask-user-block').id.replace('ask-', ''));
+        }
+        function wbHumanTask(button) {
+            if (bridge) bridge.onHumanTask(button.closest('.ask-user-block').id.replace('ask-', ''));
+        }
+        function wbLoopFeedback(key, text) {
+            document.querySelectorAll('[data-loop-preview]').forEach(function(block) {
+                if (block.dataset.loopPreview !== key) return;
+                block.dataset.loopAwaiting = 'false';
+                var label = block.querySelector('[data-loop-feedback]');
+                if (label) label.textContent = text;
+            });
+        }
+        function wbLoopSelect(btn, index) {
+            var block = btn.closest('[data-loop-preview]');
+            block.querySelectorAll('[data-loop-repository]').forEach(function(el) {
+                el.style.display = Number(el.dataset.loopRepository) === index ? 'block' : 'none';
+            });
+        }
+        function wbLoopProgress(key, rows) {
+            var labels = {ai_done:'已完成', running:'执行中', failed:'失败', pending:'未开始', cancelled:'已停止'};
+            document.querySelectorAll('[data-loop-preview]').forEach(function(block) {
+                if (block.dataset.loopPreview !== key) return;
+                rows.forEach(function(row, i) {
+                    var tr = block.querySelector('[data-loop-row="'+i+'"]');
+                    var graph = block.querySelector('[data-loop-repository="'+i+'"]');
+                    if (!tr || !graph) return;
+                    var inner = graph.querySelector('[data-loop-document]');
+                    if (inner && row.document !== undefined && inner._lastHTML !== row.document) {
+                        inner.innerHTML = row.document;
+                        inner._lastHTML = row.document;
+                    }
+                    tr.querySelector('[data-loop-status]').textContent = row.status_label || labels[row.status] || row.status;
+                    tr.querySelector('[data-loop-count]').textContent = row.step+'/'+row.states.length;
+                    var manualStates = {done:'ai_done',confirmed:'done',running:'in_progress',manual_running:'in_progress',failed:'blocked',interrupted:'blocked',blocked:'blocked'};
+                    graph.querySelectorAll('[data-loop-node-state]').forEach(function(select) {
+                        var value = manualStates[row.states[Number(select.dataset.loopNodeState)]] || 'pending';
+                        select.value = value;
+                        select.dataset.savedState = value;
+                    });
+                    var results = graph.querySelector('[data-loop-results]');
+                    if (row.results_html !== undefined) results.innerHTML = row.results_html;
+                    else results.textContent = row.results;
+                });
+            });
+        }
+        setInterval(function() {
+            if (typeof bridge === 'undefined' || !bridge) return;
+            document.querySelectorAll('[data-loop-preview]').forEach(function(block) {
+                bridge.onLoopAction(block.dataset.loopPreview, 'refresh');
+            });
+        }, 1500);
+        function onFlowRunClick(btn) {
+            if (!btn) return;
+            if (btn.closest('[data-plugin-instance]') || btn.disabled) return;
+            var owner = flowOwner(btn);
+            if (owner.name && bridge) bridge.onFlowRun(owner.name, owner.task);
+        }
+
+        // 「▶ 本地执行」：本地执行任务的按钮（宿主直接跑任务正文里的命令围栏，
+        // 不经 AI）；按钮带 data-task-title，交给宿主按标题定位任务
+        function onTaskRunClick(btn) {
+            if (!btn) return;
+            if (btn.closest('[data-plugin-instance]') || btn.disabled) return;
+            var title = btn.getAttribute('data-task-title') || '';
+            if (title && bridge) bridge.onTaskRun(title);
+        }
+
+        // 流水线节点内容：**悬浮看浮层（只读）、点击固定在块下方详情区**
+        // 内容本体是节点里 hidden 的 .flow-node-content 载荷；详情区是「移进去」（不是克隆），
+        // 关掉时移回原节点——这样常驻 DOM 里的下拉框/队列任务始终只有一份，不会双写。
+        var flowPopover = null;
+        function flowPopoverEl() {
+            if (!flowPopover || !flowPopover.parentNode) {
+                flowPopover = document.createElement('div');
+                flowPopover.className = 'flow-popover';
+                document.body.appendChild(flowPopover);
+            }
+            return flowPopover;
+        }
+        function flowPayloadOf(node) {
+            return node ? node.querySelector('.flow-node-content') : null;
+        }
+        function onFlowNodeEnter(node) {
+            var payload = flowPayloadOf(node);
+            if (!payload) return;  // 内容已被固定在详情区 → 不再弹浮层
+            var pop = flowPopoverEl();
+            pop.innerHTML = '';
+            var clone = payload.cloneNode(true);
+            clone.removeAttribute('hidden');
+            pop.appendChild(clone);
+            pop.style.display = 'block';
+            var rect = node.getBoundingClientRect();
+            var w = pop.offsetWidth;
+            var h = pop.offsetHeight;
+            var left = rect.right + 12;
+            if (left + w > window.innerWidth - 8) left = Math.max(8, rect.left - w - 12);
+            var top = rect.top - 6;
+            if (top + h > window.innerHeight - 8) top = Math.max(8, window.innerHeight - h - 8);
+            pop.style.left = left + 'px';
+            pop.style.top = top + 'px';
+        }
+        function onFlowNodeLeave(node) {
+            if (!flowPopover) return;
+            flowPopover.style.display = 'none';
+            flowPopover.innerHTML = '';
+        }
+        function flowCloseDetail(block) {
+            if (!block) return;
+            var detail = block.querySelector('.flow-detail');
+            if (!detail) return;
+            var body = detail.querySelector('.flow-detail-body');
+            var payload = body ? body.querySelector('.flow-node-content') : null;
+            if (payload) {
+                if (payload.__flowOwner) payload.__flowOwner.appendChild(payload);
+                payload.setAttribute('hidden', 'hidden');
+                payload.__flowOwner = null;
+            }
+            if (body) body.innerHTML = '';
+            detail.setAttribute('data-open', '');
+            detail.setAttribute('hidden', 'hidden');
+            var pinned = block.querySelectorAll('.flow-node-pinned');
+            for (var i = 0; i < pinned.length; i++) pinned[i].classList.remove('flow-node-pinned');
+        }
+        function onFlowDetailClose(el) {
+            flowCloseDetail(el && el.closest ? el.closest('.flow-block') : null);
+        }
+        function onFlowNodeClick(node) {
+            onFlowNodeLeave(node);  // 点开时先收掉跟随浮层（内容改由详情区承载）
+            var block = node && node.closest ? node.closest('.flow-block') : null;
+            var detail = block ? block.querySelector('.flow-detail') : null;
+            if (!detail) return;
+            var nodeId = node.getAttribute('data-node-id') || '';
+            if (detail.getAttribute('data-open') === nodeId) {
+                flowCloseDetail(block);  // 再点同一节点 = 收起
+                return;
+            }
+            flowCloseDetail(block);
+            var payload = flowPayloadOf(node);
+            if (!payload) return;
+            payload.__flowOwner = node;
+            payload.removeAttribute('hidden');
+            var body = detail.querySelector('.flow-detail-body');
+            if (body) body.appendChild(payload);
+            var titleEl = detail.querySelector('.flow-detail-title');
+            var nameEl = node.querySelector('.flow-node-title');
+            if (titleEl) {
+                titleEl.textContent = (nodeId ? nodeId + ' · ' : '')
+                    + (nameEl ? nameEl.textContent : '');
+            }
+            detail.setAttribute('data-open', nodeId);
+            detail.removeAttribute('hidden');
+            node.classList.add('flow-node-pinned');
+        }
+
+        function wbTestStep(button, delta, absolute) {
+            var gallery = button.closest('.test-step-gallery');
+            var slides = gallery.querySelectorAll('.test-step-slide');
+            if (!slides.length) return;
+            var current = Number(gallery.dataset.index || 0);
+            var next = absolute === undefined ? (current + delta + slides.length) % slides.length : absolute;
+            slides.forEach(function(slide, i) {
+                slide.hidden = i !== next;
+                if (i === next) {
+                    var img = slide.querySelector('img[data-src]');
+                    if (img && !img.getAttribute('src')) img.src = img.dataset.src;
+                }
+            });
+            gallery.dataset.index = String(next);
+            gallery.querySelector('.test-step-position').textContent = (next + 1) + ' / ' + slides.length;
+            gallery.querySelector('select').value = String(next);
+        }
+
+        // ===== Typora 式双击就地编辑 =====
+        // 只有带 data-wb-edit 的渲染块（插件块/任务列表/普通代码块，由 Python
+        // 在渲染时注入）会响应；只读预览（ai_out 等）没有该属性，双击无反应。
+        // 编辑态完全由页面维护（备份 outerHTML + textarea），未改动/取消就在
+        // 页面内还原（不触发整页重渲）；改动了才经 bridge 上报宿主写回源文件。
+        var __wbEditBackup = {};
+        var __wbEditRaw = {};
+        var __wbEditRevision = 0;
+        function wbUpdateEditPreview(idx, revision, html) {
+            var el = wbEditEl(idx);
+            if (!el || el.dataset.editRevision !== revision) return;
+            var preview = el.querySelector('.wb-edit-preview');
+            if (preview) preview.innerHTML = html;
+        }
+        function wbEditEl(idx) {
+            return document.querySelector('[data-wb-edit="' + idx + '"]');
+        }
+        function wbRestoreEdit(idx) {
+            var el = wbEditEl(idx);
+            if (!el || !__wbEditBackup[idx]) return;
+            el.outerHTML = __wbEditBackup[idx];
+            if (bridge) bridge.onEditBlockCancel(String(idx));
+            delete __wbEditBackup[idx];
+            delete __wbEditRaw[idx];
+        }
+        function wbCommitEdit(idx) {
+            var el = wbEditEl(idx);
+            if (!el || !__wbEditBackup[idx]) return;
+            var ta = el.querySelector('textarea.wb-edit-area');
+            if (!ta) return;
+            if (ta.value === __wbEditRaw[idx]) {
+                wbRestoreEdit(idx);  // 没改：页面内还原，不打扰宿主
+                return;
+            }
+            if (bridge) {
+                if (el.dataset.committing === 'true') return;
+                el.dataset.committing = 'true';
+                bridge.onEditBlockCommit(String(idx), ta.value, wbScrollAnchor(el));
+            }
+            // 宿主会整页重渲（写回 + set_markdown），这里保持编辑态避免闪一下又还原
+        }
+        function wbEditCommitFailed(idx) {
+            var el = wbEditEl(idx);
+            if (el) delete el.dataset.committing;
+            var ta = el && el.querySelector('textarea.wb-edit-area');
+            if (ta) ta.focus();
+        }
+        function wbBeginEdit(idx, raw) {
+            var el = wbEditEl(idx);
+            if (!el || __wbEditBackup[idx]) return;  // 不存在 / 已在编辑
+            // 同时只编辑一个块，避免相同源码块的出现序号在两次提交间漂移。
+            if (document.querySelector('textarea.wb-edit-area')) return;
+            __wbEditBackup[idx] = el.outerHTML;
+            __wbEditRaw[idx] = raw;
+            var ta = document.createElement('textarea');
+            ta.className = 'wb-edit-area';
+            ta.value = raw;
+            // 注意：本模板是 Python 普通字符串——JS 里要表示反斜杠转义（如换行符）
+            // 必须双写反斜杠，否则被 Python 先解释成真实换行，字符串字面量跨行导致
+            // 整块 script 解析失败（所有页面函数一起报废）
+            ta.rows = Math.max(4, Math.min(30, raw.split('\\n').length + 1));
+            ta.spellcheck = false;
+            while (el.firstChild) el.removeChild(el.firstChild);
+            el.classList.add('wb-editing');
+            el.appendChild(ta);
+            var preview = document.createElement('div');
+            preview.className = 'wb-edit-preview';
+            preview.setAttribute('inert', '');
+            el.appendChild(preview);
+            var timer;
+            function refresh() {
+                var revision = String(++__wbEditRevision);
+                el.dataset.editRevision = revision;
+                clearTimeout(timer);
+                timer = setTimeout(function() {
+                    if (bridge && el.isConnected && el.dataset.committing !== 'true')
+                        bridge.onEditPreview(String(idx), ta.value, revision);
+                }, 120);
+            }
+            ta.addEventListener('input', function() {
+                if (bridge)
+                    bridge.onEditBlockDraft(String(idx), ta.value, wbScrollAnchor(el));
+                refresh();
+            });
+            refresh();
+            ta.focus();
+            ta.addEventListener('keydown', function(ev) {
+                if (ev.key === 'Escape') {
+                    ev.preventDefault();
+                    wbRestoreEdit(idx);
+                } else if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'Enter' || ev.key.toLowerCase() === 's')) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    wbCommitEdit(idx);
+                } else {
+                    ev.stopPropagation();
+                }
+            });
+            // 点其他地方 = 结束编辑：没改就地还原，改了提交
+            ta.addEventListener('blur', function() {
+                setTimeout(function() {
+                    if (wbEditEl(idx) && wbEditEl(idx).querySelector('textarea.wb-edit-area')) {
+                        wbCommitEdit(idx);
+                    }
+                }, 0);
+            });
+        }
+        document.addEventListener('dblclick', function(ev) {
+            if (ev.target.closest('[data-plugin-instance]')) return;
+            if (ev.target.closest('textarea, input, button, select, a, .wb-edit-preview')) return;
+            var el = ev.target && ev.target.closest ? ev.target.closest('[data-wb-edit]') : null;
+            if (!el) return;
+            ev.preventDefault();
+            var idx = el.getAttribute('data-wb-edit');
+            if (bridge) bridge.onEditBlock(idx);
+        });
+        window.addEventListener('blur', function() {
+            Object.keys(__wbEditBackup).forEach(wbCommitEdit);
+        });
     </script>
     <style>
         body {
@@ -264,24 +1208,62 @@ class MarkdownPreview(QWidget):
             font-size: 12px;
         }
         .exec-label { color: #888; }
+        /* ———— 执行按钮家族（exec 围栏 / 本地执行 / 执行流程）————
+           统一「软底 + 彩色描边」胶囊按钮：终端类型只换强调色
+           （wsl 紫 / powershell 蓝 / gitbash 绿），悬停加深 + 微投影，
+           按下轻按回弹。替代旧的饱和色大块底（原生按钮 + 一层纯色，显脏）。
+           gitbash 用绿（用户要求不用红系——橙红像报错；蓝/绿/紫里绿未被占） */
         .exec-btn {
-            display: inline-block;
-            background: #28a745;
-            color: white;
-            text-decoration: none;
-            padding: 3px 10px;
-            border-radius: 3px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2px 12px;
+            border: 1px solid rgba(26, 127, 55, .45);
+            border-radius: 999px;
+            background: #eaf6ec;
+            color: #1a7f37;
             font-size: 12px;
+            font-weight: 600;
+            font-family: 'Microsoft YaHei', sans-serif;
+            line-height: 18px;
             cursor: pointer;
-            border: none;
+            transition: background-color .15s ease, border-color .15s ease,
+                        box-shadow .15s ease, transform .05s ease;
         }
-        .exec-btn:hover { background: #218838; }
-        .exec-btn-wsl { background: #6f42c1; }
-        .exec-btn-wsl:hover { background: #5a32a3; }
-        .exec-btn-ps { background: #0078d4; }
-        .exec-btn-ps:hover { background: #006cbd; }
-        .exec-btn-gitbash { background: #f1502f; }
-        .exec-btn-gitbash:hover { background: #d43f24; }
+        .exec-btn:hover {
+            background: #d9f0de;
+            border-color: #1a7f37;
+            box-shadow: 0 1px 4px rgba(26, 127, 55, .22);
+        }
+        .exec-btn:active { transform: translateY(1px); box-shadow: none; }
+        /* 终端强调色（只换底/字/描边，形状与动效继承基类） */
+        .exec-btn-wsl {
+            border-color: rgba(111, 66, 193, .45);
+            background: #f2ecfb;
+            color: #6441b8;
+        }
+        .exec-btn-wsl:hover {
+            background: #e6dbf6; border-color: #6f42c1;
+            box-shadow: 0 1px 4px rgba(111, 66, 193, .22);
+        }
+        .exec-btn-ps {
+            border-color: rgba(0, 120, 212, .45);
+            background: #e9f3fc;
+            color: #006cbe;
+        }
+        .exec-btn-ps:hover {
+            background: #d6e9f8; border-color: #0078d4;
+            box-shadow: 0 1px 4px rgba(0, 120, 212, .22);
+        }
+        .exec-btn-gitbash {
+            border-color: rgba(26, 127, 55, .45);
+            background: #eaf6ec;
+            color: #1a7f37;
+        }
+        .exec-btn-gitbash:hover {
+            background: #d9f0de; border-color: #1a7f37;
+            box-shadow: 0 1px 4px rgba(26, 127, 55, .22);
+        }
         .code-block-wrapper {
             margin-top: 6px;
             margin-bottom: 6px;
@@ -291,6 +1273,53 @@ class MarkdownPreview(QWidget):
             background: #f0f7ff;
             padding: 8px;
             border-radius: 4px;
+        }
+        /* 双击就地编辑：可编辑块的悬停提示 + 编辑态 textarea */
+        [data-wb-edit]:hover {
+            outline: 1px dashed #9ec3f0;
+            outline-offset: 2px;
+        }
+        .wb-editing {
+            outline: 2px solid #2f6fdb !important;
+            outline-offset: 2px;
+        }
+        .test-step-gallery { border: 1px solid #8885; border-radius: 8px; padding: 12px; margin: 12px 0; }
+        .test-step-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .test-step-controls select { max-width: 65%; }
+        .test-step-slide { margin: 12px 0; }
+        .test-step-slide[hidden] { display: none !important; }
+        .test-step-picture { overflow: auto; max-height: 70vh; background: #8881; }
+        .test-step-picture img { display: block; max-height: 420px; max-width: 100%; margin: auto; cursor: zoom-in; }
+        .test-step-picture img.zoomed { max-height: none; max-width: none; cursor: zoom-out; }
+        .test-step-caption { padding-top: 10px; line-height: 1.7; }
+        .test-step-error { color: #d35454; }
+        .wb-edit-preview {
+            border-top: 1px solid #a0a0a055;
+            margin-top: 12px;
+            padding: 12px 4px;
+            white-space: normal;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+        .wb-edit-preview::before {
+            content: '实时预览 · 点击其他位置自动保存';
+            display: block;
+            font-size: 11px;
+            opacity: .55;
+            margin-bottom: 8px;
+        }
+        .wb-edit-area {
+            width: 100%;
+            box-sizing: border-box;
+            min-height: 60px;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            padding: 8px;
+            border: 1px solid #2f6fdb;
+            border-radius: 4px;
+            background: #fffdf5;
+            color: #24292e;
+            resize: vertical;
         }
         /* LESSON 引用块样式 - 使用 details/summary */
         .lesson-block {
@@ -565,9 +1594,76 @@ class MarkdownPreview(QWidget):
             border-style: solid;
             background: #ffffff;
         }
-        /* 任务看板样式（TaskQueue 驱动，流内原位更新） */
+        /* 预览内部执行结果块（▶ 一次性执行：插在来源代码块下方，见 wbExecResult） */
+        .exec-result {
+            margin: 6px 0;
+            border: 1px solid #e0e0e0;
+            border-left-width: 3px;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .exec-result > summary {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 8px;
+            font-size: 12px;
+            cursor: pointer;
+            user-select: none;
+            list-style: none;
+            background: #f8f9fa;
+        }
+        .exec-result > summary::-webkit-details-marker { display: none; }
+        .exec-result .exec-status { font-weight: 600; }
+        .exec-result .exec-stop-btn {
+            border: 1px solid rgba(207, 34, 46, .45);
+            border-radius: 999px;
+            padding: 0 10px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #cf222e;
+            background: #ffebe9;
+            cursor: pointer;
+        }
+        .exec-result .exec-stop-btn:hover {
+            background: #ffdfd9;
+            border-color: #cf222e;
+        }
+        .exec-result .exec-path {
+            font-size: 11px;
+            color: #666;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .exec-result pre {
+            margin: 0;
+            background: #f0f7ff;
+            padding: 8px;
+            border-radius: 0 0 4px 4px;
+            max-height: 420px;
+            overflow: auto;
+        }
+        .exec-result pre code {
+            font-family: 'Consolas', 'Courier New', 'Microsoft YaHei', monospace;
+            font-size: 12px;
+            line-height: 1.4;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .exec-result.exec-running { border-left-color: #0366d6; }
+        .exec-result.exec-running .exec-status { color: #0366d6; }
+        .exec-result.exec-ok { border-left-color: #28a745; }
+        .exec-result.exec-ok .exec-status { color: #28a745; }
+        .exec-result.exec-err { border-left-color: #dc3545; }
+        .exec-result.exec-err .exec-status { color: #dc3545; }
+        .exec-result.exec-stopped { border-left-color: #6c757d; }
+        .exec-result.exec-stopped .exec-status { color: #6c757d; }
+        /* 任务看板样式（TaskQueue 驱动；固定容器在页面顶部、内容流之外，
+           整页重渲后由 loadFinished 用 _last_task_items 补注入） */
+        #task-board-container:empty { display: none; }
         .task-board {
-            margin: 12px 0;
+            margin: 0 0 12px 0;
             border: 1px solid #b0c4de;
             border-radius: 8px;
             overflow: hidden;
@@ -645,27 +1741,384 @@ class MarkdownPreview(QWidget):
             display: flex;
             align-items: center;
             gap: 8px;
-            cursor: pointer;
             font-size: 13px;
-            user-select: none;
         }
-        .task-toggle { width: 15px; height: 15px; cursor: pointer; flex-shrink: 0; accent-color: #28a745; }
-        .task-item-title { flex: 1; color: #333; }
-        .task-item-status {
+        .task-toggle {
+            height: 22px; cursor: pointer; flex-shrink: 0;
+            border: 1px solid #d0d7de; border-radius: 4px;
+            background: #fff; color: #57606a;
+            font-size: 12px; padding: 0 2px;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+        .task-toggle:hover { border-color: #8c959f; }
+        .task-item.task-status-in_progress .task-toggle { color: #0969da; border-color: #54aeff; background: #ddf4ff; }
+        .task-item.task-status-ai_done .task-toggle { color: #8250df; border-color: #b083f0; background: #f0e7fb; }
+        .task-item.task-status-done .task-toggle { color: #1a7f37; border-color: #4ac26b; background: #e6f5e6; }
+        .task-item.task-status-blocked .task-toggle { color: #cf222e; border-color: #ff818266; background: #ffebe9; }
+        /* 本地执行任务：卡片上的「▶ 本地执行」按钮与「💻 本地」徽章
+           （宿主直接跑，不提交给 AI；任务本体经 core 侧整体剔除）
+           按钮与 .exec-btn 家族同一套胶囊语言（青色强调、软底描边） */
+        .local-run-btn {
+            flex-shrink: 0;
+            margin-left: auto;
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 12px;
+            border: 1px solid rgba(15, 118, 110, .45);
+            border-radius: 999px;
+            background: #e8f5f3;
+            color: #0f766e;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: 'Microsoft YaHei', sans-serif;
+            transition: background-color .15s ease, border-color .15s ease,
+                        box-shadow .15s ease;
+        }
+        .local-run-btn:hover {
+            background: #d7edea;
+            border-color: #0f766e;
+            box-shadow: 0 1px 4px rgba(15, 118, 110, .22);
+        }
+        .task-local-badge {
             flex-shrink: 0;
             font-size: 11px;
-            padding: 1px 8px;
+            color: #0f766e;
+            border: 1px solid #5eead466;
             border-radius: 8px;
+            background: #f0fdfa;
+            padding: 0 8px;
         }
-        .task-item.task-status-pending .task-item-status { color: #b06a00; background: #fdf0d5; }
+        .task-item-title { flex: 1; color: #333; }
         .task-item.task-status-done .task-item-title { color: #777; text-decoration: line-through; }
-        .task-item.task-status-done .task-item-status { color: #5cb85c; background: #e6f5e6; }
         .task-item-body { margin-top: 6px; font-size: 13px; }
+        .task-ai-conclusion {
+            margin: 8px 0 2px;
+            padding: 8px 10px;
+            border-left: 3px solid #8250df;
+            border-radius: 4px;
+            background: #f7f2ff;
+            color: #3f2b63;
+        }
+        .task-ai-conclusion > :first-child { margin-top: 0; }
+        .task-ai-conclusion > :last-child { margin-bottom: 0; }
         .task-item-body summary {
             cursor: pointer;
             color: #4a6a8e;
             font-size: 12px;
             user-select: none;
+        }
+        /* 流水线（flowchart_ai）样式：左→右节点图（圆 + 加粗标题 + 灰状态行 + 曲线连线）；
+           节点内容在 hidden 载荷里，悬浮出浮层、点击固定在块下方详情区（勿回退为常驻卡片） */
+        .flow-block {
+            margin: 12px 0;
+            border: 1px solid #c9d6e8;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #fbfcfe;
+        }
+        .flow-header {
+            background: #e8eff9;
+            padding: 8px 12px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #2c4a6e;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .flow-header .flow-title { flex: 1; }
+        .flow-header .flow-meta { font-weight: normal; font-size: 11px; color: #6b7c93; }
+        .flow-header .flow-owner {
+            font-weight: normal; font-size: 11px; color: #2c4a6e;
+            background: #ffffff; border-radius: 10px; padding: 1px 8px;
+        }
+        /* 调用处块（@FLOW 所在的任务里）与定义块（```flowchart_ai 围栏）在视觉上分开 */
+        .flow-block.flow-call-site { background: #ffffff; border-color: #b7cdea; }
+        .flow-block.flow-definition { background: #fafafa; border-style: dashed; border-color: #d6dde6; }
+        .flow-block.flow-definition .flow-header { background: #f0f2f5; color: #55606e; }
+        /* 调用处的状态清单：与任务列表同一套勾选语义（图上节点状态的第二视图） */
+        .flow-status-fold {
+            margin: 4px 0; border: 1px solid #d6dde6; border-radius: 6px;
+            background: rgba(129, 139, 152, .06);
+        }
+        .flow-status-fold > summary {
+            cursor: pointer; padding: 3px 12px; font-size: 12px;
+            color: #57606a; user-select: none; list-style: revert;
+        }
+        .flow-status-fold[open] > summary { border-bottom: 1px solid #d6dde6; }
+        .flow-status-fold .flow-status-list { padding: 4px 12px 6px 12px; }
+        .flow-status-list {
+            list-style: none; margin: 0; padding: 4px 12px 10px 12px;
+            display: flex; flex-direction: column; gap: 4px;
+        }
+        .flow-status-item {
+            display: flex; align-items: center; gap: 8px;
+            font-size: 12px; color: #34495e;
+            border-left: 3px solid #d6dde6; padding: 3px 0 3px 8px;
+        }
+        .flow-status-item .flow-status-name { font-weight: 600; }
+        .flow-status-item .flow-status-label { font-size: 11px; color: #8a94a3; }
+        .flow-status-item .flow-toggle { font-size: 11px; padding: 1px 4px; }
+        .flow-status-item.flow-status-in_progress { border-left-color: #0969da; }
+        .flow-status-item.flow-status-blocked { border-left-color: #cf222e; }
+        .flow-status-item.flow-status-ai_done { border-left-color: #8250df; }
+        .flow-status-item.flow-status-done { border-left-color: #1a7f37; }
+        .flow-call-hint, .flow-definition-hint {
+            padding: 0 12px 10px 12px; font-size: 12px; color: #9a6a00;
+        }
+        .flow-definition-body { padding: 6px 12px 10px 12px; }
+        .flow-definition-body summary { cursor: pointer; font-size: 12px; color: #55606e; }
+        .flow-definition-list { list-style: none; margin: 6px 0 0 0; padding: 0; }
+        .flow-definition-item {
+            display: flex; align-items: baseline; gap: 8px;
+            font-size: 12px; color: #55606e; padding: 2px 0;
+        }
+        .flow-definition-item .flow-definition-state {
+            font-size: 11px; color: #8a94a3; min-width: 48px;
+        }
+        .flow-definition-item .flow-definition-name { font-weight: 600; color: #34495e; }
+        .flow-definition-item .flow-definition-desc { font-size: 11px; color: #8a94a3; }
+        .flow-definition-note { margin-top: 6px; font-size: 11px; color: #8a94a3; }
+        .flow-count {
+            font-weight: normal;
+            font-size: 12px;
+            color: #4a6a8e;
+            background: #ffffff;
+            border-radius: 10px;
+            padding: 1px 10px;
+        }
+        .flow-body { padding: 10px 12px; }
+        /* 图区：横向可滚（层多时），画布尺寸由 layout_flowchart 给定 */
+        .flow-graph { overflow-x: auto; overflow-y: hidden; margin-bottom: 4px; }
+        .flow-canvas { position: relative; }
+        .flow-edges { position: absolute; left: 0; top: 0; pointer-events: none; }
+        .flow-edge { fill: none; stroke: #aab4c0; stroke-width: 1.8; }
+        .flow-edge.edge-style-dashed { stroke-dasharray: 5 4; }
+        .flow-edge.edge-style-thick { stroke-width: 3; }
+        /* 目标节点「不提交 AI」（已完成/AI完成）→ 连线转绿，呼应绿色 ✓ */
+        .flow-edge.edge-to-done { stroke: #2da44e; }
+        /* 节点卡片：绝对定位在画布上，圆在上、标题居中、状态行在底 */
+        .flow-node {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            padding: 0;
+            cursor: pointer;
+            text-align: center;
+            user-select: none;
+        }
+        .flow-node-circle {
+            width: 34px; height: 34px;
+            box-sizing: border-box;
+            border-radius: 50%;
+            border: 2px solid #c3cbd6;
+            background: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: bold;
+            line-height: 1;
+            transition: box-shadow .12s ease-out;
+        }
+        .flow-node-title {
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.3;
+            color: #333;
+            word-break: break-word;
+        }
+        .flow-node-status { font-size: 11px; color: #8a94a3; }
+        .flow-node:hover .flow-node-circle { box-shadow: 0 0 0 5px rgba(9, 105, 218, 0.14); }
+        .flow-node-pinned .flow-node-circle { box-shadow: 0 0 0 5px rgba(9, 105, 218, 0.26); }
+        /* 五态：圆 + 标题 + 状态行各自配色（功能色，不随全局主题） */
+        .flow-node.node-status-in_progress .flow-node-circle {
+            border-color: #0969da;
+            animation: flowPulse 1.8s ease-out infinite;
+        }
+        .flow-node.node-status-in_progress .flow-node-circle::after {
+            content: "▶"; font-size: 13px; color: #0969da;
+        }
+        .flow-node.node-status-in_progress .flow-node-title { color: #0550ae; }
+        .flow-node.node-status-in_progress .flow-node-status { color: #0969da; }
+        .flow-node.node-status-blocked .flow-node-circle { border-color: #cf222e; }
+        .flow-node.node-status-blocked .flow-node-circle::after {
+            content: "!"; color: #cf222e;
+        }
+        .flow-node.node-status-blocked .flow-node-title { color: #cf222e; }
+        .flow-node.node-status-blocked .flow-node-status { color: #cf222e; }
+        .flow-node.node-status-ai_done .flow-node-circle { border-color: #8250df; background: #8250df; }
+        .flow-node.node-status-ai_done .flow-node-circle::after {
+            content: "🤖"; font-size: 15px;
+        }
+        .flow-node.node-status-ai_done .flow-node-title { color: #6639ba; }
+        .flow-node.node-status-ai_done .flow-node-status { color: #8250df; }
+        .flow-node.node-status-done .flow-node-circle { border-color: #1a7f37; background: #1a7f37; }
+        .flow-node.node-status-done .flow-node-circle::after { content: "✓"; color: #ffffff; }
+        .flow-node.node-status-done .flow-node-title { color: #57606a; }
+        .flow-node.node-status-done .flow-node-status { color: #1a7f37; }
+        /* 节点内容载荷：常驻 DOM 但隐藏，悬浮克隆进浮层 / 点击移进详情区 */
+        .flow-node-content[hidden] { display: none; }
+        .flow-node-head {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 13px;
+        }
+        .flow-toggle {
+            height: 22px; cursor: pointer; flex-shrink: 0;
+            border: 1px solid #d0d7de; border-radius: 4px;
+            background: #fff; color: #57606a;
+            font-size: 12px; padding: 0 2px;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+        .flow-toggle:hover { border-color: #8c959f; }
+        /* 裸引用节点（围栏里写作 A --> B，没写过括号）文件里无处可写状态 → 禁用 */
+        .flow-toggle:disabled { opacity: .5; cursor: not-allowed; background: #f6f8fa; }
+        .flow-node-id {
+            flex-shrink: 0;
+            font-family: Consolas, monospace;
+            font-size: 11px;
+            color: #57606a;
+            background: #eef2f6;
+            border-radius: 3px;
+            padding: 1px 5px;
+        }
+        .flow-badge {
+            flex-shrink: 0;
+            font-size: 11px;
+            border-radius: 3px;
+            padding: 1px 6px;
+            border: 1px solid transparent;
+        }
+        .flow-badge-local { background: #fff2e8; color: #bc4c00; border-color: #ffd0aa; }
+        .flow-badge-ai { background: #f0e7fb; color: #8250df; border-color: #dcc7f7; }
+        .flow-badge-skip { background: #e6f5e6; color: #1a7f37; border-color: #b8e0b8; }
+        .flow-node-meta { margin-top: 4px; font-size: 11px; color: #6b7c93; }
+        .flow-meta-item { margin-right: 10px; }
+        .flow-node-body { margin-top: 8px; font-size: 13px; }
+        /* 悬浮浮层：只读预览（pointer-events: none，交互一律走点击固定的详情区） */
+        .flow-popover {
+            position: fixed;
+            display: none;
+            z-index: 40;
+            max-width: 420px;
+            max-height: 320px;
+            overflow: hidden;
+            padding: 10px 12px;
+            border: 1px solid #c9d6e8;
+            border-radius: 8px;
+            background: #ffffff;
+            box-shadow: 0 8px 24px rgba(31, 45, 61, .18);
+            pointer-events: none;
+            font-size: 13px;
+        }
+        /* 点击固定的详情区（在流水线块下方，不压图） */
+        .flow-detail {
+            border: 1px solid #c9d6e8;
+            border-radius: 8px;
+            background: #ffffff;
+            overflow: hidden;
+        }
+        .flow-detail[hidden] { display: none; }
+        .flow-detail-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            background: #eef3fa;
+            font-size: 12px;
+            font-weight: bold;
+            color: #2c4a6e;
+        }
+        .flow-detail-title { flex: 1; }
+        .flow-detail-close {
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            font-size: 12px;
+            color: #57606a;
+            padding: 0 4px;
+        }
+        .flow-detail-close:hover { color: #cf222e; }
+        .flow-detail-body { padding: 10px 12px; }
+        /* 「▶ 执行流程」：流水线块头部 + 引用它的任务卡片共用（宿主执行器入口）
+           与 .exec-btn 家族同一套胶囊语言（绿色强调、软底描边） */
+        .flow-run-btn {
+            flex-shrink: 0;
+            margin-left: auto;
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 12px;
+            border: 1px solid rgba(26, 127, 55, .45);
+            border-radius: 999px;
+            background: #eaf6ec;
+            color: #1a7f37;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: 'Microsoft YaHei', sans-serif;
+            transition: background-color .15s ease, border-color .15s ease,
+                        box-shadow .15s ease;
+        }
+        .flow-run-btn:hover {
+            background: #d9f0de;
+            border-color: #1a7f37;
+            box-shadow: 0 1px 4px rgba(26, 127, 55, .22);
+        }
+        /* 运行态由宿主经 update_flow_pipeline_state 就地切换（不整页重渲） */
+        .flow-run-btn.flow-running {
+            background: #0969da; border-color: #0969da; cursor: progress;
+        }
+        .flow-run-btn.flow-done { background: #e6f5e6; color: #1a7f37; border-color: #b8e0b8; cursor: default; }
+        .flow-run-btn.flow-halted { background: #fff7f6; color: #cf222e; border-color: #ffc9c4; cursor: default; }
+        .flow-run-btn[disabled] { opacity: .75; cursor: default; }
+        /* ```flowref 引用 chip（@FLOW 的围栏版，任意位置可用）：软底描边胶囊，
+           与 .exec-btn/.flow-run-btn 同一套语言；▶ 首触后状态清单物化在其位置 */
+        .flow-block.flow-ref {
+            display: flex;
+            flex-wrap: wrap;   /* 私有提示词 .flow-ref-note 换行独占（flowref 正文） */
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border: 1px solid #c9d6e8;
+            border-radius: 8px;
+            background: #f4f7fb;
+            font-size: 13px;
+        }
+        .flow-ref-title { font-weight: 600; color: #2c4a6e; }
+        .flow-ref-task { font-size: 12px; color: #6b7c93; }
+        .flow-block.flow-ref .flow-run-btn { margin-left: auto; }
+        /* flowref 围栏正文 = 私有提示词（执行时作为「本次目标」，只归这个引用） */
+        .flow-ref-note {
+            flex-basis: 100%;
+            font-size: 12px;
+            color: #55657a;
+            border-top: 1px dashed #dbe4f0;
+            padding-top: 5px;
+            white-space: pre-wrap;
+        }
+        .flow-ref-empty {
+            padding: 6px 12px;
+            font-size: 12px;
+            color: #9a6a00;
+            background: #fff8e6;
+            border-color: #ecd9a0;
+        }
+        /* 边行之后不属于任何节点的散文字（不丢，挂在块尾） */
+        .flow-loose { padding: 0 12px 10px 12px; font-size: 12px; color: #6b7c93; }
+        @keyframes flowPulse {
+            0%   { box-shadow: 0 0 0 0 rgba(9, 105, 218, 0.30); }
+            70%  { box-shadow: 0 0 0 8px rgba(9, 105, 218, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(9, 105, 218, 0); }
+        }
+        @keyframes flowSlide {
+            0%   { background-position: 0% 0; }
+            100% { background-position: 200% 0; }
         }
         /* AskUserQuestion 提问卡片样式 */
         .ask-user-block {
@@ -703,6 +2156,24 @@ class MarkdownPreview(QWidget):
             margin-bottom: 8px;
             font-weight: 500;
         }
+        /* statement 的 markdown 渲染产物：首尾段落不吃卡片的下边距 */
+        .ask-md p:first-child { margin-top: 0; }
+        .ask-md p:last-child { margin-bottom: 0; }
+        .ask-md pre { margin: 6px 0; }
+        /* 长说明折叠：AI 失控写长文时卡片不被淹没 */
+        .ask-fold {
+            border: 1px dashed #d0d0d0;
+            border-radius: 6px;
+            padding: 4px 10px;
+            background: #fafafa;
+        }
+        .ask-fold summary {
+            cursor: pointer;
+            font-size: 12px;
+            color: #6c757d;
+            user-select: none;
+        }
+        .ask-fold[open] summary { margin-bottom: 4px; }
         .ask-options {
             display: flex;
             flex-direction: column;
@@ -783,44 +2254,437 @@ class MarkdownPreview(QWidget):
             background: #e8f5e9;
             border-top: 1px solid #c8e6c9;
         }
+        /* 非阻塞卡片：截图 + 「立即处理 / 删除」动作行 */
+        .ask-img {
+            display: block;
+            max-width: calc(100% - 24px);
+            max-height: 360px;
+            margin: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .ask-img-path {
+            margin: 6px 12px;
+            font-size: 12px;
+            color: #666;
+            font-family: monospace;
+            word-break: break-all;
+        }
+        .ask-user-block.pending {
+            border-color: #7e57c2;
+            background: #faf7ff;
+        }
+        .ask-user-block.pending .ask-user-title { background: #ede7f6; color: #4527a0; }
+        .pending-actions {
+            display: flex;
+            gap: 8px;
+            margin: 0 12px 10px;
+        }
+        .pending-btn {
+            flex: 1;
+            border: 1px solid #bbb;
+            border-radius: 4px;
+            padding: 7px;
+            font-size: 13px;
+            cursor: pointer;
+            background: #f5f5f5;
+        }
+        .pending-btn.pending-process { background: #e3f2fd; border-color: #2196f3; color: #0d47a1; }
+        .pending-btn.pending-process:hover { background: #bbdefb; }
+        .pending-btn.pending-repro { background: #fff8e1; border-color: #f9a825; color: #795548; }
+        .pending-btn.pending-repro:hover { background: #ffecb3; }
+        .pending-btn.pending-delete { color: #b71c1c; }
+        .pending-btn.pending-delete:hover { background: #ffebee; }
+        .pending-btn.disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .ask-status-note {
+            padding: 6px 12px;
+            font-size: 12px;
+            color: #4527a0;
+            background: #ede7f6;
+            border-top: 1px solid #d1c4e9;
+        }
+        /* 权限确认卡片样式（与 ask-user 同构，安全色系） */
+        .permission-block {
+            margin: 12px 0;
+            border: 1px solid #f0a020;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #fffaf0;
+        }
+        .perm-title {
+            background: #fdeecd;
+            padding: 8px 12px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #8a5a00;
+        }
+        .perm-desc {
+            padding: 6px 12px 0 12px;
+            font-size: 13px;
+            color: #555;
+        }
+        .perm-meta {
+            padding: 2px 12px;
+            font-size: 11px;
+            color: #888;
+        }
+        .perm-input {
+            margin: 6px 12px;
+            border: 1px dashed #e0c890;
+            border-radius: 4px;
+        }
+        .perm-input summary {
+            padding: 4px 8px;
+            font-size: 12px;
+            color: #4a6a8e;
+            cursor: pointer;
+            user-select: none;
+        }
+        .perm-input pre {
+            margin: 0 8px 8px 8px;
+            padding: 6px;
+            background: #fafafa;
+            border-radius: 4px;
+            font-size: 12px;
+            overflow-x: auto;
+        }
+        .perm-always {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            font-size: 12px;
+            color: #666;
+            cursor: pointer;
+            user-select: none;
+        }
+        .perm-actions {
+            display: flex;
+            gap: 8px;
+            padding: 8px 12px;
+        }
+        .perm-btn {
+            flex: 1;
+            border: none;
+            border-radius: 4px;
+            padding: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .perm-allow { background: #28a745; color: white; }
+        .perm-allow:hover { background: #218838; }
+        .perm-deny { background: #dc3545; color: white; }
+        .perm-deny:hover { background: #c82333; }
+        .permission-block.answered .perm-btn,
+        .permission-block.answered .perm-always {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+        .perm-note {
+            padding: 6px 12px;
+            font-size: 12px;
+            color: #8a5a00;
+            background: #fdf3e0;
+            border-top: 1px solid #f0dcc0;
+        }
+        .transient-line {
+            padding: 2px 0;
+            font-size: 12px;
+            color: #8a8f98;
+            font-style: italic;
+            font-family: 'Consolas', 'Courier New', 'Microsoft YaHei', monospace;
+        }
+        /* AI 输出分组（同项目并发 run 各自一组）。配色按 [data-color="N"] 由
+           Python 从 core/ai_run_group.RUN_COLORS 生成，勿在此硬编码下标配色。 */
+        .ai-run-group {
+            margin: 10px 0;
+            border: 1px solid #d8dee4;
+            border-radius: 6px;
+            overflow: hidden;
+            background: #ffffff;
+        }
+        .ai-run-group > .ai-run-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            font-size: 13px;
+            cursor: pointer;
+            user-select: none;
+            list-style: none;
+            background: #f6f8fa;
+            border-bottom: 1px solid #d8dee4;
+        }
+        .ai-run-group > .ai-run-head::-webkit-details-marker { display: none; }
+        .ai-run-group > .ai-run-head:hover { background: #eaeef2; }
+        .ai-run-prefix { font-size: 13px; }
+        .ai-run-label { font-weight: bold; color: #24292f; word-break: break-word; }
+        .ai-run-status { margin-left: auto; font-size: 11px; color: #6e7781; }
+        .ai-run-body { padding: 2px 12px 6px 12px; }
+        .ai-run-body > :first-child { margin-top: 6px; }
+        /* 已收尾的分组：表头显示状态字、不再有「进行中」的暗示 */
+        .ai-run-group[data-state="done"] > .ai-run-head { background: #f0fff4; }
+        .ai-run-group[data-state="done"] > .ai-run-head .ai-run-status::after { content: '✅ 已完成'; }
+        .ai-run-group[data-state="halted"] > .ai-run-head { background: #fff5f5; }
+        .ai-run-group[data-state="halted"] > .ai-run-head .ai-run-status::after { content: '⛔ 已中断'; }
+@@AI_RUN_COLOR_CSS@@
     </style>
 </head>
 <body class="markdown-body">
+<div id="task-board-container"></div>
 <div id="content-container">
 {content}
 </div>
 </body>
 </html>"""
+            .replace("@@GITHUB_MARKDOWN_CSS@@", _read_asset("github-markdown.min.css"))
+            .replace("@@HIGHLIGHT_GITHUB_CSS@@", _read_asset("highlight-github.min.css"))
+            .replace("@@HIGHLIGHT_JS@@", _read_asset("highlight.min.js"))
+            .replace("@@TASK_STATUS_ORDER@@", json.dumps(list(STATUS_ALL)))
+            .replace(
+                "@@TASK_STATUS_LABELS@@",
+                json.dumps({s: status_label(s) for s in STATUS_ALL}),
+            )
+            .replace("@@FLOW_STATUS_ORDER@@", json.dumps(list(FLOW_STATUS_ALL)))
+            .replace(
+                "@@FLOW_STATUS_LABELS@@",
+                json.dumps({s: flow_status_label(s) for s in FLOW_STATUS_ALL}),
+            )
+            .replace("@@FLOW_NOT_SUBMITTED@@", json.dumps(list(NOT_SUBMITTED_STATUSES)))
+            .replace("@@AI_RUN_COLOR_CSS@@", build_run_color_css())
+        )
 
-    def set_markdown(self, text: str) -> None:
-        """设置 Markdown 文本并渲染"""
+    def _on_task_context(self, idx: str, row: int, scroll: str) -> None:
+        if not self._inline_edit:
+            return
+        try:
+            entry = self.editable_source(int(idx))
+        except ValueError:
+            return
+        if not entry or entry.get('kind') != 'plugin':
+            return
+        from core.md_plugins.tasklist_edit import edit_tasklist
+        raw = entry['raw']
+        token = self._last_render_token
+        menu = QMenu(self)
+        add = menu.addAction("新增任务" if row < 0 else "在此任务后新增")
+        delete = menu.addAction("删除此任务（含正文）") if row >= 0 else None
+        chosen = menu.exec(QCursor.pos())
+        if chosen is None:
+            return
+        title = ""
+        local = False
+        if chosen is add:
+            title, local, accepted = ask_task_text(self)
+            if not accepted or not title.strip():
+                return
+        elif chosen is not delete:
+            return
+        # 菜单/输入框开启期间可能有状态回写或步骤切换；过期菜单不写新文档。
+        if self._last_render_token != token or self.editable_source(int(idx)) != entry:
+            QMessageBox.information(self, "任务已变化", "请在当前列表上重新打开右键菜单。")
+            return
+        try:
+            updated = edit_tasklist(raw, 'add' if chosen is add else 'delete', row, title, local=local)
+        except ValueError as exc:
+            QMessageBox.information(self, "无法修改任务", str(exc))
+            return
+        self.edit_block_committed.emit(idx, updated, scroll)
+
+    def set_markdown(self, text: str, restore_scroll: float | dict | None = None) -> None:
+        """设置 Markdown 文本并渲染。
+
+        restore_scroll：渲染完成后要恢复的页面滚动位置（就地编辑提交后的
+        整页重渲用它滚回原处，否则每次提交都被打回顶部）。
+        """
         self._buffer = text
+        self._render_recovery_attempts = 0
         self._lesson_cache.clear()
         self._lesson_counter = 0
+        self._rendered_buffer = text
+        self._append_log = [("md", text)]
+        self._needs_render = False
+        self._restore_scroll_y = restore_scroll
+        # 清掉上一个项目的任务看板快照，避免新项目加载完成后把旧看板
+        # 注入到新页面（update_task_list 在 loadFinished 时用 _last_task_items 补齐）
+        self._last_task_items = []
+        self._last_pipeline_states = {}
+        # 换文档后旧的 run 归属不能残留（上一份文档的 run_id 在新文档里没有
+        # 对应分组，留着会让第一批输出落进「找不到分组」的回退路径）。
+        # 标记归属一并复位：新文档里的第一条输出必须自带标记行，否则重渲时
+        # 它会挂到文档末尾那个（上一个项目的）分组名下。
+        self._active_run_id = ""
+        self._run_labels = {}
+        self._last_marker_run_id = ""
         self._render()
         self._page_initialized = True
 
     def append_markdown(self, text: str) -> None:
-        """追加 Markdown 文本：使用增量方式追加到页面，避免重新渲染整个文档"""
+        """追加 Markdown 文本：页面就绪时增量追加；未就绪（如项目切换后 setHtml
+        异步加载期间）只累积并标记，待加载完成统一重渲一次——避免每个追加块都
+        整文档重渲（大文档 + 加载期间持续流式输出会把 UI 线程冻结几十秒）。"""
+        if not text:
+            return
+        # 归属切换时先补一行标记（调用方未必每次都经 set_active_run，如
+        # start_work / 待确认窗口直接 append；此处兜底，去重后无副作用）。
+        self._switch_run_marker(self._active_run_id)
         self._buffer += text
-        # 首次调用或页面未初始化时，使用 setHtml 初始化
+        self._append_log.append(("md", text))
+        # 首次调用：页面从未初始化，直接全量渲染
         if not self._page_initialized:
+            self._needs_render = False
             self._render()
             self._page_initialized = True
             return
-        # 增量追加：只将新文本转换为 HTML 并追加到现有页面
-        self._append_html(text)
+        # 页面仍在加载（如项目切换后 setHtml 异步加载期间）：只累积标记
+        if not self._page_ready:
+            self._needs_render = True
+            return
+        # 增量追加：只将新文本转换为 HTML 并追加到现有页面（已记日志，避免重复回放）
+        self._inject_dom(self._markdown_to_html(text))
+        self._rendered_buffer = self._buffer
 
     def clear(self) -> None:
         """清空内容"""
         self._buffer = ""
+        self._render_recovery_attempts = 0
+        self._force_file_render = False
         self._code_blocks.clear()
+        self._edit_sources = []
+        self._restore_scroll_y = None
         self._lesson_cache.clear()
         self._lesson_counter = 0
         self._action_placeholders.clear()
         self._last_task_items = []
+        self._last_pipeline_states = {}
+        self._active_run_id = ""
+        self._run_labels = {}
+        self._last_marker_run_id = ""
         self._page_initialized = False
+        self._page_ready = True
+        self._load_count = 0
+        self._needs_render = False
+        self._rendered_buffer = ""
+        self._append_log = []
+        self._last_render_token += 1  # 使未触发的看门狗失效
+        old = self._temp_html_path
+        if old:
+            try:
+                os.unlink(old)
+            except OSError:
+                pass
+            self._temp_html_path = None
         self.web.setHtml("")
+
+    # ------------------------------------------------------------------
+    # AI 输出分组（同项目并发 run 共享本页面，各自成组）
+    # ------------------------------------------------------------------
+    def set_active_run(self, run_id: str = "") -> str:
+        """设置「紧接着这次 append 归属哪个 run」；空串 = 未分组。
+
+        单值字段足够的原因：Qt 信号槽在 UI 线程**串行**投递，调用方在同一个槽里
+        先 ``set_active_run`` 再 append，中间不可能插进另一条 run 的输出槽。
+        故无需给十余个 ``append_*`` 各加一个 run 形参（那会扩散到全部调用点）。
+
+        Returns:
+            本次切换**需要补写**的标记行文本（不需要则空串）。调用方（MainWindow）
+            据此把同一行也写进 ``ai_out.md``——标记是「从这一行起归属该 run」的
+            **切换**声明，盘上文本与内存 ``_buffer`` 必须逐字同源，否则重开项目
+            时分组会错位（见 :meth:`_switch_run_marker`）。
+        """
+        self._active_run_id = run_id or ""
+        return self._switch_run_marker(self._active_run_id)
+
+    def _switch_run_marker(self, run_id: str) -> str:
+        """内容归属切换时补写一行标记；同一条 run 连续输出只写一次。
+
+        **标记是「切换」声明而非「开场」声明**：``wrap_run_groups`` 把标记之后、
+        下一个标记之前的内容都归给该 run（同 id 的多次出现合并成一个分组）。并发
+        run 的交错输出（A1 B1 A2）若只在各自起跑时写一行标记，文本里就无从判断
+        A2 属于 A——重渲/重开项目会把 A2 归到 B 组里去。故每次归属变化都补一行，
+        文本自身即可复原分组。
+
+        Returns:
+            写进 ``_buffer``/``_append_log`` 的标记行（无需切换时空串）。
+        """
+        if not run_id or run_id == self._last_marker_run_id:
+            return ""
+        label, color_idx = self._run_labels.get(run_id, ("", 0))
+        marker = build_run_marker(run_id, label, color_idx)
+        self._buffer += marker
+        self._append_log.append(("md", marker))
+        self._last_marker_run_id = run_id
+        return marker
+
+    def begin_run_group(self, run_id: str, label: str = "", color_idx: int = 0) -> None:
+        """开一个 run 的输出分组：标记进累积区，容器注入页面末尾。
+
+        标记（HTML 注释）写进 ``_buffer``/``_append_log`` 是为了**重渲与重开 Tab
+        后能复原分组**——``ai_out.md`` 里也是同一行标记，``_render`` 末尾经
+        ``wrap_run_groups`` 一次性包回 ``<details class="ai-run-group">``。
+
+        ⚠️ 实时路径**不能**走 ``append_markdown(marker)``：那会把注释本身也注入
+        实时 DOM，留下一个多余的 ``<p><!-- AI_RUN… --></p>`` 空段落，而重渲路径
+        是把注释**吃掉**的——两条路径就不一致了。这里只注入分组容器。
+        """
+        if not run_id:
+            return
+        self._run_labels[run_id] = (label, color_idx)
+        marker = build_run_marker(run_id, label, color_idx)
+        self._buffer += marker
+        self._append_log.append(("md", marker))
+        self._last_marker_run_id = run_id
+        self._active_run_id = run_id
+        if not self._page_initialized:
+            self._needs_render = False
+            self._render()
+            self._page_initialized = True
+            return
+        if not self._page_ready:
+            self._needs_render = True
+            return
+        # 只注入容器的开标签（+ 立刻闭合，等 append 往里塞内容时由 JS 定位到 body）
+        self._inject_dom(
+            build_run_group_open(run_id, label, color_idx) + "</div>\n</details>\n"
+        )
+
+    def end_run_group(self, run_id: str, state: str = "done") -> None:
+        """收尾一个 run 的分组：补结束标记，并把页面里那个分组标成已结束。
+
+        结束标记同样进 ``_buffer``/``_append_log``（重渲时靠它闭合分组、回填
+        ``data-state``）。运行被强杀时也会走这里（``state="halted"``），故文件里
+        的分组总是闭合的，不会留下「看起来还在跑」的孤儿。
+        """
+        if not run_id:
+            return
+        if self._active_run_id == run_id:
+            self._active_run_id = ""
+        # 结束标记 = 「此后不归属任何 run」；下一次输出（哪怕还是这条 run 的迟到
+        # 输出）会因归属已复位而重新补一行标记，内容仍归回同一个分组。
+        self._last_marker_run_id = ""
+        marker = build_run_end_marker(state)
+        self._buffer += marker
+        self._append_log.append(("md", marker))
+        if not self._page_ready:
+            self._needs_render = True
+            return
+        self._set_run_group_state(run_id, state)
+
+    def _set_run_group_state(self, run_id: str, state: str) -> None:
+        """就地给页面里的分组开标签补 ``data-state``（不整页重渲，勿回退）。"""
+        js = f"""
+        (function() {{
+            var group = document.querySelector(
+                '.ai-run-group[data-run-id="' + {json.dumps(run_id)} + '"]');
+            if (!group) return;
+            group.setAttribute('data-state', {json.dumps(state)});
+        }})();
+        """
+        self.web.page().runJavaScript(js)
 
     def append_action_placeholder(self, action_id: str, summary: str) -> None:
         """追加操作调用占位符（由上层组装好 summary 后调用）。
@@ -896,7 +2760,8 @@ class MarkdownPreview(QWidget):
             f'<details open>\n'
             f'<summary>📝 {cached_summary}</summary>\n'
             f'<pre style="white-space:pre-wrap;font-family:Consolas,Monaco,monospace;'
-            f'font-size:12px;line-height:1.4;margin:4px 0;"><code>{body}</code></pre>\n'
+            f'font-size:12px;line-height:1.4;margin:4px 0;">'
+            f'<code class="hljs">{body}</code></pre>\n'
             f'</details>\n'
             f'</div>\n'
         )
@@ -967,30 +2832,168 @@ class MarkdownPreview(QWidget):
         )
         self._append_html(html_block)
 
-    def append_ask_user(self, question_id: str, payload: dict) -> None:
+    def append_ask_user(
+        self,
+        question_id: str,
+        payload: dict,
+        *,
+        pending: bool = False,
+        status: str = "",
+        resolved_images: dict | None = None,
+        answered: bool = False,
+    ) -> None:
         """渲染 AskUserQuestion 提问卡片。
 
         Args:
             question_id: 问题唯一标识（与回传答案配对）
-            payload: ``{"questions": [...]}``，每个 question 含 question/header/options/multiSelect
+            payload: ``{"questions": [...]}``，每个 question 含 question/header/options/multiSelect，
+                可另带 ``images``（本问题截图）与顶层 ``images``（卡片顶部共享截图）
+            pending: True = 非阻塞卡片（待确认窗口里那张），多出「▶ 立即处理 / 🗑 删除」动作行
+            status: 非阻塞卡片的状态注记（如「✅ 已确认，等待 AI 处理」）
+            resolved_images: 图片引用 → 内联渲染用的 data URL/路径 的映射
+                （读文件由调用方负责，本方法只做纯字符串构造）；
+                未提供的引用按原样渲染为一行路径文字
+            answered: 该卡片用户已经作答过（从盘上重渲的 answered/consumed 卡片）——
+                块带 ``answered`` 类（选项锁定 + JS ``onPendingProcess`` 的守卫放行）
         """
         questions = payload.get("questions") if isinstance(payload, dict) else None
         if not isinstance(questions, list) or not questions:
             # 没有结构化选项时，退化为纯文本提示
             self.append_markdown("\n> ❓ AI 有问题需要您确认，但未提供可选选项。\n")
             return
-        html = self._build_ask_user_html(question_id, questions)
+        top_images = payload.get("images") if isinstance(payload, dict) else None
+        html = self._build_ask_user_html(
+            question_id,
+            questions,
+            pending=pending,
+            status=status,
+            top_images=top_images if isinstance(top_images, list) else None,
+            resolved_images=resolved_images,
+            answered=answered,
+            queue_paused=bool(payload.get('queue_paused', False)),
+        )
         self._append_html(html)
 
-    def _build_ask_user_html(self, question_id: str, questions: list) -> str:
-        """构建提问卡片的 HTML（含选项按钮/复选框 + 自定义文本 + 提交按钮）。"""
-        parts = [f'<div class="ask-user-block" id="ask-{_html.escape(question_id, quote=True)}">']
-        parts.append('<div class="ask-user-title">❓ AI 需要您的确认，请选择后点击「提交回答」继续</div>')
+    def _render_images(self, images: list | None, resolved: dict | None) -> list[str]:
+        """把一组图片引用渲染成 ``<img>``（能内联时）或一行路径文字（降级）。"""
+        parts: list[str] = []
+        for img in images or []:
+            if not isinstance(img, str) or not img.strip():
+                continue
+            raw = img.strip()
+            src = (resolved or {}).get(raw) or raw
+            if src.startswith("data:image/"):
+                parts.append(f'<img class="ask-img" src="{_html.escape(src, quote=True)}">')
+            elif src.startswith(("http://", "https://", "file://")) or os.path.isabs(src):
+                parts.append(f'<img class="ask-img" src="{_html.escape(src, quote=True)}">')
+            else:
+                # 读不回来（不存在 / 超限 / 非图片）→ 至少让用户看到路径
+                parts.append(f'<div class="ask-img-path">🖼 {_html.escape(src)}</div>')
+        return parts
+
+    def _build_test_gallery(self, case: dict, resolved: dict | None) -> str:
+        steps = case.get("steps") or []
+        if not steps:
+            return ""
+        parts = ['<div class="test-step-gallery" data-index="0">']
+        if case.get("preconditions"):
+            parts.append('<div><b>前置条件</b>' + _ask_md_html(str(case['preconditions'])) + '</div>')
+        parts.append('<div class="test-step-controls"><button onclick="wbTestStep(this,-1)">上一张</button>'
+                     f'<span class="test-step-position">1 / {len(steps)}</span>'
+                     '<button onclick="wbTestStep(this,1)">下一张</button>'
+                     '<select aria-label="选择测试步骤" onchange="wbTestStep(this,0,Number(this.value))">')
+        for index, step in enumerate(steps):
+            parts.append(f'<option value="{index}">步骤 {index + 1}：{_html.escape(str(step.get("description", ""))[:60])}</option>')
+        parts.append('</select></div>')
+        labels = {"executed": "操作已执行，截图待人工检查", "failed": "执行失败", "not_run": "未执行"}
+        for index, step in enumerate(steps):
+            parts.append('<figure class="test-step-slide"' + (' hidden' if index else '') + '>')
+            ref = str(step.get("image") or "")
+            src = (resolved or {}).get(ref)
+            if src:
+                attr = 'src' if index == 0 else 'data-src'
+                parts.append(f'<div class="test-step-picture"><img {attr}="{_html.escape(src, quote=True)}" '
+                             f'alt="步骤 {index + 1} 截图" onclick="this.classList.toggle(\'zoomed\')" '
+                             'onerror="this.alt=\'截图无法加载，请检查证据文件是否仍存在\'"></div>')
+            else:
+                if step.get('status') == 'not_run':
+                    reason = '本步骤未执行，因此没有截图'
+                elif step.get('screenshot') == 'none':
+                    reason = '本步骤不要求截图，仅记录操作结果'
+                elif ref:
+                    reason = '截图文件不存在或已移走'
+                else:
+                    reason = '本步骤未生成截图'
+                parts.append(
+                    '<div class="test-step-error">' + _html.escape(reason) + '</div>'
+                )
+            parts.append('<figcaption class="test-step-caption">'
+                         f'<b>步骤 {index + 1} · 操作内容</b>' + _ask_md_html(str(step.get('description', ''))) +
+                         '<b>检测点</b>' + _ask_md_html(str(step.get('check', ''))) +
+                         '<div>' + _html.escape(labels.get(step.get('status'), '待人工检查')) + '</div>')
+            if step.get('error'):
+                parts.append('<div class="test-step-error">' + _html.escape(str(step['error'])) + '</div>')
+            parts.append('</figcaption></figure>')
+        parts.append('<div><b>最终检测点</b>' + _ask_md_html(str(case.get('final_check', ''))) + '</div>')
+        parts.append('<small>点击截图可查看原始尺寸；最终通过/失败由人工在下方确认。</small></div>')
+        return ''.join(parts)
+
+    def _build_ask_user_html(
+        self,
+        question_id: str,
+        questions: list,
+        *,
+        pending: bool = False,
+        status: str = "",
+        top_images: list | None = None,
+        resolved_images: dict | None = None,
+        answered: bool = False,
+        queue_paused: bool = False,
+    ) -> str:
+        """构建提问卡片的 HTML（含截图 + 选项按钮/复选框 + 自定义文本 + 提交按钮）。"""
+        qid_attr = _html.escape(question_id, quote=True)
+        cls = "ask-user-block pending" if pending else "ask-user-block"
+        if pending and answered:
+            # 已作答过的卡片从盘上重渲也要带 answered 类：JS onPendingProcess 的
+            # 守卫（block.classList.contains('answered')）靠它放行「▶ 立即处理」，
+            # 缺了它重开窗口后点 ▶ 会静默无反应（真机报过「点击没反应」）。
+            cls += " answered"
+        parts = [f'<div class="{cls}" id="ask-{qid_attr}">']
+        from core.ai_module.human_tasks import needs_ai_followup
+        continue_ai = needs_ai_followup({'questions': questions})
+        if pending:
+            parts.append('<p>' + ('提交后，需要 AI 续办的事项进入任务队列。' if continue_ai
+                                  else '提交后保存人工结论并直接完成，不启动 AI。') + '</p>')
+        if pending and any(q.get('work_items') for q in questions if isinstance(q, dict)):
+            for question in questions:
+                parts.append('<div class="ask-user-title">' + _html.escape(str(question.get('header') or '人工处理')) + '</div>')
+                parts.append(_ask_md_html(str(question.get('question') or '')))
+                parts.append(f"<p>{len(question.get('work_items', []))} 项检查 / 填写事项</p>")
+            parts.append('<p>' + _html.escape(status) + '</p>')
+            parts.append('<button class="pending-btn" onclick="wbHumanTask(this)">打开人工处理面板</button>')
+            parts.append('<button class="pending-btn" onclick="wbCardAnalysis(this)">AI 处理过程与结论</button>')
+            if not answered:
+                parts.append('<button class="pending-btn" onclick="onPendingIgnore(this)">忽略</button>')
+            queue_label = '恢复执行' if queue_paused else '暂不执行'
+            if continue_ai:
+                parts.append(f'<button class="pending-btn pending-process" onclick="onPendingProcess(this)">{queue_label}</button>')
+            parts.append('<button class="pending-btn" onclick="onPendingDelete(this)">删除</button></div>')
+            return ''.join(parts)
+
+        if pending:
+            parts.append(
+                '<div class="ask-user-title">⏸️ AI 的非阻塞确认（AI 已继续，未在此等待）'
+                '，请选择后点击「提交回答」</div>'
+            )
+        else:
+            parts.append('<div class="ask-user-title">❓ AI 需要您的确认，请选择后点击「提交回答」继续</div>')
+
+        parts.extend(self._render_images(top_images, resolved_images))
 
         for qidx, q in enumerate(questions):
             if not isinstance(q, dict):
                 continue
-            qtext = _html.escape(str(q.get("question", "")))
+            raw = str(q.get("question", ""))
             header = str(q.get("header", "")).strip()
             multi = bool(q.get("multiSelect", False))
             options = q.get("options") or []
@@ -998,7 +3001,24 @@ class MarkdownPreview(QWidget):
             parts.append(f'<div class="ask-user-question" data-qidx="{qidx}">')
             if header:
                 parts.append(f'<div class="ask-q-header">{_html.escape(header)}</div>')
-            parts.append(f'<div class="ask-q-text">{qtext}</div>')
+            # statement 按 markdown 渲染（卡片本就在 WebEngine 里）；data-raw 存
+            # 三段转义后的原文，onAskSubmit 优先读它回传——折叠（ask-fold）后
+            # innerText 不再完整，data-raw 是原文唯一可靠来源。
+            qtext_html = _ask_md_html(raw)
+            if len(raw) > _ASK_FOLD_CHARS:
+                qtext_html = (
+                    f'<details class="ask-fold">'
+                    f'<summary>📋 说明较长（{len(raw)} 字），点击展开</summary>'
+                    f'{qtext_html}</details>'
+                )
+            parts.append(
+                f'<div class="ask-q-text ask-md" data-raw="{_ask_raw_attr(raw)}">{qtext_html}</div>'
+            )
+            q_images = q.get("images")
+            if isinstance(q.get("test_case"), dict):
+                parts.append(self._build_test_gallery(q["test_case"], resolved_images))
+            if isinstance(q_images, list):
+                parts.extend(self._render_images(q_images, resolved_images))
 
             parts.append('<div class="ask-options">')
             for opt in options:
@@ -1038,58 +3058,387 @@ class MarkdownPreview(QWidget):
             parts.append('</div>')
 
         parts.append('<button class="ask-submit" onclick="onAskSubmit(this)">提交回答</button>')
+        if status:
+            parts.append(f'<div class="ask-status-note">{_html.escape(status)}</div>')
+        if pending:
+            # 「▶ 立即处理」在作答前置灰（已作答的卡片重渲时带 answered=True 点亮、
+            # 就地作答/回填状态时由 mark_ask_user_state 点亮）
+            disabled = ""
+            queue_label = '恢复执行' if queue_paused else '暂不执行'
+            # 「🔄 复现」：AI 调 confirm 时留了 repro 复现指令（questions 里任一
+            # repro 非空）才渲染；排首位（复现→作答→处理 的自然流）。不随作答态
+            # 门控（镜像 🗑 删除：pending/answered/consumed 都可再复现），
+            # mark_ask_user_state 只碰 .pending-process，天然不波及。
+            repro_btn = ""
+            repro_label = "▶ 立即执行（真机复现）" if any(isinstance(q, dict) and q.get("test_case") for q in questions) else "🔄 复现"
+            if any(isinstance(q, dict) and str(q.get("repro") or "").strip() for q in questions):
+                repro_btn = (
+                    '<button class="pending-btn pending-repro" '
+                    f'onclick="onPendingRepro(this)">{repro_label}</button>'
+                )
+            ignore_btn = (
+                '<button class="pending-btn pending-ignore" '
+                'onclick="onPendingIgnore(this)">忽略</button>'
+            ) if not answered else ""
+            parts.append(
+                '<div class="pending-actions">'
+                f'{repro_btn}'
+                f'{ignore_btn}'
+                f'<button {"" if continue_ai else "hidden"} class="pending-btn pending-process{disabled}" '
+                f'onclick="onPendingProcess(this)">{queue_label}</button>'
+                '<button class="pending-btn pending-delete" '
+                'onclick="onPendingDelete(this)">🗑 删除</button>'
+                '</div>'
+            )
+        parts.append('<button class="pending-btn" onclick="wbCardAnalysis(this)">AI 处理过程与结论</button>')
         parts.append('</div>')
         return "".join(parts)
 
-    def append_command_result(self, command: str, filepath: str, output: str = "") -> None:
-        """追加命令执行结果折叠块（显示在代码块下方）。
+    def _refresh_card_analysis(self, question_id: str) -> None:
+        self._open_card_window(question_id, analysis=True)
 
-        格式：
-        📄 输出: 20250101_1234_5678.md
-        ```
-        命令输出内容
-        ```
+    def _open_human_task(self, question_id: str) -> None:
+        self._open_card_window(question_id, analysis=False)
+
+    def _open_card_window(self, question_id: str, *, analysis: bool):
+        from core.ai_module.pending_questions import card_project
+        from ui.human_task_dialog import CardAnalysisDialog, HumanTaskDialog
+        from PyQt6.QtWidgets import QMessageBox
+        project_dir = card_project(question_id)
+        if not project_dir:
+            QMessageBox.information(self, '卡片记录', '没有找到持久化记录，请先打开所属项目。')
+            return
+        windows = self.__dict__.setdefault('_card_windows', {})
+        key = (question_id, analysis)
+        dialog = windows.get(key)
+        if dialog is None or not dialog.isVisible():
+            if dialog is not None:
+                dialog.deleteLater()
+            dialog = (CardAnalysisDialog(project_dir, question_id, self) if analysis else
+                      HumanTaskDialog(project_dir, question_id, self.ask_user_answered.emit, self))
+            windows[key] = dialog
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+
+    def append_permission(self, request_id: str, payload: dict) -> None:
+        """渲染 can_use_tool 权限确认卡片（与 AskUserQuestion 卡片同构，替代原模态弹窗）。
 
         Args:
-            command: 执行的命令
-            filepath: 结果文件路径
-            output: 命令输出内容（可选，如果为空则只显示文件路径）
+            request_id: 请求唯一标识（与回传决定配对）
+            payload: permission_tool.PermissionBridge.ask 组装的请求字段
+                （tool_name/title/description/blocked_path/decision_reason），
+                另含 main_window 预格式化的 ``input_preview``（工具输入可读文本）
         """
-        import html as _html
-        import os
+        html = self._build_permission_html(request_id, payload)
+        self._append_html(html)
 
-        filename = os.path.basename(filepath)
-        # 尝试读取文件内容
-        content = output
-        if not content and os.path.exists(filepath):
-            try:
-                with open(filepath, "r", encoding="utf-8") as f:
-                    content = f.read()
-            except Exception as e:
-                content = f"[读取文件失败: {e}]"
+    def _build_permission_html(self, request_id: str, payload: dict) -> str:
+        """构建权限确认卡片的 HTML（元信息 + 可折叠输入预览 + 允许/拒绝按钮 + 全部允许勾选）。"""
+        parts = [f'<div class="permission-block" id="perm-{_html.escape(request_id, quote=True)}">']
+        title = str(payload.get("title") or f"AI 想使用 {payload.get('tool_name', '工具')}")
+        parts.append(f'<div class="perm-title">🔐 权限确认 · {_html.escape(title)}</div>')
 
-        # 如果内容太长，截断显示
-        display_content = content
-        if len(display_content) > 2000:
-            display_content = display_content[:2000] + "\n... (内容已截断，完整内容请查看文件)"
+        description = str(payload.get("description") or "").strip()
+        if description:
+            parts.append(f'<div class="perm-desc">{_html.escape(description)}</div>')
+        blocked_path = str(payload.get("blocked_path") or "").strip()
+        if blocked_path:
+            parts.append(f'<div class="perm-meta">涉及路径：{_html.escape(blocked_path)}</div>')
+        decision_reason = str(payload.get("decision_reason") or "").strip()
+        if decision_reason:
+            parts.append(f'<div class="perm-meta">触发原因：{_html.escape(decision_reason)}</div>')
 
-        escaped_content = _html.escape(display_content)
-        html_block = (
-            f'\n<div class="output-block">\n'
-            f'<details>\n'
-            f'<summary><span class="output-title">📄 {filename}</span><span class="output-path">{filepath}</span></summary>\n'
-            f'<div class="output-content"><pre><code>{escaped_content}</code></pre></div>\n'
-            f'</details>\n'
-            f'</div>\n'
+        input_preview = str(payload.get("input_preview") or "").strip()
+        if input_preview:
+            parts.append(
+                '<details class="perm-input"><summary>工具输入详情</summary>'
+                f'<pre><code>{_html.escape(input_preview)}</code></pre></details>'
+            )
+
+        parts.append(
+            '<label class="perm-always"><input type="checkbox" class="perm-always-check">'
+            '本次运行内全部允许（不再询问）</label>'
         )
-        self._append_html(html_block)
+        parts.append(
+            '<div class="perm-actions">'
+            '<button class="perm-btn perm-allow" onclick="onPermissionSelect(this, true)">✅ 允许</button>'
+            '<button class="perm-btn perm-deny" onclick="onPermissionSelect(this, false)">❌ 拒绝</button>'
+            '</div>'
+        )
+        parts.append('</div>')
+        return "".join(parts)
+
+    def mark_permission_state(self, request_id: str, note: str) -> None:
+        """把未响应的权限卡片就地标记为已决（运行结束/停止后的回收），不整页重渲。"""
+        id_json = json.dumps(f"perm-{request_id}")
+        note_json = json.dumps(note)
+        js = (
+            "(function(){"
+            f"var b=document.getElementById({id_json});"
+            "if(!b||b.classList.contains('answered'))return;"
+            "b.classList.add('answered');"
+            "var n=document.createElement('div');n.className='perm-note';"
+            f"n.textContent={note_json};"
+            "b.appendChild(n);})();"
+        )
+        self.web.page().runJavaScript(js)
+
+    def mark_ask_user_state(self, question_id: str, note: str,
+                            *, lock_process: bool = False) -> None:
+        """把提问卡片就地标记为已决/更新状态注记，不整页重渲。
+
+        已决卡片的注记文本**就地更新**（answered → consumed 两段状态都用它翻，
+        此前二次调用早退、文字永远停在第一次的「已确认」上）。非阻塞卡片上
+        顺带点亮「▶ 立即处理」（作答可能来自另一个界面（如待确认窗口回填
+        状态），不能只靠卡内 JS 的 ``onAskSubmit``）；``lock_process=True``
+        则反过来置灰（答复已提交给 AI 后再点没有意义）。
+        """
+        id_json = json.dumps(f"ask-{question_id}")
+        note_json = json.dumps(note)
+        toggle = "add" if lock_process else "remove"
+        js = (
+            "(function(){"
+            f"var b=document.getElementById({id_json});"
+            "if(!b)return;"
+            "if(!b.classList.contains('answered')){"
+            "b.classList.add('answered');"
+            "var d=document.createElement('div');d.className='ask-answered-note';"
+            "b.appendChild(d);}"
+            # 渲染期带下来的 .ask-status-note 被 answered-note 取代，撤下防两行并排
+            "var s=b.querySelector('.ask-status-note');"
+            "if(s)s.parentNode.removeChild(s);"
+            "var n=b.querySelector('.ask-answered-note');"
+            f"if(n)n.textContent={note_json};"
+            f"var p=b.querySelector('.pending-process');"
+            f"if(p)p.classList.{toggle}('disabled');"
+            "})();"
+        )
+        self.web.page().runJavaScript(js)
+
+    def remove_ask_card(self, question_id: str) -> None:
+        """从页面里移除一张提问卡片（非阻塞卡片被删除时用），不整页重渲。
+
+        与 ``mark_ask_user_state`` 的区别：那个是就地锁定，这个是整块拿掉。
+        仅用于待确认窗口（那页卡片少、不会被流式输出打散），避免重渲打回滚动位置。
+        """
+        id_json = json.dumps(f"ask-{question_id}")
+        js = (
+            "(function(){"
+            f"var b=document.getElementById({id_json});"
+            "if(b&&b.parentNode)b.parentNode.removeChild(b);})();"
+        )
+        self.web.page().runJavaScript(js)
+
+    def _replay_append_log(self) -> str:
+        """按原始类型回放累积块，HTML 块不再经过 Markdown 预处理。"""
+        parts = []
+        for kind, payload in self._append_log:
+            # append_ask_user 等已经给出完整 HTML。全量回放时若再次送进
+            # _markdown_to_html，自动链接会把 img 的 file:///... src 改成
+            # Markdown 链接文本，导致 second 项目批量卡片的截图全部加载失败。
+            parts.append(payload if kind == "html" else self._markdown_to_html(payload))
+        return "".join(parts)
 
     def _render(self) -> None:
-        """将累积的 markdown 渲染为 HTML 并显示"""
+        """将累积内容（markdown + HTML 块，按追加顺序）渲染为 HTML 并显示"""
+        self._needs_render = False  # 本次渲染覆盖当前全部累积内容
         self._code_blocks = []
-        html = self._markdown_to_html(self._buffer)
+        # 可编辑块登记表随文档重建（data-wb-edit 索引从 0 重新分配；
+        # 增量 append 路径不经这里，只追加不重建）
+        self._edit_sources = []
+        html = self._replay_append_log()
+        # 分组复原：把标记之间的顶层片段包回 <details class="ai-run-group">。
+        # **单次正则切片**（见 core/ai_run_group 的性能约束），无标记时逐字节不变。
+        # 分组只由 _buffer/_append_log 里的标记决定，不靠实时 DOM 记忆——故看门狗
+        # 重渲、切 Tab 重载、甚至 _append_log 被塌成单条，都能照样还原分组。
+        html = wrap_run_groups(html)
+        if self._inline_edit and self._buffer:
+            # Prose/headers also support double-click editing; specialized blocks
+            # keep their narrower source range through closest('[data-wb-edit]').
+            idx = self._register_edit_source("document", self._buffer, self._buffer, 0)
+            html = f'<div data-wb-edit="{idx}">{html}</div>'
         full_html = self._html_template.replace("{content}", html)
-        self.web.setHtml(full_html)
+        self._rendered_buffer = self._buffer
+        self._page_ready = False
+        self._load_html(full_html)
+        # 看门狗：loadFinished 丢失（导航被顶掉/失败）时强制恢复就绪，
+        # 避免 _page_ready 永久 False 导致后续 append 全部被延迟、页面看似卡死。
+        self._last_render_token += 1
+        token = self._last_render_token
+        QTimer.singleShot(self._LOAD_WATCHDOG_MS, lambda: self._on_render_watchdog(token))
+
+    def _load_html(self, full_html: str) -> None:
+        """把完整 HTML 加载到 WebEngine。
+
+        小文档用 setHtml（data URL，简单可靠）；大文档写临时文件后用
+        setUrl(file://) 加载，规避 setHtml 内部 data URL 的长度限制
+        （大 HTML 会导航静默失败 → 页面空白 + loadFinished 不触发）。
+        file:// 加载同样触发 loadStarted/loadFinished，状态机不变。
+        """
+        if (not self._force_file_render and 'class="test-step-gallery"' not in full_html
+                and len(full_html.encode("utf-8", errors="replace")) < self._LARGE_HTML_BYTES
+                and len(QUrl.toPercentEncoding(full_html)) < 2 * 1024 * 1024 - 1024):
+            self._local_evidence_page = False
+            self.web.setHtml(full_html)
+            self._cleanup_temp_html()
+            return
+        import tempfile
+        fd, path = tempfile.mkstemp(suffix=".html", prefix="worknode_aiout_")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(full_html)
+        except Exception:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+            raise
+        # 新文件已写好，旧临时文件不再被引用 → 清理
+        self._cleanup_temp_html()
+        self._temp_html_path = path
+        self._local_evidence_page = True
+        self.web.setUrl(QUrl.fromLocalFile(path))
+
+    def _cleanup_temp_html(self) -> None:
+        """删除当前大文档临时文件并复位指针（页面已加载，DOM 已在内存）。"""
+        old = self._temp_html_path
+        if old:
+            try:
+                os.unlink(old)
+            except OSError:
+                pass
+            self._temp_html_path = None
+
+    def _on_render_watchdog(self, token: int) -> None:
+        """渲染看门狗：超时页面仍未就绪 → 视为 loadFinished 丢失，强制恢复。
+
+        从保留的追加日志重建页面；连续失败最多自动重试两次，随后提示手动恢复。
+        不把未成功加载的页面强制标记为就绪，否则后续输出会继续送往空白页面。
+        """
+        if token != self._last_render_token or self._page_ready:
+            return  # 已有更新的渲染或已就绪
+        self._recover_render("页面加载超时")
+
+    def _recover_render(self, reason: str) -> None:
+        """Replay retained output/cards after browser failure; never clear model data."""
+        self._page_ready = False
+        self._load_count = 0
+        logging.getLogger(__name__).warning(
+            "Markdown preview recovery: %s; chunks=%d, chars=%d, tasks=%d, attempt=%d",
+            reason, len(self._append_log), len(self._buffer), len(self._last_task_items),
+            self._render_recovery_attempts,
+        )
+        if self._render_recovery_attempts >= 2:
+            bar = self.__dict__.get('_render_error_bar')
+            if bar is not None:
+                self._render_error_label.setText("预览暂时无法显示，输出和任务内容已保留。" + reason)
+                bar.show()
+            return
+        self._render_recovery_attempts += 1
+        self._force_file_render = True
+        self._render()
+
+    def _retry_render(self) -> None:
+        self._render_recovery_attempts = 0
+        self._recover_render("用户重新显示")
+
+    def _on_render_process_terminated(self, status, exit_code) -> None:
+        self._recover_render(f"渲染进程退出：{status} ({exit_code})")
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if self._page_initialized and self._page_ready:
+            token = self._last_render_token
+            def checked(ok):
+                if token == self._last_render_token and self._page_ready and not ok:
+                    self._recover_render("重新显示时页面内容丢失")
+            self.web.page().runJavaScript(
+                "Boolean(document.getElementById('content-container') && "
+                "document.getElementById('task-board-container') && typeof wbAppendTarget === 'function')",
+                checked,
+            )
+
+    def _apply_pending_scroll(self) -> None:
+        """重渲后按编辑块锚点恢复视口；旧调用方仍可传绝对滚动高度。"""
+        restore = self._restore_scroll_y
+        if restore is None:
+            return
+        self._restore_scroll_y = None
+        if isinstance(restore, dict):
+            idx = str(restore.get("idx", ""))
+            top = int(restore.get("top", 0) or 0)
+            y = int(restore.get("y", 0) or 0)
+            selector = f'[data-wb-edit="{idx}"]'
+            script = """
+                (function() {
+                    var el = document.querySelector(%s);
+                    function align() {
+                        if (el && el.isConnected) {
+                            window.scrollBy(0, Math.round(el.getBoundingClientRect().top - %d));
+                        } else {
+                            window.scrollTo(0, %d);
+                        }
+                    }
+                    align();
+                    requestAnimationFrame(function() { align(); requestAnimationFrame(align); });
+                    setTimeout(align, 80);
+                })();
+            """ % (json.dumps(selector), top, y)
+            self.web.page().runJavaScript(script)
+        elif restore > 0:
+            self.web.page().runJavaScript(f"window.scrollTo(0, {int(restore)})")
+
+    @staticmethod
+    def decode_scroll_restore(value: str) -> float | dict:
+        """Decode a block anchor, with compatibility for old numeric scroll values."""
+        try:
+            parsed = json.loads(value)
+            if isinstance(parsed, dict) and {"idx", "top"} <= parsed.keys():
+                return parsed
+        except (TypeError, ValueError, json.JSONDecodeError):
+            pass
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _on_web_load_started(self) -> None:
+        """页面开始加载：加载期间增量 runJavaScript 会丢，禁增量路径"""
+        self._load_count += 1
+        self._page_ready = False
+
+    def _on_web_load_finished(self, ok: bool) -> None:
+        """页面加载完成（含被新 setHtml 顶掉的旧加载）。恢复增量路径；
+        若加载期间有过追加（_needs_render），统一重渲一次，不再逐块重渲；
+        任务看板快照在页面真正就绪后补齐（重渲已开始新加载时其 runJavaScript
+        会落在旧页面被顶掉，须等下一次 loadFinished）。"""
+        self._load_count = max(0, self._load_count - 1)
+        if self._load_count == 0:
+            if not ok:
+                self._recover_render("页面加载失败")
+                return
+            self._render_recovery_attempts = 0
+            bar = self.__dict__.get('_render_error_bar')
+            if bar is not None:
+                bar.hide()
+            self._page_ready = True
+            if self._needs_render:
+                self._render()
+                return  # 新加载已开始，任务看板由下一次 loadFinished 补齐
+            if self._last_task_items:
+                self.update_task_list(self._last_task_items)
+            self._repush_pipeline_states()
+            self._apply_pending_scroll()
+
+    def _repush_pipeline_states(self) -> None:
+        """整页重渲后补推流水线按钮态（否则按钮看起来卡在「▶ 执行流程」）。
+
+        ``_last_pipeline_states`` 的键是 ``(流水线名, 任务标题)``——状态按调用处记，
+        补推时也要按调用处还原（同一条流水线的两个调用处按钮态各自独立）。
+        """
+        for (name, task_title), (state, detail) in list(self._last_pipeline_states.items()):
+            self.update_flow_pipeline_state(name, state, detail, task_title)
 
     # ------------------------------------------------------------------
     # 任务看板 UI 方法（TaskQueue 快照驱动）
@@ -1097,11 +3446,11 @@ class MarkdownPreview(QWidget):
     def update_task_list(self, items: list[dict]) -> None:
         """渲染/更新完整任务看板。
 
-        看板不存在时在内容流末尾创建（#task-board）；已存在时原位重渲染
-        看板主体，不追加新块，保证始终展示整个任务列表的全量状态。
-
-        Args:
-            items: TaskQueue 快照，每项含 id/subject/status/status_label/order
+        看板渲染在页面**顶部的固定容器**（``#task-board-container``，内容流之外、
+        不随输出追加移动）；已存在时原位重渲染看板主体，不追加新块，保证始终
+        展示整个任务列表的全量状态。整页重渲（模板重建）后容器是空的，
+        ``_on_web_load_finished`` 会用 ``_last_task_items`` 补注入。
+        勿改成「内容流末尾创建」——看板会常驻最下面，用户已否决该形态。
         """
         self._last_task_items = items
         if not items:
@@ -1125,17 +3474,8 @@ class MarkdownPreview(QWidget):
                 board.querySelector('.task-board-count').textContent = {count_json};
                 return;
             }}
-            var container = document.getElementById('content-container');
-            if (!container) return;
-            var temp = document.createElement('div');
-            temp.innerHTML = {board_json};
-            while (temp.firstChild) container.appendChild(temp.firstChild);
-            // 只有用户在底部时才滚动到底部；翻到前面时不打扰
-            var scrollTop = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop;
-            var scrollHeight = document.body.scrollHeight || document.documentElement.scrollHeight;
-            if ((scrollTop + window.innerHeight) >= (scrollHeight - 100)) {{
-                window.scrollTo(0, document.body.scrollHeight);
-            }}
+            var area = document.getElementById('task-board-container');
+            if (area) area.innerHTML = {board_json};
         }})();
         """
         self.web.page().runJavaScript(js)
@@ -1172,32 +3512,76 @@ class MarkdownPreview(QWidget):
         return "".join(rows), count_text
 
     def _append_html(self, text: str) -> None:
-        """将新文本转换为 HTML 并追加到现有页面末尾。
+        """追加已组装的 HTML 块（操作结果/差异/提问卡片等）到页面末尾。
 
-        注意：不清空 _code_blocks，新代码块的索引从当前列表末尾开始追加，
-        保证页面上原有代码块的执行按钮索引仍然有效。
+        记入追加日志（供未就绪时的全量重放）；页面未就绪时只累积标记、
+        由加载完成统一重渲，避免每个块都整文档重渲导致 UI 冻结。
         """
         if not text:
             return
+        # 同上：卡片等 HTML 块也属于当前 run 的分组，切归属时补标记，
+        # 否则重渲会把它甩到分组外面去（实时 DOM 里它是落进分组体的）。
+        self._switch_run_marker(self._active_run_id)
+        self._append_log.append(("html", text))
+        # 步骤原图从本地文件惰性加载；从 data URL 页面切换到 file URL 页面。
+        if ('class="test-step-gallery"' in text and self._page_initialized and self._page_ready
+                and not getattr(self, '_local_evidence_page', False)):
+            self._needs_render = False
+            self._render()
+            return
+        # 首次调用：页面从未初始化，直接全量渲染
+        if not self._page_initialized:
+            self._needs_render = False
+            self._render()
+            self._page_initialized = True
+            return
+        # 页面仍在加载：只累积标记
+        if not self._page_ready:
+            self._needs_render = True
+            return
         # 转换新文本为 HTML（_code_blocks 会增量追加，保留原有索引）
         html = self._markdown_to_html(text)
+        self._inject_dom(html)
+
+    def _inject_dom(self, html: str) -> None:
+        """把一段 HTML 通过 runJavaScript 追加到页面（页面已就绪时调用）。
+
+        归属由 ``_active_run_id`` 决定：该 run 的分组已存在则追加进它的
+        ``.ai-run-body``，否则退回 ``#content-container`` 末尾（``wbAppendTarget``）。
+        这样并发 run 的交错输出各自落进自己的分组，同一 run 内部的块序不变。
+
+        使用 JSON 编码确保正确的 JS 字符串转义。
+        """
         # 使用 JSON 编码确保正确的 JS 字符串转义
         html_json = json.dumps(html)
+        run_json = json.dumps(self._active_run_id)
         # 使用 JS 追加到页面
         js = f"""
         (function() {{
-            // 记录追加前用户是否位于底部（离底部 ≤100px）。
-            // 用户翻到前面查看旧内容时（离底部较远），追加后不强制滚动到末尾，以用户为准。
-            var scrollTop = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop;
-            var scrollHeight = document.body.scrollHeight || document.documentElement.scrollHeight;
-            var nearBottom = (scrollTop + window.innerHeight) >= (scrollHeight - 100);
+            // 跟随输出状态机（每页只建一次监听）：默认跟随到底部。
+            //   - 一次性加载完大历史后，页面停在顶部；此时用户发起 AI 正在等输出，
+            //     新内容追加到页面末尾（距视口几千像素）。若只按「已在底部才滚动」
+            //     （旧 nearBottom 启发式），追加在末尾的新输出对顶部用户不可见 →
+            //     「只有历史文本、实时输出完全没有」。故默认跟随。
+            //   - 用户刻意翻到上方读旧内容 → 滚动事件把 _wb_follow 置 false，停止跟随；
+            //     翻回接近底部 → 恢复跟随。以用户滚动意图为准，不打扰主动阅读。
+            if (!window._wb_listen) {{
+                window._wb_listen = true;
+                window._wb_follow = true;
+                window.addEventListener('scroll', function() {{
+                    var sh = document.body.scrollHeight || document.documentElement.scrollHeight;
+                    var st = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop;
+                    var vh = window.innerHeight || document.documentElement.clientHeight;
+                    window._wb_follow = (st + vh) >= (sh - 200);
+                }}, {{ passive: true }});
+            }}
 
-            var container = document.getElementById('content-container');
+            var container = wbAppendTarget({run_json});
             if (!container) {{
                 // 首次追加，创建容器
                 document.body.innerHTML += '<div id="content-container">' + {html_json} + '</div>';
             }} else {{
-                // 追加到容器末尾
+                // 追加到目标末尾（该 run 的分组体，或 #content-container）
                 var temp = document.createElement('div');
                 temp.innerHTML = {html_json};
                 while (temp.firstChild) {{
@@ -1210,20 +3594,139 @@ class MarkdownPreview(QWidget):
                     hljs.highlightElement(block);
                 }});
             }}
-            // 只有用户在底部时才滚动到底部（跟随输出）；否则保持当前位置不动
-            if (nearBottom) {{
+            // 跟随输出（用户未刻意翻上去时）滚动到底部显示新内容
+            if (window._wb_follow) {{
                 window.scrollTo(0, document.body.scrollHeight);
             }}
         }})();
         """
         self.web.page().runJavaScript(js)
 
+    def update_transient(self, key: str, text: str) -> None:
+        """原地更新（停留式）一行内容：页面中已存在相同 key 的元素只替换其内容，
+        保持滚动位置、不换行追加；不存在则追加到末尾。key 标识同一逻辑行
+        （如 "<run_id>:system:thinking_tokens"），高频遥测/状态消息用它在同一位置
+        更新，避免每个消息都往后堆积新行。瞬态内容不进入 _buffer/_append_log，不持久化。
+
+        key 必须自带 run 归属（调用方拼 `f"{run_id}:system:{sub}"`）：两条并发
+        run 的同一子类型若同 key，会互相覆盖对方的行、且覆盖发生在对方的位置上。
+        """
+        if not text or not text.strip():
+            return
+        html = f'<div class="transient-line" data-transient-key="{key}">{_html.escape(text)}</div>'
+        self._inject_transient(key, html)
+
+    def _inject_transient(self, key: str, html: str) -> None:
+        """通过 runJavaScript 把瞬态行插入页面：同 key 已存在则原地替换 outerHTML，
+        否则追加到本 run 的分组体（无分组则 #content-container）末尾。仅在页面就绪时
+        执行；页面加载中丢弃（瞬态行不记日志，下一消息会重建，无需未就绪时累积）。"""
+        html_json = json.dumps(html)
+        key_json = json.dumps(key)
+        run_json = json.dumps(self._active_run_id)
+        js = f"""
+        (function() {{
+            var container = wbAppendTarget({run_json});
+            if (!container) return;
+            var sel = '[data-transient-key="' + {key_json} + '"]';
+            var el = container.querySelector(sel);
+            if (el) {{
+                // 同 key 已存在：原地替换内容（元素位置不动，滚动不变）
+                el.outerHTML = {html_json};
+            }} else {{
+                // 首次出现：追加到末尾；用户原本在底部时跟随到新行
+                var nearBottom = (window.pageYOffset || document.documentElement.scrollTop)
+                    + window.innerHeight >= (document.body.scrollHeight - 100);
+                var temp = document.createElement('div');
+                temp.innerHTML = {html_json};
+                while (temp.firstChild) {{
+                    container.appendChild(temp.firstChild);
+                }}
+                if (nearBottom) {{
+                    window.scrollTo(0, document.body.scrollHeight);
+                }}
+            }}
+        }})();
+        """
+        self.web.page().runJavaScript(js)
+
     def _on_execute_clicked(self, index: int, terminal_type: str, code: str) -> None:
-        """处理 JS 传来的代码块执行请求，使用编辑后的代码（若有）"""
+        """处理 JS 传来的代码块执行请求：预览内部一次性执行（编辑后内容优先）"""
         if 0 <= index < len(self._code_blocks):
             # 优先使用 JS 传回的编辑后内容；为空则回退到缓存
             cmd = code if code else self._code_blocks[index]["code"]
-            self.execute_command.emit(cmd, terminal_type)
+            self.run_exec_internal(terminal_type, cmd, source_index=index)
+
+    # ------------------------------------------------------------------
+    # 预览内部一次性执行（▶ 按钮 / 本地任务链共用，runner 见 ui/preview_exec.py）
+    # ------------------------------------------------------------------
+
+    def run_exec_internal(self, terminal_key: str, command: str,
+                          on_finished: Callable | None = None,
+                          source_index: int | None = None) -> bool:
+        """在本预览内部一次性执行一条命令（隐藏 PTY，进程退出=完成）。
+
+        - 结果块渲染在来源代码块（``source_index``）下方；``source_index=None``
+          （本地任务链）挂容器末尾。状态 ⏳/✅/❌/⏹、输出正文、落盘文件名。
+        - ``on_finished(exit_code, output_path)`` 在作业完成时回调（UI 线程）；
+          ``exit_code``：0=成功，非零=失败，-1=用户停止，路径空串=未落盘。
+        - 返回是否受理（未知终端类型 / 空命令 = False，任务链按发送失败中断）。
+        """
+        job_id = self._exec_runner.run(terminal_key, command)
+        if not job_id:
+            return False
+        # 信号经队列回 UI 线程，最早也在本方法返回、事件循环再入后投递——
+        # 这里登记索引/回调无竞态
+        self._exec_job_index[job_id] = source_index
+        if on_finished is not None:
+            self._exec_callbacks[job_id] = on_finished
+        self._update_exec_result(job_id, "exec-running", "⏳ 运行中…", "", "")
+        return True
+
+    def _on_exec_stop_requested(self, job_id: str) -> None:
+        """结果块「⏹ 停止」：只允许停**当前在跑**的作业（陈旧 job_id 不误停后继）"""
+        if job_id and job_id == self._exec_runner.current_job_id():
+            self._exec_runner.stop_current()
+
+    def _on_exec_job_output(self, job_id: str, snapshot: str) -> None:
+        """中间输出快照：结果块正文原地覆盖（节流由 runner 负责）"""
+        if job_id not in self._exec_job_index:
+            return   # 未知作业（预览重建后遗留）或已完成（索引已弹出）
+        self._update_exec_result(job_id, "exec-running", "⏳ 运行中…",
+                                 _clip_for_display(snapshot), "")
+
+    def _on_exec_job_finished(self, job_id: str, code: int, path: str) -> None:
+        """作业完成：翻结果块终态 + 触发本地任务链回调（若有）"""
+        if job_id not in self._exec_job_index:
+            return
+        self._exec_job_index.pop(job_id, None)
+        callback = self._exec_callbacks.pop(job_id, None)
+        if code == _STOPPED_EXIT:
+            state, status = "exec-stopped", "⏹ 已停止"
+        elif code == 0:
+            state, status = "exec-ok", "✅ exit 0"
+        else:
+            state, status = "exec-err", f"❌ exit {code}"
+        # 正文不动（runner 在 finished 紧前发了最终全量快照，队列保序先到）；
+        # 只刷状态行 + 落盘文件名提示
+        self._update_exec_result(job_id, state, status, None,
+                                 f"📄 {os.path.basename(path)}" if path else "")
+        if callback is not None:
+            try:
+                callback(code, path)
+            except Exception:  # noqa: BLE001 - 回调异常不波及预览状态机
+                import traceback
+                traceback.print_exc()
+
+    def _update_exec_result(self, job_id: str, state: str, status_text: str,
+                            output: str | None, path_text: str) -> None:
+        """把一次执行结果状态写进页面（create-or-update，JS 见模板 wbExecResult）。
+
+        ``output=None`` 只刷状态行不动正文（完成时正文已是最终快照）。JSON 列表
+        编码承载全部参数（None→null 由 JS 侧判型），无字符串拼接转义问题。
+        """
+        payload = json.dumps([job_id, state, status_text, output, path_text,
+                              self._exec_job_index.get(job_id)])
+        self.web.page().runJavaScript(f"wbExecResult.apply(null, {payload});")
 
     def eventFilter(self, obj, event):
         """拦截键盘事件，处理 Ctrl+S 保存快捷键"""
@@ -1277,12 +3780,23 @@ class MarkdownPreview(QWidget):
 
     # 代码块保护占位符（用于预处理阶段隔离代码块内容）
     _CODE_BLOCK_PLACEHOLDER_RE = re.compile(r'CODE_BLOCK_\d+')
+    # 普通围栏代码块的成对配平（```/~~~ 开行 + 裸的等长同种闭行，均锚定行首）——
+    # 与 _FenceState / _PLUGIN_FENCE_RE 同一条规则。旧的 ```[\s\S]*?``` 不锚定
+    # 行首，正文里**行中出现** ```（如 `cd x // 见```备注` 的注释）会被误当闭合、
+    # 把代码块从中间截断，截断后的剩余部分暴露给预处理（# 标题被当文档结构）。
+    _FENCED_BLOCK_PROTECT_RE = re.compile(
+        r"^[ \t]*(?P<mark>`{3,}|~{3,})[^\r\n]*\r?\n"
+        r"[\s\S]*?"
+        r"^[ \t]*(?P=mark)[ \t]*(?![^\r\n])",
+        re.MULTILINE,
+    )
 
     def _protect_code_blocks(self, text: str) -> tuple[str, dict[str, str]]:
         """保护 fenced code blocks 和 inline code，返回 (处理后的文本, 占位符映射)。
 
         在预处理阶段将代码块内容替换为占位符，避免 # 标题等 Markdown 语法
-        在代码块内被误解析为文档结构的一部分。
+        在代码块内被误解析为文档结构的一部分。围栏按成对规则配平（见
+        _FENCED_BLOCK_PROTECT_RE），行中的 ``` 不再截断代码块。
         """
         placeholders: dict[str, str] = {}
 
@@ -1291,65 +3805,237 @@ class MarkdownPreview(QWidget):
             placeholders[placeholder] = match.group(0)
             return placeholder
 
-        # 匹配 fenced code blocks (```...``` 或 ~~~...~~~)
-        text = re.sub(r'```[\s\S]*?```', _replace_codeblock, text)
-        text = re.sub(r'~~~[\s\S]*?~~~', _replace_codeblock, text)
-        # 匹配 inline code (`...`)
-        text = re.sub(r'`[^`]+`', _replace_codeblock, text)
+        # 匹配 fenced code blocks (```...``` 或 ~~~...~~~，开/闭行锚定行首)
+        text = self._FENCED_BLOCK_PROTECT_RE.sub(_replace_codeblock, text)
+        # 匹配 inline code (`...`)：内容不允许跨换行（`[^`\n]+`）。
+        #   ai_out.md 等大文档常含零散单反引号（表格单元、命令、工具输出），若允许换行，
+        #   前一行的单反引号会与几十万字符之外的下一个反引号配对成一个巨大的 inline code
+        #   占位符；restore 后把原始 markdown 源（带反引号）注入已渲染 HTML → 大段「混乱」。
+        #   限制单行后最多覆盖一行，横跨多个文档的大段吞并被消除；跨行 inline code 极罕见，可接受。
+        text = re.sub(r'(?<!`)(?P<ticks>`+)(?!`)[^\r\n]+?(?<!`)(?P=ticks)(?!`)',
+                      _replace_codeblock, text)
 
         return text, placeholders
 
     def _restore_code_blocks(self, text: str, placeholders: dict[str, str]) -> str:
-        """将占位符替换回原始的代码块内容。"""
-        for placeholder, original in placeholders.items():
-            text = text.replace(placeholder, original, 1)
-        return text
+        """将占位符替换回原始的代码块内容。
+
+        用单次正则扫描替换全部占位符，避免逐项 .replace() 造成 O(K·N)
+        平方复杂度（大文本 + 大量代码块时会卡死 UI 线程几十秒）。单次
+        sub 同时更正确：逐项 replace 会把后恢复代码里恰好含有的
+        `CODE_BLOCK_N` 字样也误替换掉，而单次 sub 不会重扫替换结果。
+        """
+        if not placeholders:
+            return text
+
+        def _repl(match: re.Match) -> str:
+            return placeholders.get(match.group(0), match.group(0))
+
+        return self._CODE_BLOCK_PLACEHOLDER_RE.sub(_repl, text)
+
+    # ------------------------------------------------------------------
+    # 就地编辑的渲染标记（全部只在 _inline_edit 开启时才被调用）
+    # ------------------------------------------------------------------
+
+    # 顶层围栏行（3+ 反引号/波浪线，最多缩进 3 空格）
+    _FENCE_LINE_RE = re.compile(r"^ {0,3}(?P<mark>(?:`{3,}|~{3,}))(?P<rest>.*)$")
+    # md_lib 渲染普通围栏产出的顶层代码块形状
+    _PRE_CODE_RE = re.compile(
+        r"<pre(?P<pre>[^>]*)><code(?P<code>[^>]*)>(?P<body>[\s\S]*?)</code></pre>"
+    )
+    _FIRST_TAG_RE = re.compile(r"\s*<([A-Za-z][\w-]*)")
+
+    def _register_edit_source(self, kind: str, raw: str, original: str, offset: int) -> int:
+        """登记一个可编辑块，返回分配的索引（即 DOM data-wb-edit 的值）。
+
+        ``nth`` 记录该源文在原文里是**第几次出现**——两个任务里嵌了一模一样
+        的围栏时，提交写回按 nth 定位，不会改到第一个同文块上。
+        """
+        idx = len(self._edit_sources)
+        self._edit_sources.append(
+            {"kind": kind, "raw": raw, "nth": original[:offset].count(raw)}
+        )
+        return idx
+
+    def _mark_editable(self, html: str, idx: int) -> str:
+        """把 data-wb-edit 注入 html 片段的第一个标签（插件块/任务卡片根）"""
+        m = self._FIRST_TAG_RE.match(html)
+        if m is None:
+            return html
+        if "data-wb-edit" in html[: m.end() + 60]:
+            return html  # 已带标记（重复渲染幂等），不重复注入
+        return f'{html[: m.end()]} data-wb-edit="{idx}"{html[m.end():]}'
+
+    def _scan_plain_code_fences(self, text: str) -> list[dict]:
+        """扫描**顶层**普通代码围栏（未注册 info / 无 info / ~~~ 围栏）。
+
+        与 `_PLUGIN_FENCE_RE` 的分工对齐：只有「反引号 + 已注册 info」的围栏是
+        插件块（登记走 token_spans 那条路）；其余围栏由 `_protect_code_blocks`
+        保护、md_lib 渲染成顶层 <pre><code>，就是这里的 code 单元。闭合判定与
+        ``core.md_plugins.task_list._FenceState`` 同规则：裸的、等长同种的闭合行。
+
+        任务列表章节（#### 章节整体是一个 "task" 单元）内部跳过：章节 html 在
+        标记时还是 TASK_LIST 占位 token，其内部代码块不会出现在 10.5 步的 html
+        里，若仍产出单元会造成指针错位。
+        """
+        units: list[dict] = []
+        lines = text.splitlines(keepends=True)
+        offsets: list[int] = []
+        total = 0
+        for ln in lines:
+            offsets.append(total)
+            total += len(ln)
+        ranges = sorted(split_task_sections(text))
+        ri = 0
+        i, n = 0, len(lines)
+        while i < n:
+            while ri < len(ranges) and ranges[ri][1] <= i:
+                ri += 1
+            if ri < len(ranges) and ranges[ri][0] <= i < ranges[ri][1]:
+                i = ranges[ri][1]  # 任务章节整体一个可编辑单元，内部不再细分
+                continue
+            m = self._FENCE_LINE_RE.match(lines[i])
+            if not m:
+                i += 1
+                continue
+            mark, rest = m.group("mark"), m.group("rest").strip()
+            close = -1
+            for j in range(i + 1, n):
+                if lines[j].strip() == mark:
+                    close = j
+                    break
+            if close < 0:
+                break  # 未闭合围栏不会被渲染成代码块，之后的行也一并放弃
+            info = rest.split()[0] if rest.split() else ""
+            is_plugin = mark.startswith("`") and bool(info) and plugin_get(info) is not None
+            if not is_plugin:
+                units.append(
+                    {
+                        "raw": "".join(lines[i : close + 1]),
+                        "body": "".join(lines[i + 1 : close]),
+                        "offset": offsets[i],
+                    }
+                )
+            i = close + 1
+        return units
+
+    def _mark_plain_code_blocks(self, html: str, original: str, units: list[dict]) -> str:
+        """给顶层普通代码块的 <pre> 注入 data-wb-edit（按内容与扫描单元对应）。
+
+        在任务/插件 token 还原之前调用（见 _markdown_to_html 步骤 10.5）。
+        pre 与单元都按文档序排列：指针逐个推进，内容（实体解码后）一致才标，
+        对不上就不标——保守取舍，宁可不编辑也不把索引挂到错误的块上。
+        """
+        out: list[str] = []
+        last = 0
+        ptr = 0
+        for m in self._PRE_CODE_RE.finditer(html):
+            content = _html.unescape(m.group("body")).strip("\n")
+            unit = None
+            while ptr < len(units):
+                if units[ptr]["body"].strip("\n") == content:
+                    unit = units[ptr]
+                    break
+                ptr += 1
+            if unit is None:
+                break
+            idx = self._register_edit_source("code", unit["raw"], original, unit["offset"])
+            out.append(html[last : m.start()])
+            out.append(f'<pre data-wb-edit="{idx}"{m.group("pre")}')
+            out.append(html[m.end("pre") : m.end()])
+            last = m.end()
+            ptr += 1
+        out.append(html[last:])
+        return "".join(out)
 
     def _markdown_to_html(self, text: str) -> str:
         """Markdown 转 HTML，处理 @LESSON 指令并添加执行按钮"""
-        # 0. 保护代码块：将 fenced code blocks 和 inline code 替换为占位符，
+        # 就地编辑登记一律以**原始文本**的字符偏移为准（提交时要在编辑区原文里
+        # find-and-splice）：extract / protect 都会改行号，先留底。
+        original = text
+        code_units: list[dict] = []
+        # 0. 提取插件围栏（wsl/tasklist/lesson/output/inout/action 等标准围栏）。
+        #    必须抢占在 _protect_code_blocks 之前：插件围栏内容交给各插件 render
+        #    处理，不能被当成普通代码块保护起来。已注册围栏被替换成 HTML 注释
+        #    token（<!-- MDPLUGIN_N -->），末段统一还原为插件 HTML。
+        #    就地编辑开启时同步收集每个产 token 围栏的原始 span（与 tokens 同源，
+        #    空渲染围栏两边都缺席不会错位），并给插件 HTML 注入 data-wb-edit。
+        spans: list[tuple[int, int]] = []
+        text, plugin_tokens = extract_plugin_fences(
+            text,
+            PluginContext(
+                project_path=self._project_path,
+                lesson_path=load_settings().lesson_path,
+                code_blocks=self._code_blocks,
+                # document = 整篇原文（非 transient）：`flow_status` 调用处要按名回查
+                # 定义围栏（@FLOW 那行只写了流水线名，图与节点在定义处）。分步编辑
+                # 的宿主经 set_document_provider 注入供给者——渲染范围仍是传入文本。
+                document=self._lookup_document(text),
+            ),
+            token_spans=spans if self._inline_edit else None,
+        )
+        if self._inline_edit:
+            marked_tokens: list[tuple[str, str]] = []
+            for (token, plugin_html), (s, e) in zip(plugin_tokens, spans):
+                idx = self._register_edit_source("plugin", original[s:e], original, s)
+                marked_tokens.append((token, self._mark_editable(plugin_html, idx)))
+            plugin_tokens = marked_tokens
+            code_units = self._scan_plain_code_fences(original)
+
+        # 1. 保护代码块：将 fenced code blocks 和 inline code 替换为占位符，
         #    避免预处理步骤误改代码块内的内容（先于任务章节剥离，避免代码块内
         #    出现 `#### 任务列表` 之类的行被误识别为任务章节）
         text, code_placeholders = self._protect_code_blocks(text)
 
-        # 1. 处理任务列表章节：剥离为 token，单独渲染为交互式任务列表 HTML。
+        # 2. 处理任务列表章节：剥离为 token，单独渲染为交互式任务列表 HTML。
         #    此时正文中的代码已是 CODE_BLOCK_N 占位符，渲染任务正文时用同一份
-        #    占位符映射恢复，保证代码块内容不被丢弃
-        text, task_tokens = self._process_task_sections(text, code_placeholders)
+        #    占位符映射恢复，保证代码块内容不被丢弃。original 始终传入：就地编辑
+        #    登记（_inline_edit 开启才生效）与本地执行按钮的围栏判定都要原文
+        text, task_tokens = self._process_task_sections(
+            text, code_placeholders, original=original
+        )
 
-        # 2. 自动将纯文本中的 URL 转换为 Markdown 链接语法（必须在 @LESSON 展开前执行，
+        # 3. 自动将纯文本中的 URL 转换为 Markdown 链接语法（必须在 @LESSON 展开前执行，
         #    避免 LESSON 内容生成 HTML 后再次匹配到 <a> 标签内的 URL）
         text = self._auto_link_urls(text)
 
-        # 3. 处理 @LESSON 指令：加载外部 .md 文件并替换变量
+        # 4. 处理 @LESSON 指令：加载外部 .md 文件并替换变量
         text = self._expand_lessons(text)
 
-        # 4. 处理 @OUTPUT 指令：渲染为可折叠块
+        # 5. 处理 @OUTPUT 指令：渲染为可折叠块
         text = self._expand_output_blocks(text)
 
-        # 5. 处理 <!-- @OUTPUT_SHOW path --> 指令：手动显示输出文件
+        # 6. 处理 <!-- @OUTPUT_SHOW path --> 指令：手动显示输出文件
         text = self._expand_output_show(text)
 
-        # 6. 处理操作调用和结果标记（[ACTION_USE:id] 和 [ACTION_RESULT:id]）
+        # 7. 处理操作调用和结果标记（[ACTION_USE:id] 和 [ACTION_RESULT:id]）
         text = self._expand_action_markers(text)
 
-        # 7. 处理 IN/OUT 折叠块
+        # 8. 处理 IN/OUT 折叠块
         text = self._expand_inout_blocks(text)
 
-        # 8. 恢复代码块占位符（任务正文占位符已随章节剥离并恢复，这里只恢复剩余的主文本占位符）
+        # 9. 恢复代码块占位符（任务正文占位符已随章节剥离并恢复，这里只恢复剩余的主文本占位符）
         text = self._restore_code_blocks(text, code_placeholders)
 
-        # 9. 使用 markdown 库转换基础 HTML
+        # 10. 使用 markdown 库转换基础 HTML
         html = md_lib.markdown(text, extensions=["extra", "tables", "fenced_code", "toc", "sane_lists"])
 
-        # 10. 还原任务列表 HTML（token 可能被 md_lib 包进 <p> 标签）
+        # 10.5 就地编辑标记（仅开启时）——普通代码块的 <pre> 注入 data-wb-edit。
+        #     必须在任务/插件 token 还原之前：那时 html 里的顶层 <pre><code> 只
+        #     来自普通围栏（任务正文与插件 HTML 还是占位 token），按内容与扫描
+        #     出的 code 单元对应，内容对不上就跳过不标（宁可不编辑，不可标错）。
+        if self._inline_edit and code_units:
+            html = self._mark_plain_code_blocks(html, original, code_units)
+
+        # 11. 还原任务列表 HTML（token 可能被 md_lib 包进 <p> 标签）
         for token, task_html in task_tokens:
             html = html.replace(f"<p>{token}</p>", task_html)
             html = html.replace(token, task_html)
 
-        # 11. 处理代码块：为 wsl 和 powershell 代码块添加执行按钮（可折叠）。
-        #     此时任务正文 HTML 已合并进全文，统一处理保证按钮索引按页面出现顺序分配
-        html = self._add_execute_buttons(html)
+        # 12. 还原插件围栏 HTML（单次正则扫描，勿回退为逐项 replace）。
+        #     在任务 token 恢复之后执行：任务正文里内嵌的插件围栏 token 已在第 11 步
+        #     并入全文，这里统一还原；若 md_lib 已把注释包进 <p>，同一条正则一并处理。
+        html = restore_plugin_tokens(html, plugin_tokens)
 
         return html
 
@@ -1357,10 +4043,11 @@ class MarkdownPreview(QWidget):
         self,
         text: str,
         code_placeholders: dict[str, str],
+        original: str | None = None,
     ) -> tuple[str, list[tuple[str, str]]]:
         """剥离所有任务列表章节，渲染为交互式任务列表 HTML token。
 
-        章节判定与 core.task_list.split_task_sections 一致：任何 `####`（4 级）
+        章节判定与 core.md_plugins.task_list.split_task_sections 一致：任何 `####`（4 级）
         标题、内容中带 `- [ ]` / `- [✓]` 勾选列表项的即视为任务列表（标题文字不限）。
 
         返回 (tokenized_text, [(token, task_html), ...])。token 为 HTML 注释
@@ -1368,13 +4055,21 @@ class MarkdownPreview(QWidget):
 
         code_placeholders 是调用方（_markdown_to_html）对全文做代码块保护后的
         占位符映射，任务正文中引用的占位符需要它来恢复代码内容。
+
+        original 是**保护替换之前**的原文：就地编辑登记（仅 _inline_edit 开启时
+        生效）与本地执行按钮的围栏判定都要原文（占位替换不改变章节划分，两个
+        范围表按序一一对应；token 化后的正文里 exec 围栏只剩 MDPLUGIN 注释，
+        看不出有没有命令可跑）。
         """
         lines = text.splitlines(keepends=True)
         out: list[str] = []
         tokens: list[tuple[str, str]] = []
         idx = 0
         cursor = 0
-        for start, end in split_task_sections(text):
+        # 就地编辑登记与本地执行按钮共用的原文本框架
+        orig_lines = original.splitlines(keepends=True) if original is not None else []
+        orig_ranges = split_task_sections(original) if original is not None else []
+        for k, (start, end) in enumerate(split_task_sections(text)):
             # 章节之前的普通内容原样保留
             out.extend(lines[cursor:start])
             section_raw = "".join(lines[start:end])
@@ -1387,7 +4082,20 @@ class MarkdownPreview(QWidget):
                 out.append("".join(lines[start:end]))
             else:
                 token = f"<!-- TASK_LIST_{idx} -->"
-                tokens.append((token, self._build_task_list_html(tasks, code_placeholders, heading_text)))
+                raw_section = ""
+                if original is not None and k < len(orig_ranges):
+                    o_start, o_end = orig_ranges[k]
+                    raw_section = "".join(orig_lines[o_start:o_end])
+                task_html = self._build_task_list_html(
+                    tasks, code_placeholders, heading_text, raw_section=raw_section
+                )
+                if self._inline_edit and raw_section:
+                    offset = len("".join(orig_lines[:o_start]))
+                    ei = self._register_edit_source(
+                        "task", raw_section, original, offset
+                    )
+                    task_html = self._mark_editable(task_html, ei)
+                tokens.append((token, task_html))
                 idx += 1
                 out.append(token + "\n")
             cursor = end
@@ -1400,36 +4108,70 @@ class MarkdownPreview(QWidget):
         tasks: list[TaskEntry],
         code_placeholders: dict[str, str],
         heading_text: str = "",
+        raw_section: str = "",
     ) -> str:
-        """把任务列表渲染为交互式 HTML（checkbox + 标题 + 状态徽标 + 可折叠正文）。
+        """把任务列表渲染为交互式 HTML（状态下拉框 + 标题 + 可折叠正文）。
 
         头部标题用章节的实际 `####` 标题文字（如 `任务清单`/`PF review问题:`），
         而不是固定「任务列表」；无标题时回退到「📋 任务列表」。
-        已完成任务打勾（✓）并默认折叠正文，未完成默认展开。
+        每个任务左侧是状态下拉框（未解决/进行中/AI完成/已完成/阻塞），
+        直选目标状态——不用循环点击多次。已完成/AI完成任务默认折叠正文。
+        `.task-item` 上的 data-title/data-status 供 update_task_item_status
+        就地更新定位使用。raw_section 是**原文**章节文本：本地执行任务的
+        「▶ 本地执行」按钮要判定正文里有没有 exec 围栏，而传入的 tasks 是
+        token 化文本解析的（围栏只剩 MDPLUGIN_N 注释）；解析序与 tasks 一致。
         """
         if not tasks:
             return ""
-        pending = [t for t in tasks if t.status != STATUS_DONE]
-        done = [t for t in tasks if t.status == STATUS_DONE]
-        count = f"{len(pending)} 未完成 · {len(done)} 已完成"
+        counts = [
+            f"{sum(1 for t in tasks if t.status == s)} {status_label(s)}"
+            for s in STATUS_ALL
+            if any(t.status == s for t in tasks)
+        ]
+        count = " · ".join(counts) or "无任务"
         header = heading_text or "📋 任务列表"
 
+        raw_tasks = parse_task_sections(raw_section) if raw_section else []
         rows: list[str] = []
-        for t in tasks:
-            is_done = t.status == STATUS_DONE
-            checked = " checked" if is_done else ""
-            open_attr = "" if is_done else " open"
-            badge = "✓ 已完成" if is_done else "未完成"
+        for idx, t in enumerate(tasks):
+            collapse = (
+                t.status in (STATUS_DONE, STATUS_AI_DONE)
+                and '<!-- wb-ai-conclusion:start -->' not in t.body
+            )
+            open_attr = "" if collapse else " open"
             title = _html.escape(t.title, quote=True)
-            body_html = self._render_task_body(t.body, code_placeholders) if t.body else ""
+            options = "".join(
+                f'<option value="{s}"{" selected" if s == t.status else ""}>'
+                f"{status_label(s)}</option>"
+                for s in STATUS_ALL
+            )
+            # 任务正文里写了 `@FLOW <流水线名>` → 卡片上挂「▶ 执行流程」，并把那一行
+            # 从正文里剥掉（它是指令不是内容）；状态清单块 ```flow_status 紧随其后，
+            # 渲染成调用处的图 + 清单。（与 builtins.build_tasklist_html 同款）
+            flow_name = parse_flow_ref(t.body)
+            body_md = strip_flow_ref(t.body) if flow_name else t.body
+            body_html = self._render_task_body(body_md, code_placeholders) if body_md else ""
+            run_btn = build_flow_run_button(flow_name, t.title) if flow_name else ""
+            # 本地执行（小括号）任务：标题旁「💻 本地执行」徽章；正文里有 exec 围栏
+            # 才挂「▶ 本地执行」按钮（判定用 raw_section 解析出的原文正文）
+            raw_body = raw_tasks[idx].body if idx < len(raw_tasks) else ""
+            local_badge = '<span class="task-local-badge">💻 本地执行</span>' if t.local else ""
+            local_btn = (
+                build_local_run_button(t.title)
+                if (t.local and extract_exec_fences(raw_body))
+                else ""
+            )
             rows.append(
-                f'<div class="task-item task-status-{t.status}">'
-                f'<label class="task-item-head">'
-                f'<input type="checkbox" class="task-toggle"{checked} '
-                f'data-title="{title}" onchange="onTaskToggle(this)">'
+                f'<div class="task-item task-status-{t.status}" '
+                f'data-title="{title}" data-status="{t.status}">'
+                f'<div class="task-item-head">'
+                f'<select class="task-toggle" data-title="{title}" '
+                f'aria-label="任务状态" onchange="onTaskStatusChange(this)">{options}</select>'
                 f'<span class="task-item-title">{title}</span>'
-                f'<span class="task-item-status">{badge}</span>'
-                f"</label>"
+                f"{local_badge}"
+                f"{run_btn}"
+                f"{local_btn}"
+                f"</div>"
                 f'<details class="task-item-body"{open_attr}>'
                 f"<summary>正文</summary>"
                 f"{body_html}"
@@ -1450,8 +4192,9 @@ class MarkdownPreview(QWidget):
         """独立渲染任务正文为 HTML（支持表格、代码块等全部 markdown）。
 
         正文中的代码块在 _markdown_to_html 阶段已被替换为 CODE_BLOCK_N 占位符，
-        这里先做 auto_link，再恢复占位符，最后 md 转换。执行按钮不在此处添加，
-        由 _markdown_to_html 末段对合并后的全文统一添加，保证按钮索引按页面顺序。
+        这里先做 auto_link，再恢复占位符，最后 md 转换。插件围栏（wsl/tasklist 等）
+        已在 _markdown_to_html 首步提取为 MDPLUGIN_N 注释 token，会原样留在正文里，
+        由 _markdown_to_html 末段的 restore_plugin_tokens 统一还原，无需在此处理。
 
         正文在源文件里是列表项下的缩进内容，恢复代码块后先 dedent 去掉公共缩进，
         使其作为独立 markdown 文档正常渲染（表格、围栏代码等需在行首）。
@@ -1463,6 +4206,372 @@ class MarkdownPreview(QWidget):
             body,
             extensions=["extra", "tables", "fenced_code", "toc", "sane_lists"],
         )
+
+    def _sync_incremental_markdown(self, updated_markdown: str) -> None:
+        """Rebase editable source blocks while their existing DOM IDs stay in place."""
+        from difflib import SequenceMatcher
+
+        original = self._buffer
+        entries = getattr(self, "_edit_sources", [])
+        if entries and original != updated_markdown:
+            changes = [op for op in SequenceMatcher(
+                None, original, updated_markdown, autojunk=False,
+            ).get_opcodes() if op[0] != "equal"]
+            rebased = []
+            for entry in entries:
+                raw = entry["raw"]
+                start = -1
+                offset = 0
+                for _ in range(entry.get("nth", 0) + 1):
+                    start = original.find(raw, offset) if raw else -1
+                    if start < 0:
+                        break
+                    offset = start + len(raw)
+                if start < 0:
+                    rebased.append({**entry, "raw": ""})
+                    continue
+                end = start + len(raw)
+                edits = []
+                shift = 0
+                valid = True
+                for _, i, j, a, b in changes:
+                    if j <= start:
+                        shift += (b - a) - (j - i)
+                    elif i >= end:
+                        continue
+                    elif i < start or j > end:
+                        valid = False
+                        break
+                    else:
+                        edits.append((i - start, j - start, updated_markdown[a:b]))
+                if not valid:
+                    rebased.append({**entry, "raw": ""})
+                    continue
+                for i, j, replacement in reversed(edits):
+                    raw = raw[:i] + replacement + raw[j:]
+                new_start = start + shift
+                if updated_markdown[new_start:new_start + len(raw)] != raw:
+                    raw = ""
+                rebased.append({**entry, "raw": raw,
+                                "nth": updated_markdown[:new_start].count(raw) if raw else 0})
+            self._edit_sources = rebased
+        self._buffer = updated_markdown
+        self._append_log = [("md", updated_markdown)]
+        self._rendered_buffer = updated_markdown
+
+    def update_task_item_status(
+        self,
+        title: str,
+        new_status: str,
+        updated_markdown: str | None = None,
+    ) -> None:
+        """任务状态切换后**就地更新**对应任务的 DOM，不整页重渲。
+
+        整页重渲（set_markdown/_render → setHtml）会重建文档，把滚动位置打回
+        顶部——用户每次切换状态都得重新往下翻。此方法只通过 runJavaScript
+        修补匹配 data-title 的任务项（状态类/下拉框值/折叠状态）并按当前
+        DOM 重算统计行，页面其余部分与滚动位置原样保留。
+
+        Args:
+            title: 任务标题（与 .task-item 的 data-title 匹配）
+            new_status: 新状态（core.md_plugins.task_list.STATUS_ALL 之一）
+            updated_markdown: 切换后的完整 markdown；传入时同步 _buffer/_append_log，
+                保证后续全量重渲（如再次进入预览页）与新状态一致
+        """
+        if updated_markdown is not None:
+            self._sync_incremental_markdown(updated_markdown)
+        if not self._page_ready:
+            # 页面加载中：JS 修补会落在旧页面被顶掉，改为标记待重渲（回放已同步）
+            self._needs_render = True
+            return
+        title_json = json.dumps(title)
+        status_json = json.dumps(new_status)
+        js = f"""
+        (function() {{
+            var title = {title_json};
+            var newStatus = {status_json};
+            var order = window.TASK_STATUS_ORDER || [];
+            var labels = window.TASK_STATUS_LABELS || {{}};
+            var collapse = (newStatus === 'done' || newStatus === 'ai_done');
+            var touched = [];
+            var items = document.querySelectorAll('.task-list-block .task-item');
+            for (var i = 0; i < items.length; i++) {{
+                var it = items[i];
+                if (it.closest('[data-plugin-instance]')) continue;
+                if (it.getAttribute('data-title') !== title) continue;
+                touched.push(it);
+                // 状态类替换 task-status-*（保留其余类）
+                var rm = [];
+                for (var j = 0; j < it.classList.length; j++) {{
+                    if (it.classList[j].indexOf('task-status-') === 0) rm.push(it.classList[j]);
+                }}
+                for (var k = 0; k < rm.length; k++) it.classList.remove(rm[k]);
+                it.classList.add('task-status-' + newStatus);
+                it.setAttribute('data-status', newStatus);
+                var sel = it.querySelector('select.task-toggle');
+                if (sel) sel.value = newStatus;
+                var details = it.querySelector('details.task-item-body');
+                if (details) {{
+                    if (collapse) details.removeAttribute('open');
+                    else details.setAttribute('open', 'open');
+                }}
+            }}
+            // 所在块的统计行按当前 DOM 重新计数（只列非零分组，与渲染时一致）
+            var seen = [];
+            for (var m = 0; m < touched.length; m++) {{
+                var block = touched[m].closest('.task-list-block');
+                if (!block || seen.indexOf(block) >= 0) continue;
+                seen.push(block);
+                var counts = {{}};
+                var rows = block.querySelectorAll('.task-item');
+                for (var p = 0; p < rows.length; p++) {{
+                    var s = rows[p].getAttribute('data-status') || 'pending';
+                    counts[s] = (counts[s] || 0) + 1;
+                }}
+                var parts = [];
+                for (var q = 0; q < order.length; q++) {{
+                    var st = order[q];
+                    if (counts[st]) parts.push(counts[st] + ' ' + (labels[st] || st));
+                }}
+                var countEl = block.querySelector('.task-list-count');
+                if (countEl) countEl.textContent = parts.join(' · ') || '无任务';
+            }}
+        }})();
+        """
+        self.web.page().runJavaScript(js)
+
+    def update_task_ai_result(
+        self,
+        title: str,
+        conclusion: str,
+        updated_markdown: str,
+    ) -> None:
+        """Update AI-done status and show its conclusion without rebuilding the page."""
+        self.update_task_item_status(title, STATUS_AI_DONE, updated_markdown)
+        if not self._page_ready:
+            return
+        rendered = md_lib.markdown(
+            conclusion,
+            extensions=["extra", "tables", "fenced_code", "sane_lists"],
+        )
+        js = f"""
+        (function() {{
+            var title = {json.dumps(title)};
+            var html = {json.dumps(rendered, ensure_ascii=False)};
+            var items = document.querySelectorAll('.task-list-block .task-item');
+            for (var i = 0; i < items.length; i++) {{
+                var item = items[i];
+                if (item.closest('[data-plugin-instance]')) continue;
+                if (item.getAttribute('data-title') !== title) continue;
+                var details = item.querySelector('details.task-item-body');
+                if (!details) continue;
+                details.setAttribute('open', 'open');
+                var box = details.querySelector('.task-ai-conclusion');
+                if (!box) {{
+                    box = document.createElement('div');
+                    box.className = 'task-ai-conclusion';
+                    details.appendChild(box);
+                }}
+                box.innerHTML = '<strong>🤖 AI 结论</strong>' + html;
+            }}
+        }})();
+        """
+        self.web.page().runJavaScript(js)
+
+    def update_flow_node_status(
+        self,
+        node_id: str,
+        new_status: str,
+        *,
+        chart_name: str = "",
+        task_title: str = "",
+        updated_markdown: str | None = None,
+    ) -> None:
+        """流水线节点状态切换后**就地更新** DOM，不整页重渲。
+
+        与 update_task_item_status 同款：整页重渲会把滚动位置打回顶部。这里只通过
+        runJavaScript 修补匹配 data-node-id 的节点卡片（状态类 + 灰色状态行文字；圆与 ✓
+        由 node-status-* 的 CSS 决定，不必重画），并**按块级**同步：
+
+        - 节点内容载荷里的下拉框与「提交 AI / 不提交 AI」徽章——载荷可能已被移到块下方的
+          详情区（点击固定），此时它不在节点里，只有块级选择器才找得到；
+        - **调用处的状态清单行**（``.flow-status-item`` 的 ``flow-status-*`` 类、
+          ``select.flow-toggle`` 的值、状态文字）——图与清单是同一份状态的两个视图；
+        - 所在块的统计行（**只数 ``.flow-node``**，清单行不是 ``.flow-node`` 故不重复计数）。
+
+        **选择范围必须收窄到「这次调用」**（``data-flow-name`` + ``data-flow-task``）：
+        同一条流水线被多个任务引用时状态各自独立，按节点 id 全局找会连别的调用处一起改。
+
+        哪些状态不提交给 AI（故徽章改「✅ 不提交 AI」）由 Python 侧的
+        ``core.md_plugins.flowchart_ai.NOT_SUBMITTED_STATUSES`` 经哨兵注入 JS，勿在 JS 硬编码。
+
+        Args:
+            node_id: 节点 id（与 .flow-node 的 data-node-id 匹配）
+            new_status: 新状态（core.md_plugins.flowchart_ai.FLOW_STATUS_ALL 之一）
+            chart_name: 流水线名（空 = 全部块，兼容旧调用）
+            task_title: 归属任务标题（空 = 不区分调用处）
+            updated_markdown: 切换后的完整 markdown；传入时同步 _buffer/_append_log，
+                保证后续全量重渲与新状态一致
+        """
+        if updated_markdown is not None:
+            self._sync_incremental_markdown(updated_markdown)
+        if not self._page_ready:
+            self._needs_render = True
+            return
+        node_json = json.dumps(node_id)
+        status_json = json.dumps(new_status)
+        name_json = json.dumps(chart_name)
+        task_json = json.dumps(task_title)
+        js = f"""
+        (function() {{
+            var nodeId = {node_json};
+            var newStatus = {status_json};
+            var wantName = {name_json};
+            var wantTask = {task_json};
+            var order = window.FLOW_STATUS_ORDER || [];
+            var labels = window.FLOW_STATUS_LABELS || {{}};
+            var notSubmitted = window.FLOW_NOT_SUBMITTED || [];
+            var submitted = notSubmitted.indexOf(newStatus) < 0;
+
+            // 只改「这次调用」的块；两个维度都给定时必须同时匹配
+            function inScope(block) {{
+                if (!block) return false;
+                if (block.closest('[data-plugin-instance]')) return false;
+                if (wantName && (block.getAttribute('data-flow-name') || '') !== wantName) return false;
+                if (wantTask && (block.getAttribute('data-flow-task') || '') !== wantTask) return false;
+                return true;
+            }}
+
+            var touched = [];
+            var nodes = document.querySelectorAll('.flow-block .flow-node');
+            for (var i = 0; i < nodes.length; i++) {{
+                var nd = nodes[i];
+                if (nd.getAttribute('data-node-id') !== nodeId) continue;
+                if (!inScope(nd.closest('.flow-block'))) continue;
+                touched.push(nd);
+                var rm = [];
+                for (var j = 0; j < nd.classList.length; j++) {{
+                    if (nd.classList[j].indexOf('node-status-') === 0) rm.push(nd.classList[j]);
+                }}
+                for (var k = 0; k < rm.length; k++) nd.classList.remove(rm[k]);
+                nd.classList.add('node-status-' + newStatus);
+                nd.setAttribute('data-status', newStatus);
+                var statusEl = nd.querySelector('.flow-node-status');
+                if (statusEl) statusEl.textContent = labels[newStatus] || newStatus;
+            }}
+            // 块级同步：内容载荷（hidden 的 / 被移到详情区的）+ **调用处状态清单行**
+            var seen = [];
+            for (var m = 0; m < touched.length; m++) {{
+                var block = touched[m].closest('.flow-block');
+                if (!block || seen.indexOf(block) >= 0) continue;
+                seen.push(block);
+                var payloads = block.querySelectorAll('.flow-node-content');
+                for (var n = 0; n < payloads.length; n++) {{
+                    var pl = payloads[n];
+                    if (pl.getAttribute('data-node-id') !== nodeId) continue;
+                    var sel = pl.querySelector('select.flow-toggle');
+                    if (sel) sel.value = newStatus;
+                    // 徽章：提交 AI ↔ 不提交 AI（「本地执行」等其他徽章不动）
+                    var badge = pl.querySelector('.flow-badge-ai, .flow-badge-skip');
+                    if (badge) {{
+                        badge.className = 'flow-badge '
+                            + (submitted ? 'flow-badge-ai' : 'flow-badge-skip');
+                        badge.textContent = submitted ? '🤖 提交 AI' : '✅ 不提交 AI';
+                    }}
+                }}
+                // 状态清单行：类后缀 / 下拉框值 / 状态文字三处同步
+                var items = block.querySelectorAll('.flow-status-item');
+                for (var s = 0; s < items.length; s++) {{
+                    var it = items[s];
+                    if (it.getAttribute('data-node-id') !== nodeId) continue;
+                    var rm2 = [];
+                    for (var t = 0; t < it.classList.length; t++) {{
+                        if (it.classList[t].indexOf('flow-status-') === 0) rm2.push(it.classList[t]);
+                    }}
+                    for (var u = 0; u < rm2.length; u++) it.classList.remove(rm2[u]);
+                    it.classList.add('flow-status-' + newStatus);
+                    var rowSel = it.querySelector('select.flow-toggle');
+                    if (rowSel) rowSel.value = newStatus;
+                    var rowLabel = it.querySelector('.flow-status-label');
+                    if (rowLabel) rowLabel.textContent = labels[newStatus] || newStatus;
+                }}
+                // 所在块的统计行按当前 DOM 重新计数（只数节点卡片，清单行不参与）
+                var counts = {{}};
+                var rows = block.querySelectorAll('.flow-node');
+                for (var p = 0; p < rows.length; p++) {{
+                    var st2 = rows[p].getAttribute('data-status') || 'pending';
+                    counts[st2] = (counts[st2] || 0) + 1;
+                }}
+                var parts = [];
+                for (var q = 0; q < order.length; q++) {{
+                    var st = order[q];
+                    if (counts[st]) parts.push(counts[st] + ' ' + (labels[st] || st));
+                }}
+                var countEl = block.querySelector('.flow-count');
+                if (countEl) countEl.textContent = parts.join(' · ') || '无节点';
+            }}
+        }})();
+        """
+        self.web.page().runJavaScript(js)
+
+    def update_flow_pipeline_state(
+        self, name: str, state: str, detail: str = "", task_title: str = ""
+    ) -> None:
+        """流水线执行态 → **就地更新**「▶ 执行流程」按钮（不整页重渲，滚动位置不动）。
+
+        Args:
+            name: 流水线名（对应 ``.flow-block[data-flow-name]`` 与按钮的 data-flow-name）
+            state: ``running`` / ``done`` / ``halted`` / ``idle``（见 ui/pipeline_runner.py）
+            detail: 按钮文字后缀（如 ``2/5`` 或中断原因），空则用默认文案。
+            task_title: 归属任务标题；给定时**只切这次调用**的按钮（同一条流水线被多个
+                任务引用时，另一个调用处的按钮不该跟着变）。
+
+        按钮在**两处**（调用处块头部 / 任务卡片），故按 data-flow-name（+ 任务标题）
+        全局选择器定位、一起切。切到编辑页再切回来会 ``_refresh_preview`` 重建整页，
+        按钮态会回到默认 —— 状态记进 ``_last_pipeline_states``，由 loadFinished 自动补推。
+        """
+        # 先记住最终态：整页重渲（切页/刷新）后由 _on_web_load_finished 重新应用
+        self._last_pipeline_states[(name, task_title)] = (state, detail)
+        if not self._page_ready:
+            self._needs_render = True
+            return
+        name_json = json.dumps(name)
+        state_json = json.dumps(state)
+        detail_json = json.dumps(detail)
+        task_json = json.dumps(task_title)
+        js = f"""
+        (function() {{
+            var name = {name_json};
+            var state = {state_json};
+            var detail = {detail_json};
+            var wantTask = {task_json};
+            var labels = {{
+                running: '⏳ 执行中',
+                done: '✅ 已完成',
+                halted: '⛔ 已中断',
+                idle: '▶ 执行流程'
+            }};
+            var btns = document.querySelectorAll('.flow-run-btn');
+            for (var i = 0; i < btns.length; i++) {{
+                var b = btns[i];
+                if (b.closest('[data-plugin-instance]')) continue;
+                if (b.getAttribute('data-flow-name') !== name) continue;
+                // 给了任务标题就只切这次调用——同一条流水线被两个任务引用时，
+                // 另一个调用处的按钮不该跟着变
+                if (wantTask && (b.getAttribute('data-flow-task') || '') !== wantTask) continue;
+                b.classList.remove('flow-running', 'flow-done', 'flow-halted');
+                if (state === 'running') b.classList.add('flow-running');
+                else if (state === 'done') b.classList.add('flow-done');
+                else if (state === 'halted') b.classList.add('flow-halted');
+                var text = labels[state] || labels.idle;
+                if (detail) text += ' ' + detail;
+                b.textContent = text;
+                if (state === 'running') b.setAttribute('disabled', 'disabled');
+                else b.removeAttribute('disabled');
+            }}
+        }})();
+        """
+        self.web.page().runJavaScript(js)
 
     def _expand_action_markers(self, text: str) -> str:
         """
@@ -1737,7 +4846,7 @@ class MarkdownPreview(QWidget):
         ```wsl
         git clone https://gitcode.com/xxx.git
         ```
-        <!-- @OUTPUT_SHOW .workbuddy/results/20250101_1234_5678.md -->
+        <!-- @OUTPUT_SHOW .worknode/results/20250101_1234_5678.md -->
         """
         def _replace_show(match):
             filepath = match.group(1).strip()
@@ -1791,86 +4900,6 @@ class MarkdownPreview(QWidget):
         result_parts.append(self._URL_RE.sub(_replace_url, text[last_end:]))
         return "".join(result_parts)
 
-    def _add_execute_buttons(self, html: str) -> str:
-        """
-        在 HTML 中查找代码块，为 wsl/powershell/gitbash 代码块添加执行按钮。
-        代码块默认可折叠，使用 JS 函数 onExecClicked(index, terminalType) 与 Python 通信。
-
-        支持代码块内的 OUT: <path> 语句：声明执行结果文件路径，
-        渲染时自动在该代码块下方显示文件内容（可折叠），并从代码中移除 OUT 行（不当作命令执行）。
-        """
-        def _replace_code_block(match):
-            lang = match.group(1).lower()
-            code = match.group(2)
-            # 解码 HTML 实体：使用标准库 html.unescape
-            code = _html.unescape(code)
-
-            # 只处理 wsl、powershell、gitbash 代码块
-            if lang not in ("wsl", "powershell", "ps", "pwsh", "gitbash", "git_bash", "bash"):
-                return match.group(0)
-
-            # 解析并移除 OUT: 行（声明执行结果文件路径，不当作命令执行）
-            out_paths = [m.strip() for m in self._OUT_LINE_RE.findall(code)]
-            if out_paths:
-                code = self._OUT_LINE_RE.sub('', code)
-                # 清理移除后留下的多余空行（连续空行压成单个）
-                code = re.sub(r'\n{3,}', '\n\n', code).strip()
-
-            # 确定终端类型和显示标签
-            if lang in ("powershell", "ps", "pwsh"):
-                terminal_type = "powershell"
-                display_lang = "powershell"
-                btn_class = "exec-btn exec-btn-ps"
-            elif lang in ("gitbash", "git_bash", "bash"):
-                terminal_type = "gitbash"
-                display_lang = "git bash"
-                btn_class = "exec-btn exec-btn-gitbash"
-            else:
-                terminal_type = "wsl"
-                display_lang = "wsl"
-                btn_class = "exec-btn exec-btn-wsl"
-
-            # 存储代码块信息（code 已移除 OUT 行）
-            index = len(self._code_blocks)
-            self._code_blocks.append({
-                "code": code,
-                "lang": lang,
-                "terminal": terminal_type,
-            })
-
-            # 构建带执行按钮的可折叠代码块
-            # 使用解码后的 code 重新转义，确保 < > & " 等字符被正确转义
-            # quote=True 转义引号，避免 highlight.js 安全警告
-            escaped_code = _html.escape(code, quote=True)
-            # 获取代码第一行作为摘要（使用解码后的 code），并转义防止破坏 HTML
-            first_line = code.strip().split('\n')[0][:50] if code.strip() else ""
-            if len(first_line) >= 50:
-                first_line += "..."
-            first_line = _html.escape(first_line, quote=True)
-            wrapped_html = f"""
-            <div class="collapsible-code-block">
-                <details>
-                    <summary>
-                        <div class="exec-bar">
-                            <button class="{btn_class}" onclick="event.stopPropagation(); onExecClicked({index}, '{terminal_type}')">▶ 执行</button>
-                            <span class="exec-label">{display_lang} — {first_line}</span>
-                        </div>
-                    </summary>
-                    <pre><code id="code-{index}" class="language-{lang}" contenteditable="plaintext-only" spellcheck="false">{escaped_code}</code></pre>
-                </details>
-            </div>
-            """
-            # 若有 OUT 声明，在代码块下方追加输出内容折叠块
-            if out_paths:
-                output_html = "".join(
-                    self._build_output_block_html(p) for p in out_paths
-                )
-                wrapped_html = wrapped_html + output_html
-
-            return wrapped_html
-
-        return self._CODE_BLOCK_RE.sub(_replace_code_block, html)
-
 
 class MarkdownTextEdit(QWebEngineView):
     """
@@ -1885,15 +4914,16 @@ class MarkdownTextEdit(QWebEngineView):
         self._pending_text = ""  # 累积待渲染的文本
         self._render_timer = None  # 防抖定时器
 
-        # HTML 模板：引入 marked.js 和 highlight.js，前端实时渲染
-        self._html_template = """<!DOCTYPE html>
+        # HTML 模板：引入 marked.js 和 highlight.js，前端实时渲染（资源内联，见 _read_asset）
+        self._html_template = (
+            """<!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.3.0/github-markdown.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>@@GITHUB_MARKDOWN_CSS@@</style>
+    <style>@@HIGHLIGHT_GITHUB_CSS@@</style>
+    <script>@@HIGHLIGHT_JS@@</script>
+    <script>@@MARKED_JS@@</script>
     <script>
         // 抑制 ResizeObserver 警告（频繁内容更新导致）
         window.addEventListener("error", function(e) {
@@ -1949,6 +4979,11 @@ class MarkdownTextEdit(QWebEngineView):
 <div id="content-container"></div>
 </body>
 </html>"""
+            .replace("@@GITHUB_MARKDOWN_CSS@@", _read_asset("github-markdown.min.css"))
+            .replace("@@HIGHLIGHT_GITHUB_CSS@@", _read_asset("highlight-github.min.css"))
+            .replace("@@HIGHLIGHT_JS@@", _read_asset("highlight.min.js"))
+            .replace("@@MARKED_JS@@", _read_asset("marked.min.js"))
+        )
 
         # 初始化页面
         self.setHtml(self._html_template)

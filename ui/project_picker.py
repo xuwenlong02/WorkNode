@@ -1,0 +1,461 @@
+"""项目选择页：「开始工作」Tab 页的第一个固定标签。
+
+多项目并行（勿回退）：每项目一个 Tab（StartWorkPanel + ProjectWorkspace），
+本页是第 0 个固定标签，负责列出/新建/打开项目；点击项目由 MainWindow
+open_project 打开（或切换到）对应项目的 Tab。原开始工作面板顶部的项目
+下拉框/刷新/新建逻辑迁移至此（项目不再随面板切换，面板构造即绑定项目）。
+
+2026-09 改版（信息层级）：卡片矩阵不动，新增顶部**筛选胶囊 + 搜索框**
+（P3：项目多了快速定位）与 **5s 运行态轮询**（徽章 🟢运行中 就地翻牌，
+状态机见 ``core.project.project_stats.project_status`` 单一事实源）。
+"""
+
+import os
+
+import markdown as md_lib
+from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QFont
+from PyQt6.QtWidgets import (
+    QButtonGroup, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
+    QListView, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
+    QTabWidget, QTextEdit, QVBoxLayout, QWidget,
+)
+
+from config.settings import load_settings
+from core.ai_module import is_claude_running
+from core.project.project_manager import create_project, list_projects
+from core.project.project_stats import ProjectStatsCache, project_status
+from ui.components.project_card import CARD_HEIGHT, CARD_WIDTH, ProjectCard
+
+# 筛选胶囊（label, key）：key 进 _cur_pill / PILL_MATCH；「最近使用」额外
+# 控制 refresh() 的排序模式（按最近活动降序）
+PILLS = (
+    ("全部", "all"),
+    ("最近使用", "recent"),
+    ("进行中", "in_progress"),
+    ("已完成", "done"),
+    ("报错", "error"),
+)
+
+# 胶囊 key → 命中的 project_status 集合（None = 不过滤）。
+# 「进行中」含 blocked（阻塞的项目正是需要关注的未完事项）与 running。
+PILL_MATCH = {
+    "all": None,
+    "recent": None,
+    "in_progress": {"in_progress", "running", "blocked"},
+    "done": {"done"},
+    "error": {"error"},
+}
+
+# 运行态轮询间隔（ms）：徽章翻「运行中」≤5s；两拍滞回扛 ~10s 流水线节点
+# 间隙（见 _poll_running）
+POLL_INTERVAL_MS = 5000
+
+
+class ProjectPickerPage(QWidget):
+    """项目选择页（固定第 0 个 Tab，不可关闭）。"""
+
+    # 请求打开项目（参数为项目名，不含路径）。MainWindow 据此创建/切换 Tab
+    open_project_requested = pyqtSignal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        # 统计缓存：_on_menu_changed 每次进开始工作页都 refresh()，缓存后
+        # 每次只是 N×4 个 os.stat（指纹含 last_run.json mtime → 轮询通道
+        # 拿报错态不用整页刷新），usage.jsonl 只在 mtime 变了才重读
+        self._stats_cache = ProjectStatsCache()
+        # 筛选/搜索/轮询状态：当前胶囊 key、name → 上拍 shown 运行态、
+        # name → 连续 miss 次数（两拍滞回）、refresh() 时缓存的 workspace 路径
+        self._cur_pill = "all"
+        self._running: dict[str, bool] = {}
+        self._miss: dict[str, int] = {}
+        self._workspace_dir = ""
+        self._setup_ui()
+        # 运行态轮询：页面可见才干活（槽首 isVisible 早退），离屏验证无
+        # 事件循环不触发
+        self._poll_timer = QTimer(self)
+        self._poll_timer.setInterval(POLL_INTERVAL_MS)
+        self._poll_timer.timeout.connect(self._poll_running)
+        self._poll_timer.start()
+
+    def _setup_ui(self) -> None:
+        content = QWidget()
+        content.setObjectName("pickerPage")
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(12)
+
+        # ---- 顶部标题 + 工具栏（主题 QSS 统一，不硬编码颜色）----
+        title = QLabel("📁 选择一个项目开始工作")
+        title.setObjectName("pickerTitle")
+        layout.addWidget(title)
+
+        hint = QLabel("点开一个项目会自动创建独立标签页，可并行处理多个项目")
+        hint.setObjectName("mutedText")
+        layout.addWidget(hint)
+
+        # ---- 筛选胶囊 + 搜索 + 刷新/新建（项目多了快速定位）----
+        top_layout = QHBoxLayout()
+        top_layout.setContentsMargins(0, 4, 0, 4)
+        top_layout.setSpacing(8)
+
+        # 胶囊排他组（QButtonGroup 管单选；checked 态走 QSS #filterPill）
+        self._pill_group = QButtonGroup(self)
+        self._pill_group.setExclusive(True)
+        for i, (label, key) in enumerate(PILLS):
+            pill = QPushButton(label)
+            pill.setObjectName("filterPill")
+            pill.setCheckable(True)
+            pill.setChecked(i == 0)
+            pill.setProperty("pill", key)
+            pill.setCursor(Qt.CursorShape.PointingHandCursor)
+            pill.clicked.connect(lambda _c=False, _k=key: self._on_pill_clicked(_k))
+            self._pill_group.addButton(pill)
+            top_layout.addWidget(pill)
+
+        top_layout.addStretch()
+
+        self._search = QLineEdit()
+        self._search.setObjectName("projectSearch")
+        self._search.setPlaceholderText("🔍 搜索项目")
+        self._search.setClearButtonEnabled(True)
+        self._search.setFixedWidth(200)
+        self._search.textChanged.connect(self._apply_filter)
+        top_layout.addWidget(self._search)
+
+        refresh_btn = QPushButton("🔄 刷新")
+        refresh_btn.setToolTip("重新扫描工作区目录下的项目")
+        refresh_btn.clicked.connect(self.refresh)
+        top_layout.addWidget(refresh_btn)
+
+        new_btn = QPushButton("➕ 新建项目")
+        new_btn.setToolTip("创建一个新项目并打开其标签页")
+        new_btn.clicked.connect(self._create_project)
+        top_layout.addWidget(new_btn)
+
+        layout.addLayout(top_layout)
+        layout.addSpacing(4)
+
+        # ---- 项目卡片矩阵（IconMode 自动换行网格：一行多卡而非单列全宽；
+        #      单击卡片直接打开；itemActivated 兜底键盘 Enter；
+        #      主题 QSS 的 #projectList / #projectCard* 提供配色）----
+        self.project_list = QListWidget()
+        self.project_list.setObjectName("projectList")
+        self.project_list.setFont(self._list_font())
+        # 矩阵排布：IconMode + 换行 → 按宽度逐行铺放（Adjust 随窗口重排）；
+        # Static 禁止拖动卡片；网格单元 = 卡片固定尺寸（常量同构，勿用
+        # card.sizeHint()——QSS 字体未 polish 时偏小），卡间间隙统一 spacing
+        self.project_list.setViewMode(QListView.ViewMode.IconMode)
+        self.project_list.setWrapping(True)
+        self.project_list.setMovement(QListView.Movement.Static)
+        self.project_list.setResizeMode(QListView.ResizeMode.Adjust)
+        self.project_list.setSpacing(12)
+        self.project_list.setGridSize(QSize(CARD_WIDTH, CARD_HEIGHT))
+        self.project_list.itemDoubleClicked.connect(self._emit_open)
+        self.project_list.itemActivated.connect(self._emit_open)
+        layout.addWidget(self.project_list, 1)
+
+        # 底部「打开项目」按钮已删除（用户原话「占空间」——单击卡片即直接
+        # 打开，键盘 Enter 经 itemActivated 兜底，无需独立按钮）
+
+        # 窗口过小/过宽时包进垂直滚动区：控件高度不被动拉伸/压扁，过小出垂直滚动条
+        from ui.components.scroll_wrap import wrap_scroll
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(wrap_scroll(content), 1)
+
+    @staticmethod
+    def _list_font():
+        return QFont("Microsoft YaHei", 11)
+
+    # ------------------------------------------------------------------
+    # 列表刷新 / 打开
+    # ------------------------------------------------------------------
+    def on_show(self) -> None:
+        """进入「开始工作」页时刷新项目列表。"""
+        self.refresh()
+
+    def refresh(self) -> None:
+        """重新扫描工作区目录，以项目卡片填充列表。
+
+        「首页」形态：矩阵网格每格一张 ``ProjectCard``（徽章/时间/进度/
+        统计），**单击卡片直接打开**；行文本留空、项目名仍存 UserRole
+        → ``first_project()``/``_selected_name()`` 契约不变（启动自动打开
+        首个项目不受影响）。``setSizeHint`` 必须设——itemWidget 不给尺寸
+        提示时行高会塌成 0；用与 gridSize 同构的固定常量（勿用
+        ``card.sizeHint()``：构造时 QSS 字体未 polish、行高偏小，标题行
+        会被挤）。
+
+        - 「最近使用」胶囊：按 ``max(last_ts, last_run_ts)`` 降序（两个
+          时间串同为定长格式，字典序即时间序），从未跑过的排最后；
+        - 每行 ``running`` = ``is_claude_running(ws_key)``（前缀匹配本
+          项目任意 run）；stats 存 UserRole+1 供筛选/轮询复用；
+        - 重建后 ``_apply_filter()`` 恢复 胶囊 ∧ 搜索 的过滤态。
+        """
+        settings = load_settings()
+        self._workspace_dir = settings.workspace_dir
+        projects = [p for p in list_projects(settings.workspace_dir) if p != "WorkNode"]
+        if self._pill_key() == "recent":
+
+            def _recency(name: str) -> str:
+                stats = self._stats_cache.get(
+                    os.path.join(settings.workspace_dir, name), name
+                )
+                return max(
+                    filter(None, (stats.last_ts, stats.last_run_ts)), default=""
+                )
+
+            projects = sorted(projects, key=_recency, reverse=True)
+        current = self._selected_name()
+        self.project_list.clear()
+        self._running.clear()
+        self._miss.clear()
+        for name in projects:
+            project_dir = os.path.join(settings.workspace_dir, name)
+            ws_key = os.path.normcase(os.path.abspath(project_dir))
+            running = is_claude_running(ws_key)
+            stats = self._stats_cache.get(project_dir, name)
+            self._running[name] = running
+            self._miss[name] = 0
+            card = ProjectCard(name, stats, running)
+            card.clicked.connect(lambda _n=name: self._open_by_name(_n))
+            item = QListWidgetItem()
+            item.setData(Qt.ItemDataRole.UserRole, name)
+            item.setData(Qt.ItemDataRole.UserRole + 1, stats)
+            item.setSizeHint(QSize(CARD_WIDTH, CARD_HEIGHT))
+            self.project_list.addItem(item)
+            self.project_list.setItemWidget(item, card)
+        # 保持原选中（项目列表没变时）
+        if current in projects:
+            self._select_name(current)
+        self._apply_filter()
+
+    # ------------------------------------------------------------------
+    # 筛选 / 搜索 / 运行态轮询（2026-09 改版）
+    # ------------------------------------------------------------------
+    def _pill_key(self) -> str:
+        """当前筛选胶囊 key（默认 "all"；「全部」按钮初始 checked）。"""
+        return self._cur_pill
+
+    def _on_pill_clicked(self, key: str) -> None:
+        """切换筛选胶囊：进出「最近使用」要 ``refresh()`` 重排序，其余就地过滤。"""
+        if key == self._cur_pill:
+            return
+        reorder = key == "recent" or self._cur_pill == "recent"
+        self._cur_pill = key
+        if reorder:
+            self.refresh()
+        else:
+            self._apply_filter()
+
+    def _apply_filter(self) -> None:
+        """按 当前胶囊 ∧ 搜索词 过滤行（两者叠加；搜索词对项目名子串匹配）。"""
+        match = PILL_MATCH.get(self._cur_pill)
+        text = self._search.text().strip().lower()
+        for i in range(self.project_list.count()):
+            item = self.project_list.item(i)
+            name = item.data(Qt.ItemDataRole.UserRole) or ""
+            ok = True
+            if match is not None:
+                stats = item.data(Qt.ItemDataRole.UserRole + 1)
+                st = (
+                    project_status(stats, self._running.get(name, False))
+                    if stats is not None
+                    else "idle"
+                )
+                ok = st in match
+            if ok and text:
+                ok = text in name.lower()
+            self.project_list.setRowHidden(i, not ok)
+
+    def _poll_running(self) -> None:
+        """5s 运行态轮询：页面可见时就地刷新各卡徽章/进度/时间。
+
+        - ``isVisible`` 门控：不可见/未刷新过直接返回（离屏验证无事件循
+          环天然不触发）；
+        - **两拍滞回**：``is_claude_running`` 在流水线节点间隙里会短暂
+          False（上一节点 client 已摘、下一节点未起），连续 miss 2 拍才
+          落下，扛 ~10s 间隙闪烁；running 立即上翻；
+        - stats 经 ``ProjectStatsCache`` 取（指纹含 last_run.json mtime）→
+          run 收尾落盘后 ≤5s 拿到 🟠报错/新态，无需整页刷新；
+        - shown 翻转才重跑 ``_apply_filter``（进行中/报错胶囊下运行态变
+          化要跟着显隐）。
+        """
+        if not self.isVisible() or not self._workspace_dir:
+            return
+        changed = False
+        for i in range(self.project_list.count()):
+            item = self.project_list.item(i)
+            name = item.data(Qt.ItemDataRole.UserRole) or ""
+            card = self.project_list.itemWidget(item)
+            if not name or card is None:
+                continue
+            project_dir = os.path.join(self._workspace_dir, name)
+            running = is_claude_running(
+                os.path.normcase(os.path.abspath(project_dir))
+            )
+            prev = self._running.get(name, False)
+            if running:
+                self._miss[name] = 0
+                shown = True
+            else:
+                miss = self._miss.get(name, 0) + 1
+                self._miss[name] = miss
+                shown = prev and miss < 2
+            self._running[name] = shown
+            stats = self._stats_cache.get(project_dir, name)
+            item.setData(Qt.ItemDataRole.UserRole + 1, stats)
+            card.update_state(stats, shown)
+            if shown != prev:
+                changed = True
+        if changed:
+            self._apply_filter()
+
+    def _open_by_name(self, name: str) -> None:
+        """卡片单击：同步选中态再请求打开（单击 = 直接打开）。"""
+        self._select_name(name)
+        if name:
+            self.open_project_requested.emit(name)
+
+    def _selected_name(self) -> str:
+        item = self.project_list.currentItem()
+        return item.data(Qt.ItemDataRole.UserRole) if item else ""
+
+    def first_project(self) -> str:
+        """列表中的第一个项目名（启动时自动打开用；空列表返回 ""）。"""
+        if self.project_list.count() == 0:
+            return ""
+        return self.project_list.item(0).data(Qt.ItemDataRole.UserRole) or ""
+
+    def _select_name(self, name: str) -> None:
+        for i in range(self.project_list.count()):
+            if self.project_list.item(i).data(Qt.ItemDataRole.UserRole) == name:
+                self.project_list.setCurrentRow(i)
+                return
+
+    def _emit_open(self, *args) -> None:
+        name = self._selected_name()
+        if name:
+            self.open_project_requested.emit(name)
+
+    # ------------------------------------------------------------------
+    # 新建项目（自原开始工作面板迁移；创建成功后刷新并请求打开新 Tab）
+    # ------------------------------------------------------------------
+    def _create_project(self) -> None:
+        dialog = QDialog(self)
+        dialog.setWindowTitle("创建新项目")
+        dialog.resize(800, 600)
+        dialog.setMinimumWidth(700)
+        dialog.setMinimumHeight(450)
+
+        layout = QVBoxLayout(dialog)
+        layout.setSpacing(12)
+        layout.setContentsMargins(16, 16, 16, 16)
+
+        form_layout = QFormLayout()
+        form_layout.setSpacing(10)
+        name_edit = QLineEdit()
+        name_edit.setPlaceholderText("项目英文名称")
+        form_layout.addRow("项目名称:", name_edit)
+        url_edit = QLineEdit()
+        url_edit.setPlaceholderText("Git clone URL (可选)")
+        form_layout.addRow("Git URL:", url_edit)
+        layout.addLayout(form_layout)
+
+        layout.addWidget(QLabel("工作计划 (schedule.md):"))
+        tab_widget = QTabWidget()
+
+        edit_tab = QWidget()
+        edit_layout = QVBoxLayout(edit_tab)
+        edit_layout.setContentsMargins(4, 4, 4, 4)
+        schedule_edit = QTextEdit()
+        schedule_edit.setPlaceholderText(
+            "# 第一步\nSTATUS: 未开始\n## 子步骤1\nSTATUS: 未开始\n> 注意事项\n工作内容描述\n"
+        )
+        schedule_edit.setStyleSheet(
+            "font-family: Consolas, monospace; font-size: 13px;"
+        )
+        edit_layout.addWidget(schedule_edit)
+        tab_widget.addTab(edit_tab, "📝 编辑")
+
+        preview_tab = QWidget()
+        preview_layout = QVBoxLayout(preview_tab)
+        preview_layout.setContentsMargins(4, 4, 4, 4)
+        preview_browser = QTextEdit()
+        preview_browser.setReadOnly(True)
+        preview_browser.setStyleSheet("font-size: 13px;")  # 背景交给全局主题
+        preview_layout.addWidget(preview_browser)
+        tab_widget.addTab(preview_tab, "👁 预览")
+
+        def _update_preview():
+            raw = schedule_edit.toPlainText()
+            if raw.strip():
+                html = md_lib.markdown(
+                    raw, extensions=["nl2br", "tables", "fenced_code"]
+                )
+                # 使用 str.replace 转义花括号，避免 f-string 将用户输入中的 {} 误解析
+                styled_html = (
+                    """<style>
+                    body { font-family: "Microsoft YaHei", sans-serif; font-size: 14px; line-height: 1.6; color: #333; }
+                    h1 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 4px; }
+                    h2 { color: #34495e; border-bottom: 1px solid #bdc3c7; padding-bottom: 2px; }
+                    h3 { color: #7f8c8d; }
+                    code { background: #f0f0f0; padding: 2px 6px; border-radius: 3px; font-family: Consolas, monospace; }
+                    pre { background: #f8f9fa; padding: 10px; border-radius: 4px; overflow-x: auto; }
+                    blockquote { border-left: 4px solid #3498db; margin: 0; padding-left: 12px; color: #555; }
+                    table { border-collapse: collapse; width: 100%; }
+                    th, td { border: 1px solid #ddd; padding: 6px; }
+                    th { background: #f2f2f2; }
+                </style>
+                <body>__HTML_PLACEHOLDER__</body>
+                """.replace("__HTML_PLACEHOLDER__", html)
+                )
+                preview_browser.setHtml(styled_html)
+            else:
+                preview_browser.setPlainText("（空内容，请输入 Markdown 文本）")
+
+        tab_widget.currentChanged.connect(
+            lambda idx: _update_preview() if idx == 1 else None
+        )
+        schedule_edit.textChanged.connect(
+            lambda: _update_preview()
+            if tab_widget.currentIndex() == 1
+            else None
+        )
+        layout.addWidget(tab_widget, 1)
+
+        btn_layout = QHBoxLayout()
+        btn_layout.addStretch()
+        ok_btn = QPushButton("💾 创建")
+        ok_btn.setStyleSheet("padding: 6px 20px; font-size: 14px;")
+        cancel_btn = QPushButton("取消")
+        cancel_btn.setStyleSheet("padding: 6px 20px; font-size: 14px;")
+        btn_layout.addWidget(ok_btn)
+        btn_layout.addWidget(cancel_btn)
+        layout.addLayout(btn_layout)
+
+        ok_btn.clicked.connect(dialog.accept)
+        cancel_btn.clicked.connect(dialog.reject)
+
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+
+        name = name_edit.text().strip()
+        url = url_edit.text().strip()
+        schedule_content = schedule_edit.toPlainText().strip()
+
+        if not name or not schedule_content:
+            QMessageBox.warning(self, "提示", "项目名称和工作计划不能为空")
+            return
+
+        settings = load_settings()
+        if not settings.workspace_dir:
+            QMessageBox.warning(self, "提示", "请先在设置中配置工作目录")
+            return
+
+        project = create_project(name, url, settings.workspace_dir, schedule_content)
+        if project:
+            self.refresh()
+            self.open_project_requested.emit(name)  # 新项目直接开 Tab
+        else:
+            QMessageBox.warning(self, "提示", "项目创建失败")

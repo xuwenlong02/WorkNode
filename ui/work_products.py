@@ -30,9 +30,9 @@ from PyQt6.QtWidgets import (
 )
 
 from config.settings import load_settings
-from core.gitcode_api import list_merge_requests
-from core.project_manager import list_projects
-from core.schedule_parser import PRInfo, extract_prs_from_schedule, extract_outputs_from_schedule
+from core.integrations.gitcode_api import list_merge_requests
+from core.project.project_manager import list_projects
+from core.project.schedule_parser import PRInfo, extract_prs_from_schedule, extract_outputs_from_schedule
 from ui.markdown_preview import MarkdownPreview
 from ui.pr_review_panel import PRReviewPanel
 from utils.async_worker import AsyncWorker
@@ -164,7 +164,8 @@ class WorkProductsPanel(QWidget):
     # UI 构建
     # ------------------------------------------------------------------
     def _setup_ui(self) -> None:
-        layout = QVBoxLayout(self)
+        content = QWidget()
+        layout = QVBoxLayout(content)
         layout.setSpacing(12)
         layout.setContentsMargins(12, 12, 12, 12)
 
@@ -281,6 +282,12 @@ class WorkProductsPanel(QWidget):
 
         layout.addWidget(self.tab_widget, 1)
 
+        # 窗口过小/过宽时包进垂直滚动区：控件高度不被动拉伸/压扁，过小出垂直滚动条
+        from ui.components.scroll_wrap import wrap_scroll
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(wrap_scroll(content), 1)
+
     # ------------------------------------------------------------------
     # 事件
     # ------------------------------------------------------------------
@@ -323,7 +330,7 @@ class WorkProductsPanel(QWidget):
 
         self._current_project = project_name
         settings = load_settings()
-        schedule_path = f"{settings.workspace_dir}/{project_name}/.workbuddy/schedule.md"
+        schedule_path = f"{settings.workspace_dir}/{project_name}/.worknode/schedule.md"
 
         try:
             # 提取 PR
@@ -349,7 +356,7 @@ class WorkProductsPanel(QWidget):
     def _load_outputs(self, project_name: str, schedule_path: str) -> None:
         """加载项目产出概览到 MarkdownPreview"""
         try:
-            # 设置项目路径为项目根目录（.workbuddy 的父目录），
+            # 设置项目路径为项目根目录（.worknode 的父目录），
             # 让 @OUTPUT 中的相对路径能正确解析
             project_dir = os.path.dirname(os.path.dirname(schedule_path))
             self.output_preview.set_project_path(project_dir)

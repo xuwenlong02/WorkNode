@@ -8,8 +8,23 @@ markdown>=3.5.0
 qtmonaco[all,pyqt6]
 gitcode-api>=1.3.0
 claude-agent-sdk
+jsonschema>=4
+pathspec>=0.12
 chromadb
 sentence_transformers
+
+# tree-sitter 代码图谱（/context-mirror 影响面分析；grammar 打进 wheel，离线可用）
+# 离线 grammar：手动 import，可离网解析；.ets/.arkts 走 TSX grammar；C/C++/Go 已加
+tree-sitter
+tree-sitter-python
+tree-sitter-javascript
+tree-sitter-typescript
+tree-sitter-java
+tree-sitter-c
+tree-sitter-cpp
+tree-sitter-go
+# tree-sitter-language-pack：检测语言 + 复用**已缓存** grammar（勿触发联网下载，国内会超时）
+tree-sitter-language-pack
 
 # 终端依赖（可选，用于增强终端功能）
 # node-pty 需要通过 npm 安装: npm install -g node-pty

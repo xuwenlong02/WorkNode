@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 
 from models.data_models import SkillInfo
-from core.skill_manager import (
+from core.ai_module.skill_manager import (
     load_skill_list, save_skill_list, get_skill_content,
     find_skill_by_name,
 )
@@ -25,14 +25,18 @@ class SkillManagerPanel(QWidget):
     AI 输出 Dock，也不写入任何项目的 ai_out.md。
     """
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, main_window=None):
         super().__init__(parent)
         self._skills: list[SkillInfo] = []
         self._current_skill: SkillInfo | None = None
+        # MainWindow 由构造注入（多项目并行后不再用 activeWindow() 爬取——
+        # 悬浮 AI 窗口激活时 activeWindow() 会拿错窗口）
+        self._main_window = main_window
         self._setup_ui()
 
     def _setup_ui(self) -> None:
-        layout = QVBoxLayout(self)
+        content = QWidget()
+        layout = QVBoxLayout(content)
 
         # 顶部工具栏
         top_layout = QHBoxLayout()
@@ -86,6 +90,12 @@ class SkillManagerPanel(QWidget):
         main_splitter.setStretchFactor(1, 1)
         layout.addWidget(main_splitter, 1)  # stretch factor = 1
 
+        # 窗口过小/过宽时包进垂直滚动区：控件高度不被动拉伸/压扁，过小出垂直滚动条
+        from ui.components.scroll_wrap import wrap_scroll
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(wrap_scroll(content), 1)
+
     def on_show(self) -> None:
         self._refresh_skills()
 
@@ -97,16 +107,16 @@ class SkillManagerPanel(QWidget):
         # fallback: workspace_dir/skills
         return os.path.join(settings.workspace_dir, "skills")
 
-    def _get_workbuddy_dir(self) -> str:
-        """获取 .workbuddy 共享配置目录"""
-        return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".workbuddy")
+    def _get_worknode_dir(self) -> str:
+        """获取 .worknode 共享配置目录"""
+        return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".worknode")
 
     def _get_skill_analysis_path(self, skill_name: str) -> str:
         """获取某个技能的AI分析结果文件路径"""
-        return os.path.join(self._get_workbuddy_dir(), "skills", f"{skill_name}.md")
+        return os.path.join(self._get_worknode_dir(), "skills", f"{skill_name}.md")
 
     def _load_skill_analysis(self, skill_name: str) -> str:
-        """从 .workbuddy/skills/ 读取已保存的AI分析结果（Markdown 格式）"""
+        """从 .worknode/skills/ 读取已保存的AI分析结果（Markdown 格式）"""
         path = self._get_skill_analysis_path(skill_name)
         if os.path.exists(path):
             try:
@@ -117,7 +127,7 @@ class SkillManagerPanel(QWidget):
         return ""
 
     def _save_skill_analysis(self, skill_name: str, content: str) -> None:
-        """保存AI分析结果到 .workbuddy/skills/（Markdown 格式）"""
+        """保存AI分析结果到 .worknode/skills/（Markdown 格式）"""
         path = self._get_skill_analysis_path(skill_name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
@@ -185,10 +195,12 @@ class SkillManagerPanel(QWidget):
             # 恢复按钮状态
             self._set_analyze_button(False)
 
-        # 获取 MainWindow 实例并调用 run_ai
-        from PyQt6.QtWidgets import QApplication
-        app = QApplication.instance()
-        main_window = app.activeWindow() if app else None
+        # 获取 MainWindow 实例并调用 run_ai（构造注入优先，兼容旧父链查找）
+        main_window = self._main_window
+        if main_window is None:
+            from PyQt6.QtWidgets import QApplication
+            app = QApplication.instance()
+            main_window = app.activeWindow() if app else None
         if hasattr(main_window, 'run_ai'):
             main_window.run_ai(
                 user_prompt=prompt,
@@ -198,6 +210,7 @@ class SkillManagerPanel(QWidget):
                 on_result=_on_result,
                 max_turns=3,
                 output_widget=self.skill_ai_output,
+                workspace_key="_skill",
             )
         else:
             QMessageBox.warning(self, "错误", "无法获取 MainWindow 实例")

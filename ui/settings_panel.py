@@ -5,11 +5,14 @@ from PyQt6.QtWidgets import (
     QHBoxLayout, QFileDialog, QMessageBox, QTextEdit, QLabel,
     QListWidget, QListWidgetItem, QGroupBox, QSplitter,
     QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
+    QComboBox,
 )
 from PyQt6.QtCore import Qt, pyqtSignal
 
 from models.data_models import AppSettings
 from config.settings import load_settings, save_settings
+from ui.components.scroll_wrap import wrap_scroll
+from ui.components.plugin_templates_view import PluginTemplatesView
 
 
 class SettingsPanel(QWidget):
@@ -24,19 +27,26 @@ class SettingsPanel(QWidget):
         self._load_values()
 
     def _setup_ui(self) -> None:
-        layout = QVBoxLayout(self)
+        content = QWidget()
+        layout = QVBoxLayout(content)
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(16)
 
-        # 标题
+        # 标题（主题 QSS 统一，不硬编码颜色）
         title = QLabel("⚙️ 设置")
-        title.setStyleSheet("font-size: 20px; font-weight: bold; color: #2c3e50;")
+        title.setStyleSheet("font-size: 20px; font-weight: bold;")
         layout.addWidget(title)
 
         # 基本设置组
         basic_group = QGroupBox("基本设置")
         basic_layout = QFormLayout(basic_group)
         basic_layout.setSpacing(10)
+
+        # 主题
+        self.theme_combo = QComboBox()
+        self.theme_combo.addItem("亮色", "light")
+        self.theme_combo.addItem("暗色", "dark")
+        basic_layout.addRow("界面主题:", self.theme_combo)
 
         # 工作目录
         dir_layout = QHBoxLayout()
@@ -126,7 +136,7 @@ class SettingsPanel(QWidget):
         layout.addWidget(org_group)
 
         # 环境变量组
-        env_group = QGroupBox("运行环境变量（仅在 WorkBuddy 内部生效，不影响系统环境）")
+        env_group = QGroupBox("运行环境变量（仅在 WorkNode 内部生效，不影响系统环境）")
         env_layout = QVBoxLayout(env_group)
         env_layout.setSpacing(8)
 
@@ -134,7 +144,7 @@ class SettingsPanel(QWidget):
             "提示：可在此添加 Git、Node.js 等工具的路径。"
             "例如添加 PATH 变量指向 Git 的 bin 目录，确保终端能正确定位 bash。"
         )
-        env_hint.setStyleSheet("color: #666; font-size: 11px;")
+        env_hint.setStyleSheet("font-size: 11px;")
         env_hint.setWordWrap(True)
         env_layout.addWidget(env_hint)
 
@@ -161,24 +171,26 @@ class SettingsPanel(QWidget):
 
         layout.addWidget(env_group)
 
-        # 保存按钮
+        # 插件模板组（只读）：右键「🧩 添加插件」菜单只列名称、点了直接插入，
+        # 模板全文（含嵌套围栏语法）在这里看——菜单保持简易、细节集中一处。
+        plugin_group = QGroupBox("插件模板（右键「添加插件」插入的就是这些原文）")
+        plugin_layout = QVBoxLayout(plugin_group)
+        plugin_layout.setSpacing(8)
+        self.plugin_templates_view = PluginTemplatesView()
+        plugin_layout.addWidget(self.plugin_templates_view)
+        layout.addWidget(plugin_group)
+
+        # 保存按钮（主题 QSS 的 #primaryBtn 提供 accent 配色，不硬编码）
         save_btn = QPushButton("💾 保存设置")
-        save_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #3498db;
-                color: white;
-                font-size: 14px;
-                padding: 10px 20px;
-                border: none;
-                border-radius: 4px;
-            }
-            QPushButton:hover {
-                background-color: #2980b9;
-            }
-        """)
+        save_btn.setObjectName("primaryBtn")
         save_btn.clicked.connect(self._save)
         layout.addWidget(save_btn, alignment=Qt.AlignmentFlag.AlignCenter)
         layout.addStretch()  # 将保存按钮推到上方，而不是底部
+
+        # 窗口过小/过宽时包进垂直滚动区：控件高度不被动拉伸/压扁，过小出垂直滚动条
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(wrap_scroll(content), 1)
 
     def _browse_workspace(self) -> None:
         path = QFileDialog.getExistingDirectory(self, "选择工作目录")
@@ -208,6 +220,10 @@ class SettingsPanel(QWidget):
         self.skill_path_edit.setText(self._settings.skill_path)
         self.knowledge_path_edit.setText(self._settings.knowledge_path)
         self.lesson_path_edit.setText(self._settings.lesson_path)
+
+        # 主题下拉
+        idx = self.theme_combo.findData(self._settings.theme)
+        self.theme_combo.setCurrentIndex(idx if idx >= 0 else 0)
 
         self.org_list.clear()
         for org in self._settings.organizations:
@@ -274,6 +290,9 @@ class SettingsPanel(QWidget):
         self._settings.knowledge_path = self.knowledge_path_edit.text().strip()
         self._settings.lesson_path = self.lesson_path_edit.text().strip()
 
+        # 界面主题
+        self._settings.theme = self.theme_combo.currentData() or "light"
+
         # 保存环境变量
         env_vars = []
         for row in range(self.env_table.rowCount()):
@@ -286,8 +305,20 @@ class SettingsPanel(QWidget):
         self._settings.env_vars = env_vars
 
         save_settings(self._settings)
+        # 主题立即生效（存盘后按新主题重设全局 QSS / palette）
+        self._apply_theme()
         QMessageBox.information(self, "提示", "设置已保存")
         self.settings_saved.emit()
+
+    def _apply_theme(self) -> None:
+        """把当前选中的主题应用到应用级（保存设置时触发）。"""
+        name = self.theme_combo.currentData() or "light"
+        try:
+            from PyQt6.QtWidgets import QApplication
+            from ui.theme import apply_theme
+            apply_theme(QApplication.instance(), name, persist=False)
+        except Exception:
+            pass
 
     def on_show(self) -> None:
         """显示时刷新"""

@@ -149,6 +149,21 @@
             return { cols: 80, rows: 24 };
         }
 
+        // 重新按容器适配终端尺寸（供 Python 在 PTY 启动后调用）。
+        // PTY 启动前 fitAddon.fit() 触发的 onResize 会被后端丢弃（_pty 未就绪），
+        // 导致 PTY 一直停在默认 80x24、与 xterm.js 实际宽度不一致，
+        // ConPTY 输出的绝对光标定位按 80 列计算 → 渲染错位乱码。
+        // 这里再次 fit 会触发 onResize → 后端 _on_resize → setwinsize 同步。
+        function fitTerminal() {
+            if (fitAddon) {
+                try {
+                    fitAddon.fit();
+                } catch (e) {
+                    // 容器不可见（尺寸为 0）时忽略，等可见后再由 resize 事件同步
+                }
+            }
+        }
+
         // 初始化 WebChannel
         new QWebChannel(qt.webChannelTransport, function(channel) {
             bridge = channel.objects.bridge;

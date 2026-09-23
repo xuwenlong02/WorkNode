@@ -17,172 +17,158 @@ class FloatingAIWindow(QWidget):
     # 信号
     execute_requested = pyqtSignal(str)  # 用户请求执行 AI
     closed = pyqtSignal()  # 窗口关闭信号
+    compress_requested = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._drag_pos: QPoint | None = None
         self._is_minimized = False
+        self.setFont(QFont("Microsoft YaHei", 10))
         self._init_ui()
         self._setup_style()
         self._fix_input_text_color()
 
     def _init_ui(self):
-        """初始化 UI"""
+        """A quiet composer with context, input and actions in separate rows."""
+        from PyQt6.QtWidgets import QCheckBox, QFrame, QGridLayout, QButtonGroup, QSizeGrip
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
+        self.setWindowTitle("AI 协助")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setMinimumSize(500, 300)
-        self.setMaximumSize(800, 600)
-        self.resize(550, 380)
-
-        # 主布局
-        self.main_widget = QWidget(self)
-        self.main_widget.setObjectName("mainWidget")
+        self.setMinimumSize(500, 460)
+        self.resize(620, 570)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.main_widget)
-
+        self.main_widget = QWidget(self)
+        self.main_widget.setObjectName("mainWidget")
+        from ui.components.scroll_wrap import wrap_scroll
+        layout.addWidget(wrap_scroll(self.main_widget), 1)
         main_layout = QVBoxLayout(self.main_widget)
-        main_layout.setContentsMargins(12, 12, 12, 12)
-        main_layout.setSpacing(8)
+        main_layout.setContentsMargins(22, 18, 22, 14)
+        main_layout.setSpacing(14)
 
-        # ===== 标题栏 =====
         title_layout = QHBoxLayout()
-        title_layout.setSpacing(8)
-
-        # 标题图标 + 文字
-        self.title_label = QLabel("🤖 AI 协助")
-        self.title_label.setFont(QFont("Microsoft YaHei", 11, QFont.Weight.Bold))
-        self.title_label.setStyleSheet("color: #e0e0e0;")
-        title_layout.addWidget(self.title_label)
-
-        title_layout.addStretch()
-
-        # 最小化按钮
-        self.min_btn = QPushButton("🗕")
-        self.min_btn.setFixedSize(28, 28)
+        heading = QVBoxLayout()
+        heading.setSpacing(3)
+        self.title_label = QLabel("AI 协助")
+        self.title_label.setObjectName("assistantTitle")
+        heading.addWidget(self.title_label)
+        subtitle = QLabel("描述目标，让 AI 接着处理当前工作")
+        subtitle.setObjectName("muted")
+        heading.addWidget(subtitle)
+        title_layout.addLayout(heading, 1)
+        self.min_btn = QPushButton("−")
+        self.min_btn.setObjectName("windowControl")
+        self.min_btn.setFixedSize(30, 30)
         self.min_btn.setToolTip("最小化")
         self.min_btn.clicked.connect(self._toggle_minimize)
         title_layout.addWidget(self.min_btn)
-
-        # 关闭按钮
-        self.close_btn = QPushButton("✕")
-        self.close_btn.setFixedSize(28, 28)
+        self.close_btn = QPushButton("×")
+        self.close_btn.setObjectName("closeBtn")
+        self.close_btn.setFixedSize(30, 30)
         self.close_btn.setToolTip("关闭")
         self.close_btn.clicked.connect(self._on_close)
         title_layout.addWidget(self.close_btn)
-
         main_layout.addLayout(title_layout)
 
-        # ===== 提示文本 + 使用任务选择框 =====
-        hint_layout = QHBoxLayout()
-        hint_layout.setSpacing(8)
-        self.hint_label = QLabel("💡 按 Enter 执行，Shift+Enter 换行 | 支持 /init /model /compact 等命令")
-        self.hint_label.setFont(QFont("Microsoft YaHei", 9))
-        self.hint_label.setStyleSheet("color: #a0a0a0;")
-        hint_layout.addWidget(self.hint_label)
-        hint_layout.addStretch()
+        session_card = QFrame()
+        session_card.setObjectName("sessionCard")
+        session_layout = QHBoxLayout(session_card)
+        session_layout.setContentsMargins(14, 12, 14, 12)
+        session_copy = QVBoxLayout()
+        session_copy.setSpacing(6)
+        caption = QLabel("会话上下文")
+        caption.setObjectName("sectionTitle")
+        session_copy.addWidget(caption)
+        self.session_tokens_label = QLabel("正在读取会话占用…")
+        self.session_tokens_label.setWordWrap(True)
+        self.session_tokens_label.setObjectName("muted")
+        session_copy.addWidget(self.session_tokens_label)
+        session_layout.addLayout(session_copy, 1)
+        self.compress_session_btn = QPushButton("压缩会话")
+        self.compress_session_btn.setObjectName("secondaryAction")
+        self.compress_session_btn.setToolTip("生成交接摘要，确认后下次发送开启新会话；生成摘要会调用模型")
+        self.compress_session_btn.setEnabled(False)
+        self.compress_session_btn.clicked.connect(self.compress_requested.emit)
+        session_layout.addWidget(self.compress_session_btn)
+        main_layout.addWidget(session_card)
 
-        from PyQt6.QtWidgets import QCheckBox
-        self.use_task_cb = QCheckBox("使用任务")
+        context_row = QHBoxLayout()
+        context_label = QLabel("携带内容")
+        context_label.setObjectName("muted")
+        context_row.addWidget(context_label)
+        self.use_task_cb = QCheckBox("当前任务")
         self.use_task_cb.setChecked(True)
-        self.use_task_cb.setToolTip(
-            "勾选：将当前工作步骤内容作为提示词核心任务\n"
-            "取消：仅使用本窗口输入的内容作为提示词"
-        )
-        self.use_task_cb.setStyleSheet("QCheckBox{color: #e0e0e0; font-size: 12px;}"
-                                       "QCheckBox::indicator{width: 14px; height: 14px;}")
-        hint_layout.addWidget(self.use_task_cb)
-
-        self.use_task_list_cb = QCheckBox("包含任务列表")
+        self.use_task_cb.setToolTip("将当前工作步骤作为任务内容；取消后只使用输入内容")
+        context_row.addWidget(self.use_task_cb)
+        self.use_task_list_cb = QCheckBox("任务列表")
         self.use_task_list_cb.setChecked(True)
-        self.use_task_list_cb.setToolTip(
-            "勾选：把工作计划中的任务列表（#### 📋 任务列表）作为提示词一部分，\n"
-            "AI 重点解决未解决任务、参考已解决任务内容\n"
-            "取消：不注入任务列表"
-        )
-        self.use_task_list_cb.setStyleSheet(
-            "QCheckBox{color: #e0e0e0; font-size: 12px;}"
-            "QCheckBox::indicator{width: 14px; height: 14px;}"
-        )
-        hint_layout.addWidget(self.use_task_list_cb)
-        main_layout.addLayout(hint_layout)
+        self.use_task_list_cb.setToolTip("附带工作计划中的任务列表，供 AI 参考进度")
+        context_row.addWidget(self.use_task_list_cb)
+        context_row.addStretch()
+        main_layout.addLayout(context_row)
 
-        # ===== 输入区域 =====
         self.ai_prompt = QTextEdit()
-        self.ai_prompt.setPlaceholderText(
-            "输入 AI 提示...\n"
-            "按 Enter 执行，Shift+Enter 换行\n"
-            "支持命令: /init /model /compact /clear /cost /memory /help"
-        )
-        self.ai_prompt.setMinimumHeight(120)
+        self.ai_prompt.setObjectName("aiInput")
+        self.ai_prompt.setAcceptRichText(False)
+        self.ai_prompt.setPlaceholderText("这次需要做什么？\n\n例如：分析当前任务，先定位问题，再修改并验证。")
+        self.ai_prompt.setMinimumHeight(160)
         self.ai_prompt.installEventFilter(self)
         main_layout.addWidget(self.ai_prompt, 1)
+        self.hint_label = QLabel("Enter 发送  ·  Shift + Enter 换行  ·  / 打开命令")
+        self.hint_label.setObjectName("muted")
+        self.hint_label.setWordWrap(True)
+        main_layout.addWidget(self.hint_label)
 
-        # ===== 权限模式选择区（可折叠） =====
-        from PyQt6.QtWidgets import QCheckBox, QFrame, QGridLayout
-        self._perm_toggle_btn = QPushButton("🔒 权限模式 ▶")
-        self._perm_toggle_btn.setToolTip("展开/收起权限模式选择")
+        self._perm_toggle_btn = QPushButton("权限设置  ·  自动接受编辑  ›")
+        self._perm_toggle_btn.setObjectName("permissionToggle")
         self._perm_toggle_btn.setCheckable(True)
-        self._perm_toggle_btn.setStyleSheet("text-align: left; padding: 2px 6px;")
         self._perm_toggle_btn.toggled.connect(self._toggle_perm_panel)
         main_layout.addWidget(self._perm_toggle_btn)
-
         self._perm_frame = QFrame()
-        self._perm_frame.setStyleSheet("QFrame{background:#2a2a2a; border-radius:4px;}")
+        self._perm_frame.setObjectName("permissionCard")
         perm_layout = QGridLayout(self._perm_frame)
-        perm_layout.setContentsMargins(8, 6, 8, 6)
-        perm_layout.setSpacing(4)
-        # 权限模式定义：(key, 标签, 默认勾选, 说明)
+        perm_layout.setContentsMargins(12, 10, 12, 10)
+        perm_layout.setSpacing(12)
         self._perm_defs = [
-            ("default", "default", False, "标准权限行为"),
-            ("acceptEdits", "acceptEdits", True, "自动接受文件编辑（推荐）"),
-            ("plan", "plan", False, "规划模式 - 只探索不编辑"),
-            ("dontAsk", "dontAsk", False, "拒绝未预先批准的操作"),
-            ("bypassPermissions", "bypassPermissions", False, "绕过权限检查（谨慎使用）"),
+            ("default", "标准权限", False, "标准权限行为"),
+            ("acceptEdits", "自动接受编辑", True, "自动接受文件编辑"),
+            ("plan", "仅做规划", False, "只探索，不编辑"),
+            ("dontAsk", "仅允许已授权操作", False, "拒绝未预先批准的操作"),
+            ("bypassPermissions", "跳过权限检查", False, "绕过权限检查，谨慎使用"),
         ]
-        self._perm_checkboxes: dict[str, QCheckBox] = {}
+        self._perm_checkboxes = {}
+        self._permission_group = QButtonGroup(self)
+        self._permission_group.setExclusive(True)
         for i, (key, label, default, tip) in enumerate(self._perm_defs):
             cb = QCheckBox(label)
-            cb.setChecked(default)
             cb.setToolTip(tip)
-            cb.setStyleSheet("color: #e0e0e0;")
+            self._permission_group.addButton(cb)
+            cb.setChecked(default)
+            cb.toggled.connect(lambda _checked: self._update_permission_caption())
             self._perm_checkboxes[key] = cb
-            perm_layout.addWidget(cb, i // 3, i % 3)
-        self._perm_frame.setVisible(False)
+            perm_layout.addWidget(cb, i // 2, i % 2)
+        self._perm_frame.hide()
         main_layout.addWidget(self._perm_frame)
 
-        # ===== 底部按钮栏 =====
         btn_layout = QHBoxLayout()
-        btn_layout.setSpacing(8)
-
-        # 左侧：命令快捷按钮
-        self.clear_btn = QPushButton("🗑 清空")
-        self.clear_btn.setToolTip("清空输入框")
+        btn_layout.setSpacing(6)
+        self.clear_btn = QPushButton("清空")
         self.clear_btn.clicked.connect(self.ai_prompt.clear)
-        btn_layout.addWidget(self.clear_btn)
-
-        self.help_btn = QPushButton("❓ 帮助")
-        self.help_btn.setToolTip("显示命令帮助")
+        self.help_btn = QPushButton("命令帮助")
         self.help_btn.clicked.connect(self._show_help)
-        btn_layout.addWidget(self.help_btn)
-
-        self.default_btn = QPushButton("📝 默认")
-        self.default_btn.setToolTip("插入默认提示词")
+        self.default_btn = QPushButton("示例提示")
         self.default_btn.clicked.connect(self._insert_default_prompt)
-        btn_layout.addWidget(self.default_btn)
-
+        for button in (self.clear_btn, self.help_btn, self.default_btn):
+            button.setObjectName("quietAction")
+            btn_layout.addWidget(button)
         btn_layout.addStretch()
-
-        # 右侧：执行按钮
-        self.exec_btn = QPushButton("🚀 执行")
-        self.exec_btn.setToolTip("执行 AI 请求 (Enter)")
-        self.exec_btn.setMinimumWidth(80)
-        self.exec_btn.setStyleSheet(
-            "background-color: #10a37f; color: white; font-weight: bold;"
-        )
+        self.exec_btn = QPushButton("发送  ↗")
+        self.exec_btn.setObjectName("primaryAction")
+        self.exec_btn.setMinimumWidth(96)
+        self.exec_btn.setToolTip("发送 AI 请求 (Enter)")
         self.exec_btn.clicked.connect(self._on_execute)
         btn_layout.addWidget(self.exec_btn)
-
+        btn_layout.addWidget(QSizeGrip(self))
         main_layout.addLayout(btn_layout)
 
         # ===== 命令补全弹出框 =====
@@ -203,69 +189,50 @@ class FloatingAIWindow(QWidget):
         ]
 
     def _setup_style(self):
-        """设置现代化样式"""
-        self.setStyleSheet("""
-            #mainWidget {
-                background-color: #1a1a2e;
-                border: 1px solid #2d2d44;
-                border-radius: 12px;
-            }
-            QTextEdit {
-                background-color: #16213e;
-                color: #e0e0e0;
-                border: 1px solid #2d2d44;
-                border-radius: 8px;
-                padding: 8px;
-                font-family: Consolas, Microsoft YaHei, monospace;
-                font-size: 13px;
-                line-height: 1.5;
-            }
-            QTextEdit:focus {
-                border: 1px solid #10a37f;
-            }
-            QPushButton {
-                background-color: #2d2d44;
-                color: #e0e0e0;
-                border: none;
-                border-radius: 6px;
-                padding: 6px 12px;
-                font-size: 12px;
-            }
-            QPushButton:hover {
-                background-color: #3d3d5c;
-            }
-            QPushButton:pressed {
-                background-color: #4d4d6c;
-            }
-            QPushButton#closeBtn {
-                background-color: transparent;
-                color: #ff6b6b;
-                font-size: 14px;
-                font-weight: bold;
-            }
-            QPushButton#closeBtn:hover {
-                background-color: #ff6b6b;
-                color: white;
-            }
+        from ui.theme import LIGHT, DARK
+        t = DARK if QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128 else LIGHT
+        self.setStyleSheet(f"""
+            QWidget#mainWidget {{ background: {t.panel_bg}; border: 1px solid {t.card_border}; border-radius: 14px; }}
+            QLabel {{ color: {t.text}; background: transparent; border: none; font-size: 12px; }}
+            QLabel#assistantTitle {{ font-size: 20px; font-weight: 600; }}
+            QLabel#muted {{ color: {t.text_muted}; font-size: 12px; }}
+            QLabel#sectionTitle {{ font-weight: 600; }}
+            QFrame#sessionCard, QFrame#permissionCard {{ background: {t.window_bg}; border: 1px solid {t.card_border}; border-radius: 10px; }}
+            QTextEdit#aiInput {{ background: {t.input_bg}; color: {t.text}; border: 1px solid {t.card_border}; border-radius: 10px; padding: 12px; font-size: 14px; selection-background-color: {t.accent}; selection-color: white; }}
+            QTextEdit#aiInput:focus {{ border: 1px solid {t.accent}; }}
+            QCheckBox {{ color: {t.text}; background: transparent; spacing: 7px; padding: 3px; font-size: 12px; }}
+            QPushButton {{ background: {t.panel_bg}; color: {t.text}; border: 1px solid {t.card_border}; border-radius: 7px; padding: 8px 12px; font-size: 12px; }}
+            QPushButton:hover {{ background: {t.window_bg}; border-color: {t.accent}; }}
+            QPushButton:disabled {{ color: {t.text_muted}; background: {t.window_bg}; border-color: {t.card_border}; }}
+            QPushButton#primaryAction {{ background: {t.accent}; color: white; border-color: {t.accent}; font-weight: 600; }}
+            QPushButton#primaryAction:hover {{ background: {t.accent_hover}; }}
+            QPushButton#quietAction, QPushButton#permissionToggle {{ background: transparent; border: none; color: {t.text_muted}; }}
+            QPushButton#permissionToggle {{ text-align: left; padding: 4px 0; }}
+            QPushButton#quietAction:hover, QPushButton#permissionToggle:hover {{ color: {t.accent}; }}
+            QPushButton#windowControl, QPushButton#closeBtn {{ background: transparent; border: none; padding: 0; font-size: 20px; color: {t.text_muted}; }}
+            QPushButton#closeBtn:hover {{ background: {t.badge_err_bg}; color: {t.badge_err_text}; }}
         """)
-        # 给关闭按钮设置对象名以便应用特殊样式
-        self.close_btn.setObjectName("closeBtn")
+        self._fix_input_text_color()
 
-    def _fix_input_text_color(self) -> None:
-        """显式设置输入框文字/占位符颜色，避免 QSS color 与调色板冲突导致文字隐形。
-
-        QTextEdit 是 QAbstractScrollArea 子类，文字由 viewport 用 QPalette::Text
-        绘制；仅靠 QSS 的 `color` 有时不会同步到 viewport 调色板（透明无边框窗口
-        更易触发），会回落到应用默认调色板文字色——浅色主题下为深色，在深色背景
-        上完全看不见。这里给控件和 viewport 都显式设 palette，保证文字永远可见。
-        """
+    def _fix_input_text_color(self):
+        from ui.theme import LIGHT, DARK
+        t = DARK if QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128 else LIGHT
         pal = self.ai_prompt.palette()
-        pal.setColor(QPalette.ColorRole.Text, QColor("#e0e0e0"))
-        pal.setColor(QPalette.ColorRole.PlaceholderText, QColor("#a0a0a0"))
+        pal.setColor(QPalette.ColorRole.Text, QColor(t.text))
+        pal.setColor(QPalette.ColorRole.Base, QColor(t.input_bg))
+        pal.setColor(QPalette.ColorRole.PlaceholderText, QColor(t.placeholder))
         self.ai_prompt.setPalette(pal)
-        vp = self.ai_prompt.viewport()
-        if vp is not None:
-            vp.setPalette(pal)
+        self.ai_prompt.viewport().setPalette(pal)
+
+    def showEvent(self, event):
+        self._setup_style()
+        super().showEvent(event)
+
+    def _update_permission_caption(self):
+        key = self.get_selected_permission_mode()
+        label = next((label for mode, label, _, _ in self._perm_defs if mode == key), "自动接受编辑")
+        arrow = "⌄" if self._perm_toggle_btn.isChecked() else "›"
+        self._perm_toggle_btn.setText(f"权限设置  ·  {label}  {arrow}")
 
     def eventFilter(self, obj, event):
         """拦截键盘事件"""
@@ -327,11 +294,11 @@ class FloatingAIWindow(QWidget):
         if event.type() == event.Type.WindowStateChange:
             if self.windowState() == Qt.WindowState.WindowNoState:
                 self._is_minimized = False
-                self.min_btn.setText("🗕")
+                self.min_btn.setText("−")
                 self.min_btn.setToolTip("最小化")
             elif self.windowState() & Qt.WindowState.WindowMinimized:
                 self._is_minimized = True
-                self.min_btn.setText("🗖")
+                self.min_btn.setText("□")
                 self.min_btn.setToolTip("恢复")
         super().changeEvent(event)
 
@@ -362,7 +329,7 @@ class FloatingAIWindow(QWidget):
     def _toggle_perm_panel(self, checked: bool) -> None:
         """展开/收起权限模式选择区"""
         self._perm_frame.setVisible(checked)
-        self._perm_toggle_btn.setText("🔒 权限模式 ▼" if checked else "🔒 权限模式 ▶")
+        self._update_permission_caption()
 
     def get_selected_permission_mode(self) -> str:
         """返回用户选择的权限模式（默认 acceptEdits）"""
@@ -389,12 +356,12 @@ class FloatingAIWindow(QWidget):
         if self._is_minimized:
             self.showNormal()
             self._is_minimized = False
-            self.min_btn.setText("🗕")
+            self.min_btn.setText("−")
             self.min_btn.setToolTip("最小化")
         else:
             self.showMinimized()
             self._is_minimized = True
-            self.min_btn.setText("🗖")
+            self.min_btn.setText("□")
             self.min_btn.setToolTip("恢复")
 
     def _show_help(self):
