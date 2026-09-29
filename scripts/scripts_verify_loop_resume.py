@@ -161,9 +161,11 @@ class HostRecoveryTests(unittest.TestCase):
             controller.show_status(root, spec.key)
             dialog = controller.dialogs[-1]
             table = dialog.findChild(QTableWidget)
-            graph = dialog.findChild(LoopGraphView)
+            graph = dialog.findChild(QTableWidget, 'loopRepositoryGraph')
             table.selectRow(1)
-            self.assertEqual(graph.states, ['done', 'done'])
+            from core.md_plugins.task_list import status_label
+            self.assertEqual([graph.item(i, 1).text() for i in range(graph.rowCount())],
+                             [status_label('ai_done'), status_label('ai_done')])
             dialog.close()
             save_config(directory, AIProjectConfig(predefined_tasks=chart.replace('inspect', 'changed implementation')))
             with patch('ui.loop_controller.QMessageBox.warning') as warning:

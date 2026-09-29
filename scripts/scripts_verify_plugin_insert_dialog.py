@@ -37,7 +37,7 @@ app = QApplication.instance() or QApplication([])
 
 from core.md_plugins.templates import TEMPLATES, template_for  # noqa: E402
 from ui.components.plugin_insert_dialog import (  # noqa: E402
-    PLUGIN_FORMS, FormField, build_fence, PluginInsertDialog,
+    PLUGIN_FORMS, FormField, build_fence, PluginInsertDialog, TaskItemsEditor,
 )
 
 PASSED = 0
@@ -237,17 +237,19 @@ check("B8 确定后 result_fence 给出围栏（参数区新语法、anchor 空�
 
 # 切插件缓存已填值：切走再切回来，输入不丢
 dlg2 = PluginInsertDialog(plugin_name="tasklist")
-tasks_edit = [w for w in dlg2.findChildren(QPlainTextEdit)
+tasks_edit = [w for w in dlg2.findChildren(TaskItemsEditor)
               if w.property("wb_field_key") == "tasks"][0]
-tasks_edit.setPlainText("任务一\n任务二")
+tasks_edit.editor.setPlainText("任务一\n多行正文")
+tasks_edit.add_button.click()
+check('B9a 添加后清空固定输入框', tasks_edit.editor.toPlainText() == '')
+tasks_edit.add_task("任务二")
 dlg2.template_list.setCurrentRow(dlg2._row_of("lesson"))
 check("B9 切插件后表单重建为 lesson（字段键跟着换）",
       set(dlg2.collect_values()) == {f.key for f in PLUGIN_FORMS["lesson"]})
 dlg2.template_list.setCurrentRow(dlg2._row_of("tasklist"))
-tasks_edit2 = [w for w in dlg2.findChildren(QPlainTextEdit)
-               if w.property("wb_field_key") == "tasks"][0]
+tasks_edit2 = dlg2._form_box.itemAt(3).widget()
 check("B10 切回 tasklist 已填任务仍在（值缓存生效）",
-      tasks_edit2.toPlainText() == "任务一\n任务二")
+      tasks_edit2.tasks() == ["任务一\n多行正文", "任务二"])
 
 # 兜底形态：没配表单的插件（临时造一个假名走 TEMPLATES 之外不可行，直接验证
 # 行为分支 —— 用 monkeypatch 给一个真实插件摘掉表单）
@@ -370,9 +372,10 @@ check("E1 默认源码模式（stack 页 0）", dlgE.preview_stack.currentIndex(
 check("E2 构造不建渲染页（惰性：工厂零调用防 WebEngine）", made == [])
 title_edit = [w for w in dlgE.findChildren(QLineEdit)
               if w.property("wb_field_key") == "title"][0]
-tasks_editE = [w for w in dlgE.findChildren(QPlainTextEdit)
-               if w.property("wb_field_key") == "tasks"][0]
+task_editorE = dlgE.findChild(TaskItemsEditor)
+tasks_editE = task_editorE.editor
 tasks_editE.setPlainText("任务一")
+task_editorE.add_button.click()
 check("E3 源码模式下输入只刷新源码页（不逐键喂渲染页）",
       made == [] and "```tasklist" in dlgE.preview_edit.toPlainText())
 dlgE._toggle_preview_mode()
@@ -382,10 +385,11 @@ check("E4 首次切渲染 → 工厂建页 + 切到渲染页 + 按钮显示目�
 check("E5 切到渲染页即喂入当前围栏",
       made[0].calls and made[0].calls[-1].startswith("```tasklist"),
       made[0].calls)
+task_editorE.preview.setCurrentRow(0)
 tasks_editE.setPlainText("任务一\n任务二")
 check("E6 渲染模式下输入实时喂渲染页",
       made[0].calls[-1] == build_fence("tasklist", {
-          "title": "", "tasks": "任务一\n任务二"})[0],
+          "title": "", "tasks": ["任务一\n任务二"]})[0],
       made[0].calls[-1])
 dlgE._toggle_preview_mode()
 check("E7 切回源码：页 0 + 按钮显示目标「👁 渲染」",
@@ -405,5 +409,44 @@ check("E10 切插件后渲染页跟随刷新（仍在渲染模式，输入即喂
       and made[0].calls[-1] == "```lesson { name: 经验名 }\n```",
       made[0].calls[-1])
 
+print('=== F. 单输入框任务编辑 ===')
+editor = TaskItemsEditor()
+editor.resize(500, 400)
+editor.show()
+editor.editor.setPlainText('one\n**details**')
+editor.add_button.click()
+editor.editor.setPlainText('two')
+editor.add_button.click()
+check('F1 两个任务仍只有一个输入框，添加后清空',
+      len(editor.findChildren(QPlainTextEdit)) == 1 and editor.editor.toPlainText() == '')
+app.processEvents()
+from PyQt6.QtTest import QTest
+from PyQt6.QtCore import Qt
+QTest.mouseClick(editor.preview.viewport(), Qt.MouseButton.LeftButton,
+                 pos=editor.preview.visualItemRect(editor.preview.item(0)).center())
+check('F2 点击渲染任务回到固定输入框', editor.editor.toPlainText() == 'one\n**details**')
+editor.editor.setPlainText('edited\nbody')
+check('F3 修改已选任务，不增加重复项', editor.tasks() == ['edited\nbody', 'two'])
+editor.remove_button.click()
+check('F4 删除只影响选中任务', editor.tasks() == ['two'])
+editor.editor.setPlainText('pending draft')
+editor.preview.setCurrentRow(0)
+editor.new_button.click()
+check('F5 编辑旧任务再返回新建，未添加输入仍在', editor.editor.toPlainText() == 'pending draft')
+check('F6 添加删除按钮处于同一行且等高',
+      editor.add_button.y() == editor.remove_button.y() and editor.add_button.height() == editor.remove_button.height())
+editor.close()
+print('=== G. 右键直接录入任务列表 ===')
+direct = PluginInsertDialog(plugin_name='tasklist', preview_factory=fake_factory)
+direct.show()
+app.processEvents()
+task_input = direct.findChild(TaskItemsEditor)
+check('G1 专用入口隐藏插件列表和重复预览', direct.template_list.isHidden() and direct.preview_stack.isHidden())
+check('G2 打开即聚焦输入框', task_input.editor.hasFocus())
+task_input.editor.setPlainText('last task\nbody')
+check('G3 最后一项可直接插入，无需多点一次增加', direct.insert_btn.isEnabled())
+direct._on_insert()
+check('G4 直接插入包含完整的未添加输入', 'last task\nbody' in direct.result_fence()[0])
+direct.close()
 print(f"\n=== plugin_insert_dialog: {PASSED} passed, {FAILED} failed ===")
 sys.exit(1 if FAILED else 0)

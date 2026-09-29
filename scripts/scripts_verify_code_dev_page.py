@@ -1,17 +1,22 @@
 # -*- coding: utf-8 -*-
-"""「代码开发」独立页 + 编辑器按钮迁移验证（ui/main_window.py / ui/editor/*）。
+"""「代码开发」并入「开始工作」项目 Tab（任务/代码切换）+ 编辑器按钮迁移验证。
 
-背景（勿回退）：代码编辑器从「开始工作」页的输出 Dock 改为左导航独立页
-「代码开发」（stacked_widget 第 1 页，_editor_stack 跟随激活项目换页）；
-「📂 打开文件」按钮已删（编辑器跟随项目根，不打开项目外文件）；
-「💾 保存」「🔄 刷新」迁到目录右键菜单 + 仅**根目录节点**右缘常驻双图标
+背景（勿回退）：代码编辑器曾从输出 Dock 改为左导航独立页「代码开发」，
+2026-09 按用户要求再合并进「开始工作」——每个项目 Tab 内容 =
+ProjectWorkTab 容器（顶部「📋 任务 / 💻 代码」互斥胶囊，默认任务；
+page 0 = StartWorkPanel 任务视图，page 1 = EditorPanel 代码视图）。
+左导航「代码开发」项与页顶「项目：」切换条整体删除（Tab 栏本身就是
+项目切换）；「📂 打开文件」按钮已删（编辑器跟随项目根）；
+「💾 保存」「🔄 刷新」在目录右键菜单 + 仅**根目录节点**右缘常驻双图标
 （DirectoryActionDelegate，12px——用户嫌 16 太粗大；子目录不加图标；
 刷新 = 只刷被点的那个目录子树，右键菜单仍覆盖全部目录）。
 
 覆盖：
-1. 导航/页面契约（源码守卫，真 MainWindow 沙箱不可构造——SkillManagerPanel
-   带 WebEngine）：菜单项顺序、_build_page_actions 索引、stack 第 1 页 =
-   _editor_stack + 占位页、open_editor_file 切页、_close_workspace 回落占位。
+1. 导航/页面契约（源码守卫 + ProjectWorkTab 行为）：菜单 5 项无 code、
+   _build_page_actions 索引重排、旧页三件套（_code_dev_page/_editor_stack/
+   _sync_project_switcher）全删、open_project 挂容器、open_editor_file
+   三步跳转、_close_workspace 容器销毁、ProjectWorkTab 默认任务/
+   set_view/set_editor/view_changed。
 2. EditorPanel 工具栏瘦身：三个按钮与三个 _on_* 槽已删、QFileDialog 已清、
    save_requested → save_current_file 接线（emit 即调用）。
 3. FileTreeWidget 保存/刷新：_build_context_menu 目录与文件都含 保存/刷新
@@ -31,9 +36,10 @@
    ShortcutOverride，QShortcut 收不到）双路径同落 save_current_file，
    幂等无害；save_file 按文件保存（未打开回落当前文件）；「刷新」= 从盘
    重载（干净直接重载、脏改动先确认、未打开/盘读不到静默）。
-8. 页顶动作条（六动作 = 「开始工作」页同款）：扫描项目/AI 配置/会话管理/
+8. 共享动作条（六动作 = 「任务」视图同款）：扫描项目/AI 配置/会话管理/
    AI 协助/上下文/可用技能，全部路由到**激活 workspace** 面板的公开 façade
-   （业务只有 StartWorkPanel 一份）；AI 协助按钮镜像面板 ai_float_btn 态
+   （业务只有 StartWorkPanel 一份）；无项目停驻隐藏容器、有项目重挂进
+   编辑器 session_actions_layout；AI 协助按钮镜像面板 ai_float_btn 态
    （button_state_changed 实时刷新，无项目回落闲置绿）。
 """
 import os
@@ -74,45 +80,96 @@ def read_src(root, *parts):
         return f.read()
 
 
+import re as _re
+
+
+def _body(source, name):
+    """取 main_window.py 里某方法的函数体原文（源码守卫用）。"""
+    m = _re.search(rf"^    def {name}\(self.*?(?=^    def |\Z)", source,
+                   _re.MULTILINE | _re.DOTALL)
+    return m.group(0) if m else None
+
+
 def main() -> int:
     from PyQt6.QtCore import QEvent, QPointF, QRect, Qt
     from PyQt6.QtGui import QKeyEvent, QKeySequence, QMouseEvent
     from PyQt6.QtWidgets import (
-        QApplication, QStyleOptionViewItem, QStyledItemDelegate,
+        QApplication, QStyleOptionViewItem, QStyledItemDelegate, QWidget,
     )
 
     app = QApplication([])
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-    # ══════════════════ 1. 导航/页面契约（源码守卫） ══════════════════
+    # ══════════════════ 1. 导航/页面契约（源码守卫 + ProjectWorkTab 行为） ══════════════════
     src = read_src(root, "ui", "main_window.py")
-    i_start = src.index('("start", "🚀 开始工作", 0)')
-    i_code = src.index('("code", "💻 代码开发", 1)')
-    i_products = src.index('("products", "📦 工作产出", 2)')
-    check("1a 导航菜单顺序：开始工作 → 代码开发 → 工作产出",
-          i_start < i_code < i_products)
-    check("1b _build_page_actions：code = 1，后续页索引 +1",
+    nsrc = read_src(root, "ui", "components", "nav_sidebar.py")
+    check("1a 导航 5 项、无「代码开发」（合并进项目 Tab，勿回退成独立页）",
+          'PAGE_ORDER = ["start", "products", "repos", "skills", "settings"]' in nsrc
+          and '("code", "代码开发"' not in nsrc
+          and 'PAGE_ORDER = ["start", "code"' not in nsrc)
+    check("1b _build_page_actions：code 项已删、索引连续重排",
           '("start", "🚀 开始工作", 0)' in src
-          and '("code", "💻 代码开发", 1)' in src
-          and '("products", "📦 工作产出", 2)' in src
-          and '("repos", "📚 库管理", 3)' in src
-          and '("skills", "🧩 SKILL管理", 4)' in src
-          and '("skill_settings", "⚙️ 设置", 5)' in src)
-    check("1c 「代码开发」页 = stacked_widget 第 1 页（项目切换条 + _editor_stack + 占位页）",
-          "self._editor_stack.addWidget(self._editor_placeholder)" in src
-          and "self.stacked_widget.addWidget(self._code_dev_page)" in src)
-    check("1d 工具栏/视图菜单都有 code 入口（start 之后）",
-          src.count('self.toolbar.addAction(self._page_actions["code"])') == 1
-          and src.count('view_menu.addAction(self._page_actions["code"])') == 1
-          and src.index('self.toolbar.addAction(self._page_actions["start"])')
-          < src.index('self.toolbar.addAction(self._page_actions["code"])'))
-    check("1e open_editor_file 切「代码开发」页（Dock raise_ 已删）",
-          "self.switch_page(1)" in src and "dock_editor.raise_()" not in src)
-    check("1f 关最后项目回落占位页",
-          "self._editor_stack.setCurrentIndex(0)" in src
-          and "self._editor_stack.count() == 1" in src)
-    check("1g 激活 workspace 仍换页编辑器（跟随项目）",
-          "self._editor_stack.setCurrentWidget(editor)" in src)
+          and '("products", "📦 工作产出", 1)' in src
+          and '("repos", "📚 库管理", 2)' in src
+          and '("skills", "🧩 SKILL管理", 3)' in src
+          and '("skill_settings", "⚙️ 设置", 4)' in src
+          and '("code", "💻 代码开发"' not in src)
+    check("1c 独立页三件套整体删除（残留即错）",
+          all(tok not in src for tok in (
+              "_editor_stack", "_code_dev_page", "_sync_project_switcher",
+              "_on_project_switcher_activated", "codeDevProjectSwitcher"))
+          and "_build_code_dev_page" not in src)
+    check("1d 工具栏/视图菜单不再挂 code 入口",
+          'self._page_actions["code"]' not in src)
+    check("1e open_project：Tab 页 = ProjectWorkTab 容器（_workspace 注入激活链）",
+          "tab_view = ProjectWorkTab(panel)" in src
+          and "tab_view._workspace = ctx" in src
+          and "ctx.tab_view = tab_view" in src
+          and "self.project_tabs.addTab(tab_view, name)" in src)
+    oef = _body(src, "open_editor_file") or ""
+    check("1f open_editor_file 三步：激活 Tab → 回开始工作页 → 切代码视图",
+          "self.project_tabs.setCurrentWidget(tab_view)" in oef
+          and "self.switch_page(0)" in oef
+          and "tab_view.set_view(VIEW_CODE)" in oef
+          and "self.switch_page(1)" not in oef)
+    cw_body = _body(src, "_close_workspace")
+    check("1g _close_workspace：容器随 Tab 销毁（tab_view.deleteLater）+ 重算门控",
+          cw_body is not None
+          and "ctx.tab_view.deleteLater()" in cw_body
+          and "self._on_output_area_context_changed()" in cw_body
+          and "_editor_stack" not in (cw_body or ""))
+    ens_body = _body(src, "_ensure_editor")
+    check("1h _ensure_editor：编辑器挂进 Tab 容器「代码」视图页（非 Dock 栈）",
+          ens_body is not None
+          and "tab_view.set_editor(editor)" in ens_body
+          and "_editor_stack" not in ens_body)
+
+    # ── 1i-1n ProjectWorkTab 行为（纯 QtWidgets，真组件离屏构造）──
+    from ui.components.project_work_tab import (
+        VIEW_CODE, VIEW_TASK, ProjectWorkTab,
+    )
+
+    task_page = QWidget()
+    ctab = ProjectWorkTab(task_page)
+    views: list[str] = []
+    ctab.view_changed.connect(lambda v: views.append(v))
+    check("1i 默认任务视图（用户拍板：默认任务，代码按需切换）",
+          ctab.view() == VIEW_TASK and ctab.task_widget() is task_page
+          and ctab.editor() is None)
+    ctab.set_view(VIEW_CODE)
+    check("1j set_view(code) → 切代码视图 + 发 view_changed（编程化切换同源）",
+          ctab.view() == VIEW_CODE and views == [VIEW_CODE])
+    ctab.set_view("bogus")
+    check("1k 未知视图值忽略（不切不发）",
+          ctab.view() == VIEW_CODE and views == [VIEW_CODE])
+    editor_w = QWidget()
+    ctab.set_editor(editor_w)
+    check("1l set_editor 挂入编辑器（代码视图保持不被打断）",
+          ctab.editor() is editor_w and ctab.view() == VIEW_CODE)
+    ctab.set_view(VIEW_TASK)
+    ctab.set_editor(editor_w)  # 重复挂同一编辑器 = 幂等 no-op
+    check("1m set_editor 幂等；切回任务视图不发多余信号",
+          ctab.view() == VIEW_TASK and views == [VIEW_CODE, VIEW_TASK])
 
     # ══════════════════ 2. EditorPanel 工具栏瘦身 ══════════════════
     panel = EditorPanel()
@@ -376,104 +433,26 @@ def main() -> int:
     check("5d 树样式表零解析警告（Could not parse stylesheet 已除根）",
           not [s for s in warns if "Could not parse stylesheet" in s], warns[:2])
 
-    # ══════════════════ 6. 代码开发页：项目切换条 + 输出共享门控 ══════════════════
-    # 输出 Dock（AI 输出/Log/终端）在「开始工作」页与「代码开发」页共享**同一组
+    # ══════════════════ 6. 输出共享门控（合并后：门控只看项目 Tab） ══════════════════
+    # 输出 Dock（AI 输出/Log/终端）在项目 Tab 的任务/代码**两个视图共享同一组
     # 实例**（内容 stack 按 workspace 换页、零 reparent），门控统一收敛到
-    # _output_area_visible；「代码开发」页顶部增加项目切换条（QComboBox），
-    # 与「开始工作」页的项目 Tab 双向同步（activated → setCurrentWidget 复用
-    # 整条激活链；activate_workspace/_close_workspace 末尾回写切换条）。
-    import re as _re
-
-    def _body(source, name):
-        m = _re.search(rf"^    def {name}\(self.*?(?=^    def |\Z)", source,
-                       _re.MULTILINE | _re.DOTALL)
-        return m.group(0) if m else None
-
+    # _output_area_visible；合并后它只剩「开始工作页 ∧ 项目 Tab」一条（🏠
+    # 首页 Tab 0 不算），视图切换（view_changed）不接线任何门控重算。
     oav_body = _body(src, "_output_area_visible")
-    check("6a _output_area_visible：先开始工作页短路，再代码开发页查编辑器页",
+    check("6a _output_area_visible 只剩 _is_start_page（任务/代码两视图共享）",
           oav_body is not None
           and "self._is_start_page()" in oav_body
-          and "currentIndex() != 1" in oav_body
-          and "self._editor_stack.currentIndex() > 0" in oav_body)
+          and "currentIndex() != 1" not in oav_body
+          and "_editor_stack" not in oav_body)
     check("6b 门控调用点整体迁移（残留即错）",
           "self._apply_dock_visibility_for_page(self._is_start_page())" not in src
           and "if not self._is_start_page()" not in src
           and "self._output_area_visible()" in _body(src, "_on_drawer_strip_clicked"))
     check("6c ensure_ai_output_visible 门控用 _output_area_visible"
-          "（代码开发页 ▶ 起跑也能拉回 AI 输出面板）",
+          "（代码视图 ▶ 起跑也能拉回 AI 输出面板）",
           "_output_area_visible" in (_body(src, "ensure_ai_output_visible") or ""))
-    build_body = _body(src, "_build_code_dev_page")
-    check("6d 切换条：activated 连接（用户点选才发、程序性重建免回环）",
-          build_body is not None
-          and "codeDevProjectSwitcher" in build_body
-          and "_project_switcher.activated.connect(self._on_project_switcher_activated)" in build_body)
-    aw_body = _body(src, "activate_workspace")
-    check("6e activate_workspace 末尾回写切换条（读方向同步）",
-          aw_body is not None and "self._sync_project_switcher()" in aw_body)
-    cw_body = _body(src, "_close_workspace")
-    check("6f _close_workspace 收尾：重算输出门控 + 回写切换条"
-          "（后台 Tab 关闭不触发 activate_workspace；项目全关回落占位页无信号）",
-          cw_body is not None
-          and "self._on_output_area_context_changed()" in cw_body
-          and "self._sync_project_switcher()" in cw_body)
-
-    # 6g-6j 行为侧：裸 QMainWindow + 真 QTabWidget/QComboBox，嫁接真方法
-    from PyQt6.QtWidgets import QComboBox, QMainWindow, QTabWidget, QWidget
-
-    import ui.main_window as mw_mod  # noqa: F401 - 触发模块加载（勿构造实例）
-    from ui.main_window import MainWindow
-
-    class _Ctx:
-        def __init__(self, key, panel):
-            self.key = key
-            self.panel = panel
-            self.lightweight = False
-
-    win = QMainWindow()
-    win.project_tabs = QTabWidget()
-    win.project_tabs.addTab(QWidget(), "🏠 首页")  # Tab 0 选择页：不是项目
-    win._workspaces = {}
-    entries = []
-    for nm in ("alpha", "beta"):
-        p = QWidget()
-        ctx = _Ctx(f"k{nm}", p)
-        p._workspace = ctx
-        win._workspaces[ctx.key] = ctx
-        win.project_tabs.addTab(p, nm)
-        entries.append((ctx, p))
-    win._project_switcher = QComboBox()
-    win._sync_project_switcher = MainWindow._sync_project_switcher.__get__(win)
-    win._on_project_switcher_activated = (
-        MainWindow._on_project_switcher_activated.__get__(win))
-    win._active_key = "kalpha"
-
-    win._sync_project_switcher()
-    check("6g 重建：列 Tab 1..n、选中当前激活 workspace",
-          win._project_switcher.count() == 2
-          and win._project_switcher.currentText() == "alpha"
-          and win._project_switcher.itemData(1) == "kbeta")
-
-    # 用户切换 → 复用 project_tabs 激活链（setCurrentWidget）
-    win._on_project_switcher_activated(1)
-    check("6h 用户切换 → project_tabs.setCurrentWidget（整条激活链入口）",
-          win.project_tabs.currentWidget() is entries[1][1])
-
-    # 模拟关闭后台项目 beta：摘 Tab + 摘注册后重建（不依赖 activate_workspace）
-    win.project_tabs.removeTab(2)
-    win._workspaces.pop("kbeta")
-    win._sync_project_switcher()
-    check("6i 关闭后台项目后切换条就地重建",
-          win._project_switcher.count() == 1
-          and win._project_switcher.currentText() == "alpha")
-
-    # 项目全关 → 切换器置灰（活跃 key 失配不选中）
-    win.project_tabs.removeTab(1)
-    win._workspaces.pop("kalpha")
-    win._active_key = None
-    win._sync_project_switcher()
-    check("6j 项目全关 → 切换器置灰",
-          win._project_switcher.count() == 0
-          and not win._project_switcher.isEnabled())
+    check("6d view_changed 不接门控（切视图不动输出区，纯 UI）",
+          "view_changed.connect" not in src)
 
     # ══════════════════ 7. Ctrl+S 保存 + 文件右键「保存/刷新」语义 ══════════════════
     # Ctrl+S 双路径：面板级 QShortcut（文件树/工具栏等普通控件焦点）+
@@ -630,12 +609,15 @@ def main() -> int:
     check("8a 动作清单：六动作、顺序与「开始工作」页一致（用户点名的顺序）",
           [k for k, _, _ in _CODE_DEV_ACTIONS]
           == ["scan", "ai_config", "session", "ai", "context", "skills"])
+    build_body = _body(src, "_build_code_dev_action_parking")
     check("8b 按钮构建：_codedev_btns 注册 + 统一 _on_code_dev_action 路由"
-          "（构建末尾同步一次可用态）",
+          "（_init_ui 建停驻容器后立即同步一次可用态）",
           build_body is not None
           and "self._codedev_btns" in build_body
           and "_on_code_dev_action(k)" in build_body
-          and "self._sync_code_dev_actions()" in build_body)
+          and "_codedev_action_parking" in build_body
+          and "self._build_code_dev_action_parking()\n"
+              "        self._sync_code_dev_actions()" in src)
     route_body = _body(src, "_on_code_dev_action")
     check("8c 路由表：六动作全落面板 façade / ai_assistant.trigger（零平行实现）",
           route_body is not None
@@ -646,7 +628,7 @@ def main() -> int:
           and "panel.open_context_mirror()" in route_body
           and "panel.pick_temp_skills()" in route_body)
     sync_sites = (_body(src, "activate_workspace") or "") + (_body(src, "_close_workspace") or "")
-    check("8d 激活/关闭 workspace 末尾同步动作条（与 _sync_project_switcher 同点）",
+    check("8d 激活/关闭 workspace 末尾同步动作条",
           sync_sites.count("self._sync_code_dev_actions()") == 2)
     check("8e _wire_workspace 接 AIAssistant.button_state_changed（镜像实时刷新）",
           "button_state_changed.connect" in (_body(src, "_wire_workspace") or ""))
@@ -657,7 +639,18 @@ def main() -> int:
           and hasattr(AIAssistant, "button_state_changed")
           and callable(getattr(AIAssistant, "trigger", None)))
 
-    # 8g-8l 行为侧：裸 QMainWindow 嫁接真方法，Fake 面板收路由（对齐 6g 模式）
+    # 8g-8l 行为侧：裸 QMainWindow 嫁接真方法，Fake 面板收路由
+    from PyQt6.QtWidgets import QMainWindow
+
+    import ui.main_window as mw_mod  # noqa: F401 - 触发模块加载（勿构造实例）
+    from ui.main_window import MainWindow
+
+    class _Ctx:
+        def __init__(self, key, panel):
+            self.key = key
+            self.panel = panel
+            self.lightweight = False
+
     class _FakeAssistant:
         def __init__(self):
             self.ai_float_btn = QPushButton("🤖 AI 协助")

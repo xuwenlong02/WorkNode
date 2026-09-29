@@ -366,6 +366,17 @@ QPushButton#filterPill:checked {
     background-color: @@MENU_SELECTED_BG@@; color: @@ACCENT@@;
     border: 1px solid @@ACCENT@@; font-weight: bold;
 }
+/* ---- 项目 Tab「任务/代码」切换条（ProjectWorkTab，合并「代码开发」页后） ---- */
+QWidget#workViewBar { background-color: transparent; }
+QPushButton#workViewPill {
+    padding: 3px 14px; border-radius: 10px; border: 1px solid @@BORDER@@;
+    background-color: @@PANEL_BG@@; color: @@TEXT@@;
+}
+QPushButton#workViewPill:hover { background-color: @@TAB_HOVER_BG@@; }
+QPushButton#workViewPill:checked {
+    background-color: @@MENU_SELECTED_BG@@; color: @@ACCENT@@;
+    border: 1px solid @@ACCENT@@; font-weight: bold;
+}
 QLineEdit#projectSearch { border-radius: 12px; padding: 4px 12px; }
 /* 项目卡片（每行 itemWidget）：白底 + 轻边框 + 圆角 12（轻投影由
    QGraphicsDropShadowEffect 提供，QSS 不支持 box-shadow） */

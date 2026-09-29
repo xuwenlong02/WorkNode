@@ -6,11 +6,15 @@
 2. CRUD：`add_pending`（同 id 幂等更新）/ `find_pending` / `update_pending`
    （未命中不写盘）/ `delete_pending`。
 3. `new_record` 字段齐全、`status="pending"`。
-4. `mark_answered` → `status="answered"` + `answered_at`；
-   `unconsumed_answers` 只取 answered、按确认时间升序。
+4. `mark_answered`：题目声明 `needs_ai_followup: True`（AI 续办）→ `status="answered"`
+   + `queue_requested=True`；纯人工结论（无续办）→ `status="completed"`（人工完结，
+   不再交给 AI）；`mark_ignored` 归档未处理卡；`set_queue_paused` 暂停入队卡。
+   `unconsumed_answers` 走 `answer_ready` 多字段门控（answered + queue_requested
+   + answered_at + 未暂停），按确认时间升序。
 5. `render_answers_for_ai`：无记录 → 空串；题目 + 选中项 + 截图路径都在；
-   未作答的题目标「用户未作选择」；**pending/consumed 的记录不参与渲染**。
-6. `mark_consumed`：只消费 answered、写 `consumed_at`；空 ids / 未命中返回 False。
+   未作答的题目标「用户未作选择」；**pending/completed/consumed 的记录不参与渲染**
+   （渲染走 `answer_ready` 同一扇门）。
+6. `mark_consumed`：只消费 answer_ready 的卡、写 `consumed_at`；空 ids / 未命中返回 False。
 7. `materialize_images`：data URL 解码成文件、路径原样保留、非字符串丢弃、
    写失败丢弃；JSON 里不存 base64。
 8. `read_image_data_url`：读回 data URL；扩展名白名单外/文件不存在/超上限 → None；
@@ -34,6 +38,8 @@ from core.ai_module.pending_questions import (
     find_pending,
     mark_answered,
     mark_consumed,
+    mark_ignored,
+    set_queue_paused,
     materialize_images,
     new_record,
     pending_path,
@@ -116,9 +122,11 @@ def main() -> None:
         add_pending(tmp, rec2)
         eq("追加后两条", len(read_pending(tmp)), 2)
 
-        # 同 id 视为更新（幂等），不产生重复
+        # 同 id 视为更新（幂等），不产生重复；带上 needs_ai_followup（AI 续办语义）
         rec_dup = new_record("qid-1", "DemoProject", "run-key-1",
-                             questions=[{"question": "改过的问题", "options": []}])
+                             questions=[{"question": "改过的问题", "options": [],
+                                         "needs_ai_followup": True,
+                                         "follow_up": "按答复修复并回写"}])
         add_pending(tmp, rec_dup)
         eq("同 id 再 add 不重复", len(read_pending(tmp)), 2)
         eq("同 id 内容已更新",
@@ -144,18 +152,47 @@ def main() -> None:
         r1 = find_pending(tmp, "qid-1")
         eq("mark_answered 置 answered", r1["status"], "answered")
         check("mark_answered 写 answered_at", bool(r1["answered_at"]))
+        eq("续办卡写 queue_requested", r1.get("queue_requested"), True)
+
+        # 纯人工结论（无 needs_ai_followup）→ 人工完结，不再交给 AI
+        add_pending(tmp, new_record("qid-h", "DemoProject", "run-key-1",
+                                    questions=[{"question": "界面长啥样？", "options": []}]))
+        check("人工完结卡 mark_answered 命中",
+              mark_answered(tmp, "qid-h", _p("界面长啥样？", {"界面长啥样？": ["正常"]})) is True)
+        rh = find_pending(tmp, "qid-h")
+        eq("无续办 → status=completed（人工完结）", rh["status"], "completed")
+        eq("无续办 → queue_requested=False", rh.get("queue_requested"), False)
+        check("completed 不进 unconsumed",
+              "qid-h" not in [r["id"] for r in unconsumed_answers(tmp)])
+
+        # 归档未处理卡：留历史、不提交 AI
+        add_pending(tmp, new_record("qid-ig", "DemoProject", "run-key-1",
+                                    questions=[{"question": "过期问题", "options": []}]))
+        check("mark_ignored 命中", mark_ignored(tmp, "qid-ig") is True)
+        eq("ignored 状态落盘", find_pending(tmp, "qid-ig")["status"], "ignored")
+        check("mark_ignored 对已答题返回 False", mark_ignored(tmp, "qid-1") is False)
 
         mark_answered(tmp, "qid-2", _p("第二", {"第二": ["A"]}))  # qid-2 已删 → 不命中
         un = unconsumed_answers(tmp)
-        eq("unconsumed 只取 answered", [r["id"] for r in un], ["qid-1"])
+        eq("unconsumed 只取 answer_ready（answered+queue_requested）",
+           [r["id"] for r in un], ["qid-1"])
         eq("qid-3 仍是 pending（不在 unconsume 里）",
            find_pending(tmp, "qid-3")["status"], "pending")
+
+        # 暂停入队卡：answer_ready 门控含 queue_paused
+        check("set_queue_paused 命中", set_queue_paused(tmp, "qid-1", True) is True)
+        eq("暂停后 unconsumed 为空",
+           [r["id"] for r in unconsumed_answers(tmp)], [])
+        check("set_queue_paused 恢复", set_queue_paused(tmp, "qid-1", False) is True)
+        eq("恢复后回到 unconsumed",
+           [r["id"] for r in unconsumed_answers(tmp)], ["qid-1"])
 
         # ── 5. render_answers_for_ai ──
         # 渲染断言用一条**独立**记录（qid-1 在上文被「同 id 再 add」改过题目）
         add_pending(tmp, new_record(
             "qid-r", "DemoProject", "run-key-1",
-            questions=[{"question": "结果是否正常？", "options": []}],
+            questions=[{"question": "结果是否正常？", "options": [],
+                        "needs_ai_followup": True, "follow_up": "按答复继续"}],
             images=["shot.png"],
         ))
         mark_answered(tmp, "qid-r",
@@ -175,7 +212,9 @@ def main() -> None:
 
         # 未作选择的题目 → 「用户未作选择」；空 responses 同样降级
         add_pending(tmp, new_record("qid-4", "DemoProject", "run-key-1",
-                                    questions=[{"question": "没答的题", "options": []}]))
+                                    questions=[{"question": "没答的题", "options": [],
+                                                "needs_ai_followup": True,
+                                                "follow_up": "按默认分支继续"}]))
         mark_answered(tmp, "qid-4", {"responses": []})
         text4 = render_answers_for_ai(unconsumed_answers(tmp))
         check("未作答的题标「用户未作选择」", "用户未作选择" in text4)
@@ -183,7 +222,8 @@ def main() -> None:
         # 顶层 images + 每问题 images 都进段落
         add_pending(tmp, new_record(
             "qid-5", "DemoProject", "run-key-1",
-            questions=[{"question": "带图", "options": [], "images": ["q_shot.png"]}],
+            questions=[{"question": "带图", "options": [], "images": ["q_shot.png"],
+                        "needs_ai_followup": True, "follow_up": "核对截图后继续"}],
             images=["top_shot.png"],
         ))
         mark_answered(tmp, "qid-5", {"responses": [{"question": "带图", "answers": ["OK"]}]})
@@ -198,7 +238,8 @@ def main() -> None:
         add_pending(tmp, new_record(
             "qid-repro", "DemoProject", "run-key-1", session_id="S-repro",
             questions=[{"question": "断开后按钮是否消失？", "options": [],
-                        "repro": _repro_txt}],
+                        "repro": _repro_txt,
+                        "needs_ai_followup": True, "follow_up": "按答复修复"}],
         ))
         back = find_pending(tmp, "qid-repro")
         eq("repro 随 questions 落盘读回原样",

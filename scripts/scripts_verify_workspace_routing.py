@@ -71,6 +71,28 @@ class FakeEditorPanel:
         self.path_calls.append(path)
 
 
+class FakeProjectWorkTab:
+    """ProjectWorkTab 桩：记录构造/set_editor/set_view/销毁（真 QWidget 免建）。"""
+    built = []
+
+    def __init__(self, task_widget, parent=None):
+        self.task_widget = task_widget
+        self._workspace = None   # open_project 注入（_on_tab_changed 据此激活）
+        self.editors = []
+        self.views = []
+        self.deleted = False
+        FakeProjectWorkTab.built.append(self)
+
+    def set_editor(self, editor):
+        self.editors.append(editor)
+
+    def set_view(self, view):
+        self.views.append(view)
+
+    def deleteLater(self):
+        self.deleted = True
+
+
 _fake_registry = [
     type("Entry", (), {
         "key": "powershell", "display_name": "PowerShell",
@@ -86,9 +108,11 @@ _fake_registry = [
 _orig_registry = mw_mod.TERMINAL_REGISTRY
 _orig_tw = mw_mod.TerminalWidget
 _orig_editor = mw_mod.EditorPanel
+_orig_tabview = mw_mod.ProjectWorkTab
 mw_mod.TERMINAL_REGISTRY = _fake_registry
 mw_mod.TerminalWidget = FakeTerminalWidget
 mw_mod.EditorPanel = FakeEditorPanel
+mw_mod.ProjectWorkTab = FakeProjectWorkTab
 
 
 # ---------- 公共桩 ----------
@@ -221,6 +245,7 @@ class FakeCtx(ProjectWorkspace):
         self.terminal_tabs = None
         self.terminal_seq = 0
         self.editor_panel = None
+        self.tab_view = None   # 项目 Tab 容器（open_project 注入；测试按需赋 FakeTabView）
         # run 级状态（结构见 ui/project_workspace.py；方法走真实现）
         self.runs = {}
         self._run_seq = 0
@@ -229,6 +254,21 @@ class FakeCtx(ProjectWorkspace):
         self.ai_out_project_dir = None
         self.ai_output_shown = False
         FakeCtx.built.append(self)
+
+    def deleteLater(self):
+        self.deleted = True
+
+
+class FakeTabView:
+    """ProjectWorkTab 桩：记录 set_editor 挂入 / deleteLater（编辑器挂项目
+    Tab 容器的「代码」视图页，容器随 Tab 销毁）。"""
+
+    def __init__(self):
+        self.editors = []
+        self.deleted = False
+
+    def set_editor(self, editor):
+        self.editors.append(editor)
 
     def deleteLater(self):
         self.deleted = True
@@ -278,7 +318,6 @@ def make_win(ctxs):
     win._answer_targets = set()
     win._ai_output_stack = FakeStack()
     win._log_stack = FakeStack()
-    win._editor_stack = FakeStack()
     win.project_tabs = FakeTabs()
     # 模拟 _create_workspace 的挂页动作（非 lightweight 的输出控件进栈）
     for c in win._workspaces.values():
@@ -376,6 +415,7 @@ class FakePanel:
 
 
 ctxC = FakeCtx("projC", panel=FakePanel())
+ctxC.tab_view = FakeTabView()   # 生产由 open_project 创建 ProjectWorkTab 注入
 win2 = make_win({"projC": ctxC})
 # 未激活：容器/编辑器都不建、终端恒 0
 assert ctxC.terminal_tabs is None and ctxC.editor_panel is None \
@@ -388,7 +428,8 @@ assert ctxC.terminals == {} and not FakeTerminalWidget.built, \
     "首激活只建标签容器（零 PTY），终端默认 0 个——绝不自动拉 shell"
 assert ctxC.editor_panel is not None, "首激活应建编辑器"
 assert ctxC.editor_panel.path_calls == ["E:/ws/projA"], "编辑器首建应同步项目根目录"
-assert win2._editor_stack.current is ctxC.editor_panel
+assert ctxC.tab_view.editors == [ctxC.editor_panel], \
+    "首激活应把编辑器挂进项目 Tab 容器的「代码」视图页（合并后无 _editor_stack）"
 
 # ➕ 手动创建（partial 固定 ctx 的请求槽直接调，等价 ➕ 菜单触发）
 win2._on_terminal_create_requested(ctxC, "powershell")
@@ -512,8 +553,8 @@ assert ra.run_id != rb.run_id, "run id 必须逐次唯一（client key / 分组 
 # 交错输出各自路由，互不污染
 win4._handle_ai_output(ctxA, ra.run_id, "A 的流式", "assistant")
 win4._handle_ai_output(ctxB, rb.run_id, "B 的流式", "assistant")
-assert custom.buffer == "A 的流式", "A 应写到自定义目标"
-assert ctxB.ai_output.buffer == "B 的流式", "B 应写自己的 dock 页"
+assert custom.buffer.endswith("A 的流式"), "A 应写到自定义目标（阶段标记在正文前）"
+assert ctxB.ai_output.buffer.endswith("B 的流式"), "B 应写自己的 dock 页（阶段标记在正文前）"
 assert ctxA.ai_output.buffer == "" and "B" not in custom.buffer, "两个 run 不得串台"
 
 # success 结果收集按 run 隔离
@@ -726,6 +767,12 @@ try:
             "open_project 应把项目目录装载进 AI 输出标签容器"
         assert win6.project_tabs.count() == 1 and win6.project_tabs.tabText(0) == "alpha"
         assert _created_panels[0]._workspace.key in win6._workspaces
+        # Tab 页 = ProjectWorkTab 容器（合并「代码开发」后承载任务/代码切换）
+        tab6 = win6.project_tabs.current
+        assert isinstance(tab6, FakeProjectWorkTab) and tab6.task_widget is _created_panels[0], \
+            "Tab 页应是容器、任务视图 = 开始工作面板"
+        assert tab6._workspace is ctx6 and ctx6.tab_view is tab6, \
+            "容器应与 workspace 互相持有（_on_tab_changed 据此激活）"
 
         # 同名项目再开 → 不新建（去重，防路径形态不同开双 Tab）
         win6.open_project("alpha")
@@ -749,6 +796,8 @@ try:
         assert ctx6.ai_output.calls and ctx6.ai_output.calls[-1] == ("cleanup_temp",), \
             "关 workspace 应清理大文档临时 HTML"
         assert ctx6.deleted and _created_panels[0].deleted, "ctx/面板应 deleteLater"
+        assert ctx6.tab_view is not None and ctx6.tab_view.deleted, \
+            "关 workspace 应销毁 Tab 容器（panel/编辑器作为其子控件一并回收）"
         assert ctx6.ai_output not in win6._ai_output_stack.added or True
         # beta 不受影响
         assert ctx_b.key in win6._workspaces and not _created_panels[1].deleted
@@ -775,5 +824,6 @@ print("[OK] open_project 去重/绑定 + _close_workspace 摘注册→停 AI→�
 mw_mod.TERMINAL_REGISTRY = _orig_registry
 mw_mod.TerminalWidget = _orig_tw
 mw_mod.EditorPanel = _orig_editor
+mw_mod.ProjectWorkTab = _orig_tabview
 
 print("\n=== ALL VERIFICATIONS PASSED ===")

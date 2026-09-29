@@ -6,10 +6,12 @@
 CLAUDE.md 验证约定），配合真 core/ai_output 的临时目录。
 
 覆盖：
-- load_sessions：ai_out/ 目录逐文件建 tab / label 规则（sid[:8]、主线·前缀、
-  历史输出、通用）/ mtime 降序 / 激活主线 / 空目录单「通用」占位
+- load_sessions：**只装载主线会话一个标签**（非主线会话经「查看AI分析」
+  独立窗口查看，不建标签）/ 无主线回落链（通用 → 历史输出 → 空「通用」
+  占位）/ label 规则（sid[:8]、主线·前缀）
 - 惰性物化：装载后只有激活页物化；currentChanged 才物化其它页（带文件全文）
-- ensure_run_view：sid 复用既有标签；空 sid 建 run: 临时标签（label_hint 区分）
+- ensure_run_view：起跑即绑建 sid 标签并读文件；再绑复用既有标签；
+  空 sid 建 run: 临时标签（label_hint 区分）
 - bind_run_session：无冲突原地改键（内容/preview 不动）；有冲突重放 md 条目
   进既有标签 + 关临时标签（resume 降级换 id 场景）
 - owns / session_view / main_preview（主线 → _main → 第一个 → 新建）
@@ -113,47 +115,69 @@ class FakePreview(QWidget):
 app = QApplication.instance() or QApplication([])
 
 with tempfile.TemporaryDirectory() as tmp:
-    # ---------- 1. load_sessions：目录 → 标签 ----------
-    s1 = "aaaabbbbccccdddd"          # 最新（mtime 最大）
-    s2 = "1111222233334444"          # 较旧
+    # ---------- 1. load_sessions：只装载主线会话一个标签 ----------
+    s1 = "aaaabbbbccccdddd"          # mtime 最新（非主线：不再装载）
+    s2 = "1111222233334444"          # 主线
     append_session_output(tmp, s1, "# S1 内容\n")
     append_session_output(tmp, s2, "# S2 内容\n")
     p_legacy = os.path.join(ai_out_dir(tmp), LEGACY_KEY + ".md")
     with open(p_legacy, "w", encoding="utf-8") as f:
         f.write("旧时代的输出\n")
-    os.utime(p_legacy, (time.time() - 50, time.time() - 50))
 
     tabs = AIOutputTabs(preview_factory=FakePreview)
     tabs.load_sessions(tmp, mainline_sid=s2)
-    eq("装载 3 个文件 → 3 个标签", tabs.count(), 3)
-    eq("主线标签被激活（不是 mtime 最新的 S1）", tabs.currentWidget(),
-       tabs.session_view(s2))
-    check("主线标签带「主线·」前缀",
-          any(tabs.tabText(i).startswith("主线·") for i in range(tabs.count())),
-          "; ".join(tabs.tabText(i) for i in range(tabs.count())))
-    labels = [tabs.tabText(i) for i in range(tabs.count())]
-    check("sid 标签 = id 前 8 位",
-          any("11112222" in l for l in labels) and any("aaaabbbb" in l for l in labels),
-          str(labels))
-    check("legacy 标签 =「历史输出」", "历史输出" in labels, str(labels))
-    check("主线 tooltip 含完整 id",
-          all("1111222233334444" in tabs.tabToolTip(i) for i in range(tabs.count())
-              if "11112222" in tabs.tabText(i)),
-          "")
-    # 惰性物化：只有激活页（主线）物化，其余是占位
-    eq("主线页已物化", tabs._views.get("sid:" + s2) is not None, True)
-    eq("其余页未物化（惰性）", "sid:" + s1 not in tabs._views, True)
-    eq("legacy 页未物化", "_legacy" not in tabs._views, True)
-    # currentChanged → 物化 + 带文件全文
-    tabs.setCurrentWidget(tabs._widgets["sid:" + s1])
-    v_s1 = tabs._views.get("sid:" + s1)
-    check("currentChanged 物化目标页", v_s1 is not None, "")
-    if v_s1 is not None:
-        eq("物化时装载文件全文", v_s1.buffer, "# S1 内容\n")
-    check("物化 preview 打 _wb_answer_relay 标记",
-          getattr(v_s1, "_wb_answer_relay", False) is True, "")
-    check("物化时设置 project_path", v_s1.project_paths == [tmp], str(v_s1.project_paths))
-    print("[OK] load_sessions（目录→标签 / label 规则 / 主线激活 / 惰性物化）")
+    eq("只装载主线会话 → 1 个标签", tabs.count(), 1)
+    eq("主线标签被激活", tabs.currentWidget(), tabs.session_view(s2))
+    eq("主线标签 =「主线·」+ id 前 8 位", tabs.tabText(0), "主线·" + s2[:8])
+    check("主线 tooltip 含完整 id", s2 in tabs.tabToolTip(0), tabs.tabToolTip(0))
+    check("非主线会话不建标签",
+          "sid:" + s1 not in tabs._widgets and "_legacy" not in tabs._widgets,
+          str(list(tabs._widgets)))
+    # 惰性物化：唯一标签即主线，装载即物化并带文件全文
+    v_s2 = tabs._views.get("sid:" + s2)
+    check("主线页已物化", v_s2 is not None, "")
+    if v_s2 is not None:
+        eq("物化时装载文件全文", v_s2.buffer, "# S2 内容\n")
+        check("物化 preview 打 _wb_answer_relay 标记",
+              getattr(v_s2, "_wb_answer_relay", False) is True, "")
+        check("物化时设置 project_path", v_s2.project_paths == [tmp], str(v_s2.project_paths))
+    # currentChanged → 物化未看过的占位标签（惰性物化的另一入口）
+    s_lazy = "dddd000011112222"
+    tabs._add_tab("sid:" + s_lazy)
+    tabs._lazy_content["sid:" + s_lazy] = "# 按需内容\n"
+    tabs.setCurrentWidget(tabs._widgets["sid:" + s_lazy])
+    v_lazy = tabs._views.get("sid:" + s_lazy)
+    check("currentChanged 物化目标页", v_lazy is not None, "")
+    if v_lazy is not None:
+        eq("物化时装载 lazy 全文", v_lazy.buffer, "# 按需内容\n")
+    print("[OK] load_sessions（只装载主线 / label 规则 / 激活 / 物化带全文）")
+
+    # ---------- 1b. 无主线回落链：通用 → 历史输出 → 空「通用」占位 ----------
+    # 1b.1 只有 _main.md（无主线）→「通用」标签带内容
+    d_main = os.path.join(tmp, "fb-main")
+    append_session_output(d_main, "", "兜底横幅\n")
+    tabs_m = AIOutputTabs(preview_factory=FakePreview)
+    tabs_m.load_sessions(d_main, mainline_sid="")
+    eq("无主线 → 1 个「通用」标签", (tabs_m.count(), tabs_m.tabText(0)), (1, "通用"))
+    eq("通用标签带 _main.md 内容", tabs_m.main_preview().buffer, "兜底横幅\n")
+    # 1b.2 主线 sid 无文件（如 session 输出被删）→ 回落「通用」而非空 sid 标签
+    tabs_m2 = AIOutputTabs(preview_factory=FakePreview)
+    tabs_m2.load_sessions(d_main, mainline_sid="nosuchsession0")
+    eq("主线文件缺失 → 回落通用", tabs_m2.tabText(0), "通用")
+    eq("主线键仍按 sid 记录（set_mainline/main_preview 语义不变）",
+       tabs_m2._mainline_key, "sid:nosuchsession0")
+    # 1b.3 只有 _legacy.md →「历史输出」标签（旧项目唯一可见历史）
+    d_leg = os.path.join(tmp, "fb-legacy")
+    os.makedirs(ai_out_dir(d_leg), exist_ok=True)
+    with open(os.path.join(ai_out_dir(d_leg), LEGACY_KEY + ".md"), "w",
+              encoding="utf-8") as f:
+        f.write("旧时代的输出\n")
+    tabs_l = AIOutputTabs(preview_factory=FakePreview)
+    tabs_l.load_sessions(d_leg, mainline_sid="")
+    eq("只有 legacy → 1 个「历史输出」标签", (tabs_l.count(), tabs_l.tabText(0)),
+       (1, "历史输出"))
+    eq("历史输出标签带旧内容", tabs_l.main_preview().buffer, "旧时代的输出\n")
+    print("[OK] load_sessions 无主线回落链（通用 / 主线缺失 / 历史输出）")
 
     # ---------- 2. 空目录 → 单「通用」占位 ----------
     tabs2 = AIOutputTabs(preview_factory=FakePreview)
@@ -164,10 +188,14 @@ with tempfile.TemporaryDirectory() as tmp:
     print("[OK] 空目录占位")
 
     # ---------- 3. ensure_run_view ----------
-    # 3.1 sid 已有标签 → 复用（同 preview，不新开）
+    # 3.1 sid 无标签（装载只建主线；resume 起跑即绑）→ 建标签并读文件
     v = tabs.ensure_run_view("r-1", s1, label_hint="复用")
-    eq("sid 已有标签 → 返回同一 preview", v is tabs._views["sid:" + s1], True)
-    eq("不新增标签", tabs.count(), 3)
+    eq("起跑绑 sid 建标签", tabs._tab_index("sid:" + s1) >= 0, True)
+    eq("起跑绑 sid 读会话文件", v.buffer, "# S1 内容\n")
+    # 3.2 再次 ensure 同 sid → 复用同一 preview，不新增标签
+    before = tabs.count()
+    eq("同 sid 再绑 → 返回同一 preview", tabs.ensure_run_view("r-1", s1) is v, True)
+    eq("不新增标签", tabs.count(), before)
     # 3.2 sid 无标签（起跑即绑 resume）→ 建标签并读文件
     s3 = "ffff0000eeee9999"
     append_session_output(tmp, s3, "S3 的历史\n")
@@ -328,20 +356,25 @@ with tempfile.TemporaryDirectory() as tmp:
     check("bind 后 tooltip 带标题",
           "部署清单" in tabs.tabToolTip(tabs._tab_index("sid:" + sid_c)), "")
 
-    # 9.7 load_sessions(titles=) 重建：重开项目标签名不丢
+    # 9.7 load_sessions(titles=) 重建：只装主线标签，标题登记整表保留
     append_session_output(tmp, sid_b, "# 会话B\n")
     append_session_output(tmp, sid_c, "# 会话C\n")
     tabs2 = AIOutputTabs(preview_factory=FakePreview)
     tabs2.load_sessions(tmp, mainline_sid=sid_a,
                         titles={sid_b: "优化首页", sid_c: "部署清单", "dead": "  "})
-    labels2 = [tabs2.tabText(i) for i in range(tabs2.count())]
-    check("重装载后标题标签保留", "优化首页" in labels2 and "部署清单" in labels2,
-          str(labels2))
-    check("空白标题不登记", "dead" not in tabs2._session_titles, "")
+    eq("重装载只建主线标签", tabs2.count(), 1)
     check("无标题主线回落 id 前 8 位（主线·前缀照常）",
-          "主线·" + sid_a[:8] in labels2, str(labels2))
+          tabs2.tabText(0) == "主线·" + sid_a[:8], tabs2.tabText(0))
+    check("非主线会话标签不随装载创建",
+          "sid:" + sid_b not in tabs2._widgets and "sid:" + sid_c not in tabs2._widgets,
+          str(list(tabs2._widgets)))
+    check("空白标题不登记", "dead" not in tabs2._session_titles, "")
     eq("load_sessions 覆盖旧登记", tabs2._session_titles,
        {"bbbb00001111cccc": "优化首页", "cccc22223333dddd": "部署清单"})
+    # 标题登记供按需创建的标签用（ensure_run_view 起跑即绑命中标题）
+    tabs2.ensure_run_view("r-11", sid_b, label_hint="")
+    eq("按需创建的非主线标签 = 登记标题",
+       tabs2.tabText(tabs2._tab_index("sid:" + sid_b)), "优化首页")
     # 9.8 clear 清登记
     tabs2.clear()
     eq("clear 清标题登记", tabs2._session_titles, {})

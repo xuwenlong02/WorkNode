@@ -86,6 +86,12 @@ class FakeWeb(QWidget):
     def page(self):
         return self._page
 
+    def settings(self):
+        return self
+
+    def setAttribute(self, *args):
+        pass
+
     def setHtml(self, html):
         self.loaded_html.append(html)
 

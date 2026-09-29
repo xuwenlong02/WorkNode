@@ -73,7 +73,7 @@ def write_task_ai_result(text: str, expected, conclusion: str) -> str:
     return ''.join(kept)
 
 
-def edit_tasklist(raw: str, action: str, row: int = -1, title: str = "", *, local: bool = False) -> str:
+def tasklist_rows(raw):
     lines = raw.splitlines(keepends=True)
     spans = extract_tasklist_fences(raw)
     if not spans or spans[0] != (0, len(lines) - 1):
@@ -84,13 +84,39 @@ def edit_tasklist(raw: str, action: str, row: int = -1, title: str = "", *, loca
     for i in range(1, end):
         if not fence.update(lines[i]) and not fence.in_fence and match_task_item(lines[i]):
             starts.append(i)
+    return lines, end, starts
+
+
+def tasklist_item_text(raw, row):
+    lines, end, starts = tasklist_rows(raw)
+    if row < 0 or row >= len(starts):
+        raise ValueError('任务已变化，请重新打开')
+    item = match_task_item(lines[starts[row]])
+    return item.group('title').strip(), ''.join(lines[starts[row] + 1:starts[row + 1] if row + 1 < len(starts) else end])
+
+
+def split_task_conclusion(body):
+    match = _AI_CONCLUSION_RE.search(body)
+    if not match:
+        return body, '', ''
+    lines = match[0].splitlines()[1:-1]
+    if lines and lines[0].startswith('> **🤖 AI 结论**'):
+        lines = lines[1:]
+    text = '\n'.join(re.sub(r'^> ?', '', line) for line in lines).strip('\n')
+    return body[:match.start()] + body[match.end():], text, match[0]
+
+
+def edit_tasklist(raw: str, action: str, row: int = -1, title: str = "", *, local: bool = False) -> str:
+    lines, end, starts = tasklist_rows(raw)
     if row < -1 or row >= len(starts):
         raise ValueError("任务已变化，请重新打开菜单")
     if action == "delete":
         if row < 0:
             raise ValueError("请在要删除的任务上打开菜单")
         del lines[starts[row]:starts[row + 1] if row + 1 < len(starts) else end]
-    elif action == "add":
+    elif action in ("add", "edit"):
+        if action == 'edit' and row < 0:
+            raise ValueError('请选择要修改的任务')
         title = title.replace('\r\n', '\n').replace('\r', '\n').strip()
         if not title:
             raise ValueError("请输入任务内容")
@@ -106,8 +132,13 @@ def edit_tasklist(raw: str, action: str, row: int = -1, title: str = "", *, loca
                 wider = '`' * needed
                 lines[0] = lines[0].replace(mark, wider, 1)
                 lines[end] = lines[end].replace(mark, wider, 1)
-        mark = '- () ' if local else '- [] '
-        lines.insert(at, mark + title.replace('\n', newline) + newline)
+        if action == 'edit':
+            item = match_task_item(lines[starts[row]])
+            mark = lines[starts[row]][:item.start('title')]
+            lines[starts[row]:at] = [mark + title.replace('\n', newline) + newline]
+        else:
+            mark = '- () ' if local else '- [] '
+            lines.insert(at, mark + title.replace('\n', newline) + newline)
     else:
         raise ValueError("未知任务操作")
     return ''.join(lines)

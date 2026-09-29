@@ -3,9 +3,13 @@ from PyQt6.QtWidgets import QDialog, QVBoxLayout, QLabel, QPlainTextEdit, QPushB
 from core.ai_module.constants import estimate_tokens
 from core.ai_module.session_handoff import generate_handoff_summary
 from utils.async_worker import run_cpu
+from PyQt6.QtCore import pyqtSignal
+import threading
 
 
 class SessionHandoffDialog(QDialog):
+    progress_received = pyqtSignal(str)
+
     def __init__(self, project, sid, parent=None):
         super().__init__(parent)
         self.setWindowTitle('压缩交接并新建会话')
@@ -29,14 +33,21 @@ class SessionHandoffDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
         self.editor.textChanged.connect(self._update_count)
-        self.worker = run_cpu(generate_handoff_summary, self._ready, self._failed, args=(project, sid))
+        self._cancel_generation = threading.Event()
+        self.progress_received.connect(self.count.setText)
+        self.finished.connect(lambda _: self._cancel_generation.set())
+        self.worker = run_cpu(generate_handoff_summary, self._ready, self._failed,
+                              args=(project, sid, self.progress_received.emit, self._cancel_generation.is_set))
 
     def _ready(self, text):
+        if self._cancel_generation.is_set():
+            return
         self.editor.setEnabled(True)
         self.editor.setPlainText(text)
 
     def _failed(self, error):
-        self.count.setText('读取失败：' + error)
+        if not self._cancel_generation.is_set():
+            self.count.setText('摘要生成失败：' + str(error))
 
     def _validation_error(self):
         text = self.content()

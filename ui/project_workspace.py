@@ -78,6 +78,8 @@ class RunState:
     # 高频 SystemMessage 子类型的最近展示时间（subtype -> monotonic 秒），
     # 用于 status/progress 等流式高频行节流，避免刷屏
     last_system_ts: dict[str, float] = field(default_factory=dict)
+    output_phase: str = "plain"
+    output_phase_seq: int = 0
     # 本 run 的 Claude 会话 id。起跑即知的 run（resume 非 fork）在 begin_run
     # 时就绑定；新会话 run 由 init SystemMessage 回传后经 MainWindow
     # _handle_session_bound 补绑（fork 的 session_id 参数是分叉源 id，不能
@@ -135,6 +137,7 @@ class ProjectWorkspace(QObject):
         self.terminal_tabs = None      # TerminalTabs 标签容器（惰性，首次激活时由 MainWindow 创建）
         self.terminal_seq: int = 0     # 终端实例序号（tid 尾号，跨类型不撞）
         self.editor_panel = None       # 惰性（首次激活时由 MainWindow 创建）
+        self.tab_view = None           # ProjectWorkTab 项目 Tab 容器（open_project 时由 MainWindow 注入；编辑器挂它的「代码」视图页）
 
         # 当前项目 AI 输出记录文件路径（未加载项目时为 None，不持久化）
         self.ai_out_project_dir: Optional[str] = None

@@ -11,6 +11,23 @@ A --> B
 
 
 class CompositionTests(unittest.TestCase):
+    def test_preview_groups_each_item_with_native_content_and_header_actions(self):
+        from core.md_plugins.loop_preview import render_progress
+        for execution, native in [('```tasklist\n- [] 检查\n正文\n```', 'task-list-block'),
+                                  (CHART, 'flow'), ('检查 {{item}}', 'repo-a')]:
+            spec = self.spec(execution)
+            plan = execution_plan(spec, CHART)
+            html = render_progress(spec, plan)
+            self.assertEqual(html.count('class="loop-item"'), 2)
+            self.assertIn('data-loop-repository="1"', html)
+            self.assertIn('data-loop-action="retry:1"', html)
+            self.assertNotIn('display:none', html)
+            self.assertNotIn('容器元素（点击查看任务）', html)
+            self.assertNotIn('修改任务状态', html)
+            self.assertIn(native, html)
+            self.assertIn('data-loop-node-state', html.split('</summary>')[0])
+            self.assertEqual(html.count('data-loop-results'), 2)
+
     def test_execution_feedback_and_unexpected_host_error(self):
         from PyQt6.QtQml import QJSEngine
         source = (Path(__file__).resolve().parents[1]/'ui/markdown_preview.py').read_text(encoding='utf-8')

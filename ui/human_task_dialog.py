@@ -121,7 +121,7 @@ class HumanTaskDialog(QDialog):
         self.progress = QLabel()
         bar.addWidget(self.progress)
         bar.addStretch()
-        analysis = QPushButton('AI 处理过程与结论')
+        analysis = QPushButton('查看AI分析')
         analysis.clicked.connect(self._analysis)
         bar.addWidget(analysis)
         draft = QPushButton('保存草稿')
@@ -235,8 +235,9 @@ class HumanTaskDialog(QDialog):
         super().reject()
 
     def _analysis(self):
-        dialog = CardAnalysisDialog(self.root, self.qid, self)
-        dialog.show()
+        from core.analysis_owner import owner_key
+        from ui.source_analysis import manager_for
+        manager_for(self.root).show(owner_key('card', self.qid))
 
     def _preview_input(self):
         dialog = QDialog(self)

@@ -20,7 +20,7 @@ from datetime import datetime
 
 from .inventory import ContextManifest
 from .curated import CuratedContext
-from core.ai_module.constants import DEFAULT_CONTEXT_WINDOW
+from core.ai_module.constants import DEFAULT_CONTEXT_WINDOW, DEFAULT_AUTO_HANDOFF_TOKENS
 
 
 # —— 「上下文各段 token 占用」拆分 ——
@@ -241,7 +241,7 @@ class AIContextSnapshot:
             if row.get('partial'):
                 row['note'] += '；历史不完整，上限未知'
 
-        threshold = (self.config or {}).get('auto_handoff_tokens', 60000)
+        threshold = (self.config or {}).get('auto_handoff_tokens', DEFAULT_AUTO_HANDOFF_TOKENS)
         measured = self.session_estimate_details.get('last_request_tokens') or self.session_estimated_tokens
         if self.resume and not self.fork_session and threshold > 0 and measured >= threshold:
             for row in rows:
@@ -251,7 +251,7 @@ class AIContextSnapshot:
                              tokens=6000, color=_ESTIMATE_COLOR, estimated=True,
                              range_min=0, range_max=6000,
                              note='发送前围绕当前请求生成摘要后开启新会话；0–6,000 是预算范围，非已生成摘要的实测值。'
-                                  '摘要生成另有模型用量；失败时停止本次发送，保留原会话。'))
+                                  '摘要生成另有模型用量；失败或超时将保留原会话并继续发送，届时仍包含原历史。'))
         return rows
 
     def to_dict(self) -> dict:

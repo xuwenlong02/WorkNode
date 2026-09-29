@@ -1,11 +1,193 @@
 """悬浮 AI 协助窗口 - 可拖拽、可关闭、支持快捷键"""
 
+from pathlib import Path
+
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTextEdit,
-    QLabel, QSizePolicy, QApplication, QListWidget, QListWidgetItem,
+    QLabel, QSizePolicy, QApplication, QListWidget, QListWidgetItem, QComboBox,
+    QSlider,
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QPoint, QSize
-from PyQt6.QtGui import QFont, QKeyEvent, QColor, QPalette, QPainter, QPainterPath
+from PyQt6.QtCore import Qt, pyqtSignal, QPoint, QSize, QMimeData, QPointF, QRectF
+from PyQt6.QtGui import QFont, QKeyEvent, QColor, QPalette, QPainter, QPainterPath, QPen
+
+# 粘贴超过该字符数即吞掉原文、发 long_paste 信号（宿主落盘为文件并回填路径行）。
+# 3000 字符 ≈ 1k+ token，直接进输入框既难编辑也会挤爆提示词预算。
+LONG_PASTE_THRESHOLD = 3000
+
+# 权限模式宽松度从低到高：悬浮窗权限列表可多选（用户拍板），发送时按最宽的一条生效。
+PERM_RANK = ("plan", "dontAsk", "default", "acceptEdits", "bypassPermissions")
+
+
+class _PasteAwareTextEdit(QTextEdit):
+    """拦截超长粘贴的输入框：超过阈值时不进输入框，发信号交宿主落盘为文件。
+
+    阈值内粘贴（含拖放、中键粘贴）行为与 QTextEdit 逐字节一致。
+    """
+
+    long_paste = pyqtSignal(str)
+
+    def insertFromMimeData(self, source: QMimeData) -> None:  # noqa: N802（Qt 虚函数名）
+        if source.hasText():
+            text = source.text()
+            if len(text) > LONG_PASTE_THRESHOLD:
+                # 吞掉本次粘贴（不调 super），文本经信号交给宿主；
+                # 直接连接是同步的——宿主落盘后即可就地回填路径行。
+                self.long_paste.emit(text)
+                return
+        super().insertFromMimeData(source)
+
+
+class _RunChoiceList(QListWidget):
+    """整行点击切换勾选，保持浮层开启；键盘仍使用原生空格切换。"""
+
+    def mouseReleaseEvent(self, event):
+        item = self.itemAt(event.position().toPoint())
+        if event.button() == Qt.MouseButton.LeftButton and item is not None:
+            if item.flags() & Qt.ItemFlag.ItemIsUserCheckable:
+                item.setCheckState(Qt.CheckState.Unchecked if item.checkState() == Qt.CheckState.Checked
+                                   else Qt.CheckState.Checked)
+                event.accept()
+                return
+        super().mouseReleaseEvent(event)
+
+
+class _TanghuluSlider(QSlider):
+    """思考深度「冰糖葫芦」滑块：一根签串六颗珠，由浅到深拖动选档。
+
+    第 0 档是最左侧的空心小珠（跟随项目配置，effort=""）；其余五颗糖珠按
+    low → max 由浅到深串在签上，拖到哪颗珠就把左侧的珠全部点亮。点击/
+    拖动任意位置吸附到最近的珠；键盘方向键、滚轮仍走 QSlider 原生行为。
+    全自绘（paintEvent 不调 super），糖珠配色是功能色、不随主题。
+    """
+
+    # (显示名, effort 值, 该档说明) —— 值与 run_options["effort"] 对齐
+    STOPS = (
+        ("默认", "", "跟随项目配置的思考深度"),
+        ("Low", "low", "适合日常任务，消耗更少，可用额度更持久。"),
+        ("Medium", "medium", "适合日常任务，兼顾推理与用量。"),
+        ("High", "high", "质量与速度的最佳综合平衡。"),
+        ("Extra high", "xhigh", "适合长时间编码和智能体任务；比 High 推理更深入，消耗低于 Max。适用于 Opus 4.7 及更新模型。"),
+        ("Max", "max", "最彻底的选项，适合需要最深入推理和全面分析的任务。"),
+    )
+    # 各档使用不同色相；不再依赖相近橙色的细微明暗差。
+    _BEAD_COLORS = ("#0891b2", "#2563eb", "#8b5cf6", "#ea580c", "#dc2626")
+    _PAD = 10          # 首末珠心距控件左右边
+    _BEAD_R = 6        # 糖珠半径
+    _CY = 15           # 签子/珠心在 30px 高控件中垂直居中
+
+    def __init__(self, parent=None):
+        super().__init__(Qt.Orientation.Horizontal, parent)
+        self.setObjectName("effortSlider")
+        self.setRange(0, len(self.STOPS) - 1)
+        self.setValue(2)  # Medium：新窗口默认档位，发送时实际生效。
+        self.setSingleStep(1)
+        self.setPageStep(1)
+        self.setFixedHeight(30)
+        self.setMinimumWidth(120)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAccessibleName("思考深度")
+        self._default_label = ""   # 宿主推送的配置默认深度（显示名），进第 0 档 tooltip
+        self._dragging = False
+        self.valueChanged.connect(self._update_tooltip)
+        self._update_tooltip()
+
+    # ---- 值 API（与旧下拉的 data 语义一致："" = 跟随配置） ----
+    def effort(self) -> str:
+        return self.STOPS[self.value()][1]
+
+    def set_effort(self, value: str) -> None:
+        index = next((i for i, (_, v, _) in enumerate(self.STOPS) if v == value), 0)
+        self.setValue(index)
+
+    def set_default_hint(self, label: str) -> None:
+        """宿主推送配置默认深度的显示名（set_model_choices），只进 tooltip 不动档位。"""
+        self._default_label = label or ""
+        if self.value() == 0:
+            self._update_tooltip()
+
+    def _update_tooltip(self) -> None:
+        name, value, tip = self.STOPS[self.value()]
+        lines = [f"思考深度：{name}（由浅到深拖动糖珠选择，最左空心珠 = 跟随配置）", tip]
+        lines.append("深度控制推理投入程度，不等于扩展思考开关。当前选定档位优先于运行预设；最左档沿用预设/项目配置。")
+        if not value and self._default_label:
+            lines.append(f"当前配置：{self._default_label}")
+        self.setToolTip("\n".join(lines))
+
+    # ---- 交互：点击/拖动按 x 吸附到最近的珠 ----
+    def _apply_position(self, x: float) -> None:
+        n = len(self.STOPS)
+        step = (self.width() - self._PAD * 2) / (n - 1)
+        index = round((x - self._PAD) / step) if step > 0 else 0
+        self.setValue(max(0, min(n - 1, int(index))))
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._dragging = True
+            self._apply_position(event.position().x())
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._dragging:
+            self._apply_position(event.position().x())
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._dragging = False
+        super().mouseReleaseEvent(event)
+
+    # ---- 自绘：签 + 空心默认珠 + 五颗糖珠 ----
+    def paintEvent(self, event):
+        from ui.theme import LIGHT, DARK
+        t = DARK if QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128 else LIGHT
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        n = len(self.STOPS)
+        value = self.value()
+        step = (self.width() - self._PAD * 2) / (n - 1)
+        centers = [self._PAD + i * step for i in range(n)]
+
+        # 签子（从默认珠心贯穿到最后一颗糖珠）
+        stick = QColor(t.text_muted)
+        stick.setAlpha(110)
+        painter.setPen(QPen(stick, 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.drawLine(QPointF(centers[0], self._CY), QPointF(centers[-1], self._CY))
+
+        # 第 0 档：空心小珠 = 跟随配置；选中时点一个芯
+        ring = QColor(t.text_muted)
+        ring.setAlpha(170)
+        painter.setPen(QPen(ring, 1.6))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawEllipse(QPointF(centers[0], self._CY), 4.0, 4.0)
+        if value == 0:
+            core = QColor(t.text_muted)
+            core.setAlpha(210)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(core)
+            painter.drawEllipse(QPointF(centers[0], self._CY), 1.8, 1.8)
+
+        # 糖珠 1..5：深度左侧（含当前）上色，未到的珠灰壳占位；当前珠加大 + 糖衣高光
+        for i in range(1, n):
+            center = QPointF(centers[i], self._CY)
+            if i <= value:
+                color = QColor(self._BEAD_COLORS[i - 1])
+                r = self._BEAD_R + (1.5 if i == value else 0)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(color)
+                painter.drawEllipse(center, r, r)
+                if i == value:  # 当前档用白色中心点与放大珠体标明。
+                    painter.setBrush(QColor("#ffffff"))
+                    painter.drawEllipse(center, 2.3, 2.3)
+            else:
+                fill = QColor(t.panel_bg)
+                outline = QColor(t.text_muted)
+                outline.setAlpha(120)
+                painter.setBrush(fill)
+                painter.setPen(QPen(outline, 1.2))
+                painter.drawEllipse(center, float(self._BEAD_R), float(self._BEAD_R))
 
 
 class FloatingAIWindow(QWidget):
@@ -18,11 +200,19 @@ class FloatingAIWindow(QWidget):
     execute_requested = pyqtSignal(str)  # 用户请求执行 AI
     closed = pyqtSignal()  # 窗口关闭信号
     compress_requested = pyqtSignal()
+    # 运行配置卡（技能/工具临时选择）：list[str] = 勾选清单（列表原序）、
+    # None = 「♻ 恢复默认」（清除临时覆盖，回到配置层）。勾选变化即时发射。
+    skills_applied = pyqtSignal(object)
+    tools_applied = pyqtSignal(object)
+    # 粘贴超过 LONG_PASTE_THRESHOLD 的原文被吞掉，经此信号交宿主落盘为文件
+    long_paste = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._drag_pos: QPoint | None = None
         self._is_minimized = False
+        # set_run_choices 填充期间不发 skills_applied/tools_applied（程序性勾选 ≠ 用户勾选）
+        self._loading = False
         self.setFont(QFont("Microsoft YaHei", 10))
         self._init_ui()
         self._setup_style()
@@ -30,11 +220,11 @@ class FloatingAIWindow(QWidget):
 
     def _init_ui(self):
         """A quiet composer with context, input and actions in separate rows."""
-        from PyQt6.QtWidgets import QCheckBox, QFrame, QGridLayout, QButtonGroup, QSizeGrip
+        from PyQt6.QtWidgets import QCheckBox, QFrame, QSizeGrip, QTabWidget
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
         self.setWindowTitle("AI 协助")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setMinimumSize(500, 460)
+        self.setMinimumSize(520, 460)
         self.resize(620, 570)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -105,50 +295,169 @@ class FloatingAIWindow(QWidget):
         self.use_task_list_cb.setToolTip("附带工作计划中的任务列表，供 AI 参考进度")
         context_row.addWidget(self.use_task_list_cb)
         context_row.addStretch()
+        # 技能/工具临时选择放「携带内容」行右端（同为「往本次 run 里带什么」，
+        # 且给下方运行配置行腾出整行宽度——用户拍板配置一行放完）
+        self._skills_btn = QPushButton("技能 0 ▾")
+        self._tools_btn = QPushButton("工具 0 ▾")
+        self._skills_btn.setObjectName("composerChoice")
+        self._tools_btn.setObjectName("composerChoice")
+        self._skills_btn.setToolTip("临时选择本次运行携带的技能（发送时读取，不写配置）")
+        self._tools_btn.setToolTip("临时选择本次运行允许的工具（发送时读取，不写配置）")
+        self._skills_btn.clicked.connect(lambda: self._show_run_picker(0))
+        self._tools_btn.clicked.connect(lambda: self._show_run_picker(1))
+        context_row.addWidget(self._skills_btn)
+        context_row.addWidget(self._tools_btn)
         main_layout.addLayout(context_row)
 
-        self.ai_prompt = QTextEdit()
+        self._composer = QFrame()
+        self._composer.setObjectName("composer")
+        composer_layout = QVBoxLayout(self._composer)
+        composer_layout.setContentsMargins(8, 8, 8, 8)
+        self.ai_prompt = _PasteAwareTextEdit()
         self.ai_prompt.setObjectName("aiInput")
         self.ai_prompt.setAcceptRichText(False)
         self.ai_prompt.setPlaceholderText("这次需要做什么？\n\n例如：分析当前任务，先定位问题，再修改并验证。")
         self.ai_prompt.setMinimumHeight(160)
         self.ai_prompt.installEventFilter(self)
-        main_layout.addWidget(self.ai_prompt, 1)
+        composer_layout.addWidget(self.ai_prompt, 1)
+        # 单行只显示选项；名称与作用由无障碍名称及悬停提示提供。
+        # 都是「发送时读取」的临时选择（get_run_options），不即时发信号、不写配置。
+        choice_row = QHBoxLayout()
+        choice_row.setSpacing(6)
+        def add_choice(widget, caption):
+            widget.setAccessibleName(caption)
+            choice_row.addWidget(widget, 1)
+        self._model_combo = QComboBox()
+        self._model_combo.setObjectName("composerChoice")
+        # 最小宽而非固定宽：宽窗随内容伸展、窄窗向最小值压缩——给同行的「权限」按钮留位，
+        # 且 550px 窗宽（含竖向滚动条）也不出现横向滚动（勿改回固定宽）。
+        self._model_combo.setMinimumWidth(84)
+        self._model_combo.setEditable(True)
+        self._model_combo.addItem("默认模型", "")
+        self._model_combo.setToolTip("选择或输入模型名称；仅临时生效，不修改项目配置")
+        self._model_combo.setAccessibleName("模型")
+        self._model_combo.view().setMinimumWidth(240)
+        add_choice(self._model_combo, "模型")
+        self._effort_slider = _TanghuluSlider()
+        self._effort_slider.setFixedWidth(112)
+        add_choice(self._effort_slider, "思考深度")
+        self._preset_combo = QComboBox()
+        self._preset_combo.setObjectName("composerChoice")
+        self._preset_combo.setMinimumWidth(110)
+        self._preset_combo.setAccessibleName("运行预设")
+        self._preset_combo.addItem("标准编码", "claude_code")
+        self._preset_combo.setItemData(
+            0, "标准编码预设，仅本次运行生效，不修改项目配置",
+            Qt.ItemDataRole.ToolTipRole)
+        self._preset_combo.currentIndexChanged.connect(self._update_preset_tooltip)
+        self._update_preset_tooltip()
+        self._preset_combo.view().setMinimumWidth(240)
+        self._preset_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        add_choice(self._preset_combo, "运行预设")
+        self._thinking_combo = QComboBox()
+        self._thinking_combo.setObjectName("composerChoice")
+        self._thinking_combo.setMinimumWidth(72)
+        self._thinking_combo.setAccessibleName("扩展思考")
+        for label, value, tip in (
+            ("随预设", "", "跟随运行预设；预设未设置时沿用项目配置。扩展思考是模式开关，深度是投入档位，两者独立。"),
+            ("开启", True, "本次运行开启扩展思考：模型先在内部推理再作答，复杂任务质量更好；"
+                              "思考 token 按输出计费，更慢更贵"),
+            ("关闭", False, "本次不显式启用扩展思考；当前 SDK 映射不会强制禁用服务端默认思考，也不会清除已有预算。"),
+        ):
+            self._thinking_combo.addItem(label, value)
+            self._thinking_combo.setItemData(
+                self._thinking_combo.count() - 1, tip, Qt.ItemDataRole.ToolTipRole)
+        self._thinking_combo.currentIndexChanged.connect(self._update_thinking_tooltip)
+        self._update_thinking_tooltip()
+        add_choice(self._thinking_combo, "扩展思考")
+        # 权限模式（用户拍板「权限配置放到输入框里，弹出列表可多选，放下面免得占空间」，
+        # 勿回退成主布局整行的「权限设置」按钮 + 内嵌展开卡）：按钮常驻配置行，
+        # 多选浮层锚在按钮下方弹出；发送时经 get_selected_permission_mode 读取。
+        self._perm_btn = QPushButton("权限 ▾")
+        self._perm_btn.setObjectName("composerChoice")
+        self._perm_btn.setAccessibleName("权限模式")
+        self._perm_btn.clicked.connect(self._show_perm_picker)
+        add_choice(self._perm_btn, "权限模式")
+        composer_layout.addLayout(choice_row)
+        main_layout.addWidget(self._composer, 1)
         self.hint_label = QLabel("Enter 发送  ·  Shift + Enter 换行  ·  / 打开命令")
         self.hint_label.setObjectName("muted")
         self.hint_label.setWordWrap(True)
         main_layout.addWidget(self.hint_label)
 
-        self._perm_toggle_btn = QPushButton("权限设置  ·  自动接受编辑  ›")
-        self._perm_toggle_btn.setObjectName("permissionToggle")
-        self._perm_toggle_btn.setCheckable(True)
-        self._perm_toggle_btn.toggled.connect(self._toggle_perm_panel)
-        main_layout.addWidget(self._perm_toggle_btn)
-        self._perm_frame = QFrame()
-        self._perm_frame.setObjectName("permissionCard")
-        perm_layout = QGridLayout(self._perm_frame)
-        perm_layout.setContentsMargins(12, 10, 12, 10)
-        perm_layout.setSpacing(12)
+        # ===== 运行配置卡：技能/工具临时选择（对齐权限卡的折叠形态）=====
+        self._config_toggle_btn = QPushButton("运行配置  ›")
+        self._config_toggle_btn.setObjectName("permissionToggle")
+        self._config_toggle_btn.setCheckable(True)
+        self._config_toggle_btn.toggled.connect(self._toggle_config_panel)
+        self._config_toggle_btn.hide()
+        self._config_frame = QFrame()
+        self._config_frame.setObjectName("runConfigCard")
+        config_layout = QVBoxLayout(self._config_frame)
+        config_layout.setContentsMargins(12, 10, 12, 10)
+        config_layout.setSpacing(8)
+        self._skills_list = self._make_run_list("runSkillsList")
+        self._tools_list = self._make_run_list("runToolsList")
+        self._run_tabs = QTabWidget()
+        self._run_tabs.addTab(
+            self._build_run_list_page(
+                self._skills_list, "勾选本次会话要注入的技能（临时生效，重启恢复默认）"),
+            "技能")
+        self._run_tabs.addTab(
+            self._build_run_list_page(
+                self._tools_list, "勾选 = 自动放行该工具；全不选 = 回到默认白名单（临时生效）"),
+            "工具")
+        self._skills_list.itemChanged.connect(lambda _item: self._emit_run_choices("skills"))
+        self._tools_list.itemChanged.connect(lambda _item: self._emit_run_choices("tools"))
+        config_layout.addWidget(self._run_tabs)
+        reset_row = QHBoxLayout()
+        reset_row.addStretch()
+        self._run_reset_btn = QPushButton("♻ 恢复默认")
+        self._run_reset_btn.setObjectName("quietAction")
+        self._run_reset_btn.setToolTip("清除技能/工具的临时选择，回到项目配置")
+        self._run_reset_btn.clicked.connect(self._on_run_reset)
+        reset_row.addWidget(self._run_reset_btn)
+        config_layout.addLayout(reset_row)
+        self._config_frame.hide()
+        self._run_popup = QWidget(self, Qt.WindowType.Popup)
+        self._run_popup.setObjectName("runPicker")
+        popup_layout = QVBoxLayout(self._run_popup)
+        popup_layout.setContentsMargins(8, 8, 8, 8)
+        popup_layout.addWidget(self._config_frame)
+        self._picker_done_btn = QPushButton("完成")
+        self._picker_done_btn.clicked.connect(self._run_popup.hide)
+        popup_layout.addWidget(self._picker_done_btn)
+        self._update_config_caption()
+
+        # 权限模式多选浮层：五档模式整行点击切换勾选（与技能/工具列表同款交互），
+        # 可多选；默认勾 acceptEdits，发送时按 PERM_RANK 取最宽的一条。
         self._perm_defs = [
-            ("default", "标准权限", False, "标准权限行为"),
-            ("acceptEdits", "自动接受编辑", True, "自动接受文件编辑"),
-            ("plan", "仅做规划", False, "只探索，不编辑"),
-            ("dontAsk", "仅允许已授权操作", False, "拒绝未预先批准的操作"),
-            ("bypassPermissions", "跳过权限检查", False, "绕过权限检查，谨慎使用"),
+            ("default", "标准权限", False, "标准权限行为：白名单外的操作会弹卡片询问宿主"),
+            ("acceptEdits", "自动接受编辑", True, "自动接受文件编辑（默认；执行更连贯）"),
+            ("plan", "仅做规划", False, "只探索分析、不修改文件，适合先出方案再执行"),
+            ("dontAsk", "仅允许已授权操作", False, "拒绝未预先批准的操作，且不再弹卡片询问"),
+            ("bypassPermissions", "跳过权限检查", False, "跳过所有权限检查，风险自负，谨慎勾选"),
         ]
-        self._perm_checkboxes = {}
-        self._permission_group = QButtonGroup(self)
-        self._permission_group.setExclusive(True)
-        for i, (key, label, default, tip) in enumerate(self._perm_defs):
-            cb = QCheckBox(label)
-            cb.setToolTip(tip)
-            self._permission_group.addButton(cb)
-            cb.setChecked(default)
-            cb.toggled.connect(lambda _checked: self._update_permission_caption())
-            self._perm_checkboxes[key] = cb
-            perm_layout.addWidget(cb, i // 2, i % 2)
-        self._perm_frame.hide()
-        main_layout.addWidget(self._perm_frame)
+        self._perm_list = self._make_run_list("runPermList")
+        for key, label, default, tip in self._perm_defs:
+            item = QListWidgetItem(label)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setData(Qt.ItemDataRole.UserRole, key)
+            item.setData(Qt.ItemDataRole.ToolTipRole, tip)
+            item.setCheckState(Qt.CheckState.Checked if default else Qt.CheckState.Unchecked)
+            self._perm_list.addItem(item)
+        self._perm_list.itemChanged.connect(lambda _item: self._update_perm_caption())
+        self._perm_popup = QWidget(self, Qt.WindowType.Popup)
+        self._perm_popup.setObjectName("runPicker")
+        perm_popup_layout = QVBoxLayout(self._perm_popup)
+        perm_popup_layout.setContentsMargins(8, 8, 8, 8)
+        perm_popup_layout.addWidget(self._build_run_list_page(
+            self._perm_list, "可多选；同时勾选多条时按权限最宽的一条生效（发送时读取，不写配置）"))
+        self._perm_done_btn = QPushButton("完成")
+        self._perm_done_btn.clicked.connect(self._perm_popup.hide)
+        perm_popup_layout.addWidget(self._perm_done_btn)
+        self._perm_popup.hide()
+        self._update_perm_caption()
 
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(6)
@@ -191,15 +500,33 @@ class FloatingAIWindow(QWidget):
     def _setup_style(self):
         from ui.theme import LIGHT, DARK
         t = DARK if QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128 else LIGHT
+        icons = (Path(__file__).resolve().parent.parent / "assets").as_posix()
         self.setStyleSheet(f"""
             QWidget#mainWidget {{ background: {t.panel_bg}; border: 1px solid {t.card_border}; border-radius: 14px; }}
+            QWidget#runPicker {{ background: {t.panel_bg}; border: 1px solid {t.card_border}; border-radius: 10px; }}
+            QFrame#composer {{ background: {t.input_bg}; border: 1px solid {t.card_border}; border-radius: 10px; }}
+            QComboBox {{ background: {t.panel_bg}; color: {t.text}; border: 1px solid {t.border}; border-radius: 5px; padding: 5px; }}
+            QPushButton#composerChoice, QComboBox#composerChoice {{ background: transparent; color: {t.text_muted}; border: 1px solid transparent; border-radius: 6px; padding: 5px 7px; font-size: 12px; min-height: 18px; }}
+            QPushButton#composerChoice:hover, QComboBox#composerChoice:hover, QComboBox#composerChoice:focus {{ background: {t.window_bg}; color: {t.text}; border-color: {t.card_border}; }}
+            QComboBox#composerChoice QLineEdit {{ background: transparent; color: {t.text_muted}; border: none; padding: 0; }}
+            QComboBox#composerChoice::drop-down {{ border: none; width: 16px; }}
+            QSlider#effortSlider {{ background: transparent; border: none; min-height: 30px; max-height: 30px; }}
+            QComboBox#composerChoice QAbstractItemView {{ background: {t.panel_bg}; color: {t.text}; selection-background-color: {t.accent}; selection-color: white; border: 1px solid {t.card_border}; padding: 4px; }}
             QLabel {{ color: {t.text}; background: transparent; border: none; font-size: 12px; }}
             QLabel#assistantTitle {{ font-size: 20px; font-weight: 600; }}
             QLabel#muted {{ color: {t.text_muted}; font-size: 12px; }}
             QLabel#sectionTitle {{ font-weight: 600; }}
-            QFrame#sessionCard, QFrame#permissionCard {{ background: {t.window_bg}; border: 1px solid {t.card_border}; border-radius: 10px; }}
-            QTextEdit#aiInput {{ background: {t.input_bg}; color: {t.text}; border: 1px solid {t.card_border}; border-radius: 10px; padding: 12px; font-size: 14px; selection-background-color: {t.accent}; selection-color: white; }}
-            QTextEdit#aiInput:focus {{ border: 1px solid {t.accent}; }}
+            QFrame#sessionCard, QFrame#runConfigCard {{ background: {t.window_bg}; border: 1px solid {t.card_border}; border-radius: 10px; }}
+            QTabWidget::pane {{ background: transparent; border: none; }}
+            QTabBar::tab {{ background: transparent; color: {t.text_muted}; padding: 4px 12px; font-size: 12px; }}
+            QTabBar::tab:selected {{ color: {t.accent}; }}
+            QListWidget#runSkillsList, QListWidget#runToolsList, QListWidget#runPermList {{ background: transparent; border: none; color: {t.text}; font-size: 12px; outline: none; }}
+            QListWidget#runSkillsList::item, QListWidget#runToolsList::item, QListWidget#runPermList::item {{ padding: 4px 6px; border-radius: 4px; }}
+            QListWidget#runSkillsList::item:selected, QListWidget#runToolsList::item:selected, QListWidget#runPermList::item:selected {{ background: {t.input_bg}; color: {t.text}; }}
+            QListWidget#runSkillsList::indicator, QListWidget#runToolsList::indicator, QListWidget#runPermList::indicator {{ width: 18px; height: 18px; }}
+            QListWidget#runSkillsList::indicator:unchecked, QListWidget#runToolsList::indicator:unchecked, QListWidget#runPermList::indicator:unchecked {{ image: url("{icons}/choice-unchecked.svg"); }}
+            QListWidget#runSkillsList::indicator:checked, QListWidget#runToolsList::indicator:checked, QListWidget#runPermList::indicator:checked {{ image: url("{icons}/choice-checked.svg"); }}
+            QTextEdit#aiInput {{ background: {t.input_bg}; color: {t.text}; border: none; padding: 4px; font-size: 14px; selection-background-color: {t.accent}; selection-color: white; }}
             QCheckBox {{ color: {t.text}; background: transparent; spacing: 7px; padding: 3px; font-size: 12px; }}
             QPushButton {{ background: {t.panel_bg}; color: {t.text}; border: 1px solid {t.card_border}; border-radius: 7px; padding: 8px 12px; font-size: 12px; }}
             QPushButton:hover {{ background: {t.window_bg}; border-color: {t.accent}; }}
@@ -227,12 +554,6 @@ class FloatingAIWindow(QWidget):
     def showEvent(self, event):
         self._setup_style()
         super().showEvent(event)
-
-    def _update_permission_caption(self):
-        key = self.get_selected_permission_mode()
-        label = next((label for mode, label, _, _ in self._perm_defs if mode == key), "自动接受编辑")
-        arrow = "⌄" if self._perm_toggle_btn.isChecked() else "›"
-        self._perm_toggle_btn.setText(f"权限设置  ·  {label}  {arrow}")
 
     def eventFilter(self, obj, event):
         """拦截键盘事件"""
@@ -326,17 +647,234 @@ class FloatingAIWindow(QWidget):
             self.hide()
             self.closed.emit()
 
-    def _toggle_perm_panel(self, checked: bool) -> None:
-        """展开/收起权限模式选择区"""
-        self._perm_frame.setVisible(checked)
-        self._update_permission_caption()
+    # ===== 运行配置卡（技能/工具临时选择） =====
+
+    def _show_run_picker(self, tab: int) -> None:
+        """多选浮层只在完成或点击外部时关闭，勾选不会关闭。"""
+        self._run_tabs.setCurrentIndex(tab)
+        self._config_frame.show()
+        available = self.screen().availableGeometry()
+        self._run_popup.resize(min(460, available.width()), min(340, available.height()))
+        anchor = self._skills_btn if tab == 0 else self._tools_btn
+        pos = anchor.mapToGlobal(anchor.rect().bottomLeft())
+        x = max(available.left(), min(pos.x(), available.right() - self._run_popup.width() + 1))
+        y = pos.y()
+        if y + self._run_popup.height() > available.bottom() + 1:
+            y = anchor.mapToGlobal(QPoint(0, 0)).y() - self._run_popup.height()
+        self._run_popup.move(x, max(available.top(), y))
+        self._run_popup.show()
+
+    def set_model_choices(self, model: str, models, effort: str) -> None:
+        """刷新配置默认值，保留用户的临时选择。"""
+        selected = self.get_run_options().get("model", "")
+        self._model_combo.blockSignals(True)
+        self._model_combo.clear()
+        self._model_combo.addItem(model, "")
+        self._model_combo.setItemData(0, f"跟随项目配置：{model}", Qt.ItemDataRole.ToolTipRole)
+        for name in dict.fromkeys([model, *models, "sonnet", "opus", "haiku", selected]):
+            if name:
+                self._model_combo.addItem(name, name)
+        self._model_combo.setCurrentIndex(max(0, self._model_combo.findData(selected)))
+        self._model_combo.blockSignals(False)
+        label = {"low": "Low", "medium": "Medium", "high": "High", "xhigh": "Extra high", "max": "Max"}.get(effort, effort)
+        # 深度只更新「跟随配置」档的提示（不动用户拖到的档位）
+        self._effort_slider.set_default_hint(label)
+
+    def set_preset_choices(self, choices) -> None:
+        """宿主推送预设清单 [(key, label, 说明)]（window_opened 时重推）。
+
+        程序性重建保留用户已选预设；预设被删（找不到 data）则回默认项。
+        """
+        selected = self._preset_combo.currentData() or ""
+        self._preset_combo.blockSignals(True)
+        self._preset_combo.clear()
+        self._preset_combo.addItem("沿用项目", "")
+        self._preset_combo.setItemData(
+            0, "本次运行沿用项目 AI 配置，不套用预设（临时选择，不写配置文件）",
+            Qt.ItemDataRole.ToolTipRole)
+        for key, label, note in choices or []:
+            if not key:
+                continue
+            self._preset_combo.addItem(label, key)
+            self._preset_combo.setItemData(
+                self._preset_combo.count() - 1, f"{key}｜{note}", Qt.ItemDataRole.ToolTipRole)
+        self._preset_combo.setCurrentIndex(max(0, self._preset_combo.findData(selected)))
+        self._preset_combo.blockSignals(False)
+        self._update_preset_tooltip()
+
+    def _update_preset_tooltip(self) -> None:
+        tip = self._preset_combo.currentData(Qt.ItemDataRole.ToolTipRole) or ""
+        self._preset_combo.setToolTip(f"运行预设：{self._preset_combo.currentText()}\n{tip}\n"
+                                     "预设批量覆盖模型、权限、工具或思考参数；单独选择的模型、深度、扩展思考优先。仅影响本次运行。")
+
+    def _update_thinking_tooltip(self) -> None:
+        tip = self._thinking_combo.currentData(Qt.ItemDataRole.ToolTipRole) or ""
+        self._thinking_combo.setToolTip(f"扩展思考：{self._thinking_combo.currentText()}\n{tip}")
+
+    def get_run_options(self) -> dict:
+        options = {}
+        combo = self._model_combo
+        if combo.currentIndex() >= 0 and combo.currentText() == combo.itemText(combo.currentIndex()):
+            model = combo.currentData()
+        else:
+            model = combo.currentText().strip()
+        if model:
+            options["model"] = model
+        if self._effort_slider.effort():
+            options["effort"] = self._effort_slider.effort()
+        preset = self._preset_combo.currentData()
+        if preset:
+            options["preset"] = preset
+        thinking = self._thinking_combo.currentData()
+        # 默认项 data 是 ""（跟随配置）；True/False 才是显式开关
+        if thinking is not None and thinking != "":
+            options["thinking"] = bool(thinking)
+        return options
+
+    def _toggle_config_panel(self, checked: bool) -> None:
+        """展开/收起运行配置卡"""
+        self._config_frame.setVisible(checked)
+        self._update_config_caption()
+
+    @staticmethod
+    def _make_run_list(object_name: str) -> QListWidget:
+        view = _RunChoiceList()
+        view.setObjectName(object_name)
+        view.setMinimumHeight(160)
+        view.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        return view
+
+    @staticmethod
+    def _build_run_list_page(view: QListWidget, tip_text: str) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 4, 0, 0)
+        layout.setSpacing(4)
+        tip = QLabel(tip_text)
+        tip.setObjectName("muted")
+        tip.setWordWrap(True)
+        layout.addWidget(tip)
+        layout.addWidget(view)
+        return page
+
+    def set_run_choices(self, skills: list[str], skills_picked: list[str],
+                        tools: list[str], tools_picked: list[str]) -> None:
+        """宿主推送候选清单与当前生效勾选态（填充期间不发 applied 信号）。"""
+        self._loading = True
+        try:
+            self._fill_run_list(self._skills_list, skills, skills_picked,
+                                "（本项目未启用技能——可在「⚙️ AI 配置 → 技能」页配置）")
+            self._fill_run_list(self._tools_list, tools, tools_picked,
+                                "（无候选工具）")
+        finally:
+            self._loading = False
+        self._update_config_caption()
+
+    @staticmethod
+    def _fill_run_list(view: QListWidget, names: list[str], picked: list[str],
+                       empty_hint: str) -> None:
+        picked_set = set(picked)
+        names = list(dict.fromkeys(name for name in names if name))
+        # 宿主在勾选信号里同步回推：原位更新，避免销毁正在派发鼠标事件的项，
+        # 并保留滚动位置与键盘焦点。
+        if names and names == [view.item(i).text() for i in range(view.count())]:
+            for i, name in enumerate(names):
+                view.item(i).setCheckState(
+                    Qt.CheckState.Checked if name in picked_set else Qt.CheckState.Unchecked)
+            return
+        view.clear()
+        for name in names:
+            item = QListWidgetItem(name)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(
+                Qt.CheckState.Checked if name in picked_set else Qt.CheckState.Unchecked)
+            view.addItem(item)
+        if not view.count():
+            placeholder = QListWidgetItem(empty_hint)
+            placeholder.setFlags(Qt.ItemFlag.NoItemFlags)  # 占位行：不可选不可勾
+            view.addItem(placeholder)
+
+    @staticmethod
+    def _checked_items(view: QListWidget) -> list[str]:
+        """当前勾选项（保持列表原序；占位行不可勾、天然排除）。"""
+        return [
+            view.item(i).text()
+            for i in range(view.count())
+            if view.item(i).flags() & Qt.ItemFlag.ItemIsUserCheckable
+            and view.item(i).checkState() == Qt.CheckState.Checked
+        ]
+
+    def _emit_run_choices(self, kind: str) -> None:
+        """用户勾选/取消即时生效（程序性填充由 _loading 守卫挡住）。"""
+        if self._loading:
+            return
+        if kind == "skills":
+            self.skills_applied.emit(self._checked_items(self._skills_list))
+        else:
+            self.tools_applied.emit(self._checked_items(self._tools_list))
+        self._update_config_caption()
+
+    def _on_run_reset(self) -> None:
+        """恢复默认：两条清单都发 None；宿主清临时态并重推配置层勾选态。"""
+        self.skills_applied.emit(None)
+        self.tools_applied.emit(None)
+
+    def _update_config_caption(self) -> None:
+        self._skills_btn.setText(f"技能 {len(self._checked_items(self._skills_list))} ▾")
+        self._tools_btn.setText(f"工具 {len(self._checked_items(self._tools_list))} ▾")
+        arrow = "⌄" if self._config_toggle_btn.isChecked() else "›"
+        self._config_toggle_btn.setText(
+            f"运行配置  ·  技能 {len(self._checked_items(self._skills_list))}"
+            f" ·  工具 {len(self._checked_items(self._tools_list))}  {arrow}")
+
+    def insert_at_cursor(self, text: str) -> None:
+        """在输入框光标处插入文本（长粘贴落盘后的路径行回填）。"""
+        cursor = self.ai_prompt.textCursor()
+        cursor.insertText(text)
+        self.ai_prompt.setTextCursor(cursor)
 
     def get_selected_permission_mode(self) -> str:
-        """返回用户选择的权限模式（默认 acceptEdits）"""
-        for key, cb in self._perm_checkboxes.items():
-            if cb.isChecked():
+        """返回本次运行的权限模式（默认 acceptEdits）。
+
+        多选浮层允许同时勾选多条（用户拍板「可以多选」）：SDK 的 permission_mode
+        是单值，故按 PERM_RANK 宽松度取勾选中最宽的一条；全不勾回默认。
+        """
+        checked = set(self._checked_perm_keys())
+        for key in reversed(PERM_RANK):
+            if key in checked:
                 return key
         return "acceptEdits"
+
+    def _checked_perm_keys(self) -> list[str]:
+        """权限浮层当前勾选的模式键（保持列表原序）。"""
+        return [
+            self._perm_list.item(i).data(Qt.ItemDataRole.UserRole)
+            for i in range(self._perm_list.count())
+            if self._perm_list.item(i).checkState() == Qt.CheckState.Checked
+        ]
+
+    def _show_perm_picker(self) -> None:
+        """权限多选浮层锚在「权限」按钮下方弹出（与技能/工具浮层同款定位）。"""
+        available = self.screen().availableGeometry()
+        self._perm_popup.resize(min(360, available.width()), min(300, available.height()))
+        anchor = self._perm_btn
+        pos = anchor.mapToGlobal(anchor.rect().bottomLeft())
+        x = max(available.left(), min(pos.x(), available.right() - self._perm_popup.width() + 1))
+        y = pos.y()
+        if y + self._perm_popup.height() > available.bottom() + 1:
+            y = anchor.mapToGlobal(QPoint(0, 0)).y() - self._perm_popup.height()
+        self._perm_popup.move(x, max(available.top(), y))
+        self._perm_popup.show()
+
+    def _update_perm_caption(self) -> None:
+        """标签在按钮下方，按钮显示当前生效模式。"""
+        key = self.get_selected_permission_mode()
+        self._perm_btn.setText({"default": "询问", "acceptEdits": "接受编辑", "plan": "只读规划",
+                                "dontAsk": "不询问", "bypassPermissions": "全部允许"}.get(key, "默认") + " ▾")
+        label = next((label for mode, label, _, _ in self._perm_defs if mode == key), "自动接受编辑")
+        self._perm_btn.setToolTip(
+            f"本次运行的权限模式（当前生效：{label}）\n"
+            "点击弹出多选列表；同时勾选多条时按权限最宽的一条生效；仅临时生效，不写配置")
 
     def is_use_task(self) -> bool:
         """返回是否使用当前任务步骤作为提示词核心（默认 True）"""
@@ -472,7 +1010,7 @@ class FloatingAIWindow(QWidget):
         self._cmd_popup.itemClicked.connect(self._on_model_selected)
 
     def _on_model_selected(self, item: QListWidgetItem) -> None:
-        """选择模型后执行 /model <模型名>"""
+        """选择模型只更新临时配置，发送时再使用。"""
         model = item.data(Qt.ItemDataRole.UserRole)
         self._cmd_popup.hide()
         # 恢复命令补全连接
@@ -481,8 +1019,12 @@ class FloatingAIWindow(QWidget):
         except Exception:
             pass
         self._cmd_popup.itemClicked.connect(self._on_cmd_selected)
-        # 直接执行，不显示到编辑框
-        self.execute_requested.emit(f"/model {model}")
+        # 与输入区模型选择器共用状态，不触发额外请求。
+        index = self._model_combo.findData(model)
+        if index < 0:
+            self._model_combo.addItem(model, model)
+            index = self._model_combo.count() - 1
+        self._model_combo.setCurrentIndex(index)
 
     def _insert_default_prompt(self) -> None:
         """插入默认提示词"""

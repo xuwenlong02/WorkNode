@@ -239,23 +239,23 @@ assert "- [ ] T" in out, out
 print("[OK] toggle_task_status_in_text 全状态写回规范字符")
 
 # 行尾换行逐字保留（流水线每跑一个节点写两次，吃掉末尾换行会造成无谓文件改动）
-_lf = "# s\n\n```tasklist\nT\n- [] a\n```\n"
-assert tl.toggle_task_status_in_text(_lf, "a", "done") == "# s\n\n```tasklist\nT\n- [✓] a\n```\n", (
-    "写回吃掉了文件末尾换行"
-)
-_crlf = "# s\r\n\r\n```tasklist\r\nT\r\n- [] a\r\n```\r\n"
+_lf = "# s\n\n```tasklist { name: \"T\" }\n- [] a\n```\n"
+assert tl.toggle_task_status_in_text(_lf, "a", "done") == (
+    "# s\n\n```tasklist { name: \"T\" }\n- [✓] a\n```\n"
+), "写回吃掉了文件末尾换行"
+_crlf = "# s\r\n\r\n```tasklist { name: \"T\" }\r\n- [] a\r\n```\r\n"
 assert tl.toggle_task_status_in_text(_crlf, "a", "done") == (
-    "# s\r\n\r\n```tasklist\r\nT\r\n- [✓] a\r\n```\r\n"
+    "# s\r\n\r\n```tasklist { name: \"T\" }\r\n- [✓] a\r\n```\r\n"
 ), "CRLF 行尾须逐字保留"
-_eof = "# s\n\n```tasklist\nT\n- [] a\n```"   # 本来就没有末尾换行 → 不得凭空加一个
-assert tl.toggle_task_status_in_text(_eof, "a", "done") == "# s\n\n```tasklist\nT\n- [✓] a\n```", (
-    "无末尾换行时不得凭空补一个"
-)
+_eof = "# s\n\n```tasklist { name: \"T\" }\n- [] a\n```"   # 本来就没有末尾换行 → 不得凭空加一个
+assert tl.toggle_task_status_in_text(_eof, "a", "done") == (
+    "# s\n\n```tasklist { name: \"T\" }\n- [✓] a\n```"
+), "无末尾换行时不得凭空补一个"
 # 写回只改那一行：把目标行摘掉后其余部分须逐字节相同
 _before, _after = _lf.splitlines(True), tl.toggle_task_status_in_text(_lf, "a", "done").splitlines(True)
 assert len(_before) == len(_after) and [
     i for i in range(len(_before)) if _before[i] != _after[i]
-] == [4], "只应改动目标行"
+] == [3], "只应改动目标行"
 assert tl.toggle_task_status_in_text(_lf, "不存在的任务", "done") == _lf, "未命中须原样返回"
 print("[OK] toggle_task_status_in_text 行尾换行/未命中逐字保留")
 
@@ -453,13 +453,12 @@ print("[OK] 流水线起跑/完成回传任务状态与结论（进行中 → AI
 NESTED = (
     "前注\n"
     "\n"
-    "````tasklist\n"
-    "任务列表：\n"
+    "````tasklist { name: \"任务列表\" }\n"
     "- [] 按流程完成flutter_2d_amap\n"
     "\n"
     "  @FLOW 适配测试流程\n"
     "\n"
-    "  ```flow_status 适配测试流程 | 按流程完成flutter_2d_amap\n"
+    "  ```flow_status { name: \"适配测试流程\", task: \"按流程完成flutter_2d_amap\" }\n"
     "  - [🤖] 适配补全\n"
     "  - [▶] 修复文档\n"
     "  ```\n"
@@ -470,7 +469,7 @@ NESTED = (
     "尾注\n"
 )
 spans = tl.extract_tasklist_fences(NESTED)
-assert spans == [(2, 15)], f"载体闭合行定位错（内层 3 反引号被当成关闭行）: {spans}"
+assert spans == [(2, 14)], f"载体闭合行定位错（内层 3 反引号被当成关闭行）: {spans}"
 titles = [t.title for t in tl.parse_tasklist_fences(NESTED)]
 assert titles == ["按流程完成flutter_2d_amap", "按流程完成"], titles
 first = tl.parse_tasklist_fences(NESTED)[0]
@@ -483,10 +482,10 @@ assert tl.toggle_task_status_in_text(NESTED, "适配补全", "done") == NESTED, 
 # 真任务仍只改一行、保行尾
 out = tl.toggle_task_status_in_text(NESTED, "按流程完成", "done")
 _b, _a = NESTED.splitlines(True), out.splitlines(True)
-assert len(_b) == len(_a) and [i for i in range(len(_b)) if _b[i] != _a[i]] == [14], (
+assert len(_b) == len(_a) and [i for i in range(len(_b)) if _b[i] != _a[i]] == [13], (
     "写回应只改目标行"
 )
-assert _a[14] == "- [✓] 按流程完成\n", _a[14]
+assert _a[13] == "- [✓] 按流程完成\n", _a[13]
 stripped = tl.strip_task_sections(NESTED)
 assert "适配补全" not in stripped and "按流程完成" not in stripped, stripped
 assert "前注" in stripped and "尾注" in stripped, stripped
@@ -513,7 +512,7 @@ def _naive_extract_tasklist_fences(text):
     lines = text.splitlines()
     out, i, n = [], 0, len(lines)
     while i < n:
-        if re.match(r"^\s*`{3,}\s*tasklist\s*$", lines[i]):
+        if re.match(r"^\s*`{3,}\s*tasklist", lines[i]):
             opener = i
             i += 1
             while i < n and not _NAIVE_FENCE_RE.match(lines[i]):
@@ -532,7 +531,7 @@ def _naive_extract_tasklist_fences(text):
 _orig_extract, _orig_state = tl.extract_tasklist_fences, tl._FenceState
 try:
     tl.extract_tasklist_fences = _naive_extract_tasklist_fences
-    assert tl.extract_tasklist_fences(NESTED) == [(2, 8)], (
+    assert tl.extract_tasklist_fences(NESTED) == [(2, 7)], (
         "朴素实现本应在内层开口处截断载体"
     )
     assert [t.title for t in tl.parse_tasklist_fences(NESTED)] == [
@@ -547,7 +546,7 @@ DEEP = (
     "#### 任务\n"
     "- [] 外层任务\n"
     "\n"
-    "  ````flow_status 名 | 外层任务\n"
+    "  ````flow_status { name: \"名\", task: \"外层任务\" }\n"
     "  - [ ] 节点\n"
     "  ```gitbash\n"
     "  - [ ] 这行是代码，不是任务\n"

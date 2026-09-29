@@ -98,7 +98,7 @@ _t = tl.parse_task_sections(_md_fence)
 check("代码围栏内的 `- ( )` 不算任务",
       [t.title for t in _t] == ["真"] and "代码里的假任务" in _t[0].body)
 # tasklist 围栏载体里的 local 条目同样解析
-_tl_fence = "````tasklist\n清单\n- ( ) 本地项\n- [ ] AI 项\n````"
+_tl_fence = "````tasklist { name: \"清单\" }\n- ( ) 本地项\n- [ ] AI 项\n````"
 _tl_tasks = tl.parse_tasklist_fences(_tl_fence)
 check("```tasklist``` 载体里 local 标记传递",
       [(t.title, t.local) for t in _tl_tasks] == [("本地项", True), ("AI 项", False)],
@@ -116,18 +116,18 @@ check("写状态不换括号：中括号仍是中括号",
       tl.replace_task_mark("- [▶] T", "done") == "- [✓] T")
 check("非任务行原样返回", tl.replace_task_mark("- 普通行", "done") == "- 普通行")
 # keepends 三连（LF / CRLF / 无末尾换行）——本地执行链每步写两次，吃换行=脏 diff
-_lf = "# s\n\n```tasklist\nT\n- ( ) a\n```\n"
+_lf = "# s\n\n```tasklist { name: \"T\" }\n- ( ) a\n```\n"
 check("LF：写回只改目标行、保末尾换行",
       tl.toggle_task_status_in_text(_lf, "a", "in_progress")
-      == "# s\n\n```tasklist\nT\n- (▶) a\n```\n")
-_crlf = "# s\r\n\r\n```tasklist\r\nT\r\n- ( ) a\r\n```\r\n"
+      == "# s\n\n```tasklist { name: \"T\" }\n- (▶) a\n```\n")
+_crlf = "# s\r\n\r\n```tasklist { name: \"T\" }\r\n- ( ) a\r\n```\r\n"
 check("CRLF：行尾逐字保留",
       tl.toggle_task_status_in_text(_crlf, "a", "done")
-      == "# s\r\n\r\n```tasklist\r\nT\r\n- (✓) a\r\n```\r\n")
-_eof = "# s\n\n```tasklist\nT\n- ( ) a\n```"
+      == "# s\r\n\r\n```tasklist { name: \"T\" }\r\n- (✓) a\r\n```\r\n")
+_eof = "# s\n\n```tasklist { name: \"T\" }\n- ( ) a\n```"
 check("EOF：无末尾换行不凭空补",
       tl.toggle_task_status_in_text(_eof, "a", "done")
-      == "# s\n\n```tasklist\nT\n- (✓) a\n```")
+      == "# s\n\n```tasklist { name: \"T\" }\n- (✓) a\n```")
 check("未命中原样返回",
       tl.toggle_task_status_in_text(_lf, "不存在", "done") == _lf)
 
@@ -139,8 +139,8 @@ _md_mix = (
     "- [ ] 普通任务\n\n  普通正文一段\n\n"
     "- ( ) 本地任务\n\n  ```gitbash\n  npm run build\n  ```\n\n"
     "- [ ] 流程任务\n\n  @FLOW 适配测试流程\n\n  流程任务的补充说明\n\n"
-    "  ```flow_status 适配测试流程 | 流程任务\n  - [ ] 适配补全\n  ```\n"
-    "```flowchart_ai 适配测试流程\n[ ] 适配补全: 内容\n```\n"
+    "  ```flow_status { name: \"适配测试流程\", task: \"流程任务\" }\n  - [ ] 适配补全\n  ```\n"
+    "```flowchart_ai { name: \"适配测试流程\" }\n[ ] 适配补全: 内容\n```\n"
 )
 _ai = tasks_for_ai(_md_mix)
 _titles = [t.title for t in _ai]
@@ -200,8 +200,11 @@ check("build_local_run_button 唯一实现（preview 引 builtins 的）",
       and "build_local_run_button" in _mp_src
       and "local_badge = '<span class=\"task-local-badge\">" in _bi_src
       and "task-local-badge" in _mp_src)
-check("两处按钮行序一致（badge → run_btn → local_btn）",
-      _bi_src.count('f"{local_badge}"') == 1 and _mp_src.count('f"{local_badge}"') == 1)
+check("两处按钮行序一致（badge 与标题同行、在 run_btn/local_btn 之前）",
+      _bi_src.count(
+          "f'<span class=\"task-item-title\">{title} {local_badge}</span>'") == 1
+      and _mp_src.count(
+          "f'<span class=\"task-item-title\">{title} {local_badge}</span>'") == 1)
 check("按钮类名勿复用 flow-run-btn（update_flow_pipeline_state 会误碰）",
       "local-run-btn" in _bi_src and "flow-run-btn" in _bi_src)
 
@@ -221,9 +224,8 @@ eq("别名映射到三类终端（保序）",
    str(_fences))
 eq("命令全文按围栏序返回",
    [c for _, c in _fences] == ["ls", "Get-A", "Get-B", "npm i", "make"], str(_fences))
-eq("OUT: 行剥除（其余内容不动）",
-   extract_exec_fences("```gitbash\nnpm run build\nOUT: dist/app\n```\n")
-   == [("gitbash", "npm run build")])
+eq("含旧 OUT: 标注行的围栏整段跳过（产出声明走 { output: } 参数区）",
+   extract_exec_fences("```gitbash\nnpm run build\nOUT: dist/app\n```\n") == [])
 eq("纯 OUT: 围栏（剥后为空）跳过",
    extract_exec_fences("```gitbash\nOUT: only-annotation\n```\n") == [])
 eq("普通代码块不提取",
@@ -232,7 +234,7 @@ eq("未注册别名（如 json）不提取",
    extract_exec_fences("```json\n{}\n```\n") == [])
 eq("文档级 4 反引号容器（tasklist 载体）整段跳过",
    extract_exec_fences(
-       "````tasklist\n清单\n- ( ) 任务\n```gitbash\nnpm i\n```\n````\n") == [])
+       "````tasklist { name: \"清单\" }\n- ( ) 任务\n```gitbash\nnpm i\n```\n````\n") == [])
 eq("未闭合围栏取到文件末尾",
    extract_exec_fences("```gitbash\nline1\nline2\n") == [("gitbash", "line1\nline2")])
 eq("嵌套形态：任务正文级提取（按钮调用形态）",
@@ -316,8 +318,10 @@ _tpl = template_for("tasklist")
 check("tasklist 模板存在且含 `- ( )` 行", _tpl is not None and "- ( )" in _tpl.fence,
       _tpl.fence if _tpl else "None")
 check("模板说明提到小括号=本地执行", "本地执行" in _tpl.summary or "小括号" in _tpl.summary)
-_tpl_tasks = tl.parse_tasklist_content(
-    _tpl.fence.strip().removeprefix("```tasklist").removesuffix("```").strip("\n"))[1]
+_tpl_body = _tpl.fence.strip().removeprefix("```tasklist").removesuffix("```")
+if "\n" in _tpl_body and _tpl_body.lstrip().startswith("{"):
+    _tpl_body = _tpl_body.split("\n", 1)[1]      # 剥掉 info 参数行，只留正文
+_tpl_tasks = tl.parse_tasklist_content(_tpl_body.strip("\n"))[1]
 check("模板围栏可解析出 local 条目",
       any(t.local for t in _tpl_tasks), str([(t.title, t.local) for t in _tpl_tasks]))
 
@@ -328,10 +332,10 @@ _doc8 = (
     "#### 任务列表:\n"
     "- [ ] 任务甲\n\n  @FLOW 适配补全流程\n\n  甲的路径: proj_a\n\n"
     "- [ ] 任务乙\n\n  @FLOW 适配补全流程\n\n  乙的路径: proj_b\n\n"
-    "```flowchart_ai 适配补全流程\n[ ] 适配补全: 内容\n```\n"
+    "```flowchart_ai { name: \"适配补全流程\" }\n[ ] 适配补全: 内容\n```\n"
 )
 _chart8 = parse_flowchart_fences(
-    "```flowchart_ai 适配补全流程\n[ ] 适配补全: 内容\n```")[0]
+    "```flowchart_ai { name: \"适配补全流程\" }\n[ ] 适配补全: 内容\n```")[0]
 check("带 T2 标题 → 拿 T2 正文",
       resolve_pipeline_goal(_doc8, _chart8, "", task_title="任务乙") == "任务乙\n\n乙的路径: proj_b",
       resolve_pipeline_goal(_doc8, _chart8, "", task_title="任务乙"))
@@ -340,7 +344,7 @@ check("空标题 → 首个绑定任务（块头 ▶ 回退语义）",
 _miss = resolve_pipeline_goal(_doc8, _chart8, "", task_title="不存在的标题")
 check("非空未命中 → 落 ③ 不回退首个", _miss == "" and "proj_a" not in _miss, repr(_miss))
 _titled8 = parse_flowchart_fences(
-    "```flowchart_ai 某流程\n围栏标题行\n[ ] A: 甲\n```")[0]
+    "```flowchart_ai { name: \"某流程\" }\n围栏标题行\n[ ] A: 甲\n```")[0]
 check("非空未命中 → 围栏标题兜底",
       resolve_pipeline_goal(_doc8, _titled8, "", task_title="不存在的标题") == "围栏标题行")
 
@@ -351,11 +355,10 @@ print("=" * 70)
 # 任务2（小括号本地）还没物化。旧代码在任务2的 @FLOW 行上做标题匹配时，
 # 「当前任务」停在上一个中括号行（任务1清单块里的节点行）→ 永远插不进去。
 _doc9 = (
-    "````tasklist\n"
-    "任务列表：\n"
+    "````tasklist { name: \"任务列表\" }\n"
     "- [🤖] T1甲\n"
     "@FLOW 测试流程\n"
-    "```flow_status 测试流程 | T1甲\n"
+    "```flow_status { name: \"测试流程\", task: \"T1甲\" }\n"
     "- [🤖] 适配补全\n"
     "- [🤖] 修复文档\n"
     "```\n"
@@ -364,13 +367,13 @@ _doc9 = (
     "路径: p2\n"
     "@FLOW 测试流程\n"
     "````\n"
-    "```flowchart_ai 测试流程\n"
+    "```flowchart_ai { name: \"测试流程\" }\n"
     "[] 适配补全: 补\n"
     "适配补全 --> 修复文档\n"
     "```\n"
 )
 _chart9 = parse_flowchart_fences(
-    "```flowchart_ai 测试流程\n[] 适配补全: 补\n适配补全 --> 修复文档\n```")[0]
+    "```flowchart_ai { name: \"测试流程\" }\n[] 适配补全: 补\n适配补全 --> 修复文档\n```")[0]
 _block9 = build_flow_state_fence(
     "测试流程", _chart9, "T2本地", default_flow_state_entries(_chart9))
 check("T2本地 起初没有清单块", find_flow_state(_doc9, "测试流程", "T2本地") is None)

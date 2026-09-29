@@ -56,6 +56,8 @@ class MarkdownPreview(QWidget):
     # (流水线名, 任务标题, 节点 id, 状态名) / (流水线名, 任务标题) —— 状态跟随调用处
     flow_toggle_requested = pyqtSignal(str, str, str, str)
     flow_run_requested = pyqtSignal(str, str)
+    # 循环语句插件（core/md_plugins/loop*）的动作请求 (loop_key, action)
+    loop_action_requested = pyqtSignal(str, str)
     task_run_requested = pyqtSignal(str)
     # Typora 式就地编辑：提交信号 + 开关（真实实现在 ui/markdown_preview.py）
     edit_block_committed = pyqtSignal(str, str, str)
@@ -610,7 +612,7 @@ _STEP_TEXT = (
     "@SKILLS s1,s2\n"
     "做甲的事情\n\n"
     "#### 📋 任务列表\n- [ ] 甲任务\n<!-- /tasks -->\n\n"
-    "```flowchart_ai 甲的流程\n[ ] 构建: 编译\n构建 --> 测试\n[ ] 测试: 跑用例\n```\n"
+    "```flowchart_ai { name: \"甲的流程\" }\n[ ] 构建: 编译\n构建 --> 测试\n[ ] 测试: 跑用例\n```\n"
 )
 
 

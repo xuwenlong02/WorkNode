@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import threading
 from uuid import uuid4
+from core.analysis_owner import owner_key
 
 from PyQt6.QtCore import QObject, QTimer, pyqtSlot
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QLabel, QPushButton,
@@ -14,7 +15,6 @@ from core.project.predefined_tasks import project_definition_document
 from core.ai_module.options_builder import check_input_length
 from ui.loop_runner import LoopRunner
 from core.md_plugins.loop_state import plan_fingerprint, restore_rows, node_states, require_verified_prefix, rewind_repository, history_paths, completed_count, row_status_label
-from ui.components.loop_graph import LoopGraphView
 from core.md_plugins.loop_results import render_conclusions
 
 LABELS = {'pending': '等待', 'running': '执行中', 'ai_done': '已完成', 'failed': '失败', 'cancelled': '已停止'}
@@ -75,7 +75,7 @@ class LoopController(QObject):
                     return
             preview = getattr(panel.editor, 'detail_preview', None)
             if entry and preview:
-                from core.md_plugins.loop_preview import render_repository
+                from core.md_plugins.loop_preview import render_repository, completion_time_label
                 from core.md_plugins.plugin import PluginContext
                 cache = entry.setdefault('preview_cache', {})
                 def document_for(row):
@@ -88,7 +88,8 @@ class LoopController(QObject):
                             PluginContext(project_path=str(root), document=entry.get('document', '')))
                     return cache[cache_key]
                 rows = [dict(status=r['status'], step=completed_count(r,entry['plan']['steps']), states=node_states(r, entry['plan']['steps']),
-                             status_label=row_status_label(r,entry['plan']['steps']),
+                             completed_at=completion_time_label(r),
+                             status_label=row_status_label(r,entry['plan']['steps']) + (' · 已排队重跑' if r.get('restart_requested') else ''),
                              document=document_for(r),
                              results_html=render_conclusions(r),
                              results=(r.get('error', '') + '\n\n' + '\n\n'.join(f'【{v["node"]}】\n{v["result"]}' for v in r['results'])
@@ -100,19 +101,32 @@ class LoopController(QObject):
             self.show_status(root, key)
             self.feedback(key, '已打开进度 / 历史结果窗口')
             return
+        if action.startswith('concurrency:'):
+            self.set_concurrency(root, key, int(action.split(':')[1]))
+            return
         if action.startswith('edit:'):
             from core.md_plugins.task_list import STATUS_ALL
             _, index, node, status = action.split(':')
             if status not in STATUS_ALL:
                 raise ValueError('未知节点状态')
-            self.show_status(root, key, (int(index), int(node), status))
+            self.set_item_status(root, key, int(index), int(node), status)
             return
+        retry_index = None
+        if action.startswith('retry:'):
+            retry_index = int(action.split(':')[1])
+            action = 'rework'
         if action not in ('run', 'resume', 'rework'):
             return
         existing = self.runs.get((str(root), key))
         if existing and existing['runner'].active:
-            self.show_status(root, key)
-            self.feedback(key, '此循环正在运行，已打开进度窗口')
+            if retry_index is not None:
+                current = project_definition_document(panel.editor.document_text(), str(root))
+                if current != existing.get('document'):
+                    raise ValueError('循环定义已变化，请先结束旧循环，再按新定义执行')
+                self.feedback(key, existing['runner'].enqueue_restart(retry_index))
+            else:
+                self.show_status(root, key)
+                self.feedback(key, '此循环正在运行，可在任务标题继续加入重跑任务')
             return
         try:
             if existing and (existing.get('inflight') or any(not event.is_set() for event in existing.get('cancellations', []))):
@@ -140,6 +154,13 @@ class LoopController(QObject):
             fingerprint = plan_fingerprint(spec, plan, skill_source)
             rows, source_path = None, None
             if action in ('resume', 'rework'):
+                if retry_index is not None:
+                    if not 0 <= retry_index < len(spec.items):
+                        raise ValueError('任务列表已变化，请刷新后重试')
+                    candidates = history_paths(root, spec)
+                    if not candidates:
+                        raise ValueError('尚无运行记录，请先执行循环，再对需要的任务单独重新执行')
+                    resume_path = dict(path=str(candidates[0]), index=retry_index, step=0)
                 selection = resume_path if action == 'rework' else None
                 if selection:
                     resume_path = selection['path']
@@ -152,7 +173,13 @@ class LoopController(QObject):
                 data = json.loads(source_path.read_text(encoding='utf-8'))
                 rows = restore_rows(data, spec, plan, fingerprint, skill_source)
                 if action == 'rework':
-                    rows = rewind_repository(rows, selection['index'], selection['step'])
+                    if retry_index is not None:
+                        orders = [r.get('queue_order', n) for n, r in enumerate(rows)]
+                        rows[retry_index] = rewind_repository([rows[retry_index]], 0, 0)[0]
+                        rows[retry_index]['queue_order'] = min(orders)-1 if spec.container == 'stack' else max(orders)+1
+                        rows[retry_index]['explicit_restart'] = True
+                    else:
+                        rows = rewind_repository(rows, selection['index'], selection['step'])
                 else:
                     require_verified_prefix(rows)
             # A loop may be the first AI action after opening a project. Load
@@ -173,8 +200,9 @@ class LoopController(QObject):
             def save():
                 if state['saving_error']:
                     return
-                data = dict(version=2, fingerprint=fingerprint, plan=plan, resumed_from=str(source_path or ''),
-                            name=spec.name, definition=spec.__dict__, steps=[s[0] for s in steps],
+                current_spec = state['spec']
+                data = dict(version=2, fingerprint=plan_fingerprint(current_spec, plan, skill_source), plan=plan, resumed_from=str(source_path or ''),
+                            name=current_spec.name, definition=current_spec.__dict__, steps=[s[0] for s in steps],
                             active=state['runner'].active, rows=state['runner'].rows,
                             updated_at=datetime.now().isoformat(timespec='seconds'))
                 temporary = path.with_suffix('.tmp')
@@ -184,7 +212,7 @@ class LoopController(QObject):
                 except OSError as exc:
                     state['saving_error'] = True
                     state['runner'].stop('结果保存失败：' + str(exc))
-                    panel.ai_output_signal.emit(f'循环结果保存失败：{exc}\n')
+                    self.feedback(state['spec'].key, f'循环结果保存失败：{exc}')
 
             def cancel(run_id):
                 if run_id in state['local_jobs']:
@@ -222,7 +250,8 @@ class LoopController(QObject):
                         raise ValueError('不支持的执行器类型：' + str(executor.get('kind')))
                     if '://' in value or not candidate.is_dir():
                         raise ValueError('本地命令要求容器元素是已有仓库目录；请使用绝对路径，或项目根目录下的相对路径：' + value)
-                    if row.get('recheck'):
+                    restart_authorized = row.pop('explicit_restart', False)
+                    if row.get('recheck') and not restart_authorized:
                         raise ValueError('上次本地命令被中断或失败。请先核对命令日志和已有修改；不能自动重复执行可能已产生副作用的命令。')
                     from ui.plugin_command import PluginCommand
                     from core.md_plugins.loop import substitute
@@ -245,11 +274,13 @@ class LoopController(QObject):
                         command.deleteLater()
                         raise
                     return ticket
+                row.pop('explicit_restart', None)
                 ok, error = check_input_length(prompt, system)
                 if not ok:
                     raise ValueError(error)
+                generation = row.get('generation')
                 def session_ready(sid):
-                    if state['runner'].active and row['status'] == 'running':
+                    if state['runner'].active and row['status'] == 'running' and row.get('generation') == generation:
                         row['session_id'] = sid
                         save()
                 ticket = uuid4().hex
@@ -266,6 +297,7 @@ class LoopController(QObject):
                         prompt, system, f'{spec.name} · {row["index"]} · {node}', {},
                         permission_mode='acceptEdits', on_result=on_result, on_finished=finished_run,
                         manage_running=False, run_label=f'{spec.name} [{row["index"]}/{len(spec.items)}] {node}',
+                        analysis_owner=owner_key('loop', spec.name, row['index'], row['item']),
                         session_resume_id=row['session_id'], session_sink=session_ready,
                         session_title=f'{spec.name} · {row["item"]}', cwd_override=str(cwd),
                         skills_override=[spec.target] if spec.executor == 'skill' else None)
@@ -280,22 +312,143 @@ class LoopController(QObject):
             def finished():
                 panel.ai_assistant.remove_run(run_token)
                 counts = {s: sum(row['status'] == s for row in state['runner'].rows) for s in LABELS}
-                self.feedback(key, f'循环结束：AI完成 {counts["ai_done"]}，失败 {counts["failed"]}，停止 {counts["cancelled"]}；详情见节点结论和进度窗口。')
-                panel.ai_output_signal.emit(f'↻ 循环「{spec.name}」结束：AI完成 {counts["ai_done"]}，失败 {counts["failed"]}，停止 {counts["cancelled"]}。结果：{path.as_posix()}\n')
+                self.feedback(state['spec'].key, f'循环结束：AI完成 {counts["ai_done"]}，失败 {counts["failed"]}，停止 {counts["cancelled"]}；详情见节点结论和进度窗口。')
 
             runner = LoopRunner(spec, steps, launch=launch, changed=save, finished=finished, cancel=cancel, parent=self, rows=rows)
+            if rows is None:
+                try:
+                    previous_paths = history_paths(root, spec)
+                    if previous_paths:
+                        previous = json.loads(previous_paths[0].read_text(encoding='utf-8'))
+                        restored = restore_rows(previous, spec, plan, fingerprint, skill_source)
+                        for row, old in zip(runner.rows, restored):
+                            if old.get('last_completed_at'):
+                                row['last_completed_at'] = old['last_completed_at']
+                except (OSError, ValueError, TypeError, KeyError):
+                    pass
             state['runner'] = runner
+            state['save'] = save
             self.runs[(str(root), key)] = state
             save()
             if state['saving_error']:
                 return
             panel.ai_assistant.add_run(run_token)
             runner.start()
-            self.feedback(key, f'已启动：{len(spec.items)} 个仓库，{len(steps)} 个节点，并发 {spec.concurrency}')
-            self.show_status(root, key)
+            self.feedback(key, f'已启动：{1 if retry_index is not None else len(spec.items)} 项，{len(steps)} 个节点，并发 {spec.concurrency}')
+            if retry_index is None:
+                self.show_status(root, key)
         except (ValueError, OSError) as exc:
             self.feedback(key, '无法执行循环：' + str(exc))
             QMessageBox.warning(panel, '无法执行循环', str(exc))
+
+    def set_concurrency(self, root, key, value):
+        from core.md_plugins.loop import change_concurrency
+        from PyQt6.QtCore import QTimer
+        editor = self.panel.editor
+        if getattr(editor, '_pending_preview_edit', None):
+            raise ValueError('请先保存正在编辑的内容，再调整并发数')
+        before_doc = project_definition_document(editor.document_text(), str(root))
+        raw = editor.detail_edit.toPlainText()
+        updated, spec = change_concurrency(raw, key, value)
+        entry = self.runs.get((str(root), key))
+        if entry and entry['runner'].active and entry.get('document') != before_doc:
+            raise ValueError('运行定义已发生其他变化，请先结束旧循环')
+        if (str(root), spec.key) in self.runs and spec.key != key:
+            other = self.runs[(str(root), spec.key)]
+            if other['runner'].active or other.get('inflight'):
+                raise ValueError('该配置对应的循环仍在运行')
+        editor.detail_edit.blockSignals(True)
+        editor.detail_edit.setPlainText(updated)
+        editor.detail_edit.blockSignals(False)
+        try:
+            saved = editor.save()
+        except OSError:
+            editor.detail_edit.blockSignals(True)
+            editor.detail_edit.setPlainText(raw)
+            editor.detail_edit.blockSignals(False)
+            raise
+        if not saved:
+            editor.detail_edit.blockSignals(True)
+            editor.detail_edit.setPlainText(raw)
+            editor.detail_edit.blockSignals(False)
+            raise ValueError('并发配置保存失败，未调整运行上限')
+        after_doc = project_definition_document(editor.document_text(), str(root))
+        for current in self.runs.values():
+            if current.get('document') == before_doc:
+                current['document'] = after_doc
+        if entry:
+            self.runs.pop((str(root), key), None)
+            self.runs[(str(root), spec.key)] = entry
+            entry['spec'] = entry['runner'].spec = spec
+            entry['preview_cache'] = {}
+            entry['save']()
+            if entry['runner'].active:
+                QTimer.singleShot(0, entry['runner']._pump)
+        preview = editor.detail_preview
+        preview._sync_incremental_markdown(updated)
+        preview.web.page().runJavaScript('''(function(oldKey,newKey,value){
+            document.querySelectorAll('[data-loop-preview]').forEach(function(block){
+                if(block.dataset.loopPreview!==oldKey)return;
+                block.dataset.loopPreview=newKey;
+                block.querySelectorAll('[data-loop-key]').forEach(function(el){
+                    if(el.dataset.loopKey===oldKey)el.dataset.loopKey=newKey;
+                });
+                var input=block.querySelector('[data-loop-concurrency]');
+                if(input)input.value=value;
+            });
+        })(''' + ','.join(json.dumps(v) for v in (key, spec.key, value)) + ');')
+        self.feedback(spec.key, f'并发数已保存为 {value}；已启动任务继续执行，后续任务按新上限调度')
+
+    def set_item_status(self, root, key, index, node, status):
+        """Persist an inline status change for any compiled plugin task."""
+        from core.md_plugins.loop_state import set_node_status
+        from core.md_plugins.task_list import status_label
+        entry = self.runs.get((str(root), key))
+        if entry and (entry['runner'].active or entry.get('inflight') or
+                      any(not e.is_set() for e in entry.get('cancellations', []))):
+            raise ValueError('循环仍在运行或停止中，请结束后再修改状态')
+        document = self.panel.editor.document_text()
+        matches = [s for s in find_loops(document) if s.key == key]
+        if len(matches) != 1:
+            raise ValueError('循环定义已变化，请刷新预览')
+        spec = matches[0]
+        plan = execution_plan(spec, project_definition_document(document, str(root)))
+        skill_source = ''
+        if spec.executor == 'skill':
+            from core.ai_module import ai_config
+            from core.ai_module.skills import get_skill_registry
+            from config.settings import load_settings
+            ai_config.ensure_skills_registered(getattr(load_settings(), 'skill_path', ''))
+            skill = get_skill_registry().get(spec.target)
+            if not skill:
+                raise ValueError(f'找不到技能：{spec.target}')
+            skill_source = getattr(skill, 'template', '')
+        fingerprint = plan_fingerprint(spec, plan, skill_source)
+        paths = history_paths(root, spec)
+        source = paths[0] if paths else None
+        if source:
+            data = json.loads(source.read_text(encoding='utf-8'))
+            restored = restore_rows(data, spec, plan, fingerprint, skill_source)
+            rows = [dict(old, step=new['step'],
+                         status=new['status'] if old['status'] == 'ai_done' else old['status'])
+                    for old, new in zip(data['rows'], restored)]
+        else:
+            data = {}
+            rows = [dict(item=item, index=i+1, status='pending', step=0,
+                         results=[], session_id='') for i, item in enumerate(spec.ordered_items)]
+        data.update(version=2, name=spec.name, definition=spec.__dict__, plan=plan,
+                    fingerprint=fingerprint, steps=[n for n, _ in plan['steps']], rows=rows)
+        data = set_node_status(data, index, node, status, '用户修改状态：' + status_label(status))
+        data['resumed_from'] = str(source or '')
+        folder = root / '.worknode/loop_runs' / key
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / (datetime.now().strftime('%Y%m%d_%H%M%S_') + uuid4().hex[:8] + '.json')
+        temp = path.with_suffix('.tmp')
+        temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
+        temp.replace(path)
+        self.runs.pop((str(root), key), None)
+        self.panel.editor._refresh_preview()
+        self.feedback(key, '状态已保存')
 
     def show_status(self, root, key, edit_request=None):
         from core.ai_module.logger import logger
@@ -326,17 +479,20 @@ class LoopController(QObject):
         summary.setWordWrap(True)
         layout.addWidget(summary)
         table = QTableWidget(0, 4)
-        table.setHorizontalHeaderLabels(['序号', '容器元素', '状态', '节点进度'])
+        table.setHorizontalHeaderLabels(['序号', '容器元素', '状态', '任务进度'])
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         table.horizontalHeader().setStretchLastSection(True)
         layout.addWidget(table, 1)
-        graph_title = QLabel('选择仓库查看流程')
+        graph_title = QLabel('选择容器元素查看任务')
         layout.addWidget(graph_title)
-        graph = LoopGraphView()
+        graph = QTableWidget(0, 3)
+        graph.setHorizontalHeaderLabels(['任务', '状态', '内容'])
+        graph.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        graph.horizontalHeader().setStretchLastSection(True)
         graph.setObjectName('loopRepositoryGraph')
         layout.addWidget(graph, 1)
-        layout.addWidget(QLabel('完成（AI） / 执行中 / 失败 / 未开始 / 已中断待重试；拖动可平移流程图'))
+        layout.addWidget(QLabel('按实际执行内容展示任务；状态与渲染区保持一致'))
         detail = QTextBrowser()
         detail.setOpenExternalLinks(True)
         detail.setPlaceholderText('选择一项查看结论、错误和会话 ID')
@@ -431,8 +587,20 @@ class LoopController(QObject):
                 if [restart_node.itemText(j) for j in range(restart_node.count())] != choices:
                     restart_node.clear()
                     restart_node.addItems(choices)
-                graph_title.setText('仓库流程：' + row['item'])
-                graph.set_run(cache['plan'], row)
+                graph_title.setText('任务内容：' + row['item'])
+                from core.md_plugins.task_list import status_label
+                states = node_states(row, cache['plan']['steps'])
+                graph.setRowCount(len(states))
+                for n, (task, content) in enumerate(cache['plan']['steps']):
+                    state = {'done':'ai_done', 'confirmed':'done', 'running':'in_progress',
+                             'manual_running':'in_progress', 'failed':'blocked',
+                             'interrupted':'blocked'}.get(states[n], states[n])
+                    for col, value in enumerate((task, status_label(state), content)):
+                        cell = graph.item(n, col)
+                        if cell is None or cell.text() != value:
+                            cell = QTableWidgetItem(value)
+                            cell.setToolTip(value)
+                            graph.setItem(n, col, cell)
                 from html import escape
                 html = '<p>会话：'+escape(row['session_id'])+'</p>'+render_conclusions(row)
                 for record in row.get('manual_history', []):
@@ -442,8 +610,8 @@ class LoopController(QObject):
                     detail.setProperty('result_html',html)
             else:
                 detail.clear()
-                graph_title.setText('选择仓库查看流程')
-                graph.set_run({'steps': [], 'edges': []}, {})
+                graph_title.setText('选择容器元素查看任务')
+                graph.setRowCount(0)
         def stop_current():
             entry = self.runs.get((str(root), key))
             if entry:

@@ -384,6 +384,7 @@ class MarkdownPreviewStub(QWidget):
     task_toggle_requested = pyqtSignal(str, str)
     flow_toggle_requested = pyqtSignal(str, str, str, str)
     flow_run_requested = pyqtSignal(str, str)
+    loop_action_requested = pyqtSignal(str, str)
     task_run_requested = pyqtSignal(str)
     edit_block_committed = pyqtSignal(str, str, str)
     edit_block_drafted = pyqtSignal(str, str, str)

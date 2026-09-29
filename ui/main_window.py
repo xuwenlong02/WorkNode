@@ -9,12 +9,11 @@ from dataclasses import dataclass, field
 from functools import partial
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget,
-    QStackedWidget, QToolBar, QLabel,
+    QStackedWidget, QToolBar,
     QMessageBox, QInputDialog,
     QDockWidget, QApplication,
     QSizePolicy, QTabWidget, QTabBar,
     QMenuBar, QMenu, QPushButton, QHBoxLayout,
-    QVBoxLayout, QComboBox,
 )
 from typing import Callable, Optional
 from PyQt6.QtCore import Qt, QSize, pyqtSignal, QSettings, QByteArray, QTimer
@@ -41,6 +40,7 @@ from ui.components.nav_sidebar import (
 )
 from ui.editor import EditorPanel
 from ui.project_workspace import ProjectWorkspace
+from ui.components.project_work_tab import ProjectWorkTab, VIEW_CODE
 from core.ai_module import (
     run_claude,
     stop_claude,
@@ -50,6 +50,7 @@ from core.ai_module import (
     ClaudeConfig,
 )
 from core.ai_module.task_queue import TASK_TOOLS
+from core.ai_module.constants import DEFAULT_AUTO_HANDOFF_TOKENS
 from core.ai_module.last_run import write_last_run
 from core.ai_module.ai_output import (
     append_session_output,
@@ -60,10 +61,10 @@ import core.ai_module.ai_config as ai_config
 import core.ai_module.flow_run_store as flow_run_store
 
 
-# ──────────────────────── 「代码开发」页动作条 ────────────────────────
+# ──────────────────────── 「💻 代码」视图动作条 ────────────────────────
 
-# (动作键, 按钮标签, tooltip)。顺序即按钮从左到右 = 「开始工作」页同款六动作
-# （扫描项目/AI 配置/会话管理/AI 协助/上下文/可用技能）。业务实现只在
+# (动作键, 按钮标签, tooltip)。顺序即按钮从左到右 = 「开始工作」任务视图同款
+# 六动作（扫描项目/AI 配置/会话管理/AI 协助/上下文/可用技能）。业务实现只在
 # StartWorkPanel 一份（公开 façade），MainWindow 只路由到**激活 workspace**。
 _CODE_DEV_ACTIONS: list[tuple[str, str, str]] = [
     ("scan", "🔄 扫描项目", "执行 /init 扫描项目代码并更新 CLAUDE.md"),
@@ -225,6 +226,10 @@ class MainWindow(QMainWindow):
     # (ctx, run_id, session_id)。on_session_id 在 client 线程触发，UI 侧的标签
     # 改键/回退 flush 必须经队列信号回主线程（对齐既有跨线程信号惯例）。
     ai_session_bound_signal = pyqtSignal(object, str, str)
+    # 代码修改审阅卡信号（SDK 线程 ChangeTracker → 主线程渲染）：(ctx, run_id,
+    # change_id, change_json)。json 带 before/after 快照与 reason，主线程组装
+    # 按原因分组的类 PR 审阅卡（接受=留痕 / 拒绝=回退文件，见 code_changes.py）
+    ai_code_change_signal = pyqtSignal(object, str, str, str)
 
     def __init__(self):
         super().__init__()
@@ -247,6 +252,13 @@ class MainWindow(QMainWindow):
         self._pending_permission_meta: dict[str, tuple[ProjectWorkspace, str, MarkdownPreview, str]] = {}
         # 提问卡的同类元信息（作答后标记隐藏面板里的那张为已决，与权限卡对称）
         self._pending_ask_meta: dict[str, tuple[ProjectWorkspace, str, MarkdownPreview]] = {}
+        # 代码修改审阅卡元信息 {change_id: (ctx, run_id, target, record)}：作答路由
+        # + tool_diff 抑制判定（卡已登记 → 不再重复渲染旧工具 diff）。**不随 run
+        # 结束回收**——审阅允许 run 结束后再作答（meta 只在作答时 pop 释放快照）。
+        self._code_change_meta: dict[str, tuple[ProjectWorkspace, str, object, dict]] = {}
+        # 按 (run_id, reason_key) 的组卡 {gkey: {group_id, target, changes, pending}}：
+        # 同 run 同原因的后续文件并入同一张卡（update_change_card 就地重建）
+        self._code_change_groups: dict[tuple[str, str], dict] = {}
         # 已挂接 AskUser/权限作答信号的输出控件（按 id 去重）。
         # Qt.UniqueConnection 对 PyQt6 绑定方法无法判重（会抛 "connection is
         # not unique"），改用显式集合在连接前判重
@@ -326,12 +338,12 @@ class MainWindow(QMainWindow):
         self.toolbar.setFloatable(False)
         self.addToolBar(self.toolbar)
 
-        # 页面导航动作组（开始工作/代码开发/工作产出/库管理/SKILL管理/设置）
+        # 页面导航动作组（开始工作/工作产出/库管理/SKILL管理/设置）。
+        # 「代码开发」已合并进「开始工作」的项目 Tab（任务/代码切换），不再是独立页
         self._page_actions: dict[str, QAction] = {}
         self._build_page_actions()
 
         self.toolbar.addAction(self._page_actions["start"])
-        self.toolbar.addAction(self._page_actions["code"])
         self.toolbar.addAction(self._page_actions["products"])
         self.toolbar.addAction(self._page_actions["repos"])
         self.toolbar.addAction(self._page_actions["skills"])
@@ -385,30 +397,20 @@ class MainWindow(QMainWindow):
         # self.knowledge_base_panel = KnowledgeBasePanel()
         self.settings_panel = SettingsPanel()
         # 代码编辑器不再在此创建：多项目并行后随 workspace 惰性创建
-        # （「代码开发」页只建 stack 骨架，见 _ensure_editor）
+        # （挂进各项目 Tab 的 ProjectWorkTab「代码」视图页，见 _ensure_editor）
 
-        # 中间工作区（堆叠部件）
+        # 中间工作区（堆叠部件）。「代码开发」已合并进「开始工作」：每个项目
+        # Tab 的内容 = ProjectWorkTab（顶部「📋 任务 / 💻 代码」切换，默认任务；
+        # 编辑器住在「代码」视图页）。输出 Dock 不受视图切换影响（两视图都
+        # 可见，门控见 _output_area_visible）
         self.stacked_widget = QStackedWidget()
         self.stacked_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.stacked_widget.addWidget(self.project_tabs)          # 0 - 开始工作（项目 Tab 页）
-
-        # 1 - 代码开发：编辑器不再是输出 Dock（勿回退），改独立页；页 = 顶部项目
-        # 切换条 + _editor_stack（每 workspace 一页，随激活项目换页
-        # （activate_workspace），即「跟随项目」）。切换条与「开始工作」页的
-        # 项目 Tab 双向同步；输出 Dock 两页共享同一组实例（门控见
-        # _output_area_visible）
-        self._editor_stack = QStackedWidget()
-        self._editor_placeholder = QLabel("📂 请先在「开始工作」页打开一个项目")
-        self._editor_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._editor_stack.addWidget(self._editor_placeholder)
-        self._build_code_dev_page()
-        self.stacked_widget.addWidget(self._code_dev_page)        # 1 - 代码开发
-
-        self.stacked_widget.addWidget(self.work_products_panel)   # 2 - 工作产出
-        self.stacked_widget.addWidget(self.repo_manager_panel)    # 3 - 库管理
-        self.stacked_widget.addWidget(self.skill_manager_panel)   # 4 - SKILL管理
-        # self.stacked_widget.addWidget(self.knowledge_base_panel)  # 5 - 知识库
-        self.stacked_widget.addWidget(self.settings_panel)        # 5 - 设置
+        self.stacked_widget.addWidget(self.work_products_panel)   # 1 - 工作产出
+        self.stacked_widget.addWidget(self.repo_manager_panel)    # 2 - 库管理
+        self.stacked_widget.addWidget(self.skill_manager_panel)   # 3 - SKILL管理
+        # self.stacked_widget.addWidget(self.knowledge_base_panel)  # 4 - 知识库
+        self.stacked_widget.addWidget(self.settings_panel)        # 4 - 设置
 
         # ===== 左侧导航栏 Dock =====
         # 列表 + 底部折叠按钮 + 折叠/悬停/每页偏好状态机都在 NavSidebar
@@ -442,6 +444,10 @@ class MainWindow(QMainWindow):
         # ===== 底部输出 Dock =====
         self._setup_dock_output()
 
+        # ===== 「代码」视图共享动作条（六按钮 + 停驻容器，合并后与任务视图共用）=====
+        self._build_code_dev_action_parking()
+        self._sync_code_dev_actions()  # 初始无项目：置灰停驻（激活链后续维护）
+
         # ===== 菜单栏 =====
         # 必须在 5 个 Dock 全部建好之后：🪛 窗口子菜单按 _all_docks() 逐个取
         # toggleViewAction（先建菜单时 dock_nav 尚不存在 → AttributeError 启动崩溃）
@@ -471,11 +477,11 @@ class MainWindow(QMainWindow):
     def _setup_dock_output(self) -> None:
         """设置底部 Dock 输出面板（参考 MainWindow.cpp 的 createDock 模式）
 
-        所有输出 Dock（AI 输出 / Log / 终端）在「开始工作」页（项目 Tab）与
-        「代码开发」页（已激活项目）**共享同一组实例**显示（两页门控见
+        所有输出 Dock（AI 输出 / Log / 终端）在「开始工作」页的项目 Tab
+        **任务/代码两个视图**下共享同一组实例显示（门控见
         _output_area_visible，切换经 _on_output_area_context_changed 收敛），
-        其余页面全隐。代码编辑器**不是** Dock——
-        它是「代码开发」独立页（stacked_widget 第 1 页，见 _build_code_dev_page）。
+        其余页面全隐。代码编辑器**不是** Dock——它住在各项目 Tab 的
+        ProjectWorkTab「代码」视图页（见 _ensure_editor）。
 
         多项目并行（勿回退）：Dock 集合与 objectName 固定（saveState 不受影响），
         内容固定为 QStackedWidget——各 workspace 的同名控件作为 page 挂入，
@@ -542,7 +548,7 @@ class MainWindow(QMainWindow):
     def _all_docks(self) -> list[QDockWidget]:
         """全部 5 个 Dock（导航/主视图/输出系），窗口/布局/意图操作的对象集。
 
-        代码编辑器不在内——它是「代码开发」独立页，不参与 Dock 布局。
+        代码编辑器不在内——它是项目 Tab 内「💻 代码」视图，不参与 Dock 布局。
         """
         return [self.dock_nav, self.dock_center, self.dock_ai_output,
                 self.dock_log_output, self.dock_terminal]
@@ -630,49 +636,23 @@ class MainWindow(QMainWindow):
     def _output_area_visible(self) -> bool:
         """当前页面是否允许显示输出 Dock（AI 输出/Log/终端三件套）。
 
-        两个允许态共享**同一组 Dock 实例**（内容 stack 按 workspace 换页，
-        零 reparent）：① 开始工作页 ∧ 项目 Tab（🏠 首页 Tab 0 不算，见
-        _is_start_page）；② 代码开发页 ∧ 已激活项目（_editor_stack 当前是
-        某项目的编辑器页；占位页 = 无项目 → 同 🏠 语义全隐让位）。其余
-        页面一律全隐。
+        「代码开发」合并进项目 Tab 后门控只剩一条：开始工作页 ∧ 项目 Tab
+        （🏠 首页 Tab 0 不算，见 _is_start_page）——Tab 内任务/代码**两个
+        视图共享同一组 Dock 实例**（内容 stack 按 workspace 换页，零
+        reparent），视图切换不影响输出区。其余页面一律全隐。
         """
-        if self._is_start_page():
-            return True
-        if self.stacked_widget.currentIndex() != 1:
-            return False
-        return self._editor_stack.currentIndex() > 0
+        return self._is_start_page()
 
-    def _build_code_dev_page(self) -> None:
-        """组装「代码开发」页：顶部项目切换条 + _editor_stack。
+    def _build_code_dev_action_parking(self) -> None:
+        """建「代码」视图共享动作条的六按钮 + 隐藏停驻容器（勿回退为两份实现）。
 
-        切换器与「开始工作」页的项目 Tab 双向同步：本页切换 →
-        project_tabs.setCurrentWidget（复用整条激活链 _on_tab_changed →
-        activate_workspace）；那边切 Tab/开关项目 → _sync_project_switcher
-        回写本条（activate_workspace / _close_workspace 末尾调用）。
+        合并后任务/代码两视图**共用**同一套动作入口：任务视图用面板自己的
+        按钮；代码视图的页顶动作条 = 这六颗共享按钮，由 _sync_code_dev_actions
+        重挂进激活 workspace 编辑器的 session_actions_layout（无项目时停驻
+        本容器并隐藏，激活链维护可用态）。
         """
-        self._code_dev_page = QWidget()
-        self._code_dev_page.setObjectName("codeDevPage")
-        layout = QVBoxLayout(self._code_dev_page)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        bar = QWidget()
-        bar.setObjectName("codeDevProjectBar")
-        bar_layout = QHBoxLayout(bar)
-        bar_layout.setContentsMargins(8, 4, 8, 4)
-        bar_label = QLabel("项目：")
-        self._project_switcher = QComboBox()
-        self._project_switcher.setObjectName("codeDevProjectSwitcher")
-        self._project_switcher.setMinimumWidth(220)
-        self._project_switcher.setToolTip("切换项目（与「开始工作」页的项目页签双向同步）")
-        # activated 只对用户点选发（程序性 setCurrentIndex 不发），天然免回环
-        self._project_switcher.activated.connect(self._on_project_switcher_activated)
-        bar_layout.addWidget(bar_label)
-        bar_layout.addWidget(self._project_switcher)
-        bar_layout.addStretch(1)
-        # 动作条：与「开始工作」页同款六动作（业务在面板 façade，这里只路由）；
-        # 未开项目置灰，激活链（activate_workspace/_close_workspace）维护可用态
         self._codedev_btns: dict[str, QPushButton] = {}
-        self._codedev_action_parking = QWidget(self._code_dev_page)
+        self._codedev_action_parking = QWidget(self)
         self._codedev_action_parking.hide()
         for key, label, tip in _CODE_DEV_ACTIONS:
             btn = QPushButton(label, self._codedev_action_parking)
@@ -682,55 +662,11 @@ class MainWindow(QMainWindow):
             # 零参语义：clicked 会带 checked，默认参数吃掉它
             btn.clicked.connect(lambda _checked=False, k=key: self._on_code_dev_action(k))
             self._codedev_btns[key] = btn
-        layout.addWidget(bar)
-        layout.addWidget(self._editor_stack, 1)
-        self._sync_project_switcher()  # 初始无项目：置灰（激活链后续维护）
-        self._sync_code_dev_actions()
-
-    def _sync_project_switcher(self) -> None:
-        """按 project_tabs 重建代码开发页的项目切换器（读方向同步）。
-
-        只列 Tab 1..n（Tab 0 是 🏠 首页选择页，不是项目）；选中项 = 当前
-        激活 workspace（_active_key）。blockSignals 防重建过程触发信号——
-        activated 本就只对用户点选发，这里是双保险。
-        """
-        # __dict__ 直查：getattr 在「__new__ 壳（未跑 C++ __init__）」上会
-        # 落进 PyQt 元对象回退直接 RuntimeError——切换器只在构造期赋实例
-        # 属性，__dict__ 语义等价且免炸
-        combo = self.__dict__.get("_project_switcher")
-        if combo is None:
-            return  # 构造期/验证桩未建切换器（防御，勿删）
-        combo.blockSignals(True)
-        try:
-            combo.clear()
-            for i in range(1, self.project_tabs.count()):
-                ctx = getattr(self.project_tabs.widget(i), "_workspace", None)
-                if ctx is not None:
-                    combo.addItem(self.project_tabs.tabText(i), ctx.key)
-            idx = combo.findData(self._active_key or "")
-            if idx >= 0:
-                combo.setCurrentIndex(idx)
-            combo.setEnabled(combo.count() > 0)
-        finally:
-            combo.blockSignals(False)
-
-    def _on_project_switcher_activated(self, index: int) -> None:
-        """用户在代码开发页切换项目 → 复用「开始工作」页的整条激活链。
-
-        只做 project_tabs.setCurrentWidget：currentChanged →
-        _on_tab_changed → activate_workspace（编辑器/输出/终端 stack 换页
-        + _sync_project_switcher 回写选中项），零平行激活逻辑。
-        """
-        key = self._project_switcher.itemData(index)
-        ctx = self._workspaces.get(key) if isinstance(key, str) else None
-        if ctx is None or ctx.panel is None:
-            return
-        self.project_tabs.setCurrentWidget(ctx.panel)
 
     def _on_code_dev_action(self, key: str) -> None:
-        """「代码开发」页动作条点击：路由到激活 workspace 面板的同一份业务实现。
+        """「代码」视图动作条点击：路由到激活 workspace 面板的同一份业务实现。
 
-        与「开始工作」页按钮同源（面板 façade 方法 / ai_assistant 公开入口），
+        与「任务」视图按钮同源（面板 façade 方法 / ai_assistant 公开入口），
         零平行实现；无激活项目时按钮本就置灰，这里是双保险。
         """
         ctx = self._active_workspace()
@@ -759,7 +695,7 @@ class MainWindow(QMainWindow):
         无激活项目时回落闲置态字面量。
         """
         # __dict__ 直查：__new__ 验证壳上 getattr 会落 PyQt 元对象回退直接
-        # RuntimeError（对齐 _sync_project_switcher 的守卫写法，勿改回 getattr）
+        # RuntimeError（构造期才赋实例属性，__dict__ 语义等价且免炸，勿改回 getattr）
         btns = self.__dict__.get("_codedev_btns")
         if not btns:
             return  # 构造期/验证桩未建动作条（防御，勿删）
@@ -824,7 +760,7 @@ class MainWindow(QMainWindow):
 
         切页/切 Tab 都是用户活动：撤销空闲自动隐藏层（回输出页态按意图
         恢复）；输出页态（_output_area_visible——开始工作页 ∧ 项目 Tab，
-        或代码开发页 ∧ 已激活项目）提升 AI 输出并续空闲计时，否则停表
+        任务/代码两视图同权）提升 AI 输出并续空闲计时，否则停表
         （门控本就把输出 Dock 全隐）。
         """
         # 构造期防御：本收敛点依赖 _output_idle_timer / _output_docks /
@@ -899,6 +835,8 @@ class MainWindow(QMainWindow):
         self.ai_task_list_signal.connect(self._handle_task_list)
         # 会话绑定 → 该 run 的输出标签改绑到会话键（backlog flush）
         self.ai_session_bound_signal.connect(self._handle_session_bound)
+        # 代码修改（Write/Edit/MultiEdit）→ 渲染类 PR 审阅卡（按原因分卡）
+        self.ai_code_change_signal.connect(self._handle_code_change)
         # 开始工作面板 / AI 输出页的信号接线随 workspace 创建进行（_wire_workspace）
 
     # ===== 菜单栏 / 工具栏动作 =====
@@ -907,11 +845,10 @@ class MainWindow(QMainWindow):
         """建页面导航动作（供工具栏 / 菜单共用）。索引与 stacked_widget 一致。"""
         pages = [
             ("start", "🚀 开始工作", 0),
-            ("code", "💻 代码开发", 1),
-            ("products", "📦 工作产出", 2),
-            ("repos", "📚 库管理", 3),
-            ("skills", "🧩 SKILL管理", 4),
-            ("skill_settings", "⚙️ 设置", 5),
+            ("products", "📦 工作产出", 1),
+            ("repos", "📚 库管理", 2),
+            ("skills", "🧩 SKILL管理", 3),
+            ("skill_settings", "⚙️ 设置", 4),
         ]
         for key, label, index in pages:
             act = QAction(label, self)
@@ -945,7 +882,6 @@ class MainWindow(QMainWindow):
         # ---- 视图 ----
         view_menu = menu_bar.addMenu("视图(&V)")
         view_menu.addAction(self._page_actions["start"])
-        view_menu.addAction(self._page_actions["code"])
         view_menu.addAction(self._page_actions["products"])
         view_menu.addAction(self._page_actions["repos"])
         view_menu.addAction(self._page_actions["skills"])
@@ -1035,6 +971,9 @@ class MainWindow(QMainWindow):
         act_testing_help = QAction("批量测试与人工验收使用说明", self)
         act_testing_help.triggered.connect(self.show_testing_help)
         help_menu.addAction(act_testing_help)
+        act_skill_help = QAction('技能管理使用说明', self)
+        act_skill_help.triggered.connect(self.skill_manager_panel.show_help)
+        help_menu.addAction(act_skill_help)
         act_about = QAction("关于 WorkNode", self)
         act_about.triggered.connect(self._menu_about)
         help_menu.addAction(act_about)
@@ -1139,7 +1078,7 @@ class MainWindow(QMainWindow):
         ctx.panel.ai_assistant.tool_result_signal.connect(
             partial(self._append_tool_result_ctx, ctx)
         )
-        # 「代码开发」页 AI 协助镜像按钮跟随面板按钮态（运行/悬浮窗/闲置）。
+        # 「代码」视图动作条的 AI 协助镜像按钮跟随面板按钮态（运行/悬浮窗/闲置）。
         # 发送方（面板）随 workspace 销毁自动断开，切项目互不串台。
         ctx.panel.ai_assistant.button_state_changed.connect(
             self._sync_code_dev_actions
@@ -1161,15 +1100,20 @@ class MainWindow(QMainWindow):
         key = os.path.normcase(os.path.abspath(settings_path))
         existing = self._workspaces.get(key)
         if existing is not None and existing.panel is not None:
-            self.project_tabs.setCurrentWidget(existing.panel)
+            self.project_tabs.setCurrentWidget(existing.tab_view or existing.panel)
             return
 
         panel = StartWorkPanel(name, main_window=self)
         ctx = self._create_workspace(key, panel=panel)
         panel.set_workspace(ctx)
         self._bind_workspace_project(ctx, settings_path)
-        self.project_tabs.addTab(panel, name)
-        self.project_tabs.setCurrentWidget(panel)  # 触发 _on_tab_changed → activate_workspace
+        # Tab 页 = ProjectWorkTab 容器（顶部「任务/代码」切换，默认任务）；
+        # _workspace 属性挂在容器上（_on_tab_changed 据此激活 workspace）
+        tab_view = ProjectWorkTab(panel)
+        tab_view._workspace = ctx
+        ctx.tab_view = tab_view
+        self.project_tabs.addTab(tab_view, name)
+        self.project_tabs.setCurrentWidget(tab_view)  # 触发 _on_tab_changed → activate_workspace
 
     def open_project_dir(self, path: str) -> None:
         """把任意目录作为一个独立项目空间打开（不注册进项目列表）。
@@ -1188,7 +1132,7 @@ class MainWindow(QMainWindow):
         existing = self._workspaces.get(key)
         if existing is not None and existing.panel is not None:
             # 已作为独立项目打开过：直接切到对应 Tab（同一目录 = 同一独立项目）
-            self.project_tabs.setCurrentWidget(existing.panel)
+            self.project_tabs.setCurrentWidget(existing.tab_view or existing.panel)
             return
 
         from core.project.project_manager import ensure_project
@@ -1198,8 +1142,12 @@ class MainWindow(QMainWindow):
         ctx = self._create_workspace(key, panel=panel)
         panel.set_workspace(ctx)
         self._bind_workspace_project(ctx, path)
-        self.project_tabs.addTab(panel, path)  # 标签用完整路径
-        self.project_tabs.setCurrentWidget(panel)  # 触发 _on_tab_changed → activate_workspace
+        # Tab 页 = ProjectWorkTab 容器（同 open_project；标签用完整路径）
+        tab_view = ProjectWorkTab(panel)
+        tab_view._workspace = ctx
+        ctx.tab_view = tab_view
+        self.project_tabs.addTab(tab_view, path)  # 标签用完整路径
+        self.project_tabs.setCurrentWidget(tab_view)  # 触发 _on_tab_changed → activate_workspace
 
     def _project_dir(self, name: str) -> str | None:
         """项目名 → 工作区下的目录（工作区未配置返回 None）。"""
@@ -1211,11 +1159,12 @@ class MainWindow(QMainWindow):
         return os.path.join(workspace, name)
 
     def _bind_workspace_project(self, ctx: ProjectWorkspace, project_dir: str) -> None:
-        """workspace 绑定项目：装载该项目的 ai_out/ 会话目录到 AI 输出标签容器。
+        """workspace 绑定项目：AI 输出页只装载主线会话标签。
 
         面板构造即绑定项目（一 Tab 一项目），workspace 不会中途换项目，
         无需旧的项目切换停止逻辑。旧单文件 ai_out.md 首次绑定时迁移成
-        `ai_out/_legacy.md`（幂等），显示为「历史输出」标签。
+        `ai_out/_legacy.md`（幂等）；非主线会话不装成标签——经各任务/
+        卡片的「查看AI分析」独立窗口查看（docs/任务AI分析窗口.md）。
         """
         ctx.ai_out_project_dir = project_dir if project_dir else None
         if project_dir:
@@ -1293,14 +1242,10 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
 
-        # 摘 Dock 栈页（控件随 ctx/panel deleteLater 一并销毁）
+        # 摘 Dock 栈页（控件随 ctx/panel deleteLater 一并销毁）；编辑器不住
+        # Dock 栈——它随所属项目 Tab 的 ProjectWorkTab 容器一并销毁
         self._ai_output_stack.removeWidget(ctx.ai_output)
         self._log_stack.removeWidget(ctx.log_output)
-        if ctx.editor_panel is not None:
-            self._editor_stack.removeWidget(ctx.editor_panel)
-            # 项目全关后「代码开发」页回落到占位提示（stack 只剩第 0 页占位）
-            if self._editor_stack.count() == 1:
-                self._editor_stack.setCurrentIndex(0)
         if ctx.terminal_tabs is not None:
             self._terminal_stack.removeWidget(ctx.terminal_tabs)
         ctx.terminals.clear()
@@ -1323,11 +1268,12 @@ class MainWindow(QMainWindow):
         ctx.deleteLater()
         if panel is not None:
             panel.deleteLater()
+        if ctx.tab_view is not None:
+            ctx.tab_view.deleteLater()  # 容器销毁 = panel/编辑器（其子控件）一并回收
         # 关掉的可能不是当前 Tab（后台 Tab 关闭不触发 activate_workspace）：
-        # 切换条就地重建；项目全关后「代码开发」页回落占位页不发任何信号，
-        # 输出 Dock 会滞留可见——重算一次门控收敛（幂等）
+        # 项目全关后 currentChanged 不发信号，输出 Dock 会滞留可见——重算一次
+        # 门控收敛（幂等）；动作条按钮回落停驻态
         self._on_output_area_context_changed()
-        self._sync_project_switcher()
         self._sync_code_dev_actions()
 
     def _active_workspace(self) -> ProjectWorkspace | None:
@@ -1359,11 +1305,10 @@ class MainWindow(QMainWindow):
         # _ensure_terminal_tabs/_create_terminal——切项目绝不自动拉 shell）
         tabs = self._ensure_terminal_tabs(ctx)
         self._terminal_stack.setCurrentWidget(tabs)
-        editor = self._ensure_editor(ctx)
-        if editor is not None:
-            self._editor_stack.setCurrentWidget(editor)
-        # 代码开发页项目切换条 + 动作条跟随激活项（blockSignals 内建，无回环）
-        self._sync_project_switcher()
+        # 编辑器：随所属项目 Tab 的 ProjectWorkTab 展示（首次激活即建，挂进
+        # 容器的「代码」视图页；任务/代码切换在容器内部，与 Dock 换页无关）
+        self._ensure_editor(ctx)
+        # 「代码」视图动作条跟随激活项（六按钮重挂进该 workspace 编辑器）
         self._sync_code_dev_actions()
 
     def _ensure_terminal_tabs(self, ctx: ProjectWorkspace) -> TerminalTabs:
@@ -1435,14 +1380,16 @@ class MainWindow(QMainWindow):
         widget.deleteLater()
 
     def _ensure_editor(self, ctx: ProjectWorkspace) -> EditorPanel | None:
-        """惰性创建 workspace 的代码编辑器并挂入「代码开发」页的 stack。"""
+        """惰性创建 workspace 的代码编辑器并挂进项目 Tab 容器的「代码」视图页。"""
         if ctx.lightweight:
             return None
         if ctx.editor_panel is not None:
             return ctx.editor_panel
         editor = EditorPanel()
         ctx.editor_panel = editor
-        self._editor_stack.addWidget(editor)
+        tab_view = getattr(ctx, "tab_view", None)
+        if tab_view is not None:
+            tab_view.set_editor(editor)
         editor.base_dir_selected.connect(partial(self._on_editor_base_dir_selected, ctx))
         editor.base_dir_as_project_selected.connect(partial(self._on_editor_base_dir_as_project, ctx))
         # 面板已加载项目时同步编辑器根目录
@@ -1526,11 +1473,10 @@ class MainWindow(QMainWindow):
     def _apply_dock_visibility_for_page(self, outputs_allowed: bool) -> None:
         """按「页面门控 ∧ 用户意图 ∧ ¬空闲自动隐藏」收敛输出 Dock 显隐。
 
-        页面门控 = _output_area_visible（开始工作页 ∧ 项目 Tab，或代码开发
-        页 ∧ 已激活项目——两页共享同一组 Dock 实例）；非输出页态（其它导航
-        页、🏠 首页、无项目的代码开发页）把输出 Dock 的 toggleViewAction
-        置灰（防用户从视图菜单把 Dock 拉进无关页面）；全程守卫，程序性
-        setVisible 不写意图。
+        页面门控 = _output_area_visible（开始工作页 ∧ 项目 Tab——Tab 内
+        任务/代码两视图共享同一组 Dock 实例）；非输出页态（其它导航页、
+        🏠 首页）把输出 Dock 的 toggleViewAction 置灰（防用户从视图菜单
+        把 Dock 拉进无关页面）；全程守卫，程序性 setVisible 不写意图。
 
         抽屉条（勿回退为「全隐才出现」的单向把手）：输出页态上**常驻**
         窗口底部的方向按钮——输出区展开时 ⬇（点击整体收起、工作界面占满）、
@@ -1672,8 +1618,8 @@ class MainWindow(QMainWindow):
         return any(dock.isAncestorOf(focused) for dock in self._output_docks)
 
     def _restart_output_idle_timer(self) -> None:
-        """重置空闲计时（仅输出页态计时——开始工作页/代码开发页共享；其它
-        页输出 Dock 本就全隐）。"""
+        """重置空闲计时（仅输出页态计时——项目 Tab 的任务/代码两视图共享；
+        其它页输出 Dock 本就全隐）。"""
         if not self._output_area_visible():
             return
         self._output_idle_timer.start(_OUTPUT_AUTO_HIDE_MS)
@@ -2031,6 +1977,11 @@ class MainWindow(QMainWindow):
         ``rs.file_backlog``，绑定时按序 flush。rs 为 None（run 已结束的留痕
         等路径）→ 按主线会话落盘（空主线 id 落 `_main.md`）。
         """
+        source_path = getattr(rs.target, '_source_analysis_path', '') if rs is not None else ''
+        if source_path and text:
+            with open(source_path, 'a', encoding='utf-8') as stream:
+                stream.write(text)
+            return
         if not text or not ctx.ai_out_project_dir:
             return
         sid = rs.session_id if rs is not None else self._session_id_of(ctx)
@@ -2050,6 +2001,8 @@ class MainWindow(QMainWindow):
         ``raise_()`` 对隐藏 Dock 是空操作，不清层等于没提升。用户显式关闭的
         （意图关）不在此恢复：流式输出不覆盖用户意图（见 _on_output_idle_timeout）。
         """
+        if getattr(target, '_source_analysis_path', ''):
+            return
         if not ctx.ai_output_shown and ctx is self._active_workspace():
             if (self.dock_ai_output.isHidden()
                     and self._output_auto_hidden
@@ -2062,8 +2015,8 @@ class MainWindow(QMainWindow):
     def ensure_ai_output_visible(self) -> None:
         """用户主动动作（▶ 执行流程等）的反馈面板必须可见（勿回退）。
 
-        输出 Dock 有三层收起：页面门控（非输出页态——开始工作页项目 Tab /
-        代码开发页已激活项目之外，本方法对其直接让位）、空闲自动隐藏层
+        输出 Dock 有三层收起：页面门控（非输出页态——开始工作页项目 Tab
+        之外，本方法对其直接让位）、空闲自动隐藏层
         （3 分钟无人看，瞬态）、用户意图（手动关闭/抽屉 ⬇ 收起）。
         真机报过「点击开始流水线没反应」：⛔ 失败横幅落进被收起的 AI 输出面板，
         界面上没有任何变化。这里按隐藏成因分流恢复：
@@ -2101,15 +2054,17 @@ class MainWindow(QMainWindow):
         if rs is None or not session_id:
             return
         rs.session_id = session_id
+        # 轻量 ctx（"_skill"）无 AI 输出容器：会话标签三连全部跳过
+        # （此类 run 从不持久化，backlog 恒空，flush 是 no-op）
+        has_tabs = ctx.ai_output is not None
         # 流水线新会话路径的会话标题注册：bind_run_session 原地改键时
         # _label_for / _tooltip_for 即可命中标题（任务标题作为会话标题）
-        if rs.session_title:
+        if rs.session_title and has_tabs:
             ctx.ai_output.set_session_title(session_id, rs.session_title)
-        # SKILL 面板等自定义目标的 run 不改绑（它的输出区不是会话标签；
-        # 此类 run 从不持久化，backlog 恒空，flush 是 no-op）
-        if ctx.ai_output.owns(rs.target):
+        # SKILL 面板等自定义目标的 run 不改绑（它的输出区不是会话标签）
+        if has_tabs and ctx.ai_output.owns(rs.target):
             rs.target = ctx.ai_output.bind_run_session(run_id, session_id, label_hint=rs.label)
-        if self._session_id_of(ctx) == session_id:
+        if has_tabs and self._session_id_of(ctx) == session_id:
             ctx.ai_output.set_mainline(session_id)
         # 积压按调用序 flush（至多 run 分组开始标记 + init 行）
         backlog, rs.file_backlog = rs.file_backlog, []
@@ -2129,7 +2084,10 @@ class MainWindow(QMainWindow):
         target = ctx.display_target(rs.run_id)
         if target is None:
             return
-        if ctx.ai_output.owns(target):
+        # 轻量 ctx（"_skill"）无 AI 输出容器 → owns 判定恒 False（不持久化，
+        # 只走下面 target 自身的分组注入）
+        if ((ctx.ai_output is not None and ctx.ai_output.owns(target))
+                or getattr(target, '_source_analysis_path', '')):
             self._persist_ai_text(ctx, rs, build_run_marker(rs.run_id, rs.label, rs.color_idx))
         if hasattr(target, "begin_run_group"):
             target.begin_run_group(rs.run_id, rs.label, rs.color_idx)
@@ -2138,7 +2096,8 @@ class MainWindow(QMainWindow):
         """收尾一次 run 的输出分组（幂等；target/rs 由调用方在 run 还有效时先取好）。"""
         if target is None:
             return
-        if ctx.ai_output.owns(target):
+        if ((ctx.ai_output is not None and ctx.ai_output.owns(target))
+                or getattr(target, '_source_analysis_path', '')):
             self._persist_ai_text(ctx, rs, build_run_end_marker(state))
         if hasattr(target, "end_run_group"):
             target.end_run_group(run_id, state)
@@ -2165,7 +2124,8 @@ class MainWindow(QMainWindow):
             return
         rs = ctx.run(run_id)
         marker = target.set_active_run(run_id) if hasattr(target, "set_active_run") else ""
-        if ctx.ai_output.owns(target):
+        if ((ctx.ai_output is not None and ctx.ai_output.owns(target))
+                or getattr(target, '_source_analysis_path', '')):
             if marker:
                 self._persist_ai_text(ctx, rs, marker)
             self._persist_ai_text(ctx, rs, text)
@@ -2239,7 +2199,7 @@ class MainWindow(QMainWindow):
         skill_descriptions: dict | None = None,
         skill_context_mode: str = "on_demand",
         tool_output_limit: int = 12000,
-        auto_handoff_tokens: int = 60000,
+        auto_handoff_tokens: int = DEFAULT_AUTO_HANDOFF_TOKENS,
         mcp_servers: list[dict] | None = None,
         enable_hypium: bool = True,
         enable_user_tool: bool = True,
@@ -2383,6 +2343,18 @@ class MainWindow(QMainWindow):
             except Exception as e:
                 print(f"[DEBUG] on_permission_request 投递失败: {e}")
 
+        def _on_code_change(change: dict) -> None:
+            # SDK 线程（ChangeTracker）：Write/Edit/MultiEdit 的前后快照到达，
+            # 序列化投递主线程渲染类 PR 审阅卡（按原因分组、拒绝=回退文件）
+            import json as _json
+            try:
+                cid = str(change.get("change_id") or "")
+                if cid:
+                    self.ai_code_change_signal.emit(
+                        ctx, run_id, cid, _json.dumps(change, ensure_ascii=False))
+            except Exception as e:
+                print(f"[DEBUG] on_code_change 投递失败: {e}")
+
         def _on_task_list(items: list[dict]) -> None:
             # 后台 asyncio 线程：任务快照序列化后投递到主线程渲染看板
             import json as _json
@@ -2411,6 +2383,8 @@ class MainWindow(QMainWindow):
                 self.ai_session_bound_signal.emit(ctx, run_id, new_sid)
 
         # 构建 ClaudeConfig
+        from core.ai_path_context import with_path_context
+        system_prompt = with_path_context(system_prompt, self._project_dir_of(ctx) or cwd, cwd)
         config = ClaudeConfig(
             system_prompt=system_prompt,
             session_id=session_id,
@@ -2456,6 +2430,7 @@ class MainWindow(QMainWindow):
             on_task_list=_on_task_list,
             on_ask_user=_on_ask_user,
             on_permission_request=_on_permission_request,
+            on_code_change=_on_code_change,
         )
 
         # 调用底层 run_claude。client_key = "<workspace key>::<run_id>"：
@@ -2494,6 +2469,21 @@ class MainWindow(QMainWindow):
         rs = self._take_run(ctx, run_id)
         if rs is None:
             return
+        if subtype in ('system:status', 'system:progress', 'system:thinking_tokens', 'system:api_retry'):
+            line = text.strip()
+            if line:
+                # 照记按 run 去重字段（否则这些子类型改道后 last_system_line
+                # 恒空，其他 system 子类型的去重比较失去共同基线）。
+                # 只记账不节流——update_run_status 是就地翻状态，重复行无害，
+                # 节流会改变该路径的刷新节奏
+                rs.last_system_line = line
+                ts_map = getattr(rs, 'last_system_ts', None)
+                if ts_map is not None:
+                    ts_map[subtype[len('system:'):]] = time.monotonic()
+            target = ctx.display_target(run_id)
+            if target is not None and hasattr(target, 'update_run_status'):
+                target.update_run_status(run_id, line)
+            return
         observer = getattr(rs, 'output_observer', None)
         if observer is not None:
             try:
@@ -2503,11 +2493,14 @@ class MainWindow(QMainWindow):
         target = ctx.display_target(run_id)
         if target is None:
             return
-        if hasattr(target, "set_active_run"):
-            target.set_active_run(run_id)
+        if hasattr(target, 'update_run_status') and (subtype in ('assistant', 'thinking', 'success') or subtype.startswith('tool_use(')):
+            target.update_run_status(run_id, '')
         # 只收集 success 类型的输出作为最终结果
         if subtype == "success":
             rs.result_parts.append(text)
+            if text.strip():
+                self._set_output_phase(ctx, run_id, "summary")
+                self._display_ai(ctx, text, run_id)
         # 处理操作调用占位符
         elif subtype.startswith("tool_use("):
             action_id = subtype[9:-1]
@@ -2516,7 +2509,10 @@ class MainWindow(QMainWindow):
             if self._is_task_tool_summary(summary):
                 rs.task_tool_ids.add(action_id)
             else:
+                self._set_output_phase(ctx, run_id, "analysis")
                 target.append_action_placeholder(action_id, summary)
+                from core.output_phases import fenced_output
+                self._persist_ai_text(ctx, rs, fenced_output(summary))
         # 处理操作结果
         elif subtype.startswith("tool_result("):
             action_id = subtype[12:-1]
@@ -2525,13 +2521,24 @@ class MainWindow(QMainWindow):
             lines = text.strip().split("\n", 1)
             content = lines[1] if len(lines) > 1 else text.strip()
             is_error = lines[0].startswith("❌") if lines else False
+            self._set_output_phase(ctx, run_id, "analysis")
             target.append_action_result(action_id, content, is_error=is_error)
+            from core.output_phases import fenced_output
+            self._persist_ai_text(ctx, rs, fenced_output(content))
         # 处理文件修改差异（Edit/Write）
         elif subtype.startswith("tool_diff("):
             action_id = subtype[10:-1]
             if action_id in rs.task_tool_ids:
                 return
+            if action_id in self._code_change_meta:
+                # 已生成审阅卡（卡内可展开同一 diff + 接受/拒绝），不再重复
+                # 渲染旧工具 diff。抑制只对已登记的卡生效——未捕获路径
+                # （超大/解码失败/无变化）仍走下面的兜底渲染，逐字节不变。
+                return
+            self._set_output_phase(ctx, run_id, "development")
             target.append_action_diff(action_id, text.strip())
+            from core.output_phases import fenced_output
+            self._persist_ai_text(ctx, rs, fenced_output(text.strip(), "diff"))
         # 显示到 AI 输出面板
         elif subtype.startswith("system:"):
             # SystemMessage 状态行：连续相同去重，避免刷屏；
@@ -2562,8 +2569,10 @@ class MainWindow(QMainWindow):
             self._display_ai(ctx, f"> {line}\n", run_id)
         else:
             if subtype == "assistant":
+                self._set_output_phase(ctx, run_id, "analysis")
                 self._display_ai(ctx, text, run_id)
             elif subtype == "thinking":
+                self._set_output_phase(ctx, run_id, "analysis")
                 # 思考过程：渲染为引用块，逐行加 > 前缀保持多段仍在一个块内
                 quote = "\n".join(
                     f"> {ln}" if ln.strip() else ">"
@@ -2571,7 +2580,20 @@ class MainWindow(QMainWindow):
                 )
                 self._display_ai(ctx, quote + "\n", run_id)
             else:
-                self._display_ai(ctx, f"[{subtype}] {text}", run_id)
+                self._display_ai(ctx, f"[{subtype}] {text}" if subtype else text, run_id)
+
+    def _set_output_phase(self, ctx, run_id: str, phase: str) -> None:
+        from core.output_phases import phase_marker
+        rs = ctx.run(run_id)
+        if rs is None:
+            return
+        if getattr(rs, "output_phase", "plain") == phase:
+            # 同阶段切回并发 run 也要持久化归属切换，不能只改 live DOM。
+            self._display_ai(ctx, "", run_id)
+            return
+        rs.output_phase = phase
+        rs.output_phase_seq = getattr(rs, "output_phase_seq", 0) + 1
+        self._display_ai(ctx, phase_marker(phase), run_id)
 
     @staticmethod
     def _is_task_tool_summary(summary: str) -> bool:
@@ -2596,6 +2618,7 @@ class MainWindow(QMainWindow):
         if not text or not text.strip():
             return  # 空内容占位，跳过（无需显示错误）
         rs.error_text = text
+        self._set_output_phase(ctx, run_id, "plain")
         self._display_ai(ctx, f"[错误] {text}", run_id)
 
     def _handle_ai_finished(self, ctx: ProjectWorkspace, run_id: str, code: int) -> None:
@@ -2615,7 +2638,7 @@ class MainWindow(QMainWindow):
                         source=source, title=rs.label or '子会话处理结果',
                         status='处理结束' if succeeded else ('失败' if code or rs.error_text else '中断'),
                         content=result + ('\n错误：' + rs.error_text if rs.error_text else ''),
-                        evidence=os.path.join(report_root, '.worknode', 'ai_out', source + '.md') if source else '')
+                        evidence=getattr(rs.target, '_source_analysis_path', '') or (os.path.join(report_root, '.worknode', 'ai_out', source + '.md') if source else ''))
                 if succeeded:
                     session_reports.acknowledge(report_root, source, rs.report_ids)
                     if rs.report_role == 'main':
@@ -2627,6 +2650,7 @@ class MainWindow(QMainWindow):
         # 先把目标取好：finish_run 之后 display_target(run_id) 会回退到 AI 输出页，
         # 而这条 run 可能是 SKILL 面板的自定义输出区（回退会让收尾落在错控件上）
         target = ctx.display_target(run_id)
+        self._set_output_phase(ctx, run_id, "plain")
         self._display_ai(ctx, f"\n=== AI 调用完成（退出码: {code}）===\n", run_id)
         # 回收本次 run 未响应的权限卡片（运行结束/停止后 Future 已被取消，
         # 卡片不再可作答）。**按 (ctx, run_id) 双条件收窄（勿回退为只比 ctx）**：
@@ -3032,10 +3056,6 @@ class MainWindow(QMainWindow):
         当场看场景，与答复状态无关）；无 repro 指令的卡片不渲染该按钮，但存量
         记录/异常路径仍可能走进来，找不到 repro 时提示一句即可。
         """
-        # 拒绝/提示横幅也要落在可见的 AI 输出面板（对齐流水线 ▶ 的先例）：
-        # 面板被空闲自动隐藏/抽屉收起时对它 raise_() 是 no-op，用户看到的就是
-        # 「点了没反应」。
-        self.ensure_ai_output_visible()
         project_dir = self._pending_qid_project.get(question_id, "")
         if not project_dir:
             return
@@ -3180,13 +3200,15 @@ class MainWindow(QMainWindow):
             ctx.ai_output.show_view(target)
             if ctx is self._active_workspace():
                 self.dock_ai_output.raise_()
+        if getattr(target, '_source_analysis_dialog', None) is not None:
+            target._source_analysis_dialog.show()
+            target._source_analysis_dialog.raise_()
         # 卡片渲染在哪个控件上，就把作答信号连到哪个控件（自定义目标也要能作答）
         self._connect_target_answer_signals(target)
         # 记录所属 ctx/run/target：作答后标记隐藏面板里的那张为已决（与权限卡对称）。
         # run_id 用于收尾时**只回收本 run**的卡片（见 _handle_ai_finished）。
         self._pending_ask_meta[question_id] = (ctx, run_id, target)
-        if hasattr(target, "set_active_run"):
-            target.set_active_run(run_id)
+        self._set_output_phase(ctx, run_id, "plain")
         target.append_ask_user(question_id, payload)
         # 界面隐藏（窗口切走 / 输出面板不可见）时弹可交互卡片通知，可直接在通知上作答
         if self._card_ui_hidden(target):
@@ -3209,6 +3231,10 @@ class MainWindow(QMainWindow):
         self._answer_targets.add(id(target))
         target.ask_user_answered.connect(self._on_ask_user_answered)
         target.permission_answered.connect(self._on_permission_answered)
+        # 代码审阅卡作答信号：getattr 守卫——不带该信号的旧 Fake 桩不破
+        sig = getattr(target, "change_answered", None)
+        if sig is not None:
+            sig.connect(self._on_change_answered)
 
     def _on_ask_user_answered(self, question_id: str, answer_json: str) -> None:
         """主线程槽：用户已作答，把答案回传给等待中的 SDK 工具 handler。
@@ -3302,11 +3328,13 @@ class MainWindow(QMainWindow):
             if ctx is self._active_workspace():
                 self.dock_ai_output.raise_()
         self._connect_target_answer_signals(target)
+        if getattr(target, '_source_analysis_dialog', None) is not None:
+            target._source_analysis_dialog.show()
+            target._source_analysis_dialog.raise_()
         # 记录元信息（含所属 ctx/run）：作答后写留痕行、运行结束时**只回收本 run**
         # 的未响应卡片（同项目另一条 run 的卡片可能仍在等答复）
         self._pending_permission_meta[request_id] = (ctx, run_id, target, tool_name)
-        if hasattr(target, "set_active_run"):
-            target.set_active_run(run_id)
+        self._set_output_phase(ctx, run_id, "plain")
         target.append_permission(request_id, payload)
         # 界面隐藏时弹可交互卡片通知，可直接在通知上作答
         if self._card_ui_hidden(target):
@@ -3359,6 +3387,222 @@ class MainWindow(QMainWindow):
             except Exception:  # noqa: BLE001
                 pass
 
+    # ===== 代码修改审阅卡（类 PR，见 core/ai_module/code_changes.py）=====
+
+    def _handle_code_change(self, ctx: ProjectWorkspace, run_id: str,
+                            change_id: str, change_json: str) -> None:
+        """主线程槽：Write/Edit/MultiEdit 的前后快照到达，渲染类 PR 审阅卡。
+
+        按原因（该轮 AssistantMessage 的说明文字）分组：同 run 同 reason_key
+        的后续文件并入同一张卡（update_change_card 就地重建），卡内逐文件
+        ✅接受 / ❌拒绝，拒绝 = 回退到本次修改前的盘上快照（apply_reject，
+        冲突时弹确认）。未捕获的修改（超大/解码失败/无变化）不进本槽，
+        tool_diff 兜底渲染照旧。
+        """
+        import json as _json
+        from core.ai_module import code_changes as cc
+
+        rs = self._take_run(ctx, run_id)
+        if rs is None:
+            return  # run 已结束/工作区已关：卡片无归宿（tool_diff 兜底不受影响）
+        try:
+            record = _json.loads(change_json)
+        except Exception as e:
+            print(f"[DEBUG] 解析代码修改记录失败: {e}")
+            return
+        if not isinstance(record, dict) or record.get("change_id") != change_id:
+            return
+        for key in ("file_path", "before", "after", "reason_key"):
+            if key not in record:
+                return
+
+        target = ctx.display_target(run_id)
+        if target is None:
+            return
+        # 卡片经 _append_html 落进该 run 的 AI_RUN 分组（须在 append 前设置）
+        self._connect_target_answer_signals(target)
+
+        # 展示字段：相对路径 + diff + 统计（与卡内展示同一份 diff，数字同源）
+        from core.output_phases import phase_for_change
+        self._set_output_phase(ctx, run_id, phase_for_change(record))
+        abs_path = str(record["file_path"])
+        project_dir = self._project_dir_of(ctx)
+        rel_path = abs_path
+        if project_dir:
+            try:
+                cand = os.path.relpath(abs_path, project_dir)
+                if not cand.startswith(".."):
+                    rel_path = cand
+            except ValueError:
+                pass  # 跨盘符等：保持绝对路径
+        diff_text = cc.build_change_diff(record["before"], record["after"], rel_path)
+        added, removed = cc.diff_stat(diff_text)
+        view = {
+            "change_id": change_id,
+            "path": rel_path.replace("\\", "/"),
+            "abs_path": abs_path,
+            "diff": diff_text,
+            "added": added,
+            "removed": removed,
+            "kind": ("删除" if record.get("existed_after") is False else
+                     "新增" if record.get("existed_before") is False else "修改"),
+        }
+        self._code_change_meta[change_id] = (ctx, run_id, target, record)
+
+        reason = str(record.get("reason") or "")
+        reason_key = str(record["reason_key"])
+        shown_reason = reason.strip() or (
+            f"变更说明（根据差异生成）：{view['kind']} {view['path']}，"
+            f"新增 {added} 行、删除 {removed} 行。AI 未提供具体修改依据。")
+        gkey = (run_id, f"{reason_key}:{getattr(rs, 'output_phase_seq', 0)}")
+        group = self._code_change_groups.get(gkey)
+        if group is not None and group["target"] is target and group["pending"]:
+            # 同组并入：已作答行按 state="answered" 保留渲染，只新增 pending 行
+            group["changes"][change_id] = view
+            group["pending"].add(change_id)
+            target.update_change_card(group["group_id"], run_id, shown_reason,
+                                      list(group["changes"].values()))
+        else:
+            # 新组（或旧组已全作答 → 换 group_id 后缀，不往已决卡塞未决行）
+            import hashlib
+            base = f"{run_id}-{hashlib.sha1(reason_key.encode('utf-8')).hexdigest()[:8]}"
+            group_id = base
+            suffix = 2
+            while any(g["group_id"] == group_id for g in self._code_change_groups.values()):
+                group_id = f"{base}-{suffix}"
+                suffix += 1
+            group = {"group_id": group_id, "target": target,
+                     "changes": {change_id: view}, "pending": {change_id}}
+            self._code_change_groups[gkey] = group
+            target.append_change_card(group_id, run_id, shown_reason, [view])
+        # 实时卡片已包含完整修改；历史记录保存同一份原因、路径和差异。
+        from core.output_phases import fenced_output
+        import html
+        self._persist_ai_text(ctx, rs,
+            f"\n### {html.escape(view['path'])}（+{added} -{removed}）\n\n"
+            f"修改原因：{html.escape(shown_reason)}\n"
+            + fenced_output(diff_text, "diff"))
+
+    def _on_change_answered(self, change_id: str, answer_json: str) -> None:
+        """主线程槽：用户在审阅卡上作了 ✅接受 / ❌拒绝。
+
+        不调 _take_run——审阅允许 run 结束后进行（meta 不随 finish 回收）。
+        拒绝走 apply_reject：盘上现状与 after 一致才自动回退；此后又被改过
+        （AI 后续写 / 用户手改）→ 冲突弹窗确认（默认 No，绝不盲目覆盖）。
+        """
+        import json as _json
+        from core.ai_module.code_changes import (
+            RESULT_CONFLICT, RESULT_MISSING, RESULT_NOOP, RESULT_REVERTED, apply_reject,
+        )
+
+        try:
+            answer = _json.loads(answer_json)
+        except Exception as e:
+            print(f"[DEBUG] 解析审阅卡回答失败: {e}")
+            return
+        meta = self._code_change_meta.get(change_id)
+        if meta is None:
+            return  # 已作答/失效：幂等返回
+        accept = bool(answer.get("accept"))
+        ctx, run_id, target, record = meta
+        path = str(record.get("file_path") or "")
+        alive = self._ws_alive(ctx)
+
+        # 找到该变更所在的组（取消回退时要把 change_id 放回 pending）
+        group = None
+        for g in self._code_change_groups.values():
+            if change_id in g["changes"]:
+                group = g
+                break
+
+        def _mark(note: str, state: str = "answered") -> None:
+            if not alive:
+                return
+            try:
+                target.mark_change_state(change_id, note, state=state)
+            except Exception:  # noqa: BLE001
+                pass
+
+        def _trace(text: str) -> None:
+            if alive:
+                self._display_ai(ctx, text, run_id)
+
+        if accept:
+            self._code_change_meta.pop(change_id, None)
+            if group is not None:
+                group["pending"].discard(change_id)
+            _mark("✅ 已接受")
+            _trace(f"\n> ✅ 已接受修改 {path}\n")
+            return
+
+        # 拒绝 = 回退文件
+        try:
+            result = apply_reject(record)
+        except Exception as e:  # noqa: BLE001
+            _mark(f"⚠️ 回退失败（{e}）")
+            _trace(f"\n> ⚠️ 回退失败 {path}（{e}）\n")
+            self._code_change_meta.pop(change_id, None)
+            return
+        if result == RESULT_CONFLICT:
+            conflict_message = (
+                f"{path}\n检测期间有并发命令，无法确定修改的唯一来源。\n"
+                "回退到该命令执行前的快照可能覆盖其他修改，是否继续？"
+                if record.get("attribution_uncertain") else
+                f"{path}\n在本次修改后又被改动过。\n"
+                "强制回退将丢失这些后续改动，是否继续？"
+            )
+            ret = QMessageBox.question(
+                self,
+                "强制回退确认",
+                conflict_message,
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if ret == QMessageBox.StandardButton.Yes:
+                try:
+                    result = apply_reject(record, force=True)
+                except Exception as e:  # noqa: BLE001
+                    result = ""
+                    _mark(f"⚠️ 强制回退失败（{e}）")
+                if result == RESULT_REVERTED:
+                    self._code_change_meta.pop(change_id, None)
+                    if group is not None:
+                        group["pending"].discard(change_id)
+                    _mark("⌛ 已强制回退（丢弃后续改动）")
+                    _trace(f"\n> ⌛ 已强制回退 {path}\n")
+                elif result:
+                    self._code_change_meta.pop(change_id, None)
+                    if group is not None:
+                        group["pending"].discard(change_id)
+                    _mark(f"⚠️ 回退失败（{result}）")
+                    _trace(f"\n> ⚠️ 回退失败 {path}（{result}）\n")
+            else:
+                # 不回退：复位待决，用户可重新选择（meta/组均保留）
+                _mark("已取消回退，可重新选择", state="pending")
+                if group is not None:
+                    group["pending"].add(change_id)
+            return
+        if result == RESULT_REVERTED:
+            self._code_change_meta.pop(change_id, None)
+            if group is not None:
+                group["pending"].discard(change_id)
+            if not record.get("existed_before"):
+                _mark("⌛ 已回退（新建文件已删除，备份在 .worknode/review_rejects/）")
+            else:
+                _mark("⌛ 已回退")
+            _trace(f"\n> ⌛ 已回退 {path}\n")
+        elif result == RESULT_MISSING:
+            self._code_change_meta.pop(change_id, None)
+            if group is not None:
+                group["pending"].discard(change_id)
+            _mark("⚠️ 文件已不存在，无法回退")
+            _trace(f"\n> ⚠️ {path} 已不存在，无法回退\n")
+        elif result == RESULT_NOOP:
+            self._code_change_meta.pop(change_id, None)
+            if group is not None:
+                group["pending"].discard(change_id)
+            _mark("文件已不存在，无需回退")
+
     def set_editor_project_path(self, path: str, ctx: ProjectWorkspace | None = None) -> None:
         """设置代码编辑器的项目路径（ctx=None = 当前激活 workspace）"""
         if ctx is None:
@@ -3406,15 +3650,19 @@ class MainWindow(QMainWindow):
             self.append_log(f'已继承父项目配置：{parent_project} → {os.path.abspath(path)}\n')
 
     def open_editor_file(self, file_path: str) -> None:
-        """在代码编辑器中打开文件（当前激活 workspace 的编辑器）"""
+        """在代码编辑器中打开文件（当前激活 workspace，切到其「代码」视图）。"""
         ctx = self._active_workspace()
         if ctx is None:
             return
         editor = self._ensure_editor(ctx)
         if editor is None:
             return
-        # 切换到「代码开发」页（编辑器不再是 Dock，无 raise_）
-        self.switch_page(1)
+        tab_view = getattr(ctx, "tab_view", None)
+        if tab_view is not None:
+            # 回开始工作页 + 激活该项目的 Tab（已在则 no-op）+ 切「代码」视图
+            self.project_tabs.setCurrentWidget(tab_view)
+            self.switch_page(0)
+            tab_view.set_view(VIEW_CODE)
         editor.open_file(file_path)
 
     def closeEvent(self, event) -> None:
