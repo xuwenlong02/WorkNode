@@ -194,6 +194,8 @@ def confirm_progress(data, index, completed, reason):
     row.update(step=completed, status='ai_done' if completed == len(steps) else 'pending',
                in_flight=False, run_id='', recheck=False, error='')
     row.pop('last_attempt', None)
+    if row['status'] == 'ai_done' and data['rows'][index]['status'] != 'ai_done':
+        row['last_completed_at'] = datetime.now().astimezone().isoformat(timespec='seconds')
     snapshot.update(active=False, updated_at=at)
     return snapshot
 
@@ -241,5 +243,7 @@ def set_node_status(data, index, node_index, status, reason):
     row.update(status='ai_done' if row['step']==len(steps) else 'pending', in_flight=False,
                run_id='', error='', recheck=False)
     row.pop('last_attempt', None)
+    if row['status'] == 'ai_done' and data['rows'][index]['status'] != 'ai_done':
+        row['last_completed_at'] = datetime.now().astimezone().isoformat(timespec='seconds')
     snapshot.update(active=False, updated_at=at)
     return snapshot

@@ -123,6 +123,10 @@ class _Panel:
         self._effective_add_dirs = lambda cfg=None: []
         self._active_curated = lambda: None
         self._skills_for_run = lambda cfg=None, curated=None: []
+        # 悬浮窗运行选项（模型/预设/思考/工具临时选择）新增的分发依赖：
+        # 工具清单给空、_temp_tools 给 None（未用悬浮窗临时选工具）
+        self._tools_for_run = lambda cfg=None: []
+        self._temp_tools = None
         # 记 (prompt, session_filter) 二元组——消费过滤与注入同源是本次要验的契约
         self._consume_pending_answers = (
             lambda prompt, session_filter=None:
@@ -352,10 +356,18 @@ import tempfile
 
 from core.ai_module import pending_questions as _pq
 
+
+def _followup_record(qid: str, session_id: str, run_key: str = "ws::run-1"):
+    """human_tasks 语义下「答完还要交给 AI」的卡片：question 带
+    ``needs_ai_followup: True``，mark_answered 才会落 status="answered" +
+    queue_requested=True（无 followup 的卡片作答即 completed、不进消费链）。"""
+    return _pq.new_record(qid, "DemoProject", run_key, session_id=session_id,
+                          questions=[{"question": "继续执行吗？", "needs_ai_followup": True}])
+
+
 _tmp = tempfile.mkdtemp(prefix="wb_sm_pending_")
 for qid, sid in (("q-card", "S-CARD"), ("q-other", "S-OTHER"), ("q-legacy", "")):
-    _pq.add_pending(_tmp, _pq.new_record(qid, "DemoProject", "ws::run-1",
-                                         session_id=sid, questions=[]))
+    _pq.add_pending(_tmp, _followup_record(qid, sid))
     _pq.mark_answered(_tmp, qid, {"responses": []})
 
 _card_panel = SimpleNamespace(
@@ -373,11 +385,9 @@ check("消费·过滤: 别的会话的卡片留给自己的会话（不串线）
 check("消费·留痕行提到条数", "已把 2 项待确认答复提交给 AI" in _card_panel.ai_output_signal.lines[0],
       _card_panel.ai_output_signal.lines[:1])
 # 过滤为 None（分支 run 不过滤）→ 全部带走（旧行为）
-_pq.add_pending(_tmp, _pq.new_record("q-branch", "DemoProject", "ws::run-2",
-                                     session_id="S-BR", questions=[]))
+_pq.add_pending(_tmp, _followup_record("q-branch", "S-BR", "ws::run-2"))
 _pq.mark_answered(_tmp, "q-branch", {"responses": []})
-_pq.add_pending(_tmp, _pq.new_record("q-card2", "DemoProject", "ws::run-3",
-                                     session_id="S-CARD", questions=[]))
+_pq.add_pending(_tmp, _followup_record("q-card2", "S-CARD", "ws::run-3"))
 _pq.mark_answered(_tmp, "q-card2", {"responses": []})
 _card_panel.ai_output_signal.lines.clear()
 _consume("前文\n" + _pq.ANSWERS_SECTION_HEADING, session_filter=None)
@@ -385,8 +395,7 @@ _left2 = {r["id"]: r["status"] for r in _pq.read_pending(_tmp)}
 check("消费·无过滤（分支 run）: 全部带走", _left2["q-other"] == "consumed"
       and _left2["q-branch"] == "consumed" and _left2["q-card2"] == "consumed", _left2)
 # 段标题不在（流水线节点提示词）→ no-op：一条都不动（既有语义不回归）
-_pq.add_pending(_tmp, _pq.new_record("q-node", "DemoProject", "ws::run-4",
-                                     session_id="", questions=[]))
+_pq.add_pending(_tmp, _followup_record("q-node", "", "ws::run-4"))
 _pq.mark_answered(_tmp, "q-node", {"responses": []})
 _card_panel.ai_output_signal.lines.clear()
 _consume("只有当前节点的提示词，没有答复段", session_filter="S-CARD")
@@ -397,8 +406,7 @@ check("消费·段标题不在 → no-op（流水线节点不吃掉答复）",
 _tmp2 = tempfile.mkdtemp(prefix="wb_sm_cards_")
 for qid, sid, status in (("q1", "S-CARD-OLD", "pending"), ("q2", "S-CARD-OLD", "answered"),
                          ("q3", "S-OTHER", "answered"), ("q4", "", "answered")):
-    _pq.add_pending(_tmp2, _pq.new_record(qid, "DemoProject", "ws::run-1",
-                                          session_id=sid, questions=[]))
+    _pq.add_pending(_tmp2, _followup_record(qid, sid))
     if status == "answered":
         _pq.mark_answered(_tmp2, qid, {"responses": []})
 _repoint = StartWorkPanel._pending_card_session_started.__get__(SimpleNamespace(
@@ -665,19 +673,25 @@ check("_run_ai_with_prompt: 无三档自动推导（普通 run 不再自动携�
       and "self._project.session_id" not in rap_body)
 check("_run_ai_with_prompt: 注入与消费用同一个过滤值",
       rap_body.count("answers_session_filter=answers_session_filter") == 2)
-# 「▶ 立即处理」入口（2.10 队列化重构后）：忙时入队（不再拒绝），空闲直发
-# _launch_pending_card——resume 与过滤都在那里传（漏传 filter = 点了 ▶ 却没带卡片内容）
+# 「▶ 立即处理」入口（human_tasks 重构后）：一律入队，排空侧统一判忙闲；
+# 卡片 run 的内容/会话语义都在 _launch_pending_card（card_prompt 提示词本体 +
+# 隔离子会话，见 2.10 节）
 _hp_body = _func_body("handle_pending_answers")
 check("handle_pending_answers: 忙时入队（不再拒绝，连续执行）",
       "self._enqueue_pending_cards(qids)" in _hp_body
       and "请等它跑完后再点" not in _hp_body)
-check("handle_pending_answers: 空闲直发 _launch_pending_card",
-      "self._launch_pending_card(qids, session_id)" in _hp_body)
+check("handle_pending_answers: 入队即武装排空（忙闲判定统一在排空侧）",
+      "_arm_pending_card_drain" in _func_body("_enqueue_pending_cards")
+      and "_launch_pending_card" not in _hp_body)
 _lp_body = _func_body("_launch_pending_card")
-check("_launch_pending_card: 显式传 answers_session_filter（唯一注入通道）",
-      "answers_session_filter=session_id" in _lp_body)
-check("_launch_pending_card: 压缩续接时开新会话、否则恢复卡片会话",
-      'session_resume_id="" if compact_ctx else session_id' in _lp_body)
+check("_launch_pending_card: 卡片内容唯一注入通道 = card_prompt 提示词本体",
+      "card_prompt(record)" in _lp_body
+      and "answers_session_filter" not in _lp_body)
+check("_launch_pending_card: 每张卡都是隔离子会话（session_resume_id 空、原会话只作归属）",
+      "session_resume_id=''" in _lp_body
+      and "report_parent_session_id=session_id" in _lp_body)
+check("_launch_pending_card: card_scope 标记 + 会话回执交 CardRun.session",
+      "card_scope=True" in _lp_body and "session_sink=run.session" in _lp_body)
 check("残留执行器的自愈分支：节点间隙不算残留 + 排除自身",
       "if existing.runner.is_between_nodes or self._any_run_alive(exclude_pid=existing.pid):" in sw)
 
@@ -700,20 +714,19 @@ check("卡片恢复的注入/消费过滤同源（records_for_session）",
       sw.count("records_for_session(records, session_filter)") >= 2)
 
 # ══════════════════════════════════════════════════════════════════
-# 2.10 ★ 「▶ 立即处理」队列 + 压缩续接（零 Qt，真方法 + 真落盘 store）
+# 2.10 ★ 「▶ 立即处理」队列 + 隔离子会话卡片 run（零 Qt，真方法 + 真落盘 store）
 #
-# 用户拍板三条：① 忙时不再拒绝——同会话多张卡片进 FIFO 队列「等前一个执行
-# 完了，接着执行下一个，连续执行」；② 复现场景提示词「从安装程序开始」；
-# ③ 会话历史过长先 compact（摘要续接新会话，不 resume 超长历史）。
+# human_tasks 重构后的语义：① 忙时不再拒绝——同会话多张卡片进 FIFO 队列
+# 「等前一个执行完了，接着执行下一个，连续执行」（忙闲判定在排空侧，按
+# 所属会话细分）；② 每张卡片都是**隔离子会话** run（session_resume_id 空，
+# 不 resume 卡片原会话——超长历史天然免疫，压缩续接不再需要）；③ 卡片
+# 内容经 card_prompt 进提示词本体，卡片状态机由 CardRun 落盘驱动
+# （processing → completed/failed/interrupted）。
 # ══════════════════════════════════════════════════════════════════
 from core.ai_module.session_store import session_history_bytes
 
-check("★ 队列: 处理提示词要求从安装程序开始复现场景",
-      "从安装程序开始" in _sw_mod._PENDING_PROCESS_PROMPT
-      and "请处理我已确认的待确认卡片" in _sw_mod._PENDING_PROCESS_PROMPT)
-check("★ 队列: 阈值常量（400KB 压缩线 / 2s 排空重试）",
-      "_PENDING_COMPACT_THRESHOLD_BYTES = 400_000" in sw
-      and "_PENDING_DRAIN_RETRY_MS = 2_000" in sw)
+check("★ 队列: 排空重试间隔常量（2s 兜底回头）",
+      "_PENDING_DRAIN_RETRY_MS = 2_000" in sw)
 
 _QTMP = tempfile.mkdtemp(prefix="wb_sm_queue_")
 
@@ -735,48 +748,57 @@ _sw_mod.QTimer = _FakeQTimer
 
 
 class _QueuePanel:
-    """队列链的 self：真方法（handle/enqueue/drain/finish/launch/改指）+ 桩边界。
+    """队列链的 self：真方法（handle/enqueue/drain/finish/launch/改指/忙闲）+ 桩边界。
 
     不建真 QTimer（零 Qt 约定）：_arm_pending_card_drain 是计数桩；QTimer 的
-    创建/启动由本节末尾的源码断言钉住。
+    创建/启动由本节末尾的源码断言钉住。卡片 run 的 dispatch 桩在回传 run_id 前
+    同步调 on_result/on_finished——对齐 FakeQTimer 同步泵，一次触发跑完整条链
+    （run.finish 落盘 CardRun 终态 → singleShot 排空 → 下一张）。
     """
 
     handle_pending_answers = StartWorkPanel.handle_pending_answers
     _enqueue_pending_cards = StartWorkPanel._enqueue_pending_cards
     _drain_pending_cards = StartWorkPanel._drain_pending_cards
     _on_pending_card_run_finished = StartWorkPanel._on_pending_card_run_finished
-    _pending_card_needs_compact = StartWorkPanel._pending_card_needs_compact
     _launch_pending_card = StartWorkPanel._launch_pending_card
     _pending_card_session_started = StartWorkPanel._pending_card_session_started
+    _pending_session_busy = StartWorkPanel._pending_session_busy
 
-    def __init__(self, *, project_dir: str, running: bool):
+    def __init__(self, *, project_dir: str, busy_sessions=()):
         self._project = SimpleNamespace(local_path=project_dir)
-        self._running = running
         self.ai_output_signal = _FakeSignal()
         self._pending_card_queue = []
         self._pending_card_timer = None
-        self.launched: list[dict] = []  # 每次 _run_ai_with_prompt 的 kwargs
+        self.launched: list[dict] = []  # 每次 _dispatch_ai_run 的实参
         self.armed = 0                  # _arm_pending_card_drain 桩调用次数
+        # 排空侧忙闲判定的数据源：workspace.runs 挂这些会话 id（清空 = run 结束）
+        self._workspace = SimpleNamespace(runs={
+            f"run-{i}": SimpleNamespace(session_id=s)
+            for i, s in enumerate(busy_sessions)})
+        self._pipelines = {}
 
     def _require_project(self):
         return True
 
     def _any_run_alive(self, exclude_pid: str = "") -> bool:
-        return self._running
-
-    def _run_ai_with_prompt(self, *args, **kwargs):
-        self.launched.append(kwargs)
-        self._running = True  # run 在飞：排空守卫据此让下一张排队
+        return bool(self._workspace.runs)
 
     def _arm_pending_card_drain(self):
         self.armed += 1
 
+    def _dispatch_ai_run(self, prompt, system, scope, extra, **kwargs):
+        self.launched.append({"prompt": prompt, "system": system, "scope": scope, **kwargs})
+        if callable(kwargs.get("on_result")):
+            kwargs["on_result"]("处理完成：已落实答复要求")  # CardRun 有结论 → completed
+        if callable(kwargs.get("on_finished")):
+            kwargs["on_finished"](0, "")  # 同步收尾 → 假 QTimer 泵同步排空下一张
+        return "run-42"
 
-# 三张卡片同属会话 S1（已答复）——busy 时入队、无人发 run
-qp = _QueuePanel(project_dir=_QTMP, running=True)
+
+# 三张卡片同属会话 S1（已答复）——S1 的 run 在飞：入队、无人发 run
+qp = _QueuePanel(project_dir=_QTMP, busy_sessions=("S1",))
 for qid in ("qA", "qB", "qGone"):
-    _pq.add_pending(_QTMP, _pq.new_record(qid, "DemoProject", "ws::run-1",
-                                          session_id="S1", questions=[]))
+    _pq.add_pending(_QTMP, _followup_record(qid, "S1"))
     _pq.mark_answered(_QTMP, qid, {"responses": []})
 qp.handle_pending_answers(["qA", "qB", "qGone"], session_id="S1")
 check("★ 队列: 忙时三张卡全部入队（不再拒绝）",
@@ -789,68 +811,55 @@ qp.handle_pending_answers(["qA"], session_id="S1")
 check("★ 队列: 重复点同一张卡去重（不重复排队）",
       qp._pending_card_queue == ["qA", "qB", "qGone"])
 qp._drain_pending_cards()
-check("★ 队列: 仍在忙时排空 → 不发 run、重新武装稍后重试",
+check("★ 队列: 所属会话仍忙时排空 → 不发 run、重新武装稍后重试",
       qp.launched == [] and qp.armed == 3)  # 2 次入队 + 1 次忙时排空都武装
 
-# 模拟第一张卡的 run 降级换轨：init 回传新会话 id → 真改指函数把兄弟卡片改指 S2。
-# 排空从盘上**现读**卡片记录（不信任入队时的快照）→ 后续卡片自动链到新会话。
+# 模拟降级换轨：真改指函数把兄弟卡片从 S1 改指 S2。排空从盘上**现读**卡片
+# 记录（不信任入队时的快照）→ 后续卡片的归属会话跟着走新 id。
 qp._pending_card_session_started("S1", "S2")
 _repointed = {r["id"]: r.get("session_id") for r in _pq.read_pending(_QTMP)}
 check("★ 队列: 降级改指后兄弟卡片全指新会话 S2（真函数）",
       _repointed["qA"] == "S2" and _repointed["qB"] == "S2", _repointed)
 _pq.delete_pending(_QTMP, "qGone")  # 队列里第三张被删除 → 排空时应跳过
+qp._workspace.runs = {}  # S1/S2 的 run 都结束了（client 注册表已摘）
 
-qp._running = False  # 第一张卡的 run 结束（client 注册表已摘）
-qp._on_pending_card_run_finished(0, "")
-check("★ 队列: run 结束自动接下一张（连续执行，第一张已发）",
-      len(qp.launched) == 1 and qp._pending_card_queue == ["qB", "qGone"],
-      (len(qp.launched), qp._pending_card_queue))
-_first = qp.launched[0] if qp.launched else {}
-check("★ 队列: 第一张按改指后的 S2 恢复（盘上现读，不信任快照）",
-      _first.get("session_resume_id") == "S2"
-      and _first.get("answers_session_filter") == "S2", _first)
-check("★ 队列: 第一张带 on_finished 回调 + 改指 sink（小历史不压缩）",
-      getattr(_first.get("on_finished"), "__func__", None)
-      is StartWorkPanel._on_pending_card_run_finished
-      and _first.get("session_sink") is not None
-      and _first.get("session_sink").args == ("S2",)
-      and _first.get("inherited_context_override") is None, _first)
-
-qp._running = False
-qp._on_pending_card_run_finished(0, "")
-qp._running = False
-qp._on_pending_card_run_finished(0, "")  # 第三张已删 → 跳过，不阻塞队列
-check("★ 队列: 第二张照常续跑 + 失效卡片跳过（连续执行不被死卡卡住）",
+# 一次排空触发整条链（dispatch 桩同步收尾 + 假 QTimer 同步泵）：
+# qA 发起→完成→排空→qB 发起→完成→排空→qGone 已删跳过。
+qp._drain_pending_cards()
+check("★ 队列: 连续执行（第一、二张先后发出）+ 失效卡片跳过不卡队列",
       len(qp.launched) == 2 and qp._pending_card_queue == []
       and any("已失效" in ln for ln in qp.ai_output_signal.lines),
       (len(qp.launched), qp._pending_card_queue))
-check("★ 队列: 完成回调真的走了推迟排空（假 QTimer 泵同步触发 3 次）",
-      _FakeQTimer.fired == 3, _FakeQTimer.fired)
+_first = qp.launched[0] if qp.launched else {}
+check("★ 队列: 卡片内容进提示词本体（card_prompt，不用 answers_session_filter）",
+      "继续执行吗" in str(_first.get("prompt")) and "card_scope" not in (), bool(_first))
+check("★ 队列: 每张卡都是隔离子会话（resume 空）+ 归属按改指后的 S2 现读",
+      _first.get("session_resume_id") == ""
+      and _first.get("report_parent_session_id") == "S2"
+      and _first.get("card_scope") is True
+      and str(_first.get("run_label")).startswith("卡片处理"), _first)
+check("★ 队列: 会话回执交 CardRun.session（processing_session_id 落盘钩子）",
+      _first.get("session_sink") is not None
+      and _first.get("session_title", "").startswith("卡片处理"), _first)
+_card_states = {r["id"]: r["status"] for r in _pq.read_pending(_QTMP)}
+check("★ 队列: CardRun 状态机落盘（有结论的 run → completed）",
+      _card_states.get("qA") == "completed" and _card_states.get("qB") == "completed",
+      _card_states)
+check("★ 队列: 完成回调真的走了推迟排空（假 QTimer 泵同步触发 2 次）",
+      _FakeQTimer.fired == 2, _FakeQTimer.fired)
 _sw_mod.QTimer = _ORIG_QTIMER  # 恢复真 QTimer（后续节不再触发）
 
-# 压缩续接（compact）：会话历史超阈值 → 不 resume，摘要开新会话
+# 隔离子会话后压缩续接不再需要（卡片 run 从不 resume 原会话）；session_history_bytes
+# 仍是会话存储的通用度量，保留纯函数回归。
 _sess_dir = os.path.join(_QTMP, ".worknode", "sessions", "pk")
 os.makedirs(_sess_dir, exist_ok=True)
 with open(os.path.join(_sess_dir, "S-BIG.jsonl"), "wb") as f:
     f.write(b"x" * (400_000 + 1))
-check("★ 压缩: session_history_bytes 计入超阈值转录（含子目录语义）",
+check("★ 历史: session_history_bytes 计入超阈值转录（含子目录语义）",
       session_history_bytes(_QTMP, "S-BIG") > 400_000)
-check("★ 压缩: 空串/找不到的会话 → 0 字节（绝不抛）",
+check("★ 历史: 空串/找不到的会话 → 0 字节（绝不抛）",
       session_history_bytes(_QTMP, "") == 0
       and session_history_bytes(_QTMP, "S-MISSING") == 0)
-check("★ 压缩: 阈值判定（小历史 False / 超阈值 True）",
-      qp._pending_card_needs_compact("S2") is False
-      and qp._pending_card_needs_compact("S-BIG") is True)
-qp._launch_pending_card(["qZ"], "S-BIG")
-_big = qp.launched[-1] if qp.launched else {}
-check("★ 压缩: 开新会话（resume 空串）+ 摘要进 inherited_context_override",
-      _big.get("session_resume_id") == ""
-      and "压缩" in str(_big.get("inherited_context_override") or "")
-      and _big.get("answers_session_filter") == "S-BIG"
-      and _big.get("session_sink") is not None
-      and _big.get("session_sink").args == ("S-BIG",), _big)
-check("★ 压缩: 换轨横幅告知用户（📦 压缩摘要续接）",
-      any("压缩摘要续接新会话" in ln for ln in qp.ai_output_signal.lines))
 
 # 源码守卫：QTimer 只允许出现在 _arm_pending_card_drain（零 Qt 脚本不建真计时器）
 _arm_body = _func_body("_arm_pending_card_drain")
@@ -858,8 +867,12 @@ check("★ 队列: 兜底计时器 = 单发 QTimer + _PENDING_DRAIN_RETRY_MS",
       "QTimer(self)" in _arm_body and "timer.start(_PENDING_DRAIN_RETRY_MS)" in _arm_body
       and "setSingleShot(True)" in _arm_body)
 _drain_body = _func_body("_drain_pending_cards")
-check("★ 队列: 排空从盘上现读卡片（find_pending + answered 才发）",
-      "pq.find_pending(" in _drain_body and '"answered"' in _drain_body)
+check("★ 队列: 排空从盘上现读卡片（find_pending + answer_ready 才发）",
+      "pq.find_pending(" in _drain_body and "pq.answer_ready(record)" in _drain_body)
+check("★ 队列: 盘上队列回灌（重开项目不丢已确认卡片）",
+      "unconsumed_answers(project_dir)" in _drain_body)
+check("★ 队列: 所属会话忙则重新排队（同会话严格一张接一张）",
+      "_pending_session_busy(" in _drain_body)
 check("★ 队列: 发起一张即返回等 on_finished（不并发，严格一张接一张）",
       "return" in _drain_body and "_launch_pending_card(" in _drain_body)
 _fin_body = _func_body("_on_pending_card_run_finished")

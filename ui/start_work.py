@@ -1,7 +1,9 @@
 """开始工作界面"""
 
 import functools
+import json
 import os
+from core.analysis_owner import owner_key
 from dataclasses import dataclass
 
 from PyQt6.QtWidgets import (
@@ -95,6 +97,33 @@ _PENDING_DRAIN_RETRY_MS = 2_000
 _RUN_LABEL_MAX = 20
 
 
+def _save_paste_attachment(project_dir: str, text: str) -> str | None:
+    """把超长粘贴内容落盘为 `<项目>/.worknode/files/paste_<时间戳>.{md,txt}`。
+
+    纯文件操作（供悬浮窗长粘贴回填路径行）：含代码围栏或 ``#`` 标题行判 md、
+    其余 txt；同名冲突加 ``_NN`` 序号；任何 OSError 返回 None（调用方降级回填
+    原文，绝不丢内容），绝不向上抛。
+    """
+    import datetime
+
+    try:
+        files_dir = os.path.join(project_dir, ".worknode", "files")
+        os.makedirs(files_dir, exist_ok=True)
+        ext = ".md" if ("```" in text or any(
+            line.lstrip().startswith("#") for line in text.splitlines())) else ".txt"
+        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        path = os.path.join(files_dir, f"paste_{stamp}{ext}")
+        seq = 1
+        while os.path.exists(path):
+            path = os.path.join(files_dir, f"paste_{stamp}_{seq:02d}{ext}")
+            seq += 1
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return path
+    except OSError:
+        return None
+
+
 @dataclass
 class PipelineRun:
     """一条在跑的流水线实例。
@@ -123,6 +152,7 @@ class PipelineRun:
     # ""-键运行在此带上**引用所在步骤标题**（带任务标题的运行键本就唯一，保持 ""，
     # 存量文件夹不动）。起跑定一次、链上 save/reset/conclusion 全用它，勿中途重判。
     store_site: str = ""
+    analysis_owner: str = ""
     # 起跑时所在步骤标题（**全部运行都记**，与 store_site 语义不同）：写回已文档级、
     # 步骤守卫已删，用户可以在流水线跑动时切看别的步骤——目标解析/flowref 私有
     # 提示词必须仍取**起跑步骤**的文本（_pipeline_goal_text 按它切片，切不出回落
@@ -188,6 +218,9 @@ class StartWorkPanel(QWidget):
         # 「查看任务」里临时去掉的技能（None=用配置/清单的值）。**只存内存**：
         # 不写 context.json、不写 settings.yaml，重启即恢复（用户确认过的语义）。
         self._temp_skills: list[str] | None = None
+        # 悬浮窗「运行配置」卡临时选的工具（None=用项目配置的 allowed_tools）。
+        # 同款会话级临时语义：不落盘、重启即恢复；全不选 = 回退默认白名单。
+        self._temp_tools: list[str] | None = None
         # 在跑的流水线实例（pid -> PipelineRun）。**同项目允许多条并发**（不同任务
         # 卡片的 ▶ 各跑各的），故按实例索引而非单值字段；每个实例必须挂在面板上，
         # 否则跑一半被 GC。实例 id 同时是 AI 输出分组 id 与停止/登记键。
@@ -297,6 +330,12 @@ class StartWorkPanel(QWidget):
         self.ai_assistant.session_compress_requested.connect(self._compress_assistant_session)
         # 用户按「停止」→ 立即中止在跑的流水线（不等那个可能永远不来的 finished）
         self.ai_assistant.run_stopped.connect(self._on_ai_stopped)
+        # 悬浮窗「运行配置」卡（技能/工具临时选择）+ 长粘贴落盘（#7 UI-逻辑分离：
+        # 窗口/AIAssistant 只发信号，业务全在面板这里）
+        self.ai_assistant.window_opened.connect(self._sync_ai_window_choices)
+        self.ai_assistant.skills_applied.connect(self._on_window_skills_applied)
+        self.ai_assistant.tools_applied.connect(self._on_window_tools_applied)
+        self.ai_assistant.attachment_requested.connect(self._on_ai_attachment)
         self.editor.add_ai_button(self.ai_assistant)
         # 源码/渲染切换按钮：编辑器合并为单页（默认渲染），切换入口放在
         # 「📋 会话管理」左侧（用户指定的位置）。按钮显示**目标**视图
@@ -641,7 +680,7 @@ class StartWorkPanel(QWidget):
         ]
 
     def pick_temp_skills(self) -> None:
-        """「技能列表」（右键菜单）与「代码开发」页「📚 可用技能」按钮共用入口：
+        """「技能列表」（右键菜单）与项目 Tab「💻 代码」视图动作条「📚 可用技能」按钮共用入口：
         弹多选对话框，一次勾选/取消多个技能（子菜单时代一次只能动一个）。
 
         候选 = 配置层（``_configured_skills``），初始勾选 = 当前生效（``_skills_for_run``，
@@ -672,22 +711,80 @@ class StartWorkPanel(QWidget):
             return
         self._on_temp_skills_changed([s for s in skills if s])
 
-    def _on_temp_skills_changed(self, skills) -> None:
-        """「技能列表 ▸」改技能：只写内存（不落盘、重启即恢复），只影响之后的 run。"""
+    def _on_temp_skills_changed(self, skills, silent: bool = False) -> None:
+        """「技能列表 ▸」改技能：只写内存（不落盘、重启即恢复），只影响之后的 run。
+
+        silent=True 供悬浮窗运行配置卡路径（勾选即时生效，窗口自身已显示状态，
+        不再刷横幅）；右键/代码视图按钮的 picker 路径保持横幅反馈（默认 False）。
+        """
         base = self._configured_skills()
         if skills is None:
             self._temp_skills = None
-            self.ai_output_signal.emit(
-                "♻ 技能已恢复为项目配置/上下文清单里的列表（临时改动不落盘）\n"
-            )
+            if not silent:
+                self.ai_output_signal.emit(
+                    "♻ 技能已恢复为项目配置/上下文清单里的列表（临时改动不落盘）\n"
+                )
+            self._sync_ai_window_choices()
             return
         picked = [s for s in skills if s]
         self._temp_skills = picked
-        dropped = [s for s in base if s not in set(picked)]
-        msg = f"✅ 本次会话临时技能：{len(picked)} 个"
-        if dropped:
-            msg += f"（已去掉 {len(dropped)} 个：{'、'.join(dropped)}）"
-        self.ai_output_signal.emit(msg + "｜仅本次运行生效，不写配置，重启即恢复\n")
+        if not silent:
+            dropped = [s for s in base if s not in set(picked)]
+            msg = f"✅ 本次会话临时技能：{len(picked)} 个"
+            if dropped:
+                msg += f"（已去掉 {len(dropped)} 个：{'、'.join(dropped)}）"
+            self.ai_output_signal.emit(msg + "｜仅本次运行生效，不写配置，重启即恢复\n")
+        self._sync_ai_window_choices()
+
+    # ===== 悬浮窗运行配置卡（技能/工具临时选择）+ 长粘贴落盘 =====
+
+    def _on_window_skills_applied(self, skills) -> None:
+        """悬浮窗勾选/恢复技能：走同一条 _temp_skills 真相源，静默（窗口已显勾选态）。"""
+        if skills is None:
+            self._on_temp_skills_changed(None, silent=True)
+            return
+        self._on_temp_skills_changed([s for s in skills if s], silent=True)
+
+    def _on_window_tools_applied(self, tools) -> None:
+        """悬浮窗勾选/恢复工具：写 _temp_tools（空清单 = 回退默认白名单，对齐配置层语义）。"""
+        picked = [t for t in (tools or []) if t]
+        self._temp_tools = list(picked) or None
+
+    def _sync_ai_window_choices(self) -> None:
+        """把候选+当前生效勾选态推给悬浮窗运行配置卡（窗口没开时 no-op）。
+
+        调用时机：window_opened（每次显示重推）、_on_temp_skills_changed、
+        _open_ai_config 关闭后——保证三个入口（右键 picker/代码视图按钮/悬浮窗）
+        看到的是同一份 _temp_skills/_temp_tools。
+        """
+        # __dict__ 直查（勿 getattr）：__new__ 验证壳上缺构造期属性时 getattr 会落
+        # PyQt 元对象回退直接 RuntimeError（CLAUDE.md #8 既定教训）
+        ai = self.__dict__.get("ai_assistant")
+        if ai is None:  # __new__ 验证壳/异常路径：安全返回
+            return
+        cfg = getattr(self, "_ai_cfg", None) or ai_config.load_config(self._project.local_path)
+        from ui.ai_config_dialog import _tool_catalog
+        ai.set_model_choices(cfg.model, list((cfg.tier_models or {}).values()), cfg.effort)
+        # 预设清单（内置带说明 + 用户预设）：悬浮窗下拉临时套用，见 _dispatch_ai_run
+        ai.set_preset_choices(ai_config.preset_choices())
+        ai.set_run_choices(
+            self._configured_skills(cfg),
+            self._skills_for_run(cfg),
+            _tool_catalog(cfg),
+            self._tools_for_run(cfg),
+        )
+
+    def _on_ai_attachment(self, text: str) -> None:
+        """悬浮窗粘贴超长内容 → 落盘 .worknode/files/ 并回填路径行（降级绝不丢内容）。"""
+        # __dict__ 直查：__new__ 验证壳安全（getattr 会落 RuntimeError，见 _sync_ai_window_choices）
+        project = self.__dict__.get("_project")
+        project_dir = getattr(project, "local_path", "") if project is not None else ""
+        path = _save_paste_attachment(project_dir, text) if project_dir else None
+        if path:
+            self.ai_assistant.insert_at_cursor(f"📎 已存为文件：{path}")
+        else:
+            # 无项目/写失败：把原文放回输入框，内容不丢
+            self.ai_assistant.insert_at_cursor(text)
 
     def _on_tree_add_dir(self) -> None:
         """「添加附加目录」：选目录 → 并入本项目附加目录并立即保存。"""
@@ -931,6 +1028,7 @@ class StartWorkPanel(QWidget):
                 skills_override=[], card_scope=True,
                 report_parent_session_id=session_id,
                 run_label='卡片处理 · ' + record['id'][:8],
+                analysis_owner=owner_key('card', record['id']),
                 session_title='卡片处理 · ' + record['id'][:8],
                 on_output=run.output, on_result=run.result_received, on_finished=finished,
             )
@@ -961,8 +1059,10 @@ class StartWorkPanel(QWidget):
             return
         if not str(repro or "").strip():
             return
+        source_owner = owner_key('card', question_id)
+        emit = functools.partial(self._analysis_log, source_owner)
         if self._any_run_alive():
-            self.ai_output_signal.emit(
+            emit(
                 "⏳ 本项目 AI 或流水线正在运行，请等它跑完后再点「复现」\n"
             )
             return
@@ -994,11 +1094,11 @@ class StartWorkPanel(QWidget):
                 f"{clip_to_tokens(statement, _REPRO_STATEMENT_TOKEN_BUDGET)}\n"
             )
         prefix = f"[会话 {session_id[:8]}] " if session_id else ""
-        self.ai_output_signal.emit(f"🔄 {prefix}正在复现待确认卡片场景…\n")
+        emit(f"🔄 {prefix}正在复现待确认卡片场景…\n")
         if is_test_replay:
             # Replay carries its own complete plan: do not replay old screenshots,
             # inject the current work step, or overwrite the main session pointer.
-            self._discover_replay_device(test_case)
+            self._discover_replay_device(test_case, source_owner)
             return
         # 复现 run 绝不注入/消费答复（答复只随「▶ 立即处理」走）
         self._run_ai_with_prompt(
@@ -1006,9 +1106,10 @@ class StartWorkPanel(QWidget):
             "acceptEdits",
             no_step_required=True,
             session_resume_id=session_id,
+            analysis_owner=owner_key('card', question_id),
         )
 
-    def _discover_replay_device(self, test_case: dict) -> None:
+    def _discover_replay_device(self, test_case: dict, analysis_owner='') -> None:
         """Enumerate off the UI thread, then select a target before starting AI."""
         if getattr(self, "_replay_device_lookup", None) is not None:
             return
@@ -1016,24 +1117,26 @@ class StartWorkPanel(QWidget):
         from utils.async_worker import run_cpu
 
         project = self._project
-        self.ai_output_signal.emit("正在自动获取已连接设备…\n")
+        emit = functools.partial(self._analysis_log, analysis_owner) if analysis_owner else self.ai_output_signal.emit
+        emit("正在自动获取已连接设备…\n")
 
         def failed(message):
             self._replay_device_lookup = None
-            self.ai_output_signal.emit(f"获取复测设备失败：{message}\n")
+            emit(f"获取复测设备失败：{message}\n")
 
         def found(result):
             try:
                 if self._project is project:
-                    self._start_replay_on_device(test_case, result["devices"])
+                    self._start_replay_on_device(test_case, result["devices"], analysis_owner)
             finally:
                 self._replay_device_lookup = None
 
         self._replay_device_lookup = run_cpu(list_devices, found, failed)
 
-    def _start_replay_on_device(self, test_case: dict, devices: list[str]) -> None:
+    def _start_replay_on_device(self, test_case: dict, devices: list[str], analysis_owner='') -> None:
+        emit = functools.partial(self._analysis_log, analysis_owner) if analysis_owner else self.ai_output_signal.emit
         if not devices:
-            self.ai_output_signal.emit("未发现已连接设备，请连接设备并完成调试授权后重试。\n")
+            emit("未发现已连接设备，请连接设备并完成调试授权后重试。\n")
             return
         project = self._project
         device_sn = devices[0]
@@ -1045,17 +1148,17 @@ class StartWorkPanel(QWidget):
             if not accepted:
                 return
         if self._project is not project or self._any_run_alive():
-            self.ai_output_signal.emit("项目已切换或正在运行，请稍后重新发起复测。\n")
+            emit("项目已切换或正在运行，请稍后重新发起复测。\n")
             return
         from core.testing.test_evidence import replay_prompt
-        self.ai_output_signal.emit(f"本次复测设备：{device_sn}\n")
+        emit(f"本次复测设备：{device_sn}\n")
         self._dispatch_ai_run(
             replay_prompt(test_case, device_sn),
             "只在本次已确定的目标设备上执行测试复现，不得再次询问 SN。"
             "只对用例验证步骤截图；准备动作使用 screenshot=none，除非本身是验证点。截图全部人工验收；禁止看图判定。"
             "使用 hypium_run_batch；完成后返回，不能等待人工回答。",
             "真机测试复现", {}, session_sink=lambda _sid: None,
-            holds_session=False, skills_override=[], run_label="真机测试复现",
+            holds_session=False, skills_override=[], analysis_owner=analysis_owner, run_label="真机测试复现",
         )
 
     def _run_ai(self) -> None:
@@ -1073,6 +1176,7 @@ class StartWorkPanel(QWidget):
         inherited_context_override: str | None = None,
         session_sink=None,
         on_finished=None,
+        analysis_owner: str = '',
     ) -> None:
         """执行 AI 协助：构建提示词并调用 main_window.run_ai
 
@@ -1117,7 +1221,7 @@ class StartWorkPanel(QWidget):
         is_no_step_cmd = bool(extra_args and extra_args.keys() & _NO_STEP_REQUIRED_COMMANDS)
 
         # 「使用任务」选择框（悬浮窗口）：取消勾选时仅使用输入内容作为提示词。
-        # 没选工作树步骤时也自动降级为项目级用户请求——代码开发页本来就不依赖
+        # 没选工作树步骤时也自动降级为项目级用户请求——「💻 代码」视图本来就不依赖
         # 工作步骤，不能因为该复选框默认勾选而拦截 AI。
         requested_use_task = self.ai_assistant.use_task()
         # 「包含任务列表」选择框：独立于「使用任务」，控制任务列表章节的注入
@@ -1206,11 +1310,24 @@ class StartWorkPanel(QWidget):
         origin_step = step.title if step else ""
         origin_path = getattr(self.editor, '_schedule_path', '')
         completion_generation = getattr(self, '_task_completion_generation', 0)
+        # Completion receipts only control task backfill. They never turn a
+        # normal mainline request into a source-owned independent conversation.
+        source_owner = analysis_owner
+        if source_owner:
+            from ui.source_analysis import manager_for
+            manager_for(origin_project.local_path).target(source_owner, scope_title)
+            holds_session = False
+            if session_sink is None:
+                session_sink = lambda sid: None
+        emit = functools.partial(self._analysis_log, source_owner) if source_owner else self.ai_output_signal.emit
         reported_tasks = []
 
         def task_result(result):
             reported_tasks[:] = completed_tasks(result, receipts)
-            self._finish_ai_run(result, origin_step or "AI结果")
+            if source_owner:
+                self._save_ai_result(result, origin_step or "AI结果", emit=emit)
+            else:
+                self._finish_ai_run(result, origin_step or "AI结果")
 
         def task_finished(code, error_text=""):
             try:
@@ -1222,7 +1339,7 @@ class StartWorkPanel(QWidget):
                             task.title, conclusion, step_title=origin_step,
                             expected_task=task,
                         ):
-                            self.ai_output_signal.emit(
+                            emit(
                                 f"📋 任务「{task.title}」→ AI完成，结论已回填\n"
                             )
             finally:
@@ -1230,11 +1347,11 @@ class StartWorkPanel(QWidget):
                     on_finished(code, error_text)
 
         self.ai_assistant.clear_input()
-        self.ai_output_signal.emit(f"\n{'='*60}\n")
-        self.ai_output_signal.emit("【发送给 AI 的完整提示词】\n\n")
-        self.ai_output_signal.emit(full_prompt)
-        self.ai_output_signal.emit(f"\n{'='*60}\n\n")
-        self.ai_output_signal.emit(f"=== AI 开始处理: {scope_title} ===\n")
+        emit(f"\n{'='*60}\n")
+        emit("【发送给 AI 的完整提示词】\n\n")
+        emit(full_prompt)
+        emit(f"\n{'='*60}\n\n")
+        emit(f"=== AI 开始处理: {scope_title} ===\n")
 
         # 上下文清单（人工审阅/编辑版）：会话优先，否则懒加载磁盘版。
         curated = self._active_curated()
@@ -1256,7 +1373,7 @@ class StartWorkPanel(QWidget):
         elif curated and curated.inherited_context is not None:
             inherited_context = curated.inherited_context
             if inherited_context:
-                self.ai_output_signal.emit(
+                emit(
                     "📄 本次 AI 调用作为新会话，携带上下文清单指定的旧会话结论（仅供背景参考）\n"
                 )
         else:
@@ -1266,7 +1383,7 @@ class StartWorkPanel(QWidget):
                 else ""
             )
             if inherited_context:
-                self.ai_output_signal.emit(
+                emit(
                     "📄 本次 AI 调用作为新会话，携带旧会话结论（仅供背景参考）\n"
                 )
 
@@ -1305,7 +1422,16 @@ class StartWorkPanel(QWidget):
             on_finished=task_finished,
             # 分组表头：用户输入首行（并发 run 时一眼看出这组是谁的输出）
             run_label=self._plain_run_label(clean_prompt),
+            analysis_owner=source_owner,
         )
+
+    def _analysis_log(self, owner, text):
+        from ui.source_analysis import manager_for
+        if self._project and self._project.local_path:
+            manager = manager_for(self._project.local_path)
+            manager.append(owner, text)
+            if text.lstrip().startswith(('⛔', '[错误]')):
+                manager.show(owner)
 
     def _finish_ai_run(self, result: str, scope_title: str) -> None:
         """AI run 结束后的公共收尾：标记会话已开 + 落结果文件。
@@ -1363,6 +1489,8 @@ class StartWorkPanel(QWidget):
         card_scope: bool = False,
         on_output=None,
         report_parent_session_id: str | None = None,
+        analysis_owner: str = '',
+        analysis_aliases=(),
     ) -> str | None:
         """把「组好的提示词」发出去跑一次（**普通 run 与流水线执行器共用**）。
 
@@ -1412,6 +1540,10 @@ class StartWorkPanel(QWidget):
             return
 
         project_dir = self._project.local_path if self._project else None
+        from core.ai_path_context import with_path_context
+        system_prompt = with_path_context(system_prompt, project_dir, cwd_override or project_dir)
+        from core.ai_module.execution_policy import with_execution_policy
+        system_prompt = with_execution_policy(system_prompt)
         cfg_file_exists = bool(
             project_dir and os.path.exists(ai_config.project_config_path(project_dir))
         )
@@ -1422,6 +1554,23 @@ class StartWorkPanel(QWidget):
         # 使用调用方给的权限模式；配置文件存在时为默认，显式选了非 acceptEdits 则覆盖
         # （acceptEdits 是悬浮窗的历史默认值，视为未显式选择）。**不引入 bypassPermissions**。
         extra = self._build_extra_args(extra_args)
+        assistant = self.__dict__.get("ai_assistant")
+        run_options = assistant.get_run_options() if assistant and hasattr(assistant, "get_run_options") else {}
+        if run_options.get("model"):
+            extra.setdefault("model", run_options["model"])
+        # 悬浮窗预设/扩展思考（临时生效，优先级：显式模型/深度选择 > 预设 > 项目配置）：
+        # 预设套在内存 cfg 上（apply_preset 只改对象、不落盘），之后的 permission/model/
+        # effort 分支自然读到预设值；显式选择仍经 extra / cfg_kwargs 覆盖盖在上面。
+        preset_name = str(run_options.get("preset") or "")
+        if preset_name:
+            # 只改本次 run 的局部 cfg，**不回写 _ai_cfg**——预设是临时选择，
+            # 用户切回「默认」后的下一次 run 必须回到项目配置，不能粘住预设字段
+            cfg = ai_config.apply_preset(preset_name, cfg)
+        thinking_choice = run_options.get("thinking")
+        if preset_name or thinking_choice is not None:
+            # 用户在悬浮窗显式选了预设/思考开关 → 即使项目没有配置文件也按「有配置」
+            # 组装 cfg_kwargs，预设与开关的字段才会进入本次 run（未选时行为不变）
+            cfg_file_exists = True
         if cfg_file_exists and permission_mode == "acceptEdits":
             extra["permission_mode"] = cfg.permission_mode
         else:
@@ -1538,13 +1687,15 @@ class StartWorkPanel(QWidget):
                         )
 
         # 配置文件存在时，把 P0+P1 配置字段一并注入 run_ai（显式运行期值仍优先）
-        # 技能优先级：本次临时覆盖(_temp_skills，来自「查看任务」) > 上下文清单 > 项目配置。
+        # 技能优先级：本次临时覆盖(_temp_skills，来自「查看任务」/悬浮窗运行配置卡) > 上下文清单 > 项目配置。
         skills_for_run = (list(skills_override) if skills_override is not None
                           else self._skills_for_run(cfg, curated)) or None
+        # 工具同款临时优先级（悬浮窗运行配置卡）：_temp_tools > cfg.allowed_tools
+        tools_for_run = self._tools_for_run(cfg)
         cfg_kwargs: dict = {}
         if cfg_file_exists:
             cfg_kwargs = dict(
-                allowed_tools=list(cfg.allowed_tools) if cfg.allowed_tools else None,
+                allowed_tools=list(tools_for_run) if tools_for_run else None,
                 max_turns=cfg.max_turns,
                 fallback_model=cfg.fallback_model or None,
                 disallowed_tools=list(cfg.disallowed_tools) if cfg.disallowed_tools else None,
@@ -1582,6 +1733,15 @@ class StartWorkPanel(QWidget):
             # client.py 的 build_prompt 才能取到技能模板（含 # 简述）注入 user_prompt。
             if skills_for_run:
                 ai_config.ensure_skills_registered(getattr(load_settings(), "skill_path", ""))
+        elif self._temp_tools:
+            # 无配置文件但用户在悬浮窗运行配置卡临时选了工具 → 也带上（对齐技能临时语义）
+            cfg_kwargs = {"allowed_tools": list(self._temp_tools)}
+
+        if run_options.get("effort"):
+            cfg_kwargs["effort"] = run_options["effort"]
+        # 悬浮窗「扩展思考」显式开关 > 预设 > 项目配置（None = 未显式选择，不覆盖）
+        if thinking_choice is not None:
+            cfg_kwargs["thinking"] = thinking_choice
 
         if card_scope:
             # Remove project-wide prompt additions and implicit conversation continuation.
@@ -1610,7 +1770,7 @@ class StartWorkPanel(QWidget):
                     "auto_handoff_tokens": cfg.auto_handoff_tokens,
                     "model": extra.get("model", getattr(cfg, "model", "")),
                     "fallback_model": cfg_kwargs.get("fallback_model", getattr(cfg, "fallback_model", "")),
-                    "allowed_tools": cfg_kwargs.get("allowed_tools") or getattr(cfg, "allowed_tools", []),
+                    "allowed_tools": cfg_kwargs.get("allowed_tools") or tools_for_run or getattr(cfg, "allowed_tools", []),
                     "disallowed_tools": cfg_kwargs.get("disallowed_tools") or getattr(cfg, "disallowed_tools", []),
                     "max_turns": cfg_kwargs.get("max_turns", getattr(cfg, "max_turns", 0)),
                     "permission_mode": extra.get("permission_mode", getattr(cfg, "permission_mode", "")),
@@ -1654,6 +1814,21 @@ class StartWorkPanel(QWidget):
         # AI client/输出/任务队列随项目隔离，多 Tab 并行互不干扰）
         # 注意：init 参数需要显式传入，因为 _build_extra_args 不再返回 init 键
         # （init 键会导致 ClaudeAgentOptions 抛出 TypeError）
+        output_target = None
+        analysis_done = [False]
+        analysis_run = ['']
+        if analysis_owner:
+            from ui.source_analysis import manager_for
+            output_target = manager_for(project_dir).target(analysis_owner, session_title or run_label or scope_title, analysis_aliases)
+            if json.loads(analysis_owner)[0] in ('loop', 'card'):
+                manager_for(project_dir).append(analysis_owner, '\n\n【发送给 AI 的完整提示词】\n\n' + user_prompt + '\n\n')
+            previous_finished = on_finished
+            def analysis_finished(code, error=''):
+                analysis_done[0] = True
+                output_target._source_analysis_runs.pop(analysis_run[0], None)
+                if previous_finished:
+                    previous_finished(code, error)
+            on_finished = analysis_finished
         run_id = main_window.run_ai(
             user_prompt=user_prompt,
             system_prompt=system_prompt,
@@ -1676,9 +1851,13 @@ class StartWorkPanel(QWidget):
             workspace_key=self._workspace.key if self._workspace else None,
             run_label=run_label,
             session_title=session_title,
+            output_widget=output_target,
             **extra,
             **cfg_kwargs,
         )
+        if output_target is not None and run_id and not analysis_done[0]:
+            analysis_run[0] = run_id
+            output_target._source_analysis_runs[run_id] = self._workspace.key if self._workspace else ''
 
         # 待确认答复是**一次性**的（对齐 consume_inherited_context）：真正发出去了
         # 才标已消费——组了词却没发出去（早退分支/异常）不该算已消费。
@@ -1704,13 +1883,6 @@ class StartWorkPanel(QWidget):
         """
         if not name:
             return
-        # 反馈面板必须可见（勿回退）：⛔ 失败原因与执行横幅都落在 AI 输出面板——
-        # 面板被空闲自动隐藏/抽屉收起时，点击 ▶ 在界面上毫无变化（真机报过
-        # 「点击开始流水线没反应」：横幅写进了看不见的面板）。这里先把面板拉回
-        # 可见，随后的横幅才有着落；非开始工作页由 ensure 内部让位。
-        mw = getattr(self, "_main_window", None)
-        if mw is not None:
-            mw.ensure_ai_output_visible()
         # 守卫**收窄到同一个调用处**：不同任务卡片各跑各的流水线是被允许的
         # （同项目并发 run，per-run client key + 输出分组，见 CLAUDE.md #10）。
         # 只有同一 (流水线名, 任务标题, 站点) 被重复起跑才是真冲突——两条执行器会
@@ -1725,13 +1897,15 @@ class StartWorkPanel(QWidget):
             # PipelineRun.site 完全同源，否则根级重复起跑会因元组对不上被漏判
             if _guard_step is not None and _guard_step.level > 0:
                 site_step = (_guard_step.title or "").strip()
+        source_owner = owner_key('flow', name, task_title, site_step)
+        emit = functools.partial(self._analysis_log, source_owner)
         existing = self._find_pipeline(name, task_title, site_step)
         if existing is not None and existing.runner is not None and existing.runner.is_active:
             # 节点间隙**不是**「残留」：phase=RUNNING 时那条 singleShot 马上会起下一个
             # 节点，只是此刻 client 注册表恰好是空的（上一个节点已 remove_client）。
             # 少了这一档，正在跑的流水线会被自己的自愈分支误杀。
             if existing.runner.is_between_nodes or self._any_run_alive(exclude_pid=existing.pid):
-                self.ai_output_signal.emit(
+                emit(
                     f"⛔ 流水线「{name}」在该任务上已在执行中，"
                     "请先停止或等它跑完\n")
                 return
@@ -1739,9 +1913,9 @@ class StartWorkPanel(QWidget):
             # 丢了（工作区关闭时 _ws_alive 会丢掉排队的 finish 信号）。不复位的话
             # is_active 永远是 True、这条流水线再也起不来，用户只能重开项目 Tab。
             existing.runner.notify_stop("检测到残留执行器，已复位")
-            self.ai_output_signal.emit("ℹ️ 检测到残留的流水线执行器，已复位\n")
+            emit("ℹ️ 检测到残留的流水线执行器，已复位\n")
         if self._project is None:
-            self.ai_output_signal.emit("⛔ 未加载项目，无法执行流水线\n")
+            emit("⛔ 未加载项目，无法执行流水线\n")
             return
 
         # 定义查找走**整份文档**（勿回退成 editor_text）：步骤式编辑只装当前步骤，
@@ -1751,12 +1925,12 @@ class StartWorkPanel(QWidget):
         text = self.editor.editor_text
         doc_text = project_definition_document(self.editor.document_text(), self._project.local_path if self._project else "")
         if count_flowchart_name(doc_text, name) > 1:
-            self.ai_output_signal.emit(
+            emit(
                 f"⛔ 有多个名为「{name}」的流水线，无法确定执行哪一个，请先改名\n")
             return
         chart = find_flowchart_by_name(doc_text, name)
         if chart is None:
-            self.ai_output_signal.emit(
+            emit(
                 f"⛔ 找不到名为「{name}」的流水线（内容可能刚被修改，请刷新预览）\n")
             return
 
@@ -1772,7 +1946,7 @@ class StartWorkPanel(QWidget):
         # → 提示并取消：静默起跑的没有清单流水线会在首节点写回时 R3 中止，任务
         # 状态却被置 ▶，用户看到的就是「任务在进行、清单却始终不出现」。
         if not self.editor.materialize_flow_state(name, task_title):
-            self.ai_output_signal.emit(
+            emit(
                 f"⛔ 无法为任务「{task_title or name}」生成流水线状态清单"
                 "（找不到它的 flowref/@FLOW 引用，或该流水线没有节点），已取消执行\n")
             return
@@ -1801,7 +1975,7 @@ class StartWorkPanel(QWidget):
             )
         except Exception as e:  # noqa: BLE001
             system_prompt = ""
-            self.ai_output_signal.emit(f"[警告] 系统提示词构建失败，本次不带：{e}\n")
+            emit(f"[警告] 系统提示词构建失败，本次不带：{e}\n")
 
         # 任务状态回传的目标：正文里 `@FLOW <名>` / flowref 绑定了这条流水线的任务。
         # 优先用 ▶ 带来的（调用处清单的两个定位维度之一），块头部那颗 ▶ 没有任务
@@ -1859,18 +2033,18 @@ class StartWorkPanel(QWidget):
                 session_title=session_title,
             )
             if stored_sid and not session_id:
-                self.ai_output_signal.emit(
+                emit(
                     "♻️ 流程定义已变更：流水线会话已重置（节点结论保留，将从当前节点以新会话续跑）\n"
                 )
             prev_seed = self._seed_prev_result(
                 project_dir, chart_name_key, task_title_key, chart, store_site)
             if session_id:
-                self.ai_output_signal.emit(
+                emit(
                     f"🧵 流水线独立会话：续接 {session_id[:8]}…"
                     f"（.worknode/flow_runs/{flow_run_store.flow_run_hash(chart_name_key, task_title_key, store_site)}/）\n"
                 )
             else:
-                self.ai_output_signal.emit(
+                emit(
                     "🧵 流水线独立会话：本次新建（会话 id 与各节点结论将存到 "
                     ".worknode/flow_runs/ 下该流水线的文件夹）\n"
                 )
@@ -1890,6 +2064,9 @@ class StartWorkPanel(QWidget):
             session_id=session_id,
             session_title=session_title,
         )
+        pr.analysis_owner = source_owner
+        from ui.source_analysis import manager_for
+        manager_for(project_dir).target(source_owner)._source_analysis_cancel = lambda: self.stop_pipeline(pid=pr.pid)
         # 回调经 partial 前置本实例：pipeline_runner 的协议**一行不改**，两条
         # 流水线各拿各的 chart/任务标题/前序结论，写回不会串到别人的清单块。
         pr.runner = PipelineRunner(
@@ -1902,7 +2079,7 @@ class StartWorkPanel(QWidget):
             read_fingerprint=lambda: flow_fence_fingerprint(
                 project_definition_document(self.editor.document_text(), self._project.local_path if self._project else ""), name),
             check_prompt=functools.partial(self._pipeline_check_prompt, pr),
-            log=self._pipeline_log,
+            log=functools.partial(self._pipeline_log, pr),
             progress=functools.partial(self._on_pipeline_progress, pr),
             finished=functools.partial(self._on_pipeline_finished, pr),
             session_reset=functools.partial(self._pipeline_session_reset, pr),
@@ -1910,13 +2087,13 @@ class StartWorkPanel(QWidget):
         )
         self._pipelines[pr.pid] = pr
 
-        self.ai_output_signal.emit(f"\n{'='*60}\n")
-        self.ai_output_signal.emit(f"🔀 流水线「{chart_label(chart)}」开始\n")
-        self.ai_output_signal.emit(f"{'='*60}\n\n")
+        emit(f"\n{'='*60}\n")
+        emit(f"🔀 流水线「{chart_label(chart)}」开始\n")
+        emit(f"{'='*60}\n\n")
         if pr.task_title and self.editor.set_task_status(
             pr.task_title, STATUS_IN_PROGRESS, step_title=pr.origin_step
         ):
-            self.ai_output_signal.emit(f"📋 任务「{pr.task_title}」→ 正在进行\n")
+            emit(f"📋 任务「{pr.task_title}」→ 正在进行\n")
         # 整条流水线只在起跑/结束时切一次运行态（节点间不来回切）
         self.ai_assistant.add_run(pr.pid)
         self.editor.detail_preview.update_flow_pipeline_state(
@@ -2120,18 +2297,18 @@ class StartWorkPanel(QWidget):
         ok, message = check_input_length(prompt, pr.system_prompt)
         if not ok:
             return False, message
-        self.ai_output_signal.emit(
+        self._pipeline_log(pr,
             f"  （当前节点提示词约 {estimate_tokens(prompt)} token）\n")
         return True, ""
 
     def _pipeline_launch(self, pr: PipelineRun, plan, prompt: str, on_finished) -> None:
         """起一次 AI run（一个节点一次）。**严格串行**由执行器保证，此处不并发。"""
         title = f"流水线节点「{plan.id}」"
-        self.ai_output_signal.emit(f"\n{'='*60}\n")
-        self.ai_output_signal.emit(f"【发送给 AI 的完整提示词】{title}\n\n")
-        self.ai_output_signal.emit(prompt)
-        self.ai_output_signal.emit(f"\n{'='*60}\n\n")
-        self.ai_output_signal.emit(f"=== AI 开始处理: {title} ===\n")
+        self._pipeline_log(pr, f"\n{'='*60}\n")
+        self._pipeline_log(pr, f"【发送给 AI 的完整提示词】{title}\n\n")
+        self._pipeline_log(pr, prompt)
+        self._pipeline_log(pr, f"\n{'='*60}\n\n")
+        self._pipeline_log(pr, f"=== AI 开始处理: {title} ===\n")
         self._dispatch_ai_run(
             prompt,
             pr.system_prompt,
@@ -2142,6 +2319,7 @@ class StartWorkPanel(QWidget):
             on_finished=on_finished,
             manage_running=False,  # 起跑/结束各切一次运行态，不在节点间来回切
             run_label=f"{pr.chart_name} · {plan.id}",
+            analysis_owner=pr.analysis_owner,
             # 独立会话：resume 链上会话（首节点为空 = 新建）；init 回传的 id 经
             # sink 更新 pr.session_id 并落盘文件夹（下次 ▶ 续接）
             session_resume_id=pr.session_id,
@@ -2164,7 +2342,7 @@ class StartWorkPanel(QWidget):
                 flow_run_store.save_session_id(
                     self._project.local_path, pr.chart_name, pr.task_title,
                     session_id, pr.store_site)
-            self.ai_output_signal.emit(
+            self._pipeline_log(pr,
                 f"🧵 流水线会话已留存（下次续接）：{session_id[:8]}…\n")
         except Exception:  # noqa: BLE001
             pass
@@ -2192,7 +2370,7 @@ class StartWorkPanel(QWidget):
             self._project.local_path, pr.chart_name, pr.task_title, pr.store_site
         ):
             return False
-        self.ai_output_signal.emit(
+        self._pipeline_log(pr,
             f"♻️ 节点「{node_id}」因会话历史过长失败：已重置流水线会话"
             "（节点结论保留），将以新会话重跑本节点\n")
         pr.session_id = ""
@@ -2209,7 +2387,7 @@ class StartWorkPanel(QWidget):
         if result:
             pr.prev_result = result
             pr.final_result = result
-        self._finish_ai_run(result, f"流水线节点：{node_id}")
+        self._save_ai_result(result, f"流水线节点：{node_id}", emit=functools.partial(self._pipeline_log, pr))
         if result and self._project and self._project.local_path:
             try:
                 flow_run_store.save_node_conclusion(
@@ -2230,8 +2408,8 @@ class StartWorkPanel(QWidget):
             step_title=pr.origin_step,
         ))
 
-    def _pipeline_log(self, text: str) -> None:
-        self.ai_output_signal.emit(text + "\n")
+    def _pipeline_log(self, pr: PipelineRun, text: str) -> None:
+        self._analysis_log(pr.analysis_owner, text + "\n")
 
     def _on_pipeline_progress(self, pr: PipelineRun, done: int, total: int, node_id: str) -> None:
         if pr.chart_name:
@@ -2245,11 +2423,11 @@ class StartWorkPanel(QWidget):
                 pr.chart_name, "done" if ok else "halted", "" if ok else reason,
                 pr.task_title,
             )
-        self.ai_output_signal.emit(("✅ " if ok else "⛔ ") + reason + "\n")
+        self._pipeline_log(pr, ("✅ " if ok else "⛔ ") + reason + "\n")
         if not ok:
             # 会话历史过长（400 max-length）已由 session_reset 自动重置并重跑过
             # （仍失败 = 节点提示词本身过长）；其余失败照常提示续跑路径。
-            self.ai_output_signal.emit(
+            self._pipeline_log(pr,
                 "💡 已完成节点与结论已留存，再点 ▶ 从断点续跑；若因内容过大仍失败，"
                 "请精简该节点内容 / 任务列表后重试\n")
         # 任务状态回传：全部节点跑完 → AI完成。中断**保持「正在进行」**——那正是
@@ -2259,7 +2437,7 @@ class StartWorkPanel(QWidget):
             if self.editor.set_task_ai_result(
                 pr.task_title, conclusion, step_title=pr.origin_step
             ):
-                self.ai_output_signal.emit(
+                self._pipeline_log(pr,
                     f"📋 任务「{pr.task_title}」→ AI完成，结论已回填\n"
                 )
         self.ai_assistant.remove_run(pr.pid)
@@ -2309,7 +2487,7 @@ class StartWorkPanel(QWidget):
         """⚙️ 按钮：打开本项目 AI 配置对话框（默认「概览」页）。"""
         self._open_ai_config()
 
-    # ---- 「代码开发」页动作门面（façade） ----
+    # ---- 「💻 代码」视图动作门面（façade） ----
     # 业务实现只在 StartWorkPanel 一份（勿复制到 MainWindow）；这些公开包装
     # 供 MainWindow._on_code_dev_action 路由到**激活 workspace** 的面板调用。
     # 技能入口 ``pick_temp_skills``（上面）与 ``ai_assistant.trigger()`` 已是公开的。
@@ -2346,13 +2524,28 @@ class StartWorkPanel(QWidget):
         # 「重启会话」：停掉当前 AI 并清 session_id，下次调用重新初始化
         dialog.restart_session_requested.connect(self._restart_ai_session)
         dialog.exec()
+        self._ai_cfg = ai_config.load_config(self._project.local_path)
+        self._refresh_assistant_session_usage()
         self.editor._refresh_preview()
+        # 配置可能改了技能/工具 → 悬浮窗运行配置卡的候选与勾选态重推
+        self._sync_ai_window_choices()
+
+    def _run_cfg_fallback(self):
+        """cfg=None 时的兜底链：_ai_cfg 缓存 > 项目配置 > 默认配置。
+
+        无项目（关 Tab 后悬浮窗信号迟到等）回默认配置，勿把 None 喂给
+        load_config（TypeError）。"""
+        cfg = getattr(self, "_ai_cfg", None)
+        if cfg is not None:
+            return cfg
+        project_dir = self._project.local_path if self._project else None
+        return (ai_config.load_config(project_dir) if project_dir
+                else ai_config.default_config())
 
     def _configured_skills(self, cfg=None, curated=None) -> list[str]:
         """配置层技能列表（**不含** `_temp_skills` 临时覆盖）：上下文清单优先，否则项目配置。"""
         if cfg is None:
-            project_dir = self._project.local_path if self._project else None
-            cfg = getattr(self, "_ai_cfg", None) or ai_config.load_config(project_dir)
+            cfg = self._run_cfg_fallback()
         if curated is None:
             curated = self._active_curated()
         if curated is not None and curated.skills is not None:
@@ -2368,6 +2561,19 @@ class StartWorkPanel(QWidget):
         if self._temp_skills is not None:
             return list(self._temp_skills)
         return self._configured_skills(cfg, curated)
+
+    def _tools_for_run(self, cfg=None) -> list[str]:
+        """本次 AI 调用的工具白名单：悬浮窗运行配置卡的临时覆盖 > 项目配置。
+
+        与 `_skills_for_run` 同款会话级临时语义（内存态、重启恢复）；全不选时
+        宿主已把 `_temp_tools` 落回 None → 返回配置层（配置层空表再由
+        run_ai/配置加载回默认白名单，两层兜底语义一致）。
+        """
+        if self._temp_tools is not None:
+            return list(self._temp_tools)
+        if cfg is None:
+            cfg = self._run_cfg_fallback()
+        return list(getattr(cfg, "allowed_tools", None) or [])
 
     def _restart_ai_session(self) -> None:
         """对话框「重启会话」：停掉本项目 AI 会话并清项目 session_id，下次全新开始。"""
@@ -2485,6 +2691,10 @@ class StartWorkPanel(QWidget):
             "/context-mirror [文件] - 查看本项目上下文清单；带文件则算影响面\n"
             "/help       - 显示此帮助\n"
             "Shift+Enter 换行，Enter 执行\n"
+            "路径基准：相对路径默认相对于当前项目根目录；绝对路径按原路径处理。\n"
+            "提交规则：未经明确要求或确认，AI 不得自行 commit、push 或执行等价提交/发布操作。\n"
+            "loop 的仓库执行目录不会自动改变此基准；需要其他基准时请明确说明。\n"
+            "找不到指定路径时，AI 应报告检查的绝对路径，不得擅自修改其他位置的同名文件。\n"
             "========================\n\n"
         )
 
@@ -2743,7 +2953,7 @@ class StartWorkPanel(QWidget):
                     "auto_handoff_tokens": cfg.auto_handoff_tokens,
                 "model": getattr(cfg, "model", ""),
                 "fallback_model": getattr(cfg, "fallback_model", ""),
-                "allowed_tools": getattr(cfg, "allowed_tools", []),
+                "allowed_tools": self._tools_for_run(cfg),  # 所见即所发：含悬浮窗临时选择
                 "disallowed_tools": getattr(cfg, "disallowed_tools", []),
                 "max_turns": getattr(cfg, "max_turns", 0),
                 "permission_mode": getattr(cfg, "permission_mode", ""),
@@ -3396,8 +3606,9 @@ class StartWorkPanel(QWidget):
             result["compact"] = True
         return result
 
-    def _save_ai_result(self, result: str, step_title: str) -> None:
+    def _save_ai_result(self, result: str, step_title: str, emit=None) -> None:
         """保存 AI 执行结果到 .worknode/results/ 目录"""
+        emit = emit or self.ai_output_signal.emit
         import datetime
         import random
 
@@ -3427,9 +3638,9 @@ class StartWorkPanel(QWidget):
             # rel_path = os.path.relpath(filepath, self._project.local_path)
             # self._add_output_to_step(rel_path)
 
-            self.ai_output_signal.emit(f"\n[结果已保存] {filepath}\n")
+            emit(f"\n[结果已保存] {filepath}\n")
         except Exception as e:
-            self.ai_output_signal.emit(f"\n[错误] 保存结果失败: {e}\n")
+            emit(f"\n[错误] 保存结果失败: {e}\n")
 
     def _add_output_to_step(self, filepath: str) -> None:
         """在当前步骤的编辑器中添加 @OUTPUT 标记"""

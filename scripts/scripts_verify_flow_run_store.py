@@ -261,7 +261,8 @@ def main() -> None:
 
         f_body = _func_src(sw, "_on_flow_run_requested")
         check("起跑调 ensure_run_state", "flow_run_store.ensure_run_state(" in f_body)
-        check("起跑做指纹比对", "flow_fence_fingerprint(self.editor.document_text(), name)" in f_body)
+        check("起跑做指纹比对（整份定义文档，勿回退成 editor_text 裸取）",
+              "flow_fence_fingerprint(project_definition_document(self.editor.document_text()" in f_body)
         check("起跑 seed 前序结论", "self._seed_prev_result(" in f_body)
         check("PipelineRun 带会话与 seed", "prev_result=prev_seed" in f_body
               and "session_id=session_id" in f_body)

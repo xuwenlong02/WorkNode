@@ -183,15 +183,17 @@ with tempfile.TemporaryDirectory() as tmp:
     win._bind_workspace_project(ctx, proj)
     assert ctx.ai_out_project_dir == proj, "ai_out_project_dir 未更新"
     assert ctx.ai_output_shown is True, "装载后不再抢 Dock"
-    # legacy 已迁移 + 两个标签（历史输出 + sid-2222）
+    # legacy 已迁移为 ai_out/_legacy.md（文件保留；公共面板只装主线标签，
+    # 非主线会话经「查看AI分析」独立窗口查看，legacy 不再进标签）
     tabs = ctx.ai_output
     assert not os.path.exists(os.path.join(proj, ".worknode", "ai_out.md")), "旧文件应被迁移"
-    labels = [tabs.tabText(i) for i in range(tabs.count())]
-    assert "历史输出" in labels and any("sid-2222"[:8] in l for l in labels), str(labels)
-    # 主线激活 + legacy 内容在历史输出标签（切过去才物化，惰性）
+    legacy_md = os.path.join(proj, ".worknode", "ai_out", "_legacy.md")
+    with open(legacy_md, encoding="utf-8") as f:
+        assert "已有记录" in f.read(), "旧内容应在 _legacy.md 保留"
+    assert tabs.count() == 1 and tabs.tabText(0) == "主线·" + "sid-2222"[:8], \
+        [tabs.tabText(i) for i in range(tabs.count())]
+    # 主线激活（唯一标签）
     assert tabs.main_preview() is tabs.session_view("sid-2222"), "主线会话应被激活"
-    tabs.setCurrentWidget(tabs._widgets["_legacy"])
-    assert "已有记录" in tabs._views["_legacy"].buffer, "历史输出标签应含旧内容"
 
     # 横幅 → 主线会话文件 + 主线标签
     win._append_ai_output_ctx(ctx, "\n=== 新的分析 ===\n")
@@ -216,7 +218,7 @@ with tempfile.TemporaryDirectory() as tmp:
     win._append_ai_output_ctx(ctx, "无项目输出\n")
     assert "无项目输出" in ctx.ai_output.main_preview().buffer
 
-print("[OK] _bind_workspace_project（legacy 迁移标签 / 横幅落主线或 _main / 空目录占位）")
+print("[OK] _bind_workspace_project（只装主线标签 / legacy 迁移保留 / 横幅落主线或 _main / 空目录占位）")
 
 # 2a. Phase 3 后 workspace 不再切项目（面板一 Tab 一项目），
 # 绑定方法不再承担「切换时停 AI」——主窗口源码不得再含切换停止调度
@@ -243,10 +245,14 @@ with tempfile.TemporaryDirectory() as tmp:
     tabs2 = ctx2.ai_output
 
     # 3.1 SKILL 自定义目标：不落盘、不进会话标签
+    #     （assistant 首段前会先落一行 analysis 相位标记——`_set_output_phase`
+    #      经 _display_ai 广播，自定义目标同样收到，属预期）
     skill_out = FakePreview()
     rs = ctx2.begin_run(output_widget=skill_out)
     win2._handle_ai_output(ctx2, rs.run_id, "一段流式文本", "assistant")
-    assert skill_out.buffer == "一段流式文本", "自定义目标未收到流式输出"
+    assert skill_out.buffer.endswith("一段流式文本"), \
+        f"自定义目标未收到流式输出，实际 {skill_out.buffer!r}"
+    assert "AI_PHASE:analysis" in skill_out.buffer, "assistant 应先落 analysis 相位标记"
     win2._handle_ai_output(ctx2, rs.run_id, "🔧 Bash: ls", "tool_use(t_1)")
     assert ("placeholder", "t_1", "Bash: ls") in skill_out.calls, "占位符未路由到自定义目标"
     win2._handle_ai_output(ctx2, rs.run_id, "✅ 成功\n内容", "tool_result(t_1)")
@@ -256,11 +262,14 @@ with tempfile.TemporaryDirectory() as tmp:
         "SKILL run 不应物化任何会话标签"
 
     # 3.2 resume run：起跑即绑 sid 标签，输出直接落 sid 文件
+    #     （assistant 首段前会先落一行 analysis 相位标记，与 §3.1 同理）
     rs2 = ctx2.begin_run(session_id="S1resume0000")
     assert tabs2._run_keys.get(rs2.run_id) == "sid:S1resume0000", "起跑即绑 sid 标签"
     win2._handle_ai_output(ctx2, rs2.run_id, "resume 的输出\n", "assistant")
-    assert ai_output.read_session_output(proj, "S1resume0000") == "resume 的输出\n", \
-        "resume run 应直接写 sid 文件"
+    sid_text = ai_output.read_session_output(proj, "S1resume0000")
+    assert sid_text.endswith("resume 的输出\n"), \
+        f"resume run 应直接写 sid 文件，实际 {sid_text!r}"
+    assert "AI_PHASE:analysis" in sid_text, "resume run 也应先落 analysis 相位标记"
 
     # 3.3 新会话时序：临时标签 → backlog → init 绑定 → 按序 flush
     rs3 = ctx2.begin_run(label="手动运行")
@@ -314,7 +323,28 @@ with tempfile.TemporaryDirectory() as tmp:
     assert tabs2.session_view("S1new0000000").buffer == before, \
         "run 结束后迟到信号不应再写面板"
 
-print("[OK] run 路由（skill 不落盘 / resume 直落 / 新会话时序 / 兜底 _main / 迟到信号）")
+    # 3.6 真轻量 ctx（"_skill"，ai_output=None）run 全链路不炸：begin 分组 /
+    #     流式 / init 绑定 / 收尾都不许对 None 调 owns（真机事故：技能工作台
+    #     「AI 审查」→ run_ai(workspace_key='_skill') → _begin_run_group 崩）
+    skill_ctx = FakeCtx("_skill", lightweight=True)
+    assert skill_ctx.ai_output is None, "轻量 ctx 不建 AI 输出容器"
+    win2._workspaces["_skill"] = skill_ctx
+    skill_out = FakePreview()
+    before_keys = [o.key for o in ai_output.list_session_outputs(proj)]
+    rs_sk = skill_ctx.begin_run(output_widget=skill_out)
+    rid_sk = rs_sk.run_id
+    win2._begin_run_group(skill_ctx, rs_sk)          # 曾在此 AttributeError
+    win2._handle_ai_output(skill_ctx, rid_sk, "审查输出\n", "assistant")
+    assert "审查输出" in skill_out.buffer, "轻量 ctx 流式应进自定义目标"
+    win2._handle_session_bound(skill_ctx, rid_sk, "S1skill000000")  # owns 守卫
+    assert rs_sk.session_id == "S1skill000000", "绑定仍应记录会话 id"
+    win2._handle_ai_finished(skill_ctx, rid_sk, 0)   # 收尾 _end_run_group 守卫
+    assert "=== AI 调用完成" in skill_out.buffer, "收尾横幅应进自定义目标"
+    after_keys = [o.key for o in ai_output.list_session_outputs(proj)]
+    assert after_keys == before_keys, f"轻量 ctx 不得新增会话文件：{after_keys}"
+    del win2._workspaces["_skill"]
+
+print("[OK] run 路由（skill 不落盘 / resume 直落 / 新会话时序 / 兜底 _main / 迟到信号 / 轻量 ctx 全链路）")
 
 # ---------- 3a. 双 workspace 的 ai_out/ 隔离 ----------
 with tempfile.TemporaryDirectory() as tmp:
@@ -397,20 +427,8 @@ def make_menu_window():
 
     win.stacked_widget = _Stack()
 
-    class _EditorStack:
-        """代码开发页编辑器栈桩（_output_area_visible：0=占位·无项目 / 1=已激活）"""
-
-        def __init__(self):
-            self._idx = 0
-
-        def setCurrentIndex(self, i):
-            self._idx = i
-
-        def currentIndex(self):
-            return self._idx
-
-    win._editor_stack = _EditorStack()
-
+    # （合并「代码开发」后无编辑器栈：任务/代码切换在项目 Tab 容器内部，
+    # 门控只看 _is_start_page——开始工作页 ∧ 项目 Tab，视图不参与）
     class _Tabs:
         """项目 Tab 桩：🏠 首页（Tab 0）不算开始工作态（_is_start_page 的
         第二条件），默认停在项目 Tab 模拟「已开项目」"""
@@ -438,18 +456,19 @@ mw._on_menu_changed(2)
 assert all(d._visible is False for d in mw._output_docks), "其它界面应隐藏输出 Dock"
 assert all(d._action_enabled is False for d in mw._output_docks), \
     "其它界面 toggleViewAction 置灰（防视图菜单把 Dock 拉进无关页面）"
-# 代码开发页共享输出（用户需求）：已激活项目 → 显示；占位页（无项目）→ 全隐
+# 任务/代码视图共享输出（用户需求，合并进项目 Tab 后）：门控只看
+# 「开始工作页 ∧ 项目 Tab」——「💻 代码」视图不参与（ProjectWorkTab 纯 UI，
+# 行为面由 scripts_verify_code_dev_page §6 / view_layout §2n / autohide §10 覆盖）。
+# 现在的页 1 = 工作产出（非开始工作页）：同其它页全隐让位
 mw._on_menu_changed(1)
 assert all(d._visible is False for d in mw._output_docks), \
-    "代码开发页无项目（占位页）应隐藏输出 Dock"
+    "非开始工作页（工作产出）应隐藏输出 Dock"
 assert all(d._action_enabled is False for d in mw._output_docks), \
-    "占位页 toggleViewAction 同样置灰"
-mw._editor_stack.setCurrentIndex(1)
-mw._on_menu_changed(1)
+    "非开始工作页 toggleViewAction 置灰（防视图菜单把 Dock 拉进无关页面）"
+mw._on_menu_changed(0)
 assert all(d._visible is True for d in mw._output_docks), \
-    "代码开发页已激活项目应共享显示输出 Dock（与开始工作页同一组实例）"
-assert mw._output_docks[0]._raised, "代码开发页同样提升 AI 输出 Dock"
-mw._editor_stack.setCurrentIndex(0)
+    "开始工作页项目 Tab 内任务/代码两视图共享显示输出 Dock（同一组实例）"
+assert mw._output_docks[0]._raised, "开始工作页提升 AI 输出 Dock"
 # 用户关掉的 Dock（意图 False）切走再切回**仍然隐藏**，且意图不被门控污染
 mw._dock_visible_intent["Log"] = False
 mw._on_menu_changed(0)

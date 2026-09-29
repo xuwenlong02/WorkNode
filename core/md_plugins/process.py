@@ -15,6 +15,7 @@
 """
 
 import re
+import base64
 from dataclasses import replace
 from html import escape
 
@@ -93,6 +94,8 @@ def extract_plugin_fences(
                     f'<p>{escape(str(exc))}</p><pre>{escape(m.group(0))}</pre></div>')
         if not html:
             return ""  # 插件渲染为空（无内容）则不占位
+        source = base64.b64encode(m.group(0).encode('utf-8')).decode('ascii')
+        html = f'<div data-wb-plugin-source="{source}">{html}</div>'
         token = f"<!-- MDPLUGIN_{len(tokens)} -->"
         tokens.append((token, html))
         if token_spans is not None:

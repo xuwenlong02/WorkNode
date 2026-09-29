@@ -33,10 +33,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSignal, QSize
+from PyQt6.QtGui import QTextDocument, QPalette, QShortcut, QKeySequence
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QLineEdit, QPlainTextEdit, QPushButton, QStackedWidget, QWidget, QComboBox, QScrollArea,
+    QStyledItemDelegate, QStyle, QCheckBox, QMenu,
 )
 
 from core.md_plugins.params import format_fence_info
@@ -76,7 +78,7 @@ PLUGIN_FORMS: dict[str, list[FormField]] = {
         FormField("concurrency", "并发数（默认 1，最多为元素数量）", default="1"),
         FormField("items", "容器元素（每行一个仓库路径、名称或 URL）", "E:/repos/repo-a\nE:/repos/repo-b", multiline=True),
         FormField("prompt", "每项的目标 / 约束（支持 {{item}}、{{index}}、{{total}}）", multiline=True, default="分析 {{item}}，保持兼容，只修改必要文件。"),
-        FormField("execution", "执行内容（### 子任务、flowref 引用或内嵌 flowchart，按顺序执行）", multiline=True),
+        FormField("execution", "执行内容（散文任务、tasklist、流程引用或其他可执行插件）", multiline=True),
     ],
     "gitbash": [
         FormField("command", "要执行的命令", "npm run build", multiline=True),
@@ -96,7 +98,7 @@ PLUGIN_FORMS: dict[str, list[FormField]] = {
     "tasklist": [
         FormField("title", "列表标题", default="任务列表"),
         FormField(
-            "tasks", "任务清单（每行一个任务）",
+            "tasks", "任务清单（逐项添加，每项支持多行正文）",
             "修复登录 Bug\n优化首页加载", multiline=True),
     ],
     "flowchart": [
@@ -192,13 +194,15 @@ def build_fence(name: str, values: dict[str, str]) -> tuple[str, str]:
 
     if name == "tasklist":
         title = val("title") or "任务列表"
-        tasks = _lines(val("tasks"))
+        supplied = values.get("tasks", [])
+        tasks = [t.strip() for t in supplied if t.strip()] if isinstance(supplied, list) else _lines(supplied)
         if not tasks:
             return "", ""
         body = "\n".join(f"- [ ] {t}" for t in tasks)
         # 标题写 info string 参数区（新语法）：不占正文首行，避免跟首个任务冲突
         info = format_fence_info("tasklist", {"name": title})
-        return f"```{info}\n{body}\n```", ""
+        mark = '`' * max(3, max((len(m) + 1 for m in re.findall(r'`{3,}', body)), default=3))
+        return f"{mark}{info}\n{body}\n{mark}", ""
 
     if name == "flowchart":
         fname = val("name")
@@ -273,6 +277,177 @@ def build_fence(name: str, values: dict[str, str]) -> tuple[str, str]:
     return "", ""
 
 
+class _TaskPreviewDelegate(QStyledItemDelegate):
+    def _document(self, option, index):
+        doc = QTextDocument()
+        doc.setDefaultFont(option.font)
+        doc.setMarkdown(index.data(Qt.ItemDataRole.UserRole) or '')
+        doc.setTextWidth(max(100, option.rect.width() - 24))
+        return doc
+
+    def paint(self, painter, option, index):
+        painter.save()
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        painter.fillRect(option.rect, option.palette.highlight() if selected else option.palette.base())
+        doc = self._document(option, index)
+        from PyQt6.QtGui import QAbstractTextDocumentLayout
+        context = QAbstractTextDocumentLayout.PaintContext()
+        context.palette = option.palette
+        if selected:
+            context.palette.setColor(QPalette.ColorRole.Text, option.palette.highlightedText().color())
+        painter.setClipRect(option.rect)
+        painter.translate(option.rect.left() + 12, option.rect.top() + 8)
+        doc.documentLayout().draw(painter, context)
+        painter.restore()
+
+    def sizeHint(self, option, index):
+        return QSize(100, max(56, int(self._document(option, index).size().height()) + 16))
+
+
+class TaskItemsEditor(QWidget):
+    textChanged = pyqtSignal()
+
+    def __init__(self):
+        super().__init__()
+        self._tasks = []
+        self._selected = -1
+        self._new_text = ''
+        self.box = QVBoxLayout(self)
+        self.box.setContentsMargins(0, 0, 0, 0)
+        self.box.setSpacing(8)
+        self.mode_label = QLabel('新任务')
+        self.box.addWidget(self.mode_label)
+        self.editor = QPlainTextEdit()
+        self.editor.setFixedHeight(130)
+        self.editor.setPlaceholderText('首行填写标题，后续行填写说明；支持 Markdown')
+        shortcut = QShortcut(QKeySequence('Ctrl+Return'), self.editor)
+        shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        shortcut.activated.connect(lambda: self.add_task())
+        self.box.addWidget(self.editor)
+        actions = QHBoxLayout()
+        self.add_button = QPushButton('增加任务')
+        self.add_button.setObjectName('primaryBtn')
+        self.remove_button = QPushButton('删除任务')
+        self.new_button = QPushButton('新任务')
+        self.add_button.setToolTip('加入下方列表并继续输入（Ctrl+Enter）')
+        for button in (self.add_button, self.remove_button, self.new_button):
+            button.setFixedHeight(_BTN_MIN_H)
+            actions.addWidget(button)
+        actions.addStretch()
+        self.box.addLayout(actions)
+        self.count_label = QLabel('还没有任务 · 在上方输入，按 Ctrl+Enter 添加')
+        self.box.addWidget(self.count_label)
+        self.preview = QListWidget()
+        self.preview.setItemDelegate(_TaskPreviewDelegate(self.preview))
+        self.preview.setSpacing(6)
+        self.preview.setMinimumHeight(160)
+        self.preview.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.preview.setWordWrap(True)
+        self.preview.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.preview.customContextMenuRequested.connect(self._item_menu)
+        self.box.addWidget(self.preview)
+        self.preview.currentRowChanged.connect(self._select)
+        self.editor.textChanged.connect(self._input_changed)
+        self.add_button.clicked.connect(lambda: self.add_task())
+        self.remove_button.clicked.connect(self._remove)
+        self.new_button.clicked.connect(self._new)
+        self._input_changed()
+
+    def _item_menu(self, pos):
+        item = self.preview.itemAt(pos)
+        if item is None:
+            return
+        self.preview.setCurrentItem(item)
+        menu = QMenu(self)
+        up = menu.addAction('上移')
+        down = menu.addAction('下移')
+        menu.addSeparator()
+        delete = menu.addAction('删除任务')
+        up.setEnabled(self._selected > 0)
+        down.setEnabled(self._selected < len(self._tasks) - 1)
+        chosen = menu.exec(self.preview.viewport().mapToGlobal(pos))
+        if chosen is delete:
+            self._remove()
+        elif chosen in (up, down):
+            index = self._selected
+            target = index + (-1 if chosen is up else 1)
+            tasks = self.tasks()
+            tasks[index], tasks[target] = tasks[target], tasks[index]
+            pending = self._new_text
+            self.set_tasks(tasks)
+            self._new_text = pending
+            self.preview.setCurrentRow(target)
+
+    def _input_changed(self):
+        text = self.editor.toPlainText()
+        self.add_button.setEnabled(bool(text.strip()))
+        self.remove_button.setEnabled(self._selected >= 0)
+        self.new_button.setVisible(self._selected >= 0)
+        if self._selected >= 0 and text.strip():
+            self._tasks[self._selected] = text
+            self.preview.item(self._selected).setData(Qt.ItemDataRole.UserRole, text)
+        elif self._selected < 0:
+            self._new_text = text
+        self.textChanged.emit()
+
+    def _select(self, index):
+        self._selected = index
+        self.mode_label.setText(f'编辑任务 {index + 1} · 修改自动保存' if index >= 0 else '新任务')
+        self.add_button.setText('完成修改' if index >= 0 else '增加任务')
+        self.editor.setPlainText(self._tasks[index] if index >= 0 else self._new_text)
+        self._input_changed()
+
+    def _new(self):
+        self.preview.setCurrentRow(-1)
+        self._select(-1)
+        self.editor.setFocus()
+
+    def add_task(self, text=None):
+        supplied = text is not None
+        text = self.editor.toPlainText() if text is None else text
+        if not text.strip():
+            return
+        if supplied or self._selected < 0:
+            self._tasks.append(text)
+            item = QListWidgetItem()
+            item.setData(Qt.ItemDataRole.UserRole, text)
+            self.preview.addItem(item)
+        else:
+            self._tasks[self._selected] = text
+        if self._selected < 0:
+            self._new_text = ''
+        self._new()
+        self.preview.scrollToBottom()
+        self.count_label.setText(f'任务预览 · {len(self._tasks)} 项 · 点击可修改')
+        self.textChanged.emit()
+
+    def _remove(self):
+        index = self._selected
+        if index < 0:
+            return
+        self.preview.blockSignals(True)
+        self.preview.takeItem(index)
+        del self._tasks[index]
+        self.preview.blockSignals(False)
+        self._new()
+        self.count_label.setText(f'任务预览 · {len(self._tasks)} 项 · 点击可修改')
+        self.textChanged.emit()
+
+    def set_tasks(self, tasks):
+        self.preview.blockSignals(True)
+        self.preview.clear()
+        self._tasks = []
+        self._selected = -1
+        self._new_text = ''
+        self.preview.blockSignals(False)
+        for text in tasks:
+            self.add_task(text)
+        self._new()
+
+    def tasks(self):
+        return list(self._tasks)
+
+
 class PluginInsertDialog(QDialog):
     """「添加插件」引导式填写对话框（左选插件 → 右填字段 → 底部源码/渲染预览）。"""
 
@@ -296,6 +471,7 @@ class PluginInsertDialog(QDialog):
         # 兜底形态=直接编辑模板原文时的多行框
         self._raw_edit: QPlainTextEdit | None = None
         self._result: tuple[str, str] = ("", "")
+        self._direct_tasklist = plugin_name == 'tasklist'
 
         root = QVBoxLayout(self)
         root.setContentsMargins(14, 14, 14, 14)
@@ -374,6 +550,9 @@ class PluginInsertDialog(QDialog):
         self.insert_btn.clicked.connect(self._on_insert)
         btn_row.addWidget(self.insert_btn)
         root.addLayout(btn_row)
+        self.advanced_preview = QCheckBox('查看完整源码 / 渲染效果')
+        self.advanced_preview.toggled.connect(self._update_tasklist_layout)
+        btn_row.insertWidget(0, self.advanced_preview)
 
         # 预选插件（右键子菜单点的那一项）；setCurrentRow 已同步触发
         # _build_form，仅在未触发（如 TEMPLATES 为空）时兜底建一次
@@ -381,6 +560,27 @@ class PluginInsertDialog(QDialog):
         self.template_list.setCurrentRow(row if row >= 0 else 0)
         if not self._form_built:
             self._build_form()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._form_plugin == 'tasklist':
+            for i in range(self._form_box.count()):
+                widget = self._form_box.itemAt(i).widget()
+                if isinstance(widget, TaskItemsEditor):
+                    widget.editor.setFocus()
+                    break
+
+    def _update_tasklist_layout(self, *_):
+        is_tasks = self._form_plugin == 'tasklist'
+        advanced = not is_tasks or self.advanced_preview.isChecked()
+        self.template_list.setVisible(not self._direct_tasklist)
+        self.advanced_preview.setVisible(is_tasks)
+        for widget in (self.preview_label, self.preview_toggle_btn, self.preview_stack):
+            widget.setVisible(advanced)
+        self.setWindowTitle('添加任务列表' if is_tasks else '添加插件')
+        if is_tasks:
+            self.summary_label.setText('把要做的事逐项记下来\nCtrl+Enter 添加下一项 · 点击下方任务修改 · 右键调整顺序')
+        self.form_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
 
     # ---- 公共接口 ----
 
@@ -431,6 +631,7 @@ class PluginInsertDialog(QDialog):
 
         self._form_plugin = tpl.name
         self.summary_label.setText(f"🧩 {tpl.name} — {tpl.summary}")
+        self._update_tasklist_layout()
         cached = self._value_cache.get(tpl.name, {})
         fields = PLUGIN_FORMS.get(tpl.name)
         if fields:
@@ -439,14 +640,25 @@ class PluginInsertDialog(QDialog):
                 edit.setProperty("wb_field_key", f.key)
                 edit.setProperty("wb_required", f.required)
                 initial = cached.get(f.key, f.default)
-                if isinstance(edit, QComboBox):
+                if isinstance(edit, TaskItemsEditor):
+                    edit.set_tasks(initial if isinstance(initial, list) else _lines(initial))
+                    draft = cached.get('__task_input__', {})
+                    edit._new_text = draft.get('new', '')
+                    selected = draft.get('selected', -1)
+                    if 0 <= selected < len(edit.tasks()):
+                        edit.preview.setCurrentRow(selected)
+                    else:
+                        edit._new()
+                elif isinstance(edit, QComboBox):
                     edit.setCurrentText(initial)
                 elif isinstance(edit, QPlainTextEdit):
                     edit.setPlainText(initial)
                 else:
                     edit.setText(initial)
-                self._form_box.addWidget(QLabel(f.label))
-                self._form_box.addWidget(edit)
+                label = QLabel(f.label)
+                label.setVisible(not isinstance(edit, TaskItemsEditor))
+                self._form_box.addWidget(label)
+                self._form_box.addWidget(edit, 1 if isinstance(edit, TaskItemsEditor) else 0)
         else:
             # 兜底：没配引导表单的插件 → 直接编辑模板原文（不退回裸插）
             self._raw_edit = QPlainTextEdit()
@@ -461,7 +673,10 @@ class PluginInsertDialog(QDialog):
         """造一个输入控件（多行 QPlainTextEdit / 单行 QLineEdit），挂变更刷新。
 
         字号跟随应用默认（不硬编码小字，用户抱怨「太窄了字显示不下」）。"""
-        if field.choices:
+        if field.key == 'tasks':
+            edit = TaskItemsEditor()
+            edit.textChanged.connect(self._refresh_preview)
+        elif field.choices:
             edit = QComboBox()
             edit.addItems(list(field.choices))
             edit.setMinimumHeight(_INPUT_MIN_H)
@@ -487,6 +702,11 @@ class PluginInsertDialog(QDialog):
         if not self._form_plugin:
             return
         values = self.collect_values()
+        for i in range(self._form_box.count()):
+            widget = self._form_box.itemAt(i).widget()
+            if isinstance(widget, TaskItemsEditor):
+                values['__task_input__'] = dict(new=widget._new_text, selected=widget._selected)
+                values['tasks'] = widget.tasks()
         if self._raw_edit is not None:
             values["__raw__"] = self._raw_edit.toPlainText()
         self._value_cache[self._form_plugin] = values
@@ -502,7 +722,11 @@ class PluginInsertDialog(QDialog):
             key = w.property("wb_field_key")
             if not key:
                 continue
-            if isinstance(w, QPlainTextEdit):
+            if isinstance(w, TaskItemsEditor):
+                values[key] = w.tasks()
+                if w._selected < 0 and w.editor.toPlainText().strip():
+                    values[key].append(w.editor.toPlainText())
+            elif isinstance(w, QPlainTextEdit):
                 values[key] = w.toPlainText()
             elif isinstance(w, QLineEdit):
                 values[key] = w.text()
@@ -519,8 +743,14 @@ class PluginInsertDialog(QDialog):
         if not fields:
             return []  # 兜底原文框：有内容即可（_on_insert 里校验非空）
         values = self.collect_values()
+        for i in range(self._form_box.count()):
+            widget = self._form_box.itemAt(i).widget()
+            if isinstance(widget, TaskItemsEditor):
+                if widget._selected >= 0 and not widget.editor.toPlainText().strip():
+                    return ['任务内容不能为空；如不需要该任务，请点击「删除任务」']
         return [f.label for f in fields
-                if f.required and not (values.get(f.key) or "").strip()]
+                if f.required and not (any(t.strip() for t in values[f.key])
+                    if isinstance(values.get(f.key), list) else (values.get(f.key) or "").strip())]
 
     def _current_fence(self) -> tuple[str, str]:
         """现算当前表单将生成的围栏（兜底形态直接取原文框内容）。"""
@@ -568,6 +798,12 @@ class PluginInsertDialog(QDialog):
         fence, _anchor = self._current_fence()
         missing = self._missing_required()
         self.insert_btn.setEnabled(bool(fence) and not missing)
+        if self._form_plugin == 'tasklist':
+            count = len(self.collect_values().get('tasks', []))
+            self.insert_btn.setText(f'插入任务列表（{count} 项）' if count else '插入任务列表')
+            self.insert_btn.setToolTip('最后一项还在输入框也可以直接插入，会一并保存')
+        else:
+            self.insert_btn.setText('✅ 插入')
         if missing:
             self.preview_edit.setPlaceholderText(
                 f"必填项还没填完：{'、'.join(missing)}")
@@ -579,7 +815,7 @@ class PluginInsertDialog(QDialog):
 
     def _on_insert(self) -> None:
         fence, anchor = self._current_fence()
-        if not fence:
+        if not fence or self._missing_required():
             return  # 必填缺失（按钮本就置灰，这里兜底）
         self._result = (fence, anchor)
         self.accept()

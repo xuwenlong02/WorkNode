@@ -125,12 +125,8 @@ def main() -> int:
         stack.addWidget(QWidget())
         stack.addWidget(QWidget())
         win.stacked_widget = stack
-        # _output_area_visible 的代码开发页条件：_editor_stack（0=占位页·无项目
-        # / 1=某项目的编辑器页）；默认停在占位页，测试里按需切
-        estack = QStackedWidget()
-        estack.addWidget(QWidget())  # 0 - 占位（无项目）
-        estack.addWidget(QWidget())  # 1 - 项目编辑器页
-        win._editor_stack = estack
+        # （合并「代码开发」后门控不再有第二栈：任务/代码切换在项目 Tab 容器
+        # ProjectWorkTab 内部，两视图共享输出区——门控只看 _is_start_page）
         # _is_start_page 的第二条件：项目 Tab（0=🏠 首页 / >0=项目）——首页
         # 不算开始工作态（输出 Dock 门控）；默认停在项目 Tab 模拟「已开项目」
         tabs = QTabWidget()
@@ -316,7 +312,7 @@ def main() -> int:
           "_output_auto_hidden" not in _func_body(src, "_save_layout"))
     check("4m 不接线 visibilityChanged（既有守卫不回退）",
           "visibilityChanged.connect" not in src)
-    check("4n 抽屉条与输出 Dock 同点收敛：输出页态（开始工作/代码开发）常驻 + 箭头按全隐态翻转",
+    check("4n 抽屉条与输出 Dock 同点收敛：开始工作页（任务/代码两视图）常驻 + 箭头按全隐态翻转",
           "self._drawer_strip.setVisible(outputs_allowed)" in
           _func_body(src, "_apply_dock_visibility_for_page")
           and "_sync_drawer_strip_arrow(all_output_hidden)" in
@@ -370,18 +366,23 @@ def main() -> int:
     win._on_auto_hide_toggled(True)
     check("5e 重开 = 恢复计时（开始工作页）",
           win._output_idle_timer.isActive() and win._auto_hide_enabled() is True)
-    # 5f 非输出页态不计时（门控本就全隐）：代码开发页占位页（无项目）不算
+    # 5f 非输出页态不计时（门控本就全隐）：其它页（如工作产出）不算
     win.stacked_widget.setCurrentIndex(1)
-    win._editor_stack.setCurrentIndex(0)  # 代码开发页·占位（无项目）
     win._output_idle_timer.stop()
     win._restart_output_idle_timer()
-    check("5f 代码开发页无项目（占位页）不武装计时", win._output_idle_timer.isActive() is False)
-    win._editor_stack.setCurrentIndex(1)  # 代码开发页·已激活项目
-    win._restart_output_idle_timer()
-    check("5f2 代码开发页已激活项目 → 武装计时（输出与开始工作页共享）",
-          win._output_idle_timer.isActive() is True)
-    win._editor_stack.setCurrentIndex(0)
+    check("5f 非开始工作页不武装计时", win._output_idle_timer.isActive() is False)
     win.stacked_widget.setCurrentIndex(0)
+    # 5f2 任务/代码两视图共享计时：合并后「💻 代码」在项目 Tab 容器内部切换，
+    # 视图不参与门控（ProjectWorkTab.view_changed 不接任何 MainWindow 逻辑）
+    from ui.components.project_work_tab import ProjectWorkTab, VIEW_CODE, VIEW_TASK
+    ctab = ProjectWorkTab(QWidget())
+    ctab.set_view(VIEW_CODE)
+    win._restart_output_idle_timer()
+    check("5f2 开始工作页项目 Tab → 武装计时（任务/代码视图无差）",
+          win._output_area_visible() is True
+          and win._output_idle_timer.isActive() is True)
+    ctab.set_view(VIEW_TASK)
+    ctab.deleteLater()
 
     # ══════════════════ 6. dock_intent 往返不被自动隐藏污染 ══════════════════
     act_ai.setChecked(True)               # 先把 AI 输出意图还原为开
@@ -540,40 +541,41 @@ def main() -> int:
     win.project_tabs.setCurrentIndex(1)
     win._on_output_area_context_changed()
 
-    # ══════════════════ 10. 代码开发页：输出共享 + 空闲自动隐藏照常 ══════════════════
-    # 用户需求：代码开发界面也要输出窗口（终端/AI 输出，与开始工作页共享**同一
-    # 组 Dock 实例**）。门控 = _output_area_visible；已激活项目时空闲收起 /
-    # ensure 拉回照常工作，占位页（无项目）同 🏠 语义全隐让位。
-    win.stacked_widget.setCurrentIndex(1)
-    win._editor_stack.setCurrentIndex(1)  # 已激活项目
+    # ══════════════════ 10. 项目 Tab「💻 代码」视图：输出共享 + 空闲自动隐藏照常 ══════════════════
+    # 用户需求：代码视图与任务视图共享输出窗口（同一组 Dock 实例；「💻 代码」
+    # 合并进项目 Tab 容器后就在 Tab 内切换）。门控 = _output_area_visible
+    # （开始工作页 ∧ 项目 Tab），视图不参与——空闲收起 / ensure 拉回照常。
+    win.stacked_widget.setCurrentIndex(0)
+    ctab = ProjectWorkTab(QWidget())
+    ctab.set_view(VIEW_CODE)
     win._on_output_area_context_changed()
-    check("10a 代码开发页（已激活项目）输出 Dock 共享显示 + 计时武装",
+    check("10a 项目 Tab「💻 代码」视图输出 Dock 共享显示 + 计时武装",
           not win.dock_ai_output.isHidden()
           and not win._drawer_strip.isHidden()
           and win._output_idle_timer.isActive())
     clear_focus()
     win._on_output_idle_timeout()
-    check("10b 代码开发页空闲到点照常收起（自动层，意图零污染）",
+    check("10b 代码视图空闲到点照常收起（自动层，意图零污染）",
           all(d.isHidden() for d in win._output_docks)
           and win._output_auto_hidden is True
           and win._dock_visible_intent.get("AI 输出") is True)
     resize_calls.clear()
     win.ensure_ai_output_visible()
-    check("10c ensure 在代码开发页照常拉回 AI 输出（▶ 反馈面板）",
+    check("10c ensure 在代码视图照常拉回 AI 输出（▶ 反馈面板）",
           not win.dock_ai_output.isHidden()
           and win._output_auto_hidden is False
           and bool(resize_calls))
-    # 项目全关回落占位页（setCurrentIndex(0) 不发 context 变化——生产由
-    # _close_workspace 显式调收敛点；这里同款直调）
-    win._editor_stack.setCurrentIndex(0)
+    ctab.deleteLater()
+    # 项目全关回落让位（生产由 _close_workspace 显式调收敛点；这里用 🏠
+    # 首页 Tab 复现同一「无项目让位」语义）
+    win.project_tabs.setCurrentIndex(0)
     win._on_output_area_context_changed()
-    check("10d 占位页回落（无项目）→ 输出让位 + 停表（同 🏠 语义）",
+    check("10d 🏠 首页回落 → 输出让位 + 停表（无项目让位语义）",
           all(d.isHidden() for d in win._output_docks)
           and win._drawer_strip.isHidden()
           and win._output_idle_timer.isActive() is False)
-    # 复位回开始工作页（保持收尾前状态干净）
-    win.stacked_widget.setCurrentIndex(0)
-    win._editor_stack.setCurrentIndex(0)
+    # 复位回项目 Tab（保持收尾前状态干净）
+    win.project_tabs.setCurrentIndex(1)
     win._on_output_area_context_changed()
 
     print(f"\n=== autohide_docks: {PASSED} passed, {FAILED} failed ===")

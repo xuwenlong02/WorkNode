@@ -150,14 +150,14 @@
         }
 
         // 重新按容器适配终端尺寸（供 Python 在 PTY 启动后调用）。
-        // PTY 启动前 fitAddon.fit() 触发的 onResize 会被后端丢弃（_pty 未就绪），
-        // 导致 PTY 一直停在默认 80x24、与 xterm.js 实际宽度不一致，
-        // ConPTY 输出的绝对光标定位按 80 列计算 → 渲染错位乱码。
-        // 这里再次 fit 会触发 onResize → 后端 _on_resize → setwinsize 同步。
+        // fit 在尺寸未变化时不触发 onResize，因此启动后必须显式上报尺寸。
         function fitTerminal() {
             if (fitAddon) {
                 try {
                     fitAddon.fit();
+                    if (bridge && term) {
+                        bridge.onResize(term.cols, term.rows);
+                    }
                 } catch (e) {
                     // 容器不可见（尺寸为 0）时忽略，等可见后再由 resize 事件同步
                 }
@@ -184,6 +184,7 @@
 
             // 通知 Python 前端已就绪
             if (bridge && bridge.onReady) {
+                bridge.onResize(term.cols, term.rows);
                 bridge.onReady();
             }
         });

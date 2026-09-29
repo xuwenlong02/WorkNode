@@ -31,7 +31,7 @@ class ManualProgressTests(unittest.TestCase):
                 path=folder/'old.json';path.write_text(json.dumps(self.data),encoding='utf-8')
                 self.assertEqual(history_paths(root,spec),[path])
                 html=render_progress(spec,plan,root)
-                self.assertEqual(html.count(f'<td data-loop-count>2/{3 if append else 2}</td>'),2)
+                self.assertEqual(html.count(f'<span data-loop-count>2/{3 if append else 2}</span>'),2)
 
     def test_concurrency_change_does_not_bypass_task_or_container_changes(self):
         from dataclasses import replace
@@ -91,8 +91,8 @@ class ManualProgressTests(unittest.TestCase):
             self.assertNotEqual(spec.key,self.spec.key)
             self.assertEqual(history_paths(root,spec),[path])
             html=render_progress(spec,plan,root)
-            self.assertIn('<td data-loop-count>2/3</td>',html)
-            self.assertIn('<td data-loop-count>0/3</td>',html)
+            self.assertIn('<span data-loop-count>2/3</span>',html)
+            self.assertIn('<span data-loop-count>0/3</span>',html)
 
     def test_append_rejects_changed_old_dependencies_executor_and_prompt(self):
         spec=parse_loop(body(execution='### A\ninspect\n### B\ntest\n### C\nreport'),{'name':'manual'})

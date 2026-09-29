@@ -8,6 +8,17 @@ from .loop_results import render_conclusions
 LABELS = {'ai_done': '已完成', 'running': '执行中', 'failed': '失败', 'pending': '未开始', 'cancelled': '已停止'}
 
 
+def completion_time_label(row):
+    from datetime import datetime
+    value = row.get('last_completed_at')
+    if not value:
+        return '暂无记录'
+    try:
+        return datetime.fromisoformat(value).astimezone().strftime('%Y-%m-%d %H:%M:%S')
+    except (ValueError, TypeError):
+        return '暂无记录'
+
+
 def render_progress(spec, plan, root='', ctx=None):
     rows = [dict(item=item, index=i+1, status='pending', step=0, results=[], session_id='')
             for i, item in enumerate(spec.ordered_items)]
@@ -27,25 +38,29 @@ def render_progress(spec, plan, root='', ctx=None):
                 note = '已载入最近记录；运行中的状态由宿主刷新'
         except (OSError, ValueError, TypeError, KeyError):
             note = '旧记录与当前定义不匹配或已损坏，未套用旧进度'
-    parts = [f'<p>{escape(note)}</p><table style="width:100%"><thead><tr><th>仓库（点击查看流程）</th><th>状态</th><th>节点进度</th></tr></thead><tbody>']
+    parts = [f'<p>{escape(note)}</p><div class="loop-items">']
     for i, row in enumerate(rows):
-        parts.append(f'<tr data-loop-row="{i}"><td><button onclick="event.stopPropagation(); wbLoopSelect(this,{i})">{escape(row["item"])}</button></td>'
-                     f'<td data-loop-status>{row_status_label(row,plan["steps"])}</td><td data-loop-count>{completed_count(row,plan["steps"])}/{len(plan["steps"])}</td></tr>')
-    parts.append('</tbody></table>')
-    # One graph per row preserves independent selection and exposes conclusions.
-    for i, row in enumerate(rows):
-        parts.append(f'<div data-loop-repository="{i}" style="display:{"block" if i == 0 else "none"}"><b>{escape(row["item"])}</b>')
-        parts.append('<div data-loop-document>' + render_repository(spec, plan, row, ctx) + '</div>')
-        parts.append(f'<details><summary>节点结论</summary><div data-loop-results>{render_conclusions(row)}</div></details>')
+        from core.analysis_owner import analysis_button
+        parts.append(f'<details class="loop-item" data-loop-row="{i}" data-loop-repository="{i}">'
+                     f'<summary class="loop-item-heading"><span class="loop-item-info"><strong>{escape(row["item"])}</strong><span class="loop-item-meta">'
+                     f'<span data-loop-status>{escape(row_status_label(row,plan["steps"]))}</span> '
+                     f'<span data-loop-count>{completed_count(row,plan["steps"])}/{len(plan["steps"])}</span>'
+                     f'<span data-loop-completed>上次完成：{escape(completion_time_label(row))}</span></span></span>'
+                     f'<span class="task-item-actions loop-item-actions">'
+                     f'<button class="flow-run-btn" data-loop-key="{spec.key}" data-loop-action="retry:{i}" '
+                     f'onclick="event.preventDefault(); event.stopPropagation(); onLoopActionClick(this)">重新执行此项</button>')
         from .task_list import STATUS_ALL, status_label
         states = node_states(row, plan['steps'])
-        parts.append('<details><summary>修改节点状态</summary>')
+        parts.append(analysis_button('loop', spec.name, row['index'], row['item']))
+        parts.append('</span>')
+        parts.append('<span class="loop-item-states" onclick="event.stopPropagation()">')
         for n, (node, _) in enumerate(plan['steps']):
             selected = {'done':'ai_done','confirmed':'done','running':'in_progress','manual_running':'in_progress','blocked':'blocked','failed':'blocked','interrupted':'blocked'}.get(states[n], 'pending')
             options = ''.join(f'<option value="{s}"{" selected" if s==selected else ""}>{escape(status_label(s))}</option>' for s in STATUS_ALL)
-            parts.append(f'<label>{escape(node)} <select data-loop-node-state="{n}" data-saved-state="{selected}" data-loop-key="{spec.key}" onchange="this.dataset.loopAction=\'edit:{i}:{n}:\'+this.value; this.value=this.dataset.savedState; onLoopActionClick(this)">{options}</select></label><br>')
-        parts.append('</details></div>')
-    return ''.join(parts)
+            parts.append(f'<label>{escape(node)} <select aria-label="{escape(node,quote=True)}状态" data-loop-node-state="{n}" data-saved-state="{selected}" data-loop-key="{spec.key}" onchange="this.dataset.loopAction=\'edit:{i}:{n}:\'+this.value; this.value=this.dataset.savedState; onLoopActionClick(this)">{options}</select></label>')
+        parts.append('</span></summary><div class="loop-item-content"><div data-loop-document>' + render_repository(spec, plan, row, ctx) + '</div>')
+        parts.append(f'<section class="loop-item-results"><h4>任务结论</h4><div data-loop-results>{render_conclusions(row) or "<p>暂无结论，执行后会显示在这里。</p>"}</div></section></div></details>')
+    return ''.join(parts) + '</div>'
 
 
 

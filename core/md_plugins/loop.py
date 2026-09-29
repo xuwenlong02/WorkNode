@@ -128,6 +128,42 @@ def find_loops(document):
     return list(visit(document))
 
 
+def change_concurrency(document, key, value):
+    """Replace only a matched loop header, respecting code/container boundaries."""
+    from .params import parse_info_rest, format_params
+    from .plugin import get
+    if type(value) is not int or value < 1:
+        raise ValueError('并发数必须是大于零的整数')
+    hits = []
+    pattern = re.compile(r'^[ \t]*(?P<mark>`{3,}|~{3,})(?P<info>[^\r\n]*)\r?\n(?P<body>[\s\S]*?)^[ \t]*(?P=mark)[ \t]*\r?$', re.M)
+    def visit(text, offset=0, depth=0):
+        if depth > 12:
+            return
+        for match in pattern.finditer(text):
+            head = re.match(r'([A-Za-z0-9_-]+)(.*)', match['info'].strip())
+            if not head or not match['mark'].startswith('`'):
+                continue
+            if head[1] == 'loop':
+                args, _ = parse_info_rest(head[2])
+                spec = parse_loop(match['body'], args)
+                if spec.key == key:
+                    if value > len(spec.items):
+                        raise ValueError(f'并发数不能超过任务数 {len(spec.items)}')
+                    args['concurrency'] = value
+                    hits.append((offset + match.start('info'), offset + match.end('info'),
+                                 'loop { ' + format_params(args) + ' }', replace(spec, concurrency=value)))
+            elif get(head[1]) and get(head[1]).container:
+                visit(match['body'], offset + match.start('body'), depth + 1)
+    visit(document)
+    if len(hits) != 1:
+        raise ValueError('无法唯一定位循环，请刷新预览')
+    start, end, header, spec = hits[0]
+    updated = document[:start] + header + document[end:]
+    if sum(s.key == spec.key for s in find_loops(updated)) != 1:
+        raise ValueError('修改后与其他循环重复，请先为循环设置不同名称')
+    return updated, spec
+
+
 def execution_plan(spec, document):
     from .execution import compile_document, compile_plugin
     from .plugin import PluginContext
@@ -164,6 +200,9 @@ def render_loop(content, ctx):
                       f'onclick="event.stopPropagation(); onLoopActionClick(this)">{label}</button>'
                       for action, label in [('resume', '▶ 继续上次运行'), ('run', '↻ 重新执行全部'), ('status', '进度 / 历史结果')])
     return (f'<div class="flow-block loop-block" data-loop-preview="{spec.key}"><strong>↻ {escape(spec.name)}</strong>'
-            f'<p>{labels[spec.container]} · {len(spec.items)} 项 · 并发 {spec.concurrency} · 执行区子任务</p>'
+            f'<p>{labels[spec.container]} · {len(spec.items)} 项 · <label>并发 '
+            f'<input type="number" min="1" max="{len(spec.items)}" value="{spec.concurrency}" '
+            f'data-loop-concurrency data-loop-key="{spec.key}" aria-label="循环并发数" style="width:64px" '
+            f'onchange="if(this.checkValidity()){{this.dataset.loopAction=\'concurrency:\'+this.value;onLoopActionClick(this);}}else{{this.reportValidity();}}"></label></p>'
             f'{buttons}<p data-loop-feedback role="status"></p>{notice}{progress}'
             f'<details><summary>提示词与执行内容</summary><pre>{escape(spec.prompt)}\n\n{escape(spec.execution)}</pre></details></div>')

@@ -473,14 +473,14 @@ A --> E
 
   @FLOW 回归流程
 
-  ```flow_status 回归流程 | 任务甲
+  ```flow_status { name: "回归流程", task: "任务甲" }
   - [ ] A
   - [ ] B
   - [ ] C
   ```
 ````
 
-```flowchart_ai 回归流程
+```flowchart_ai { name: "回归流程" }
 [] A: 第一步
 [] B: 第二步
 [] C: 第三步
@@ -493,32 +493,32 @@ A --> B --> C
     check("13a1 状态变化后结构指纹不变",
           structure_body("[] A: 内容\nA --> B\n").replace("[]", "[🤖]")
           == structure_body("[🤖] A: 内容\nA --> B\n").replace("[]", "[🤖]")
-          and flow_fence_fingerprint("```flowchart_ai f\n[] A: 内容\n```", "f")
-          == flow_fence_fingerprint("```flowchart_ai f\n[🤖] A: 内容\n```", "f"),
+          and flow_fence_fingerprint('```flowchart_ai { name: "f" }\n[] A: 内容\n```', "f")
+          == flow_fence_fingerprint('```flowchart_ai { name: "f" }\n[🤖] A: 内容\n```', "f"),
           "状态字符不得参与结构指纹")
     check("13a2 无括号↔有括号同样不改变指纹",
-          flow_fence_fingerprint("```flowchart_ai f\nA: 内容\n```", "f")
-          == flow_fence_fingerprint("```flowchart_ai f\n[▶] A: 内容\n```", "f"))
+          flow_fence_fingerprint('```flowchart_ai { name: "f" }\nA: 内容\n```', "f")
+          == flow_fence_fingerprint('```flowchart_ai { name: "f" }\n[▶] A: 内容\n```', "f"))
     check("13a3 内容变化 → 指纹变化",
-          flow_fence_fingerprint("```flowchart_ai f\n[] A: 内容\n```", "f")
-          != flow_fence_fingerprint("```flowchart_ai f\n[] A: 改过了\n```", "f"))
+          flow_fence_fingerprint('```flowchart_ai { name: "f" }\n[] A: 内容\n```', "f")
+          != flow_fence_fingerprint('```flowchart_ai { name: "f" }\n[] A: 改过了\n```', "f"))
     check("13a4 加节点 → 指纹变化",
-          flow_fence_fingerprint("```flowchart_ai f\n[] A: 内容\n```", "f")
-          != flow_fence_fingerprint("```flowchart_ai f\n[] A: 内容\n[] B: 新\n```", "f"))
+          flow_fence_fingerprint('```flowchart_ai { name: "f" }\n[] A: 内容\n```', "f")
+          != flow_fence_fingerprint('```flowchart_ai { name: "f" }\n[] A: 内容\n[] B: 新\n```', "f"))
     check("13a5 改边 → 指纹变化",
-          flow_fence_fingerprint("```flowchart_ai f\n[] A: 内容\nA --> B\n```", "f")
-          != flow_fence_fingerprint("```flowchart_ai f\n[] A: 内容\nA --> C\n```", "f"))
+          flow_fence_fingerprint('```flowchart_ai { name: "f" }\n[] A: 内容\nA --> B\n```', "f")
+          != flow_fence_fingerprint('```flowchart_ai { name: "f" }\n[] A: 内容\nA --> C\n```', "f"))
     check("13a6 代码围栏内的伪定义行原样保留（不归一化）",
           "```\n[] A: x\n```" not in structure_body("```\nA: x\n```")
           and "A: x" in structure_body("```\nA: x\n```"),
           f"{structure_body('```\nA: x\n```')!r}")
     check("13a7 结构指纹找不到该名时返回空串",
-          flow_fence_fingerprint("```flowchart_ai f\n[] A: x\n```", "别的") == "")
+          flow_fence_fingerprint('```flowchart_ai { name: "f" }\n[] A: x\n```', "别的") == "")
     # 13a8：写**调用处清单**（状态的新家）不动定义结构 → 指纹必须不变。
     # 这是上一轮那个 bug 的同款回归：写回自己把计划判过期。
-    _fp_src = ("```flowchart_ai 回归流程\n[] A: 内容\nA --> B\n```\n"
+    _fp_src = ('```flowchart_ai { name: "回归流程" }\n[] A: 内容\nA --> B\n```\n'
                "\n@FLOW 回归流程\n\n"
-               "```flow_status 回归流程 | 任务甲\n- [ ] A\n- [ ] B\n```\n")
+               '```flow_status { name: "回归流程", task: "任务甲" }\n- [ ] A\n- [ ] B\n```\n')
     check("13a8 写调用处清单不改变定义结构指纹",
           flow_fence_fingerprint(
               update_flow_state_in_text(_fp_src, "回归流程", "任务甲", "A", "done"),

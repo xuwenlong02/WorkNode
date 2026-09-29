@@ -205,7 +205,8 @@ def build_flow_run_button(name: str, task_title: str = "") -> str:
     流水线被多个任务引用时状态各自独立，只按名字找会改错调用处（重名流水线由
     执行器拒绝，不在此处判）。
     """
-    return (
+    from core.analysis_owner import analysis_button
+    return analysis_button('flow', name, task_title) + (
         f'<button type="button" class="flow-run-btn" data-flow-name="{_esc(name, quote=True)}" '
         f'data-flow-task="{_esc(task_title, quote=True)}" '
         f'onclick="event.stopPropagation(); onFlowRunClick(this)" '
@@ -291,10 +292,8 @@ def build_tasklist_html(tasks, heading_text: str = "", ctx: PluginContext | None
             f'<div class="task-item-head">'
             f'<select class="task-toggle" data-title="{title}" '
             f'aria-label="任务状态" onchange="onTaskStatusChange(this)"{readonly_attr}>{options}</select>'
-            f'<span class="task-item-title">{title}</span>'
-            f"{local_badge}"
-            f"{run_btn}"
-            f"{local_btn}"
+            f'<span class="task-item-title">{title} {local_badge}</span>'
+            f'<span class="task-item-actions">{run_btn}{local_btn}</span>'
             f"</div>"
             f'<details class="task-item-body"{open_attr}>'
             f"<summary>正文</summary>"

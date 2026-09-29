@@ -961,8 +961,16 @@ check("build_base_opts 写入 max_buffer_size（主路径）",
 _ob_src = _read("core/ai_module/options_builder.py")
 check("options_builder 源码接线（_set_if_supported 版本守卫）",
       'opts, "max_buffer_size", MAX_TRANSPORT_BUFFER_BYTES' in _ob_src)
-check("client.py Task-hook 重建 attr 清单保留 max_buffer_size",
-      '"can_use_tool", "max_buffer_size"' in client_src)
+# Task hook 已改为原位追加（options.hooks = hooks），不再重建 options 对象、
+# 无 attr 复制清单——max_buffer_size（build_base_opts 写入）与 can_use_tool
+# （register_permission_callback 挂上）随同一对象天然保留；
+# 降级重建走 build_base_opts + register_permission_callback，两者同样在
+check("client.py Task-hook 原位追加 hooks（options 不换，缓冲不丢）",
+      "options.hooks = hooks" in client_src and "原位追加" in client_src)
+check("client.py 降级重建经 build_base_opts + 权限桥（缓冲同路径）",
+      client_src.count(
+          "register_permission_callback(options, config, bridge=perm_bridge)") >= 2
+      and "build_base_opts(config)" in client_src)
 check("client.py 挂载块置 _hypium_mounted 标记",
       "self._hypium_mounted = True" in client_src)
 check("client.py 降级重建也带 deny 规则（_hypium_mounted 守卫）",

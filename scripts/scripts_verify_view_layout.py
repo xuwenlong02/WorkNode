@@ -106,18 +106,13 @@ def main() -> int:
         win._output_auto_hidden = False
         win._output_idle_timer = QTimer(win)
         win._output_idle_timer.setSingleShot(True)
-        # _output_area_visible 依赖的页面栈（0=开始工作 / 1=代码开发 / 2=其它页）
+        # _output_area_visible 依赖的页面栈（0=开始工作 / 1=工作产出 / 2=其它页；
+        # 合并「代码开发」后任务/代码切换在项目 Tab 容器内部，门控无第二栈）
         stack = QStackedWidget()
         stack.addWidget(QWidget())
         stack.addWidget(QWidget())
         stack.addWidget(QWidget())
         win.stacked_widget = stack
-        # _output_area_visible 的代码开发页条件：_editor_stack（0=占位页·无项目
-        # / 1=某项目的编辑器页）；默认停在占位页，测试里按需切
-        estack = QStackedWidget()
-        estack.addWidget(QWidget())  # 0 - 占位（无项目）
-        estack.addWidget(QWidget())  # 1 - 项目编辑器页
-        win._editor_stack = estack
         # _is_start_page 的第二条件：项目 Tab（0=🏠 首页 / 1=项目）——首页
         # 不算开始工作态（输出 Dock 门控）；默认停在项目 Tab 模拟「已开项目」
         tabs = QTabWidget()
@@ -327,36 +322,39 @@ def main() -> int:
           all(not d.isHidden() for d in win._output_docks)
           and win._output_idle_timer.isActive())
 
-    # ---------- 2n. 代码开发页门控（输出 Dock 与开始工作页共享同一组实例）----------
-    # 用户需求：代码开发界面也要输出窗口（终端/AI 输出），且与开始工作页共享、
-    # 项目同步。共享 = 同一组 Dock 实例（内容 stack 按 workspace 换页、零
-    # reparent），门控统一 _output_area_visible：代码开发页 ∧ 已激活项目
-    # （_editor_stack 非占位页）才放行；占位页（无项目）同 🏠 语义全隐让位
-    win.stacked_widget.setCurrentIndex(1)
-    win._editor_stack.setCurrentIndex(0)  # 占位页：无项目
+    # ---------- 2n. 任务/代码两视图门控（合并「代码开发」进项目 Tab 后共享输出）----------
+    # 用户需求：代码视图也要输出窗口（终端/AI 输出），与任务视图共享、项目同步。
+    # 合并后「💻 代码」是项目 Tab 容器（ProjectWorkTab）内部的一页——门控统一
+    # _output_area_visible = _is_start_page（开始工作页 ∧ 项目 Tab），**视图不
+    # 参与**；非开始工作页（如工作产出）同 🏠 语义全隐让位
+    win.stacked_widget.setCurrentIndex(1)  # 工作产出页：非开始工作页
     win._on_output_area_context_changed()
-    check("2n 代码开发页无项目（占位页）→ 输出 Dock 全隐 + 抽屉条隐藏",
+    check("2n 非开始工作页（工作产出）→ 输出 Dock 全隐 + 抽屉条隐藏",
           win._output_area_visible() is False
           and all(d.isHidden() for d in win._output_docks)
           and win._drawer_strip.isHidden())
-    win._editor_stack.setCurrentIndex(1)  # 某项目的编辑器页（已激活项目）
+    win.stacked_widget.setCurrentIndex(0)
+    from ui.components.project_work_tab import ProjectWorkTab, VIEW_CODE, VIEW_TASK
+    ctab = ProjectWorkTab(QWidget())
+    ctab.set_view(VIEW_CODE)
     win._on_output_area_context_changed()
-    check("2n2 代码开发页已激活项目 → 共享显示输出 Dock（同一组实例）+ 计时武装",
+    check("2n2 开始工作页 ∧ 项目 Tab → 共享显示输出 Dock + 计时武装（两视图无差）",
           win._output_area_visible() is True
           and all(not d.isHidden() for d in win._output_docks)
           and not win._drawer_strip.isHidden()
           and win._output_idle_timer.isActive())
-    # 意图跨页共享：在代码开发页关掉 Log → 切回开始工作页仍尊重该意图
+    # 意图跨视图共享：代码视图下关掉 Log → 意图照常写入（同一份意图）
     win.dock_log_output.toggleViewAction().setChecked(False)
-    check("2n3 代码开发页关 Log → 意图写入（两页共享同一份意图）",
+    check("2n3 代码视图关 Log → 意图写入（任务/代码两视图共享同一份意图）",
           win._dock_visible_intent.get("Log") is False
           and win.dock_log_output.isHidden()
           and not win.dock_ai_output.isHidden())
-    win.stacked_widget.setCurrentIndex(0)
+    ctab.set_view(VIEW_TASK)
     win._on_output_area_context_changed()
-    check("2n4 切回开始工作页 → 共享意图生效（Log 仍隐、其余可见）",
+    check("2n4 切回任务视图 → 共享意图生效（Log 仍隐、其余可见）",
           win.dock_log_output.isHidden() and not win.dock_ai_output.isHidden())
     win.dock_log_output.toggleViewAction().setChecked(True)
+    ctab.deleteLater()
 
     # ══════════════════ 3. 布局三动作（临时 ini） ══════════════════
     # 制造一个可还原的差异状态：AI 输出意图关 + 终端挪到顶部
@@ -552,11 +550,11 @@ def main() -> int:
           and "↩️ 重置为默认布局" in src)
     check("4h 每类型一终端 Dock 已删（v1 形态）",
           "_terminal_docks" not in src and "_terminal_stacks" not in src)
-    check("4m 代码编辑器 Dock 已删（「代码开发」独立页形态：项目切换条包住"
-          " _editor_stack，勿回退）",
+    check("4m 「代码开发」独立页已删（合并进项目 Tab：ProjectWorkTab 承载任务/代码切换，勿回退）",
           "dock_editor" not in src
-          and "self.stacked_widget.addWidget(self._code_dev_page)" in src
-          and "self._editor_stack.addWidget(self._editor_placeholder)" in src
+          and "_code_dev_page" not in src
+          and "_editor_stack" not in src
+          and "ProjectWorkTab(panel)" in src
           and '"代码编辑器"' not in src)
     check("4j 中央占位塌 0（setFixedSize(0,0)，防吞空白）",
           "setFixedSize(0, 0)" in src)

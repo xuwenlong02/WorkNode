@@ -574,6 +574,8 @@ class ScheduleEditor(QWidget):
         return "".join(lines[start:end]).rstrip("\n")
 
     def _refresh_preview(self) -> None:
+        step = self.current_step
+        self.detail_preview._analysis_source_scope = step.title if step is not None and step.level > 0 else ''
         raw = self.detail_edit.toPlainText()
         if raw.strip():
             self.detail_preview.set_markdown(raw)

@@ -94,16 +94,17 @@ def fence(body: str, mark: str = B3) -> str:
 
 def named_fence(body: str, name: str = "流程名", alias: str = "flowchart_ai",
                 mark: str = B3) -> str:
-    """带名称的围栏：info string = ``flowchart_ai <名称>``（名称即流水线名）。"""
-    info = f"{alias} {name}" if name else alias
+    """带名称的围栏：info string 参数区 = ``flowchart_ai { name: "名称" }``。"""
+    info = f'{alias} {{ name: "{name}" }}' if name else alias
     return mark + info + "\n" + body + "\n" + mark + "\n"
 
 
 def state_fence(name: str, body: str, task: str = "", mark: str = B3) -> str:
-    """```flow_status <流水线名> | <任务标题>``` 调用处状态清单围栏。"""
-    info = f"{FLOW_STATE_FENCE_NAME} {name}"
+    """```flow_status { name: 名称, task: 任务标题 }``` 调用处状态清单围栏。"""
+    info = f'{FLOW_STATE_FENCE_NAME} {{ name: "{name}"'
     if task:
-        info += f" | {task}"
+        info += f', task: "{task}"'
+    info += " }"
     return mark + info + "\n" + body + "\n" + mark + "\n"
 
 
@@ -979,7 +980,9 @@ check("调用处：目标已完成的连线转绿", "edge-to-done" in _over_html
 check("调用处：块头部有执行按钮", 'class="flow-run-btn"' in html)
 check("调用处：按钮带流水线名与任务标题",
       "onFlowRunClick(this)" in html and 'data-flow-task="任务甲"' in html)
-eq("调用处：按钮不进载荷 div", html.count('class="flow-run-btn"'), 1)
+check("调用处：按钮不进载荷 div（▶ 执行 + 查看AI分析 各一颗，均在块头）",
+      html.count('class="flow-run-btn"') == 2
+      and html.count("onFlowRunClick") == 1 and html.count("onViewAnalysis") == 1)
 eq("定义块本身不渲染执行按钮", _def_only.count("flow-run-btn"), 0)
 eq("全为不提交状态不渲染执行按钮",
    render_doc(named_fence("[✓] A: 甲\n", "名", mark=B4) + "\n@FLOW 名\n\n"
@@ -1276,8 +1279,9 @@ check("builtins: 队列渲染函数已删净",
 check("builtins: 已去除旧 display_label/queue_members",
       "display_label" not in bi and "queue_members" not in bi)
 check("builtins: 执行按钮构造函数", "def build_flow_run_button(" in bi)
-check("builtins: 读取围栏参数作为流水线名（args 优先、raw_args 回落）",
-      'ctx.args.get("name") or ctx.raw_args' in bi)
+check("builtins: 流水线名只读结构化参数区（裸参数经 flow_state_selector 拒绝）",
+      'name = str(ctx.args.get("name") or "").strip()' in bi
+      and "flow_state_selector(ctx.args, ctx.raw_args)" in bi)
 check("builtins: 注册 flowchart 插件（主名 + flowchart_ai 别名）",
       'MarkdownPlugin(name="flowchart"' in bi and 'aliases=("flowchart_ai",)' in bi)
 check("builtins: 任务卡片也带执行按钮（flowref/@FLOW 双源 + 显式 task 优先）",
@@ -1373,7 +1377,7 @@ check("无目标时省略目标段",
 
 # 目标解析：输入框 > **标题命中**（▶ 带来的任务）> @FLOW 绑定的任务 > 围栏标题 > 空
 _goal_doc = ("#### 任务列表:\n- [ ] 跑适配补全\n\n  @FLOW 适配补全流程\n\n  详细补充\n\n"
-             "```flowchart_ai 适配补全流程\n[ ] 适配补全: 内容\n```\n")
+             "```flowchart_ai { name: \"适配补全流程\" }\n[ ] 适配补全: 内容\n```\n")
 eq("目标①：输入框优先", resolve_pipeline_goal(_goal_doc, _pipe, "我自己的诉求"), "我自己的诉求")
 eq("目标②：@FLOW 绑定的任务",
    resolve_pipeline_goal(_goal_doc, _pipe, ""), "跑适配补全\n\n详细补充")
@@ -1385,7 +1389,7 @@ eq("目标④：都没有 → 空串", resolve_pipeline_goal("", parse_flowchart
 _two_doc = ("#### 任务列表:\n"
             "- [ ] 任务甲\n\n  @FLOW 适配补全流程\n\n  甲的路径: proj_a\n\n"
             "- [ ] 任务乙\n\n  @FLOW 适配补全流程\n\n  乙的路径: proj_b\n\n"
-            "```flowchart_ai 适配补全流程\n[ ] 适配补全: 内容\n```\n")
+            "```flowchart_ai { name: \"适配补全流程\" }\n[ ] 适配补全: 内容\n```\n")
 eq("不带标题 → 首个绑定任务（旧行为）",
    resolve_pipeline_goal(_two_doc, _pipe, ""), "任务甲\n\n甲的路径: proj_a")
 eq("带标题 → 标题精确命中（同名流水线第二任务）",
@@ -1408,9 +1412,9 @@ eq("标题未命中 → 围栏标题兜底",
    "围栏标题行")
 # 目标正文里的流水线围栏（定义 + 调用处清单）都要剥掉——流程不进提示词
 _goal_flow_doc = ("#### 任务列表:\n- [ ] 跑适配补全\n\n  @FLOW 适配补全流程\n\n"
-                  "  正文一行\n\n  ```flow_status 适配补全流程 | 跑适配补全\n"
+                  "  正文一行\n\n  ```flow_status { name: \"适配补全流程\", task: \"跑适配补全\" }\n"
                   "  - [ ] 适配补全\n  ```\n"
-                  "```flowchart_ai 适配补全流程\n[ ] 适配补全: 内容\n```\n")
+                  "```flowchart_ai { name: \"适配补全流程\" }\n[ ] 适配补全: 内容\n```\n")
 _goal_out = resolve_pipeline_goal(_goal_flow_doc, _pipe, "")
 check("目标正文剥掉 flow_status 清单",
       "flow_status" not in _goal_out and "- [ ]" not in _goal_out, _goal_out)
@@ -1471,7 +1475,7 @@ _priv_doc = (
     "  乙的私有重点：只跑 Dialog 组件\n"
     "  ```\n"
     "  乙的普通正文\n"
-    "```flowchart_ai 适配补全流程\n[ ] 适配补全: 内容\n```\n"
+    "```flowchart_ai { name: \"适配补全流程\" }\n[ ] 适配补全: 内容\n```\n"
 )
 eq("flowref_site_prompts：站点/键/正文（键=显式task>所在任务）",
    flowref_site_prompts(_priv_doc),
@@ -1502,7 +1506,7 @@ eq("输入框现打文字仍压过私有②",
    "我自己的诉求")
 _priv_prose_doc = (
     "一段散文引它：\n```flowref { name: \"适配补全流程\" }\n散文里的私有提示\n```\n"
-    "```flowchart_ai 适配补全流程\n[ ] 适配补全: 内容\n```\n"
+    "```flowchart_ai { name: \"适配补全流程\" }\n[ ] 适配补全: 内容\n```\n"
 )
 eq("散文 \"\"-键站点的私有提示", flowref_private_prompt(_priv_prose_doc, "适配补全流程", ""),
    "散文里的私有提示")
@@ -1511,7 +1515,7 @@ eq("散文运行目标 = 私有提示（压过围栏标题）",
 _priv_empty_doc = (
     "#### 任务列表:\n- [ ] 任务甲\n  ```flowref { name: \"适配补全流程\" }\n  ```\n"
     "  甲的普通正文\n"
-    "```flowchart_ai 适配补全流程\n[ ] 适配补全: 内容\n```\n"
+    "```flowchart_ai { name: \"适配补全流程\" }\n[ ] 适配补全: 内容\n```\n"
 )
 eq("空正文 → 无私有提示，回落任务命中③",
    resolve_pipeline_goal(_priv_empty_doc, _pipe, "", task_title="任务甲"), "任务甲\n\n甲的普通正文")

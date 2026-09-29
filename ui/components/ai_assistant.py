@@ -39,9 +39,16 @@ class AIAssistant(QWidget):
     # 💀 强制停止按钮已按用户要求删除：温和 ``stop_claude`` 内部在 join 超时后
     # 本就升级为 ``_force_disconnect`` 强断（core/ai_module/client.py），无需单独入口。
     _stop_done = pyqtSignal(bool)
-    # 主按钮（ai_float_btn）文案/样式/tooltip 变了——「代码开发」页的镜像按钮
-    # （MainWindow._sync_code_dev_actions）监听它保持与面板内按钮同一状态。
+    # 主按钮（ai_float_btn）文案/样式/tooltip 变了——「💻 代码」视图动作条的镜像
+    # 按钮（MainWindow._sync_code_dev_actions）监听它保持与面板内按钮同一状态。
     button_state_changed = pyqtSignal()
+    # 悬浮窗创建/重新显示（宿主借机推运行配置候选与勾选态）
+    window_opened = pyqtSignal()
+    # 悬浮窗「运行配置」卡（技能/工具临时选择）转发：list = 勾选清单、None = 恢复默认
+    skills_applied = pyqtSignal(object)
+    tools_applied = pyqtSignal(object)
+    # 悬浮窗粘贴超长文本被吞掉 → 宿主落盘为文件并回填路径行
+    attachment_requested = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -124,6 +131,28 @@ class AIAssistant(QWidget):
             return self._ai_window.is_use_task_list()
         return True
 
+    def set_run_choices(self, skills, skills_picked, tools, tools_picked) -> None:
+        """转发运行配置候选/勾选态到悬浮窗（窗口未创建时 no-op，window_opened 时宿主重推）。"""
+        if self._ai_window and hasattr(self._ai_window, "set_run_choices"):
+            self._ai_window.set_run_choices(skills, skills_picked, tools, tools_picked)
+
+    def insert_at_cursor(self, text: str) -> None:
+        """在悬浮窗输入框光标处插入文本（长粘贴落盘后的路径行回填）。"""
+        if self._ai_window and hasattr(self._ai_window, "insert_at_cursor"):
+            self._ai_window.insert_at_cursor(text)
+
+    def set_model_choices(self, model: str, models, effort: str) -> None:
+        if self._ai_window:
+            self._ai_window.set_model_choices(model, models, effort)
+
+    def set_preset_choices(self, choices) -> None:
+        """转发预设清单 [(key, label, 说明)] 到悬浮窗（窗口未创建时 no-op，window_opened 时宿主重推）。"""
+        if self._ai_window and hasattr(self._ai_window, "set_preset_choices"):
+            self._ai_window.set_preset_choices(choices)
+
+    def get_run_options(self) -> dict:
+        return self._ai_window.get_run_options() if self._ai_window else {}
+
     def clear_input(self) -> None:
         """清空悬浮窗口输入"""
         if self._ai_window:
@@ -164,7 +193,7 @@ class AIAssistant(QWidget):
         return bool(self._active_runs)
 
     def trigger(self) -> None:
-        """外部触发主按钮（「代码开发」页的 AI 协助镜像按钮）：
+        """外部触发主按钮（「💻 代码」视图动作条的 AI 协助镜像按钮）：
         运行中 → 停止；否则开/关悬浮窗。与面板内按钮同一入口。"""
         self._on_ai_button_clicked()
 
@@ -182,24 +211,38 @@ class AIAssistant(QWidget):
                 self._on_execute_requested
             )
             self._ai_window.closed.connect(lambda: self._set_active(False))
-            parent = self.window()
-            if parent:
-                pos = parent.pos()
-                self._ai_window.move(
-                    pos.x() + parent.width() - 420,
-                    pos.y() + parent.height() - 400,
-                )
+            # 运行配置卡（技能/工具临时选择）与长粘贴落盘的转发（创建时连接 → 链路恒在）
+            self._ai_window.skills_applied.connect(self.skills_applied.emit)
+            self._ai_window.tools_applied.connect(self.tools_applied.emit)
+            self._ai_window.long_paste.connect(self.attachment_requested.emit)
             self._ai_window.show()
+            self._center_ai_window()
+            self._ai_window.raise_()
+            self._ai_window.activateWindow()
             self._set_active(True)
+            self.window_opened.emit()
         elif self._ai_window.isVisible():
             self._ai_window.hide()
             self._set_active(False)
         else:
             self._ai_window.show()
+            self._center_ai_window()
             self._ai_window.raise_()
+            self._ai_window.activateWindow()
             self._set_active(True)
+            self.window_opened.emit()
 
         self._request_session_usage()
+
+    def _center_ai_window(self) -> None:
+        """在主窗口中央显示，并限制在当前屏幕的可用区域内。"""
+        parent = self.window()
+        available = parent.screen().availableGeometry()
+        frame = self._ai_window.frameGeometry()
+        frame.moveCenter(parent.frameGeometry().center())
+        x = max(available.left(), min(frame.left(), available.right() - frame.width() + 1))
+        y = max(available.top(), min(frame.top(), available.bottom() - frame.height() + 1))
+        self._ai_window.move(x, y)
 
     def _on_execute_requested(self, text: str) -> None:
         """处理执行请求，发射 ai_run_requested 信号（携带选择的权限模式）"""

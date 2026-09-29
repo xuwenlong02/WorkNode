@@ -34,11 +34,13 @@ NAV_DEFAULT_EXPANDED_WIDTH = 180
 # 鼠标离开折叠态导航后延迟收回（提案定值 300ms）
 NAV_RETRACT_MS = 300
 
-# 与 stacked_widget 页序一一对应；emoji 与顶部工具栏 _page_actions 同一套
-PAGE_ORDER = ["start", "code", "products", "repos", "skills", "settings"]
+# 与 stacked_widget 页序一一对应；emoji 与顶部工具栏 _page_actions 同一套。
+# 「代码开发」已合并进「开始工作」的项目 Tab（ProjectWorkTab 任务/代码切换），
+# 不再是独立导航页（勿回退；nav_page_collapsed 偏好按页名键存，存量
+# "code" 键经 set_page_prefs 的 `key in PAGE_ORDER` 过滤自动失效，无迁移）。
+PAGE_ORDER = ["start", "products", "repos", "skills", "settings"]
 NAV_ITEMS = [
     ("start", "开始工作", "🚀"),
-    ("code", "代码开发", "💻"),
     ("products", "工作产出", "📦"),
     ("repos", "库管理", "📚"),
     ("skills", "SKILL管理", "🧩"),

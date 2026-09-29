@@ -588,10 +588,10 @@ def main() -> int:
     cli_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                             "core", "ai_module", "client.py")
     cli_src = open(cli_path, encoding="utf-8").read()
-    check("10c 生产 _run_async 在 loop.close() 前 shutdown_asyncgens（源码守卫）",
-          "loop.run_until_complete(loop.shutdown_asyncgens())" in cli_src
-          and cli_src.index("loop.shutdown_asyncgens()")
-          < cli_src.index("loop.close()"))
+    check("10c 生产线程使用标准异步退出流程并显式关闭消息流（源码守卫）",
+          "asyncio.run(" in inspect.getsource(ClaudeAIClient.run)
+          and "loop.close()" not in inspect.getsource(ClaudeAIClient.run)
+          and "async with aclosing(client.receive_messages())" in cli_src)
 
     # ── 结果 ────────────────────────────────────────────────────────
     print(f"\n=== 多实例验证: {len(PASS)} PASS / {len(FAIL)} FAIL ===")
