@@ -47,7 +47,7 @@ from PyQt6.QtWidgets import (
 
 import core.ai_module.ai_config as ai_config
 from core.ai_module.ai_config import AIProjectConfig
-from core.ai_module.constants import ALL_BUILTIN_TOOLS
+from core.ai_module.constants import ALL_BUILTIN_TOOLS, DEFAULT_AUTO_HANDOFF_TOKENS
 from ui.components.scroll_wrap import wrap_scroll
 
 # 工具页候选 = Claude 自带工具全集（docs/claude-agent-sdk使用.md 工具参考章节）。
@@ -914,6 +914,30 @@ class AIConfigDialog(QDialog):
     def _build_session_page(self) -> None:
         w = QWidget()
         form = QFormLayout(w)
+        handoff = QGroupBox('自动压缩与交接')
+        handoff_form = QFormLayout(handoff)
+        self.auto_handoff_tokens = QSpinBox()
+        self.auto_handoff_tokens.setObjectName('autoHandoffTokens')
+        self.auto_handoff_tokens.setRange(0, 1000000)
+        self.auto_handoff_tokens.setSingleStep(10000)
+        self.auto_handoff_tokens.setGroupSeparatorShown(True)
+        self.auto_handoff_tokens.setSuffix(' token')
+        self.auto_handoff_tokens.setSpecialValueText('关闭自动交接')
+        self.auto_handoff_tokens.setMinimumHeight(36)
+        self.auto_handoff_tokens.setToolTip('达到阈值才自动生成交接摘要并开启新会话；0 表示关闭。')
+        handoff_form.addRow('上下文阈值：', self.auto_handoff_tokens)
+        reset_handoff = QPushButton('恢复默认阈值')
+        reset_handoff.setObjectName('resetHandoffThreshold')
+        reset_handoff.setMinimumHeight(32)
+        reset_handoff.clicked.connect(lambda: self.auto_handoff_tokens.setValue(DEFAULT_AUTO_HANDOFF_TOKENS))
+        handoff_form.addRow('', reset_handoff)
+        hint = QLabel(f'默认 {DEFAULT_AUTO_HANDOFF_TOKENS:,} token；设为 0 关闭。\n'
+                      '点击上方“应用”保存到当前项目，下一次请求生效，无需重启。\n'
+                      '已在执行的请求不受影响。交接会调用模型生成摘要，原历史保留；此设置不改变模型的上下文容量。')
+        hint.setWordWrap(True)
+        handoff_form.addRow(hint)
+        self._hook_dirty(self.auto_handoff_tokens)
+        form.addRow(handoff)
         self.max_turns = QSpinBox(); self.max_turns.setRange(0, 999); self.max_turns.setToolTip("0 = 无限")
         form.addRow("max_turns (0=无限):", self.max_turns)
         self.max_budget = QDoubleSpinBox(); self.max_budget.setRange(0, 10000); self.max_budget.setDecimals(2)
@@ -952,13 +976,11 @@ class AIConfigDialog(QDialog):
         form.addRow("工具输出字符上限：", self.tool_output_limit)
         self._hook_dirty(self.include_project_tree)
         self._hook_dirty(self.tool_output_limit)
-        self.auto_handoff_tokens = QSpinBox()
-        self.auto_handoff_tokens.setRange(0, 1000000)
-        self.auto_handoff_tokens.setSingleStep(10000)
-        self.auto_handoff_tokens.setSpecialValueText("关闭")
-        self.auto_handoff_tokens.setToolTip("发送前检查续接会话；超过阈值自动生成当前任务交接摘要并开启新会话。原历史保留；生成摘要会调用模型并产生费用。")
-        form.addRow("自动交接 token 阈值：", self.auto_handoff_tokens)
-        self._hook_dirty(self.auto_handoff_tokens)
+        handoff_link = QPushButton('设置自动压缩与交接…（会话页）')
+        handoff_link.setObjectName('handoffSettingsLink')
+        handoff_link.clicked.connect(lambda: self.nav.setCurrentRow(
+            next(i for i in range(self.nav.count()) if self.nav.item(i).text() == '会话')))
+        form.addRow('', handoff_link)
         lay.addLayout(form)
         lay.addWidget(QLabel("— 以下高级字段本期只读展示（不做编辑） —"))
         for label in ["sandbox: 由 SDK 自动管理", "plugins: 见 SKILL 管理", "hooks.PostToolUse: 任务队列已内置",

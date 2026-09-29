@@ -81,6 +81,8 @@ for sel in (
     "QWidget#pickerPage", "QPushButton#filterPill", "QPushButton#filterPill:checked",
     "QLineEdit#projectSearch", "QLabel#projectCardBadge",
     "QProgressBar#projectCardBar", "QProgressBar#projectCardBar::chunk",
+    # 项目 Tab 任务/代码切换条（「代码开发」合并进「开始工作」后的新组件）
+    "QWidget#workViewBar", "QPushButton#workViewPill", "QPushButton#workViewPill:checked",
 ):
     assert sel in qss_light, f"light QSS 缺选中器 {sel}"
     assert sel in qss_dark, f"dark QSS 缺选中器 {sel}"

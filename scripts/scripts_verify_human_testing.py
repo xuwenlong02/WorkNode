@@ -266,9 +266,10 @@ wbTestStep(button,-1); assert.equal(gallery.dataset.index,'2');
         panel = SimpleNamespace(_project=SimpleNamespace(local_path=self.temp.name),
                                 _require_project=lambda: True, _any_run_alive=lambda: False,
                                 ai_output_signal=SimpleNamespace(emit=lambda _: None),
+                                _analysis_log=lambda owner, text: None,
                                 _dispatch_ai_run=lambda *args, **kwargs: dispatched.append((args, kwargs)))
         prompt = replay_prompt(card['questions'][0]['test_case'], 'REAL-SN')
-        panel._discover_replay_device = lambda case: StartWorkPanel._start_replay_on_device(panel, case, ['REAL-SN'])
+        panel._discover_replay_device = lambda case, owner='': StartWorkPanel._start_replay_on_device(panel, case, ['REAL-SN'], owner)
         StartWorkPanel.handle_pending_repro(panel, record['id'], 'old-session', prompt)
         args, kwargs = dispatched[0]
         self.assertEqual(args[0], prompt)

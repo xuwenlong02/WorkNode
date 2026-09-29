@@ -121,7 +121,9 @@ def test_user_tool() -> None:
         payload = ut.make_confirm_payload({"statement": "S"})
         answer = ut._receipt_with_note(await bridge.ask(payload, blocking=False))
         eq("非阻塞回执 answered=False", answer.get("answered"), False)
-        check("回执含回传说明", "回传" in str(answer.get("reason")))
+        check("回执含回传说明（提交后才在卡片专属会话执行）",
+              "提交回答" in str(answer.get("reason"))
+              and "卡片专属会话" in str(answer.get("reason")))
         eq("payload 推给 UI 一次", len(pushed), 1)
         eq("推的就是同构 payload", pushed[0][1]["_blocking"], False)
         check("未建 Future（resolve_any 返回 False）",
@@ -236,10 +238,12 @@ def test_wiring_sources() -> None:
     check("系统提示词注入「内建 MCP 使用注意事项」段",
           "内建 MCP 使用注意事项" in sw_src)
     check("用户交互段提及 mcp__user__confirm", "mcp__user__confirm" in sw_src)
-    check("_mcp_prompt_notes 剔除 user（避免与工具描述重复注入）",
-          'resolved.pop("user", None)' in sw_src)
-    check("hypium 关闭时不注入其注意事项",
-          'resolved.pop("hypium", None)' in sw_src)
+    # MCP 面收敛为按需 describe/call 入口：_mcp_prompt_notes 只注入入口说明，
+    # 完整注意事项随 describe 返回（user 的提示词仍作 mcp__user__confirm 工具描述）
+    check("_mcp_prompt_notes 注入「MCP 按需工具」describe/call 说明",
+          '"MCP 按需工具"' in sw_src and "describe(name)" in sw_src)
+    check("代码分析工具选择按 enable_code_analysis 门控（关闭不注入）",
+          "'enable_code_analysis'" in sw_src and "CODE_ANALYSIS_POLICY" in sw_src)
 
     snap_src = _read(os.path.join(_ROOT, "core", "context_mirror", "snapshot.py"))
     check("快照 _SECTION_NOTES 登记新段名", "内建 MCP 使用注意事项" in snap_src)

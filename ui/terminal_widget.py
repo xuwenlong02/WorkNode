@@ -22,6 +22,11 @@ from PyQt6.QtWebChannel import QWebChannel
 from winpty import PtyProcess
 
 
+def command_enter(name: str) -> str:
+    """Submit once, using the same input as the terminal's Enter key."""
+    return '\n' if name == 'GitBash' else '\r'
+
+
 # ──────────────────────────── 环境变量构建 ────────────────────────────
 
 def _read_registry_env(root, subkey: str) -> dict[str, tuple[str, int]]:
@@ -341,6 +346,7 @@ class TerminalWidget(QWidget):
         self._pty: PtyProcess | None = None
         self._read_thread: threading.Thread | None = None
         self._running = False
+        self._terminal_size = (24, 80)
         # frontendReady 来自 Chromium/QWebChannel 的同步 IPC 回调。不能在该回调栈
         # 里启动 ConPTY 后再调用 runJavaScript，否则 Windows COM 会以
         # 0x8001010d（input-synchronous call 中禁止向外调用）原生终止进程。
@@ -431,7 +437,7 @@ class TerminalWidget(QWidget):
             cmd_display = _subprocess.list2cmdline(argv)
             print(f"[Terminal] 正在启动 {self.name}: {cmd_display}", file=sys.stderr, flush=True)
             self._pty = PtyProcess.spawn(
-                argv, dimensions=(24, 80), env=_build_full_environment()
+                argv, dimensions=self._terminal_size, env=_build_full_environment()
             )
             self._running = True
             print(f"[Terminal] {self.name} PTY 启动成功", file=sys.stderr, flush=True)
@@ -443,14 +449,11 @@ class TerminalWidget(QWidget):
             # 如果是 PowerShell，设置 UTF-8 编码
             # （环境变量已在 spawn 时从注册表 Machine+User 完整构建，见 _build_full_environment）
             if self.name == "PowerShell":
-                self._pty.write("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\r\n")
-                self._pty.write("$OutputEncoding = [System.Text.Encoding]::UTF8\r\n")
+                self._pty.write("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\r")
+                self._pty.write("$OutputEncoding = [System.Text.Encoding]::UTF8\r")
 
-            # 同步 PTY 尺寸到 xterm.js 实际大小（修复启动期尺寸丢失导致的乱码）：
-            # PTY 启动前 fitAddon.fit() 的 onResize 被 _on_resize 丢弃（_pty 为空），
-            # 若 PTY 停在默认 80x24 而 xterm.js 宽度不同，ConPTY 输出的绝对光标
-            # 定位/换行按 80 列计算 → 渲染错位、字符重叠。fitTerminal() 会再次
-            # 触发 onResize → _on_resize → setwinsize 同步（此时 _pty 已就绪）。
+            # 已按前端缓存尺寸启动；再显式同步一次，覆盖启动期间的布局变化。
+            # fit 在尺寸未变化时不会发 onResize，fitTerminal 会主动上报尺寸。
             try:
                 self.web.page().runJavaScript("fitTerminal()")
             except Exception:
@@ -529,7 +532,7 @@ class TerminalWidget(QWidget):
 
         xterm.js 的 onData 对 Enter 键发送 \\r（回车），
         但 Git Bash 的 PTY 只接受 Unix 换行 \\n。
-        PowerShell 和 WSL 均兼容 \\r 或 \\r\\n，无需转换。
+        PowerShell 和 WSL 保留键盘 Enter 的 \\r；不要自动补 \\n。
         """
         if self._pty and self._pty.isalive():
             try:
@@ -542,6 +545,9 @@ class TerminalWidget(QWidget):
     @pyqtSlot(int, int)
     def _on_resize(self, cols: int, rows: int):
         """调整终端大小"""
+        if cols <= 0 or rows <= 0:
+            return
+        self._terminal_size = (rows, cols)
         if self._pty and cols > 0 and rows > 0:
             try:
                 self._pty.setwinsize(rows, cols)
@@ -582,9 +588,8 @@ class TerminalWidget(QWidget):
             self._execute_multiline_command(command)
         else:
             # 单行命令：直接发送到终端
-            self._bridge.writeData.emit(command + "\n")
             try:
-                eol = "\n" if self.name == "GitBash" else "\r\n"
+                eol = command_enter(self.name)
                 self._pty.write(command + eol)
             except Exception:
                 pass
@@ -634,7 +639,7 @@ class TerminalWidget(QWidget):
             if self.name == "PowerShell":
                 # PowerShell: 使用 -File 参数执行脚本（关闭回显避免逐字符显示）
                 exec_cmd = f"$ExecutionContext.SessionState.PSCommand.GetType().Assembly.GetType('Microsoft.PowerShell.PSConsoleReadLine')::GetReadLineOptions().HistorySaveStyle = 'SaveNothing'; & '{script_path}'"
-                eol = "\r\n"
+                eol = command_enter(self.name)
             elif self.name == "GitBash":
                 # Git Bash: 使用 bash 执行脚本
                 bash_path = self._win_to_gitbash_path(script_path)
@@ -642,16 +647,15 @@ class TerminalWidget(QWidget):
                 eol = "\n"
             else:
                 exec_cmd = f"bash '{script_path}'"
-                eol = "\r\n"
+                eol = command_enter(self.name)
 
             self._pty.write(exec_cmd + eol)
 
         except Exception as e:
             self._bridge.writeData.emit(f"[错误] 创建临时脚本失败: {e}\n")
             # 回退到逐行发送
-            self._bridge.writeData.emit(command + "\n")
             try:
-                eol = "\n" if self.name == "GitBash" else "\r\n"
+                eol = command_enter(self.name)
                 self._pty.write(command + eol)
             except Exception:
                 pass
@@ -666,11 +670,11 @@ class TerminalWidget(QWidget):
             if path:
                 self._pending_cwd = path
             return
-        eol = "\n" if self.name == "GitBash" else "\r\n"
+        eol = command_enter(self.name)
         if self.name == "WSL":
             wsl_path = self._win_to_wsl_path(path)
             try:
-                self._pty.write(f"cd '{wsl_path}'\r\n")
+                self._pty.write(f"cd '{wsl_path}'{eol}")
             except Exception:
                 pass
         elif self.name == "GitBash":
@@ -682,7 +686,8 @@ class TerminalWidget(QWidget):
                 pass
         else:
             try:
-                self._pty.write(f"cd '{path}'\r\n")
+                quoted_path = path.replace("'", "''")
+                self._pty.write(f"Set-Location -LiteralPath '{quoted_path}'{eol}")
             except Exception:
                 pass
 

@@ -267,7 +267,7 @@ before = (check.isChecked(), copy_dialog._dirty)
 next(b for b in copy_dialog.findChildren(QPushButton) if b.text() == '复制名称').click()
 assert app.clipboard().text() == 'test:技能'
 assert (check.isChecked(), copy_dialog._dirty) == before
-assert copy_dialog.auto_handoff_tokens.value() == 60000
+assert copy_dialog.auto_handoff_tokens.value() == 600000
 copy_dialog.auto_handoff_tokens.setValue(80000)
 assert copy_dialog._collect_all().auto_handoff_tokens == 80000
 picker = SkillsPickerDialog(None, ['test:技能'], ['test:技能'])
@@ -276,3 +276,19 @@ picker._list.findChild(QShortcut).activated.emit()
 assert app.clipboard().text() == 'test:技能'
 assert picker.checked_skills() == ['test:技能']
 print('[OK] skill name copy preserves selection/config and handoff threshold is editable')
+
+# The session page owns the editable control; the old advanced entry navigates there.
+assert copy_dialog._pages['会话'].isAncestorOf(copy_dialog.auto_handoff_tokens)
+copy_dialog.findChild(QPushButton, 'handoffSettingsLink').click()
+assert copy_dialog.nav.currentItem().text() == '会话'
+copy_dialog.findChild(QPushButton, 'resetHandoffThreshold').click()
+assert copy_dialog.auto_handoff_tokens.value() == 600000
+for threshold in (0, 250000, 60000, 600000):
+    copy_dialog.auto_handoff_tokens.setValue(threshold)
+    with patch('ui.ai_config_dialog.QMessageBox.information'), \
+         patch('ui.ai_config_dialog.QMessageBox.warning') as warning:
+        copy_dialog._on_apply()
+        warning.assert_not_called()
+    assert ac.load_config(proj).auto_handoff_tokens == threshold
+assert not copy_dialog._dirty
+print('[OK] session threshold navigation/reset and Apply persist disabled/custom/default values')

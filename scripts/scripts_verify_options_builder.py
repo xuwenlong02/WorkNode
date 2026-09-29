@@ -44,11 +44,13 @@ assert opts.model == "glm-5.2"
 assert opts.fallback_model == "sonnet"
 assert "WebSearch" in opts.disallowed_tools and "WebFetch" in opts.disallowed_tools
 assert opts.permission_prompt_tool_name == "AskUserQuestion"
-assert opts.mcp_servers == [{"name": "x", "type": "stdio", "command": "echo"}]
+# mcp_servers 经 normalize_servers：dict 键=服务名、值不再含 name（与内建重名/重复名会 ValueError）
+assert opts.mcp_servers == {"x": {"type": "stdio", "command": "echo"}}
 assert opts.max_budget_usd == 2.5
 assert opts.continue_conversation is True
 assert opts.max_thinking_tokens == 4096
-assert opts.thinking is True
+# thinking 是 SDK ThinkingConfig 结构：bool True + 预算 → enabled+budget_tokens
+assert opts.thinking == {"type": "enabled", "budget_tokens": 4096}
 assert opts.effort == "high"
 assert opts.session_store_flush == "batched"
 assert opts.output_format == "stream-json"
@@ -65,16 +67,18 @@ assert not hasattr(opts, "tier_models")
 print("[OK] SDK 不支持字段（tier_models）被守卫跳过，未写入 opts")
 
 # 4. system_prompt 结构：preset 用配置值 + append 拼接
+#    append 末尾固定拼「代码提交与发布规则」（execution_policy，不可配置段）
+from core.ai_module.execution_policy import CODE_SUBMISSION_POLICY, with_execution_policy
 sp = opts.system_prompt
 assert isinstance(sp, dict) and sp["type"] == "preset", sp
 assert sp["preset"] == "claude_think", sp
-assert sp["append"] == "EXTRA_APPEND", sp
-print("[OK] system_prompt preset+append 拼接")
+assert sp["append"].startswith("EXTRA_APPEND") and sp["append"].endswith(CODE_SUBMISSION_POLICY), sp
+print("[OK] system_prompt preset+append 拼接（含固定执行规则段）")
 
-# 5. 默认配置（无系统提示）不带 append
+# 5. 默认配置（无系统提示）也带执行规则段（append 恒非空）
 opts2 = build_options(ClaudeConfig(permission_mode="acceptEdits"), None, emit_output=None)
 sp2 = opts2.system_prompt
-assert "append" not in sp2, sp2
-print("[OK] 无系统提示时不带 append 键")
+assert sp2.get("append") == with_execution_policy(''), sp2
+print("[OK] 无自定义系统提示时 append 只含执行规则段")
 
 print("\n=== ALL OPTIONS_BUILDER VERIFICATIONS PASSED ===")

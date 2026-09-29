@@ -117,7 +117,11 @@ src = open(
     os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core", "ai_module", "client.py"),
     encoding="utf-8",
 ).read()
-assert '"can_use_tool"' in src, "hook 重建的属性复制列表应含 can_use_tool"
+# Task hook 已改为原位追加（options.hooks = hooks），不再重建/复制属性——
+# can_use_tool 挂上的 options 对象贯穿整轮 run，无复制清单也不会丢
+assert "options.hooks = hooks" in src, (
+    "Task hook 应原位追加 hooks（options 对象不换，can_use_tool 不丢）"
+)
 assert src.count("register_permission_callback") >= 2, (
     "主路径 + 降级重建后都应调用 register_permission_callback"
 )

@@ -17,6 +17,7 @@ from PyQt6.QtCore import Qt, QUrl, QTimer, pyqtSignal, QObject, pyqtSlot
 from PyQt6.QtWebChannel import QWebChannel
 
 from config.settings import load_settings
+from core.output_phases import wrap_output_phases
 from ui.components.task_input_dialog import ask_task_text
 from ui.preview_exec import _STOPPED_EXIT, PreviewCommandRunner
 from core.ai_module.ai_run_group import (
@@ -70,6 +71,26 @@ def _clip_for_display(text: str) -> str:
     if len(text) <= _EXEC_DISPLAY_LIMIT:
         return text
     return "…（前文截断，完整输出见落盘文件）\n" + text[-_EXEC_DISPLAY_LIMIT:]
+
+
+def _format_diff_spans(diff_text: str) -> str:
+    """unified diff 逐行四色渲染（@@ 蓝 / + 绿 / - 红 / 上下文灰）。
+
+    纯函数：append_action_diff（tool_diff 兜底路径）与代码审阅卡
+    （_build_change_card_html）共用同一份着色，勿在第二处手抄循环。
+    """
+    rows = []
+    for line in str(diff_text).split("\n"):
+        esc = _html.escape(line, quote=True)
+        if line.startswith("@@"):
+            rows.append(f'<span style="color:#0550ae;font-weight:bold">{esc}</span>')
+        elif line.startswith("+"):
+            rows.append(f'<span style="color:#1a7f37;background:#ecfdf3">{esc}</span>')
+        elif line.startswith("-"):
+            rows.append(f'<span style="color:#cf222e;background:#ffefef">{esc}</span>')
+        else:
+            rows.append(f'<span style="color:#57606a">{esc}</span>')
+    return "\n".join(rows)
 
 
 def build_run_color_css() -> str:
@@ -148,10 +169,26 @@ class TaskDisplayItem:
 class _JsBridge(QObject):
     """JavaScript 桥接对象，用于接收前端点击事件"""
     execute_with_code_requested = pyqtSignal(int, str, str)
+    view_analysis_requested = pyqtSignal(str)
+
+    @pyqtSlot(str)
+    def onViewAnalysis(self, owner):
+        self.view_analysis_requested.emit(owner)
     ask_user_answered = pyqtSignal(str, str)  # (question_id, answer_json)
     permission_answered = pyqtSignal(str, str)  # (request_id, decision_json)
+    change_answered = pyqtSignal(str, str)  # (change_id, answer_json) 代码审阅卡接受/拒绝
     task_toggle_requested = pyqtSignal(str, str)  # (task_title, 状态名，见 core.md_plugins.task_list.STATUS_ALL)
     task_context_requested = pyqtSignal(str, int, str)
+    plugin_context_requested = pyqtSignal(str, str, int, str, int)
+    task_edit_requested = pyqtSignal(str, str, int, str, int)
+
+    @pyqtSlot(str, str, int, str, int)
+    def onTaskEdit(self, idx, raw, row, scroll, occurrence):
+        self.task_edit_requested.emit(idx, raw, row, scroll, occurrence)
+
+    @pyqtSlot(str, str, int, str, int)
+    def onPluginContext(self, idx, raw, row, scroll, occurrence):
+        self.plugin_context_requested.emit(idx, raw, row, scroll, occurrence)
     # (流水线名, 任务标题, 节点 id, 状态名，见 core.md_plugins.flowchart_ai.FLOW_STATUS_ALL)。
     # 任务标题是必需的定位维度——状态按**调用处**存，两个任务引用同一条流水线时
     # 只按节点 id 写回会改错那个调用处。
@@ -201,6 +238,11 @@ class _JsBridge(QObject):
     def onPermissionAnswered(self, request_id: str, decision_json: str):
         """权限卡片用户作答回调（允许/拒绝/全部允许）"""
         self.permission_answered.emit(request_id, decision_json)
+
+    @pyqtSlot(str, str)
+    def onChangeAnswered(self, change_id: str, answer_json: str):
+        """代码审阅卡（接受/拒绝回退）用户作答回调"""
+        self.change_answered.emit(change_id, answer_json)
 
     @pyqtSlot(str, str)
     def onTaskToggle(self, title: str, status: str):
@@ -294,6 +336,8 @@ class MarkdownPreview(QWidget):
     ask_user_answered = pyqtSignal(str, str)
     # 信号：权限卡片用户已作答 (request_id, decision_json)
     permission_answered = pyqtSignal(str, str)
+    # 信号：代码审阅卡用户已作答 (change_id, answer_json)——拒绝走宿主回退文件
+    change_answered = pyqtSignal(str, str)
     # 信号：任务列表状态切换 (task_title, 状态名，见 core.md_plugins.task_list.STATUS_ALL)
     task_toggle_requested = pyqtSignal(str, str)
     # 信号：流水线节点状态切换 (流水线名, 任务标题, 节点 id, 状态名)
@@ -335,6 +379,9 @@ class MarkdownPreview(QWidget):
     # 整篇文档供给者（None = 传入文本自身就是整篇）。类级默认与 _inline_edit 同理：
     # `__new__` 直装的验证桩不经 __init__ 也能安全读。
     _document_provider = None
+    # 运行状态芯片文本（run_id → 最近一条状态行）。类级默认空 dict 同上——
+    # 重渲自愈路径（_on_web_load_finished）在验证桩上也要安全可读。
+    _run_statuses: dict = {}
     _render_recovery_attempts = 0
     _force_file_render = False
 
@@ -384,6 +431,7 @@ class MarkdownPreview(QWidget):
         # run_id → (表头文字, 颜色下标)：切换回某条 run 时要能重建它的标记行
         # （标记只在切换时补写，见 _switch_run_marker）。
         self._run_labels: dict[str, tuple[str, int]] = {}
+        self._run_statuses: dict[str, str] = {}
         # 最近一次真正写进 _buffer/_append_log 的标记所属 run（"" = 尚未写/已收尾）。
         # 它是「内容归属只在切换时才补一行标记」的依据，与落盘的标记行同源。
         self._last_marker_run_id: str = ""
@@ -534,8 +582,12 @@ class MarkdownPreview(QWidget):
         self._bridge.execute_with_code_requested.connect(self._on_execute_clicked)
         self._bridge.ask_user_answered.connect(self.ask_user_answered)
         self._bridge.permission_answered.connect(self.permission_answered)
+        self._bridge.change_answered.connect(self.change_answered)
         self._bridge.task_toggle_requested.connect(self.task_toggle_requested)
         self._bridge.task_context_requested.connect(self._on_task_context)
+        self._bridge.view_analysis_requested.connect(self._view_source_analysis)
+        self._bridge.task_edit_requested.connect(self._on_task_edit)
+        self._bridge.plugin_context_requested.connect(lambda idx, raw, row, scroll, occurrence: self._on_task_context(idx, row, scroll, raw, occurrence))
         self._bridge.flow_toggle_requested.connect(self.flow_toggle_requested)
         self._bridge.flow_run_requested.connect(self.flow_run_requested)
         self._bridge.loop_action_requested.connect(self.loop_action_requested)
@@ -798,6 +850,30 @@ class MarkdownPreview(QWidget):
             }
         }
 
+        // 代码审阅卡：单文件 接受/拒绝——就地锁定（data-state）后回传 Python。
+        // 拒绝在 Python 端可能弹冲突确认并复位（conflict 且用户选不回退时
+        // state 会被 mark_change_state 复位回 pending，可重新选择）。
+        function wbChangeAnswerRow(row, accept) {
+            if (!row || row.dataset.state !== 'pending') return;
+            row.dataset.state = 'answered';
+            row.classList.add('answered');
+            if (bridge) {
+                bridge.onChangeAnswered(row.dataset.changeId, JSON.stringify({accept: !!accept}));
+            }
+        }
+        function onChangeFileAnswer(btn, accept) {
+            wbChangeAnswerRow(btn.closest('.change-file'), accept);
+        }
+        // 全部接受/全部拒绝：逐行复用单文件路径（每文件一条消息——拒绝回退
+        // 是按文件各自判定的，Python 端不能合成一次批量回退）
+        function onChangeGroupAnswer(btn, accept) {
+            var card = btn.closest('.change-card');
+            if (!card) return;
+            card.querySelectorAll('.change-file[data-state="pending"]').forEach(function(row) {
+                wbChangeAnswerRow(row, accept);
+            });
+        }
+
         // 任务列表状态：下拉框直选目标状态（选项顺序与标签由 Python 注入，勿硬编码）
         var TASK_STATUS_ORDER = @@TASK_STATUS_ORDER@@;
         var TASK_STATUS_LABELS = @@TASK_STATUS_LABELS@@;
@@ -811,16 +887,21 @@ class MarkdownPreview(QWidget):
             });
         }
         document.addEventListener('contextmenu', function(ev) {
-            if (ev.target.closest('[data-plugin-instance]')) return;
-            var block = ev.target.closest('.task-list-block[data-wb-edit]');
+            var block = ev.target.closest('[data-wb-edit]');
             if (!block || !bridge || block.closest('.wb-editing, .wb-edit-preview')) return;
-            if (block !== ev.target.closest('.task-list-block')) return;
-            var body = block.querySelector('.task-list-body');
+            var plugin = ev.target.closest('[data-wb-plugin-source]');
+            if (ev.target.closest('[data-plugin-instance]')) plugin = block;
+            if (!plugin) return;
+            var body = plugin.querySelector('.task-list-body');
             var item = ev.target.closest('.task-item');
             var rows = body ? Array.from(body.children).filter(function(el) { return el.classList.contains('task-item'); }) : [];
             ev.preventDefault();
             ev.stopPropagation();
-            bridge.onTaskContext(block.dataset.wbEdit, rows.indexOf(item), wbScrollAnchor(block));
+            var raw = new TextDecoder().decode(Uint8Array.from(atob(plugin.dataset.wbPluginSource), function(c) { return c.charCodeAt(0); }));
+            var matches = [block].concat(Array.from(block.querySelectorAll('[data-wb-plugin-source]'))).filter(function(el) {
+                return el.dataset.wbPluginSource === plugin.dataset.wbPluginSource;
+            });
+            bridge.onPluginContext(block.dataset.wbEdit, raw, rows.indexOf(item), wbScrollAnchor(block), matches.indexOf(plugin));
         });
 
         function onTaskStatusChange(sel) {
@@ -870,6 +951,40 @@ class MarkdownPreview(QWidget):
                 if (body) return body;
             }
             return document.getElementById('content-container');
+        }
+
+        // 阶段按 run 的容器独立维护；只合并相邻同阶段，保留分析/开发交替顺序。
+        function wbAppendPhaseNode(root, node) {
+            if (!root._phaseBody && !root.dataset.outputPhase) {
+                var tail = root.lastElementChild;
+                if (tail && tail.classList.contains('ai-phase')) {
+                    root._phaseBody = tail.querySelector('.ai-phase-body');
+                    root.dataset.outputPhase = tail.classList.contains('ai-phase-analysis') ? 'analysis' :
+                        (tail.classList.contains('ai-phase-development') ? 'development' : 'summary');
+                }
+            }
+            var match = node.nodeType === 8 && node.nodeValue.trim().match(/^AI_PHASE:(analysis|development|summary|plain)$/);
+            if (match) {
+                var phase = match[1];
+                if (root.dataset.outputPhase === phase) return;
+                root.dataset.outputPhase = phase;
+                root._phaseBody = null;
+                if (phase === 'plain') return;
+                var group = document.createElement(phase === 'analysis' ? 'details' : 'section');
+                group.className = 'ai-phase ai-phase-' + phase;
+                var heading = document.createElement(phase === 'analysis' ? 'summary' : 'h3');
+                heading.textContent = {analysis:'思考与分析', development:'开发修改', summary:'总结'}[phase];
+                group.appendChild(heading);
+                var body = document.createElement('div');
+                body.className = 'ai-phase-body';
+                group.appendChild(body);
+                root.appendChild(group);
+                root._phaseBody = body;
+                return;
+            }
+            // 新 run 容器始终留在根层。
+            if (node.nodeType === 1 && node.classList.contains('ai-run-group')) root.appendChild(node);
+            else (root._phaseBody || root).appendChild(node);
         }
 
         // 「▶ 执行流程」：把流水线名 + 任务标题交回宿主，由宿主执行器按拓扑序逐节点跑
@@ -924,11 +1039,15 @@ class MarkdownPreview(QWidget):
                     if (!tr || !graph) return;
                     var inner = graph.querySelector('[data-loop-document]');
                     if (inner && row.document !== undefined && inner._lastHTML !== row.document) {
+                        var expanded = Array.from(inner.querySelectorAll('details')).map(function(el) { return el.open; });
                         inner.innerHTML = row.document;
+                        inner.querySelectorAll('details').forEach(function(el, n) { if (n < expanded.length) el.open = expanded[n]; });
                         inner._lastHTML = row.document;
                     }
                     tr.querySelector('[data-loop-status]').textContent = row.status_label || labels[row.status] || row.status;
                     tr.querySelector('[data-loop-count]').textContent = row.step+'/'+row.states.length;
+                    var completed = tr.querySelector('[data-loop-completed]');
+                    if (completed) completed.textContent = '上次完成：' + (row.completed_at || '暂无记录');
                     var manualStates = {done:'ai_done',confirmed:'done',running:'in_progress',manual_running:'in_progress',failed:'blocked',interrupted:'blocked',blocked:'blocked'};
                     graph.querySelectorAll('[data-loop-node-state]').forEach(function(select) {
                         var value = manualStates[row.states[Number(select.dataset.loopNodeState)]] || 'pending';
@@ -936,7 +1055,7 @@ class MarkdownPreview(QWidget):
                         select.dataset.savedState = value;
                     });
                     var results = graph.querySelector('[data-loop-results]');
-                    if (row.results_html !== undefined) results.innerHTML = row.results_html;
+                    if (row.results_html !== undefined) results.innerHTML = row.results_html || '<p>暂无结论，执行后会显示在这里。</p>';
                     else results.textContent = row.results;
                 });
             });
@@ -1182,6 +1301,20 @@ class MarkdownPreview(QWidget):
             if (!el) return;
             ev.preventDefault();
             var idx = el.getAttribute('data-wb-edit');
+            var item = ev.target.closest('.task-item');
+            var plugin = item && item.closest('[data-wb-plugin-source]');
+            if (item && plugin) {
+                var raw = new TextDecoder().decode(Uint8Array.from(atob(plugin.dataset.wbPluginSource), function(c) { return c.charCodeAt(0); }));
+                if (/^\\s*`{3,}tasklist(?:\\s|$)/.test(raw)) {
+                    var body = item.parentElement;
+                    var rows = Array.from(body.children).filter(function(node) { return node.classList.contains('task-item'); });
+                    var matches = [el].concat(Array.from(el.querySelectorAll('[data-wb-plugin-source]'))).filter(function(node) {
+                        return node.dataset.wbPluginSource === plugin.dataset.wbPluginSource;
+                    });
+                    if (bridge) bridge.onTaskEdit(idx, raw, rows.indexOf(item), wbScrollAnchor(el), matches.indexOf(plugin));
+                    return;
+                }
+            }
             if (bridge) bridge.onEditBlock(idx);
         });
         window.addEventListener('blur', function() {
@@ -1734,11 +1867,12 @@ class MarkdownPreview(QWidget):
             border-radius: 10px;
             padding: 1px 10px;
         }
-        .task-list-body { padding: 8px 12px; }
+        .task-list-body { padding: 8px 12px; container: wb-task / inline-size; }
         .task-item { padding: 6px 0; border-bottom: 1px dashed #e4ecf4; }
         .task-item:last-child { border-bottom: none; }
         .task-item-head {
-            display: flex;
+            display: grid;
+            grid-template-columns: 86px minmax(0, 1fr) 240px;
             align-items: center;
             gap: 8px;
             font-size: 13px;
@@ -1789,8 +1923,48 @@ class MarkdownPreview(QWidget):
             background: #f0fdfa;
             padding: 0 8px;
         }
-        .task-item-title { flex: 1; color: #333; }
+        .task-item-title { min-width: 0; color: #333; overflow-wrap: anywhere; }
+        .task-item-actions {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-items: center; gap: 8px; width: 240px; justify-self: end;
+        }
+        .task-item-actions > button {
+            width: 100%; min-height: 30px; box-sizing: border-box;
+            margin: 0 !important; padding: 4px 8px; justify-content: center;
+            white-space: nowrap;
+        }
+        .task-item-actions > button[data-analysis-owner] { grid-column: 2; grid-row: 1; }
+        .task-item-actions > button:not([data-analysis-owner]) { grid-column: 1; grid-row: 1; }
+        .task-item-actions:empty { display: none; }
+        .task-item-head:has(> .task-item-actions:empty) > .task-item-title { grid-column: 2 / -1; }
         .task-item.task-status-done .task-item-title { color: #777; text-decoration: line-through; }
+        .loop-item { margin: 12px 0; border: 1px solid #b8bec8; border-radius: 8px; overflow: hidden; }
+        .loop-items { container: wb-loop / inline-size; }
+        .loop-item-heading {
+            display: grid; grid-template-columns: 14px minmax(0, 1fr) 240px;
+            align-items: start; gap: 8px 12px; padding: 14px; cursor: pointer; line-height: 1.6;
+        }
+        .loop-item-heading::before { content: '▸'; padding-top: 3px; }
+        .loop-item[open] > .loop-item-heading::before { content: '▾'; }
+        .loop-item-heading::-webkit-details-marker { display: none; }
+        .loop-item-info { min-width: 0; }
+        .loop-item-heading strong { display: block; overflow-wrap: anywhere; }
+        .loop-item-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
+        .loop-item-meta > span { font-size: 12px; opacity: .8; }
+        .loop-item-states { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+        .loop-item-states label { font-size: 12px; }
+        .loop-item-states select { padding: 4px 6px; border-radius: 4px; }
+        @container wb-task (max-width: 580px) {
+            .task-item-head { grid-template-columns: 86px minmax(0, 1fr); }
+            .task-item-head > .task-item-actions { grid-column: 1 / -1; width: min(240px, 100%); }
+        }
+        @container wb-loop (max-width: 580px) {
+            .loop-item-heading { grid-template-columns: 14px minmax(0, 1fr); }
+            .loop-item-heading > .loop-item-actions { grid-column: 2; width: min(240px, 100%); }
+            .loop-item-states { grid-column: 2; }
+        }
+        .loop-item-content { padding: 0 16px 16px; }
+        .loop-item-results { border-top: 1px solid #b8bec8; margin-top: 16px; padding-top: 8px; }
         .task-item-body { margin-top: 6px; font-size: 13px; }
         .task-ai-conclusion {
             margin: 8px 0 2px;
@@ -2391,6 +2565,62 @@ class MarkdownPreview(QWidget):
             background: #fdf3e0;
             border-top: 1px solid #f0dcc0;
         }
+        /* 代码修改审阅卡（类 PR）：按原因分卡、卡内按文件接受/拒绝 */
+        .ai-phase { margin: 12px 0; }
+        .ai-phase > h3 { margin: 8px 0; font-size: 14px; }
+        .ai-phase-analysis { color: #7a818c; border-left: 2px solid #a8afb9; padding-left: 12px; }
+        .ai-phase-analysis > summary { cursor: pointer; padding: 6px 0; font-size: 13px; }
+        .ai-phase-analysis .ai-phase-body { color: #7a818c; font-size: 13px; }
+        .ai-phase-analysis p, .ai-phase-analysis pre, .ai-phase-analysis code,
+        .ai-phase-analysis blockquote { color: inherit; }
+        .ai-phase-development > h3 { color: #2563eb; }
+        .chg-reason { padding: 8px 0; line-height: 1.65; white-space: pre-wrap; }
+        .change-card {
+            margin: 10px 0;
+            border: none;
+            background: transparent;
+        }
+        .chg-head {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 8px 0;
+            background: transparent;
+        }
+        .chg-title { font-weight: bold; font-size: 13px; color: #1f4e79; }
+        .chg-meta { font-size: 12px; color: #57606a; }
+        .chg-btn {
+            border: 1px solid #2f6fbb;
+            border-radius: 999px;
+            background: #ffffff;
+            color: #1f4e79;
+            padding: 3px 12px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .chg-btn:hover { background: #eaf3fd; }
+        .chg-accept { border-color: #28a745; color: #1a7f37; }
+        .chg-reject { border-color: #cf222e; color: #cf222e; }
+        .change-file { padding: 8px 0; }
+        .change-file:last-child { border-bottom: none; }
+        .chg-file-head {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .chg-file-head code {
+            font-size: 12px;
+            background: #eaf3fd;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+        .chg-stat { font-size: 12px; color: #57606a; }
+        .change-file.answered .chg-btn { opacity: 0.5; pointer-events: none; }
+        .chg-note { margin-top: 4px; font-size: 12px; color: #8a5a00; }
+        .change-diff { margin: 8px 0 16px; padding: 10px 12px; border: 1px solid #c5dcf3; border-radius: 6px; background: #f3f8fd; overflow-x: auto; }
+        .change-diff summary { cursor: pointer; font-size: 12px; color: #2f6fbb; }
         .transient-line {
             padding: 2px 0;
             font-size: 12px;
@@ -2424,6 +2654,12 @@ class MarkdownPreview(QWidget):
         .ai-run-prefix { font-size: 13px; }
         .ai-run-label { font-weight: bold; color: #24292f; word-break: break-word; }
         .ai-run-status { margin-left: auto; font-size: 11px; color: #6e7781; }
+        .ai-run-status[data-busy="true"]::before {
+            content: ''; display: inline-block; width: 10px; height: 10px;
+            margin-right: 6px; border: 2px solid #cbd5e1; border-top-color: #6366f1;
+            border-radius: 50%; animation: wb-status-spin 0.8s linear infinite;
+        }
+        @keyframes wb-status-spin { to { transform: rotate(360deg); } }
         .ai-run-body { padding: 2px 12px 6px 12px; }
         .ai-run-body > :first-child { margin-top: 6px; }
         /* 已收尾的分组：表头显示状态字、不再有「进行中」的暗示 */
@@ -2458,7 +2694,59 @@ class MarkdownPreview(QWidget):
             .replace("@@AI_RUN_COLOR_CSS@@", build_run_color_css())
         )
 
-    def _on_task_context(self, idx: str, row: int, scroll: str) -> None:
+    def _view_source_analysis(self, owner):
+        from ui.source_analysis import manager_for
+        try:
+            parts = json.loads(owner)
+            if not isinstance(parts, list) or not parts or not all(isinstance(p, str) for p in parts):
+                raise ValueError('分析记录标识无效')
+            from core.analysis_owner import owner_key
+            scope = getattr(self, '_analysis_source_scope', '')
+            if parts[0] == 'task' and len(parts) == 2:
+                owner = owner_key(*parts, scope)
+            elif parts[0] == 'flow' and len(parts) == 3:
+                owner = owner_key(*parts, scope if not parts[2] else '')
+            root = self._project_path
+            if isinstance(parts, list) and len(parts) == 2 and parts[0] == 'card':
+                from core.ai_module.pending_questions import card_project
+                root = card_project(parts[1]) or root
+            if not root:
+                raise ValueError('请先打开所属项目')
+            manager_for(root).show(owner)
+        except (ValueError, OSError) as exc:
+            QMessageBox.information(self, '查看AI分析', str(exc))
+
+    def _on_task_edit(self, idx, raw, row, scroll, occurrence=0):
+        if not self._inline_edit:
+            return
+        from core.md_plugins.tasklist_edit import tasklist_item_text, edit_tasklist
+        from core.md_plugins.nesting import replace_nested
+        from ui.components.task_input_dialog import TaskEditDialog
+        try:
+            entry = self.editable_source(int(idx))
+            if not entry or entry.get('kind') != 'plugin':
+                return
+            # Validate the DOM source before opening; no stale task can be edited.
+            replace_nested(entry['raw'], raw, raw, occurrence)
+            title, body = tasklist_item_text(raw, row)
+        except ValueError as exc:
+            QMessageBox.information(self, '无法修改任务', str(exc))
+            return
+        token = self._last_render_token
+        def save(text):
+            if self._last_render_token != token or self.editable_source(int(idx)) != entry:
+                raise ValueError('任务已在编辑期间变化，请保留输入并基于最新任务重新打开编辑')
+            updated = edit_tasklist(raw, 'edit', row, text)
+            from core.md_plugins.task_list import parse_tasklist_fences
+            if len(parse_tasklist_fences(updated)) != len(parse_tasklist_fences(raw)):
+                raise ValueError('正文包含新的任务行，请使用普通列表或将示例放在代码块内')
+            updated = replace_nested(entry['raw'], raw, updated, occurrence)
+            if updated != entry['raw']:
+                self.edit_block_committed.emit(idx, updated, scroll)
+        dialog = TaskEditDialog(title, body, save, self)
+        dialog.exec()
+
+    def _on_task_context(self, idx: str, row: int, scroll: str, target_raw=None, occurrence=0) -> None:
         if not self._inline_edit:
             return
         try:
@@ -2468,32 +2756,57 @@ class MarkdownPreview(QWidget):
         if not entry or entry.get('kind') != 'plugin':
             return
         from core.md_plugins.tasklist_edit import edit_tasklist
-        raw = entry['raw']
+        raw = target_raw or entry['raw']
+        from core.md_plugins.nesting import compatible_children, insert_child, replace_nested, inside_loop
+        from core.md_plugins.process import _PLUGIN_FENCE_RE
+        match = _PLUGIN_FENCE_RE.fullmatch(raw.strip())
+        if not match:
+            return
+        is_tasks = match['info'] == 'tasklist'
         token = self._last_render_token
         menu = QMenu(self)
-        add = menu.addAction("新增任务" if row < 0 else "在此任务后新增")
-        delete = menu.addAction("删除此任务（含正文）") if row >= 0 else None
+        add = menu.addAction("新增任务" if row < 0 else "在此任务后新增") if is_tasks else None
+        delete = menu.addAction("删除此任务（含正文）") if is_tasks and row >= 0 else None
+        children = compatible_children(raw, inside_loop=inside_loop(entry['raw'], raw))
+        submenu = menu.addMenu('🧩 添加插件')
+        submenu.setEnabled(bool(children))
+        actions = {submenu.addAction(name): name for name in children}
         chosen = menu.exec(QCursor.pos())
         if chosen is None:
             return
         title = ""
         local = False
-        if chosen is add:
+        if chosen in actions:
+            from ui.components.plugin_insert_dialog import PluginInsertDialog
+            dlg = PluginInsertDialog(self, plugin_name=actions[chosen])
+            for i in range(dlg.template_list.count()):
+                item = dlg.template_list.item(i)
+                if item.text() not in children:
+                    item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
+            if not dlg.exec():
+                return
+            child, _ = dlg.result_fence()
+        elif chosen is add:
             title, local, accepted = ask_task_text(self)
             if not accepted or not title.strip():
                 return
+            self._pending_task_input = (title, local)
         elif chosen is not delete:
             return
         # 菜单/输入框开启期间可能有状态回写或步骤切换；过期菜单不写新文档。
         if self._last_render_token != token or self.editable_source(int(idx)) != entry:
-            QMessageBox.information(self, "任务已变化", "请在当前列表上重新打开右键菜单。")
+            QMessageBox.information(self, "任务已变化", "请在当前列表上重新打开右键菜单。新增内容已保留，再次新增时可继续编辑。" if chosen is add else "请在当前列表上重新打开右键菜单。")
             return
         try:
-            updated = edit_tasklist(raw, 'add' if chosen is add else 'delete', row, title, local=local)
+            updated = (insert_child(raw, child, row) if chosen in actions else
+                       edit_tasklist(raw, 'add' if chosen is add else 'delete', row, title, local=local))
+            updated = replace_nested(entry['raw'], raw, updated, occurrence)
         except ValueError as exc:
-            QMessageBox.information(self, "无法修改任务", str(exc))
+            QMessageBox.information(self, "无法修改任务", str(exc) + ('\n新增内容已保留，再次新增时可继续编辑。' if chosen is add else ''))
             return
         self.edit_block_committed.emit(idx, updated, scroll)
+        if chosen is add:
+            self._pending_task_input = None
 
     def set_markdown(self, text: str, restore_scroll: float | dict | None = None) -> None:
         """设置 Markdown 文本并渲染。
@@ -2519,6 +2832,7 @@ class MarkdownPreview(QWidget):
         # 它会挂到文档末尾那个（上一个项目的）分组名下。
         self._active_run_id = ""
         self._run_labels = {}
+        self._run_statuses = {}
         self._last_marker_run_id = ""
         self._render()
         self._page_initialized = True
@@ -2563,6 +2877,7 @@ class MarkdownPreview(QWidget):
         self._last_pipeline_states = {}
         self._active_run_id = ""
         self._run_labels = {}
+        self._run_statuses = {}
         self._last_marker_run_id = ""
         self._page_initialized = False
         self._page_ready = True
@@ -2652,6 +2967,26 @@ class MarkdownPreview(QWidget):
             build_run_group_open(run_id, label, color_idx) + "</div>\n</details>\n"
         )
 
+    def update_run_status(self, run_id: str, text: str) -> None:
+        """Replace a run's header status without appending or persisting output."""
+        if text:
+            self._run_statuses[run_id] = text
+        else:
+            self._run_statuses.pop(run_id, None)
+        if not self._page_ready:
+            return
+        self.web.page().runJavaScript(f"""
+        (function() {{
+            var group = Array.from(document.querySelectorAll('.ai-run-group')).find(
+                function(el) {{ return el.dataset.runId === {json.dumps(run_id)}; }});
+            if (!group || group.dataset.state === 'done' || group.dataset.state === 'halted') return;
+            var status = group.querySelector('.ai-run-head > .ai-run-status');
+            if (!status) return;
+            status.textContent = {json.dumps(text)};
+            status.dataset.busy = {json.dumps('true' if text else 'false')};
+        }})();
+        """)
+
     def end_run_group(self, run_id: str, state: str = "done") -> None:
         """收尾一个 run 的分组：补结束标记，并把页面里那个分组标成已结束。
 
@@ -2661,6 +2996,7 @@ class MarkdownPreview(QWidget):
         """
         if not run_id:
             return
+        self.update_run_status(run_id, '')
         if self._active_run_id == run_id:
             self._active_run_id = ""
         # 结束标记 = 「此后不归属任何 run」；下一次输出（哪怕还是这条 run 的迟到
@@ -2743,18 +3079,7 @@ class MarkdownPreview(QWidget):
             diff_text: 差异文本（unified diff）
         """
         cached_summary = self._action_placeholders.get(action_id, "文件修改")
-        rows = []
-        for line in diff_text.split("\n"):
-            esc = _html.escape(line, quote=True)
-            if line.startswith("@@"):
-                rows.append(f'<span style="color:#0550ae;font-weight:bold">{esc}</span>')
-            elif line.startswith("+"):
-                rows.append(f'<span style="color:#1a7f37;background:#ecfdf3">{esc}</span>')
-            elif line.startswith("-"):
-                rows.append(f'<span style="color:#cf222e;background:#ffefef">{esc}</span>')
-            else:
-                rows.append(f'<span style="color:#57606a">{esc}</span>')
-        body = "\n".join(rows)
+        body = _format_diff_spans(diff_text)
         html_block = (
             f'<div class="action-result-block">\n'
             f'<details open>\n'
@@ -2971,7 +3296,7 @@ class MarkdownPreview(QWidget):
                 parts.append(f"<p>{len(question.get('work_items', []))} 项检查 / 填写事项</p>")
             parts.append('<p>' + _html.escape(status) + '</p>')
             parts.append('<button class="pending-btn" onclick="wbHumanTask(this)">打开人工处理面板</button>')
-            parts.append('<button class="pending-btn" onclick="wbCardAnalysis(this)">AI 处理过程与结论</button>')
+            parts.append('<button class="pending-btn" onclick="wbCardAnalysis(this)">查看AI分析</button>')
             if not answered:
                 parts.append('<button class="pending-btn" onclick="onPendingIgnore(this)">忽略</button>')
             queue_label = '恢复执行' if queue_paused else '暂不执行'
@@ -3090,12 +3415,13 @@ class MarkdownPreview(QWidget):
                 'onclick="onPendingDelete(this)">🗑 删除</button>'
                 '</div>'
             )
-        parts.append('<button class="pending-btn" onclick="wbCardAnalysis(this)">AI 处理过程与结论</button>')
+        parts.append('<button class="pending-btn" onclick="wbCardAnalysis(this)">查看AI分析</button>')
         parts.append('</div>')
         return "".join(parts)
 
     def _refresh_card_analysis(self, question_id: str) -> None:
-        self._open_card_window(question_id, analysis=True)
+        from core.analysis_owner import owner_key
+        self._view_source_analysis(owner_key('card', question_id))
 
     def _open_human_task(self, question_id: str) -> None:
         self._open_card_window(question_id, analysis=False)
@@ -3134,14 +3460,29 @@ class MarkdownPreview(QWidget):
         self._append_html(html)
 
     def _build_permission_html(self, request_id: str, payload: dict) -> str:
-        """构建权限确认卡片的 HTML（元信息 + 可折叠输入预览 + 允许/拒绝按钮 + 全部允许勾选）。"""
+        """命令请求直接展示描述与原始命令；其他工具保留输入预览。"""
         parts = [f'<div class="permission-block" id="perm-{_html.escape(request_id, quote=True)}">']
         title = str(payload.get("title") or f"AI 想使用 {payload.get('tool_name', '工具')}")
         parts.append(f'<div class="perm-title">🔐 权限确认 · {_html.escape(title)}</div>')
 
-        description = str(payload.get("description") or "").strip()
+        tool_input = payload.get("input")
+        if not isinstance(tool_input, dict):
+            try:
+                tool_input = json.loads(tool_input if isinstance(tool_input, str)
+                                        else payload.get("input_preview") or "{}")
+            except (ValueError, TypeError):
+                tool_input = {}
+        if not isinstance(tool_input, dict):
+            tool_input = {}
+        command = tool_input.get("command")
+        is_command = isinstance(command, str) and bool(command.strip())
+        description = str((tool_input.get("description") if is_command else None)
+                          or payload.get("description") or "").strip()
         if description:
             parts.append(f'<div class="perm-desc">{_html.escape(description)}</div>')
+        if is_command:
+            parts.append('<div class="perm-input"><div class="perm-meta">执行命令</div>'
+                         f'<pre><code>{_html.escape(command)}</code></pre></div>')
         blocked_path = str(payload.get("blocked_path") or "").strip()
         if blocked_path:
             parts.append(f'<div class="perm-meta">涉及路径：{_html.escape(blocked_path)}</div>')
@@ -3150,7 +3491,7 @@ class MarkdownPreview(QWidget):
             parts.append(f'<div class="perm-meta">触发原因：{_html.escape(decision_reason)}</div>')
 
         input_preview = str(payload.get("input_preview") or "").strip()
-        if input_preview:
+        if input_preview and not is_command:
             parts.append(
                 '<details class="perm-input"><summary>工具输入详情</summary>'
                 f'<pre><code>{_html.escape(input_preview)}</code></pre></details>'
@@ -3230,6 +3571,129 @@ class MarkdownPreview(QWidget):
         )
         self.web.page().runJavaScript(js)
 
+    # ── 代码修改审阅卡（类 PR：按原因分卡、按文件接受/拒绝）──────────────────
+
+    def _build_change_card_html(self, group_id: str, run_id: str,
+                                reason: str, files: list) -> str:
+        """构建审阅卡 HTML（纯构建，不发 JS、不写 log）。
+
+        files 是宿主（main_window）备好的展示 dict 列表：
+        ``{change_id, path(展示名), abs_path, diff, added, removed, state?, note?}``；
+        ``state="answered"`` 的行按已决渲染（update 重建时保留既有作答态）。
+        """
+        def esc(s) -> str:
+            return _html.escape(str(s), quote=True)
+
+        total_add = sum(int(f.get("added") or 0) for f in files)
+        total_rm = sum(int(f.get("removed") or 0) for f in files)
+        explanation = str(reason or "").strip()
+        parts = [
+            f'<div class="change-card" id="chg-{esc(group_id)}" data-run-id="{esc(run_id)}">',
+            '<div class="chg-head">',
+            '<span class="chg-title">代码修改</span>',
+            f'<span class="chg-meta">{len(files)} 个文件 · +{total_add} -{total_rm}</span>',
+            '<button class="chg-btn chg-accept" onclick="onChangeGroupAnswer(this, true)">✅ 全部接受</button>',
+            '<button class="chg-btn chg-reject" onclick="onChangeGroupAnswer(this, false)">❌ 全部拒绝</button>',
+            '</div>',
+            (f'<div class="chg-reason">{esc(explanation)}</div>' if explanation else ''),
+            '<div class="change-files">',
+        ]
+        for f in files:
+            cid = esc(f.get("change_id", ""))
+            answered = f.get("state") == "answered"
+            state = "answered" if answered else "pending"
+            parts.append(
+                f'<div class="change-file{" answered" if answered else ""}" '
+                f'id="chgfile-{cid}" data-change-id="{cid}" data-state="{state}">'
+            )
+            parts.append('<div class="chg-file-head">')
+            if f.get("kind"):
+                parts.append(f'<span class="chg-stat">{esc(f["kind"])}</span>')
+            parts.append(f'<code title="{esc(f.get("abs_path", ""))}">{esc(f.get("path", ""))}</code>')
+            parts.append(
+                f'<span class="chg-stat">+{int(f.get("added") or 0)} '
+                f'-{int(f.get("removed") or 0)}</span>'
+            )
+            parts.append('<button class="chg-btn chg-accept" onclick="onChangeFileAnswer(this, true)">✅ 接受</button>')
+            parts.append('<button class="chg-btn chg-reject" onclick="onChangeFileAnswer(this, false)">❌ 拒绝</button>')
+            parts.append('</div>')
+            if f.get("note"):
+                parts.append(f'<div class="chg-note">{esc(f["note"])}</div>')
+            diff_text = str(f.get("diff") or "")
+            if diff_text:
+                parts.append(
+                    '<details class="change-diff" open><summary>修改内容与差异</summary>'
+                    '<pre style="white-space:pre-wrap;font-family:Consolas,Monaco,monospace;'
+                    'font-size:12px;line-height:1.4;margin:4px 0;">'
+                    f'<code class="hljs">{_format_diff_spans(diff_text)}</code></pre></details>'
+                )
+            parts.append('</div>')
+        parts.append('</div>')
+        parts.append('</div>')
+        return "".join(parts)
+
+    def append_change_card(self, group_id: str, run_id: str,
+                           reason: str, files: list) -> None:
+        """追加一张代码修改审阅卡（经 _append_html 落进当前 run 的分组）。"""
+        self._append_html(self._build_change_card_html(group_id, run_id, reason, files))
+
+    def update_change_card(self, group_id: str, run_id: str,
+                           reason: str, files: list) -> None:
+        """同组新文件并入：重建整卡 HTML，双写更新（live DOM + _append_log 条目）。
+
+        正确性核心：_append_log 里按 ``id="chg-{group_id}"`` 定位唯一条目**原地
+        替换**（保序），看门狗重渲/整页回放时看到的已是最新内容——只改 live DOM
+        的话，任何一次重渲都会把并入的文件行丢掉。页面未就绪只改 log + 置
+        ``_needs_render``（加载完成统一重渲一次，对齐 _append_html 的防冻结策略）。
+        """
+        html = self._build_change_card_html(group_id, run_id, reason, files)
+        marker = f'id="chg-{group_id}"'
+        for i, (kind, payload) in enumerate(self._append_log):
+            if kind == "html" and marker in payload:
+                self._append_log[i] = ("html", html)
+                break
+        else:
+            # log 里没有（异常时序）：退化为追加，绝不静默丢并入的文件行
+            self._append_html(html)
+            return
+        if not (self._page_initialized and self._page_ready):
+            self._needs_render = True
+            return
+        id_json = json.dumps(f"chg-{group_id}")
+        html_json = json.dumps(html)
+        js = (
+            "(function(){"
+            f"var old=document.getElementById({id_json});"
+            "if(!old)return;"
+            "var t=document.createElement('div');"
+            f"t.innerHTML={html_json};"
+            "if(t.firstChild)old.parentNode.replaceChild(t.firstChild,old);"
+            "})();"
+        )
+        self.web.page().runJavaScript(js)
+
+    def mark_change_state(self, change_id: str, note: str, state: str = "answered") -> None:
+        """把审阅卡的某文件行就地翻成已决/复位为待决，不整页重渲。
+
+        ``state="answered"``：置 data-state、加 answered 类（CSS 置灰按钮）、
+        更新 ``.chg-note``（没有则创建；可重复更新，对齐 mark_ask_user_state）。
+        ``state="pending"``：复位——conflict 弹窗用户选「不回退」后可重新选择。
+        """
+        id_json = json.dumps(f"chgfile-{change_id}")
+        note_json = json.dumps(note)
+        js = (
+            "(function(){"
+            f"var b=document.getElementById({id_json});"
+            "if(!b)return;"
+            f"b.dataset.state={'\"answered\"' if state == 'answered' else '\"pending\"'};"
+            f"b.classList.{'add' if state == 'answered' else 'remove'}('answered');"
+            "var n=b.querySelector('.chg-note');"
+            "if(!n){n=document.createElement('div');n.className='chg-note';b.appendChild(n);}"
+            f"n.textContent={note_json};"
+            "})();"
+        )
+        self.web.page().runJavaScript(js)
+
     def _replay_append_log(self) -> str:
         """按原始类型回放累积块，HTML 块不再经过 Markdown 预处理。"""
         parts = []
@@ -3252,7 +3716,7 @@ class MarkdownPreview(QWidget):
         # **单次正则切片**（见 core/ai_run_group 的性能约束），无标记时逐字节不变。
         # 分组只由 _buffer/_append_log 里的标记决定，不靠实时 DOM 记忆——故看门狗
         # 重渲、切 Tab 重载、甚至 _append_log 被塌成单条，都能照样还原分组。
-        html = wrap_run_groups(html)
+        html = wrap_run_groups(html, body_transform=wrap_output_phases)
         if self._inline_edit and self._buffer:
             # Prose/headers also support double-click editing; specialized blocks
             # keep their narrower source range through closest('[data-wb-edit]').
@@ -3276,11 +3740,21 @@ class MarkdownPreview(QWidget):
         （大 HTML 会导航静默失败 → 页面空白 + loadFinished 不触发）。
         file:// 加载同样触发 loadStarted/loadFinished，状态机不变。
         """
+        # 普通页面和临时 HTML 页面均以 Markdown 所在目录解析资源。
+        # 临时文件的目录不是文档目录；用 base 保证两种加载路径一致。
+        base_url = None
+        if self._project_path:
+            base_url = QUrl.fromLocalFile(os.path.abspath(self._project_path) + os.sep)
+            base_tag = '<base href="' + _html.escape(base_url.toString(), quote=True) + '">'
+            full_html = full_html.replace('<head>', '<head>' + base_tag, 1)
         if (not self._force_file_render and 'class="test-step-gallery"' not in full_html
                 and len(full_html.encode("utf-8", errors="replace")) < self._LARGE_HTML_BYTES
                 and len(QUrl.toPercentEncoding(full_html)) < 2 * 1024 * 1024 - 1024):
             self._local_evidence_page = False
-            self.web.setHtml(full_html)
+            if base_url is not None:
+                self.web.setHtml(full_html, base_url)
+            else:
+                self.web.setHtml(full_html)
             self._cleanup_temp_html()
             return
         import tempfile
@@ -3429,6 +3903,8 @@ class MarkdownPreview(QWidget):
             if self._last_task_items:
                 self.update_task_list(self._last_task_items)
             self._repush_pipeline_states()
+            for run_id, text in list(self._run_statuses.items()):
+                self.update_run_status(run_id, text)
             self._apply_pending_scroll()
 
     def _repush_pipeline_states(self) -> None:
@@ -3585,7 +4061,8 @@ class MarkdownPreview(QWidget):
                 var temp = document.createElement('div');
                 temp.innerHTML = {html_json};
                 while (temp.firstChild) {{
-                    container.appendChild(temp.firstChild);
+                    var node = temp.removeChild(temp.firstChild);
+                    wbAppendPhaseNode(container, node);
                 }}
             }}
             // 高亮新添加的代码块
@@ -4167,10 +4644,8 @@ class MarkdownPreview(QWidget):
                 f'<div class="task-item-head">'
                 f'<select class="task-toggle" data-title="{title}" '
                 f'aria-label="任务状态" onchange="onTaskStatusChange(this)">{options}</select>'
-                f'<span class="task-item-title">{title}</span>'
-                f"{local_badge}"
-                f"{run_btn}"
-                f"{local_btn}"
+                f'<span class="task-item-title">{title} {local_badge}</span>'
+                f'<span class="task-item-actions">{run_btn}{local_btn}</span>'
                 f"</div>"
                 f'<details class="task-item-body"{open_attr}>'
                 f"<summary>正文</summary>"
@@ -4214,9 +4689,15 @@ class MarkdownPreview(QWidget):
         original = self._buffer
         entries = getattr(self, "_edit_sources", [])
         if entries and original != updated_markdown:
-            changes = [op for op in SequenceMatcher(
-                None, original, updated_markdown, autojunk=False,
-            ).get_opcodes() if op[0] != "equal"]
+            # Match complete lines: character matching can align the closing
+            # fence with backticks inside a quoted AI conclusion and drop its tail.
+            old_lines, new_lines = original.splitlines(keepends=True), updated_markdown.splitlines(keepends=True)
+            from itertools import accumulate
+            old_offsets = [0, *accumulate(map(len, old_lines))]
+            new_offsets = [0, *accumulate(map(len, new_lines))]
+            changes = [(tag, old_offsets[i], old_offsets[j], new_offsets[a], new_offsets[b])
+                       for tag, i, j, a, b in SequenceMatcher(
+                           None, old_lines, new_lines, autojunk=False).get_opcodes() if tag != 'equal']
             rebased = []
             for entry in entries:
                 raw = entry["raw"]
@@ -4255,6 +4736,47 @@ class MarkdownPreview(QWidget):
                 rebased.append({**entry, "raw": raw,
                                 "nth": updated_markdown[:new_start].count(raw) if raw else 0})
             self._edit_sources = rebased
+            # The context menu reads these DOM attributes, not _edit_sources.
+            # Keep both copies in sync after AI conclusions/status patches.
+            if self._page_ready:
+                import base64
+                from core.md_plugins.process import _PLUGIN_FENCE_RE
+                from core.md_plugins.plugin import get
+                def sources(raw):
+                    found = []
+                    for match in _PLUGIN_FENCE_RE.finditer(raw):
+                        plugin = get(match['info'])
+                        if plugin is None:
+                            continue
+                        found.append((match['info'], base64.b64encode(match[0].encode('utf-8')).decode('ascii')))
+                        if plugin.container:
+                            found.extend(sources(match['body']))
+                    return found
+                patches = []
+                for index, (before, after) in enumerate(zip(entries, rebased)):
+                    if before.get('kind') != 'plugin' or not after['raw']:
+                        continue
+                    old, new = sources(before['raw']), sources(after['raw'])
+                    if [x[0] for x in old] == [x[0] for x in new]:
+                        patches.append([index, [[a[1], b[1]] for a, b in zip(old, new)]])
+                self.web.page().runJavaScript('''(function(patches) {
+                    patches.forEach(function(patch) {
+                        var block = document.querySelector('[data-wb-edit="' + patch[0] + '"]');
+                        if (!block) return;
+                        var nodes = [block].concat(Array.from(block.querySelectorAll('[data-wb-plugin-source]')));
+                        var used = new Set();
+                        nodes.forEach(function(node) {
+                            var source = node.getAttribute('data-wb-plugin-source');
+                            for (var i = 0; i < patch[1].length; i++) {
+                                if (!used.has(i) && source === patch[1][i][0]) {
+                                    node.setAttribute('data-wb-plugin-source', patch[1][i][1]);
+                                    used.add(i);
+                                    break;
+                                }
+                            }
+                        });
+                    });
+                })(''' + json.dumps(patches) + ');')
         self._buffer = updated_markdown
         self._append_log = [("md", updated_markdown)]
         self._rendered_buffer = updated_markdown

@@ -253,23 +253,37 @@ def test_host_wiring() -> None:
     check("消费点在 run_ai 之后（带会话过滤，与注入同源）",
           sw.index("self._consume_pending_answers(user_prompt, session_filter=answers_session_filter)")
           > sw.index("main_window.run_ai("))
-    # 守卫切片限定在 handle_pending_answers 函数体内：流水线节点间隙里 client
-    # 已摘、is_claude_running 为 False 但流水线仍在跑，必须用 _any_run_alive()
-    # （否则「立即处理」恢复的会话与下一个节点撞 CLI 会话锁 = 用户报的串会话）
+    # 守卫已迁到 _drain_pending_cards → _pending_session_busy：按卡片**所属会话**
+    # 判忙（processing 记录 / run 注册表同会话 / 流水线 / loop），空会话回落
+    # `_any_run_alive()`——流水线节点间隙里 client 已摘、is_claude_running 为
+    # False 但流水线仍在跑，必须算忙（否则与下一个节点撞 CLI 会话锁 = 串会话）
     _hp = sw[sw.index("def handle_pending_answers("):]
     _hp = _hp[:_hp.index("\n    def ")]
-    check("handle_pending_answers 先查本项目是否在跑（_any_run_alive 含节点间隙）",
-          "def handle_pending_answers(" in sw
-          and "if self._any_run_alive():" in _hp
-          and "is_claude_running(" not in _hp)
+    _dr = sw[sw.index("def _drain_pending_cards("):]
+    _dr = _dr[:_dr.index("\n    def ")]
+    check("排空先按所属会话判忙（_any_run_alive 含节点间隙）",
+          "self._pending_session_busy(" in _dr
+          and "pq.answer_ready(record)" in _dr)
+    _pb = sw[sw.index("def _pending_session_busy("):]
+    _pb = _pb[:_pb.index("\n    def ")]
+    check("判忙空会话回落 _any_run_alive（勿用 is_claude_running）",
+          "return self._any_run_alive()" in _pb
+          and "is_claude_running(" not in _pb)
     check("忙时入队不再拒绝（队列连续执行）",
           "_enqueue_pending_cards(qids)" in _hp)
     _lp = sw[sw.index("def _launch_pending_card("):]
     _lp = _lp[:_lp.index("\n    def ")]
-    check("_launch_pending_card 按卡片会话恢复（压缩续接时才开新会话）",
-          'session_resume_id="" if compact_ctx else session_id' in _lp)
-    check("▶ 立即处理显式传 answers_session_filter（答复进入 AI 上下文的唯一通道）",
-          "answers_session_filter=session_id" in _lp)
+    # 答复进入 AI 上下文的唯一通道改型：不再经 answers_session_filter 注入
+    # _build_ai_prompt，而是 card_prompt(record) 直接把该卡的答复与执行上下文
+    # 组进提示词（render_answers_for_ai(card_only) + execution_context）
+    check("_launch_pending_card 提示词 = card_prompt（答复随提示词单卡投递）",
+          "card_prompt(record)" in _lp
+          and "session_resume_id=''" in _lp
+          and "session_sink=run.session" in _lp)
+    check("卡片 run 为隔离子会话（card_scope 剥离项目级注入与隐式续接）",
+          "card_scope=True" in _lp
+          and "if not card_scope:" in sw
+          and "self._consume_pending_answers(user_prompt, session_filter=answers_session_filter)" in sw)
     check("_pending_answers_section: None = 不注入（普通 run 不读盘不携带，勿回退）",
           "if session_filter is None:" in sw)
     check("handle_pending_answers 不新增发 run 路径（复用 _run_ai_with_prompt）",

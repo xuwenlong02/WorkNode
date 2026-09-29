@@ -2,8 +2,10 @@
 """AI 输出多标签容器 — 每个会话一个标签页。
 
 「开始工作」的 AI 输出页从单一 ``MarkdownPreview`` 升级为本容器
-（``QTabWidget``）：每个 Claude 会话一个标签，标签内容 = 该会话的
-``<项目>/.worknode/ai_out/<session_id>.md``（见 ``core/ai_output``）。
+（``QTabWidget``）。非主线会话已改经各任务/卡片的「查看AI分析」独立
+窗口查看（``.worknode/source-analysis/``，见 ``docs/任务AI分析窗口.md``），
+故打开项目只装载**主线会话**一个标签（``load_sessions``）；其余会话
+标签由活 run 按需创建（``ensure_run_view``/``bind_run_session``）。
 
 设计要点（勿回退）：
 - **惰性物化**：未看过、未写过的标签只是便宜占位 ``QWidget``（无 WebEngine）；
@@ -13,7 +15,8 @@
 - **视图注册表 ``_views``/``_widgets`` 独立于 tab 存在**：用户关标签只摘
   tab（``tabCloseRequested``），视图与文件都保留；活 run 继续写入时
   ``show_view`` 自动把标签加回来（rs.target 永不悬垂）。
-- **信号续接**：子 preview 的 ask_user_answered / permission_answered
+- **信号续接**：子 preview 的 ask_user_answered / permission_answered /
+  change_answered（代码审阅卡作答）
   在物化时直连容器同名信号（PyQt signal→signal），
   宿主只需连容器一次；子 preview 打 ``_wb_answer_relay`` 标记，
   ``MainWindow._connect_target_answer_signals`` 见标记即跳过（防双重投递）。
@@ -55,6 +58,8 @@ class AIOutputTabs(QTabWidget):
     # 子 preview 作答信号的续接出口（宿主连容器即可，无需逐标签连接）
     ask_user_answered = pyqtSignal(str, str)
     permission_answered = pyqtSignal(str, str)
+    # 代码修改审阅卡作答（change_id, answer_json）——与上两者同款中继
+    change_answered = pyqtSignal(str, str)
 
     def __init__(self, preview_factory: Optional[Callable[[], Any]] = None, parent=None):
         super().__init__(parent)
@@ -153,7 +158,7 @@ class AIOutputTabs(QTabWidget):
         # 标记「作答信号已由容器续接」：宿主的 _connect_target_answer_signals
         # 见此标记直接返回，避免同一次作答被投递两次
         preview._wb_answer_relay = True
-        for name in ("ask_user_answered", "permission_answered"):
+        for name in ("ask_user_answered", "permission_answered", "change_answered"):
             sig = getattr(preview, name, None)
             if sig is not None:
                 sig.connect(getattr(self, name))
@@ -221,12 +226,14 @@ class AIOutputTabs(QTabWidget):
         mainline_sid: str = "",
         titles: Optional[dict[str, str]] = None,
     ) -> None:
-        """清空并按 ai_out/ 目录重建标签（每会话文件一个标签）。
+        """清空并**只装载主线会话**一个标签。
 
-        标签顺序 = 文件 mtime 降序（最新在前）；激活主线会话（无则最新）。
-        无任何文件时给一个「通用」空标签（对齐旧空项目占位行为）。
-        ``titles`` = 会话标题映射（流水线运行的 ``flow_run_store.session_titles``），
-        供重开项目时会话标签仍显示任务标题而非 id 前 8 位。
+        非主线会话不再装成标签（经各任务/卡片的「查看AI分析」独立窗口
+        查看，见 ``docs/任务AI分析窗口.md``）。无主线会话（或主线文件
+        缺失）时按 ``_main``（通用）→ ``_legacy``（历史输出）→ 空「通用」
+        占位回落，恒为一个标签。``titles`` = 会话标题映射（流水线运行的
+        ``flow_run_store.session_titles``）仍整表登记——标签按需创建
+        （``ensure_run_view``）时标题即生效，重开项目不丢。
         """
         self._loading = True
         try:
@@ -240,25 +247,22 @@ class AIOutputTabs(QTabWidget):
             }
 
             entries = list_session_outputs(project_dir) if project_dir else []
-            if not entries:
-                self._add_tab("_main")
-                self._lazy_content["_main"] = ""
-                activate = "_main"
-            else:
-                activate = ""
-                for entry in entries:
-                    if entry.kind == "legacy":
-                        key = "_legacy"
-                    elif entry.kind == "main":
-                        key = "_main"
-                    else:
-                        key = self._sid_key(entry.key)
-                    self._add_tab(key)
-                    self._lazy_content[key] = _read_text(entry.path)
-                    if not activate:
-                        activate = key  # mtime 最新
-                if self._mainline_key in self._widgets:
-                    activate = self._mainline_key
+            by_key = {}
+            for entry in entries:
+                if entry.kind == "legacy":
+                    by_key["_legacy"] = entry
+                elif entry.kind == "main":
+                    by_key["_main"] = entry
+                else:
+                    by_key[self._sid_key(entry.key)] = entry
+            # 唯一标签：主线会话 → 通用 → 历史输出 → 空「通用」占位
+            activate = next(
+                (k for k in (self._mainline_key, "_main", "_legacy") if k in by_key),
+                "_main",
+            )
+            self._add_tab(activate)
+            entry = by_key.get(activate)
+            self._lazy_content[activate] = _read_text(entry.path) if entry is not None else ""
         finally:
             self._loading = False
         self._materialize(activate)

@@ -696,9 +696,16 @@ def test_main_window_repro_wiring():
           mw.count("self._on_pending_repro,") >= 1
           and "self._on_pending_repro," in mw.split("def _ensure_pending_window", 1)[1].split("def ", 1)[0])
     repro_body = mw.split("def _on_pending_repro(", 1)[1].split("\n    def ", 1)[0]
-    check("复现起跑前拉回 AI 输出面板（横幅要落在可见处）",
-          "ensure_ai_output_visible()" in repro_body
-          and repro_body.index("ensure_ai_output_visible()") < repro_body.index("_pending_qid_project"))
+    # 横幅可见性改由分析窗机制承担：复现横幅走 per-卡片分析 owner
+    # （_analysis_log → manager.append 落盘持久 + ⛔/[错误] 自动弹出），
+    # 不再依赖把输出 Dock 拉回（ensure_ai_output_visible 已无生产调用方）
+    sw = _read(os.path.join(_ROOT, "ui", "start_work.py"))
+    repro_panel = sw.split("def handle_pending_repro(", 1)[1].split("\n    def ", 1)[0]
+    analysis_log_body = sw.split("def _analysis_log(", 1)[1].split("\n    def ", 1)[0]
+    check("复现横幅落 per-卡片分析窗（持久 + 出错自动弹出）",
+          "owner_key('card', question_id)" in repro_panel
+          and "self._analysis_log, source_owner" in repro_panel
+          and "manager.show(owner)" in analysis_log_body)
     check("复现取 questions 里首个非空 repro", '"repro"' in repro_body)
     check("复现转发给面板 handle_pending_repro（带会话 id）",
           "panel.handle_pending_repro(" in repro_body

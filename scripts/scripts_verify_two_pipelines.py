@@ -103,6 +103,28 @@ class _FakeQTimer:
 
 pr_mod.QTimer = _FakeQTimer
 
+# 真件 _on_flow_run_requested 起跑时经 ui.source_analysis.manager_for 给每条流水线
+# 建「查看AI分析」窗口（QDialog + 真 WebEngine）——离屏沙箱无 QApplication，建
+# WebEngine 即原生中止（exit 127）。桩掉 manager：本脚本只测流水线链路与会话隔离。
+import ui.source_analysis as _sa_mod
+
+
+class _FakeAnalysisManager:
+    def __init__(self, root):
+        self.root = root
+
+    def target(self, owner, title="", aliases=()):
+        return self
+
+    def append(self, owner, text):
+        pass
+
+    def show(self, owner):
+        pass
+
+
+_sa_mod.manager_for = _FakeAnalysisManager
+
 
 def pump(limit=500):
     """同步派发排队的 singleShot。**绝不调 processEvents**（离屏沙箱会崩）。"""
@@ -145,7 +167,7 @@ class _FakeClientRegistry:
 
 DOC = """## 适配补全
 
-```flowchart_ai 适配测试流程
+```flowchart_ai { name: "适配测试流程" }
 [🤖] 适配补全: 补全适配代码
 [🤖] 修复文档: 修复文档
 [🤖] CodeCheck: 跑 CodeCheck
@@ -159,11 +181,10 @@ DOC = """## 适配补全
 
 #### 任务列表
 
-````tasklist
-任务列表：
+````tasklist { name: "任务列表" }
 - [▶] 按流程完成flutter_2d_amap
 @FLOW 适配测试流程
-```flow_status 适配测试流程 | 按流程完成flutter_2d_amap
+```flow_status { name: "适配测试流程", task: "按流程完成flutter_2d_amap" }
 - [🤖] 适配补全
 - [🤖] 修复文档
 - [🤖] CodeCheck
@@ -177,7 +198,7 @@ DOC = """## 适配补全
 - [▶] 按流程完成flutter_app_icon_changer
 代码路径: flutter_app_icon_changer
 @FLOW 适配测试流程
-```flow_status 适配测试流程 | 按流程完成flutter_app_icon_changer
+```flow_status { name: "适配测试流程", task: "按流程完成flutter_app_icon_changer" }
 - [▶] 适配补全
 - [ ] 修复文档
 - [ ] CodeCheck
@@ -423,8 +444,16 @@ class _PanelStub(QObject):
         self.result_cbs = []
 
     # —— 只桩会碰真 AI / 真项目的方法（输出分组、系统提示词、用量）——
+    def _analysis_log(self, owner, text):
+        # 真件经 ui.source_analysis 的 manager 落盘并弹窗；测试只关心横幅文本
+        self.ai_output_signal.lines.append(text)
+
     def _branch_inherited_context(self):
         return "<branch-ctx>"
+
+    def _save_ai_result(self, result, label, emit=None):
+        # 真件把节点结论写给面板/会话文件；测试只关心不清 prev_result 的语义
+        pass
 
     def _build_system_prompt(self, *a, **k):
         return "SYS"
@@ -587,10 +616,11 @@ try:
         os.path.abspath(__file__))), "ui", "start_work.py"), encoding="utf-8").read()
     check("源码：_pipeline_compose 传 task_title=pr.task_title",
           "task_title=pr.task_title" in _sw_src)
-    # 源码守卫：⛔ 横幅必须有着落——面板被自动隐藏/收起时点击 ▶ 界面毫无
-    # 变化（真机报过「点击开始流水线没反应」），起跑前必须先拉回 AI 输出面板
-    check("源码：_on_flow_run_requested 起跑前拉回 AI 输出面板（ensure_ai_output_visible）",
-          "mw.ensure_ai_output_visible()" in _sw_src)
+    # 源码守卫：⛔ 横幅必须有着落——旧机制（ensure_ai_output_visible 拉回 AI 输出
+    # 面板）已被 source_analysis 的「查看AI分析」窗口替代：横幅落 owner 专属窗口，
+    # ⛔ 开头的行自动 show 弹出（面板被收起也看得到）。
+    check("源码：⛔ 横幅落查看AI分析窗口并自动弹出（_analysis_log → manager.show）",
+          "manager.show(owner)" in _sw_src and "startswith(('⛔'" in _sw_src)
 
     # ════════════════════════════════════════════════════════════════
     # 2e. ★ flowref 私有提示词（围栏正文 = 该调用处的「本次目标」，端到端）：
@@ -600,13 +630,12 @@ try:
     # ════════════════════════════════════════════════════════════════
     DOC_PRIV = (
         "## 适配补全\n\n"
-        "```flowchart_ai 适配测试流程\n"
+        "```flowchart_ai { name: \"适配测试流程\" }\n"
         "[ ] 适配补全: 补全适配代码\n"
         "[ ] 问题修复: 修复问题\n\n"
         "适配补全 --> 问题修复\n```\n\n"
         "#### 任务列表\n\n"
-        "````tasklist\n"
-        "任务列表：\n"
+        "````tasklist { name: \"任务列表\" }\n"
         "- [ ] 按流程完成flutter_2d_amap\n"
         "```flowref { name: \"适配测试流程\" }\n"
         "T1 私有：只跑 flutter_2d_amap 的 List 组件\n"
@@ -680,7 +709,8 @@ try:
     xdef = _PanelStub(STEP7_TEXT, os.path.join(TMP, "p_xdef"),
                       doc_text=DOC_XDEF)
     xdef.editor.current_step = type(
-        "S", (), {"title": "7. bluetooth_low_energy", "level": 1})()
+        "S", (), {"title": "7. bluetooth_low_energy", "level": 1,
+                  "source_path": None})()
     xdef._on_flow_run_requested(NAME, "")     # 散文 flowref（▶ 不带任务标题）
     pump()
     check("★ 跨步骤定义不再报「找不到流水线」（步骤 7 的 ▶ 直接起跑）",
@@ -725,14 +755,16 @@ try:
     check("源码：count/find 定义定位走 doc_text（整份文档）",
           "count_flowchart_name(doc_text, name)" in _sw_src2
           and "chart = find_flowchart_by_name(doc_text, name)" in _sw_src2)
-    check("源码：起跑指纹与 read_fingerprint 守卫同源 document_text",
-          _sw_src2.count("self.editor.document_text(), name)") == 2
+    check("源码：起跑指纹与 read_fingerprint 守卫同源整份文档（含预定义任务合订）",
+          len(re.findall(r"flow_fence_fingerprint\(\s*"
+                         r"project_definition_document\(self\.editor\.document_text\(\)",
+                         _sw_src2)) == 2
           and "flow_fence_fingerprint(self.editor.editor_text, name)" not in _sw_src2)
     _se_src = open(os.path.join(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))), "ui", "components", "schedule_editor.py"),
         encoding="utf-8").read()
-    check("源码：materialize_flow_state 定义查找走 document_text",
-          "find_flowchart_by_name(self.document_text(), chart_name)" in _se_src)
+    check("源码：materialize_flow_state 定义查找走 definition_document（整份文档）",
+          "find_flowchart_by_name(self.definition_document(), chart_name)" in _se_src)
 
     # —— 真件 document_text() 本体（真方法绑假件：盘上全文 + 当前步骤区间
     #    换成编辑区内容；不实例化 ScheduleEditor/Qt）——
@@ -754,7 +786,8 @@ try:
     _dt_path = os.path.join(_dt_dir, "schedule.md")
     with open(_dt_path, "w", encoding="utf-8") as f:
         f.write(DOC_XDEF)
-    _step7 = type("S", (), {"title": "7. bluetooth_low_energy", "level": 1})()
+    _step7 = type("S", (), {"title": "7. bluetooth_low_energy", "level": 1,
+                            "source_path": None})()
 
     _fe = _FakeSEditor()
     _fe.detail_edit = _FakeDetailEdit(STEP7_TEXT + "\n```flowref 附加上没存的改动\n")
@@ -769,13 +802,15 @@ try:
           _doc.count(STEP7_TITLE) == 1 and _doc.endswith("附加上没存的改动\n"))
     _fe2 = _FakeSEditor()                     # 定位不到（标题没写进盘上文件）→ 回落
     _fe2.detail_edit = _FakeDetailEdit("只有编辑区")
-    _fe2._current_step = type("S", (), {"title": "不存在", "level": 1})()
+    _fe2._current_step = type("S", (), {"title": "不存在", "level": 1,
+                                        "source_path": None})()
     _fe2._schedule_path = _dt_path
     check("★ 真件 document_text：定位失败回落 editor_text",
           _fe2.document_text() == "只有编辑区")
     _fe3 = _FakeSEditor()                     # 根步骤：编辑区本就是全文
     _fe3.detail_edit = _FakeDetailEdit("# 根全文")
-    _fe3._current_step = type("S", (), {"title": "根", "level": 0})()
+    _fe3._current_step = type("S", (), {"title": "根", "level": 0,
+                                        "source_path": None})()
     _fe3._schedule_path = ""
     check("★ 真件 document_text：根步骤直接返回编辑区全文",
           _fe3.document_text() == "# 根全文")
@@ -800,7 +835,8 @@ try:
     )
     _x8 = DOC_XS.index(STEP8_TITLE)
     STEP8_TEXT = DOC_XS[_x8:]
-    _fake_step = lambda t, lv=1: type("S", (), {"title": t, "level": lv})()
+    _fake_step = lambda t, lv=1: type(
+        "S", (), {"title": t, "level": lv, "source_path": None})()
 
     _FakeClientRegistry.alive = False
     xs = _PanelStub(STEP7_TEXT, os.path.join(TMP, "p_xsite"), doc_text=DOC_XS)

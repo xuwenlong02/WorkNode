@@ -39,10 +39,10 @@ def _app_icon(logger=None):
 
 
 def _set_windows_app_user_model_id(logger=None) -> None:
-    """Windows 任务栏归属（最小化后任务栏不显示 logo 的根因，勿删）：
-    裸 python.exe 进程没有显式 AppUserModelID，任务栏把窗口归到 python.exe
-    名下、沿用它的图标——app.setWindowIcon 只管窗口标题栏，管不到任务栏。
-    必须在 QApplication 创建**之前**给当前进程注册自己的 AppUserModelID。"""
+    """在 QApplication 创建前设置稳定的 Windows 任务栏分组标识。
+
+    分组标识和窗口图标是两件事；Qt 图标及原生 HWND 图标另外设置。
+    """
     if sys.platform == "win32":
         try:
             import ctypes
@@ -100,8 +100,9 @@ def main() -> None:
     icon = _app_icon(startup)
     if not icon.isNull():
         app.setWindowIcon(icon)
-        # Top-level widgets inherit this icon. Do not mutate native windows
-        # from a global Show/WinIdChange filter while Qt creates their handles.
+    from utils.windows_taskbar_icon import install_windows_taskbar_icon
+    install_windows_taskbar_icon(
+        app, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets', 'icon.ico'), startup)
 
     # 全局主题：Fusion style + token QSS（由 ui.theme 生成，可切换、不随系统）
     from ui.theme import apply_theme, current_theme_name
@@ -109,6 +110,8 @@ def main() -> None:
 
     startup.info('main_window_begin')
     window = MainWindow()
+    if getattr(app, '_worknode_taskbar_icon', None) is not None:
+        app._worknode_taskbar_icon.watch(window)
     startup.info('main_window_ready')
     if not icon.isNull():
         window.setWindowIcon(icon)   # 主窗口显式再设一份（防未来某窗口级默认覆盖）
@@ -122,6 +125,8 @@ def main() -> None:
     startup.info('event_loop_enter')
     exit_code = app.exec()
     startup.info('event_loop_exit code=%s', exit_code)
+    from utils.qt_shutdown import dispose_windows
+    dispose_windows(app, startup)
     sys.exit(exit_code)
 
 

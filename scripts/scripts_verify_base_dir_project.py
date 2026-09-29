@@ -125,14 +125,15 @@ mw_src = _read("ui/main_window.py")
 assert "editor.base_dir_as_project_selected.connect(partial(self._on_editor_base_dir_as_project, ctx))" in mw_src
 assert "def open_project_dir" in mw_src
 assert "def _on_editor_base_dir_as_project" in mw_src
-# open_project_dir 的关键调用
+# open_project_dir 的关键调用（Tab 页 = ProjectWorkTab 容器，同 open_project）
 open_dir_body = mw_src.split("def open_project_dir")[-1].split("def _project_dir")[0]
 for token in ["ensure_project(path)", "StartWorkPanel(path, main_window=self, project_dir=path)",
               "_create_workspace(key, panel=panel)", "panel.set_workspace(ctx)",
-              "_bind_workspace_project(ctx, path)", "self.project_tabs.addTab"]:
+              "_bind_workspace_project(ctx, path)", "tab_view._workspace = ctx",
+              "self.project_tabs.addTab(tab_view, path)"]:
     assert token in open_dir_body, f"open_project_dir 应包含: {token}"
-# 去重：已存在则切回
-assert "self.project_tabs.setCurrentWidget(existing.panel)" in open_dir_body
+# 去重：已存在则切回（tab_view 优先——panel 已挂进 Tab 容器不是直接页）
+assert "self.project_tabs.setCurrentWidget(existing.tab_view or existing.panel)" in open_dir_body
 # 不同步当前 workspace 终端（注释说明）
 assert "不要在这里同步当前" in mw_src
 print("[OK] main_window 连接新信号 + open_project_dir/_on_editor_base_dir_as_project")

@@ -2,7 +2,7 @@
 """左侧导航折叠验证（ui/components/nav_sidebar.py + main_window 接线）。
 
 契约（勿回退）：
-  ① 56px 图标条：折叠态 item 文本 = emoji（与工具栏同套 🚀💻📦📚🧩⚙️）、
+  ① 56px 图标条：折叠态 item 文本 = emoji（与工具栏同套 🚀📦📚🧩⚙️）、
      全名进 tooltip、选中高亮仍走 QSS :selected；**默认全展开**（用户原则
      「不要默认隐藏」——盘上无偏好时绝不自作主张折叠）。
   ② 悬停临时展开：折叠页鼠标进入 → 展开但不落偏好；离开 300ms 收回
@@ -92,10 +92,10 @@ def main() -> int:
     check("1a objectName navSidebar / menu_list = leftNav",
           sb.objectName() == "navSidebar"
           and sb.menu_list.objectName() == "leftNav")
-    check("1b 6 项且顺序 = PAGE_ORDER（行号 ↔ stacked 页序）",
-          sb.menu_list.count() == 6
+    check("1b 5 项且顺序 = PAGE_ORDER（行号 ↔ stacked 页序；「代码开发」已合并进项目 Tab，勿回退加回导航）",
+          sb.menu_list.count() == 5
           and [sb.menu_list.item(i).data(Qt.ItemDataRole.UserRole)
-               for i in range(6)] == PAGE_ORDER)
+               for i in range(5)] == PAGE_ORDER)
     check("1c 提案定值常量",
           NAV_COLLAPSED_WIDTH == 56 and NAV_RETRACT_MS == 300
           and NAV_EXPANDED_MIN == 120 and NAV_EXPANDED_MAX == 300
@@ -104,10 +104,10 @@ def main() -> int:
           sb.is_collapsed() is False and sb.is_temp_expanded() is False
           and sb.is_effectively_expanded() and sb.desired_width() == 180)
     check("1e 初始文本 = 全名、tooltip 空",
-          all(sb.menu_list.item(i).text() == NAV_ITEMS[i][1] for i in range(6))
-          and all(sb.menu_list.item(i).toolTip() == "" for i in range(6)))
+          all(sb.menu_list.item(i).text() == NAV_ITEMS[i][1] for i in range(5))
+          and all(sb.menu_list.item(i).toolTip() == "" for i in range(5)))
     check("1f emoji 与工具栏同套", [e for _k, _n, e in NAV_ITEMS]
-          == ["🚀", "💻", "📦", "📚", "🧩", "⚙️"])
+          == ["🚀", "📦", "📚", "🧩", "⚙️"])
     check("1g 折叠按钮初态 ◀ 收起 + NoFocus（点击不抢列表选中）",
           sb._fold_btn.text() == "◀ 收起"
           and sb._fold_btn.focusPolicy() == Qt.FocusPolicy.NoFocus)
@@ -120,9 +120,9 @@ def main() -> int:
     check("2a toggle → 折叠 + collapsed_changed(True)",
           sb.is_collapsed() and c_sig == [True] and h_sig == [])
     check("2b 折叠态 item 文本 = emoji、tooltip = 全名",
-          all(sb.menu_list.item(i).text() == NAV_ITEMS[i][2] for i in range(6))
+          all(sb.menu_list.item(i).text() == NAV_ITEMS[i][2] for i in range(5))
           and all(sb.menu_list.item(i).toolTip() == NAV_ITEMS[i][1]
-                  for i in range(6)))
+                  for i in range(5)))
     check("2c 折叠态宽度约束 56/56（fixedWidth）",
           sb.minimumWidth() == 56 and sb.maximumWidth() == 56)
     check("2d navCollapsed 动态属性 True（QSS 属性选择器的依据）",
@@ -135,8 +135,8 @@ def main() -> int:
     sb.toggle()
     check("2g 再 toggle 全还原（文本/tooltip/约束/按钮/属性）",
           c_sig == [True, False]
-          and all(sb.menu_list.item(i).text() == NAV_ITEMS[i][1] for i in range(6))
-          and all(sb.menu_list.item(i).toolTip() == "" for i in range(6))
+          and all(sb.menu_list.item(i).text() == NAV_ITEMS[i][1] for i in range(5))
+          and all(sb.menu_list.item(i).toolTip() == "" for i in range(5))
           and sb.minimumWidth() == 120 and sb.maximumWidth() == 300
           and sb._fold_btn.text() == "◀ 收起"
           and sb.menu_list.property("navCollapsed") is False
@@ -144,19 +144,19 @@ def main() -> int:
 
     # ══════════════════ 3. 每页偏好内存 ══════════════════
     sb2 = NavSidebar()
-    sb2.set_page("code")
+    sb2.set_page("products")
     sb2.toggle()
-    check("3a toggle 只翻当前页（code）",
-          sb2.page_prefs() == {"code": True}
-          and sb2.is_collapsed() and sb2.current_key() == "code")
+    check("3a toggle 只翻当前页（products）",
+          sb2.page_prefs() == {"products": True}
+          and sb2.is_collapsed() and sb2.current_key() == "products")
     sb2.set_page("start")
     check("3b 切回 start 仍展开（每页各自记忆）",
           sb2.is_collapsed() is False and sb2.desired_width() == 180)
     sb3 = NavSidebar()
-    sb3.set_page_prefs({"code": True, "bad_key": True, "start": "x",
+    sb3.set_page_prefs({"products": True, "bad_key": True, "start": "x",
                         "settings": False})
     check("3c set_page_prefs 剔非法键 + bool 归一",
-          sb3.page_prefs() == {"code": True, "start": True, "settings": False})
+          sb3.page_prefs() == {"products": True, "start": True, "settings": False})
     sb3.set_expanded_width(50)
     check("3d expanded_width 钳制下限 120", sb3.expanded_width() == 120)
     sb3.set_expanded_width(999)
@@ -169,17 +169,17 @@ def main() -> int:
     # ══════════════════ 4. 信号契约 ══════════════════
     sb4 = NavSidebar()
     c4, h4 = signals_recorder(sb4)
-    sb4.set_page("code")     # 同为展开 → 有效态没翻 → 不发
+    sb4.set_page("products")  # 同为展开 → 有效态没翻 → 不发
     check("4a 同态切页不发 collapsed_changed", c4 == [] and h4 == [])
-    sb4.toggle()             # code 折叠 → 发 True
+    sb4.toggle()             # products 折叠 → 发 True
     sb4.set_page("start")    # 折叠页 → 展开页 → 翻转 → 发 False
     check("4b 切页有效态翻转发 collapsed_changed",
           c4 == [True, False], c4)
-    sb4.set_page("code")
-    sb4.set_page("settings")   # code 折叠 → settings 展开：翻转发；再切 code 又翻
+    sb4.set_page("products")
+    sb4.set_page("settings")   # products 折叠 → settings 展开：翻转发；再切 products 又翻
     check("4c 往返切页各发一次", len(c4) == 4, c4)
-    sb4.set_page("code")
-    sb4.set_page("code")     # 同键 no-op
+    sb4.set_page("products")
+    sb4.set_page("products")  # 同键 no-op
     check("4d 同键 set_page no-op", len(c4) == 5, c4)
 
     # ══════════════════ 5. 悬停临时展开（直调 handle，离屏确定性） ══════════════════
@@ -380,7 +380,7 @@ def main() -> int:
           and h8 == [True, False])
     sb8.underMouse = lambda: True
     sb8._handle_enter()                       # settings 折叠页再临时展开
-    sb8.set_page("code")                      # 切到展开页：临时态结束、真展开
+    sb8.set_page("products")                   # 切到展开页：临时态结束、真展开
     check("8c 临时展开中切展开页：定时器停、真展开（默认记忆宽 180）、偏好零变化",
           sb8.is_temp_expanded() is False
           and not sb8._retract_timer.isActive()
@@ -419,15 +419,15 @@ def main() -> int:
         w._restore_nav_prefs()
         return w
 
-    w5 = restore_with(json.dumps({"collapsed": {"code": True},
+    w5 = restore_with(json.dumps({"collapsed": {"products": True},
                                   "expanded_width": 240}))
     # offscreen resizeDocks 不生效（dock 实际宽≠240）——桩成记忆宽，切页发射引发
     # 的宿主吸收才幂等；真机上 resizeDocks 已真把 dock 摆到 240，同一语义
     w5.dock_nav.width = lambda: 240
-    check("9b 偏好恢复：code 折叠 + 记忆宽 240",
-          w5.nav_sidebar.page_prefs() == {"code": True}
+    check("9b 偏好恢复：products 折叠 + 记忆宽 240",
+          w5.nav_sidebar.page_prefs() == {"products": True}
           and w5.nav_sidebar.expanded_width() == 240)
-    w5.nav_sidebar.set_page("code")
+    w5.nav_sidebar.set_page("products")
     check("9c 折叠偏好页 desired 56 / 展开页 desired 240",
           w5.nav_sidebar.desired_width() == 56)
     w5.nav_sidebar.set_page("start")

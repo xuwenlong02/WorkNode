@@ -7,7 +7,22 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-assert [p.name for p in (ROOT / 'core').glob('*.py')] == ['__init__.py']
+# core 顶层只许「已登记的纯逻辑模块」——新增顶层文件必须显式登记进这份
+# 白名单（防散落文件无声混进顶层；包结构 core/ai_module、core/md_plugins… 不受影响）
+_TOP_LEVEL = {
+    '__init__.py',
+    'ai_path_context.py',     # AI 提示词路径上下文
+    'analysis_owner.py',      # 分析记录归属键
+    'output_phases.py',       # 输出相位标记（AI_PHASE 注释行）
+    'skill_authoring.py',     # 技能新建/生成草稿
+    'skill_diff.py',
+    'skill_external_tools.py',
+    'skill_issues.py',
+    'skill_prompts.py',
+    'skill_testing.py',
+}
+_top = {p.name for p in (ROOT / 'core').glob('*.py')}
+assert _top <= _TOP_LEVEL, f'core 顶层出现未登记模块: {_top - _TOP_LEVEL}'
 
 for path in (ROOT / 'core').rglob('*.py'):
     tree = ast.parse(path.read_text(encoding='utf-8'), filename=str(path))

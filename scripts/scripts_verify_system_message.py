@@ -207,17 +207,22 @@ class _FakeOutput:
     """AI 输出目标桩：只记录 display 调用（不触碰 MarkdownPreview/WebEngine）。
 
     兼任会话标签容器桩（协议方法 + 唯一子 preview = 自身）：begin_run/
-    display_target 走真实现，只调容器协议方法。
+    display_target 走真实现，只调容器协议方法。``chips`` 记录运行状态芯片
+    调用（status/progress/thinking_tokens/api_retry 改道 update_run_status）。
     """
     def __init__(self):
         self.shown = []
         self.transients = []
+        self.chips = []
 
     def append_markdown(self, t):
         self.shown.append(("md", t))
 
     def update_transient(self, key, text):
         self.transients.append((key, text))
+
+    def update_run_status(self, run_id, text):
+        self.chips.append((run_id, text))
 
     # —— 容器协议（AIOutputTabs 形状）——
     def ensure_run_view(self, run_id, session_id="", label_hint=""):
@@ -280,7 +285,8 @@ def _make_win():
     win._pending_ask_meta = {}
     win.dock_ai_output = type("Dock", (), {"raise_": lambda s: None})()
     for name in ("_ws_alive", "_active_workspace", "_display_ai", "_take_run",
-                 "_append_ai_output_ctx", "_handle_ai_output", "_is_task_tool_summary"):
+                 "_append_ai_output_ctx", "_handle_ai_output", "_set_output_phase",
+                 "_is_task_tool_summary"):
         setattr(win, name, getattr(mw_mod.MainWindow, name).__get__(win))
     win._ctx = ctx
     return win
@@ -297,58 +303,57 @@ def _out(text, subtype):
     win._handle_ai_output(ctx, run_id, text, subtype)
 
 
-# 3.1 首条 status 显示；相同行去重
+# 3.1 status/progress/thinking_tokens/api_retry 改道「运行状态芯片」：
+#     只 update_run_status 就地翻，不进输出流（shown 不长）、不换行堆积
 _out("⏳ Sampling", "system:status")
-assert ctx.ai_output.shown and "> ⏳ Sampling" in ctx.ai_output.shown[-1][1], "status 首条应显示"
-n = len(ctx.ai_output.shown)
+assert ctx.ai_output.chips and ctx.ai_output.chips[-1] == (run_id, "⏳ Sampling"), \
+    f"status 应改道 update_run_status，实际 {ctx.ai_output.chips}"
+assert not ctx.ai_output.shown, "status 不应 append 进输出流"
+# 3.2 芯片路径不节流：重复行/不同行立即重发（就地翻状态，重复无害）
+n = len(ctx.ai_output.chips)
 _out("⏳ Sampling", "system:status")
-assert len(ctx.ai_output.shown) == n, "相同 status 应去重"
-# 3.2 不同 status 在 1.2s 节流窗口内被抑制
 _out("⏳ Processing", "system:status")
-assert len(ctx.ai_output.shown) == n, "节流窗口内不同 status 应抑制"
-# 3.3 超过节流窗口后展示
-rs.last_system_ts["status"] = time.monotonic() - 5
-_out("⏳ Processing", "system:status")
-assert len(ctx.ai_output.shown) == n + 1, "超窗后 status 应展示"
-# 3.4 informational 不受节流影响，始终展示（仅行内容去重）
+assert len(ctx.ai_output.chips) == n + 2 and \
+    ctx.ai_output.chips[-1] == (run_id, "⏳ Processing"), "芯片路径不应有时间节流"
+# 但去重账本仍按 run 记（其他 system 子类型的去重比较用同一基线）
+assert rs.last_system_line == "⏳ Processing"
+# 3.3 informational 不受影响：始终走 "> " 引用块展示（仅行内容去重）
 _out("ℹ️ 模型警告", "system:informational")
-assert len(ctx.ai_output.shown) == n + 2, "informational 应始终展示"
+assert ctx.ai_output.shown and ctx.ai_output.shown[-1][1].strip() == "> ℹ️ 模型警告", \
+    "informational 应走引用块展示"
+n_info = len(ctx.ai_output.shown)
 _out("ℹ️ 模型警告", "system:informational")
-assert len(ctx.ai_output.shown) == n + 2, "informational 相同行应去重"
-# 3.5 thinking_tokens：走 update_transient（原地更新），不追加、不持久化
-#     key 带 run 前缀 —— 否则两个并发 run 会抢同一行原地覆盖、互相闪烁
+assert len(ctx.ai_output.shown) == n_info, "informational 相同行应去重"
+# 3.4 thinking_tokens 同改道芯片（不再走 transient / 不换行堆积）
 _out("💭 思考中 (25 tokens)", "system:thinking_tokens")
-assert ctx.ai_output.transients and \
-    ctx.ai_output.transients[-1][0] == f"{run_id}:system:thinking_tokens", \
-    f"thinking_tokens 的瞬态 key 应带 run 前缀，实际 {ctx.ai_output.transients[-1][0]!r}"
-assert ctx.ai_output.transients[-1][1] == "💭 思考中 (25 tokens)", "瞬态内容应原样传入"
-shown_after = len(ctx.ai_output.shown)
-assert shown_after == n + 2, "thinking_tokens 不应走 append（不持久化、不换行堆积）"
-# 3.6 同一行在节流窗口内去重（只更新一次）
-_out("💭 思考中 (26 tokens)", "system:thinking_tokens")
-assert len(ctx.ai_output.transients) == 1, "节流窗口内不同 thinking_tokens 应抑制"
-# 3.7 超窗后继续原地更新（仍只走 transient，不 append）
-rs.last_system_ts["thinking_tokens"] = time.monotonic() - 5
-_out("💭 思考中 (26 tokens)", "system:thinking_tokens")
-assert len(ctx.ai_output.transients) == 2, "超窗后 thinking_tokens 应更新"
-assert len(ctx.ai_output.shown) == n + 2, "超窗后仍不 append"
+assert ctx.ai_output.chips[-1] == (run_id, "💭 思考中 (25 tokens)"), \
+    "thinking_tokens 应改道 update_run_status"
+assert not ctx.ai_output.transients, "thinking_tokens 不应再走 update_transient"
+# 3.5 空行 → 芯片清空（update_run_status(run_id, '')），仍不进输出流
+_out("", "system:status")
+assert ctx.ai_output.chips[-1] == (run_id, ""), "空行应清空芯片"
+# 3.6 informational 与 status 共用去重基线（status 改道后仍照记 last_system_line）
 
-# 3.8 同 ctx 第二条 run：节流戳/去重行**互不覆盖**（旧单值字段的病灶）
+# 3.7 同 ctx 第二条 run：芯片/去重账本**互不覆盖**（旧单值字段的病灶）
 rid2 = ctx.begin_run().run_id
 rs2 = ctx.run(rid2)
 line1_before = rs.last_system_line
 ts1_before = dict(rs.last_system_ts)
 win._handle_ai_output(ctx, rid2, "⏳ Sampling", "system:status")
-assert len(ctx.ai_output.shown) == n + 3, \
-    "run2 首条 status 不得被 run1 的去重行吃到（同 ctx 两 run 各记各的）"
-assert ctx.ai_output.shown[-1][1] == ctx.ai_output.shown[0][1]
+assert ctx.ai_output.chips[-1] == (rid2, "⏳ Sampling"), \
+    "run2 的 status 应带着自己的 run_id 进芯片"
+assert rs.last_system_line == line1_before and rs.last_system_ts == ts1_before, \
+    "run2 的状态行不得写进 run1 的账本（同 ctx 两 run 各记各的）"
+# assistant 正文到来 → 该 run 的芯片清空（状态行让位于正文）
+win._handle_ai_output(ctx, rid2, "正文来了", "assistant")
+assert ctx.ai_output.chips[-1] == (rid2, ""), "assistant 应清空芯片"
 assert rs2.last_system_line == "⏳ Sampling", "run2 应记自己的去重行"
 assert rs.last_system_line == line1_before and rs.last_system_ts == ts1_before, \
     "run2 的输出不得覆写 run1 的去重行/节流戳（旧单值字段的病灶）"
 assert rs2.last_system_ts is not rs.last_system_ts, "节流时间戳必须按 run 各一份"
 win._handle_ai_output(ctx, rid2, "💭 思考中 (7 tokens)", "system:thinking_tokens")
-assert ctx.ai_output.transients[-1][0] == f"{rid2}:system:thinking_tokens", \
-    "run2 的瞬态 key 必须带自己的 run 前缀（否则两 run 抢同一行原地覆盖）"
-print("[OK] _handle_ai_output 系统行渲染 + 高频节流 + 低频始终展示 + thinking_tokens 原地更新")
+assert ctx.ai_output.chips[-1] == (rid2, "💭 思考中 (7 tokens)"), \
+    "run2 的芯片调用必须带自己的 run_id（就地翻互不串行）"
+print("[OK] _handle_ai_output 系统行渲染：高频改道运行状态芯片（不节流不进流）+ 低频始终展示 + 按 run 隔离")
 
 print("\n=== ALL VERIFICATIONS PASSED ===")

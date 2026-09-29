@@ -1,7 +1,7 @@
 """目录节点行内操作图标 delegate（💾 保存 / 🔄 刷新）
 
-「代码开发」页的编辑器工具栏已去掉保存/刷新按钮（见 EditorPanel）：两个动作
-迁到**根目录节点**行右缘的**常驻双图标**（本 delegate）+ 目录右键菜单
+编辑器工具栏已去掉保存/刷新按钮（见 EditorPanel）：两个动作迁到**根目录
+节点**行右缘的**常驻双图标**（本 delegate）+ 目录右键菜单
 （FileTreeWidget）。本类只负责图标的绘制与命中判定，动作语义由
 FileTreeWidget / EditorPanel 接线。
 

@@ -200,6 +200,8 @@ def _make_win():
     win._active_key = "_default"
     win._pending_permission_meta = {}
     win._pending_ask_meta = {}
+    # 代码审阅卡元信息（tool_diff 分支的抑制判定读它；空 = 全走兜底渲染）
+    win._code_change_meta = {}
     win.dock_ai_output = type("Dock", (), {"raise_": lambda s: None})()
     for name in ("_ws_alive", "_active_workspace", "_display_ai", "_take_run",
                  "_append_ai_output_ctx", "_handle_ai_output"):
@@ -214,15 +216,24 @@ target = ctx.output_target
 # run 级状态（target 按 run 存）：槽侧据此路由，故先 begin_run 拿到 run_id
 run_id = ctx.begin_run(output_widget=target).run_id
 
-# 4.1 tool_diff → append_action_diff（路由到 display_target）
-win._handle_ai_output(ctx, run_id, diff, "tool_diff(t_1)")
-assert target.calls and target.calls[0][0] == "diff", target.calls
-assert target.calls[0][1] == "t_1"
 
-# 4.2 thinking → 引用块 markdown
+def _payloads(calls):
+    """滤掉相位标记行（<!-- AI_PHASE:… --> 改道 _display_ai 的 'md' 条目）。"""
+    return [c for c in calls if not (c[0] == "md" and "AI_PHASE:" in c[1])]
+
+
+# 4.1 tool_diff → append_action_diff（路由到 display_target；先落 development 相位标记）
+win._handle_ai_output(ctx, run_id, diff, "tool_diff(t_1)")
+assert target.calls and target.calls[0] == ("md", "\n\n<!-- AI_PHASE:development -->\n\n"), target.calls
+body = _payloads(target.calls)
+assert body and body[0][0] == "diff", target.calls
+assert body[0][1] == "t_1"
+
+# 4.2 thinking → 引用块 markdown（analysis 相位标记先行）
 target.calls.clear()
 win._handle_ai_output(ctx, run_id, "\n💭 先看一下现状。\n\n再动手。\n", "thinking")
-md_text = target.calls[0][1]
+assert target.calls[0] == ("md", "\n\n<!-- AI_PHASE:analysis -->\n\n"), target.calls
+md_text = _payloads(target.calls)[0][1]
 assert "> 💭 先看一下现状。" in md_text and "> 再动手。" in md_text, repr(md_text)
 assert all(ln.startswith("> ") or ln == ">" for ln in md_text.splitlines() if ln.strip() or ln == ">"), repr(md_text)
 
@@ -230,7 +241,8 @@ assert all(ln.startswith("> ") or ln == ">" for ln in md_text.splitlines() if ln
 target.calls.clear()
 assert ctx.ai_output.calls == []
 win._handle_ai_output(ctx, run_id, "分析结果正文", "assistant")
-assert target.calls[0][1] == "分析结果正文"
+# 同相位复入会先落一行空归属切换（_display_ai("")），正文随后
+assert _payloads(target.calls)[-1][1] == "分析结果正文"
 assert ctx.ai_output.calls == [], "自定义目标不应同时写入 dock AI 输出页"
 
 # 4.4 同 ctx 再开一条 run（普通 AI 按钮/另一条流水线）→ 带上自己的目标，
@@ -239,8 +251,8 @@ other = FakeTarget()
 rid2 = ctx.begin_run(output_widget=other).run_id
 win._handle_ai_output(ctx, run_id, "第一条 run 的后续输出", "assistant")
 win._handle_ai_output(ctx, rid2, "第二条 run 的输出", "assistant")
-assert target.calls[-1][1] == "第一条 run 的后续输出", "先开 run 的目标被后续 run 顶掉了"
-assert other.calls[-1][1] == "第二条 run 的输出"
+assert _payloads(target.calls)[-1][1] == "第一条 run 的后续输出", "先开 run 的目标被后续 run 顶掉了"
+assert _payloads(other.calls)[-1][1] == "第二条 run 的输出"
 assert all(c[1] != "第二条 run 的输出" for c in target.calls), "两条 run 输出串台"
 
 print("[OK] _handle_ai_output 路由（tool_diff / thinking / assistant）")

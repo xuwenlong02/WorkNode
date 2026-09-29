@@ -74,7 +74,7 @@ assert 'id="perm-rid-123"' in html, "卡片应有 perm-<request_id> id"
 assert 'onclick="onPermissionSelect(this, true)"' in html, "缺少 允许 按钮"
 assert 'onclick="onPermissionSelect(this, false)"' in html, "缺少 拒绝 按钮"
 assert 'class="perm-always-check"' in html, "缺少 全部允许 复选框"
-assert "<details" in html and "工具输入详情" in html, "缺少折叠的工具输入预览"
+assert "执行命令" in html and "<details" not in html, "命令应直接展示，无须展开 JSON"
 assert "hdc -t 127.0.0.1:5555 shell ls" in html, "输入预览内容应出现"
 assert "涉及路径" in html and "触发原因" in html, "元信息行应出现"
 print("[OK] 权限卡片 HTML 结构完整（id/按钮/勾选/折叠预览/元信息）")
@@ -101,6 +101,22 @@ assert "&lt;script&gt;" in html4, "输入预览应 HTML 转义"
 assert "<script>alert" not in html4, "原始 <script> 不应出现在卡片里"
 assert "&amp;" in html4, "& 应转义"
 print("[OK] 文本正确 HTML 转义")
+
+# 结构化输入优先于被截断的 JSON 预览，完整保留引号、换行和 shell 运算符。
+import html as html_module
+command = 'grep -A6 "^  intl:" pubspec.lock; echo "---"\nflutter --version 2>/dev/null | head -2'
+command += '\n' + 'x' * 1000
+description = '检查 intl 版本 <说明> & Flutter'
+rendered = md._build_permission_html('command', {
+    'tool_name': 'Bash', 'input': {'command': command, 'description': description},
+    'input_preview': '{"command": "truncated...', 'description': 'generic'})
+assert html_module.escape(command) in rendered
+assert html_module.escape(description) in rendered
+assert 'truncated' not in rendered and 'generic' not in rendered
+assert '&quot;command&quot;:' not in rendered and '<details' not in rendered
+fallback = md._build_permission_html('other', {'tool_name': 'Read', 'input_preview': '{"file_path":"a.txt"}'})
+assert '<details' in fallback and 'a.txt' in fallback
+print('[OK] 命令和描述直接显示，保留完整命令并转义；其他工具保留详情')
 
 # ── 5. append_permission 走日志回放、不进 buffer ──
 md5 = make_md()

@@ -70,16 +70,32 @@ class SessionCreation(unittest.TestCase):
                     asyncio.run(prepare_fork(config))
 
     def test_inherit_uses_selected_or_current_session(self):
+        # 继承链路经 SessionHandoffDialog（压缩交接摘要 + 用户核对）：
+        # 选中会话优先、无选中回落当前会话；确认后写 inherited_context.md
+        # 并 emit inherit_context_ready(源 sid)
         for selected, expected in [('selected', 'selected'), ('', 'current')]:
             emitted = []
+            seen = []
             dialog = SimpleNamespace(project_path='project', current_session_id='current',
                 _selected_session_id=selected, accept=lambda: None,
                 inherit_context_ready=SimpleNamespace(emit=emitted.append))
-            with patch('core.ai_module.session_context.extract_session_conclusions', return_value='summary') as extract, \
-                 patch('core.ai_module.session_context.write_inherited_context', return_value=True), \
+
+            class _FakeHandoff:
+                def __init__(self, project, sid, parent=None):
+                    seen.append((project, sid))
+
+                def exec(self):
+                    return 1  # QDialog.DialogCode.Accepted
+
+                def content(self):
+                    return 'summary'
+
+            with patch('core.ai_module.session_context.write_inherited_context', return_value=True) as write, \
+                 patch('ui.components.session_handoff_dialog.SessionHandoffDialog', _FakeHandoff), \
                  patch('ui.components.session_manager_dialog.QMessageBox.information'):
                 SessionManagerDialog._on_inherit_clicked(dialog)
-            self.assertEqual(extract.call_args.args[0], expected)
+            self.assertEqual(seen, [('project', expected)])
+            self.assertEqual(write.call_args.args, ('project', 'summary'))
             self.assertEqual(emitted, [expected])
 
     def test_latest_session_choice_wins(self):

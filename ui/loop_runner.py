@@ -1,5 +1,6 @@
 """Concurrent items, sequential steps within each item; all callbacks run on Qt's thread."""
 from PyQt6.QtCore import QObject, QTimer
+from datetime import datetime
 from core.md_plugins.loop import substitute
 from core.md_plugins.loop_completion import INSTRUCTION, parse_completion, task_conclusion
 
@@ -29,7 +30,8 @@ class LoopRunner(QObject):
     def _pump(self):
         if not self.active:
             return
-        for i, row in enumerate(self.rows):
+        for i in sorted(range(len(self.rows)), key=lambda n: self.rows[n].get('queue_order', n)):
+            row = self.rows[i]
             if len(self.busy) >= self.spec.concurrency:
                 break
             if row['status'] == 'pending':
@@ -40,14 +42,50 @@ class LoopRunner(QObject):
             self.active = False
             self._finish()
 
+    def enqueue_restart(self, index):
+        """Requeue a row in this run; never start another run or exceed its limit."""
+        if type(index) is not int or not 0 <= index < len(self.rows):
+            raise ValueError('任务列表已变化，请刷新后重试')
+        if not self.active:
+            raise ValueError('循环已结束，请重新载入运行记录')
+        row = self.rows[index]
+        if row.get('restart_requested') or (row['status'] == 'pending' and row.get('explicit_restart')):
+            return '已在重跑队列中'
+        if index in self.busy:
+            # Finish the in-flight step before reusing its session. Coalesce clicks.
+            row['restart_requested'] = True
+            self.changed()
+            return '已加入重跑队列，当前步骤结束后从头执行'
+        self._reset_for_restart(index)
+        self.changed()
+        QTimer.singleShot(0, self._pump)
+        return '已加入重跑队列，按循环并发配置执行'
+
+    def _reset_for_restart(self, index):
+        row = self.rows[index]
+        row.setdefault('superseded_results', []).extend(row.get('results', []))
+        orders = [r.get('queue_order', n) for n, r in enumerate(self.rows)]
+        order = min(orders) - 1 if self.spec.container == 'stack' else max(orders) + 1
+        row.update(status='pending', step=0, results=[], node_overrides={}, error='', run_id='',
+                   in_flight=False, recheck=True, explicit_restart=True, restart_requested=False,
+                   generation=row.get('generation', 0) + 1, queue_order=order)
+        row.pop('last_attempt', None)
+        self.busy.discard(index)
+
     def _step(self, i):
         row = self.rows[i]
         if not self.active or row['status'] != 'running':
+            return
+        if row.get('restart_requested') and not row.get('in_flight'):
+            self._reset_for_restart(i)
+            self.changed()
+            QTimer.singleShot(0, self._pump)
             return
         from core.md_plugins.loop_state import advance_manual_nodes
         advance_manual_nodes(row, self.steps)
         if row['step'] == len(self.steps):
             row['status'] = 'ai_done'
+            row['last_completed_at'] = datetime.now().astimezone().isoformat(timespec='seconds')
             self.busy.discard(i)
             self.changed()
             QTimer.singleShot(0, self._pump)
@@ -89,6 +127,13 @@ class LoopRunner(QObject):
         def completed(code, error=''):
             if not valid():
                 return
+            if row.get('restart_requested'):
+                if result:
+                    row.setdefault('superseded_results', []).append(dict(node=node, result=result[0]))
+                self._reset_for_restart(i)
+                self.changed()
+                QTimer.singleShot(0, self._pump)
+                return
             # Invalidate duplicated/late callbacks before scheduling another node.
             row['generation'] += 1
             row['run_id'] = ''
@@ -111,6 +156,7 @@ class LoopRunner(QObject):
                 row['recheck'] = False
                 if row['step'] == len(self.steps):
                     row['status'] = 'ai_done'
+                    row['last_completed_at'] = datetime.now().astimezone().isoformat(timespec='seconds')
                     self.busy.discard(i)
                 else:
                     QTimer.singleShot(0, lambda: self._step(i))
@@ -131,6 +177,7 @@ class LoopRunner(QObject):
             return
         self.active = False  # Before cancel; code=0 from cancellation cannot count as success.
         for row in self.rows:
+            row['restart_requested'] = False
             if row['status'] in ('pending', 'running'):
                 row['recheck'] = bool(row.get('recheck') or row.get('in_flight'))
                 row['in_flight'] = False

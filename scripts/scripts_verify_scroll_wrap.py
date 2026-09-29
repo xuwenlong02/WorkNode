@@ -134,6 +134,33 @@ assert "hint_label.setWordWrap(True)" in fa_src, \
 print("[OK] FloatingAIWindow 把 main_widget 包进滚动 + 提示标签允许换行（防止内容横向撑宽）")
 
 
+# 悬浮AI窗口（纯 QWidget，无 WebEngine，可离屏实例化）：内容应能收缩回视口宽，
+# 输入框右缘不超出窗口（否则横向裁切导致右侧输入字符不可见）。
+# ⚠️ 顺序敏感：本段 show+processEvents 必须先于 SettingsPanel/AIConfigDialog 等
+# 面板构造——后构造的面板还活着时 show 半透明顶层窗再 processEvents，解释器
+# 落幕析构阶段会原生中止 exit 127（probe 实证：FW 在前 exit 0 / FW 在后 exit 127）
+from ui.floating_ai_window import FloatingAIWindow
+_fw = FloatingAIWindow()
+_fw.resize(550, 380)  # 默认尺寸
+_fw.show()
+QApplication.processEvents()
+_sa = _fw.findChild(QScrollArea)
+assert _sa.horizontalScrollBar().maximum() == 0, \
+    f"悬浮窗在 550px 宽不应出现横向滚动/裁切，实际 hmax={_sa.horizontalScrollBar().maximum()}"
+assert _sa.viewport().width() == _sa.widget().width(), (
+    f"悬浮窗内容应贴齐视口宽（widget 可收窄），实际 viewport={_sa.viewport().width()} widget={_sa.widget().width()}"
+)
+_te = _fw.ai_prompt
+assert _te.geometry().x() + _te.geometry().width() <= _sa.viewport().width(), (
+    f"悬浮窗输入框右缘应不超出视口，实际 right={_te.geometry().x() + _te.geometry().width()} viewport={_sa.viewport().width()}"
+)
+print(f"[OK] FloatingAIWindow 550px 下无横向裁切：viewport={_sa.viewport().width()}"
+      f" widget={_sa.widget().width()} input_right={_te.geometry().x() + _te.geometry().width()}")
+# 收尾卫生（offscreen + translucent 顶层窗：断言后显式 hide+del 把析构拉回受控顺序）
+_fw.close()
+_fw.hide()
+del _fw
+
 # ── 6. 离屏冒烟：可安全实例化的无 WebEngine 屏 ──
 def _smoke(name: str, w: QWidget) -> None:
     scroll = w.findChild(QScrollArea)
@@ -161,33 +188,12 @@ os.makedirs(os.path.join(_tmp, ".worknode"), exist_ok=True)
 from ui.ai_config_dialog import AIConfigDialog
 dlg = AIConfigDialog(_tmp)
 _smoke("AIConfigDialog", dlg)
-assert dlg.stack.count() == 12, dlg.stack.count()
+assert dlg.stack.count() == 13, dlg.stack.count()
 # _finalize_page 返回的就是 QScrollArea，故每页直接是 QScrollArea 实例
-# 页序：概览/工具/权限/技能/项目规格/附加目录/提示词/MCP/模型/环境/会话/高级（「高级」是后加的第 12 页）
+# 页序：概览/工具/权限/技能/项目规格/预定义任务/附加目录/提示词/MCP/模型/环境/会话/高级（13 页）
 page_scrolls = sum(1 for i in range(dlg.stack.count())
                    if isinstance(dlg.stack.widget(i), QScrollArea))
-assert page_scrolls == 12, f"AI 配置 12 页都应为 QScrollArea，实际 {page_scrolls}"
-print("[OK] AIConfigDialog 12 页均直接为 QScrollArea")
-
-# 悬浮AI窗口（纯 QWidget，无 WebEngine，可离屏实例化）：内容应能收缩回视口宽，
-# 输入框右缘不超出窗口（否则横向裁切导致右侧输入字符不可见）
-from ui.floating_ai_window import FloatingAIWindow
-_fw = FloatingAIWindow()
-_fw.resize(550, 380)  # 默认尺寸
-_fw.show()
-QApplication.processEvents()
-_sa = _fw.findChild(QScrollArea)
-assert _sa.horizontalScrollBar().maximum() == 0, \
-    f"悬浮窗在 550px 宽不应出现横向滚动/裁切，实际 hmax={_sa.horizontalScrollBar().maximum()}"
-assert _sa.viewport().width() == _sa.widget().width(), (
-    f"悬浮窗内容应贴齐视口宽（widget 可收窄），实际 viewport={_sa.viewport().width()} widget={_sa.widget().width()}"
-)
-_te = _fw.ai_prompt
-assert _te.geometry().x() + _te.geometry().width() <= _sa.viewport().width(), (
-    f"悬浮窗输入框右缘应不超出视口，实际 right={_te.geometry().x() + _te.geometry().width()} viewport={_sa.viewport().width()}"
-)
-print(f"[OK] FloatingAIWindow 550px 下无横向裁切：viewport={_sa.viewport().width()}"
-      f" widget={_sa.widget().width()} input_right={_te.geometry().x() + _te.geometry().width()}")
-_fw.close()
+assert page_scrolls == 13, f"AI 配置 13 页都应为 QScrollArea，实际 {page_scrolls}"
+print("[OK] AIConfigDialog 13 页均直接为 QScrollArea")
 
 print("\n✅ scripts_verify_scroll_wrap 全部通过")

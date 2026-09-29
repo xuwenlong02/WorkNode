@@ -21,6 +21,20 @@ from claude_agent_sdk import AssistantMessage, ToolUseBlock
 
 
 class PreflightTests(unittest.IsolatedAsyncioTestCase):
+    async def test_default_keeps_81180_token_session(self):
+        from core.ai_module.ai_config import AIProjectConfig
+        from core.context_mirror.snapshot import AIContextSnapshot
+        config = ClaudeConfig(cwd='project', session_id='source', resume=True)
+        self.assertEqual(config.auto_handoff_tokens, 600000)
+        self.assertEqual(AIProjectConfig().auto_handoff_tokens, 600000)
+        with patch('core.ai_module.context_preflight.session_estimate', return_value={'last_request_tokens': 81180, 'tokens': 80000}), patch('core.ai_module.context_preflight.generate_handoff_summary_async', AsyncMock()) as summary:
+            fresh, prompt = await prepare_context(config, 'continue', lambda *_: None)
+        self.assertIs(fresh, config)
+        self.assertEqual(prompt, 'continue')
+        summary.assert_not_awaited()
+        snapshot = AIContextSnapshot(resume=True, session_id='source', session_estimated_tokens=81180)
+        self.assertNotIn('sess:auto_handoff', [r['key'] for r in snapshot.context_breakdown()])
+
     async def test_auto_summary_usage_is_reported(self):
         from core.ai_module.session_handoff import generate_handoff_summary_async
         from claude_agent_sdk import ResultMessage
@@ -44,7 +58,7 @@ class PreflightTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as directory:
             config = ClaudeConfig(cwd=directory, session_id='source', resume=True)
             summary = AsyncMock(return_value='目标：修复 crash；约束：保持兼容；验证未完成')
-            with patch('core.ai_module.context_preflight.session_estimate', return_value={'last_request_tokens': 105193, 'tokens': 90000}), patch('core.ai_module.context_preflight.generate_handoff_summary_async', summary):
+            with patch('core.ai_module.context_preflight.session_estimate', return_value={'last_request_tokens': 600000, 'tokens': 590000}), patch('core.ai_module.context_preflight.generate_handoff_summary_async', summary):
                 fresh, prompt = await prepare_context(config, '分析 crash.txt', lambda *_: None)
             self.assertTrue(config.resume)
             self.assertEqual(config.session_id, 'source')
@@ -52,14 +66,18 @@ class PreflightTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(fresh.session_id)
             self.assertIn('验证未完成', prompt)
             self.assertTrue(prompt.endswith('分析 crash.txt'))
-            summary.assert_awaited_once_with(directory, 'source', '分析 crash.txt', on_usage=None)
+            self.assertEqual(summary.await_args.args, (directory, 'source', '分析 crash.txt'))
+            self.assertIsNone(summary.await_args.kwargs['on_usage'])
             self.assertEqual(len(list(Path(directory).glob('.worknode/handoffs/auto-*.md'))), 1)
 
     async def test_failure_does_not_mutate_source(self):
-        config = ClaudeConfig(cwd='project', session_id='source', resume=True)
+        config = ClaudeConfig(cwd='project', session_id='source', resume=True, auto_handoff_tokens=60000)
         with patch('core.ai_module.context_preflight.session_estimate', return_value={'last_request_tokens': 100000, 'tokens': 10}), patch('core.ai_module.context_preflight.generate_handoff_summary_async', AsyncMock(side_effect=ValueError('failed'))):
-            with self.assertRaises(ValueError):
-                await prepare_context(config, 'goal', lambda *_: None)
+            output = []
+            fresh, prompt = await prepare_context(config, 'goal', lambda text, _: output.append(text))
+            self.assertIs(fresh, config)
+            self.assertEqual(prompt, 'goal')
+            self.assertIn('继续执行当前请求', output[-1])
         self.assertEqual(config.session_id, 'source')
         self.assertTrue(config.resume)
 
