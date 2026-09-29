@@ -8,6 +8,7 @@ __pycache__/
 dist/
 build/
 
+.worknode
 # Virtual environments
 .venv/
 venv/
