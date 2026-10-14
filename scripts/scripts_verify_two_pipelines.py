@@ -381,7 +381,7 @@ class _FakeAssistant:
     def __init__(self):
         self.active = []
 
-    def add_run(self, rid):
+    def add_run(self, rid, *, scope=None, stop=None):
         self.active.append(rid)
 
     def remove_run(self, rid):
@@ -450,10 +450,6 @@ class _PanelStub(QObject):
 
     def _branch_inherited_context(self):
         return "<branch-ctx>"
-
-    def _save_ai_result(self, result, label, emit=None):
-        # 真件把节点结论写给面板/会话文件；测试只关心不清 prev_result 的语义
-        pass
 
     def _build_system_prompt(self, *a, **k):
         return "SYS"
@@ -657,8 +653,8 @@ try:
           "T2 私有：只跑 flutter_app_icon_changer 的 Dialog 组件" in _pp, _pp[:300])
     check("★ 私有目标不带 T1 的私有提示（站点级隔离）",
           "T1 私有" not in _pp and "List 组件" not in _pp, _pp[:300])
-    check("★ 私有目标替换任务正文（② 压 ③，正文不重复投递）",
-          "代码路径: flutter_app_icon_changer" not in _pp, _pp[:300])
+    check("★ 私有提示词合并当前任务正文，正文只投递一次",
+          _pp.count("代码路径: flutter_app_icon_changer") == 1, _pp[:300])
     check("★ 私有目标也不进流程定义（剥链照旧）",
           "flowchart_ai" not in _pp and "适配补全 -->" not in _pp, _pp[:300])
     priv2 = _PanelStub(DOC_PRIV, os.path.join(TMP, "p_priv2"))
@@ -755,7 +751,7 @@ try:
     check("源码：count/find 定义定位走 doc_text（整份文档）",
           "count_flowchart_name(doc_text, name)" in _sw_src2
           and "chart = find_flowchart_by_name(doc_text, name)" in _sw_src2)
-    check("源码：起跑指纹与 read_fingerprint 守卫同源整份文档（含预定义任务合订）",
+    check("源码：起跑指纹与 read_fingerprint 守卫同源整份文档（含预定义工作流合订）",
           len(re.findall(r"flow_fence_fingerprint\(\s*"
                          r"project_definition_document\(self\.editor\.document_text\(\)",
                          _sw_src2)) == 2

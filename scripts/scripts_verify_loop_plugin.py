@@ -197,6 +197,9 @@ class HostTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             raw = '````loop { name: "技能测试", executor: "skill", target: "code-review" }\n' + body(('repo-name',), '') + '\n````'
             spec = find_loops(raw)[0]
+            raw = ('# project\n## own_task\ncurrent_task_shared\n' + raw
+                   + '\n```flowref {name: sibling}\nsibling_plugin_private\n```\n'
+                   '## other_task\nother_task_secret\n')
             panel = QWidget()
             panel._project = SimpleNamespace(local_path=directory)
             panel._workspace = SimpleNamespace(key='workspace')
@@ -207,6 +210,9 @@ class HostTests(unittest.TestCase):
             panel.ai_output_signal = SimpleNamespace(emit=lambda t: None)
             calls = []
             def dispatch(*args, **kwargs):
+                self.assertIn('current_task_shared', args[0])
+                self.assertNotIn('sibling_plugin_private', args[0])
+                self.assertNotIn('other_task_secret', args[0])
                 calls.append(kwargs)
                 return 'run-id'
             panel._dispatch_ai_run = dispatch

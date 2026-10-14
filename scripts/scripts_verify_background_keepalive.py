@@ -20,7 +20,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import core.ai_module.client as client_mod
-from claude_agent_sdk import AssistantMessage, TextBlock
+from claude_agent_sdk import AssistantMessage, TextBlock, ClaudeAgentOptions
 
 
 # ---- 伪造消息（类名须与 SDK 一致，走 client.py 的类型名分发） ----
@@ -102,8 +102,8 @@ async def run_once(messages):
     client_mod.ClaudeSDKClient = _Factory
     try:
         client = client_mod.ClaudeAIClient()
-        await client._run_query(
-            "hello", {"fake": True},
+        await client._run_query.__wrapped__(
+            client, "hello", ClaudeAgentOptions(setting_sources=[]),
             emit_output=lambda t, s="": outputs.append((s, t)),
             emit_error=lambda t: errors.append(t),
         )

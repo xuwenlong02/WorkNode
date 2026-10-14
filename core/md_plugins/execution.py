@@ -109,6 +109,21 @@ def compile_document(text, ctx):
         title = ""
 
     lines = text.splitlines()
+    # Each ### section is a separate task. Only its non-plugin prose is shared
+    # with the plugins it contains; sibling plugin bodies remain private.
+    from .prompt_context import task_prose
+    from core.markdown.fences import FenceState
+    fence = FenceState()
+    starts = [0]
+    for index, line in enumerate(lines):
+        if not fence.in_fence and re.match(r'^###\s+\S', line) and index:
+            starts.append(index)
+        fence.update(line)
+    starts.append(len(lines))
+    shared = {}
+    for start, end in zip(starts, starts[1:]):
+        context = task_prose('\n'.join(lines[start:end]))
+        shared.update((index, context) for index in range(start, end))
     i = 0
     while i < len(lines):
         marker = re.match(r"^\s*(`{3,}|~{3,})(.*)$", lines[i])
@@ -122,9 +137,14 @@ def compile_document(text, ctx):
             if head and get(head[1]) and marker[1].startswith("`"):
                 flush()
                 args, _ = parse_info_rest(head[2])
-                parts.append(
-                    compile_plugin(head[1], "\n".join(lines[i + 1 : end]), args, ctx)
-                )
+                plan = compile_plugin(head[1], "\n".join(lines[i + 1 : end]), args, ctx)
+                context = shared.get(i, '')
+                if context:
+                    plan = {**plan, 'steps': [
+                        (name, body if name in plan.get('executors', {}) else context + '\n\n' + body)
+                        for name, body in plan['steps']
+                    ]}
+                parts.append(plan)
             else:
                 prose.extend(lines[i : end + 1])
             i = end + 1

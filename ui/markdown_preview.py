@@ -170,6 +170,11 @@ class _JsBridge(QObject):
     """JavaScript 桥接对象，用于接收前端点击事件"""
     execute_with_code_requested = pyqtSignal(int, str, str)
     view_analysis_requested = pyqtSignal(str)
+    session_cards_requested = pyqtSignal(str, str)
+
+    @pyqtSlot(str, str)
+    def onSessionCards(self, project_dir: str, session_id: str):
+        self.session_cards_requested.emit(project_dir, session_id)
 
     @pyqtSlot(str)
     def onViewAnalysis(self, owner):
@@ -194,7 +199,7 @@ class _JsBridge(QObject):
     # 只按节点 id 写回会改错那个调用处。
     flow_toggle_requested = pyqtSignal(str, str, str, str)
     # (流水线名, 任务标题)：点了「▶ 执行流程」，由宿主的执行器逐节点串行跑
-    flow_run_requested = pyqtSignal(str, str)
+    flow_run_requested = pyqtSignal(str, str, str)
     loop_action_requested = pyqtSignal(str, str)
     # (任务标题)：点了本地执行任务卡片上的「▶ 本地执行」——宿主直接跑任务
     # 正文里的命令围栏（不经 AI）
@@ -263,9 +268,10 @@ class _JsBridge(QObject):
         self.loop_action_requested.emit(key, action)
 
     @pyqtSlot(str, str)
-    def onFlowRun(self, name: str, task_title: str):
+    @pyqtSlot(str, str, str)
+    def onFlowRun(self, name: str, task_title: str, viewport: str = ""):
         """「▶ 执行流程」点击回调（流水线名 + 归属任务标题）"""
-        self.flow_run_requested.emit(name, task_title)
+        self.flow_run_requested.emit(name, task_title, viewport)
 
     @pyqtSlot(str)
     def onTaskRun(self, title: str):
@@ -325,6 +331,7 @@ class _JsBridge(QObject):
 
 
 class MarkdownPreview(QWidget):
+    session_cards_requested = pyqtSignal(str, str)
     """
     Markdown 预览控件，基于 QWebEngineView 增强渲染。
     支持代码块高亮、表格、TOC 等，同时为 wsl/powershell/gitbash 代码块添加执行按钮。
@@ -432,6 +439,7 @@ class MarkdownPreview(QWidget):
         # （标记只在切换时补写，见 _switch_run_marker）。
         self._run_labels: dict[str, tuple[str, int]] = {}
         self._run_statuses: dict[str, str] = {}
+        self._running_phase_runs: set[str] = set()
         # 最近一次真正写进 _buffer/_append_log 的标记所属 run（"" = 尚未写/已收尾）。
         # 它是「内容归属只在切换时才补一行标记」的依据，与落盘的标记行同源。
         self._last_marker_run_id: str = ""
@@ -586,10 +594,11 @@ class MarkdownPreview(QWidget):
         self._bridge.task_toggle_requested.connect(self.task_toggle_requested)
         self._bridge.task_context_requested.connect(self._on_task_context)
         self._bridge.view_analysis_requested.connect(self._view_source_analysis)
+        self._bridge.session_cards_requested.connect(self.session_cards_requested)
         self._bridge.task_edit_requested.connect(self._on_task_edit)
         self._bridge.plugin_context_requested.connect(lambda idx, raw, row, scroll, occurrence: self._on_task_context(idx, row, scroll, raw, occurrence))
         self._bridge.flow_toggle_requested.connect(self.flow_toggle_requested)
-        self._bridge.flow_run_requested.connect(self.flow_run_requested)
+        self._bridge.flow_run_requested.connect(self._on_flow_run_view)
         self._bridge.loop_action_requested.connect(self.loop_action_requested)
         self._bridge.task_run_requested.connect(self.task_run_requested)
         self._bridge.pending_process_requested.connect(self.pending_process_requested)
@@ -887,11 +896,20 @@ class MarkdownPreview(QWidget):
             });
         }
         document.addEventListener('contextmenu', function(ev) {
+            if (!bridge || ev.target.closest('textarea, input, select, [contenteditable="true"], .wb-editing, .wb-edit-preview')) return;
             var block = ev.target.closest('[data-wb-edit]');
-            if (!block || !bridge || block.closest('.wb-editing, .wb-edit-preview')) return;
             var plugin = ev.target.closest('[data-wb-plugin-source]');
             if (ev.target.closest('[data-plugin-instance]')) plugin = block;
-            if (!plugin) return;
+            if (!plugin || !block) {
+                // 文档标记仅在可编辑预览中存在，也覆盖空任务和页面外围留白。
+                var doc = document.querySelector('[data-wb-document]');
+                if (!doc || document.querySelector('.wb-editing, .wb-edit-preview')) return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                bridge.onTaskContext(doc.dataset.wbEdit, -1, wbScrollAnchor(null));
+                return;
+            }
+            if (block.closest('.wb-editing, .wb-edit-preview')) return;
             var body = plugin.querySelector('.task-list-body');
             var item = ev.target.closest('.task-item');
             var rows = body ? Array.from(body.children).filter(function(el) { return el.classList.contains('task-item'); }) : [];
@@ -923,7 +941,7 @@ class MarkdownPreview(QWidget):
         // 流水线名之外还必须带上归属任务标题，否则会改错那个调用处。
         // 元素自身先查（清单行/按钮都带 data-flow-*），再回退到最近的 .flow-block。
         function flowOwner(el) {
-            var scope = (el && el.closest) ? el.closest('.flow-block') : null;
+            var scope = (el && el.closest) ? el.closest('[data-flow-name]') : null;
             var src = (el && el.getAttribute && el.getAttribute('data-flow-name')) ? el : scope;
             if (!src || !src.getAttribute) return { name: '', task: '' };
             return {
@@ -967,11 +985,14 @@ class MarkdownPreview(QWidget):
             if (match) {
                 var phase = match[1];
                 if (root.dataset.outputPhase === phase) return;
+                if (root._phaseBody && root.dataset.outputPhase === 'analysis')
+                    root._phaseBody.parentElement.open = false;
                 root.dataset.outputPhase = phase;
                 root._phaseBody = null;
                 if (phase === 'plain') return;
                 var group = document.createElement(phase === 'analysis' ? 'details' : 'section');
                 group.className = 'ai-phase ai-phase-' + phase;
+                if (phase === 'analysis') group.open = true;
                 var heading = document.createElement(phase === 'analysis' ? 'summary' : 'h3');
                 heading.textContent = {analysis:'思考与分析', development:'开发修改', summary:'总结'}[phase];
                 group.appendChild(heading);
@@ -1070,7 +1091,8 @@ class MarkdownPreview(QWidget):
             if (!btn) return;
             if (btn.closest('[data-plugin-instance]') || btn.disabled) return;
             var owner = flowOwner(btn);
-            if (owner.name && bridge) bridge.onFlowRun(owner.name, owner.task);
+            if (owner.name && bridge) bridge.onFlowRun(owner.name, owner.task,
+                wbScrollAnchor(btn.closest('[data-wb-edit]') || btn));
         }
 
         // 「▶ 本地执行」：本地执行任务的按钮（宿主直接跑任务正文里的命令围栏，
@@ -1103,6 +1125,10 @@ class MarkdownPreview(QWidget):
             var pop = flowPopoverEl();
             pop.innerHTML = '';
             var clone = payload.cloneNode(true);
+            // 浮层挂在 body 下，必须携带原调用处，状态修改才不会丢失归属。
+            var owner = flowOwner(node);
+            clone.setAttribute('data-flow-name', owner.name);
+            clone.setAttribute('data-flow-task', owner.task);
             clone.removeAttribute('hidden');
             pop.appendChild(clone);
             pop.style.display = 'block';
@@ -2754,6 +2780,8 @@ class MarkdownPreview(QWidget):
         except ValueError:
             return
         if not entry or entry.get('kind') != 'plugin':
+            if entry and entry.get('kind') == 'document':
+                self._on_document_context(idx, entry, scroll)
             return
         from core.md_plugins.tasklist_edit import edit_tasklist
         raw = target_raw or entry['raw']
@@ -2808,6 +2836,46 @@ class MarkdownPreview(QWidget):
         if chosen is add:
             self._pending_task_input = None
 
+    def _on_document_context(self, idx: str, entry: dict, scroll: str) -> None:
+        """空白处添加插件：追加到当前任务，沿用预览编辑的保存与滚动恢复。"""
+        from core.md_plugins.templates import TEMPLATES
+        from ui.components.plugin_insert_dialog import PluginInsertDialog
+
+        entry = dict(entry)
+        token = self._last_render_token
+        menu = QMenu(self)
+        submenu = menu.addMenu('🧩 添加插件')
+        submenu.setToolTipsVisible(True)
+        actions = {}
+        for template in TEMPLATES:
+            action = submenu.addAction(template.name)
+            action.setToolTip(template.summary)
+            actions[action] = template.name
+        chosen = menu.exec(QCursor.pos())
+        if chosen not in actions:
+            return
+        dlg = PluginInsertDialog(self, plugin_name=actions[chosen])
+        if not dlg.exec():
+            return
+        child, _ = dlg.result_fence()
+        if not child:
+            return
+        if self._last_render_token != token or self.editable_source(int(idx)) != entry:
+            QMessageBox.information(self, "任务已变化", "请在当前任务上重新打开右键菜单。")
+            return
+        raw = entry['raw']
+        newline = '\r\n' if '\r\n' in raw else '\n'
+        child = child.replace('\r\n', '\n').replace('\n', newline)
+        sep = '' if not raw or raw.endswith(newline * 2) else (newline if raw.endswith(newline) else newline * 2)
+        self.edit_block_committed.emit(idx, raw + sep + child, scroll)
+
+    def _on_flow_run_view(self, name: str, task_title: str, viewport: str) -> None:
+        self._flow_start_scroll = self.decode_scroll_restore(viewport) if viewport else None
+        try:
+            self.flow_run_requested.emit(name, task_title)
+        finally:
+            self._flow_start_scroll = None
+
     def set_markdown(self, text: str, restore_scroll: float | dict | None = None) -> None:
         """设置 Markdown 文本并渲染。
 
@@ -2833,6 +2901,7 @@ class MarkdownPreview(QWidget):
         self._active_run_id = ""
         self._run_labels = {}
         self._run_statuses = {}
+        self._running_phase_runs = set()
         self._last_marker_run_id = ""
         self._render()
         self._page_initialized = True
@@ -2878,6 +2947,7 @@ class MarkdownPreview(QWidget):
         self._active_run_id = ""
         self._run_labels = {}
         self._run_statuses = {}
+        self._running_phase_runs = set()
         self._last_marker_run_id = ""
         self._page_initialized = False
         self._page_ready = True
@@ -2949,6 +3019,7 @@ class MarkdownPreview(QWidget):
         if not run_id:
             return
         self._run_labels[run_id] = (label, color_idx)
+        self._running_phase_runs.add(run_id)
         marker = build_run_marker(run_id, label, color_idx)
         self._buffer += marker
         self._append_log.append(("md", marker))
@@ -2997,6 +3068,7 @@ class MarkdownPreview(QWidget):
         if not run_id:
             return
         self.update_run_status(run_id, '')
+        self._running_phase_runs.discard(run_id)
         if self._active_run_id == run_id:
             self._active_run_id = ""
         # 结束标记 = 「此后不归属任何 run」；下一次输出（哪怕还是这条 run 的迟到
@@ -3018,6 +3090,7 @@ class MarkdownPreview(QWidget):
                 '.ai-run-group[data-run-id="' + {json.dumps(run_id)} + '"]');
             if (!group) return;
             group.setAttribute('data-state', {json.dumps(state)});
+            group.querySelectorAll('details.ai-phase-analysis').forEach(function(el) {{ el.open = false; }});
         }})();
         """
         self.web.page().runJavaScript(js)
@@ -3717,11 +3790,11 @@ class MarkdownPreview(QWidget):
         # 分组只由 _buffer/_append_log 里的标记决定，不靠实时 DOM 记忆——故看门狗
         # 重渲、切 Tab 重载、甚至 _append_log 被塌成单条，都能照样还原分组。
         html = wrap_run_groups(html, body_transform=wrap_output_phases)
-        if self._inline_edit and self._buffer:
+        if self._inline_edit:
             # Prose/headers also support double-click editing; specialized blocks
             # keep their narrower source range through closest('[data-wb-edit]').
             idx = self._register_edit_source("document", self._buffer, self._buffer, 0)
-            html = f'<div data-wb-edit="{idx}">{html}</div>'
+            html = f'<div data-wb-document data-wb-edit="{idx}">{html}</div>'
         full_html = self._html_template.replace("{content}", html)
         self._rendered_buffer = self._buffer
         self._page_ready = False
@@ -3905,6 +3978,16 @@ class MarkdownPreview(QWidget):
             self._repush_pipeline_states()
             for run_id, text in list(self._run_statuses.items()):
                 self.update_run_status(run_id, text)
+            running = list(getattr(self, '_running_phase_runs', ()))
+            if running:
+                self.web.page().runJavaScript("""
+                (function(ids) {
+                    ids.forEach(function(id) {
+                        var root = wbAppendTarget(id);
+                        var tail = root && root.lastElementChild;
+                        if (tail && tail.matches('details.ai-phase-analysis')) tail.open = true;
+                    });
+                })(""" + json.dumps(running) + ");")
             self._apply_pending_scroll()
 
     def _repush_pipeline_states(self) -> None:
@@ -4496,6 +4579,18 @@ class MarkdownPreview(QWidget):
 
         # 10. 使用 markdown 库转换基础 HTML
         html = md_lib.markdown(text, extensions=["extra", "tables", "fenced_code", "toc", "sane_lists"])
+
+        # 步骤页的首行标题是任务树标题的唯一右侧呈现。给标题自身标记
+        # 精确的源码范围，双击时只编辑标题行，而不是整篇文档。
+        if self._inline_edit:
+            first_line = original.splitlines()[0] if original.splitlines() else ""
+            heading = re.match(r"^(#{1,6})[ \t]+\S.*$", first_line)
+            rendered = re.match(r"<h([1-6])\b[^>]*>", html)
+            if heading and rendered and len(heading.group(1)) == int(rendered.group(1)):
+                idx = self._register_edit_source("heading", first_line, original, 0)
+                html = (html[:rendered.start()]
+                        + self._mark_editable(html[rendered.start():rendered.end()], idx)
+                        + html[rendered.end():])
 
         # 10.5 就地编辑标记（仅开启时）——普通代码块的 <pre> 注入 data-wb-edit。
         #     必须在任务/插件 token 还原之前：那时 html 里的顶层 <pre><code> 只

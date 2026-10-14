@@ -57,6 +57,7 @@ class AIOutputTabs(QTabWidget):
 
     # 子 preview 作答信号的续接出口（宿主连容器即可，无需逐标签连接）
     ask_user_answered = pyqtSignal(str, str)
+    session_cards_requested = pyqtSignal(str, str)
     permission_answered = pyqtSignal(str, str)
     # 代码修改审阅卡作答（change_id, answer_json）——与上两者同款中继
     change_answered = pyqtSignal(str, str)
@@ -158,7 +159,7 @@ class AIOutputTabs(QTabWidget):
         # 标记「作答信号已由容器续接」：宿主的 _connect_target_answer_signals
         # 见此标记直接返回，避免同一次作答被投递两次
         preview._wb_answer_relay = True
-        for name in ("ask_user_answered", "permission_answered", "change_answered"):
+        for name in ("ask_user_answered", "permission_answered", "change_answered", "session_cards_requested"):
             sig = getattr(preview, name, None)
             if sig is not None:
                 sig.connect(getattr(self, name))

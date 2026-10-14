@@ -359,10 +359,10 @@ def main() -> int:
     # proj-c：裸项目（无任何记录 → 空闲；最近使用排最后）
 
     orig_settings = picker_mod.load_settings
-    orig_list = picker_mod.list_projects
+    orig_list = picker_mod.project_entries
     orig_running = picker_mod.is_claude_running
     picker_mod.load_settings = lambda: type("S", (), {"workspace_dir": ws})()
-    picker_mod.list_projects = lambda d: ["proj-a", "proj-b", "proj-c", "WorkNode"]
+    picker_mod.project_entries = lambda d: ["proj-a", "proj-b", "proj-c"]
     try:
         page = ProjectPickerPage()
         page.on_show()   # = refresh()
@@ -404,9 +404,10 @@ def main() -> int:
               lst.viewMode() == QListView.ViewMode.IconMode and lst.isWrapping()
               and lst.movement() == QListView.Movement.Static
               and lst.resizeMode() == QListView.ResizeMode.Adjust)
-        check("3j 网格单元 = 卡片固定尺寸（gridSize/sizeHint 同构常量）",
-              lst.gridSize() == QSize(CARD_WIDTH, CARD_HEIGHT)
-              and all(lst.item(i).sizeHint() == QSize(CARD_WIDTH, CARD_HEIGHT)
+        check("3j 网格宽度随视口分配，卡片保持固定高度和统一间隔",
+              lst.gridSize().height() == CARD_HEIGHT + 2 * lst.spacing()
+              and all(lst.item(i).sizeHint().height() == CARD_HEIGHT
+                      and lst.item(i).sizeHint().width() == lst.gridSize().width() - 2 * lst.spacing()
                       for i in range(lst.count())))
 
         # ---- 筛选胶囊 + 搜索（2026-09 改版）----
@@ -471,7 +472,7 @@ def main() -> int:
               page._miss.get("proj-a") == 2, page._miss.get("proj-a"))
     finally:
         picker_mod.load_settings = orig_settings
-        picker_mod.list_projects = orig_list
+        picker_mod.project_entries = orig_list
         picker_mod.is_claude_running = orig_running
 
     # ══════════════════ 4. 源码守卫 ══════════════════

@@ -166,8 +166,12 @@ def write_exec_log(project_dir: str, filename: str, terminal_key: str,
 
 
 def strip_output(text: str) -> str:
-    """剥 ANSI 转义（复用 core.ai_module.utils）+ CRLF 归一 LF。"""
-    return remove_ansi_escapes(text).replace("\r\n", "\n").replace("\r", "\n")
+    """Strip ANSI and retain the latest carriage-return update of each log line."""
+    text = remove_ansi_escapes(text).replace("\r\n", "\n")
+    # CRLF ends a log line; a bare CR updates the current progress line.
+    # A trailing CR merely returns the cursor: keep the visible text until the
+    # next update arrives, including snapshots ending between PTY read chunks.
+    return "\n".join(line.rstrip("\r").rsplit("\r", 1)[-1] for line in text.split("\n"))
 
 
 # ──────────────────────────── Runner ────────────────────────────

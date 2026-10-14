@@ -1050,8 +1050,8 @@ def flowref_private_prompt(text: str, name: str, task_title: str = "") -> str:
     同口径）：名称 + 状态键都相等才命中，``task_title=""`` 只命中散文 ""-键
     站点、**不回退首个任务站点**——私有提示词是站点级的：写在哪条 flowref
     围栏里就只归那个调用处，同名流水线的其它引用不共享（用户原话「私有
-    提示词，不跟其他任务共享」）。未命中/无正文返回 ""（调用方落 ③ 任务
-    命中）。站点与正文来自 `task_list.flowref_site_prompts`（键计算复用
+    提示词，不跟其他任务共享」）。未命中/无正文返回 ""。调用方将它与所属
+    任务的共享正文合并。站点与正文来自 `task_list.flowref_site_prompts`（键计算复用
     `document_flow_sites`，勿再抄一份）。
     """
     target = (name or "").strip()
@@ -1210,39 +1210,20 @@ def resolve_pipeline_goal(
     task_title: str = "",
     step_scope: str = "",
 ) -> str:
-    """解析「用户诉求」——**唯一**的优先级链，面板与执行器共用，勿各自实现。
+    """合并当前任务的共享正文、当前引用的私有提示词及输入框补充要求。
 
-    ① AI 输入框已输入 → 用它；
-    ② **flowref 私有提示词**（``flowref_private_prompt``）——```flowref 围栏
-       正文非空时它就是本次目标，**站点级私有**：写在哪条引用里就只归那个
-       调用处，同名流水线的其它任务/引用不共享（与 ① 同为「用户直书提示词」
-       通道，① 是点击时的瞬时输入、② 是文档里的持久内容，故 ① 更高）；
-    ③ 任务命中（``find_task_for_flow`` 的 task_title 语义）——``task_title`` 给了
-       （▶ 来自任务卡片 / 调用处清单头部）要求**流水线名 + 任务标题双命中**；
-       未命中返回 None、**不回退首个绑定任务**——回退会把「点第二个任务 ▶ 却跑
-       第一个任务内容」的 bug 请回来（陈旧标题时宁可用 ④/⑤ 兜底）。没给标题 → 首个
-       `@FLOW <本流水线名>` 绑定的任务（块头 ▶ 无标题时的回退语义）；
-    ④ **散文站点回退（prose run，「步骤即范围」）**——``task_title`` 为空（散文
-       ""-键运行）且 ``editor_text`` 里确有 ``(name, "")`` 散文站点时，``step_scope``
-       （宿主传入的**起跑步骤**文本，标题 + 正文；步骤切不出来传 ""）剥掉 flow
-       围栏后就是本次目标：**调用处所在步骤 = 用户为该次运行划定的范围**，正文
-       里的库名/代码路径/clone 地址正是范围声明。没有这一档，散文运行的 goal
-       落空、AI 只见节点描述，会把项目里所有对象都当成自己的执行对象（真机
-       second 项目 #7/#8 报过）。排在 ③ 之后（步骤里有绑定任务时任务正文更
-       具体）、⑤ 之前（调用处专属范围 > 定义泛述标题）；exec/gitbash 围栏保留
-       （与 ③ 同一剥链——clone 地址、库路径正是范围信息）；
-    ⑤ 围栏正文的标题行；
-    ⑥ 空串（调用方据此省略「本次目标」段）。
+    任务按流水线名 + task_title 精确命中，不回退其他任务。散文引用使用
+    宿主传入的起跑步骤正文。两种共享正文都排除其他插件围栏及状态内容；
+    普通代码示例保留。没有任何任务内容或显式要求时才回落流程标题。
     """
+    from .prompt_context import task_prose
+    from .task_list import strip_task_sections
+
     typed = (typed_input or "").strip()
-    if typed:
-        return typed
     want = (task_title or "").strip()
     name = (chart.name or "").strip()
-    if name:
-        private = flowref_private_prompt(editor_text, name, task_title)
-        if private:
-            return private
+    private = task_prose(flowref_private_prompt(editor_text, name, task_title)) if name else ''
+    context = ''
     task = None
     if name:
         tasks = list(parse_task_sections(editor_text)) + list(parse_tasklist_fences(editor_text))
@@ -1251,21 +1232,13 @@ def resolve_pipeline_goal(
         # 剥掉任务正文里的全部流水线痕迹（@FLOW 行 + flowref 引用围栏 + 定义围栏 +
         # 调用处清单围栏——都是本地执行的状态机，不是给 AI 的内容，见
         # CLAUDE.md #16「流程不进提示词」）
-        body = strip_flow_state_fences(
-            strip_flowchart_fences(strip_task_flow_refs(task.body))
-        ).strip()
+        body = task_prose(task.body)
         title = task.title.strip()
-        if title and body:
-            return f"{title}\n\n{body}"
-        return title or body
+        context = '\n\n'.join(part for part in (title, body) if part)
     # ④ 散文站点回退（prose run）：起跑步骤的正文 = 该次运行的范围声明（见 docstring）
-    if want == "" and step_scope.strip() and name:
-        if find_flow_ref_site(editor_text, name, "") == "prose":
-            body = strip_flow_state_fences(
-                strip_flowchart_fences(strip_task_flow_refs(step_scope))
-            ).strip()
-            if body:
-                return body
-    return (chart.heading or "").strip()
+    if not context and step_scope.strip() and name:
+        if find_flow_ref_site(editor_text, name, want):
+            context = task_prose(strip_task_sections(step_scope))
+    return '\n\n'.join(part for part in (context, private, typed) if part) or (chart.heading or '').strip()
 
 

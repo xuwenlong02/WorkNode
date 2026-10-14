@@ -265,6 +265,7 @@ class StartWorkPanel(QWidget):
         # ---- 顶部：项目信息 + 项目级操作（主题 QSS 的 #startBanner 提供配色）----
         top_widget = QWidget()
         top_widget.setObjectName("startBanner")
+        self.project_header = top_widget
         top_layout = QHBoxLayout(top_widget)
         top_layout.setContentsMargins(10, 6, 10, 6)
         self.project_label = QLabel(f"📁 {self._bound_project_name}")
@@ -324,6 +325,7 @@ class StartWorkPanel(QWidget):
         self.editor.task_run_requested.connect(self._on_task_run_requested)
         # AI 协助按钮嵌入编辑器按钮栏
         self.ai_assistant = AIAssistant()
+        self.ai_assistant.set_scope(self._ai_step_scope())
         self.ai_assistant.ai_output_signal.connect(self.ai_output_signal.emit)
         self.ai_assistant.ai_run_requested.connect(self._run_ai_with_prompt)
         self.ai_assistant.session_manage_requested.connect(self._on_session_manage_requested)
@@ -412,6 +414,15 @@ class StartWorkPanel(QWidget):
         if self._project and self._project.local_path:
             self.editor.detail_preview.set_project_path(self._project.local_path)
         self.editor.set_step(step, schedule_path)
+        if hasattr(self, 'ai_assistant'):
+            self.ai_assistant.set_scope(self._ai_step_scope(step))
+
+    def _ai_step_scope(self, step=None):
+        step = step if step is not None else self.editor.current_step
+        if step is None:
+            return ('step', ())
+        path = getattr(step, 'source_path', None)
+        return ('step', tuple(path) if path is not None else (step.level, step.title))
 
     def _on_step_saved(self) -> None:
         """编辑区保存后同步树"""
@@ -454,7 +465,7 @@ class StartWorkPanel(QWidget):
 
         「添加插件」走**子菜单**（只列名称）；「技能列表」是多选对话框（handler）。
         """
-        from ui.components.work_tree_menu import build_menu, build_plugin_submenu
+        from ui.components.work_tree_menu import build_menu, build_plugin_submenu, add_subproject_menu
 
         if step is not None and self.editor.current_step is not step:
             self._on_step_clicked(step)
@@ -463,6 +474,7 @@ class StartWorkPanel(QWidget):
             "add_task": lambda: self._on_tree_edit_task(step, "add"),
             "insert_task": lambda: self._on_tree_edit_task(step, "insert"),
             "delete_task": lambda: self._on_tree_edit_task(step, "delete"),
+            "create_subproject": lambda: self._on_tree_create_subproject(step),
             "view_task": lambda: self._on_tree_view_task(step),
             "add_dir": lambda: self._on_tree_add_dir(),
             "usage": lambda: self._on_tree_usage(),
@@ -475,12 +487,84 @@ class StartWorkPanel(QWidget):
             ),
         }
         menu = build_menu(self.work_tree, handlers, submenus)
+        projects = self._task_subprojects(step)
+        add_subproject_menu(menu, projects, self._open_task_subproject,
+                            lambda: self._link_existing_subproject(step))
         for action in menu.actions():
             if action.data() == "add_task":
                 action.setEnabled(step.level < 3)
             elif action.data() in ("insert_task", "delete_task"):
                 action.setEnabled(step.level > 0)
         menu.exec(global_pos)
+
+    def _task_subprojects(self, step):
+        if not self._project or step is None or step.source_path is None:
+            return []
+        from core.project.subproject_links import discover_subprojects, linked_subprojects
+        document = self.editor.document_text()
+        candidates = list(getattr(self._main_window, '_workspaces', {})) if self._main_window else []
+        try:
+            discover_subprojects(self._project.local_path, document, candidates)
+            return linked_subprojects(self._project.local_path, document, step.source_path)
+        except (OSError, ValueError) as error:
+            self.log_signal.emit(f'读取子项目关联失败：{error}\n')
+            return []
+
+    def _open_task_subproject(self, directory):
+        if not self._main_window:
+            return
+        if not os.path.isfile(os.path.join(directory, '.worknode', 'schedule.md')):
+            QMessageBox.warning(self, '打开子项目', '子项目目录或任务计划不存在：' + directory)
+            return
+        self._main_window.open_project_dir(directory)
+
+    def _link_existing_subproject(self, step):
+        if not self._project or step is None or step.source_path is None:
+            return
+        from core.project.subproject_links import register_subproject
+        from core.project.config_inheritance import find_parent_project
+        from pathlib import Path
+        directory = QFileDialog.getExistingDirectory(self, '关联已有子项目', self._project.local_path)
+        if not directory:
+            return
+        try:
+            parent = find_parent_project(directory)
+            if parent is None or parent.resolve() != Path(self._project.local_path).resolve():
+                raise ValueError('所选目录不是当前项目的子项目')
+            if not Path(directory, '.worknode/schedule.md').is_file():
+                raise ValueError('所选目录没有子项目任务计划')
+            register_subproject(self._project.local_path, directory, self.editor.document_text(), step.source_path)
+            self._open_task_subproject(directory)
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, '关联子项目失败', str(error))
+
+    def _on_tree_create_subproject(self, step: WorkStep) -> None:
+        if not self._project or not self._main_window or not self.editor.save_if_modified():
+            return
+        from ui.components.create_subproject_dialog import CreateSubprojectDialog
+        from core.project.subproject import create_subproject, task_snapshot
+        current = self.editor.current_step
+        if current is None or current.source_path != step.source_path:
+            QMessageBox.warning(self, '创建子项目', '当前任务已变化，请重新选择任务。')
+            return
+        document = self.editor.document_text()
+        try:
+            task_snapshot(document, current.source_path)
+        except ValueError as error:
+            QMessageBox.warning(self, '创建子项目', str(error))
+            return
+        dialog = CreateSubprojectDialog(self._project.local_path,
+                                       self._project.name if current.level == 0 else current.title,
+                                       whole_project=current.level == 0, parent=self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            child = create_subproject(self._project.local_path, dialog.directory(), document,
+                                      current.source_path, on_log=self.log_signal.emit)
+            self._main_window.open_project_dir(child.local_path)
+            self.log_signal.emit(f'已创建子项目：{child.local_path}，任务内容已复制。\n')
+        except Exception as error:
+            QMessageBox.warning(self, '创建子项目失败', str(error))
 
     def _fill_predefined_menu(self, menu) -> None:
         from core.project.predefined_tasks import project_definitions
@@ -491,27 +575,24 @@ class StartWorkPanel(QWidget):
         except ValueError as exc:
             menu.addAction(str(exc)).setEnabled(False)
             catalog = {}
-        for kind, name in catalog:
-            action = menu.addAction(f'{name}（{kind}）')
+        for _kind, name in catalog:
+            action = menu.addAction(name)
             action.triggered.connect(
-                lambda _checked=False, kind=kind, name=name: self._insert_predefined_task(kind, name))
+                lambda _checked=False, name=name: self._insert_predefined_workflow(name))
         if not catalog:
-            menu.addAction('暂无预定义任务').setEnabled(False)
+            menu.addAction('暂无预定义工作流').setEnabled(False)
         menu.addSeparator()
-        menu.addAction('管理预定义任务…', lambda: self._open_ai_config('预定义任务'))
+        menu.addAction('管理预定义工作流…', lambda: self._open_ai_config('预定义工作流'))
 
-    def _insert_predefined_task(self, kind: str, name: str) -> None:
-        from core.project.predefined_tasks import project_definitions, tasklist_instance
+    def _insert_predefined_workflow(self, name: str) -> None:
+        from core.project.predefined_tasks import project_definitions
         from core.md_plugins.params import format_fence_info
         try:
-            raw = project_definitions(self._project.local_path)[kind, name]
-            if kind == 'flowchart':
-                raw = '```' + format_fence_info('flowref', {'name': name}) + '\n```'
-            else:
-                raw = tasklist_instance(raw, name)
+            project_definitions(self._project.local_path)['flowchart', name]
+            raw = '```' + format_fence_info('flowref', {'name': name}) + '\n```'
             self.editor.insert_plugin_template(raw)
         except (KeyError, ValueError) as exc:
-            self.ai_output_signal.emit(f'无法引用预定义任务：{exc}\n')
+            self.ai_output_signal.emit(f'无法引用预定义工作流：{exc}\n')
 
     def _on_tree_edit_task(self, step: WorkStep, action: str) -> None:
         """Edit the selected heading subtree and reload both tree and editor."""
@@ -1251,7 +1332,7 @@ class StartWorkPanel(QWidget):
             self.ai_output_signal.emit(f"\n=== 已切换模型: {extra_args['model']} ===\n")
             return
 
-        # /context-mirror：打开完整上下文镜子（可带目标文件看影响面），纯本地，零 token 成本
+        # /context-mirror：打开完整上下文镜子；带文件时进入知识图谱搜索。
         if extra_args.get("context-mirror"):
             self._on_context_mirror_focus(extra_args["context-mirror"])
             self.ai_assistant.clear_input()
@@ -1325,9 +1406,7 @@ class StartWorkPanel(QWidget):
 
         def task_result(result):
             reported_tasks[:] = completed_tasks(result, receipts)
-            if source_owner:
-                self._save_ai_result(result, origin_step or "AI结果", emit=emit)
-            else:
+            if not source_owner:
                 self._finish_ai_run(result, origin_step or "AI结果")
 
         def task_finished(code, error_text=""):
@@ -1435,14 +1514,13 @@ class StartWorkPanel(QWidget):
                 manager.show(owner)
 
     def _finish_ai_run(self, result: str, scope_title: str) -> None:
-        """AI run 结束后的公共收尾：标记会话已开 + 落结果文件。
+        """AI run 结束后的公共收尾：标记会话已开（结论由 MainWindow 统一保存）。
 
         **普通 run 与流水线执行器共用**。运行态按钮的注销不在这里——它由
         ``_dispatch_ai_run`` 按**逐次唯一的登记号**挂在两条出口上（见那里），
         否则并发 run 里后结束的那条会把还在跑的那条一起注销掉。
         """
         self._ai_session_started = True
-        self._save_ai_result(result, scope_title)
 
     def _next_ai_token(self) -> str:
         """在飞 run 的登记号（AIAssistant 计数制的键）。
@@ -1548,9 +1626,7 @@ class StartWorkPanel(QWidget):
         cfg_file_exists = bool(
             project_dir and os.path.exists(ai_config.project_config_path(project_dir))
         )
-        cfg = getattr(self, "_ai_cfg", None) or (
-            ai_config.load_config(project_dir) if project_dir else ai_config.default_config()
-        )
+        cfg = ai_config.load_config(project_dir) if project_dir else ai_config.default_config()
         self._ai_cfg = cfg  # 流水线路径不经 _run_ai_with_prompt，这里补上赋值保持一致
         # 使用调用方给的权限模式；配置文件存在时为默认，显式选了非 acceptEdits 则覆盖
         # （acceptEdits 是悬浮窗的历史默认值，视为未显式选择）。**不引入 bypassPermissions**。
@@ -1587,7 +1663,14 @@ class StartWorkPanel(QWidget):
             # 只挂结果回调会在 run 出错（没有 success 文本）时漏注销 → 按钮永远
             # 停在「⏹️ 停止 AI」，用户失去入口。
             token = self._next_ai_token()
-            self.ai_assistant.add_run(token)
+            run_scope = ('source', analysis_owner) if analysis_owner else self._ai_step_scope()
+            stop_key = [None]
+            def stop_run():
+                if stop_key[0]:
+                    from core.ai_module import stop_claude
+                    return stop_claude(stop_key[0])
+                return False
+            self.ai_assistant.add_run(token, scope=run_scope, stop=stop_run)
             inner_result, inner_finished = on_result, on_finished
 
             def _result_then_release(result, _t=token, _cb=inner_result):
@@ -1856,6 +1939,12 @@ class StartWorkPanel(QWidget):
             **extra,
             **cfg_kwargs,
         )
+        if manage_running:
+            if run_id and self._workspace:
+                from core.ai_module import run_client_key
+                stop_key[0] = run_client_key(self._workspace.key, run_id)
+            elif not run_id:
+                self.ai_assistant.remove_run(token)
         if output_target is not None and run_id and not analysis_done[0]:
             analysis_run[0] = run_id
             output_target._source_analysis_runs[run_id] = self._workspace.key if self._workspace else ''
@@ -2096,7 +2185,10 @@ class StartWorkPanel(QWidget):
         ):
             emit(f"📋 任务「{pr.task_title}」→ 正在进行\n")
         # 整条流水线只在起跑/结束时切一次运行态（节点间不来回切）
-        self.ai_assistant.add_run(pr.pid)
+        self.ai_assistant.add_run(
+            pr.pid, scope=('source', pr.analysis_owner),
+            stop=lambda: self.stop_pipeline(pid=pr.pid),
+        )
         self.editor.detail_preview.update_flow_pipeline_state(
             name, "running", "", pr.task_title
         )
@@ -2251,17 +2343,13 @@ class StartWorkPanel(QWidget):
         return project_definition_document(self.editor.document_text(), self._project.local_path if self._project else "")
 
     def _pipeline_step_scope(self, pr: PipelineRun) -> str:
-        """散文运行的「步骤即范围」回退文本（``resolve_pipeline_goal`` 的 ④ 档输入）。
+        """引用所属步骤的正文（标题 + 内容），供目标解析继承共享上下文。
 
-        散文 ""-键运行（``pr.task_title`` 空）起跑时所在的**步骤**就是用户划定的
-        工作范围：正文里的库名/代码路径/clone 地址正是范围声明——没有它，散文
-        运行的 goal 落空，AI 只见节点描述，会把项目里所有库都当成执行对象
-        （真机 second 项目 #7/#8 报过）。返回**切得出来的步骤文本**（标题 +
-        正文，剥 flow 围栏在 resolver 里做）；步骤已改名/删除（切不出）或正文
-        为空 → ""，回退不生效——宁缺勿滥，绝不用整份文档兜底（会串进别的
-        步骤/任务的内容）。
+        有绑定清单任务时使用该任务正文；没有时按引用站点继承当前步骤正文。
+        插件过滤由 resolver 统一完成。起跑步骤被删除或改名时返回空串，
+        不用整份文档兜底，避免混入其他任务内容。
         """
-        if pr.task_title or not pr.origin_step:
+        if not pr.origin_step:
             return ""
         sliced = self.editor.slice_step_text(pr.origin_step)
         if sliced is None or not sliced.strip():
@@ -2280,8 +2368,7 @@ class StartWorkPanel(QWidget):
             pr.chart,
             self.ai_assistant.get_input(),
             task_title=pr.task_title,
-            # 散文运行的「步骤即范围」回退（④ 档）：goal 落空时起跑步骤的正文
-            # 就是该次运行的范围声明（任务运行传 ""，④ 档对它们不生效）
+            # 当前引用所属步骤；有绑定的清单任务时 resolver 优先取其正文。
             step_scope=self._pipeline_step_scope(pr),
         )
         return render_pipeline_for_node(
@@ -2378,7 +2465,7 @@ class StartWorkPanel(QWidget):
         return True
 
     def _pipeline_node_result(self, pr: PipelineRun, node_id: str, result: str) -> None:
-        """接住节点结论：① 下一个节点的「上一个节点的结论」段用它；② 照常落 results/；
+        """接住节点结论：① 下一个节点的「上一个节点的结论」段用它；② results/ 由 MainWindow 保存；
         ③ 落盘到 .worknode/flow_runs/<hash>/nodes/（重启续跑的前序上下文，best-effort）。
 
         **空结论不清空 prev_result**（勿改回 ``pr.prev_result = result or ""``）：
@@ -2388,7 +2475,6 @@ class StartWorkPanel(QWidget):
         if result:
             pr.prev_result = result
             pr.final_result = result
-        self._save_ai_result(result, f"流水线节点：{node_id}", emit=functools.partial(self._pipeline_log, pr))
         if result and self._project and self._project.local_path:
             try:
                 flow_run_store.save_node_conclusion(
@@ -2506,7 +2592,7 @@ class StartWorkPanel(QWidget):
         self._on_session_manage_requested()
 
     def open_context_mirror(self, target: str = "") -> None:
-        """🧭 上下文（target 非空时给影响面分析填目标）。"""
+        """🧭 上下文（target 非空时在知识图谱搜索文件）。"""
         self._on_context_mirror_focus(target)
 
     def _open_ai_config(self, initial_page: str = "") -> None:
@@ -2689,7 +2775,7 @@ class StartWorkPanel(QWidget):
             "/clear      - 清空当前 AI 输出\n"
             "/cost       - 查看当前会话 token 用量\n"
             "/memory     - 编辑项目 CLAUDE.md\n"
-            "/context-mirror [文件] - 查看本项目上下文清单；带文件则算影响面\n"
+            "/context-mirror [文件] - 查看本项目上下文；带文件则进入知识图谱搜索\n"
             "/help       - 显示此帮助\n"
             "Shift+Enter 换行，Enter 执行\n"
             "路径基准：相对路径默认相对于当前项目根目录；绝对路径按原路径处理。\n"
@@ -2704,8 +2790,8 @@ class StartWorkPanel(QWidget):
 
         与旧的只读清单不同，这里展示的是**本次真正喂给 AI 的全部载荷**：
         最终 user_prompt（含技能定义）/ system_prompt / 完整配置 / 附加目录 / 会话续接 /
-        tree-sitter 图谱 & 影响面，另加一个可临时/永久增删改的「✏️ 编辑上下文」标签。
-        纯本地，零 token 成本；`target` 非空时给「代码图谱 & 影响面」标签填影响面分析。
+        代码知识图谱，另加一个可临时/永久增删改的「✏️ 编辑上下文」标签。
+        纯本地，零 token 成本；`target` 非空时在知识图谱中搜索该文件。
         """
         project_dir = self._project.local_path if self._project else None
         if not project_dir or not os.path.isdir(project_dir):
@@ -2714,7 +2800,7 @@ class StartWorkPanel(QWidget):
         from ui.context_mirror_dialog import ContextMirrorDialog
 
         # 打开对话框只做轻量组装（prompt/配置/会话字符串，快），不跑 tree-sitter 图谱/清单——
-        # 重分析由用户点「🔄 用当前状态重新计算」/图谱页「加载」才触发（见 _on_mirror_recompute）。
+        # 知识图谱由自己的「刷新 / 重建索引」管理，刷新上下文不触发源码分析。
         snapshot = self._assemble_context_snapshot(target=target, heavy=False)
         if self._mirror_dialog is None:
             dl = ContextMirrorDialog(
@@ -2729,6 +2815,8 @@ class StartWorkPanel(QWidget):
         dl.show()
         dl.raise_()
         dl.activateWindow()
+        if target:
+            dl.focus_graph(target)
 
     def _assistant_session_key(self):
         project = self._project
@@ -3024,51 +3112,12 @@ class StartWorkPanel(QWidget):
         return edges, blast, inventory
 
     def _on_mirror_recompute(self) -> None:
-        """"🔄 用当前状态重新计算」→ 重建快照并刷新对话框（保持「当前位置」语义）。
-
-        tree-sitter 重分析（import 图/影响面/清单）在**后台线程**跑，Ui 不卡；
-        先上轻量快照（prompt/配置/会话，即时），重分析完成后回填图谱/影响面。
-        """
+        """Refresh the context payload; graph indexing has its own actions."""
         if self._mirror_dialog is None:
             return
-        target = ""
-        snap = getattr(self._mirror_dialog, "_snapshot", None)
-        if snap is not None:
-            target = snap.target
-        # ① 即时轻量快照（零 tree-sitter，快）
-        try:
-            light = self._assemble_context_snapshot(target=target, heavy=False)
-            self._mirror_dialog.set_snapshot(light, self._editor_defaults())
-            self._mirror_dialog.set_analysis_loading(True)
-        except Exception:  # noqa: BLE001
-            pass
-
-        project_dir = self._project.local_path if self._project else None
-        step = self.editor.current_step
-        cfg = getattr(self, "_ai_cfg", None) or ai_config.load_config(project_dir)
-        settings = load_settings()
-        editor_text = self.editor.editor_text
-
-        def _analysis_work() -> tuple:
-            try:
-                return self._compute_context_analysis(
-                    project_dir, step, cfg, settings, editor_text, target)
-            except Exception:  # noqa: BLE001
-                return {}, None, None
-
-        def _done(a: tuple) -> None:
-            if self._mirror_dialog is None:
-                return
-            self._mirror_dialog.set_analysis_loading(False)
-            try:
-                heavy = self._assemble_context_snapshot(target=target, heavy=True, analysis=a)
-            except Exception:  # noqa: BLE001
-                return
-            self._mirror_dialog.set_snapshot(heavy, self._editor_defaults())
-
-        # 持有 _CpuSignals 防 GC 提前回收丢失信号（见 run_cpu 文档）
-        self._mirror_recompute_handles = getattr(self, "_mirror_recompute_handles", [])
-        self._mirror_recompute_handles.append(run_cpu(_analysis_work, _done))
+        target = getattr(self._mirror_dialog._snapshot, 'target', '')
+        snapshot = self._assemble_context_snapshot(target=target, heavy=False)
+        self._mirror_dialog.set_snapshot(snapshot, self._editor_defaults())
 
     def _editor_defaults(self) -> dict:
         """编辑上下文标签的自动推导默认值（curated 字段非 None 时对话框以 curated 优先）。"""
@@ -3606,42 +3655,6 @@ class StartWorkPanel(QWidget):
         if extra_args.get("compact"):
             result["compact"] = True
         return result
-
-    def _save_ai_result(self, result: str, step_title: str, emit=None) -> None:
-        """保存 AI 执行结果到 .worknode/results/ 目录"""
-        emit = emit or self.ai_output_signal.emit
-        import datetime
-        import random
-
-        if not self._project or not self._project.local_path:
-            return
-
-        # 创建 results 目录
-        results_dir = os.path.join(self._project.local_path, ".worknode", "results")
-        os.makedirs(results_dir, exist_ok=True)
-
-        # 生成文件名：时间_随机数.md
-        timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        random_num = random.randint(1000, 9999)
-        filename = f"{timestamp}_{random_num}.md"
-        filepath = os.path.join(results_dir, filename)
-
-        # 写入结果
-        try:
-            with open(filepath, "w", encoding="utf-8") as f:
-                f.write(f"# AI 执行结果\n\n")
-                f.write(f"**步骤**: {step_title}\n\n")
-                f.write(f"**时间**: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n")
-                f.write("---\n\n")
-                f.write(result)
-
-            # 在当前步骤下添加 @OUTPUT（使用相对路径）
-            # rel_path = os.path.relpath(filepath, self._project.local_path)
-            # self._add_output_to_step(rel_path)
-
-            emit(f"\n[结果已保存] {filepath}\n")
-        except Exception as e:
-            emit(f"\n[错误] 保存结果失败: {e}\n")
 
     def _add_output_to_step(self, filepath: str) -> None:
         """在当前步骤的编辑器中添加 @OUTPUT 标记"""

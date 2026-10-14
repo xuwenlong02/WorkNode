@@ -22,10 +22,12 @@ class AskUserBridge:
     def __init__(self) -> None:
         self._on_ask: Optional[AskUserCallback] = None
         self._pending: dict[str, asyncio.Future] = {}
+        self._on_stop: Optional[Callable[[], None]] = None
 
-    def configure(self, on_ask: Optional[AskUserCallback]) -> None:
+    def configure(self, on_ask: Optional[AskUserCallback], on_stop=None) -> None:
         """每次运行前由 client 调用，绑定本轮的问题推送回调。"""
         self._on_ask = on_ask
+        self._on_stop = on_stop
 
     def _push(self, question_id: str, payload: dict) -> bool:
         """把问题推给 UI（回调异常不应阻塞 AI）。"""
@@ -89,6 +91,9 @@ class AskUserBridge:
         future = self._pending.get(question_id)
         if future is None or future.done():
             return False
+        from .stop_intent import is_stop_answer
+        if is_stop_answer(answer) and self._on_stop is not None:
+            self._on_stop()  # Set cancellation before returning the answer to the agent.
         loop = future.get_loop()
         loop.call_soon_threadsafe(_set_future_result, future, answer)
         return True

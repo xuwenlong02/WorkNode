@@ -23,7 +23,7 @@ import ui.markdown_preview as mdp
 class PhaseTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = QApplication.instance() or QApplication([])
+        cls.app = QApplication.instance() or QApplication([sys.argv[0]])
         mdp.QWebEngineView, mdp.QWebChannel = _FakeWeb, _FakeChannel
 
     def test_alternating_and_parallel(self):
@@ -104,11 +104,18 @@ class PhaseTests(unittest.TestCase):
         function check(value, message) { if (!value) throw new Error(message); }
         try {
             var root = document.getElementById('live');
-            chunks.forEach(html => append(root, html));
+            append(root, chunks[0]);
+            var activeThought = root.querySelector('details.ai-phase-analysis');
+            check(activeThought.open, 'analysis expands while streaming');
+            activeThought.open = false;
+            append(root, chunks[1]);
+            check(!activeThought.open, 'streaming respects manual collapse');
+            activeThought.open = true;
+            chunks.slice(2).forEach(html => append(root, html));
             check(root.querySelectorAll('.ai-phase').length === 4, 'alternating phases');
             var thought = root.querySelector('details.ai-phase-analysis');
             check(getComputedStyle(thought).color === 'rgb(122, 129, 140)', 'analysis gray styling');
-            check(!thought.open, 'analysis initially collapsed');
+            check(!thought.open, 'finished analysis collapses on phase change');
             thought.open = true;
             check(thought.open, 'analysis can expand');
             check(root.querySelector('.change-diff').open, 'diff expanded');
@@ -124,9 +131,11 @@ class PhaseTests(unittest.TestCase):
             check(restored.querySelectorAll('.ai-phase').length === 5, 'reload switches phase');
             var other = document.createElement('div');
             append(other, '<!-- AI_PHASE:analysis --><p>另一个 run</p>');
+            check(other.querySelector('details').open, 'parallel analysis expands independently');
             check(!root.textContent.includes('另一个 run'), 'run isolation');
             append(root, '<!-- AI_PHASE:plain --><p id="warning">错误或需要确认</p>');
             check(root.querySelector('#warning').parentNode === root, 'attention outside collapsed phase');
+            check(other.querySelector('details').open, 'other run is not collapsed');
             document.title = 'PHASE_TEST_PASS';
         } catch (error) { document.title = 'FAIL: ' + error.message; }
         '''

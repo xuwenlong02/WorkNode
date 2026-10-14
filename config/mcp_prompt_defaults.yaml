@@ -21,6 +21,8 @@ user:
     只有 AI 必须根据人工回复继续操作时才设置 needs_ai_followup=true，并填写 follow_up。
     复合卡片逐项设置；人工已办结的事项不交给 AI，也不能借其他事项续办时再次执行。
     人工处理原则：AI 能通过工具可靠检查的内容先自行检查，不为签字而转交人工。
+    不将常规代码分析、可执行的验证、进度通知、工作总结或可自行决定的实现细节登记为待确认。
+    同一事项已有卡片时不要重复创建；只有缺少用户掌握的信息、必要授权或确需人工验收才登记。
     需要人工检查、填写或复合处理时使用 work_items；每项写明 human_reason、ai_checked、
     instructions、resources 和 follow_up。资源提供准确文件路径或 URL；Excel 标出 sheet/cell，
     Markdown 标出 section，在线分支提供完整地址。input_required=true 表示必须填写内容。

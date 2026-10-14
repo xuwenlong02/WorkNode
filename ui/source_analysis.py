@@ -1,5 +1,6 @@
 """Source-owned AI output windows. Hiding a window never stops its runs."""
 import json
+import logging
 from hashlib import sha256
 from pathlib import Path
 from PyQt6.QtWidgets import QDialog, QVBoxLayout, QLabel, QPushButton
@@ -68,15 +69,32 @@ class SourceAnalysis:
             layout.addWidget(view, 1)
             stop = QPushButton('停止此处正在进行的分析')
             def cancel():
-                handler = getattr(view, '_source_analysis_cancel', None)
-                if handler is not None:
-                    handler()
+                if getattr(view, '_source_analysis_stopping', False):
                     return
-                from core.ai_module import stop_claude
+                from core.ai_module import request_stop_claude, stop_claude
                 from core.ai_module.client import run_client_key
                 from utils.async_worker import run_cpu
-                keys = [run_client_key(workspace, rid) for rid, workspace in view._source_analysis_runs.items()]
-                view._stop_worker = run_cpu(lambda: [stop_claude(key) for key in keys], lambda _: None)
+                # Capture before halting the scheduler: finished callbacks can unregister runs.
+                keys = [run_client_key(workspace, rid)
+                        for rid, workspace in list(view._source_analysis_runs.items())]
+                view._source_analysis_stopping = True
+                stop.setEnabled(False)
+                stop.setText('正在停止此处分析…')
+                for key in keys:
+                    request_stop_claude(key)  # Cancellation flag and interrupt take effect now.
+                handler = getattr(view, '_source_analysis_cancel', None)
+                try:
+                    if handler is not None:
+                        handler()  # Stop queued nodes as well as the currently running client.
+                except Exception:
+                    logging.getLogger(__name__).exception('停止分析调度失败；仍继续停止当前 AI 客户端')
+                finally:
+                    def finished(_=None):
+                        view._source_analysis_stopping = False
+                        stop.setEnabled(True)
+                        stop.setText('停止此处正在进行的分析')
+                    view._stop_worker = run_cpu(
+                        lambda: [stop_claude(key) for key in keys], finished, finished)
             stop.clicked.connect(cancel)
             layout.addWidget(stop)
             self.windows[identity] = (dialog, view)

@@ -1116,7 +1116,7 @@ def read(rel: str) -> str:
 
 mp = read("ui/markdown_preview.py")
 check("JS: onFlowRunClick 定义", "function onFlowRunClick(btn)" in mp)
-check("JS: 调 bridge.onFlowRun", "bridge.onFlowRun(owner.name, owner.task)" in mp)
+check("JS: 调 bridge.onFlowRun", "bridge.onFlowRun(owner.name, owner.task," in mp)
 check("JS: flowOwner 按元素自身属性定位（先自身、再 closest）",
       "function flowOwner(el)" in mp and "el.closest('.flow-block')" in mp)
 check("桥: onFlowRun 槽", "def onFlowRun(" in mp)
@@ -1378,7 +1378,7 @@ check("无目标时省略目标段",
 # 目标解析：输入框 > **标题命中**（▶ 带来的任务）> @FLOW 绑定的任务 > 围栏标题 > 空
 _goal_doc = ("#### 任务列表:\n- [ ] 跑适配补全\n\n  @FLOW 适配补全流程\n\n  详细补充\n\n"
              "```flowchart_ai { name: \"适配补全流程\" }\n[ ] 适配补全: 内容\n```\n")
-eq("目标①：输入框优先", resolve_pipeline_goal(_goal_doc, _pipe, "我自己的诉求"), "我自己的诉求")
+eq("目标①：输入框补充当前任务正文", resolve_pipeline_goal(_goal_doc, _pipe, "我自己的诉求"), "跑适配补全\n\n详细补充\n\n我自己的诉求")
 eq("目标②：@FLOW 绑定的任务",
    resolve_pipeline_goal(_goal_doc, _pipe, ""), "跑适配补全\n\n详细补充")
 _heading_chart = parse_flowchart_fences(named_fence("[ ] A: 甲\n", ""))[0]
@@ -1447,9 +1447,9 @@ eq("带任务标题的运行不吃 step_scope（③ 语义不动）",
    resolve_pipeline_goal(_two_doc, _pipe, "", task_title="任务乙", step_scope=_prose_scope),
    "任务乙\n\n乙的路径: proj_b")
 _priv_prose_doc = "```flowref { name: \"适配补全流程\" }\n只处理 xxx 库，别的都不动\n```\n"
-eq("② 私有提示词优先于散文回退（用户直书 > 步骤兜底）",
+eq("私有提示词合并散文任务正文",
    resolve_pipeline_goal(_priv_prose_doc, _pipe, "", step_scope=_prose_scope).strip(),
-   "只处理 xxx 库，别的都不动")
+   "7. bluetooth_low_energy\n\n代码路径: bluetooth_low_energy\n\n只处理 xxx 库，别的都不动")
 _scoped_prompt = render_pipeline_for_node(_pipe, _n1, step=1, total=1,
                                           goal="完成 flutter_2d_amap")
 check("约束段划定工作范围（有目标时）",
@@ -1491,19 +1491,19 @@ eq("私有②：标题未命中 → 空（不回退首个站点）",
    flowref_private_prompt(_priv_doc, "适配补全流程", "不存在的标题"), "")
 eq("私有②：空标题只配散文 \"\"-键站点（不回退任务站点）",
    flowref_private_prompt(_priv_doc, "适配补全流程", ""), "")
-eq("私有②压过任务正文命中（甲）",
+eq("私有提示词合并任务正文（甲）",
    resolve_pipeline_goal(_priv_doc, _pipe, "", task_title="任务甲"),
-   "甲的私有重点：只跑 List 组件\n补充：别动主题样式")
-eq("私有②压过任务正文命中（乙，显式 task）",
+   "任务甲\n\n甲的普通正文\n\n甲的私有重点：只跑 List 组件\n补充：别动主题样式")
+eq("私有提示词合并任务正文（乙，显式 task）",
    resolve_pipeline_goal(_priv_doc, _pipe, "", task_title="任务乙"),
-   "乙的私有重点：只跑 Dialog 组件")
+   "任务乙\n\n乙的普通正文\n\n乙的私有重点：只跑 Dialog 组件")
 check("私有不串台：甲的目标不含乙的私有提示",
       "Dialog" not in resolve_pipeline_goal(_priv_doc, _pipe, "", task_title="任务甲"))
 check("私有不串台：乙的目标不含甲的私有提示",
       "List" not in resolve_pipeline_goal(_priv_doc, _pipe, "", task_title="任务乙"))
-eq("输入框现打文字仍压过私有②",
+eq("输入框现打文字补充正文及当前引用提示词",
    resolve_pipeline_goal(_priv_doc, _pipe, "我自己的诉求", task_title="任务甲"),
-   "我自己的诉求")
+   "任务甲\n\n甲的普通正文\n\n甲的私有重点：只跑 List 组件\n补充：别动主题样式\n\n我自己的诉求")
 _priv_prose_doc = (
     "一段散文引它：\n```flowref { name: \"适配补全流程\" }\n散文里的私有提示\n```\n"
     "```flowchart_ai { name: \"适配补全流程\" }\n[ ] 适配补全: 内容\n```\n"
@@ -1609,7 +1609,7 @@ try:
     got: list[tuple] = []
     bridge.flow_run_requested.connect(lambda *a: got.append(a))
     bridge.onFlowRun("适配补全流程", "任务甲")
-    eq("桥信号转发（流水线名 + 任务标题）", got, [("适配补全流程", "任务甲")])
+    eq("桥信号转发（流水线名 + 任务标题 + 视口）", got, [("适配补全流程", "任务甲", "")])
     check("桥已无队列任务信号", not hasattr(bridge, "flow_task_toggle_requested"))
 
     node_got: list[tuple] = []
@@ -1621,7 +1621,7 @@ try:
     # 任务标题省略时给空串（块头部那颗 ▶ 没有归属任务）
     got.clear()
     bridge.onFlowRun("适配补全流程", "")
-    eq("无任务标题时为空串", got, [("适配补全流程", "")])
+    eq("无任务标题时为空串", got, [("适配补全流程", "", "")])
 
     # —— 跨步骤定义回查：ctx.document 供给者（__new__ 桩直调渲染，不建 WebEngine）——
     # 复刻真机场景：flowchart 定义在「# 项目任务计划」步骤、flow_status 清单在

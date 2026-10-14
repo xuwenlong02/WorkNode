@@ -146,6 +146,9 @@ ok(kinds.count("plugin") == 1 and kinds.count("task") == 1 and kinds.count("code
 plug = next(e for e in srcs if e["kind"] == "plugin")
 task = next(e for e in srcs if e["kind"] == "task")
 codes = [e for e in srcs if e["kind"] == "code"]
+heading = next(e for e in srcs if e["kind"] == "heading")
+ok(heading["raw"] == "# 标题" and re.search(r'<h1 data-wb-edit="\d+"', html) is not None,
+   "步骤标题独立可编辑，范围仅首行")
 ok(plug["raw"] == GITBASH_FENCE, "插件单元 raw = 原始围栏全文（含首尾标记行）")
 ok(any(c["raw"].rstrip("\n") == PYTHON_FENCE for c in codes), "python 围栏登记为 code 单元")
 ok(any(c["raw"].rstrip("\n") == TILDE_FENCE for c in codes), "~~~ 围栏同样登记为 code 单元")
@@ -175,6 +178,9 @@ def splice(doc, old, new, nth=0):
 
 
 print("== 2. 提交写回往返 ==")
+renamed_doc = splice(DOC, heading["raw"], "# 新标题", heading["nth"])
+ok(renamed_doc.startswith("# 新标题\n") and "echo hello" in renamed_doc,
+   "编辑标题只替换首行，保留任务正文")
 new_doc = splice(DOC, plug["raw"], GITBASH_FENCE.replace("hello", "world"), plug["nth"])
 ok("echo world" in new_doc and "echo hello" not in new_doc, "插件块编辑写回生效")
 new_doc = splice(DOC, task["raw"], task["raw"].replace("第一项", "第一项（改）"), task["nth"])
@@ -639,5 +645,70 @@ with tempfile.TemporaryDirectory() as directory:
        "添加任务保留 AI 结论、新任务正文及后续代码块")
     editor.set_step(WorkStep(level=1, title="Task"), filename)
     ok("New task" in editor.editor_text, "重新打开步骤后新增任务仍在")
+
+# Blank-area menus use the same commit path as inline edits, without switching tabs.
+from types import SimpleNamespace
+from PyQt6.QtWidgets import QMenu
+from core.md_plugins.templates import TEMPLATES
+import ui.components.plugin_insert_dialog as insert_dialog
+
+class AppendDialog:
+    accepted = True
+    during_exec = staticmethod(lambda: None)
+
+    def __init__(self, parent, plugin_name):
+        ok(plugin_name == TEMPLATES[0].name, "空白菜单传递所选插件类型")
+
+    def exec(self):
+        self.during_exec()
+        return self.accepted
+
+    def result_fence(self):
+        return '```gitbash\necho added\n```', ''
+
+def choose_plugin(menu, *_):
+    return menu.actions()[0].menu().actions()[0]
+
+with tempfile.TemporaryDirectory() as directory:
+    filename = os.path.join(directory, 'schedule.md')
+    for source in ('', '# Task\n\nKeep body.\n\n```python\nprint(1)\n```'):
+        with open(filename, 'w', encoding='utf-8') as stream:
+            stream.write(source)
+        with patch.dict(sys.modules, {'ui.markdown_preview': _mp}):
+            editor = ScheduleEditor()
+        editor.set_step(WorkStep(level=0, title='Root'), filename)
+        pv = editor.detail_preview
+        entry = {'kind': 'document', 'raw': source, 'nth': 0}
+        pv._sources = {0: entry}
+        view = SimpleNamespace(
+            _inline_edit=True, _last_render_token=1, editable_source=pv.editable_source,
+            edit_block_committed=pv.edit_block_committed,
+        )
+        view._on_document_context = lambda *args: mdp.MarkdownPreview._on_document_context(view, *args)
+        # A source caret left at the start must not affect rendered blank-area insertion.
+        editor._caret_active = True
+        with patch.object(mdp, 'QMenu', side_effect=lambda _: QMenu()), \
+             patch.object(QMenu, 'exec', choose_plugin), \
+             patch.object(insert_dialog, 'PluginInsertDialog', AppendDialog):
+            mdp.MarkdownPreview._on_task_context(view, '0', -1, '120')
+            expected = source + ('\n\n' if source else '') + '```gitbash\necho added\n```'
+            with open(filename, encoding='utf-8') as stream:
+                ok(stream.read().rstrip('\n') == expected, '空任务和普通任务均追加插件并保存，原内容完整保留')
+            ok(editor.detail_tabs.currentIndex() == 1 and pv._scroll == 120,
+               '空白处添加后保持渲染模式和滚动位置')
+            # Cancellation and switching tasks while the dialog is open must not write.
+            count = []
+            view.edit_block_committed = SimpleNamespace(emit=lambda *args: count.append(args))
+            with patch.object(AppendDialog, 'accepted', False):
+                mdp.MarkdownPreview._on_task_context(view, '0', -1, '120')
+            ok(not count, '取消添加不写入')
+            with patch.object(AppendDialog, 'during_exec', staticmethod(lambda: setattr(view, '_last_render_token', 2))), \
+                 patch.object(mdp.QMessageBox, 'information') as notice:
+                mdp.MarkdownPreview._on_task_context(view, '0', -1, '120')
+                ok(not count and notice.called, '对话框期间切换任务拒绝过期写入')
+            view._inline_edit = False
+            mdp.MarkdownPreview._on_task_context(view, '0', -1, '120')
+            ok(not count, '只读预览不提供添加功能')
+        editor.deleteLater()
 
 print(f"\n=== ALL VERIFICATIONS PASSED ({_passed}) ===")

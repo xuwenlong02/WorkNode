@@ -136,7 +136,10 @@ class LoopController(QObject):
             if len(matches) != 1:
                 raise ValueError('循环块已变更或存在完全相同的重复块，请刷新预览并为各循环设置不同名称')
             spec = matches[0]
-            document = project_definition_document(panel.editor.document_text(), str(root))
+            source = panel.editor.document_text()
+            from core.md_plugins.prompt_context import enclosing_task_prose
+            task_context = enclosing_task_prose(source, lambda text: any(s.key == key for s in find_loops(text)))
+            document = project_definition_document(source, str(root))
             plan = execution_plan(spec, document)
             steps = plan['steps']
             if not steps:
@@ -275,6 +278,8 @@ class LoopController(QObject):
                         raise
                     return ticket
                 row.pop('explicit_restart', None)
+                if task_context:
+                    prompt = '当前任务正文：\n' + task_context + '\n\n' + prompt
                 ok, error = check_input_length(prompt, system)
                 if not ok:
                     raise ValueError(error)

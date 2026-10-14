@@ -21,7 +21,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
+import math
+
+from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
 )
@@ -31,8 +33,8 @@ from ui.components.notification_placement import bottom_right_position, fit_size
 
 # 贴屏幕右下角的边距与窗口宽度（高度由内容撑起，超限走内嵌页面滚动）
 _MARGIN = 14
-_WINDOW_WIDTH = 460
-_MIN_HEIGHT = 220
+_WINDOW_WIDTH = 640
+_MIN_HEIGHT = 320
 
 
 class CardNotificationWindow(QWidget):
@@ -46,8 +48,7 @@ class CardNotificationWindow(QWidget):
             | Qt.WindowType.WindowStaysOnTopHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-        self.setFixedWidth(_WINDOW_WIDTH)
-        self.setMinimumHeight(_MIN_HEIGHT)
+        self.resize(_WINDOW_WIDTH, _MIN_HEIGHT)
         # 不抢焦点（弹出时）；用户点击卡片才聚焦，可作答/输入
         self.setStyleSheet(
             "QWidget { font-family: 'Microsoft YaHei'; }"
@@ -56,6 +57,15 @@ class CardNotificationWindow(QWidget):
             "QPushButton#cardNotifClose:hover { color: #ffffff; }"
         )
         self._build_ui()
+        # WebEngine 的 sizeHint 不随 HTML 内容变化；渲染/追加后测量真实正文。
+        # 合并连续尺寸信号，避免图片加载和窗口调整造成频繁跳动。
+        self._measure_generation = 0
+        self._resize_timer = QTimer(self)
+        self._resize_timer.setSingleShot(True)
+        self._resize_timer.setInterval(60)
+        self._resize_timer.timeout.connect(self._measure_content)
+        self._preview.web.loadFinished.connect(self._schedule_content_resize)
+        self._preview.web.page().contentsSizeChanged.connect(self._schedule_content_resize)
 
     def _build_ui(self) -> None:
         self._shell = QFrame(self)
@@ -85,7 +95,7 @@ class CardNotificationWindow(QWidget):
 
         # 内容：内嵌 MarkdownPreview（与面板同一渲染器，100% 一致）
         self._preview = MarkdownPreview(self._shell)
-        self._preview.setMinimumHeight(_MIN_HEIGHT - 40)
+        self._preview.setMinimumHeight(0)
         lay.addWidget(self._preview, 1)
 
     # ———— 对外接口 ————
@@ -112,11 +122,38 @@ class CardNotificationWindow(QWidget):
 
     # ———— 定位 ————
     def _show(self) -> None:
-        self.adjustSize()
         self._clamp_to_screen()
         self._position_bottom_right()
         self.show()
+        self._schedule_content_resize()
         # 内嵌页面已由 MarkdownPreview 处理（首次 append → _render），无需额外触发
+
+    def _schedule_content_resize(self, *_args) -> None:
+        if self.isVisible():
+            self._measure_generation += 1
+            self._resize_timer.start()
+
+    def _measure_content(self) -> None:
+        if not self.isVisible() or not self._preview._page_ready:
+            return
+        generation = self._measure_generation
+        self._preview.web.page().runJavaScript(
+            "document.body ? Math.ceil(document.body.getBoundingClientRect().height) : 0",
+            lambda height: self._resize_for_content(height, generation),
+        )
+
+    def _resize_for_content(self, height, generation: int) -> None:
+        if generation != self._measure_generation or not self.isVisible():
+            return
+        if not isinstance(height, (int, float)) or not math.isfinite(height) or height <= 0:
+            return
+        # HTML 高度不包含通知的标题栏；仅将窗口限制在屏幕内，网页保持正常滚动。
+        chrome_height = self.height() - self._preview.web.height()
+        desired = QSize(_WINDOW_WIDTH, max(_MIN_HEIGHT, math.ceil(height) + chrome_height))
+        fitted = fit_size(self._screen_rect(), desired, _MARGIN)
+        if fitted != self.size():
+            self.resize(fitted)
+        self._position_bottom_right()
 
     def _screen_rect(self):
         return (self.screen() or QApplication.primaryScreen()).availableGeometry()
@@ -131,7 +168,7 @@ class CardNotificationWindow(QWidget):
         self.move(bottom_right_position(self._screen_rect(), self.size(), _MARGIN))
 
     # ———— 尺寸变化后重新贴边（勿回退）————
-    # 内嵌 MarkdownPreview（WebEngine）是**异步渲染**的：show() 之后内容才把它撑高，
+    # 内嵌 MarkdownPreview（WebEngine）是**异步渲染**的：show() 之后才取得内容高度，
     # 若坐标只在 show() 前算一次，卡片下半部分会越出屏幕（用户报过「下边被遮住」）。
     def showEvent(self, event) -> None:  # noqa: N802 - Qt 命名
         super().showEvent(event)
@@ -141,3 +178,8 @@ class CardNotificationWindow(QWidget):
         super().resizeEvent(event)
         if self.isVisible():
             self._position_bottom_right()
+
+    def hideEvent(self, event) -> None:  # noqa: N802 - Qt 命名
+        self._resize_timer.stop()
+        self._measure_generation += 1
+        super().hideEvent(event)

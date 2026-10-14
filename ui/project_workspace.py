@@ -62,6 +62,7 @@ class RunState:
     on_result: Optional[Callable[[str], None]] = None
     output_observer: Optional[Callable[[str, str], None]] = None
     on_usage: Optional[Callable[[dict], None]] = None
+    on_session_id: Optional[Callable[[str], None]] = None
     # 本轮 run 的完成回调，入参是**退出码 + 错误文本**（空串 = 无错误）。错误文本由
     # MainWindow._handle_ai_error 写进 error_text、随完成回调带出——错误信号先于
     # 完成信号入队（client 的 _emit_error 先调 on_error 再调 on_finished，同线程

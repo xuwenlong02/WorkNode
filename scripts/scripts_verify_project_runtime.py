@@ -42,6 +42,34 @@ class Runner:
 
 
 class RuntimeTests(unittest.TestCase):
+    def test_saved_runtime_model_routing_refreshes_after_user_changes_model(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = self.source(root)
+            original = {'model': 'glm-5.2', 'env': {'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'glm-5.2', 'TOKEN': 'fake'}}
+            (source/'settings.json').write_text(json.dumps(original))
+            first = self.options(root/'project', source)
+            configure_project_runtime(first)
+            target = Path(first.env['CLAUDE_CONFIG_DIR'])/'settings.json'
+            saved = json.loads(target.read_text())
+            saved['permissions'] = {'allow': ['Read'], 'deny': ['Write(secret)']}
+            target.write_text(json.dumps(saved))
+            original['model'] = 'glm-5.3'
+            original['env']['ANTHROPIC_DEFAULT_HAIKU_MODEL'] = 'glm-5.3'
+            (source/'settings.json').write_text(json.dumps(original))
+            second = self.options(root/'project', source)
+            configure_project_runtime(second)
+            updated = json.loads(target.read_text())
+            self.assertEqual(updated['model'], 'glm-5.3')
+            self.assertEqual(updated['env']['ANTHROPIC_DEFAULT_HAIKU_MODEL'], 'glm-5.3')
+            self.assertEqual(updated['env']['TOKEN'], 'fake')
+            self.assertEqual(updated['permissions'], saved['permissions'])
+            self.assertEqual(json.loads((source/'settings.json').read_text()), original)
+            third = self.options(root/'project', source)
+            third.env['ANTHROPIC_DEFAULT_HAIKU_MODEL'] = 'explicit-project-model'
+            configure_project_runtime(third)
+            self.assertEqual(json.loads(target.read_text())['env']['ANTHROPIC_DEFAULT_HAIKU_MODEL'], 'explicit-project-model')
+
     def source(self, root):
         source = root / 'original-config'
         source.mkdir()

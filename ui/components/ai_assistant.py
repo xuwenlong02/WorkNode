@@ -60,6 +60,9 @@ class AIAssistant(QWidget):
         # 在飞的 AI run id 集合（**计数制**：同项目可并发多条 run，谁结束只注销谁，
         # 不能像旧布尔那样把别人的「运行中」一起清掉）
         self._active_runs: set[str] = set()
+        self._run_scopes = {}
+        self._run_stops = {}
+        self._current_scope = None
         # 本面板对应的 AI client key（多项目并行：停止只停本项目）。
         # None = 未绑定，停止时停全部（兜底，兼容旧调用方）
         self._client_key = None
@@ -165,7 +168,16 @@ class AIAssistant(QWidget):
         """
         self._client_key = key
 
-    def add_run(self, run_id: str) -> None:
+    def set_scope(self, scope) -> None:
+        """Select the task whose run state is displayed."""
+        self._current_scope = scope
+        self._refresh_running_state()
+
+    def _visible_runs(self):
+        return {rid for rid in self._active_runs
+                if self._run_scopes.get(rid) == self._current_scope}
+
+    def add_run(self, run_id: str, scope=None, stop=None) -> None:
         """登记一条在飞的 AI run（普通 run 与流水线节点共用，由业务层调用）。
 
         **计数制而非布尔**：同项目允许并发 run，A 跑完不能把 B 还在跑时的按钮
@@ -174,6 +186,9 @@ class AIAssistant(QWidget):
         """
         if run_id:
             self._active_runs.add(run_id)
+            self._run_scopes[run_id] = scope
+            if stop is not None:
+                self._run_stops[run_id] = stop
         # 新 run 登记 → 上一轮「停止中」状态已过期，允许再次停止
         self._stopping = False
         self._refresh_running_state()
@@ -181,11 +196,15 @@ class AIAssistant(QWidget):
     def remove_run(self, run_id: str) -> None:
         """注销一条已结束的 AI run（幂等）。"""
         self._active_runs.discard(run_id)
+        self._run_scopes.pop(run_id, None)
+        self._run_stops.pop(run_id, None)
         self._refresh_running_state()
 
     def clear_runs(self) -> None:
         """清空在飞登记（用户点了停止/强杀：该项目的 run 全被停掉）。"""
         self._active_runs.clear()
+        self._run_scopes.clear()
+        self._run_stops.clear()
         self._refresh_running_state()
 
     def is_running(self) -> bool:
@@ -255,7 +274,7 @@ class AIAssistant(QWidget):
     def _set_active(self, active: bool) -> None:
         """设置悬浮窗口激活状态（按钮样式切换）。
         注意：AI 运行时会覆盖此状态，显示停止按钮。"""
-        if self._active_runs:
+        if self._visible_runs():
             # AI 运行时，保持停止按钮状态
             return
         if active:
@@ -274,7 +293,7 @@ class AIAssistant(QWidget):
 
     def _on_ai_button_clicked(self) -> None:
         """AI 按钮点击处理：运行中则停止，否则切换悬浮窗口"""
-        if self._active_runs:
+        if self._visible_runs():
             # 只停本项目的 client（多项目并行，其它项目不受影响）。
             # 前缀匹配 → 本项目**所有并发 run** 一起停。
             self._stop_ai()
@@ -301,20 +320,31 @@ class AIAssistant(QWidget):
         if self._stopping:
             return  # 已有一次停止在途，防抖
         self._stopping = True
-        self.clear_runs()
+        selected = self._visible_runs()
+        stops = [self._run_stops[rid] for rid in selected if rid in self._run_stops]
+        scoped = self._current_scope is not None
+        for rid in selected:
+            self.remove_run(rid)
         # 通知业务层「这是用户主动停止」——完成回调只会给出退出码 0，
         # 与正常跑完无法区分（见 core/ai_module/client.py 的 _emit_error）
-        self.run_stopped.emit()
+        if not scoped:
+            self.run_stopped.emit()
         self.ai_output_signal.emit("\n⏹️ 正在停止 AI...\n")
         key = self._client_key
 
         def _do_stop() -> None:
             try:
                 from core.ai_module import stop_claude
-                ok = stop_claude(key)
+                if scoped:
+                    ok = any([stop() is not False for stop in stops])
+                else:
+                    ok = stop_claude(key)
             except Exception:  # noqa: BLE001  停止失败也要回报并解除防抖
                 ok = False
-            self._stop_done.emit(bool(ok))
+            try:
+                self._stop_done.emit(bool(ok))
+            except RuntimeError:
+                pass  # The panel has already been closed.
 
         threading.Thread(target=_do_stop, daemon=True).start()
 
@@ -335,7 +365,7 @@ class AIAssistant(QWidget):
 
     def _refresh_running_state(self) -> None:
         """按在飞 run 数刷新按钮态（唯一入口，勿绕过它直接 _set_running）。"""
-        self._set_running(bool(self._active_runs))
+        self._set_running(bool(self._visible_runs()))
         if self._ai_window and self._active_runs:
             self._ai_window.compress_session_btn.setEnabled(False)
         self._request_session_usage()

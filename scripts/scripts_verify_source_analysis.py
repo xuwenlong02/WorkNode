@@ -6,11 +6,11 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from PyQt6.QtWidgets import QApplication, QWidget
+from PyQt6.QtWidgets import QApplication, QWidget, QPushButton
 from core.analysis_owner import owner_key, analysis_button
 from core.ai_module.ai_run_group import build_run_marker, build_run_end_marker
 from ui.source_analysis import SourceAnalysis
@@ -52,6 +52,63 @@ def output_host():
 
 
 class AnalysisTests(unittest.TestCase):
+    def test_stop_halts_scheduler_and_inflight_clients_before_background_join(self):
+        from core.ai_module.client import run_client_key
+        with tempfile.TemporaryDirectory() as root:
+            manager = SourceAnalysis(root, preview_factory=Preview)
+            target = manager.target(owner_key('flow', 'Review', 'Task'))
+            other = manager.target(owner_key('flow', 'Other', 'Task'))
+            target._source_analysis_runs = {'a': 'workspace', 'b': 'workspace'}
+            other._source_analysis_runs = {'other': 'workspace'}
+            events, workers = [], []
+            def halt():
+                events.append('halt')
+                target._source_analysis_runs.clear()  # Simulate synchronous finished cleanup.
+            target._source_analysis_cancel = halt
+            def background(fn, done, error=None):
+                workers.append((fn, done))
+                return object()
+            with patch('core.ai_module.request_stop_claude', side_effect=lambda k: events.append(k)) as immediate, \
+                 patch('core.ai_module.stop_claude') as stop_client, \
+                 patch('utils.async_worker.run_cpu', side_effect=background):
+                button = target._source_analysis_dialog.findChild(QPushButton)
+                button.click()
+                self.assertEqual(events, [run_client_key('workspace', 'a'), run_client_key('workspace', 'b'), 'halt'])
+                self.assertFalse(button.isEnabled())
+                self.assertEqual(len(workers), 1)
+                workers[0][0]()
+                self.assertEqual(stop_client.call_count, 2)
+                self.assertEqual(other._source_analysis_runs, {'other': 'workspace'})
+                workers[0][1](None)
+                self.assertTrue(button.isEnabled())
+                self.assertFalse(target._source_analysis_stopping)
+
+    def test_stop_without_scheduler_uses_the_same_immediate_cancel_path(self):
+        from core.ai_module.client import run_client_key
+        with tempfile.TemporaryDirectory() as root:
+            target = SourceAnalysis(root, preview_factory=Preview).target(owner_key('task', 'Task'))
+            target._source_analysis_runs = {'run': 'workspace'}
+            with patch('core.ai_module.request_stop_claude') as immediate, \
+                 patch('core.ai_module.stop_claude') as stop_client, \
+                 patch('utils.async_worker.run_cpu') as worker:
+                target._source_analysis_dialog.findChild(QPushButton).click()
+                immediate.assert_called_once_with(run_client_key('workspace', 'run'))
+                worker.call_args.args[0]()
+                stop_client.assert_called_once_with(run_client_key('workspace', 'run'))
+
+    def test_immediate_stop_only_marks_exact_client_and_releases_pending_bridges(self):
+        import core.ai_module.client as module
+        a, b = module.ClaudeAIClient(), module.ClaudeAIClient()
+        a._ask_bridge, a._perm_bridge = Mock(), Mock()
+        with patch.object(module, '_clients', {'workspace::a': a, 'workspace::b': b}), \
+             patch.object(a, '_schedule_interrupt') as interrupt:
+            self.assertTrue(module.request_stop_claude('workspace::a'))
+            self.assertTrue(a.is_cancelled)
+            self.assertFalse(b.is_cancelled)
+            interrupt.assert_called_once()
+            a._ask_bridge.cancel_all.assert_called_once()
+            a._perm_bridge.cancel_all.assert_called_once()
+
     def test_ordinary_tasks_have_no_analysis_button_in_either_renderer(self):
         from core.md_plugins.builtins import build_tasklist_html
         from core.md_plugins.task_list import TaskEntry

@@ -103,7 +103,8 @@ class LoopRunner(QObject):
         node, body = self.steps[row['step']]
         previous = task_conclusion(row['results'][-1]['result'])[-4000:] if row['results'] else ''
         earlier = '\n'.join(task_conclusion(r['result'])[:500] for r in row['results'][:-1])[:3000]
-        instruction = self.spec.prompt
+        from core.md_plugins.prompt_context import task_prose
+        instruction = task_prose(self.spec.prompt)
         if self.spec.executor == "skill":
             instruction += f"\n按技能「{self.spec.target}」执行；先按需读取该技能的完整说明。"
         if self.spec.executor == 'flowchart' and '```' not in self.spec.execution:

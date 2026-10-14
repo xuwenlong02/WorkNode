@@ -2,7 +2,7 @@
 
 从「开始工作」的「⚙️ AI 配置」按钮打开，编辑 `<项目>/.worknode/settings.yaml`。
 顶部 = 连接状态 + 预设管理 + 应用/重启会话/导出；主体 = 左侧导航 + 右侧详情
-（概览/工具/权限/技能/项目规格/附加目录/提示词/MCP/模型/环境/会话/高级 12 页）。
+（概览/工具/权限/技能/项目规格/预定义工作流/附加目录/提示词/MCP/模型/环境/会话/高级 13 页）。
 
 「附加目录」页列出【默认目录】（技能库/经验库/知识库，来自设置）+ 用户手动添加目录，
 每项带勾选框——勾选 = 加入上下文（注入 SDK add_dirs），取消勾选 = 不加入（与当前工作目录 cwd 区分）。
@@ -43,6 +43,7 @@ from PyQt6.QtWidgets import (
     QFormLayout,
     QGroupBox,
     QMenu,
+    QStyle,
 )
 
 import core.ai_module.ai_config as ai_config
@@ -61,6 +62,12 @@ _PERMISSION_MODES = [
     ("rejectAll", "rejectAll：全部拒绝"),
 ]
 _PRESET_NAMES = ("claude_code", "claude_think", "claude_write", "claude_vision")
+
+
+def _default_workflow_preview():
+    """Lazy import so opening AI config never initializes WebEngine."""
+    from ui.markdown_preview import MarkdownPreview
+    return MarkdownPreview()
 
 
 def _tool_catalog(cfg: AIProjectConfig) -> list[str]:
@@ -141,7 +148,8 @@ class AIConfigDialog(QDialog):
     # 用户在对话框里点「重启会话」时发出，start_work 借此停掉当前 AI 会话并清 session_id。
     restart_session_requested = pyqtSignal()
 
-    def __init__(self, project_dir: str, parent=None, initial_page: str = ""):
+    def __init__(self, project_dir: str, parent=None, initial_page: str = "",
+                 workflow_preview_factory=None):
         """
         Args:
             initial_page: 打开时直接跳到的导航页名（如 ``"技能"`` / ``"附加目录"``）；
@@ -159,6 +167,10 @@ class AIConfigDialog(QDialog):
         self._loading = False
         self._endpoint = ""
         self._last_status = ("gray", "未检测", "")
+        self._workflow_preview_factory = workflow_preview_factory or _default_workflow_preview
+        self._workflow_render_page = None
+        self._sync_buttons = {}
+        self._sync_labels = {}
 
         self.setWindowTitle(f"AI 配置 — {os.path.basename(project_dir)}")
         self.resize(920, 660)
@@ -228,7 +240,7 @@ class AIConfigDialog(QDialog):
         self.nav.setObjectName("aiConfigNav")
         self.nav.setFixedWidth(130)
         self.nav.setSpacing(6)  # item 上下间距（行与行之间），避免 hover 背景压到下一行
-        self.nav.addItems(["概览", "工具", "权限", "技能", "项目规格", "预定义任务", "附加目录", "提示词", "MCP", "模型", "环境", "会话", "高级"])
+        self.nav.addItems(["概览", "工具", "权限", "技能", "项目规格", "预定义工作流", "附加目录", "提示词", "MCP", "模型", "环境", "会话", "高级"])
         # 固定行高：QSS padding 计算容易不一致导致 hover 串行，改用确定性 sizeHint 撑高，
         # 高度完全由这里决定，响应式缩放也稳定
         for i in range(self.nav.count()):
@@ -254,6 +266,7 @@ class AIConfigDialog(QDialog):
         # 每个详情页包进垂直滚动区（过小出滚动条，控件高度不变形）；
         # 页面加入 stack 的顺序必须与 nav 行序一致（stack.setCurrentIndex 用行号）
         for k, v in list(self._pages.items()):
+            v = self._with_parent_sync(k, v)
             self._pages[k] = self._finalize_page(v)
             self.stack.addWidget(self._pages[k])
         body.addWidget(self.stack, 1)
@@ -265,6 +278,68 @@ class AIConfigDialog(QDialog):
     def _finalize_page(self, content: QWidget) -> QWidget:
         """把详情页包进垂直滚动区：窗口过小出垂直滚动条，控件高度不被压扁变形。"""
         return wrap_scroll(content)
+
+    def _with_parent_sync(self, page, content):
+        from core.project.ai_config_sync import PAGE_FIELDS
+        from core.project.config_inheritance import find_parent_project
+        if page not in PAGE_FIELDS:
+            return content
+        try:
+            parent = find_parent_project(self._project_dir)
+            parent_error = ''
+        except ValueError as error:
+            parent, parent_error = None, str(error)
+        available = parent is not None and (parent / '.worknode').is_dir()
+        wrapper = QWidget()
+        layout = QVBoxLayout(wrapper)
+        layout.setContentsMargins(0, 0, 0, 0)
+        row = QHBoxLayout()
+        label = QLabel('父项目：' + str(parent) + '\n仅替换本页，检查后点击“应用更改”保存。' if parent else '未找到父项目（上级目录中没有 .worknode）')
+        if parent is not None and not available:
+            label.setText('父项目不可用：' + str(parent) + '\n保留当前子项目配置，暂不能同步。')
+        elif parent_error:
+            label.setText(parent_error)
+        label.setWordWrap(True)
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        button = QPushButton('从父项目同步')
+        button.setObjectName('syncParentConfig_' + page)
+        button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_BrowserReload))
+        button.setAutoDefault(False)
+        button.setEnabled(available)
+        button.setToolTip(f'用父项目的“{page}”配置替换本页；其他页面不受影响。\n检查后点击“应用更改”保存。')
+        button.clicked.connect(lambda checked=False, name=page: self._sync_parent_page(name))
+        row.addWidget(label, 1)
+        row.addWidget(button)
+        layout.addLayout(row)
+        layout.addWidget(content, 1)
+        self._sync_buttons[page] = button
+        self._sync_labels[page] = label
+        return wrapper
+
+    def _sync_parent_page(self, page):
+        from core.project.ai_config_sync import read_parent_section
+        try:
+            parent, values = read_parent_section(self._project_dir, page)
+        except Exception as error:
+            self._sync_labels[page].setText('同步失败：' + str(error))
+            return
+        previous = {field: getattr(self._config, field) for field in values}
+        was_loading = self._loading
+        self._loading = True
+        try:
+            for field, value in values.items():
+                setattr(self._config, field, value)
+            self._load_pages_inner(page)
+        except Exception as error:
+            for field, value in previous.items():
+                setattr(self._config, field, value)
+            self._sync_labels[page].setText('同步失败：' + str(error))
+            return
+        finally:
+            self._loading = was_loading
+        defaults_hint = '父项目未保存 AI 配置，使用默认值。' if not (parent / '.worknode/settings.yaml').is_file() else ''
+        self._sync_labels[page].setText(f'父项目：{parent}\n已同步“{page}”，仅替换本页，待应用保存。' + defaults_hint)
+        self._mark_dirty()
 
     # ——— 概览 ———
     def _build_overview_page(self) -> None:
@@ -324,6 +399,9 @@ class AIConfigDialog(QDialog):
 
     def _nav_row(self, label: str) -> int:
         """按标签找导航行号（nav 行序 = 页面加入 stack 的顺序）。"""
+        # Compatibility for old right-click entry points and deep links.
+        if label == '预定义任务':
+            label = '预定义工作流'
         for i in range(self.nav.count()):
             if self.nav.item(i).text() == label:
                 return i
@@ -441,33 +519,81 @@ class AIConfigDialog(QDialog):
         page = QWidget()
         layout = QVBoxLayout(page)
         tip = QLabel(
-            '在这里定义带 name 的 flowchart 和 tasklist，供本项目所有步骤引用。\n'
-            'flowchart 使用 flowref 按名称引用；tasklist 在引用处生成独立清单，'
-            '各处进度互不影响，修改模板不会覆盖已生成的任务。\n'
-            '开始工作中右键 → 预定义任务，选择要引用的定义。')
+            '在这里定义带 name 的 flowchart 工作流，供本项目所有步骤引用。可定义多个工作流，'
+            '每个名称必须唯一。\n'
+            '开始工作中右键 → 预定义工作流，选择后插入 flowref 调用。tasklist 请直接写在任务文档中。')
         tip.setWordWrap(True)
         layout.addWidget(tip)
+        header = QHBoxLayout()
+        self.workflow_status = QLabel('还没有工作流')
+        header.addWidget(self.workflow_status)
+        header.addStretch()
+        self.workflow_preview_toggle = QPushButton('👁 渲染')
+        self.workflow_preview_toggle.setToolTip('在工作流源码与渲染效果之间切换')
+        self.workflow_preview_toggle.clicked.connect(self._toggle_workflow_preview)
+        header.addWidget(self.workflow_preview_toggle)
+        layout.addLayout(header)
+        self.workflow_stack = QStackedWidget()
         self.predefined_text = QPlainTextEdit()
         self.predefined_text.setPlaceholderText(
             '```flowchart { name: "检查流程" }\n[]检查: 检查代码\n```\n\n'
-            '```tasklist { name: "检查清单" }\n- () 分析问题\n- [] 本地验证\n```')
-        layout.addWidget(self.predefined_text, 1)
+            '```flowchart { name: "发布流程" }\n[]准备: 核对变更\n[]发布: 提交并验证\n准备 --> 发布\n```')
+        self.workflow_stack.addWidget(self.predefined_text)
+        self._workflow_render_placeholder = QWidget()
+        self.workflow_stack.addWidget(self._workflow_render_placeholder)
+        layout.addWidget(self.workflow_stack, 1)
         buttons = QHBoxLayout()
-        for kind in ('flowchart', 'tasklist'):
-            button = QPushButton(f'添加 {kind} 定义')
-            button.clicked.connect(lambda _checked=False, kind=kind: self._insert_predefined(kind))
-            buttons.addWidget(button)
+        button = QPushButton('添加工作流')
+        button.clicked.connect(self._insert_predefined)
+        buttons.addWidget(button)
         layout.addLayout(buttons)
-        self._hook_dirty(self.predefined_text)
-        self._pages['预定义任务'] = page
+        self.predefined_text.textChanged.connect(self._on_workflows_changed)
+        self._pages['预定义工作流'] = page
 
-    def _insert_predefined(self, kind: str) -> None:
+    def _insert_predefined(self) -> None:
         from ui.components.plugin_insert_dialog import PluginInsertDialog
-        dialog = PluginInsertDialog(self, plugin_name=kind)
+        dialog = PluginInsertDialog(self, plugin_name='flowchart')
         if dialog.exec() == QDialog.DialogCode.Accepted:
             fence, _anchor = dialog.result_fence()
             if fence:
                 self.predefined_text.textCursor().insertText('\n' + fence + '\n')
+
+    def _on_workflows_changed(self) -> None:
+        from core.project.predefined_tasks import definitions
+        try:
+            count = len(definitions(self.predefined_text.toPlainText()))
+            self.workflow_status.setText(f'{count} 个工作流' if count else '还没有工作流')
+            self.workflow_status.setStyleSheet('')
+        except ValueError as exc:
+            self.workflow_status.setText(str(exc))
+            self.workflow_status.setStyleSheet('color: #dc2626;')
+        self._mark_dirty()
+        self._push_workflow_preview()
+
+    def _toggle_workflow_preview(self) -> None:
+        if self.workflow_stack.currentIndex() == 0:
+            self._ensure_workflow_render_page()
+            self.workflow_stack.setCurrentIndex(1)
+            self._push_workflow_preview()
+            self.workflow_preview_toggle.setText('📝 源码')
+        else:
+            self.workflow_stack.setCurrentIndex(0)
+            self.workflow_preview_toggle.setText('👁 渲染')
+
+    def _ensure_workflow_render_page(self) -> None:
+        if self._workflow_render_page is not None:
+            return
+        page = self._workflow_preview_factory()
+        index = self.workflow_stack.indexOf(self._workflow_render_placeholder)
+        self.workflow_stack.removeWidget(self._workflow_render_placeholder)
+        self._workflow_render_placeholder.deleteLater()
+        self._workflow_render_placeholder = None
+        self.workflow_stack.insertWidget(index, page)
+        self._workflow_render_page = page
+
+    def _push_workflow_preview(self) -> None:
+        if self._workflow_render_page is not None and self.workflow_stack.currentIndex() == 1:
+            self._workflow_render_page.set_markdown(self.predefined_text.toPlainText())
 
     def _on_spec_changed(self) -> None:
         self.spec_count.setText(f"{len(self.spec_text.toPlainText())} 字符")
@@ -586,7 +712,7 @@ class AIConfigDialog(QDialog):
         w = QWidget()
         lay = QVBoxLayout(w)
 
-        hypium_box = QGroupBox("内建 MCP · 勾选启用（下次 AI 调用生效）")
+        hypium_box = QGroupBox("内建 MCP · 下次 AI 调用生效")
         hb = QVBoxLayout(hypium_box)
         hb.setSpacing(8)
         self._builtin_mcp_checks = {}
@@ -1002,96 +1128,91 @@ class AIConfigDialog(QDialog):
         finally:
             self._loading = False
 
-    def _load_pages_inner(self) -> None:
+    def _load_pages_inner(self, page=None) -> None:
         cfg = self._config
-        # 概览
-        self.ov_session.setText(ai_config.read_project_session_id(self._project_dir) or "(无)")
-        self.ov_resume.setText("是" if self.ov_session.text() != "(无)" else "否")
-        self.ov_preset.setText(cfg.system_prompt_preset)
-        # 工具
-        self.tool_search.clear()
-        self._fill_checklist(self.tool_allowed, _tool_catalog(cfg), cfg.allowed_tools)
-        self._tool_checked = set(cfg.allowed_tools or [])
-        # 权限
-        for i in range(self.permission_mode.count()):
-            if self.permission_mode.itemData(i) == cfg.permission_mode:
-                self.permission_mode.setCurrentIndex(i)
-        self.permission_prompt_tool.setText(cfg.permission_prompt_tool_name)
-        self.perm_deny.setPlainText("\n".join(cfg.disallowed_tools or []))
-        # 技能
-        self._fill_skills(cfg.skills or [], cfg.skill_descriptions or {})
-        self.skill_context_mode.setCurrentIndex(max(0, self.skill_context_mode.findData(cfg.skill_context_mode)))
-        self.include_project_tree.setChecked(cfg.include_project_tree)
-        self.tool_output_limit.setValue(cfg.tool_output_limit)
-        self.auto_handoff_tokens.setValue(cfg.auto_handoff_tokens)
-        # 项目规格
-        self.spec_text.setPlainText(cfg.project_spec)
-        self.predefined_text.setPlainText(cfg.predefined_tasks)
-        self.spec_count.setText(f"{len(cfg.project_spec)} 字符")
-        # 项目规格/附加目录
-        self.add_dirs_list.clear()
-        # 默认目录（来自设置，勾选=加入上下文；未被 default_dirs_disabled 禁用的默认勾选）
-        from config.settings import load_settings as _ls
-        settings = _ls()
-        disabled = set(cfg.default_dirs_disabled or [])
-        for attr, label in (("knowledge_path", "知识库"), ("skill_path", "技能库"),
-                            ("lesson_path", "经验库")):
-            p = getattr(settings, attr, "")
-            if p and os.path.isdir(p):
-                item = QListWidgetItem(f"{label} · {p}")
+        if page in (None, '概览'):
+            self.ov_session.setText(ai_config.read_project_session_id(self._project_dir) or '(无)')
+            self.ov_resume.setText('是' if self.ov_session.text() != '(无)' else '否')
+            self.ov_preset.setText(cfg.system_prompt_preset)
+        if page in (None, '工具'):
+            self.tool_search.clear()
+            self._fill_checklist(self.tool_allowed, _tool_catalog(cfg), cfg.allowed_tools)
+            self._tool_checked = set(cfg.allowed_tools or [])
+        if page in (None, '权限'):
+            for i in range(self.permission_mode.count()):
+                if self.permission_mode.itemData(i) == cfg.permission_mode:
+                    self.permission_mode.setCurrentIndex(i)
+            self.permission_prompt_tool.setText(cfg.permission_prompt_tool_name)
+            self.perm_deny.setPlainText('\n'.join(cfg.disallowed_tools or []))
+        if page in (None, '技能'):
+            self._fill_skills(cfg.skills or [], cfg.skill_descriptions or {})
+            self.skill_context_mode.setCurrentIndex(max(0, self.skill_context_mode.findData(cfg.skill_context_mode)))
+        if page in (None, '项目规格'):
+            self.spec_text.setPlainText(cfg.project_spec)
+            self.spec_count.setText(f'{len(cfg.project_spec)} 字符')
+        if page in (None, '预定义工作流'):
+            self.predefined_text.setPlainText(cfg.predefined_tasks)
+        if page in (None, '附加目录'):
+            self.add_dirs_list.clear()
+            from config.settings import load_settings
+            settings = load_settings()
+            disabled = set(cfg.default_dirs_disabled or [])
+            for attr, label in (('knowledge_path', '知识库'), ('skill_path', '技能库'), ('lesson_path', '经验库')):
+                path = getattr(settings, attr, '')
+                if path and os.path.isdir(path):
+                    item = QListWidgetItem(f'{label} · {path}')
+                    item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+                    item.setCheckState(Qt.CheckState.Unchecked if attr in disabled else Qt.CheckState.Checked)
+                    item.setData(Qt.ItemDataRole.UserRole, (f'default-{attr}', path))
+                    self.add_dirs_list.addItem(item)
+            for directory in cfg.add_dirs or []:
+                item = QListWidgetItem(directory)
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-                item.setCheckState(
-                    Qt.CheckState.Unchecked if attr in disabled else Qt.CheckState.Checked)
-                item.setData(Qt.ItemDataRole.UserRole, (f"default-{attr}", p))
+                item.setCheckState(Qt.CheckState.Checked)
+                item.setData(Qt.ItemDataRole.UserRole, ('user', directory))
                 self.add_dirs_list.addItem(item)
-        # 用户自定义附加目录（勾选=加入上下文）
-        for d in cfg.add_dirs or []:
-            item = QListWidgetItem(d)
-            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            item.setCheckState(Qt.CheckState.Checked)
-            item.setData(Qt.ItemDataRole.UserRole, ("user", d))
-            self.add_dirs_list.addItem(item)
-        self.add_dirs_note_edit.setText(cfg.add_dirs_note or "")
-        # 提示词
-        self.prompt_preset.setCurrentText(cfg.system_prompt_preset)
-        self.prompt_append.setPlainText(cfg.system_prompt_append)
-        self._render_preset_preview()
-        self.prompt_count.setText(f"{len(cfg.system_prompt_append)} 字符")
-        # MCP
-        self._fill_mcp(cfg.mcp_servers)
-        self.hypium_enable.setChecked(cfg.enable_hypium)
-        self.user_tool_enable.setChecked(getattr(cfg, "enable_user_tool", True))
-        for field, check in self._builtin_mcp_checks.items():
-            check.setChecked(getattr(cfg, field, True))
-            check.setText("已启用" if check.isChecked() else "已关闭")
-        self.code_analysis_enable.setChecked(True)
-        self.code_analysis_enable.setText('内置启用')
-        self.code_analysis_enable.setEnabled(False)
-        for name, box in self.mcp_prompt_boxes.items():
-            override = str((cfg.mcp_prompts or {}).get(name, "") or "").strip()
-            box.set_text(override if override else box.default_text)
-        # 模型
-        self.model_edit.setText(cfg.model)
-        self.fallback_edit.setText(cfg.fallback_model)
-        for tier, ed in self.tier_edits.items():
-            ed.setText((cfg.tier_models or {}).get(tier, ""))
-        self.price_input.setValue(cfg.price_input_per_m or 0)
-        self.price_output.setValue(cfg.price_output_per_m or 0)
-        self.price_cache_read.setValue(cfg.price_cache_read_per_m or 0)
-        self.price_cache_write.setValue(cfg.price_cache_write_per_m or 0)
-        # 环境
-        self._fill_env(cfg.env_vars)
-        # 会话
-        self.max_turns.setValue(cfg.max_turns if cfg.max_turns else 0)
-        self.max_budget.setValue(cfg.max_budget_usd or 0)
-        self.continue_cv.setChecked(cfg.continue_conversation)
-        self.max_thinking.setValue(cfg.max_thinking_tokens or 0)
-        self.thinking.setChecked(cfg.thinking)
-        self.effort.setCurrentText(cfg.effort or "medium")
-        self.output_format.setCurrentText(cfg.output_format or "stream-json")
-        # 高级
-        self.enable_store.setChecked(cfg.enable_session_store)
-        self.store_flush.setCurrentText(cfg.session_store_flush or "batched")
+            self.add_dirs_note_edit.setText(cfg.add_dirs_note or '')
+        if page in (None, '提示词'):
+            self.prompt_preset.setCurrentText(cfg.system_prompt_preset)
+            self.prompt_append.setPlainText(cfg.system_prompt_append)
+            self._render_preset_preview()
+            self.prompt_count.setText(f'{len(cfg.system_prompt_append)} 字符')
+        if page in (None, 'MCP'):
+            self._fill_mcp(cfg.mcp_servers)
+            for field, check in self._builtin_mcp_checks.items():
+                check.setChecked(getattr(cfg, field, True))
+                check.setText('已启用' if check.isChecked() else '已关闭')
+            self.code_analysis_enable.setChecked(True)
+            self.code_analysis_enable.setText('内置启用')
+            self.code_analysis_enable.setEnabled(False)
+            for name, box in self.mcp_prompt_boxes.items():
+                override = str((cfg.mcp_prompts or {}).get(name, '') or '').strip()
+                box.set_text(override if override else box.default_text)
+        if page in (None, '模型'):
+            self.model_edit.setText(cfg.model)
+            self.fallback_edit.setText(cfg.fallback_model)
+            for tier, edit in self.tier_edits.items():
+                edit.setText((cfg.tier_models or {}).get(tier, ''))
+            self.price_input.setValue(cfg.price_input_per_m or 0)
+            self.price_output.setValue(cfg.price_output_per_m or 0)
+            self.price_cache_read.setValue(cfg.price_cache_read_per_m or 0)
+            self.price_cache_write.setValue(cfg.price_cache_write_per_m or 0)
+        if page in (None, '环境'):
+            self._fill_env(cfg.env_vars)
+        if page in (None, '会话'):
+            self.auto_handoff_tokens.setValue(cfg.auto_handoff_tokens)
+            self.max_turns.setValue(cfg.max_turns if cfg.max_turns else 0)
+            self.max_budget.setValue(cfg.max_budget_usd or 0)
+            self.continue_cv.setChecked(cfg.continue_conversation)
+            self.max_thinking.setValue(cfg.max_thinking_tokens or 0)
+            self.thinking.setChecked(cfg.thinking)
+            self.effort.setCurrentText(cfg.effort or 'medium')
+            self.output_format.setCurrentText(cfg.output_format or 'stream-json')
+        if page in (None, '高级'):
+            self.include_project_tree.setChecked(cfg.include_project_tree)
+            self.tool_output_limit.setValue(cfg.tool_output_limit)
+            self.enable_store.setChecked(cfg.enable_session_store)
+            self.store_flush.setCurrentText(cfg.session_store_flush or 'batched')
 
     def _fill_checklist(self, lw: QListWidget, catalog: list[str], checked: list[str]) -> None:
         lw.clear()
@@ -1109,6 +1230,12 @@ class AIConfigDialog(QDialog):
         self._skill_checks.clear()
         cset = set(checked)
         catalog = ai_config.get_skill_catalog(self._skill_path)
+        catalog = list(catalog or [])
+        known = {skill['name'] for skill in catalog}
+        for name in dict.fromkeys([*checked, *(descriptions or {})]):
+            if name not in known:
+                catalog.append(dict(name=name, description='', missing=True))
+                known.add(name)
         if not catalog:
             item = QListWidgetItem("（未发现技能，请在设置中配置技能库路径）")
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
@@ -1133,6 +1260,8 @@ class AIConfigDialog(QDialog):
             rv.setContentsMargins(8, 8, 8, 8)
             rv.setSpacing(6)
             chk = QCheckBox(name)
+            if s.get('missing'):
+                chk.setToolTip('当前技能库中未找到此技能，保留选择与注释；请核对技能库位置或安装该技能。')
             chk.setStyleSheet("font-weight: bold;")
             chk.setChecked(name in cset)
             chk.toggled.connect(self._mark_dirty)
@@ -1213,7 +1342,12 @@ class AIConfigDialog(QDialog):
         cfg.predefined_tasks = self.predefined_text.toPlainText()
         # 附加目录：默认目录未勾选 → default_dirs_disabled；用户目录仅勾选时入 add_dirs
         user_dirs: list[str] = []
-        disabled_kinds: list[str] = []
+        visible_defaults = {
+            meta[0][len('default-'):]
+            for i in range(self.add_dirs_list.count())
+            if (meta := self.add_dirs_list.item(i).data(Qt.ItemDataRole.UserRole)) and meta[0].startswith('default-')
+        }
+        disabled_kinds = [kind for kind in cfg.default_dirs_disabled if kind not in visible_defaults]
         for i in range(self.add_dirs_list.count()):
             it = self.add_dirs_list.item(i)
             meta = it.data(Qt.ItemDataRole.UserRole)
@@ -1237,7 +1371,7 @@ class AIConfigDialog(QDialog):
         cfg.mcp_servers = self._mcp_collect()
         cfg.enable_hypium = self.hypium_enable.isChecked()
         cfg.enable_user_tool = self.user_tool_enable.isChecked()
-        cfg.enable_code_analysis = False
+        cfg.enable_code_analysis = False  # legacy setting; codegraph is now always installed by the host
         for field, check in self._builtin_mcp_checks.items():
             if field != 'enable_code_analysis':
                 setattr(cfg, field, check.isChecked())

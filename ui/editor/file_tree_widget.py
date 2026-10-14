@@ -687,7 +687,7 @@ class FileTreeWidget(QWidget):
             QMessageBox.critical(self, "错误", f"重命名失败: {e}")
 
     def _delete_item(self, path: str) -> None:
-        """删除项目"""
+        """删除文件或目录，仅摘除对应节点，保留文件树的其余状态。"""
         name = os.path.basename(path)
         reply = QMessageBox.question(
             self, "确认删除",
@@ -704,6 +704,17 @@ class FileTreeWidget(QWidget):
                 shutil.rmtree(path)
             else:
                 os.remove(path)
-            self.refresh()
+            item = self._find_item_by_path(path)
+            if item is not None:
+                vertical = self.tree.verticalScrollBar()
+                horizontal = self.tree.horizontalScrollBar()
+                scroll_y, scroll_x = vertical.value(), horizontal.value()
+                parent = item.parent()
+                if parent is not None:
+                    parent.takeChild(parent.indexOfChild(item))
+                else:
+                    self.tree.takeTopLevelItem(self.tree.indexOfTopLevelItem(item))
+                vertical.setValue(scroll_y)
+                horizontal.setValue(scroll_x)
         except Exception as e:
             QMessageBox.critical(self, "错误", f"删除失败: {e}")

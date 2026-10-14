@@ -135,13 +135,6 @@ class ScheduleEditor(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
 
-        # 步骤标题
-        self.step_title_label = QLabel("步骤详情")
-        self.step_title_label.setStyleSheet(
-            "font-size: 16px; font-weight: bold;"
-        )
-        layout.addWidget(self.step_title_label)
-
         # 编辑/预览标签页
         self.detail_tabs = QTabWidget()
 
@@ -214,6 +207,7 @@ class ScheduleEditor(QWidget):
 
         # 按钮栏（紧凑图标按钮 + 弹出菜单）
         btn_layout = QHBoxLayout()
+        self._button_layout = btn_layout
         btn_layout.setSpacing(4)
 
         # 状态按钮（带颜色指示）
@@ -261,8 +255,7 @@ class ScheduleEditor(QWidget):
 
     def add_ai_button(self, ai_widget: QWidget) -> None:
         """将 AI 协助按钮插入到保存按钮左侧"""
-        # 找到 btn_layout 并插入到最后一个 stretch 之前
-        btn_layout = self.layout().itemAt(2).layout()
+        btn_layout = self._button_layout
         if btn_layout:
             # 在倒数第二个位置插入（save_btn 是最后一个，stretch 是倒数第二个）
             count = btn_layout.count()
@@ -296,8 +289,6 @@ class ScheduleEditor(QWidget):
             return
         self._current_step = step
         self._schedule_path = schedule_path
-        status_label = _STATUS_TO_LABEL.get(step.status, "未开始")
-        self.step_title_label.setText(f"{'#' * step.level} {step.title} [{status_label}]")
 
         # 加载期间光标被程序重置：不认作「用户动过光标」，切完步骤从文末追加
         self._loading_text = True
@@ -317,7 +308,6 @@ class ScheduleEditor(QWidget):
         finally:
             self._loading_text = False
         self._saved_editor_text = self.detail_edit.toPlainText()
-        self._expand_predefined_tasks()
         self._refresh_preview()
 
     def eventFilter(self, obj, event):
@@ -331,8 +321,6 @@ class ScheduleEditor(QWidget):
         if not self._current_step or not self._schedule_path:
             return True
         if not self._materialize_pending_preview_edit():
-            return False
-        if not self._expand_predefined_tasks():
             return False
         baseline = getattr(self, '_saved_editor_text', None)
         if self.detail_edit.toPlainText() == baseline:
@@ -355,9 +343,6 @@ class ScheduleEditor(QWidget):
             return False
         if not self._materialize_pending_preview_edit():
             return False
-        if not self._expand_predefined_tasks():
-            return False
-
         raw = self.detail_edit.toPlainText()
         if not raw.strip():
             return False
@@ -464,20 +449,6 @@ class ScheduleEditor(QWidget):
     @property
     def editor_text(self) -> str:
         return self.detail_edit.toPlainText()
-
-    def _expand_predefined_tasks(self) -> bool:
-        from core.project.predefined_tasks import expand_tasklist_refs, project_dir_for_schedule
-        raw = self.detail_edit.toPlainText()
-        try:
-            updated = expand_tasklist_refs(raw, project_dir_for_schedule(self._schedule_path))
-        except ValueError as exc:
-            self.log_message.emit(f'预定义任务引用失败：{exc}\n')
-            return False
-        if updated != raw:
-            self.detail_edit.blockSignals(True)
-            self.detail_edit.setPlainText(updated)
-            self.detail_edit.blockSignals(False)
-        return True
 
     def definition_document(self) -> str:
         from core.project.predefined_tasks import project_definition_document, project_dir_for_schedule
@@ -826,7 +797,11 @@ class ScheduleEditor(QWidget):
         pos = draft.get("materialized_pos")
         if pos is not None and raw[pos:pos + len(value)] == value:
             return True
-        pos = self._find_nth(raw, old, draft["entry"].get("nth", 0))
+        if draft["entry"].get("kind") == "document":
+            # 文档级追加也支持空任务；整段匹配避免覆盖已改变的任务正文。
+            pos = 0 if raw == old else -1
+        else:
+            pos = self._find_nth(raw, old, draft["entry"].get("nth", 0))
         if pos < 0:
             QApplication.beep()
             self.log_message.emit(
@@ -949,7 +924,15 @@ class ScheduleEditor(QWidget):
         self.detail_edit.blockSignals(True)
         self.detail_edit.setPlainText(updated)
         self.detail_edit.blockSignals(False)
-        self.detail_preview.set_markdown(updated)  # 首次物化：整页重渲（新块要渲染出来）
+        # 首次插入状态块会重建页面；按点击时的块锚点恢复，避免跳回顶部。
+        viewport = getattr(self.detail_preview, '_flow_start_scroll', None)
+        if viewport is None:
+            web = getattr(self.detail_preview, 'web', None)
+            viewport = web.page().scrollPosition().y() if web is not None else 0
+        if getattr(self.detail_preview, 'web', None) is None:
+            self.detail_preview.set_markdown(updated)
+        else:
+            self.detail_preview.set_markdown(updated, restore_scroll=viewport)
         self.save()
         return True
 
@@ -1004,11 +987,6 @@ class ScheduleEditor(QWidget):
         if new_status is None:
             return
         self._current_step.status = new_status
-
-        # 更新标题标签显示 [状态]
-        title = self._current_step.title
-        level = self._current_step.level
-        self.step_title_label.setText(f"{'#' * level} {title} [{status_text}]")
 
         # 更新编辑器中的标题行（第一行），追加 [状态]
         raw = self.detail_edit.toPlainText()

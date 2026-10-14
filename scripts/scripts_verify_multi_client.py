@@ -217,7 +217,7 @@ def main() -> int:
     check("4e 权限注册主/降级两路径都带 bridge（源码断言）",
           "register_permission_callback(options, config, bridge=perm_bridge)" in src)
     check("4f AskUser 走 per-run bridge（源码断言）",
-          "build_ask_user_mcp_server(ask_bridge)" in src and "ask_bridge.configure(on_ask=config.on_ask_user)" in src)
+          "build_ask_user_mcp_server(ask_bridge)" in src and "ask_bridge.configure(on_ask=config.on_ask_user, on_stop=self._request_user_stop)" in src)
 
     # ── 4.5 会话冲突检测辅助（Session ID already in use → 降级新会话）──
     from core.ai_module.client import _error_text, _is_session_conflict

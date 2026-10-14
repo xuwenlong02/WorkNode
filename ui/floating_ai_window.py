@@ -314,24 +314,38 @@ class FloatingAIWindow(QWidget):
         composer_layout = QVBoxLayout(self._composer)
         composer_layout.setContentsMargins(8, 8, 8, 8)
         self.ai_prompt = _PasteAwareTextEdit()
+        self.ai_prompt.long_paste.connect(self.long_paste.emit)
         self.ai_prompt.setObjectName("aiInput")
         self.ai_prompt.setAcceptRichText(False)
         self.ai_prompt.setPlaceholderText("这次需要做什么？\n\n例如：分析当前任务，先定位问题，再修改并验证。")
         self.ai_prompt.setMinimumHeight(160)
         self.ai_prompt.installEventFilter(self)
         composer_layout.addWidget(self.ai_prompt, 1)
-        # 单行只显示选项；名称与作用由无障碍名称及悬停提示提供。
+        # 配置行：选项在上、名称标签在下（用户拍板「标签放下面，上下放，免得占空间」）——
+        # 标签不占横向宽度，选项值再长也显示得下；作用说明仍由悬停提示提供。
         # 都是「发送时读取」的临时选择（get_run_options），不即时发信号、不写配置。
         choice_row = QHBoxLayout()
         choice_row.setSpacing(6)
         def add_choice(widget, caption):
             widget.setAccessibleName(caption)
-            choice_row.addWidget(widget, 1)
+            stack = QVBoxLayout()
+            stack.setSpacing(2)
+            stack.setContentsMargins(0, 0, 0, 0)
+            if widget.minimumWidth() == widget.maximumWidth():
+                stack.addWidget(widget, 0, Qt.AlignmentFlag.AlignHCenter)  # 定宽滑块居中
+            else:
+                stack.addWidget(widget)
+            label = QLabel(caption)
+            label.setObjectName("composerCaption")
+            label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+            stack.addWidget(label)
+            choice_row.addLayout(stack, 1)
         self._model_combo = QComboBox()
         self._model_combo.setObjectName("composerChoice")
         # 最小宽而非固定宽：宽窗随内容伸展、窄窗向最小值压缩——给同行的「权限」按钮留位，
-        # 且 550px 窗宽（含竖向滚动条）也不出现横向滚动（勿改回固定宽）。
-        self._model_combo.setMinimumWidth(84)
+        # 且 550px 窗宽（含竖向滚动条）也不出现横向滚动（勿改回固定宽；
+        # 最小值预算：本行全部最小宽之和须 ≤ 550 窗宽的可用宽度，见 scripts_verify_scroll_wrap）。
+        self._model_combo.setMinimumWidth(76)
         self._model_combo.setEditable(True)
         self._model_combo.addItem("默认模型", "")
         self._model_combo.setToolTip("选择或输入模型名称；仅临时生效，不修改项目配置")
@@ -343,7 +357,7 @@ class FloatingAIWindow(QWidget):
         add_choice(self._effort_slider, "思考深度")
         self._preset_combo = QComboBox()
         self._preset_combo.setObjectName("composerChoice")
-        self._preset_combo.setMinimumWidth(110)
+        self._preset_combo.setMinimumWidth(96)
         self._preset_combo.setAccessibleName("运行预设")
         self._preset_combo.addItem("标准编码", "claude_code")
         self._preset_combo.setItemData(
@@ -515,6 +529,7 @@ class FloatingAIWindow(QWidget):
             QLabel {{ color: {t.text}; background: transparent; border: none; font-size: 12px; }}
             QLabel#assistantTitle {{ font-size: 20px; font-weight: 600; }}
             QLabel#muted {{ color: {t.text_muted}; font-size: 12px; }}
+            QLabel#composerCaption {{ color: {t.text_muted}; font-size: 11px; }}
             QLabel#sectionTitle {{ font-weight: 600; }}
             QFrame#sessionCard, QFrame#runConfigCard {{ background: {t.window_bg}; border: 1px solid {t.card_border}; border-radius: 10px; }}
             QTabWidget::pane {{ background: transparent; border: none; }}
@@ -667,6 +682,10 @@ class FloatingAIWindow(QWidget):
     def set_model_choices(self, model: str, models, effort: str) -> None:
         """刷新配置默认值，保留用户的临时选择。"""
         selected = self.get_run_options().get("model", "")
+        previous_default = getattr(self, '_configured_model', None)
+        if previous_default is not None and previous_default != model:
+            selected = ''  # A project model change supersedes an old temporary choice.
+        self._configured_model = model
         self._model_combo.blockSignals(True)
         self._model_combo.clear()
         self._model_combo.addItem(model, "")
