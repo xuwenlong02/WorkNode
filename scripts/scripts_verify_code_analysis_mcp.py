@@ -11,13 +11,13 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from core.ai_module.mcp import codegraph
+from core.ai_module.mcp.code_analysis import runtime as codegraph
 
 
 class RuntimeTests(unittest.TestCase):
     def test_source_is_the_nested_submodule(self):
         root = Path(__file__).resolve().parents[1]
-        self.assertEqual(codegraph.runtime_directory(), root / 'core/ai_module/mcp/code_analysis')
+        self.assertEqual(codegraph.runtime_directory(), root / 'core/ai_module/mcp/code_analysis/codegraph-mcp')
         self.assertIn('https://github.com/ourzeta/codegraph-mcp.git', (root / 'core/ai_module/.gitmodules').read_text())
         for obsolete in ('index.py', 'native.py', 'prefer.py', 'routing.py', 'server.py', 'worker.py', '__init__.py'):
             self.assertFalse((codegraph.runtime_directory() / obsolete).exists())
@@ -68,7 +68,7 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(Path(entries[-1]['env']['CODEGRAPH_DB']), Path(directory) / '.worknode/codegraph/graph.db')
 
     def test_host_and_standalone_share_the_same_upstream_source(self):
-        from core.context_mirror import codegraph_runtime
+        from core.ai_module.mcp.code_analysis import worknode as codegraph_runtime
         self.assertIs(codegraph_runtime.ensure_runtime, codegraph.ensure_runtime)
         self.assertEqual(codegraph_runtime.runtime_directory(), codegraph.runtime_directory())
 

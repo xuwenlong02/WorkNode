@@ -14,8 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from core.context_mirror.codegraph import (GraphStore, configure_project, configured_server,
                                          database_path, node_data, source_evidence)
-from core.context_mirror.codegraph_client import index_arguments, run_server
-from core.context_mirror.codegraph_runtime import builtin_server, effective_servers, install_codegraph
+from core.ai_module.mcp.code_analysis.client import index_arguments, run_server
+from core.ai_module.mcp.code_analysis import builtin_server, effective_servers, install_codegraph
 from types import SimpleNamespace
 from core.ai_module import ai_config
 from core.ai_module.external_mcp import normalize_servers
@@ -342,7 +342,7 @@ class BrowserTests(unittest.TestCase):
 
 class InstalledServerTests(unittest.TestCase):
     def test_real_upstream_and_worknode_language_extension(self):
-        from core.ai_module.mcp.codegraph import runtime_directory
+        from core.ai_module.mcp.code_analysis import runtime_directory
         repository = runtime_directory()
         if not (repository / 'node_modules' / 'better-sqlite3').is_dir():
             self.skipTest('codegraph-mcp is not installed locally')

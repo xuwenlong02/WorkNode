@@ -7,7 +7,7 @@ from datetime import datetime
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import QWidget, QTableWidgetItem, QPushButton, QProgressBar, QDialog
 from core.context_mirror.codegraph import GraphStore, configured_server, database_path, source_evidence, node_data
-from core.context_mirror.codegraph_client import run_server
+from core.ai_module.mcp.code_analysis.client import run_server
 from ui.components.codegraph_layout import GraphWorkspaceLayout
 from utils.async_worker import run_cpu
 

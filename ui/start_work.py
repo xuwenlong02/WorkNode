@@ -61,7 +61,7 @@ from core.ai_module.skills import get_skill_registry
 from core.ai_module.options_builder import check_input_length
 from ui.pipeline_runner import PipelineRunner, build_node_plan
 from utils.async_worker import run_cpu
-from core.context_mirror.codegraph_runtime import effective_servers
+from core.ai_module.mcp.code_analysis import effective_servers
 
 # 各可注入大段的 token 预算（背景段优先裁剪，避免把核心步骤内容挤出窗口）。
 # 均为保守上限（本地实测中文每字≈1 token），仅对真正巨大的内容才触发。

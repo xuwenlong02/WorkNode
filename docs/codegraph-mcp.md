@@ -6,7 +6,7 @@
 
 codegraph-mcp 默认替代旧 code_analysis 的运行时注册，新旧项目均无需选择 MCP 安装目录或导入配置。每个项目使用自己的 `<项目>/.worknode/codegraph/graph.db`；图形界面与 AI 查询读取同一份索引。旧安装路径配置不再控制内置服务，不修改用户级 MCP 配置。
 
-上游 [ourzeta/codegraph-mcp](https://github.com/ourzeta/codegraph-mcp) 以嵌套 Git 子模块放在 `core/ai_module/mcp/code_analysis/`，该目录不再包含旧 Python 实现。源码版本跟随仓库锁定的子模块提交；拉取项目时使用 `git clone --recurse-submodules`，已有检出运行 `git submodule update --init --recursive`。WorkNode 的范围、语言和自动更新适配保留在宿主中，上游源码不做本地修改。
+上游 [ourzeta/codegraph-mcp](https://github.com/ourzeta/codegraph-mcp) 以嵌套 Git 子模块放在 `core/ai_module/mcp/code_analysis/codegraph-mcp/`。父目录 `code_analysis/` 是统一桥接包，集中管理运行时准备、MCP 客户端、stdio 服务和 WorkNode 适配；其他模块通过此包调用服务。旧 Python 代码分析实现已移除。源码版本跟随仓库锁定的子模块提交；拉取项目时使用 `git clone --recurse-submodules`，已有检出运行 `git submodule update --init --recursive`。WorkNode 的范围、语言和自动更新分析模块由桥接调用，上游源码不做本地修改。
 
 首次点击“重建索引”会先打开范围对话框，选择一个或多个重点目录，其他源码主动保留为黑盒；也可以明确选择“整个项目深入解析”。保存范围后，打开图谱、刷新及 AI 查询前会自动核对源码内容，先更新新增、修改和删除，再返回结果。AI 同样可按已保存范围调用 index_rebuild。AI 配置页显示内置启用状态，工具权限中的显式禁用规则仍生效。
 
@@ -232,7 +232,7 @@ WHERE category = 'boundary_dependency';
 
 ## 提取方式与运行依赖
 
-上游：[ourzeta/codegraph-mcp](https://github.com/ourzeta/codegraph-mcp)，当前固定提交 `67cf71ca3d20858bc5ebee309335ffc9213ea6a2`。WorkNode 通过 `scripts/codegraph_mcp_server.py` 转接其十个接口。
+上游：[ourzeta/codegraph-mcp](https://github.com/ourzeta/codegraph-mcp)，当前固定提交 `67cf71ca3d20858bc5ebee309335ffc9213ea6a2`。WorkNode 通过 `core/ai_module/mcp/code_analysis/server.py` 转接其十个接口；调用方使用同包的公开入口或 `client.py`，不直接依赖上游目录。
 
 1. 按项目自有文件范围筛选，排除 `.gitignore`、`.worknode`、依赖与构建产物。
 2. 上游使用 PHP WASM grammar 与 PHP/Laravel 提取规则解析 PHP，再恢复真实源码路径。
@@ -240,7 +240,7 @@ WHERE category = 'boundary_dependency';
 4. 对范围外模块限量读取入口与声明，自动分析公开接口和用法；跳过私有成员，不解析内部调用。PHP / Dart 使用浅层声明扫描并标明部分识别，其他已支持语言使用本机离线 grammar。
 5. 保存到同一 SQLite 图谱，逐条保留来源，另存覆盖、性能与缺口记录。接口节点的来源为 `worknode:public-interface`。
 
-运行依赖为 Node.js 20 或以上、npm、better-sqlite3、PHP WASM 解析器，以及 WorkNode 的 Python/tree-sitter 依赖。首次服务启动在 `core/ai_module/mcp/code_analysis/` 执行 `npm ci` 安装锁文件中的依赖，成功后复用；Node.js 版本或 `package-lock.json` 变化时重新安装。源码只使用当前检出的子模块，不再下载到用户缓存或使用 `externals/codegraph-mcp`。首次准备依赖需要网络；失败显示具体原因，无需选择目录。索引期间不自动下载缺失的语言 grammar。
+运行依赖为 Node.js 20 或以上、npm、better-sqlite3、PHP WASM 解析器，以及 WorkNode 的 Python/tree-sitter 依赖。首次服务启动在 `core/ai_module/mcp/code_analysis/codegraph-mcp/` 执行 `npm ci` 安装锁文件中的依赖，成功后复用；Node.js 版本或 `package-lock.json` 变化时重新安装。源码只使用当前检出的子模块，不再下载到用户缓存或使用 `externals/codegraph-mcp`。首次准备依赖需要网络；失败显示具体原因，无需选择目录。索引期间不自动下载缺失的语言 grammar。
 
 Dart 当前没有实现深入符号与调用提取规则；黑盒公开接口的部分识别与此独立，页面明确区分。动态接收者、外部目标及不唯一的继承目标也可能缺少关系。上游可产生标为 inferred 的 PHP 节点，核对时应检查原始 metadata。旧原生 crash/ELF 工具未包含在新的代码图谱服务中。
 

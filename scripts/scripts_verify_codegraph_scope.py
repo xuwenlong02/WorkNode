@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.context_mirror.codegraph_scope import normalize_scope, save_scope, load_scope, resolve_scope, is_focused, scope_path, scoped_inventory
 from core.context_mirror.codegraph_enrich import enrich_graph
 from core.context_mirror.codegraph import GraphStore, default_database, source_evidence, configured_server
-from core.context_mirror.codegraph_client import run_server
+from core.ai_module.mcp.code_analysis.client import run_server
 from PyQt6.QtWidgets import QApplication, QDialog, QPushButton
 import ui.components.codegraph_scope_dialog as scope_ui
 import ui.components.codegraph_browser as browser_ui
@@ -193,7 +193,7 @@ class ScopeTests(unittest.TestCase):
                 rebuild.assert_called_once_with(['sdk'])
 
     def test_real_mcp_focus_php_and_scope_reuse(self):
-        repository = Path(__file__).resolve().parents[1] / 'core/ai_module/mcp/code_analysis'
+        repository = Path(__file__).resolve().parents[1] / 'core/ai_module/mcp/code_analysis/codegraph-mcp'
         if not (repository / 'node_modules/better-sqlite3').is_dir():
             self.skipTest('upstream is not installed')
         entry = configured_server(str(self.root))

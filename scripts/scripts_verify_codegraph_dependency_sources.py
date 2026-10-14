@@ -14,7 +14,7 @@ from core.context_mirror.codegraph_scope import normalize_scope, save_scope, loa
 from core.context_mirror.codegraph_enrich import enrich_graph
 from core.context_mirror.codegraph_dependencies import analyze_dependencies, refresh_evidence
 from core.context_mirror.codegraph import GraphStore, configured_server, default_database
-from core.context_mirror.codegraph_client import run_server
+from core.ai_module.mcp.code_analysis.client import run_server
 from ui.components.directory_multi_select import DirectoryMultiSelectDialog
 from ui.components.codegraph_dependency_sources_dialog import DependencySourceDialog
 import ui.components.codegraph_scope_dialog as scope_ui
@@ -179,7 +179,7 @@ class SourceTests(unittest.TestCase):
         self.assertTrue(all(not button.icon().isNull() and not button.styleSheet() for button in dialog.findChildren(QPushButton)))
 
     def test_real_mcp_preserves_source_configuration_for_subsequent_rebuild(self):
-        repository = Path(__file__).resolve().parents[1] / 'core/ai_module/mcp/code_analysis'
+        repository = Path(__file__).resolve().parents[1] / 'core/ai_module/mcp/code_analysis/codegraph-mcp'
         if not (repository / 'node_modules/better-sqlite3').is_dir():
             self.skipTest('upstream is not installed')
         entry = configured_server(str(self.root))

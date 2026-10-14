@@ -142,7 +142,7 @@ def read_current(project, database, read):
     if not Path(database).is_file() or not scope_path(project).is_file():
         return read()
     from .codegraph import configured_server
-    from .codegraph_client import run_server
+    from core.ai_module.mcp.code_analysis.client import run_server
     from .codegraph_scope import load_scope
     for _ in range(3):
         with FileLock(str(Path(database).parent / 'rebuild.lock'), timeout=600):

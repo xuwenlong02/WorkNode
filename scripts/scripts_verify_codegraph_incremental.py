@@ -10,7 +10,7 @@ from unittest.mock import patch, AsyncMock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from core.context_mirror.codegraph import GraphStore, configured_server, default_database
-from core.context_mirror.codegraph_client import run_server
+from core.ai_module.mcp.code_analysis.client import run_server
 from core.context_mirror.codegraph_scope import normalize_scope, save_scope
 from core.context_mirror.codegraph_enrich import enrich_graph
 from core.context_mirror.codegraph_incremental import snapshot, save_state, synchronize, PhpRefreshRequired
@@ -133,7 +133,7 @@ class IncrementalTests(unittest.TestCase):
         self.assertTrue(self.store.validate()['ok'])
 
     def test_query_retries_when_source_changes_while_reading(self):
-        from scripts import codegraph_mcp_server as server
+        from core.ai_module.mcp.code_analysis import server
         calls = []
         async def query(*args):
             calls.append(len(calls))
@@ -147,7 +147,7 @@ class IncrementalTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
 
     def test_failed_update_stops_query_before_backend_is_called(self):
-        from scripts import codegraph_mcp_server as server
+        from core.ai_module.mcp.code_analysis import server
         self.write('app/main.py', 'def modified(): pass\n')
         query = AsyncMock()
         with patch.object(server, 'execute_query', query), patch('core.context_mirror.codegraph_enrich.enrich_graph', side_effect=OSError('cannot write')):
@@ -184,7 +184,7 @@ class IncrementalTests(unittest.TestCase):
 
     def test_two_mcp_sessions_update_same_database_safely(self):
         from concurrent.futures import ThreadPoolExecutor
-        repository = Path(__file__).resolve().parents[1] / 'core/ai_module/mcp/code_analysis'
+        repository = Path(__file__).resolve().parents[1] / 'core/ai_module/mcp/code_analysis/codegraph-mcp'
         if not (repository / 'node_modules/better-sqlite3').is_dir():
             self.skipTest('upstream is not installed')
         entry = configured_server(str(self.root))
@@ -198,7 +198,7 @@ class IncrementalTests(unittest.TestCase):
         self.assertTrue(self.store.validate()['ok'])
 
     def test_real_mcp_query_updates_without_manual_rebuild_and_survives_restart(self):
-        repository = Path(__file__).resolve().parents[1] / 'core/ai_module/mcp/code_analysis'
+        repository = Path(__file__).resolve().parents[1] / 'core/ai_module/mcp/code_analysis/codegraph-mcp'
         if not (repository / 'node_modules/better-sqlite3').is_dir():
             self.skipTest('upstream is not installed')
         entry = configured_server(str(self.root))

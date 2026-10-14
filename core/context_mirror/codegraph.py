@@ -22,7 +22,7 @@ def default_database(project):
 
 
 def configured_server(project):
-    from .codegraph_runtime import builtin_server
+    from core.ai_module.mcp.code_analysis import builtin_server
     return builtin_server(project) if project else None
 
 
@@ -36,7 +36,7 @@ def database_path(project, entry=None):
 def configure_project(project, repository=None):
     """Compatibility migration for previously saved installation settings."""
     from core.ai_module.ai_config import load_config, save_config
-    from .codegraph_runtime import builtin_server
+    from core.ai_module.mcp.code_analysis import builtin_server
     entry = builtin_server(project)
     cfg = load_config(project)
     cfg.mcp_servers = [item for item in cfg.mcp_servers if item.get('name') != SERVER_NAME] + [entry]

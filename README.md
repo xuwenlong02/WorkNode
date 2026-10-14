@@ -28,7 +28,7 @@
 
 当前主要开发与验证环境为 Windows、Python 3.14。需要 Git；WSL、Node.js/npm、Docker 按使用的终端或外部服务安装。使用 `npx` 启动 MCP 服务时需要 Node.js/npm。
 
-内置代码图谱使用 Node.js 20 或以上及 npm。上游 `codegraph-mcp` 位于 `core/ai_module/mcp/code_analysis/`，通过嵌套 Git 子模块管理；已有检出运行 `git submodule update --init --recursive`，首次启动图谱服务会自动安装 npm 依赖。
+内置代码图谱使用 Node.js 20 或以上及 npm。桥接代码集中在 `core/ai_module/mcp/code_analysis/`，上游 `codegraph-mcp` 位于其中的 `codegraph-mcp/` 子目录，通过嵌套 Git 子模块管理；已有检出运行 `git submodule update --init --recursive`，首次启动图谱服务会自动安装 npm 依赖。
 
 在 PowerShell 中执行，将仓库地址替换为实际地址：
 
