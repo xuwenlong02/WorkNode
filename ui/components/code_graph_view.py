@@ -18,7 +18,7 @@ from __future__ import annotations
 import math
 import random
 
-from PyQt6.QtCore import Qt, QPointF, QRectF, QLineF
+from PyQt6.QtCore import Qt, QPointF, QRectF, QLineF, pyqtSignal
 from PyQt6.QtGui import QColor, QPen, QBrush, QPainter, QFont, QPolygonF
 from PyQt6.QtWidgets import (
     QGraphicsView, QGraphicsScene, QGraphicsItem, QGraphicsPathItem,
@@ -51,7 +51,7 @@ def layout_graph(nodes: dict, edges: list, *, iterations: int = 200,
     center = (n / 2.0, n / 2.0)
     repul = 900.0
     spring = 0.02
-    rest = 70.0
+    rest = 220.0  # Nodes can be 160px wide; leave space for labels and arrows.
     for _ in range(iterations):
         # 斥力（所有节点对）
         force = {k: [0.0, 0.0] for k in keys}
@@ -107,7 +107,9 @@ _KIND_COLOR = {
     "function": "#4E79A7", "method": "#F28E2B", "constructor": "#8C7BE1",
     "lambda": "#6A9FD0", "field": "#9B9B9B", "file": "#8A8A9A",
 }
-_EDGE_COLOR = {"call": "#44A24F", "inherit": "#AF7AA1", "import": "#8A8A9A"}
+_EDGE_COLOR = {"call": "#44A24F", "inherit": "#AF7AA1", "import": "#8A8A9A",
+               "CALLS": "#44A24F", "EXTENDS": "#AF7AA1", "IMPLEMENTS": "#AF7AA1",
+               "IMPORTS": "#8A8A9A", "DEFINES": "#4E79A7", "HAS_METHOD": "#F28E2B"}
 
 
 class CodeGraphNodeItem(QGraphicsPathItem):
@@ -128,7 +130,9 @@ class CodeGraphNodeItem(QGraphicsPathItem):
         self.setBrush(QBrush(QColor(_KIND_COLOR.get(kind, "#999999"))))
         self.setPen(QPen(QColor("#222222"), 1.2))
         self.setFlags(QGraphicsItem.GraphicsItemFlag.ItemIsMovable
-                      | QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
+                      | QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
+                      | QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges)
+        self.position_changed = None
         self.setAcceptHoverEvents(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         txt = QGraphicsTextItem(label, self)
@@ -149,6 +153,11 @@ class CodeGraphNodeItem(QGraphicsPathItem):
     def dimmed(self, on: bool) -> None:
         self.setOpacity(0.25 if on else 1.0)
 
+    def itemChange(self, change, value):
+        if change == QGraphicsItem.GraphicsItemChange.ItemPositionHasChanged and self.position_changed:
+            self.position_changed()
+        return super().itemChange(change, value)
+
 
 class CodeGraphEdgeItem(QGraphicsPathItem):
     """带箭头的连边（call 实线绿 / inherit 虚线紫 / import 点线灰）。"""
@@ -164,6 +173,11 @@ class CodeGraphEdgeItem(QGraphicsPathItem):
             pen.setStyle(Qt.PenStyle.DotLine)
         self.setPen(pen)
         self.setZValue(-1)
+        self.set_endpoints(p1, p2)
+        # 不参与拾取（点节点而非边）
+        self.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+
+    def set_endpoints(self, p1, p2):
         path = QPainterPath()
         path.moveTo(p1)
         path.lineTo(p2)
@@ -176,8 +190,6 @@ class CodeGraphEdgeItem(QGraphicsPathItem):
         path.moveTo(p2)
         path.lineTo(p2.x() - ux * ah + uy * ah * 0.5, p2.y() - uy * ah - ux * ah * 0.5)
         self.setPath(path)
-        # 不参与拾取（点节点而非边）
-        self.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
 
 
 # ———————— 视图 ————————
@@ -244,6 +256,8 @@ class CodeGraphView(QGraphicsView):
     ``set_data(symbol_graph, import_graph)`` 建场景；``set_scene_mode('symbol'|'file')`` 切模式。
     """
 
+    node_selected = pyqtSignal(str)
+
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self._scene = QGraphicsScene(self)
@@ -253,6 +267,7 @@ class CodeGraphView(QGraphicsView):
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self._symbol_graph = None
         self._import_graph = None
+        self._graph_data = None
         self._mode = "symbol"
         self._show_call = True
         self._show_inherit = True
@@ -263,12 +278,26 @@ class CodeGraphView(QGraphicsView):
         self._edges: list[CodeGraphEdgeItem] = []
         self._edge_kinds: list[str] = []
         self._edge_endpoints: dict[str, set[str]] = {}  # node_key → 邻居 key 集合
+        self._edge_items_by_node = {}
 
     # —— 数据 ——
     def set_data(self, symbol_graph=None, import_graph=None) -> None:
+        self._graph_data = None
         self._symbol_graph = symbol_graph
         self._import_graph = import_graph
         self._rebuild()
+
+    def set_graph_data(self, nodes, edges) -> None:
+        """Render graph IDs and edge types as stored; do not resolve by bare names."""
+        self._graph_data = (nodes, edges)
+        self._rebuild()
+
+    def select_node(self, key: str) -> None:
+        if key in self._node_items:
+            self._selected_key = key
+            self._apply_highlight()
+            self.centerOn(self._node_items[key])
+            self.node_selected.emit(key)
 
     def set_scene_mode(self, mode: str) -> None:
         self._mode = mode
@@ -301,13 +330,18 @@ class CodeGraphView(QGraphicsView):
         self._edges = []
         self._edge_kinds = []
         self._edge_endpoints = {}
+        self._edge_items_by_node = {}
         nodes, edges = {}, []
-        if self._mode == "file" and self._import_graph:
+        if self._graph_data is not None:
+            nodes, edges = self._graph_data
+        elif self._mode == "file" and self._import_graph:
             nodes, edges = _file_nodes_edges(self._import_graph)
         elif self._symbol_graph:
             nodes, edges = _symbol_nodes_edges(self._symbol_graph)
         # 边类型筛选
         def keep(e: dict) -> bool:
+            if self._graph_data is not None:
+                return True
             k = e["kind"]
             return (
                 (k == "call" and self._show_call) or
@@ -332,19 +366,45 @@ class CodeGraphView(QGraphicsView):
             p1 = QPointF(*pos[e["src"]])
             p2 = QPointF(*pos[e["dst"]])
             it = CodeGraphEdgeItem(p1, p2, e["kind"])
+            it.setToolTip(str(e["kind"]) + '\n' + str(e.get('extractor') or '未提供提取器来源'))
             self._scene.addItem(it)
             self._edges.append(it)
             self._edge_kinds.append(e["kind"])
             self._edge_endpoints.setdefault(e["src"], set()).add(e["dst"])
             self._edge_endpoints.setdefault(e["dst"], set()).add(e["src"])
+            for key in (e['src'], e['dst']):
+                self._edge_items_by_node.setdefault(key, []).append((it, e['src'], e['dst']))
         for k, nd in nodes.items():
             item = CodeGraphNodeItem(k, nd["label"], nd["kind"], nd.get("meta"))
+            meta = nd.get('meta') or {}
+            if isinstance(meta, dict):
+                item.setToolTip(str(meta.get('qualified_name') or nd['label']) + '\n'
+                                + str(meta.get('file') or '') + ':' + str(meta.get('line') or '')
+                                + '\n' + str(meta.get('extractor') or '未提供提取器来源'))
             item.setPos(QPointF(*pos[k]))
             self._scene.addItem(item)
             self._node_items[k] = item
+            item.position_changed = lambda key=k: self._update_node_edges(key)
         self._selected_key = None
+        for key in self._node_items:
+            self._update_node_edges(key)
         self._apply_highlight()
         self.fit_tip()
+
+    def _update_node_edges(self, key):
+        def border_point(item, toward):
+            center = item.pos()
+            dx, dy = toward.x() - center.x(), toward.y() - center.y()
+            distance = math.hypot(dx, dy)
+            if not distance:
+                return center
+            ratio = min(item._w / (2 * abs(dx)) if dx else float('inf'),
+                        item._h / (2 * abs(dy)) if dy else float('inf')) + 3 / distance
+            return QPointF(center.x() + dx * ratio, center.y() + dy * ratio)
+        for edge, source, target in self._edge_items_by_node.get(key, []):
+            if source in self._node_items and target in self._node_items:
+                start, end = self._node_items[source], self._node_items[target]
+                edge.set_endpoints(border_point(start, end.pos()), border_point(end, start.pos()))
 
     # —— 交互 ——
     def mousePressEvent(self, ev) -> None:
@@ -353,6 +413,7 @@ class CodeGraphView(QGraphicsView):
         if node_item is not None:
             self._selected_key = node_item.key
             self._apply_highlight()
+            self.node_selected.emit(node_item.key)
         else:
             self._selected_key = None
             self._apply_highlight()

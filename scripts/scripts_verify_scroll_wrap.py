@@ -102,8 +102,8 @@ assert "return wrap_scroll(w)" in cm_src, "_scroll_tab 应返回 wrap_scroll(w)"
 # （📊 Token 占用 是后加的，此前只数到 5 个）
 _scrolled_tabs = [ln for ln in cm_src.splitlines()
                   if "self._tabs.addTab(self._scroll_tab(" in ln]
-# 特例 tab（自带滚动，不走 _scroll_tab）共 3 个：
-#   🗺️ 代码图谱 & 影响面 / 🔗 代码逻辑图 / ✏️ 编辑上下文
+# 特例 tab（自带滚动，不走 _scroll_tab）共 2 个：
+#   🔗 知识图谱 / 代码逻辑图 / ✏️ 编辑上下文；旧影响面页面已移除。
 _special_tabs = [ln for ln in cm_src.splitlines()
                  if "self._tabs.addTab(graph_w," in ln
                  or "self._tabs.addTab(graph2_w," in ln
@@ -111,20 +111,15 @@ _special_tabs = [ln for ln in cm_src.splitlines()
 assert len(_scrolled_tabs) == 6, (
     f"内容类 tab 应为 6 个经 _scroll_tab（系统提示词/配置/附加目录&技能/技能定义/会话续接/"
     f"Token占用），实际 {len(_scrolled_tabs)}")
-assert len(_special_tabs) == 3, (
-    f"应有 3 个特例 tab（🗺️ 代码图谱 & 影响面 / 🔗 代码逻辑图 / ✏️ 编辑上下文），"
+assert len(_special_tabs) == 2, (
+    f"应有 2 个特例 tab（知识图谱 / 编辑上下文），"
     f"实际 {len(_special_tabs)}")
-# 代码图谱 tab：早期是「整块 graph_content 套 wrap_scroll」，后重构成 QSplitter
-# （左 QTreeWidget 项目树 / 右 SyntaxTreeView 真图）+ 影响面 QPlainTextEdit——
-# 三者各自带滚动条，外层再套滚动区会和 QGraphicsView 的尺寸互相打架，故不再外包裹，
-# 直接以 stretch 铺满 tab。断言改为「直接铺满 + 页内子控件各自可滚动」。
-assert "gw.addWidget(graph_content, 1)" in cm_src, (
-    "代码图谱 tab 的 graph_content 应以 stretch 直接铺满（不再外层 wrap_scroll）")
-assert (
-    "QSplitter(" in cm_src and "SyntaxTreeView(" in cm_src and "QTreeWidget()" in cm_src
-), "代码图谱 tab 应内含自带滚动的 QSplitter / QTreeWidget / SyntaxTreeView"
-print("[OK] ContextMirrorDialog 6 个内容 tab 经 _scroll_tab + 3 个特例 tab"
-      "（代码图谱/代码逻辑图/编辑上下文，各自自带滚动）")
+# 图谱工作区内的表格和画布自行滚动，外层直接以 stretch 铺满。
+assert "g2.addWidget(self._codegraph_browser, 1)" in cm_src, (
+    "知识图谱工作区应以 stretch 直接铺满（不再外层 wrap_scroll）")
+assert "CodeGraphBrowser(" in cm_src, "知识图谱使用内部可滚动的独立工作区"
+print("[OK] ContextMirrorDialog 6 个内容 tab 经 _scroll_tab + 2 个特例 tab"
+      "（知识图谱/编辑上下文，各自自带滚动）")
 
 # ── 5. 源码断言：悬浮窗把 main_widget 包进滚动 ──
 fa_src = _read("ui/floating_ai_window.py")
@@ -190,7 +185,7 @@ dlg = AIConfigDialog(_tmp)
 _smoke("AIConfigDialog", dlg)
 assert dlg.stack.count() == 13, dlg.stack.count()
 # _finalize_page 返回的就是 QScrollArea，故每页直接是 QScrollArea 实例
-# 页序：概览/工具/权限/技能/项目规格/预定义任务/附加目录/提示词/MCP/模型/环境/会话/高级（13 页）
+# 页序：概览/工具/权限/技能/项目规格/预定义工作流/附加目录/提示词/MCP/模型/环境/会话/高级（13 页）
 page_scrolls = sum(1 for i in range(dlg.stack.count())
                    if isinstance(dlg.stack.widget(i), QScrollArea))
 assert page_scrolls == 13, f"AI 配置 13 页都应为 QScrollArea，实际 {page_scrolls}"

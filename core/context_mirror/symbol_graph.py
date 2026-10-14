@@ -1395,7 +1395,7 @@ def _scan_file(abs_path: str, project_dir: str, graph: SymbolGraph,
     _extract_edges(lang, tree, ctx, graph, file_syms, rel, canon, import_alias)
 
 
-def build_symbol_graph(project_dir: str, file_ast_cache: dict | None = None) -> SymbolGraph:
+def build_symbol_graph(project_dir: str, file_ast_cache: dict | None = None, file_filter=None, source_files=None) -> SymbolGraph:
     """项目符号级调用/继承图。
 
     - 复用 graph.py 的 ``_iter_source_files``（跳过 SKIP_DIRS、软上限）、``_get_parser``
@@ -1404,6 +1404,8 @@ def build_symbol_graph(project_dir: str, file_ast_cache: dict | None = None) -> 
     - ``file_ast_cache`` 可选：``{canon: tree}`` 复用已解析的 tree（对话框「加载」时传）。
     """
     graph = SymbolGraph()
-    for abs_path in _iter_source_files(project_dir):
+    for abs_path in (source_files if source_files is not None else _iter_source_files(project_dir)):
+        if file_filter is not None and not file_filter(abs_path):
+            continue
         _scan_file(abs_path, project_dir, graph, file_ast_cache)
     return graph

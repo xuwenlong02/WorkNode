@@ -14,7 +14,7 @@
 | 任务与工作流 | 通过 `schedule.md` 管理任务；围栏插件支持任务列表、流程图、流程引用、循环和嵌套执行 |
 | AI 协助 | 技能与工具多选；选择模型、思考深度、运行预设及扩展思考；会话续接、分叉和压缩交接 |
 | AI 输出审阅 | 分析过程可折叠，开发过程突出文件与差异，修改原因置于差异卡片外，结论正常展示；并发运行分别成组 |
-| 上下文与代码分析 | 上下文镜查看提示词、运行配置及会话信息；tree-sitter 代码图谱、影响面分析和内建代码分析 MCP |
+| 上下文与代码分析 | 上下文镜查看提示词、运行配置及会话信息；默认内置 [codegraph-mcp 知识图谱](docs/codegraph-mcp.md)，支持符号/关系探索、解析覆盖与缺口、接口计时及源码验证，另有本地 CST/AST 和影响面分析 |
 | 技能工作台 | 创建草稿、源码与渲染预览、静态/外部工具/AI 检测、逐项差异审阅与应用、用例测试和历史报告 |
 | MCP 扩展 | 导入 `mcpServers` / `servers` JSON，支持 stdio、Streamable HTTP、SSE，测试连接并读取工具列表 |
 | 人工协作与测试 | 提问、权限及人工处理卡片；hypium 批量设备操作、截图证据、人工验收与真机复现 |
@@ -27,6 +27,8 @@
 ## 安装与启动
 
 当前主要开发与验证环境为 Windows、Python 3.14。需要 Git；WSL、Node.js/npm、Docker 按使用的终端或外部服务安装。使用 `npx` 启动 MCP 服务时需要 Node.js/npm。
+
+内置代码图谱使用 Node.js 20 或以上及 npm。上游 `codegraph-mcp` 位于 `core/ai_module/mcp/code_analysis/`，通过嵌套 Git 子模块管理；已有检出运行 `git submodule update --init --recursive`，首次启动图谱服务会自动安装 npm 依赖。
 
 在 PowerShell 中执行，将仓库地址替换为实际地址：
 

@@ -61,6 +61,7 @@ from core.ai_module.skills import get_skill_registry
 from core.ai_module.options_builder import check_input_length
 from ui.pipeline_runner import PipelineRunner, build_node_plan
 from utils.async_worker import run_cpu
+from core.context_mirror.codegraph_runtime import effective_servers
 
 # 各可注入大段的 token 预算（背景段优先裁剪，避免把核心步骤内容挤出窗口）。
 # 均为保守上限（本地实测中文每字≈1 token），仅对真正巨大的内容才触发。
@@ -1707,7 +1708,7 @@ class StartWorkPanel(QWidget):
                 tool_output_limit=cfg.tool_output_limit,
                 auto_handoff_tokens=cfg.auto_handoff_tokens,
                 skill_descriptions=cfg.skill_descriptions or None,
-                mcp_servers=cfg.mcp_servers or None,
+                mcp_servers=effective_servers(self._project.local_path, cfg.mcp_servers),
                 enable_hypium=cfg.enable_hypium,
                 enable_user_tool=cfg.enable_user_tool,
                 enable_code_analysis=cfg.enable_code_analysis,
@@ -1785,7 +1786,7 @@ class StartWorkPanel(QWidget):
                     "continue_conversation": cfg_kwargs.get("continue_conversation", getattr(cfg, "continue_conversation", False)),
                     "cwd": project_dir or "",
                     "env_vars": cfg_kwargs.get("env_vars") or (getattr(cfg, "env_vars", {}) or {}),
-                    "mcp_servers": cfg_kwargs.get("mcp_servers") or (getattr(cfg, "mcp_servers", []) or []),
+                    "mcp_servers": effective_servers(self._project.local_path, cfg_kwargs.get("mcp_servers") or getattr(cfg, "mcp_servers", [])),
                     "session_store_flush": cfg_kwargs.get("session_store_flush", getattr(cfg, "session_store_flush", "")),
                     "enable_hypium": cfg_kwargs.get("enable_hypium", getattr(cfg, "enable_hypium", True)),
                     "enable_user_tool": cfg.enable_user_tool,
@@ -2968,7 +2969,7 @@ class StartWorkPanel(QWidget):
                 "continue_conversation": getattr(cfg, "continue_conversation", False),
                 "cwd": getattr(cfg, "cwd", "") or project_dir,
                 "env_vars": getattr(cfg, "env_vars", {}) or {},
-                "mcp_servers": getattr(cfg, "mcp_servers", []) or [],
+                "mcp_servers": effective_servers(self._project.local_path, getattr(cfg, "mcp_servers", [])),
                 "enable_hypium": cfg.enable_hypium,
                 "enable_user_tool": cfg.enable_user_tool,
                 "enable_code_analysis": cfg.enable_code_analysis,
@@ -3554,9 +3555,9 @@ class StartWorkPanel(QWidget):
     def _mcp_prompt_notes(self) -> list[tuple[str, str]]:
         """只注入按需入口说明；完整 MCP 注意事项随 describe 返回。"""
         notes = [("MCP 按需工具", "内建工具只公开 describe/call 入口。需要某项能力时先 describe 查看目录，再 describe(name) 读取完整定义和注意事项，最后 call(name, arguments)。旧技能中列出的原工具名作为 name 传入。")]
-        if getattr(getattr(self, '_ai_cfg', None), 'enable_code_analysis', True):
-            from core.ai_module.mcp.code_analysis.routing import CODE_ANALYSIS_POLICY
-            notes.append(('代码分析工具选择', CODE_ANALYSIS_POLICY))
+        cfg = getattr(self, '_ai_cfg', None)
+        from core.context_mirror.codegraph import GRAPH_POLICY
+        notes.append(('代码知识图谱', ai_config.resolve_mcp_prompt('codegraph-mcp', cfg) or GRAPH_POLICY))
         return notes
 
 

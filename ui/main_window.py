@@ -278,6 +278,7 @@ class MainWindow(QMainWindow):
         # 菜单两个入口共用同一份实例（内容是静态 TEMPLATES，无需刷新）
         self._plugin_help_dialog = None
         self._testing_help_dialog = None
+        self._codegraph_help_dialog = None
         # 非阻塞提问 id → 所属项目目录（作答后回落盘用），以及活跃 id 集合
         # （运行结束时的「未响应」扫描必须跳过它们：非阻塞卡片「未响应」是设计态）
         self._pending_qid_project: dict[str, str] = {}
@@ -968,6 +969,9 @@ class MainWindow(QMainWindow):
         act_plugin_help = QAction("📖 围栏插件使用帮助", self)
         act_plugin_help.triggered.connect(self.show_plugin_help)
         help_menu.addAction(act_plugin_help)
+        act_graph_help = QAction(self.style().standardIcon(QStyle.StandardPixmap.SP_DialogHelpButton), '代码知识图谱使用说明', self)
+        act_graph_help.triggered.connect(self.show_codegraph_help)
+        help_menu.addAction(act_graph_help)
         act_testing_help = QAction("批量测试与人工验收使用说明", self)
         act_testing_help.triggered.connect(self.show_testing_help)
         help_menu.addAction(act_testing_help)
@@ -1022,6 +1026,15 @@ class MainWindow(QMainWindow):
         self._testing_help_dialog.show()
         self._testing_help_dialog.raise_()
         self._testing_help_dialog.activateWindow()
+
+    def show_codegraph_help(self) -> None:
+        from ui.components.codegraph_help_dialog import CodeGraphHelpDialog
+        if self._codegraph_help_dialog is None:
+            self._codegraph_help_dialog = CodeGraphHelpDialog(self)
+        self._codegraph_help_dialog.refresh()
+        self._codegraph_help_dialog.show()
+        self._codegraph_help_dialog.raise_()
+        self._codegraph_help_dialog.activateWindow()
 
     def _switch_theme(self, name: str) -> None:
         """切换主题并持久化（菜单 / 设置面板共用）。"""

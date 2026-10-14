@@ -283,7 +283,7 @@ QPushButton#outputDrawerHandle:pressed { background-color: @@TAB_BG@@; }
 QWidget#outputDrawerStrip { background-color: transparent; border: none; }
 
 /* ---- 输入控件 ---- */
-QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QDateEdit {
+QLineEdit, QTextEdit, QTextBrowser, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QDateEdit {
     background-color: @@INPUT_BG@@;
     color: @@TEXT@@;
     border: 1px solid @@BORDER@@;
@@ -426,6 +426,17 @@ QLabel#projectCardIcon {
     border-radius: 10px; font-size: 20px; font-weight: bold;
 }
 
+/* Shared project graph metrics; all controls inherit the global widget rules. */
+QWidget#graphMetricCard {
+    background-color: @@PANEL_BG@@; border: 1px solid @@CARD_BORDER@@; border-radius: 8px;
+}
+QLabel#graphMetricValue { color: @@TEXT@@; font-size: 20px; font-weight: bold; }
+QLabel#graphSectionTitle { color: @@TEXT@@; font-size: 15px; font-weight: bold; }
+QPlainTextEdit#graphCodeBlock { font-family: Consolas, 'Courier New', monospace; font-size: 12px; }
+QListWidget#graphNavigation { background-color: @@PANEL_BG@@; border: 1px solid @@CARD_BORDER@@; border-radius: 8px; }
+QListWidget#graphNavigation::item { padding: 11px 8px; border-radius: 6px; }
+QListWidget#graphNavigation::item:selected { background-color: @@MENU_SELECTED_BG@@; color: @@ACCENT@@; }
+QListWidget#graphNavigation::item:hover { background-color: @@TAB_HOVER_BG@@; }
 /* ---- 开始工作顶部 banner（#startBanner / #startBannerTitle） ---- */
 QWidget#startBanner {
     background-color: @@BANNER_BG@@; border: 1px solid @@BANNER_BORDER@@;
@@ -608,6 +619,23 @@ QStatusBar { background-color: @@MENU_BAR_BG@@; color: @@TEXT_MUTED@@; }
     if css_extra:
         qss += "\n" + css_extra
     return qss
+
+
+def markdown_document_css(t: Theme) -> str:
+    """Shared rich-document typography; controls continue to use global QSS."""
+    return (
+        f'body {{ color: {t.text}; }} '
+        f'h1, h2, h3, h4 {{ color: {t.section_title}; margin-top: 16px; margin-bottom: 8px; }} '
+        'h1 { font-size: 20px; } h2 { font-size: 17px; } h3 { font-size: 14px; } '
+        'p, li { line-height: 145%; } '
+        f'a {{ color: {t.accent}; text-decoration: underline; }} '
+        f'pre {{ background-color: {t.window_bg}; padding: 10px; white-space: pre-wrap; }} '
+        "pre, code { font-family: Consolas, 'Courier New', monospace; } "
+        f'blockquote {{ color: {t.text_muted}; margin-left: 8px; }} '
+        'table { border-collapse: collapse; margin-top: 8px; margin-bottom: 8px; } '
+        f'th, td {{ border: 1px solid {t.border}; padding: 6px; }} '
+        f'th {{ background-color: {t.table_header_bg}; }}'
+    )
 
 
 def theme_palette(t: Theme) -> QPalette:

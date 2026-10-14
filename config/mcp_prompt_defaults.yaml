@@ -86,14 +86,14 @@ worknode:
     测试验收：通过=PASS、不通过=原因）→ blocking=false，或改用更专用的
     mcp__user__confirm。任务里出现「非阻塞确认」要求时，绝不用阻塞式死等。
 
-code_analysis:
-  label: code_analysis — 项目代码分析
-  applies: 调用 describe 查询具体工具时按需返回，不注入初始系统提示词
+codegraph-mcp:
+  label: codegraph-mcp — 项目代码知识图谱（默认启用）
+  applies: 系统提示词中的图谱查询说明；在上下文图谱页可验证实际接口
   prompt: |
-    优先查询符号概览或定义，再读取目标函数和必要的行范围，避免一次读取整仓源码。
-    源码工具只读当前项目，遵守忽略规则；结果有 next_offset 时可分页继续。
-    原生诊断使用 native_* 按需工具；支持明确的 WSL 外部构建路径，工具链配置存于 .worknode/native_crash/toolchain.json。
-    先核对 Build ID 和调试段，再批量符号化；缺符号时批量反汇编。静态推断不等于真机验证。
-    truncated 或 incomplete 表示结果不完整，不能据此断言没有其他引用。
-    .ets/ArkTS 的解析警告只影响语法查询；保留可用符号，缺失部分继续使用 get_source_for_range 按行读取，它不依赖 grammar。list_imports 同样无需语法解析。不要仅因 incomplete 就改为批量 Read 全文。
-    调用和引用关系是语法级名称匹配，可能有重名误报或动态调用遗漏；修改前核对源码和测试。
+    代码符号与关系优先使用 codegraph-mcp。symbol_search 定位符号，symbol_inbound/symbol_outbound 查询直接关系，symbol_trace 追踪有限跳数的关系链，impact_analysis 查看上下游影响。
+    graph_stats 检查节点、关系与提取器；所有图谱查询前服务会自动检查源码内容，更新新增、修改和删除，复用未变化的解析结果并核对相关关系，更新失败停止查询，不返回旧关系。首次用 index_rebuild 选择范围；后续代码变化无需反复手动全量重建，范围改变或强制重建才再次调用。每个项目使用独立数据库，无需配置 MCP 安装目录。
+    重建沿用项目已保存的重点范围，首次先明确 focus_directories；不要默认全仓解析，完整解析必须显式 scope_mode=full。范围外自动浅层分析黑盒公开接口和用法，无需用户填写约定；查看 Module / API 的声明、参数、返回类型、文档及导入边界，候选调用不等于已确认调用。需要深入时扩展重点目录，并保留既有重点目录。
+    边界依赖的接口依据可来自项目源码、技能提供的可读接口资料或实际取得内容的查询、公开标准接口。已有依据的不算知识缺口；仅提到技能或查询方式尚未取得结果的不算已覆盖。graph_stats 的 extraction.dependency_knowledge 提供覆盖汇总；graph_query 可查询 worknode_index_diagnostics 的 category=boundary_dependency，核对 data 中的依据和 has_gap。资料覆盖不生成内部 CALLS 边，也不证明版本兼容或调用正确。
+    index_rebuild 支持 dependency_sources：通过 matches、artifacts 将 SDK / 动态库 / 生成物关联到 source_directories、interface_directories、documents，允许项目外来源。产物不深入解析，不执行或反编译二进制。来源可定位与公开接口已识别分层记录，生成器自身的函数不当作生成物 API；配置错误或不可读取的来源仍需核对。后续重建沿用保存配置，修改时保留其他来源条目。
+    symbol_unreferenced 只表示索引中零入向引用，不能直接认定为无用代码。edge_search 可筛选关系，graph_query 可执行有限结果的只读 SELECT。
+    图谱依赖语法解析器、提取规则和静态解析，动态调用、外部依赖、未支持语言可能没有完整关系；查询结果不等于完整引用证明。缺失部分按需读取相关源码并验证。
