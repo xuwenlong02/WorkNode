@@ -56,6 +56,7 @@ from core.md_plugins.task_list import (
 
 from .plugin import MarkdownPlugin, PluginContext
 from .process import render_markdown
+from .lesson import expand_lesson_template
 
 
 # ———— 通用渲染辅助 ————
@@ -807,9 +808,6 @@ def render_lesson(content: str, ctx: PluginContext) -> str:
     args = ctx.args
     if args.get("name"):
         name_part = str(args["name"]).strip()
-        params: dict[str, str] = (
-            {"project": str(args["param"])} if args.get("param") is not None else {}
-        )
     else:
         raise ValueError('lesson 缺少 name，请使用 lesson { name: "经验名" }')
     if not ctx.lesson_path:
@@ -822,12 +820,13 @@ def render_lesson(content: str, ctx: PluginContext) -> str:
             content_md = f.read()
     except Exception as e:  # noqa: BLE001
         return f"\n> [⚠️ 读取 LESSON 文件失败: {e}]\n"
-    # 占位符两级替换：先 ``{{k}}``（双花括号，文档 §4.3 的写法）再 ``{k}``（旧文件
-    # 单花括号）。顺序不能反——单花括号是双花括号的子串，先替换单级会把
-    # ``{{project}}`` 破坏成 ``{值}``。
-    for k, v in params.items():
-        content_md = content_md.replace("{{" + k + "}}", v)
-        content_md = content_md.replace("{" + k + "}", v)
+    # 路径由宿主提供，经验中的命令无需猜测安装位置或依赖之前运行的代码块。
+    parameters = {key: value for key, value in args.items() if key not in ('name', 'param')}
+    if args.get('param') is not None:
+        parameters['project'] = args['param']
+    content_md = expand_lesson_template(
+        content_md, lesson_file=file_path, project_path=ctx.project_path, parameters=parameters,
+    )
     # 用 render_markdown（而非纯 md_lib）：LESSON 内容里若嵌套插件围栏（```action 等）
     # 也能递归渲染，而非退化为普通代码块。
     content_html = render_markdown(content_md, ctx)

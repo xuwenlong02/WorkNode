@@ -9,8 +9,6 @@ def tool_rows(config, project_dir=''):
     rows = [dict(key='tools', label='CLI 工具定义（未知）', tokens=0, unknown=True,
                  note='CLI 原生工具 schema 尚未取得，不虚构数量或占用')]
     servers = ['worknode'] if config.get('enable_ask_user', True) else []
-    if config.get("enable_code_analysis", True) and project_dir and Path(project_dir).is_dir():
-        servers.append('code_analysis')
     if config.get('enable_user_tool', True):
         servers.append('user')
     if config.get('enable_hypium'):
@@ -24,9 +22,13 @@ def tool_rows(config, project_dir=''):
     rows.append(dict(key='mcp', label=f'内建 MCP 按需入口（{len(specs)} 个）',
                      tokens=estimate_tokens(json.dumps(specs, ensure_ascii=False, separators=(',', ':'))),
                      note='与实际入口共用定义：仅能力摘要和 describe/call schema；完整定义查询后才进入后续请求。未挂载的服务器不产生开销；不含 CLI 协议包装'))
-    if config.get('mcp_servers'):
-        rows.append(dict(key='mcp:unknown', label='外部 MCP 定义（未知）', tokens=0, unknown=True,
-                         note='外部 MCP 尚未获取 tools/list，本次仅改造内建 MCP'))
+    if project_dir and config.get('enable_code_analysis', False):
+        rows.append(dict(key='mcp:codegraph', label='代码图谱 MCP 定义（未知）', tokens=0, unknown=True,
+                         note='codegraph-mcp 已按项目配置启用；真实 tools/list 尚未取得，不虚构定义占用'))
+    if any((entry.get('name') if isinstance(entry, dict) else str(entry)) not in ('codegraph-mcp', 'code_analysis')
+           for entry in config.get('mcp_servers') or []):
+        rows.append(dict(key='mcp:unknown', label='其他外部 MCP 定义（未知）', tokens=0, unknown=True,
+                         note='外部 MCP 尚未获取 tools/list，不虚构数量或占用'))
     for row in rows:
         row.update(color='#8A8A9A', estimated=True)
     return rows

@@ -12,7 +12,7 @@ import tempfile
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QApplication, QLineEdit, QListWidget
+from PyQt6.QtWidgets import QApplication, QLineEdit, QListWidget, QWidget
 
 app = QApplication.instance() or QApplication([])
 
@@ -229,16 +229,33 @@ os.path.exists(p) and os.remove(p)
 
 print("\n=== ALL DIALOG VERIFICATIONS PASSED ===")
 
-predefined = '```tasklist { name: "Checks" }\n- () Analyze\n```'
-dlg_predefined = AIConfigDialog(proj, initial_page='预定义任务')
-assert dlg_predefined.stack.currentWidget() is dlg_predefined._pages['预定义任务']
+class _FakeWorkflowPreview(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.markdown = ''
+    def set_markdown(self, markdown):
+        self.markdown = markdown
+
+predefined = ('```flowchart { name: "Checks" }\n[]analyze: Analyze\n```\n\n'
+              '```flowchart { name: "Release" }\n[]publish: Publish\n```')
+dlg_predefined = AIConfigDialog(proj, initial_page='预定义任务',
+                                workflow_preview_factory=_FakeWorkflowPreview)
+assert dlg_predefined.stack.currentWidget() is dlg_predefined._pages['预定义工作流']
 dlg_predefined.predefined_text.setPlainText(predefined)
 assert dlg_predefined._dirty
+assert dlg_predefined.workflow_status.text() == '2 个工作流'
+assert dlg_predefined._workflow_render_page is None, '渲染页必须惰性创建'
+dlg_predefined._toggle_workflow_preview()
+assert isinstance(dlg_predefined._workflow_render_page, _FakeWorkflowPreview)
+assert dlg_predefined._workflow_render_page.markdown == predefined
+dlg_predefined.predefined_text.setPlainText('```tasklist { name: "Invalid" }\n- [] no\n```')
+assert '仅支持 flowchart' in dlg_predefined.workflow_status.text()
+dlg_predefined.predefined_text.setPlainText(predefined)
 collected = dlg_predefined._collect_all()
 assert collected.predefined_tasks == predefined
 ac.save_config(proj, collected)
 assert AIConfigDialog(proj).predefined_text.toPlainText() == predefined
-print('[OK] predefined tasks page navigates, edits and persists')
+print('[OK] multiple workflow page navigates, renders lazily, rejects tasklist and persists')
 
 dlg_context = AIConfigDialog(proj)
 dlg_context.skill_context_mode.setCurrentIndex(dlg_context.skill_context_mode.findData('full'))

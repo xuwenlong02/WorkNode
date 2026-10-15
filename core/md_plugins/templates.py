@@ -29,6 +29,7 @@ class PluginTemplate:
         name: 规范 info string（如 ``wsl`` / ``tasklist``），须已在注册表里。
         aliases: 该插件注册表里的其余 info string。
         summary: 一句话说明（插入对话框左列展示）。
+        menu_description: 右键菜单中名称下方的简短功能说明。
         fence: 完整围栏文本（含开合反引号）。
         anchor: 插入后默认选中的占位文本；空串表示不选中。
         usage: 多行用法说明（参数 / 兼容旧形式 / 渲染效果）——
@@ -42,11 +43,13 @@ class PluginTemplate:
     aliases: tuple[str, ...] = ()
     anchor: str = ""
     usage: str = ""
+    menu_description: str = ""
 
 
 TEMPLATES: list[PluginTemplate] = [
     PluginTemplate(
         name="loop",
+        menu_description="按队列或列表批量执行任务",
         summary="循环容器：队列 / 栈 / 列表，按并发数逐项执行流程、技能或任务",
         fence=(
             '````loop { name: "仓库巡检", container: "queue", concurrency: 1 }\n'
@@ -69,6 +72,7 @@ TEMPLATES: list[PluginTemplate] = [
     ),
     PluginTemplate(
         name="gitbash",
+        menu_description="在 Git Bash 中执行命令",
         aliases=("git_bash", "bash"),
         summary="在 GitBash 终端执行的命令（带 ▶ 执行按钮）",
         fence="```gitbash\nnpm run build\n```",
@@ -82,6 +86,7 @@ TEMPLATES: list[PluginTemplate] = [
     ),
     PluginTemplate(
         name="wsl",
+        menu_description="在 WSL 中执行 Linux 命令",
         summary="在 WSL 终端执行的命令（带 ▶ 执行按钮）",
         fence="```wsl\nls -la\n```",
         anchor="ls -la",
@@ -94,6 +99,7 @@ TEMPLATES: list[PluginTemplate] = [
     ),
     PluginTemplate(
         name="powershell",
+        menu_description="在 PowerShell 中执行命令",
         aliases=("ps", "pwsh"),
         summary="在 PowerShell 终端执行的命令（带 ▶ 执行按钮）",
         fence="```powershell\nGet-ChildItem\n```",
@@ -107,6 +113,7 @@ TEMPLATES: list[PluginTemplate] = [
     ),
     PluginTemplate(
         name="tasklist",
+        menu_description="管理任务清单、状态和执行结果",
         summary="交互式任务列表（参数区 name = 标题；状态下拉框直选，可写回文件；小括号 = 本地执行不交给 AI）",
         fence=(
             "```tasklist { name: \"任务列表\" }\n"
@@ -139,6 +146,7 @@ TEMPLATES: list[PluginTemplate] = [
     ),
     PluginTemplate(
         name="flowchart",
+        menu_description="定义任务节点与执行顺序",
         aliases=("flowchart_ai",),
         summary="AI 流水线定义（参数区 name = 引用名；节点五态，按 --> 推进；正文嵌命令围栏时外层用 4 反引号）",
         fence=(
@@ -162,6 +170,7 @@ TEMPLATES: list[PluginTemplate] = [
     ),
     PluginTemplate(
         name="flowref",
+        menu_description="引用并执行已定义的工作流",
         summary="引用一条流水线（替代 @FLOW；可写任意位置，卡片/此处挂 ▶ 执行流程按钮）",
         fence="```flowref { name: \"流程名\" }\n```",
         anchor="流程名",
@@ -170,12 +179,14 @@ TEMPLATES: list[PluginTemplate] = [
             "参数：name = 引用的流水线名（必填）；task 可省——省略时归属所在任务（散文中 = 默认站点）。\n"
             "围栏正文（可选）= 私有提示词：执行时作为该调用处的「本次目标」，只归这个引用、"
             "同名流水线的其它引用不共享；正文里要放代码围栏时本围栏外层用 4 个反引号。\n"
+            "执行时默认合并所属任务的普通正文、当前引用的私有提示词及输入框补充要求；其他插件围栏不作为共享正文。\n"
             "仅支持新围栏参数语法；旧写法会显示红色错误提示。\n"
             "渲染：轻量引用块（私有提示词显示在块内）+ ▶ 执行流程；执行时 flow_status 状态清单自动物化在引用处。"
         ),
     ),
     PluginTemplate(
         name="flow_status",
+        menu_description="查看工作流节点状态与进度",
         summary="调用处的节点状态清单（图 + 勾选清单都在这里，状态按 (name, task) 各自独立）",
         fence=(
             "```flow_status { name: \"流程名\", task: \"任务标题\" }\n"
@@ -193,17 +204,20 @@ TEMPLATES: list[PluginTemplate] = [
     ),
     PluginTemplate(
         name="lesson",
-        summary="加载经验目录里的 .md（param 替换文件内 {{project}} 占位）",
+        menu_description="加载经验模板，支持传参和执行命令",
+        summary="加载可传参的经验模板，内部命令可直接执行",
         fence="```lesson { name: \"经验名\" }\n```",
         anchor="经验名",
         usage=(
-            "参数：name = 经验目录里的 .md 文件名；param 可选——单值替换文件内的 {{project}} 占位。\n"
+            "参数：name = 经验目录里的 .md 文件名；param 替换 {{project}}，省略时使用当前项目目录。\n"
+            "内置变量：{{lesson_dir}} = 本经验文件所在目录，可用于定位配套脚本。\n"
             "仅支持新围栏参数语法；旧写法会显示红色错误提示。\n"
-            "渲染：折叠块显示经验文件内容。"
+            "渲染：折叠块显示模板内容；内部 powershell/gitbash/wsl 命令提供执行按钮。"
         ),
     ),
     PluginTemplate(
         name="output",
+        menu_description="展示指定文件的输出内容",
         summary="折叠展示输出文件内容（路径相对项目根；show_title: false 可去标题）",
         fence="```output { path: \".worknode/output/report.md\" }\n```",
         anchor=".worknode/output/report.md",
@@ -216,6 +230,7 @@ TEMPLATES: list[PluginTemplate] = [
     ),
     PluginTemplate(
         name="output_show",
+        menu_description="展示带标题的文件输出",
         summary="手动显示某个输出文件（带标题；已合并进 output 的 show_title，注册名保留）",
         fence="```output_show { path: \".worknode/output/report.md\" }\n```",
         anchor=".worknode/output/report.md",
@@ -227,6 +242,7 @@ TEMPLATES: list[PluginTemplate] = [
     ),
     PluginTemplate(
         name="inout",
+        menu_description="对照显示输入与输出",
         summary="IN/OUT 输入输出对照（首行标题 + IN:/OUT: 两段）",
         fence="```inout\n输入输出\nIN:\n输入内容\nOUT:\n输出内容\n```",
         anchor="输入内容",
@@ -238,6 +254,7 @@ TEMPLATES: list[PluginTemplate] = [
     ),
     PluginTemplate(
         name="action",
+        menu_description="折叠展示操作结果与详情",
         summary="操作结果折叠块（首行摘要可带 ✅/❌ 前缀）",
         fence="```action\n✅ 操作摘要\n操作详情\n```",
         anchor="操作摘要",

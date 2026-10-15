@@ -83,6 +83,7 @@ def compile_flow(content, ctx):
 
 def compile_ref(content, ctx):
     from .flowchart_ai import parse_flowchart_fences
+    from .prompt_context import task_prose
 
     name = str(ctx.args.get("name", ""))
     if not name or name in ctx.reference_stack:
@@ -100,7 +101,8 @@ def compile_ref(content, ctx):
         dict(name=name, direction=c.direction),
         replace(ctx, reference_stack=ctx.reference_stack + (name,)),
     )
-    if content.strip():
+    content = task_prose(content)
+    if content:
         plan = {
             **plan,
             "steps": [

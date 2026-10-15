@@ -29,6 +29,7 @@ Thumbs.db
 # Project specific
 *.log
 config/settings.json
+/project_dirs.json
 
 # 运行产物不入库（hypium 截图/报告 + 按需从 aliyun 动态下载的 tree-sitter grammar）。
 # 注意：不整体忽略 .worknode/ —— 其下 skills/*.md 是用户主动放置、要入库的技能文件。

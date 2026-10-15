@@ -16,15 +16,17 @@ import markdown as md_lib
 from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
-    QButtonGroup, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
-    QListView, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
+    QButtonGroup, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
+    QListView, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton,
     QTabWidget, QTextEdit, QVBoxLayout, QWidget,
 )
 
 from config.settings import load_settings
 from core.ai_module import is_claude_running
-from core.project.project_manager import create_project, list_projects
+from core.project.project_manager import create_project, ensure_project
+from core.project.project_registry import project_entries, register_project_dir
 from core.project.project_stats import ProjectStatsCache, project_status
+from core.project.subproject_links import project_subprojects
 from ui.components.project_card import CARD_HEIGHT, CARD_WIDTH, ProjectCard
 
 # 筛选胶囊（label, key）：key 进 _cur_pill / PILL_MATCH；「最近使用」额外
@@ -52,10 +54,42 @@ PILL_MATCH = {
 POLL_INTERVAL_MS = 5000
 
 
+class _ProjectGrid(QListWidget):
+    """Distribute complete columns across the viewport, keeping card gaps uniform."""
+
+    def fit_columns(self):
+        if not self.count():
+            return
+        width = self.viewport().width()
+        gap = self.spacing() * 2
+        # Reserve scrollbar space when choosing column count so showing/hiding
+        # the scrollbar cannot alternate between one and two columns.
+        available = self.maximumViewportSize().width() - self.verticalScrollBar().sizeHint().width()
+        width = min(width, max(1, available))
+        columns = max(1, available // CARD_WIDTH)
+        cell_width = max(1, (width - 1) // columns)
+        card_width = max(1, cell_width - gap)
+        grid_size = QSize(cell_width, CARD_HEIGHT + gap)
+        if self.gridSize() != grid_size:
+            self.setGridSize(grid_size)
+        for index in range(self.count()):
+            item = self.item(index)
+            size = QSize(card_width, CARD_HEIGHT)
+            if item.sizeHint() != size:
+                item.setSizeHint(size)
+            card = self.itemWidget(item)
+            if card is not None and card.width() != card_width:
+                card.setFixedWidth(card_width)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit_columns()
+
+
 class ProjectPickerPage(QWidget):
     """项目选择页（固定第 0 个 Tab，不可关闭）。"""
 
-    # 请求打开项目（参数为项目名，不含路径）。MainWindow 据此创建/切换 Tab
+    # 请求打开项目（工作区项目传名称，注册的目录项目传绝对路径）。
     open_project_requested = pyqtSignal(str)
 
     def __init__(self, parent=None):
@@ -88,7 +122,20 @@ class ProjectPickerPage(QWidget):
         # ---- 顶部标题 + 工具栏（主题 QSS 统一，不硬编码颜色）----
         title = QLabel("📁 选择一个项目开始工作")
         title.setObjectName("pickerTitle")
-        layout.addWidget(title)
+        heading_layout = QHBoxLayout()
+        heading_layout.addWidget(title)
+        heading_layout.addStretch()
+
+        new_btn = QPushButton("➕ 新建项目")
+        new_btn.setToolTip("创建一个新项目并打开其标签页")
+        new_btn.clicked.connect(self._create_project)
+        heading_layout.addWidget(new_btn)
+
+        directory_btn = QPushButton("📂 打开目录")
+        directory_btn.setToolTip("选择已有目录创建项目，并保留在首页")
+        directory_btn.clicked.connect(self._open_directory)
+        heading_layout.addWidget(directory_btn)
+        layout.addLayout(heading_layout)
 
         hint = QLabel("点开一个项目会自动创建独立标签页，可并行处理多个项目")
         hint.setObjectName("mutedText")
@@ -128,18 +175,13 @@ class ProjectPickerPage(QWidget):
         refresh_btn.clicked.connect(self.refresh)
         top_layout.addWidget(refresh_btn)
 
-        new_btn = QPushButton("➕ 新建项目")
-        new_btn.setToolTip("创建一个新项目并打开其标签页")
-        new_btn.clicked.connect(self._create_project)
-        top_layout.addWidget(new_btn)
-
         layout.addLayout(top_layout)
         layout.addSpacing(4)
 
         # ---- 项目卡片矩阵（IconMode 自动换行网格：一行多卡而非单列全宽；
         #      单击卡片直接打开；itemActivated 兜底键盘 Enter；
         #      主题 QSS 的 #projectList / #projectCard* 提供配色）----
-        self.project_list = QListWidget()
+        self.project_list = _ProjectGrid()
         self.project_list.setObjectName("projectList")
         self.project_list.setFont(self._list_font())
         # 矩阵排布：IconMode + 换行 → 按宽度逐行铺放（Adjust 随窗口重排）；
@@ -175,6 +217,10 @@ class ProjectPickerPage(QWidget):
         """进入「开始工作」页时刷新项目列表。"""
         self.refresh()
 
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.refresh()
+
     def refresh(self) -> None:
         """重新扫描工作区目录，以项目卡片填充列表。
 
@@ -194,7 +240,11 @@ class ProjectPickerPage(QWidget):
         """
         settings = load_settings()
         self._workspace_dir = settings.workspace_dir
-        projects = [p for p in list_projects(settings.workspace_dir) if p != "WorkNode"]
+        try:
+            projects = project_entries(settings.workspace_dir)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "提示", f"读取项目目录失败：{exc}")
+            return
         if self._pill_key() == "recent":
 
             def _recency(name: str) -> str:
@@ -217,8 +267,15 @@ class ProjectPickerPage(QWidget):
             stats = self._stats_cache.get(project_dir, name)
             self._running[name] = running
             self._miss[name] = 0
-            card = ProjectCard(name, stats, running)
+            card = ProjectCard(os.path.basename(os.path.normpath(name)) or name, stats, running)
+            card.setToolTip(project_dir)
             card.clicked.connect(lambda _n=name: self._open_by_name(_n))
+            try:
+                card.set_subproject_count(len(project_subprojects(project_dir)))
+            except (OSError, ValueError):
+                card.set_subproject_count(0, failed=True)
+            card.subprojects_requested.connect(
+                lambda point, _n=name, _c=card: self._show_subprojects(_n, _c, point))
             item = QListWidgetItem()
             item.setData(Qt.ItemDataRole.UserRole, name)
             item.setData(Qt.ItemDataRole.UserRole + 1, stats)
@@ -229,6 +286,7 @@ class ProjectPickerPage(QWidget):
         if current in projects:
             self._select_name(current)
         self._apply_filter()
+        self.project_list.fit_columns()
 
     # ------------------------------------------------------------------
     # 筛选 / 搜索 / 运行态轮询（2026-09 改版）
@@ -281,7 +339,7 @@ class ProjectPickerPage(QWidget):
         - shown 翻转才重跑 ``_apply_filter``（进行中/报错胶囊下运行态变
           化要跟着显隐）。
         """
-        if not self.isVisible() or not self._workspace_dir:
+        if not self.isVisible() or not self.project_list.count():
             return
         changed = False
         for i in range(self.project_list.count()):
@@ -317,6 +375,33 @@ class ProjectPickerPage(QWidget):
         if name:
             self.open_project_requested.emit(name)
 
+    def _show_subprojects(self, name, card, point) -> None:
+        from ui.components.work_tree_menu import add_subproject_menu
+
+        directory = os.path.join(self._workspace_dir, name)
+        try:
+            projects = project_subprojects(directory)
+        except (OSError, ValueError) as exc:
+            card.set_subproject_count(0, failed=True)
+            QMessageBox.warning(self, "打开子项目", f"读取子项目列表失败：{exc}")
+            return
+        card.set_subproject_count(len(projects))
+        parent_menu = QMenu(card)
+        menu = add_subproject_menu(parent_menu, projects, self._open_subproject)
+        if menu is None:
+            menu = parent_menu
+            menu.addAction("暂无关联子项目").setEnabled(False)
+        try:
+            menu.exec(point)
+        finally:
+            parent_menu.deleteLater()
+
+    def _open_subproject(self, directory: str) -> None:
+        if not os.path.isdir(directory) or not os.path.isfile(os.path.join(directory, '.worknode', 'schedule.md')):
+            QMessageBox.warning(self, "打开子项目", "子项目目录或任务计划不存在：" + directory)
+            return
+        self.open_project_requested.emit(os.path.abspath(directory))
+
     def _selected_name(self) -> str:
         item = self.project_list.currentItem()
         return item.data(Qt.ItemDataRole.UserRole) if item else ""
@@ -341,6 +426,26 @@ class ProjectPickerPage(QWidget):
     # ------------------------------------------------------------------
     # 新建项目（自原开始工作面板迁移；创建成功后刷新并请求打开新 Tab）
     # ------------------------------------------------------------------
+    def _open_directory(self) -> None:
+        settings = load_settings()
+        directory = QFileDialog.getExistingDirectory(
+            self, "选择目录创建项目", settings.workspace_dir or os.path.expanduser("~")
+        )
+        if not directory:
+            return
+        directory = os.path.abspath(directory)
+        try:
+            project = ensure_project(directory)
+            if project is None:
+                raise ValueError("无法加载所选目录的项目计划")
+            register_project_dir(directory)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "提示", f"从目录创建项目失败：{exc}")
+            return
+        self.refresh()
+        self._select_name(directory)
+        self.open_project_requested.emit(directory)
+
     def _create_project(self) -> None:
         dialog = QDialog(self)
         dialog.setWindowTitle("创建新项目")

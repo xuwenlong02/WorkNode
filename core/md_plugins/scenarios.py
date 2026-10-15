@@ -403,7 +403,9 @@ SCENARIOS: dict[str, tuple[PluginScenario, ...]] = {
                 "```lesson { name: \"鸿蒙适配要点\", param: \"本项目\" }\n"
                 "```\n"
                 "\n"
-                "- `param` 可选——单值替换文件内的 {{project}} 占位\n"
+                "- `param` 替换文件内的 {{project}}，省略时使用当前项目目录\n"
+                "- {{lesson_dir}} 自动填入经验文件目录，方便调用配套脚本\n"
+                "- 内部 powershell/gitbash/wsl 围栏显示执行按钮，点击时执行已替换参数的命令\n"
                 "- 渲染成折叠块显示文件内容；帮助示例没配真实经验目录 → 渲染成"
                 "⚠️ 占位提示（真机上加载文件内容）\n"
             ),
@@ -509,7 +511,7 @@ SCENARIOS['loop'] = (PluginScenario(title='按容器并发处理多个仓库', m
     '队列和列表按顺序，栈从末项开始。每项使用独立会话，节点在该项内顺序执行。\n\n'
     + template_for('loop').fence + '\n\n'
     '在执行区使用 flowref {name: 流程名} 围栏引用已有流程；可连续引用多个流程，用 ### 标题分隔自然语言任务，技能要求写入任务正文。'
-    '流程可来自文档或 AI 配置的预定义任务，执行章节也可内嵌 flowchart（外层增加反引号）。'
+    '流程可来自文档或 AI 配置的预定义工作流，执行章节也可内嵌 flowchart（外层增加反引号）。'
 )),)
 
 

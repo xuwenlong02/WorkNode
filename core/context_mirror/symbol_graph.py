@@ -95,6 +95,9 @@ class SymbolInfo:
     returns: str = ""
     doc: str = ""
     static: bool = False
+    signature: str = ""
+    metadata_truncated: list[str] = field(default_factory=list)
+    declarations: list[dict] = field(default_factory=list)
 
     @property
     def qualified(self) -> str:
@@ -174,6 +177,16 @@ class SymbolGraph:
             existing.params = s.params
         if s.returns and not existing.returns:
             existing.returns = s.returns
+        if s.doc and not existing.doc:
+            existing.doc = s.doc
+        from .symbol_metadata import MAX_DECLARATIONS
+        for declaration in s.declarations:
+            if declaration in existing.declarations:
+                continue
+            if len(existing.declarations) < MAX_DECLARATIONS:
+                existing.declarations.append(declaration)
+            elif 'declarations' not in existing.metadata_truncated:
+                existing.metadata_truncated.append('declarations')
         return existing
 
     def add_call(self, e: CallEdge) -> None:
@@ -495,6 +508,11 @@ def _cpp_declarator_name(node) -> dict | None:
     """C/C++ 函数声明名：identifier(自由) / field_identifier(成员) / qualified_identifier(::Foo::greet) / destructor / operator。"""
     # 找 function_declarator
     decl = _child_of_type(node, "function_declarator")
+    if decl is None:
+        from .symbol_metadata import _declarator
+        candidate = _declarator(node)
+        if _nd_type(candidate) == 'function_declarator':
+            decl = candidate
     if decl is None:
         # field_declaration 里 declarator 可能直接是函数声明
         for ch in _named_children(node):
@@ -958,6 +976,8 @@ def _iter_file_defs(lang: str, tree, ctx: _Ctx, file_syms: dict[str, list[Symbol
                     graph: SymbolGraph, rel: str, canon: str) -> None:
     """第一遍：收集全部 DEF（含类链、函数局部名），供第二遍调用解析用。"""
     root = tree.root_node
+    from .symbol_metadata import declaration_metadata
+    source = b' ' * root.start_byte + root.text
 
     def _walk(node, c: _Ctx):
         if node is None:
@@ -973,10 +993,13 @@ def _iter_file_defs(lang: str, tree, ctx: _Ctx, file_syms: dict[str, list[Symbol
                 continue
             line, col = _start_pt(d["node"])
             eline, ecol = _end_pt(d["node"])
+            metadata = declaration_metadata(d['node'], source, lang, d['kind'])
             si = SymbolInfo(
                 key=_mk_key(canon, d["owner"], name), name=name, kind=d["kind"],
                 file=canon, rel=rel, line=line, col=col, end_line=eline, end_col=ecol,
                 scope_chain=d["owner"], sites=[(line, col)],
+                **metadata,
+                declarations=[dict(line=line, end_line=eline, **metadata)],
             )
             graph.add_symbol(si)
             file_syms.setdefault(name, [])
@@ -1395,7 +1418,7 @@ def _scan_file(abs_path: str, project_dir: str, graph: SymbolGraph,
     _extract_edges(lang, tree, ctx, graph, file_syms, rel, canon, import_alias)
 
 
-def build_symbol_graph(project_dir: str, file_ast_cache: dict | None = None) -> SymbolGraph:
+def build_symbol_graph(project_dir: str, file_ast_cache: dict | None = None, file_filter=None, source_files=None) -> SymbolGraph:
     """项目符号级调用/继承图。
 
     - 复用 graph.py 的 ``_iter_source_files``（跳过 SKIP_DIRS、软上限）、``_get_parser``
@@ -1404,6 +1427,8 @@ def build_symbol_graph(project_dir: str, file_ast_cache: dict | None = None) -> 
     - ``file_ast_cache`` 可选：``{canon: tree}`` 复用已解析的 tree（对话框「加载」时传）。
     """
     graph = SymbolGraph()
-    for abs_path in _iter_source_files(project_dir):
+    for abs_path in (source_files if source_files is not None else _iter_source_files(project_dir)):
+        if file_filter is not None and not file_filter(abs_path):
+            continue
         _scan_file(abs_path, project_dir, graph, file_ast_cache)
     return graph

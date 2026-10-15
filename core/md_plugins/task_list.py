@@ -605,12 +605,9 @@ def find_task_for_flow(
         return None
     want = (task_title or "").strip()
     for t in tasks:
-        ref = find_task_flow_ref(t.body)
-        if ref is None or ref[0] != target:
-            continue
-        if want and (ref[1] or t.title) != want:
-            continue
-        return t
+        for ref_name, ref_task, _kind, _line, _insert in document_flow_sites(t.body):
+            if ref_name == target and (not want or (ref_task or t.title) == want):
+                return t
     return None
 
 

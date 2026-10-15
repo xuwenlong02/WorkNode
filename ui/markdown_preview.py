@@ -29,7 +29,8 @@ from core.ai_module.ai_run_group import (
 )
 from core.md_plugins.exec_fences import extract_exec_fences
 from core.md_plugins.flowchart_ai import FLOW_STATUS_ALL, NOT_SUBMITTED_STATUSES, flow_status_label
-from core.md_plugins import PluginContext, extract_plugin_fences, restore_plugin_tokens
+from core.md_plugins import PluginContext, extract_plugin_fences, restore_plugin_tokens, render_markdown
+from core.md_plugins.lesson import expand_lesson_template
 from core.md_plugins.builtins import build_flow_run_button, build_local_run_button
 from core.md_plugins.plugin import get as plugin_get
 from core.md_plugins.task_list import (
@@ -170,6 +171,11 @@ class _JsBridge(QObject):
     """JavaScript 桥接对象，用于接收前端点击事件"""
     execute_with_code_requested = pyqtSignal(int, str, str)
     view_analysis_requested = pyqtSignal(str)
+    session_cards_requested = pyqtSignal(str, str)
+
+    @pyqtSlot(str, str)
+    def onSessionCards(self, project_dir: str, session_id: str):
+        self.session_cards_requested.emit(project_dir, session_id)
 
     @pyqtSlot(str)
     def onViewAnalysis(self, owner):
@@ -194,7 +200,7 @@ class _JsBridge(QObject):
     # 只按节点 id 写回会改错那个调用处。
     flow_toggle_requested = pyqtSignal(str, str, str, str)
     # (流水线名, 任务标题)：点了「▶ 执行流程」，由宿主的执行器逐节点串行跑
-    flow_run_requested = pyqtSignal(str, str)
+    flow_run_requested = pyqtSignal(str, str, str)
     loop_action_requested = pyqtSignal(str, str)
     # (任务标题)：点了本地执行任务卡片上的「▶ 本地执行」——宿主直接跑任务
     # 正文里的命令围栏（不经 AI）
@@ -263,9 +269,10 @@ class _JsBridge(QObject):
         self.loop_action_requested.emit(key, action)
 
     @pyqtSlot(str, str)
-    def onFlowRun(self, name: str, task_title: str):
+    @pyqtSlot(str, str, str)
+    def onFlowRun(self, name: str, task_title: str, viewport: str = ""):
         """「▶ 执行流程」点击回调（流水线名 + 归属任务标题）"""
-        self.flow_run_requested.emit(name, task_title)
+        self.flow_run_requested.emit(name, task_title, viewport)
 
     @pyqtSlot(str)
     def onTaskRun(self, title: str):
@@ -325,6 +332,7 @@ class _JsBridge(QObject):
 
 
 class MarkdownPreview(QWidget):
+    session_cards_requested = pyqtSignal(str, str)
     """
     Markdown 预览控件，基于 QWebEngineView 增强渲染。
     支持代码块高亮、表格、TOC 等，同时为 wsl/powershell/gitbash 代码块添加执行按钮。
@@ -432,6 +440,7 @@ class MarkdownPreview(QWidget):
         # （标记只在切换时补写，见 _switch_run_marker）。
         self._run_labels: dict[str, tuple[str, int]] = {}
         self._run_statuses: dict[str, str] = {}
+        self._running_phase_runs: set[str] = set()
         # 最近一次真正写进 _buffer/_append_log 的标记所属 run（"" = 尚未写/已收尾）。
         # 它是「内容归属只在切换时才补一行标记」的依据，与落盘的标记行同源。
         self._last_marker_run_id: str = ""
@@ -492,7 +501,7 @@ class MarkdownPreview(QWidget):
     def enable_inline_edit(self) -> None:
         """开启「双击渲染块 → 就地编辑源码」交互（开始工作的步骤预览页）。
 
-        开启后渲染时才会给插件块/任务列表/普通代码块注入 data-wb-edit 标记；
+        开启后给普通文字、插件块、任务列表及代码块注入 data-wb-edit 标记；
         只读预览（ai_out / 技能面板等）不调用本方法，行为与从前完全一致。
         """
         self._inline_edit = True
@@ -586,10 +595,11 @@ class MarkdownPreview(QWidget):
         self._bridge.task_toggle_requested.connect(self.task_toggle_requested)
         self._bridge.task_context_requested.connect(self._on_task_context)
         self._bridge.view_analysis_requested.connect(self._view_source_analysis)
+        self._bridge.session_cards_requested.connect(self.session_cards_requested)
         self._bridge.task_edit_requested.connect(self._on_task_edit)
-        self._bridge.plugin_context_requested.connect(lambda idx, raw, row, scroll, occurrence: self._on_task_context(idx, row, scroll, raw, occurrence))
+        self._bridge.plugin_context_requested.connect(self._on_plugin_context)
         self._bridge.flow_toggle_requested.connect(self.flow_toggle_requested)
-        self._bridge.flow_run_requested.connect(self.flow_run_requested)
+        self._bridge.flow_run_requested.connect(self._on_flow_run_view)
         self._bridge.loop_action_requested.connect(self.loop_action_requested)
         self._bridge.task_run_requested.connect(self.task_run_requested)
         self._bridge.pending_process_requested.connect(self.pending_process_requested)
@@ -886,12 +896,33 @@ class MarkdownPreview(QWidget):
                 top: Math.round(el && el.getBoundingClientRect ? el.getBoundingClientRect().top : 0)
             });
         }
+        function wbPluginSourceOwner(plugin, block) {
+            // A lesson/output may render plugins loaded from another file. Its
+            // contents belong to the referencing plugin, not to this document.
+            var parent = plugin && plugin.parentElement;
+            while (parent && block && parent !== block.parentElement) {
+                if (parent.dataset.wbPluginContainer === 'false') plugin = parent;
+                if (parent === block) break;
+                parent = parent.parentElement;
+            }
+            return plugin;
+        }
         document.addEventListener('contextmenu', function(ev) {
-            var block = ev.target.closest('[data-wb-edit]');
-            if (!block || !bridge || block.closest('.wb-editing, .wb-edit-preview')) return;
-            var plugin = ev.target.closest('[data-wb-plugin-source]');
+            if (!bridge || ev.target.closest('textarea, input, select, [contenteditable="true"], .wb-editing, .wb-edit-preview')) return;
+            var nearest = ev.target.closest('[data-wb-plugin-source]');
+            var block = nearest ? nearest.closest('[data-wb-edit]') : ev.target.closest('[data-wb-edit]');
+            var plugin = wbPluginSourceOwner(nearest, block);
             if (ev.target.closest('[data-plugin-instance]')) plugin = block;
-            if (!plugin) return;
+            if (!plugin || !block) {
+                // 文档标记仅在可编辑预览中存在，也覆盖空任务和页面外围留白。
+                var doc = document.querySelector('[data-wb-document]');
+                if (!doc || document.querySelector('.wb-editing, .wb-edit-preview')) return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                bridge.onTaskContext(doc.dataset.wbEdit, -1, wbScrollAnchor(null));
+                return;
+            }
+            if (block.closest('.wb-editing, .wb-edit-preview')) return;
             var body = plugin.querySelector('.task-list-body');
             var item = ev.target.closest('.task-item');
             var rows = body ? Array.from(body.children).filter(function(el) { return el.classList.contains('task-item'); }) : [];
@@ -899,10 +930,10 @@ class MarkdownPreview(QWidget):
             ev.stopPropagation();
             var raw = new TextDecoder().decode(Uint8Array.from(atob(plugin.dataset.wbPluginSource), function(c) { return c.charCodeAt(0); }));
             var matches = [block].concat(Array.from(block.querySelectorAll('[data-wb-plugin-source]'))).filter(function(el) {
-                return el.dataset.wbPluginSource === plugin.dataset.wbPluginSource;
+                return el.dataset.wbPluginSource === plugin.dataset.wbPluginSource && wbPluginSourceOwner(el, block) === el;
             });
             bridge.onPluginContext(block.dataset.wbEdit, raw, rows.indexOf(item), wbScrollAnchor(block), matches.indexOf(plugin));
-        });
+        }, true);
 
         function onTaskStatusChange(sel) {
             if (sel.closest('[data-plugin-instance]') || sel.disabled) return;
@@ -923,7 +954,7 @@ class MarkdownPreview(QWidget):
         // 流水线名之外还必须带上归属任务标题，否则会改错那个调用处。
         // 元素自身先查（清单行/按钮都带 data-flow-*），再回退到最近的 .flow-block。
         function flowOwner(el) {
-            var scope = (el && el.closest) ? el.closest('.flow-block') : null;
+            var scope = (el && el.closest) ? el.closest('[data-flow-name]') : null;
             var src = (el && el.getAttribute && el.getAttribute('data-flow-name')) ? el : scope;
             if (!src || !src.getAttribute) return { name: '', task: '' };
             return {
@@ -967,11 +998,14 @@ class MarkdownPreview(QWidget):
             if (match) {
                 var phase = match[1];
                 if (root.dataset.outputPhase === phase) return;
+                if (root._phaseBody && root.dataset.outputPhase === 'analysis')
+                    root._phaseBody.parentElement.open = false;
                 root.dataset.outputPhase = phase;
                 root._phaseBody = null;
                 if (phase === 'plain') return;
                 var group = document.createElement(phase === 'analysis' ? 'details' : 'section');
                 group.className = 'ai-phase ai-phase-' + phase;
+                if (phase === 'analysis') group.open = true;
                 var heading = document.createElement(phase === 'analysis' ? 'summary' : 'h3');
                 heading.textContent = {analysis:'思考与分析', development:'开发修改', summary:'总结'}[phase];
                 group.appendChild(heading);
@@ -1070,7 +1104,8 @@ class MarkdownPreview(QWidget):
             if (!btn) return;
             if (btn.closest('[data-plugin-instance]') || btn.disabled) return;
             var owner = flowOwner(btn);
-            if (owner.name && bridge) bridge.onFlowRun(owner.name, owner.task);
+            if (owner.name && bridge) bridge.onFlowRun(owner.name, owner.task,
+                wbScrollAnchor(btn.closest('[data-wb-edit]') || btn));
         }
 
         // 「▶ 本地执行」：本地执行任务的按钮（宿主直接跑任务正文里的命令围栏，
@@ -1103,6 +1138,10 @@ class MarkdownPreview(QWidget):
             var pop = flowPopoverEl();
             pop.innerHTML = '';
             var clone = payload.cloneNode(true);
+            // 浮层挂在 body 下，必须携带原调用处，状态修改才不会丢失归属。
+            var owner = flowOwner(node);
+            clone.setAttribute('data-flow-name', owner.name);
+            clone.setAttribute('data-flow-task', owner.task);
             clone.removeAttribute('hidden');
             pop.appendChild(clone);
             pop.style.display = 'block';
@@ -1188,7 +1227,7 @@ class MarkdownPreview(QWidget):
         }
 
         // ===== Typora 式双击就地编辑 =====
-        // 只有带 data-wb-edit 的渲染块（插件块/任务列表/普通代码块，由 Python
+        // 只有带 data-wb-edit 的渲染块（普通文字/插件/任务/代码，由 Python
         // 在渲染时注入）会响应；只读预览（ai_out 等）没有该属性，双击无反应。
         // 编辑态完全由页面维护（备份 outerHTML + textarea），未改动/取消就在
         // 页面内还原（不触发整页重渲）；改动了才经 bridge 上报宿主写回源文件。
@@ -1252,6 +1291,10 @@ class MarkdownPreview(QWidget):
             while (el.firstChild) el.removeChild(el.firstChild);
             el.classList.add('wb-editing');
             el.appendChild(ta);
+            var hint = document.createElement('div');
+            hint.className = 'wb-edit-hint';
+            hint.textContent = 'Ctrl+Enter 保存 · Esc 取消 · 点击其他位置保存';
+            el.appendChild(hint);
             var preview = document.createElement('div');
             preview.className = 'wb-edit-preview';
             preview.setAttribute('inert', '');
@@ -1408,13 +1451,18 @@ class MarkdownPreview(QWidget):
             border-radius: 4px;
         }
         /* 双击就地编辑：可编辑块的悬停提示 + 编辑态 textarea */
-        [data-wb-edit]:hover {
+        [data-wb-edit]:not([data-wb-document]):hover {
             outline: 1px dashed #9ec3f0;
             outline-offset: 2px;
         }
         .wb-editing {
             outline: 2px solid #2f6fdb !important;
             outline-offset: 2px;
+        }
+        .wb-edit-hint {
+            font-size: 12px;
+            opacity: .7;
+            margin-top: 6px;
         }
         .test-step-gallery { border: 1px solid #8885; border-radius: 8px; padding: 12px; margin: 12px 0; }
         .test-step-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -2747,6 +2795,11 @@ class MarkdownPreview(QWidget):
         dialog.exec()
 
     def _on_task_context(self, idx: str, row: int, scroll: str, target_raw=None, occurrence=0) -> None:
+        """Compatibility entry for task/blank-area events from older previews."""
+        MarkdownPreview._on_plugin_context(self, idx, target_raw, row, scroll, occurrence)
+
+    def _on_plugin_context(self, idx: str, target_raw, row: int, scroll: str, occurrence=0) -> None:
+        """Shared context menu for every registered plugin, independent of tasklists."""
         if not self._inline_edit:
             return
         try:
@@ -2754,25 +2807,53 @@ class MarkdownPreview(QWidget):
         except ValueError:
             return
         if not entry or entry.get('kind') != 'plugin':
+            if entry and entry.get('kind') == 'document':
+                self._on_document_context(idx, entry, scroll)
             return
+        entry = dict(entry)
         from core.md_plugins.tasklist_edit import edit_tasklist
-        raw = target_raw or entry['raw']
+        source = entry.get('plugin_source', entry['raw'])
+        raw = target_raw or source
         from core.md_plugins.nesting import compatible_children, insert_child, replace_nested, inside_loop
         from core.md_plugins.process import _PLUGIN_FENCE_RE
         match = _PLUGIN_FENCE_RE.fullmatch(raw.strip())
         if not match:
             return
-        is_tasks = match['info'] == 'tasklist'
         token = self._last_render_token
         menu = QMenu(self)
-        add = menu.addAction("新增任务" if row < 0 else "在此任务后新增") if is_tasks else None
-        delete = menu.addAction("删除此任务（含正文）") if is_tasks and row >= 0 else None
-        children = compatible_children(raw, inside_loop=inside_loop(entry['raw'], raw))
-        submenu = menu.addMenu('🧩 添加插件')
-        submenu.setEnabled(bool(children))
-        actions = {submenu.addAction(name): name for name in children}
+        from ui.components.plugin_menu import plugin_context_actions
+        children = compatible_children(raw, inside_loop=inside_loop(source, raw))
+        common = plugin_context_actions(menu, match['info'], children=children, row=row)
+        settings, edit_plugin = common['settings'], common['edit']
+        add, edit_task, delete = (common.get(key) for key in ('add_task', 'edit_task', 'delete_task'))
+        delete_plugin, actions = common['delete'], common['children']
         chosen = menu.exec(QCursor.pos())
         if chosen is None:
+            return
+        if chosen is common['copy']:
+            from PyQt6.QtWidgets import QApplication
+            QApplication.clipboard().setText(raw)
+            return
+        if chosen in (settings, edit_plugin, edit_task):
+            if self._last_render_token != token or self.editable_source(int(idx)) != entry:
+                QMessageBox.information(self, "任务已变化", "请在当前插件上重新打开右键菜单。")
+                return
+            try:
+                replace_nested(source, raw, raw, occurrence)
+                if chosen is edit_task:
+                    self._on_task_edit(idx, raw, row, scroll, occurrence)
+                    return
+                from ui.components.plugin_edit_dialog import PluginEditDialog
+                def save(updated):
+                    if self._last_render_token != token or self.editable_source(int(idx)) != entry:
+                        raise ValueError('插件已在编辑期间变化，请保留输入并基于最新插件重新打开设置')
+                    updated = replace_nested(source, raw, updated, occurrence)
+                    if updated != source:
+                        self.edit_block_committed.emit(idx, updated, scroll)
+                dialog = PluginEditDialog(raw, save, self, edit_content=chosen is edit_plugin)
+                dialog.exec()
+            except ValueError as exc:
+                QMessageBox.information(self, "无法修改插件", str(exc))
             return
         title = ""
         local = False
@@ -2791,22 +2872,63 @@ class MarkdownPreview(QWidget):
             if not accepted or not title.strip():
                 return
             self._pending_task_input = (title, local)
-        elif chosen is not delete:
+        elif chosen not in (delete, delete_plugin):
             return
         # 菜单/输入框开启期间可能有状态回写或步骤切换；过期菜单不写新文档。
         if self._last_render_token != token or self.editable_source(int(idx)) != entry:
             QMessageBox.information(self, "任务已变化", "请在当前列表上重新打开右键菜单。新增内容已保留，再次新增时可继续编辑。" if chosen is add else "请在当前列表上重新打开右键菜单。")
             return
         try:
-            updated = (insert_child(raw, child, row) if chosen in actions else
+            updated = ('' if chosen is delete_plugin else
+                       insert_child(raw, child, row) if chosen in actions else
                        edit_tasklist(raw, 'add' if chosen is add else 'delete', row, title, local=local))
-            updated = replace_nested(entry['raw'], raw, updated, occurrence)
+            updated = replace_nested(source, raw, updated, occurrence)
         except ValueError as exc:
             QMessageBox.information(self, "无法修改任务", str(exc) + ('\n新增内容已保留，再次新增时可继续编辑。' if chosen is add else ''))
             return
         self.edit_block_committed.emit(idx, updated, scroll)
         if chosen is add:
             self._pending_task_input = None
+
+    def _on_document_context(self, idx: str, entry: dict, scroll: str) -> None:
+        """空白处添加插件：追加到当前任务，沿用预览编辑的保存与滚动恢复。"""
+        from core.md_plugins.templates import TEMPLATES
+        from ui.components.plugin_insert_dialog import PluginInsertDialog
+        from ui.components.plugin_menu import add_plugin_menu_item
+
+        entry = dict(entry)
+        token = self._last_render_token
+        menu = QMenu(self)
+        submenu = menu.addMenu('🧩 添加插件')
+        submenu.setToolTipsVisible(True)
+        actions = {}
+        for template in TEMPLATES:
+            action = add_plugin_menu_item(submenu, template)
+            actions[action] = template.name
+        chosen = menu.exec(QCursor.pos())
+        if chosen not in actions:
+            return
+        dlg = PluginInsertDialog(self, plugin_name=actions[chosen])
+        if not dlg.exec():
+            return
+        child, _ = dlg.result_fence()
+        if not child:
+            return
+        if self._last_render_token != token or self.editable_source(int(idx)) != entry:
+            QMessageBox.information(self, "任务已变化", "请在当前任务上重新打开右键菜单。")
+            return
+        raw = entry['raw']
+        newline = '\r\n' if '\r\n' in raw else '\n'
+        child = child.replace('\r\n', '\n').replace('\n', newline)
+        sep = '' if not raw or raw.endswith(newline * 2) else (newline if raw.endswith(newline) else newline * 2)
+        self.edit_block_committed.emit(idx, raw + sep + child, scroll)
+
+    def _on_flow_run_view(self, name: str, task_title: str, viewport: str) -> None:
+        self._flow_start_scroll = self.decode_scroll_restore(viewport) if viewport else None
+        try:
+            self.flow_run_requested.emit(name, task_title)
+        finally:
+            self._flow_start_scroll = None
 
     def set_markdown(self, text: str, restore_scroll: float | dict | None = None) -> None:
         """设置 Markdown 文本并渲染。
@@ -2833,6 +2955,7 @@ class MarkdownPreview(QWidget):
         self._active_run_id = ""
         self._run_labels = {}
         self._run_statuses = {}
+        self._running_phase_runs = set()
         self._last_marker_run_id = ""
         self._render()
         self._page_initialized = True
@@ -2878,6 +3001,7 @@ class MarkdownPreview(QWidget):
         self._active_run_id = ""
         self._run_labels = {}
         self._run_statuses = {}
+        self._running_phase_runs = set()
         self._last_marker_run_id = ""
         self._page_initialized = False
         self._page_ready = True
@@ -2949,6 +3073,7 @@ class MarkdownPreview(QWidget):
         if not run_id:
             return
         self._run_labels[run_id] = (label, color_idx)
+        self._running_phase_runs.add(run_id)
         marker = build_run_marker(run_id, label, color_idx)
         self._buffer += marker
         self._append_log.append(("md", marker))
@@ -2997,6 +3122,7 @@ class MarkdownPreview(QWidget):
         if not run_id:
             return
         self.update_run_status(run_id, '')
+        self._running_phase_runs.discard(run_id)
         if self._active_run_id == run_id:
             self._active_run_id = ""
         # 结束标记 = 「此后不归属任何 run」；下一次输出（哪怕还是这条 run 的迟到
@@ -3018,6 +3144,7 @@ class MarkdownPreview(QWidget):
                 '.ai-run-group[data-run-id="' + {json.dumps(run_id)} + '"]');
             if (!group) return;
             group.setAttribute('data-state', {json.dumps(state)});
+            group.querySelectorAll('details.ai-phase-analysis').forEach(function(el) {{ el.open = false; }});
         }})();
         """
         self.web.page().runJavaScript(js)
@@ -3717,11 +3844,11 @@ class MarkdownPreview(QWidget):
         # 分组只由 _buffer/_append_log 里的标记决定，不靠实时 DOM 记忆——故看门狗
         # 重渲、切 Tab 重载、甚至 _append_log 被塌成单条，都能照样还原分组。
         html = wrap_run_groups(html, body_transform=wrap_output_phases)
-        if self._inline_edit and self._buffer:
+        if self._inline_edit:
             # Prose/headers also support double-click editing; specialized blocks
             # keep their narrower source range through closest('[data-wb-edit]').
             idx = self._register_edit_source("document", self._buffer, self._buffer, 0)
-            html = f'<div data-wb-edit="{idx}">{html}</div>'
+            html = f'<div data-wb-document data-wb-edit="{idx}">{html}</div>'
         full_html = self._html_template.replace("{content}", html)
         self._rendered_buffer = self._buffer
         self._page_ready = False
@@ -3905,6 +4032,16 @@ class MarkdownPreview(QWidget):
             self._repush_pipeline_states()
             for run_id, text in list(self._run_statuses.items()):
                 self.update_run_status(run_id, text)
+            running = list(getattr(self, '_running_phase_runs', ()))
+            if running:
+                self.web.page().runJavaScript("""
+                (function(ids) {
+                    ids.forEach(function(id) {
+                        var root = wbAppendTarget(id);
+                        var tail = root && root.lastElementChild;
+                        if (tail && tail.matches('details.ai-phase-analysis')) tail.open = true;
+                    });
+                })(""" + json.dumps(running) + ");")
             self._apply_pending_scroll()
 
     def _repush_pipeline_states(self) -> None:
@@ -4425,12 +4562,37 @@ class MarkdownPreview(QWidget):
         out.append(html[last:])
         return "".join(out)
 
+    def _extract_plugin_references(self, text, original, context, token_offset):
+        """Give existing @ references the same source-bound UI as fence plugins."""
+        from core.md_plugins.references import legacy_plugin_sources
+
+        sources = list(legacy_plugin_sources(original))
+        references = list(legacy_plugin_sources(text))
+        if [item[2] for item in sources] != [item[2] for item in references]:
+            return text, []
+        parts, tokens, cursor = [], [], 0
+        for (start, end, fence), (source_start, source_end, _) in zip(references, sources):
+            _, rendered = extract_plugin_fences(fence, context)
+            if not rendered:
+                continue
+            raw = original[source_start:source_end]
+            idx = self._register_edit_source('plugin', raw, original, source_start)
+            self._edit_sources[idx]['plugin_source'] = fence
+            html = self._mark_editable(rendered[0][1], idx)
+            token = f'<!-- MDPLUGIN_{token_offset + len(tokens)} -->'
+            parts.extend((text[cursor:start], token))
+            tokens.append((token, html))
+            cursor = end
+        parts.append(text[cursor:])
+        return ''.join(parts), tokens
+
     def _markdown_to_html(self, text: str) -> str:
         """Markdown 转 HTML，处理 @LESSON 指令并添加执行按钮"""
         # 就地编辑登记一律以**原始文本**的字符偏移为准（提交时要在编辑区原文里
         # find-and-splice）：extract / protect 都会改行号，先留底。
         original = text
         code_units: list[dict] = []
+        prose_tokens = {}
         # 0. 提取插件围栏（wsl/tasklist/lesson/output/inout/action 等标准围栏）。
         #    必须抢占在 _protect_code_blocks 之前：插件围栏内容交给各插件 render
         #    处理，不能被当成普通代码块保护起来。已注册围栏被替换成 HTML 注释
@@ -4438,17 +4600,15 @@ class MarkdownPreview(QWidget):
         #    就地编辑开启时同步收集每个产 token 围栏的原始 span（与 tokens 同源，
         #    空渲染围栏两边都缺席不会错位），并给插件 HTML 注入 data-wb-edit。
         spans: list[tuple[int, int]] = []
+        plugin_context = PluginContext(
+            project_path=self._project_path,
+            lesson_path=load_settings().lesson_path,
+            code_blocks=self._code_blocks,
+            # 定义回查使用整篇当前文档；渲染范围仍为传入的步骤文本。
+            document=self._lookup_document(text),
+        )
         text, plugin_tokens = extract_plugin_fences(
-            text,
-            PluginContext(
-                project_path=self._project_path,
-                lesson_path=load_settings().lesson_path,
-                code_blocks=self._code_blocks,
-                # document = 整篇原文（非 transient）：`flow_status` 调用处要按名回查
-                # 定义围栏（@FLOW 那行只写了流水线名，图与节点在定义处）。分步编辑
-                # 的宿主经 set_document_provider 注入供给者——渲染范围仍是传入文本。
-                document=self._lookup_document(text),
-            ),
+            text, plugin_context,
             token_spans=spans if self._inline_edit else None,
         )
         if self._inline_edit:
@@ -4457,6 +4617,9 @@ class MarkdownPreview(QWidget):
                 idx = self._register_edit_source("plugin", original[s:e], original, s)
                 marked_tokens.append((token, self._mark_editable(plugin_html, idx)))
             plugin_tokens = marked_tokens
+            text, reference_tokens = self._extract_plugin_references(
+                text, original, plugin_context, len(plugin_tokens))
+            plugin_tokens.extend(reference_tokens)
             code_units = self._scan_plain_code_fences(original)
 
         # 1. 保护代码块：将 fenced code blocks 和 inline code 替换为占位符，
@@ -4471,6 +4634,19 @@ class MarkdownPreview(QWidget):
         text, task_tokens = self._process_task_sections(
             text, code_placeholders, original=original
         )
+
+        if self._inline_edit:
+            from itertools import accumulate
+            from core.markdown.prose import mark_prose
+            from core.md_plugins.references import legacy_plugin_sources
+            offsets = [0, *accumulate(map(len, original.splitlines(keepends=True)))]
+            protected = [*spans, *((start, end) for start, end, _ in legacy_plugin_sources(original))]
+            protected.extend((offsets[start], offsets[end]) for start, end in split_task_sections(original))
+            first_line = original.splitlines()[0] if original.splitlines() else ''
+            if re.match(r'^(#{1,6})[ \t]+\S', first_line):
+                protected.append((0, len(first_line)))
+            text, prose_tokens = mark_prose(text, original, code_placeholders, protected,
+                lambda raw, offset: self._register_edit_source('prose', raw, original, offset))
 
         # 3. 自动将纯文本中的 URL 转换为 Markdown 链接语法（必须在 @LESSON 展开前执行，
         #    避免 LESSON 内容生成 HTML 后再次匹配到 <a> 标签内的 URL）
@@ -4497,6 +4673,18 @@ class MarkdownPreview(QWidget):
         # 10. 使用 markdown 库转换基础 HTML
         html = md_lib.markdown(text, extensions=["extra", "tables", "fenced_code", "toc", "sane_lists"])
 
+        # 步骤页的首行标题是任务树标题的唯一右侧呈现。给标题自身标记
+        # 精确的源码范围，双击时只编辑标题行，而不是整篇文档。
+        if self._inline_edit:
+            first_line = original.splitlines()[0] if original.splitlines() else ""
+            heading = re.match(r"^(#{1,6})[ \t]+\S.*$", first_line)
+            rendered = re.match(r"<h([1-6])\b[^>]*>", html)
+            if heading and rendered and len(heading.group(1)) == int(rendered.group(1)):
+                idx = self._register_edit_source("heading", first_line, original, 0)
+                html = (html[:rendered.start()]
+                        + self._mark_editable(html[rendered.start():rendered.end()], idx)
+                        + html[rendered.end():])
+
         # 10.5 就地编辑标记（仅开启时）——普通代码块的 <pre> 注入 data-wb-edit。
         #     必须在任务/插件 token 还原之前：那时 html 里的顶层 <pre><code> 只
         #     来自普通围栏（任务正文与插件 HTML 还是占位 token），按内容与扫描
@@ -4513,6 +4701,9 @@ class MarkdownPreview(QWidget):
         #     在任务 token 恢复之后执行：任务正文里内嵌的插件围栏 token 已在第 11 步
         #     并入全文，这里统一还原；若 md_lib 已把注释包进 <p>，同一条正则一并处理。
         html = restore_plugin_tokens(html, plugin_tokens)
+        if prose_tokens:
+            from core.markdown.prose import restore_prose
+            html = restore_prose(html, prose_tokens)
 
         return html
 
@@ -5254,9 +5445,9 @@ class MarkdownPreview(QWidget):
                 return f"\n> [⚠️ 找不到 LESSON 文件: {file_path}]\n"
 
             # 缓存键：文件名 + 参数（不同参数产生不同内容）
-            cache_key = f"{name_part}:{params_str}"
+            cache_key = file_path
             if cache_key in self._lesson_cache:
-                content_html = self._lesson_cache[cache_key]
+                content = self._lesson_cache[cache_key]
             else:
                 try:
                     with open(file_path, "r", encoding="utf-8") as f:
@@ -5264,19 +5455,21 @@ class MarkdownPreview(QWidget):
                 except Exception as e:
                     return f"\n> [⚠️ 读取 LESSON 文件失败: {e}]\n"
 
-                # 替换变量
-                for key, value in params.items():
-                    content = content.replace(f"{{{key}}}", value)
+                # 只缓存源文件；每个引用都要重新登记命令，避免按钮索引复用。
+                self._lesson_cache[cache_key] = content
 
-                # 自动将纯文本 URL 转换为 Markdown 链接（LESSON 内部也启用自动链接）
-                content = self._auto_link_urls(content)
-
-                # 将内容中的 markdown 转换为 HTML
-                content_html = md_lib.markdown(
-                    content,
-                    extensions=["extra", "tables", "fenced_code", "toc", "sane_lists"],
-                )
-                self._lesson_cache[cache_key] = content_html
+            if "param" in params and "project" not in params:
+                params["project"] = params.pop("param")
+            content = expand_lesson_template(
+                content, lesson_file=file_path, project_path=self._project_path, parameters=params,
+            )
+            content_html = render_markdown(
+                self._auto_link_urls(content),
+                PluginContext(
+                    project_path=self._project_path, lesson_path=lesson_path,
+                    code_blocks=self._code_blocks, document=self._lookup_document(text),
+                ),
+            )
 
             # 使用递增计数器生成唯一 ID（避免 random 冲突）
             self._lesson_counter += 1

@@ -789,7 +789,7 @@ A --> B --> C
           in sw_src
           and "for pr in list(self._pipelines.values()):" in sw_src)
     check("14ae 运行态按钮计数制（A 结束不注销还在跑的 B）",
-          "self.ai_assistant.add_run(pr.pid)" in sw_src
+          "pr.pid, scope=('source', pr.analysis_owner)" in sw_src
           and "self.ai_assistant.remove_run(pr.pid)" in sw_src
           and "token = self._next_ai_token()" in sw_src
           and "self.ai_assistant.set_running(" not in sw_src)

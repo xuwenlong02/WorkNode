@@ -62,6 +62,7 @@ class HookTests(unittest.IsolatedAsyncioTestCase):
             path.read_text()
             await tracker.after(data, 'read')
             self.assertFalse(records)
+            data = dict(tool_input={'command': 'python worker.py'}, tool_name='Bash')
             await tracker.before(data, 'edit')
             path.write_text('updated')
             await tracker.after(data, 'edit')

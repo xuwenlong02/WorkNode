@@ -1,4 +1,4 @@
-"""Snapshot the nearest ancestor project's configuration when setting a base directory."""
+"""Snapshot parent configuration for base-directory workspaces and explicit child projects."""
 import os
 from pathlib import Path
 import tempfile
@@ -9,8 +9,22 @@ import yaml
 
 
 def find_parent_project(project_dir: str) -> Path | None:
-    """Exclude the child itself; the first ancestor with a .worknode directory wins."""
+    """Use an explicit child-project relationship, otherwise the nearest ancestor."""
     root = Path(os.path.abspath(project_dir))
+    settings = root / '.worknode/settings.yaml'
+    if settings.is_file():
+        try:
+            meta = _read(settings).get(_META)
+            if isinstance(meta, dict) and meta.get('explicit_parent'):
+                recorded = meta.get('parent')
+                if not isinstance(recorded, str) or not recorded or not Path(recorded).is_absolute():
+                    raise ValueError('子项目记录的父项目路径无效')
+                parent = Path(recorded).resolve()
+                if parent == root.resolve():
+                    raise ValueError('子项目不能把自己作为父项目')
+                return parent
+        except yaml.YAMLError:
+            pass  # Invalid child configuration must not prevent ancestor discovery.
     for ancestor in root.parents:
         if (ancestor / '.worknode').is_dir():
             return ancestor
@@ -73,11 +87,15 @@ def preserve_inheritance_on_save(project_dir, data):
     return dict(data, **{_META: dict(meta, effective=copy.deepcopy(data), overrides=copy.deepcopy(overrides))})
 
 
-def inherit_parent_config(project_dir: str) -> Path | None:
+def inherit_parent_config(project_dir: str, parent_dir: str | None = None) -> Path | None:
     from core.ai_module.ai_config import default_config, to_dict, merge_config
-    parent = find_parent_project(project_dir)
+    parent = Path(parent_dir).resolve() if parent_dir is not None else find_parent_project(project_dir)
     if parent is None:
         return None
+    if not (parent / '.worknode').is_dir() and parent_dir is None:
+        return None  # A detached child remains independently usable with its saved snapshot.
+    if parent == Path(project_dir).resolve() or not (parent / '.worknode').is_dir():
+        raise ValueError('父项目不可用：' + str(parent))
     source = _read(parent / '.worknode/settings.yaml')
     source.pop(_META, None)
     source = merge_config(to_dict(default_config()), source)
@@ -90,7 +108,10 @@ def inherit_parent_config(project_dir: str) -> Path | None:
         # Existing configuration without provenance belongs to the child.
         overrides = _track([], {}, local)
     effective = _apply(source, overrides)
-    data = dict(effective, **{_META: {'parent': str(parent), 'effective': copy.deepcopy(effective), 'overrides': overrides}})
+    metadata = {'parent': str(parent), 'effective': copy.deepcopy(effective), 'overrides': overrides}
+    if parent_dir is not None or isinstance(meta, dict) and meta.get('explicit_parent'):
+        metadata['explicit_parent'] = True
+    data = dict(effective, **{_META: metadata})
     content = yaml.safe_dump(data, allow_unicode=True, sort_keys=False).encode('utf-8')
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists():

@@ -1,7 +1,7 @@
-"""项目 Tab 内容容器（ProjectWorkTab）——每项目 Tab 内「📋 任务 / 💻 代码」切换。
+"""项目 Tab 内容容器（ProjectWorkTab）——每项目 Tab 内单按钮切换任务/代码。
 
 「代码开发」独立页合并进「开始工作」后，每个项目 Tab 的内容 = 本容器：
-顶部细条右对齐两颗互斥胶囊按钮（任务/代码，默认任务）+ QStackedWidget
+顶部复用任务页项目栏：扫描项目、AI 配置与任务/代码切换同一行 + QStackedWidget
 （page 0 = StartWorkPanel 任务视图；page 1 = EditorPanel 代码视图——编辑器
 仍由 MainWindow 惰性创建后经 set_editor 挂入，构造时只是占位 QWidget）。
 
@@ -15,7 +15,6 @@
 
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import (
-    QButtonGroup,
     QHBoxLayout,
     QPushButton,
     QStackedWidget,
@@ -29,7 +28,7 @@ _VIEWS = (VIEW_TASK, VIEW_CODE)
 
 
 class ProjectWorkTab(QWidget):
-    """项目 Tab 容器：任务/代码切换条 + 双页 stack（默认任务视图）。"""
+    """项目 Tab 容器：共享项目栏 + 双页 stack（默认任务视图）。"""
 
     view_changed = pyqtSignal(str)
 
@@ -43,26 +42,25 @@ class ProjectWorkTab(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
-        # ---- 顶部切换条：右对齐两颗互斥胶囊 ----
-        bar = QWidget()
-        bar.setObjectName("workViewBar")
-        bar_layout = QHBoxLayout(bar)
-        bar_layout.setContentsMargins(8, 2, 8, 2)
-        bar_layout.addStretch(1)
-        self._task_btn = QPushButton("📋 任务")
-        self._task_btn.setObjectName("workViewPill")
-        self._task_btn.setCheckable(True)
-        self._task_btn.setToolTip("任务视图（工作计划 / 步骤 / AI 协助）")
-        self._code_btn = QPushButton("💻 代码")
-        self._code_btn.setObjectName("workViewPill")
-        self._code_btn.setCheckable(True)
-        self._code_btn.setToolTip("代码视图（本项目文件树 + 编辑器）")
-        group = QButtonGroup(self)
-        group.setExclusive(True)
-        group.addButton(self._task_btn, 0)
-        group.addButton(self._code_btn, 1)
-        bar_layout.addWidget(self._task_btn)
-        bar_layout.addWidget(self._code_btn)
+        # 复用任务页的项目栏，让项目操作和视图切换在两种模式下始终同一行。
+        bar = getattr(task_widget, "project_header", None)
+        if bar is not None:
+            original_parent = bar.parentWidget()
+            if original_parent is not None and original_parent.layout() is not None:
+                original_parent.layout().removeWidget(bar)
+            bar.setParent(self)
+            bar_layout = bar.layout()
+        else:
+            # 独立构造时（例如轻量测试）仍提供完整的切换栏。
+            bar = QWidget(self)
+            bar.setObjectName("workViewBar")
+            bar_layout = QHBoxLayout(bar)
+            bar_layout.setContentsMargins(8, 2, 8, 2)
+            bar_layout.addStretch(1)
+        self._switch_btn = QPushButton(self)
+        self._switch_btn.setObjectName("workViewPill")
+        self._switch_btn.clicked.connect(self._toggle_view)
+        bar_layout.addWidget(self._switch_btn)
 
         # ---- 双页 stack：0 = 任务（构造即有）；1 = 代码（编辑器惰性挂入）----
         self._stack = QStackedWidget()
@@ -70,11 +68,9 @@ class ProjectWorkTab(QWidget):
         self._editor_placeholder = QWidget()
         self._stack.addWidget(self._editor_placeholder)
 
-        # 默认任务视图；切换（用户点选或 set_view 编程化）统一走 _task_btn
-        # 的 toggled——单一驱动路径，两条来源行为一致
-        self._task_btn.setChecked(True)
+        # 默认任务视图；按钮显示可切换到的目标视图。
         self._stack.setCurrentIndex(0)
-        self._task_btn.toggled.connect(self._on_task_toggled)
+        self._update_switch_button()
 
         layout.addWidget(bar)
         layout.addWidget(self._stack, 1)
@@ -102,27 +98,25 @@ class ProjectWorkTab(QWidget):
         return self._task_widget
 
     def set_view(self, view: str) -> None:
-        """切换视图（"task" | "code"）；未知值忽略。编程化切换同样发 view_changed。
-
-        驱动**目标侧**按钮 setChecked(True)：互斥组里已选中按钮的
-        setChecked(False) 会被 Qt 静默拒绝（exclusive 语义——组内必须有一颗
-        选中），翻面必须从目标侧「选中」发起，组自动取消另一颗 →
-        _on_task_toggled 单一驱动点照常生效（编程切换与用户点选同源）。
-        """
-        if view not in _VIEWS:
+        """切换视图（"task" | "code"）；未知值和当前视图不重复发信号。"""
+        if view not in _VIEWS or view == self.view():
             return
-        (self._task_btn if view == VIEW_TASK else self._code_btn).setChecked(True)
+        self._stack.setCurrentIndex(0 if view == VIEW_TASK else 1)
+        self._update_switch_button()
+        self.view_changed.emit(view)
 
     def view(self) -> str:
         return VIEW_TASK if self._stack.currentIndex() == 0 else VIEW_CODE
 
     # ---- 内部 ----
 
-    def _on_task_toggled(self, checked: bool) -> None:
-        """互斥组唯一驱动点：任务按钮选中态决定 stack 页与 view_changed。"""
-        if checked:
-            self._stack.setCurrentIndex(0)
-            self.view_changed.emit(VIEW_TASK)
+    def _toggle_view(self) -> None:
+        self.set_view(VIEW_CODE if self.view() == VIEW_TASK else VIEW_TASK)
+
+    def _update_switch_button(self) -> None:
+        if self.view() == VIEW_TASK:
+            self._switch_btn.setText("💻 代码")
+            self._switch_btn.setToolTip("切换到代码视图（本项目文件树 + 编辑器）")
         else:
-            self._stack.setCurrentIndex(1)
-            self.view_changed.emit(VIEW_CODE)
+            self._switch_btn.setText("📋 任务")
+            self._switch_btn.setToolTip("切换到任务视图（工作计划 / 步骤 / AI 协助）")

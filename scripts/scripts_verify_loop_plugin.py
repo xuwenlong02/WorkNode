@@ -197,6 +197,9 @@ class HostTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             raw = '````loop { name: "技能测试", executor: "skill", target: "code-review" }\n' + body(('repo-name',), '') + '\n````'
             spec = find_loops(raw)[0]
+            raw = ('# project\n## own_task\ncurrent_task_shared\n' + raw
+                   + '\n```flowref {name: sibling}\nsibling_plugin_private\n```\n'
+                   '## other_task\nother_task_secret\n')
             panel = QWidget()
             panel._project = SimpleNamespace(local_path=directory)
             panel._workspace = SimpleNamespace(key='workspace')
@@ -207,17 +210,20 @@ class HostTests(unittest.TestCase):
             panel.ai_output_signal = SimpleNamespace(emit=lambda t: None)
             calls = []
             def dispatch(*args, **kwargs):
+                self.assertIn('current_task_shared', args[0])
+                self.assertNotIn('sibling_plugin_private', args[0])
+                self.assertNotIn('other_task_secret', args[0])
                 calls.append(kwargs)
                 return 'run-id'
             panel._dispatch_ai_run = dispatch
             controller = LoopController(panel)
             pump = Pump()
             with patch('ui.loop_runner.QTimer.singleShot', pump.later), patch.object(controller, 'show_status'), patch('core.ai_module.ai_config.ensure_skills_registered'), patch('core.ai_module.skills.get_skill_registry', return_value=SimpleNamespace(get=lambda name: object())):
-                controller.action(spec.key, 'run'); pump.drain()
+                controller.action(spec.key, 'run', execution=('', 'acceptEdits', {})); pump.drain()
                 self.assertEqual(calls[0]['skills_override'], ['code-review'])
                 calls[0]['on_result'](accepted('review done')); calls[0]['on_finished'](0, ''); pump.drain()
                 with patch('pathlib.Path.write_text', side_effect=OSError('disk full')):
-                    controller.action(spec.key, 'run'); pump.drain()
+                    controller.action(spec.key, 'run', execution=('', 'acceptEdits', {})); pump.drain()
                 self.assertEqual(len(calls), 1)
                 self.assertFalse(controller.active)
             panel.close()
@@ -251,7 +257,7 @@ class HostTests(unittest.TestCase):
             controller = LoopController(panel)
             pump = Pump()
             with patch('ui.loop_runner.QTimer.singleShot', pump.later), patch.object(controller, 'show_status'):
-                controller.action(spec.key, 'run'); pump.drain()
+                controller.action(spec.key, 'run', execution=('', 'acceptEdits', {})); pump.drain()
                 self.assertEqual(len(calls), 2)
                 self.assertEqual({Path(c['cwd_override']).name for c in calls}, {'repo-a', 'repo-b'})
                 self.assertEqual([c['session_resume_id'] for c in calls], ['', ''])

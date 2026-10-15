@@ -259,7 +259,7 @@ def main() -> None:
         check("_pipeline_node_result 落盘结论", "flow_run_store.save_node_conclusion(" in n_body)
         check("_pipeline_node_result 落盘带站点（pr.store_site）", "pr.store_site" in n_body)
 
-        f_body = _func_src(sw, "_on_flow_run_requested")
+        f_body = _func_src(sw, "_start_flow_run")
         check("起跑调 ensure_run_state", "flow_run_store.ensure_run_state(" in f_body)
         check("起跑做指纹比对（整份定义文档，勿回退成 editor_text 裸取）",
               "flow_fence_fingerprint(project_definition_document(self.editor.document_text()" in f_body)

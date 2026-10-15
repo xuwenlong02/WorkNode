@@ -32,15 +32,18 @@ from typing import Callable
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from core.ai_module.utils import remove_ansi_escapes
+from core.terminal_output import strip_terminal_output as strip_output
 
 # ──────────────────────────── 常量 ────────────────────────────
 
-#: PowerShell 输出编码前缀：一次性执行没有交互终端可注入编码命令，
-#: 必须随命令一起进 -Command / .ps1，否则中文输出按代码页解码成乱码
+#: 每个作业统一控制台、管道输入/输出编码；环境变量让 Python 子进程
+#: 在重定向输出时也使用 UTF-8。前缀同时用于 -Command 和临时 .ps1。
 _PS_UTF8_PREFIX = (
-    "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;"
-    "$OutputEncoding=[System.Text.Encoding]::UTF8;"
+    "[Console]::InputEncoding=[System.Text.UTF8Encoding]::new($false);"
+    "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false);"
+    "$OutputEncoding=[Console]::OutputEncoding;"
+    "$env:PYTHONIOENCODING='utf-8';"
+    "$env:PYTHONUTF8='1';"
 )
 
 #: 超过该长度走临时脚本（Windows 命令行 ~32k 上限留余量；spawn 虽收
@@ -163,11 +166,6 @@ def write_exec_log(project_dir: str, filename: str, terminal_key: str,
         return path
     except OSError:
         return None
-
-
-def strip_output(text: str) -> str:
-    """剥 ANSI 转义（复用 core.ai_module.utils）+ CRLF 归一 LF。"""
-    return remove_ansi_escapes(text).replace("\r\n", "\n").replace("\r", "\n")
 
 
 # ──────────────────────────── Runner ────────────────────────────

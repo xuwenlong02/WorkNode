@@ -131,7 +131,7 @@ class HostRecoveryTests(unittest.TestCase):
             panel._dispatch_ai_run = dispatch
             controller, pump = LoopController(panel), Pump()
             with patch('ui.loop_runner.QTimer.singleShot', pump.later), patch.object(controller, 'show_status'):
-                controller.action(spec.key, 'resume'); pump.drain()
+                controller.action(spec.key, 'resume', execution=('', 'acceptEdits', {})); pump.drain()
                 self.assertEqual(len(calls), 1)
                 self.assertEqual(calls[0][1]['session_resume_id'], 'sid-b')
                 self.assertEqual(calls[0][1]['cwd_override'], str(root/'repo-b'))
@@ -141,11 +141,11 @@ class HostRecoveryTests(unittest.TestCase):
                 entry['runner'].cancel = lambda _: None
                 entry['runner'].stop()
                 with patch('ui.loop_controller.QMessageBox.warning') as warning:
-                    controller.action(spec.key, 'resume')
+                    controller.action(spec.key, 'resume', execution=('', 'acceptEdits', {}))
                     self.assertIn('仍在结束', warning.call_args.args[2])
                 calls[0][1]['on_result']('late success must be ignored')
                 calls[0][1]['on_finished'](0, ''); pump.drain()
-                controller.action(spec.key, 'resume'); pump.drain()
+                controller.action(spec.key, 'resume', execution=('', 'acceptEdits', {})); pump.drain()
                 self.assertEqual(len(calls), 2)
                 self.assertEqual(calls[1][1]['session_resume_id'], 'sid-b')
                 self.assertIn('先核对 Git 差异', calls[1][0])
@@ -169,7 +169,7 @@ class HostRecoveryTests(unittest.TestCase):
             dialog.close()
             save_config(directory, AIProjectConfig(predefined_tasks=chart.replace('inspect', 'changed implementation')))
             with patch('ui.loop_controller.QMessageBox.warning') as warning:
-                controller.action(spec.key, 'resume')
+                controller.action(spec.key, 'resume', execution=('', 'acceptEdits', {}))
                 self.assertIn('已变化', warning.call_args.args[2])
                 self.assertEqual(len(calls), 2)
             panel.close()

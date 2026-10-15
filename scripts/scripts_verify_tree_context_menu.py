@@ -1,8 +1,8 @@
-"""验证「开始工作」任务树右键菜单（九项：插件子菜单 + 技能多选对话框）的接线与语义。
+"""验证「开始工作」任务树右键菜单（十项，含创建子项目）的接线与语义。
 
 覆盖（对齐 docs/右键菜单需求.md，菜单原则 = 方便简易）：
 A. 树 / 菜单：右键策略、`step_context_requested` 只由 viewport 发一次、右键不触发
-   `step_clicked`、左键恰好一次、空白处不发；`CONTEXT_ACTIONS` 九项顺序与标签；
+   `step_clicked`、左键恰好一次、空白处不发；`CONTEXT_ACTIONS` 十项顺序与标签；
    `build_menu` 每个动作命中各自 handler（缺 handler 置灰不崩）；「添加插件」
    子菜单（只列名称 + 顶部「❓ 插件使用帮助…」入口）与「技能列表」多选对话框
    （一次勾/取消多个 + 顶部编辑入口 + 恢复默认/全选/全不选）的构建与回传；
@@ -230,13 +230,13 @@ ok(clicks == ["步骤甲"], "右键仍不触发 step_clicked")
 # 菜单清单
 ok(
     [k for k, _ in CONTEXT_ACTIONS]
-    == ["add_task", "insert_task", "delete_task", "add_plugin", "predefined_tasks", "view_task", "skill_list", "add_dir", "usage"],
-    "CONTEXT_ACTIONS 九项顺序与需求文档一致（「添加技能」已下线）",
+    == ["add_task", "insert_task", "delete_task", "create_subproject", "add_plugin", "predefined_tasks", "view_task", "skill_list", "add_dir", "usage"],
+    "CONTEXT_ACTIONS 十项顺序与需求文档一致（含创建子项目）",
 )
 ok(
     [label for _, label in CONTEXT_ACTIONS]
-    == ["添加任务", "插入任务", "删除任务", "🧩 添加插件", "预定义任务", "👁 查看任务", "📋 技能列表", "📁 添加附加目录", "💰 token消费"],
-    "九项菜单中文标签逐字一致",
+    == ["添加任务", "插入任务", "删除任务", "创建子项目", "🧩 添加插件", "预定义工作流", "👁 查看任务", "📋 技能列表", "📁 添加附加目录", "💰 token消费"],
+    "十项菜单中文标签逐字一致",
 )
 ok(all(CONTEXT_HINTS.get(k) for k, _ in CONTEXT_ACTIONS), "每项都有悬停说明")
 ok("add_skill" not in dict(CONTEXT_ACTIONS) and "add_skill" not in CONTEXT_HINTS,
@@ -248,7 +248,7 @@ fired: list = []
 menu = build_menu(
     view, {k: (lambda _checked=False, key=k: fired.append(key)) for k, _ in CONTEXT_ACTIONS}
 )
-ok(len(menu.actions()) == 9, "菜单恰好 9 个动作")
+ok(len(menu.actions()) == 10, "菜单恰好 10 个动作")
 ok([a.data() for a in menu.actions()] == [k for k, _ in CONTEXT_ACTIONS],
    "动作 data 键与清单同序")
 ok([a.text() for a in menu.actions()] == [label for _, label in CONTEXT_ACTIONS],
@@ -260,7 +260,7 @@ for action in menu.actions():
 ok(fired == [k for k, _ in CONTEXT_ACTIONS], "逐项触发各命中自己的 handler（同序）")
 
 empty_menu = build_menu(view, {})
-ok(len(empty_menu.actions()) == 9, "缺 handler 时菜单项仍在（结构恒定）")
+ok(len(empty_menu.actions()) == 10, "缺 handler 时菜单项仍在（结构恒定）")
 ok(not any(a.isEnabled() for a in empty_menu.actions()), "缺 handler 的项全部置灰")
 for action in empty_menu.actions():  # 触发禁用项不崩、无副作用
     action.trigger()
@@ -279,10 +279,11 @@ ok(by_key["add_plugin"].isEnabled(), "有子菜单的项不因缺 handler 被置
 ok(by_key["skill_list"].menu() is None and not by_key["skill_list"].isEnabled(),
    "未装配 submenu 的项仍按缺 handler 置灰")
 # 子菜单结构 = [❓ 帮助, 分隔线, 插件名…]：第 3 条模板名在动作位 4
-by_key["add_plugin"].menu().actions()[4].trigger()
+next(action for action in by_key["add_plugin"].menu().actions()
+     if action.data() == TEMPLATES[2].name).trigger()
 ok(sub_fired == [TEMPLATES[2].name], "子菜单项触发回传到宿主（就是第 3 条模板名）")
 
-# ---- 插件子菜单：❓ 帮助入口 + 只列名称（悬停可见「说明 + 用法」）----
+# ---- 插件子菜单：帮助入口 + 名称下方的功能说明 ----
 picked_names: list = []
 help_fired: list = []
 sub_plugin = QMenu(view)
@@ -293,9 +294,15 @@ ok(acts[0].text() == "❓ 插件使用帮助…" and acts[0].data() == "plugin_h
 ok(acts[1].isSeparator(), "帮助入口与插件清单之间是分隔线")
 ok(sub_plugin.toolTipsVisible(),
    "插件子菜单打开 toolTipsVisible（QMenu 默认不显示 tooltip，说明不可见）")
-name_acts = acts[2:]
+name_acts = acts[2::2]
+description_acts = acts[3::2]
 ok([a.text() for a in name_acts] == [t.name for t in TEMPLATES],
-   "插件子菜单只列名称、数量与顺序同 TEMPLATES")
+   "插件名称数量与顺序同 TEMPLATES")
+ok([a.text() for a in description_acts] == [t.menu_description for t in TEMPLATES],
+   "每个插件名下方都有简短功能说明")
+ok(all(a.property('pluginMenuDescription') and not a.isEnabled() and
+       a.defaultWidget().objectName() == 'mutedText' for a in description_acts),
+   "说明行不参与选择，使用全局次要文字样式")
 ok(all(a.toolTip() == f"{t.summary}\n\n{t.usage}" for a, t in zip(name_acts, TEMPLATES)),
    "每个插件项 tooltip = 说明 + 用法（完整配置不塞进菜单）")
 ok(all(a.data() == t.name for a, t in zip(name_acts, TEMPLATES)),
@@ -1000,18 +1007,17 @@ print(f"\n=== ALL VERIFICATIONS PASSED ({_passed} passed) ===")
 from core.ai_module.ai_config import AIProjectConfig, save_config
 from core.md_plugins.flowchart_ai import find_flowchart_by_name
 project = tempfile.mkdtemp(prefix="wb_global_definitions_")
-save_config(project, AIProjectConfig(predefined_tasks='```flowchart { name: "global" }\n[]A: Check\n```\n\n```tasklist { name: "template" }\n- () Analyze\n- [] Verify\n```'))
+save_config(project, AIProjectConfig(predefined_tasks='```flowchart { name: "global" }\n[]A: Check\n```'))
 schedule = os.path.join(project, '.worknode', 'schedule.md')
 with open(schedule, 'w', encoding='utf-8') as stream:
-    stream.write('# Test\n```flowref { name: "global" }\n```\n\n```tasklist { ref: "template" }\n```\n')
+    stream.write('# Test\n```flowref { name: "global" }\n```\n')
 ed_global = ScheduleEditor()
 ed_global.set_step(WorkStep(title='root', level=0), schedule)
-ok('- () Analyze' in ed_global.editor_text, 'global tasklist reference expands in editor')
-ok(ed_global.save_if_modified(), 'expanded instance saves before running')
+ok(ed_global.save_if_modified(), 'workflow reference saves before running')
 ok(find_flowchart_by_name(ed_global.definition_document(), 'global') is not None, 'editor resolves project flowchart')
 ok(ed_global.materialize_flow_state('global'), 'global flowchart materializes local execution state')
 with open(schedule, encoding='utf-8') as stream:
     persisted = stream.read()
 ok('flow_status' in persisted and 'flowchart' not in persisted, 'only reference state saved into schedule')
 ed_global.set_step(WorkStep(title='root', level=0), schedule)
-ok(ed_global.editor_text == persisted, 'reopening preserves materialized reference and tasks')
+ok(ed_global.editor_text == persisted, 'reopening preserves materialized workflow reference')

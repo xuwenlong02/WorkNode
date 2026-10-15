@@ -48,6 +48,20 @@ def _matches_view(record: dict, index: int) -> bool:
 
 
 class PendingQuestionsWindow(QWidget):
+    _session_scope = None
+
+    def set_session_scope(self, project_dir=None, session_id=None):
+        self._session_scope = (project_dir, session_id) if project_dir and session_id else None
+        self.setWindowTitle(_WINDOW_TITLE + (f' · 会话 {session_id[:8]}' if self._session_scope else ''))
+        self._search.clear()
+        self._project_filter.setCurrentIndex(0)
+        self._view_filter.setCurrentIndex(0)
+
+    def _scope_records(self, directory, records):
+        scope = getattr(self, '_session_scope', None)
+        if scope is None:
+            return records
+        return [r for r in records if directory == scope[0] and r.get('session_id') == scope[1]]
     """非阻塞 AskUserQuestion 卡片的专用窗口。
 
     信号全部转发自内嵌预览控件（宿主一次性 ``connect_answers`` 后即可收到）。
@@ -241,7 +255,7 @@ class PendingQuestionsWindow(QWidget):
         from core.ai_module.pending_questions import read_pending
         groups = []
         for name, directory, previous in self._records:
-            records = read_pending(directory)
+            records = self._scope_records(directory, read_pending(directory))
             old = {r['id']: r for r in previous}
             current_ids = {r['id'] for r in records}
             for qid in old.keys() - current_ids:
@@ -279,7 +293,8 @@ class PendingQuestionsWindow(QWidget):
 
     def set_records(self, groups: list[tuple[str, str, list[dict]]]) -> None:
         """整页重渲。``groups`` = ``[(项目名, 项目目录, [记录...]), ...]``。"""
-        self._records = groups
+        self._records = [(name, directory, self._scope_records(directory, records))
+                         for name, directory, records in groups]
         self._update_projects()
         self._render_records()
 
@@ -288,7 +303,10 @@ class PendingQuestionsWindow(QWidget):
         self._groups = []
         self._cards = {}
         self._card_project = {}
-        self._preview.set_markdown("\n> 下面按项目列出 AI 登记的非阻塞确认项。\n")
+        scope = getattr(self, '_session_scope', None)
+        hint = (f"仅显示当前会话 {scope[1][:8]} 的卡片；工具栏入口可查看全部卡片。"
+                if scope else "下面按项目列出 AI 登记的非阻塞确认项。")
+        self._preview.set_markdown(f"\n> {hint}\n")
         for project_name, project_dir, records in self._records:
             for record in records:
                 self._draw_card(project_name, project_dir, record)
@@ -301,6 +319,8 @@ class PendingQuestionsWindow(QWidget):
         卡片到达时窗口可能还没画过任何内容（``_groups`` 为空且预览是空的）
         → 先补一句总起，再走正常的「补分组标题 + 画卡」。
         """
+        if not self._scope_records(project_dir, [record]):
+            return
         for name, directory, records in self._records:
             if directory == project_dir:
                 if any(r.get("id") == record.get("id") for r in records):

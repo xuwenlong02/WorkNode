@@ -85,13 +85,16 @@ class _FakeAI:
     def set_preset_choices(self, choices):
         self.preset_pushes.append(list(choices))
 
+    def set_codegraph_default(self, enabled, scope=""):
+        pass
+
     def insert_at_cursor(self, text):
         self.inserted.append(text)
 
 
 def main() -> int:
     from PyQt6.QtCore import Qt, QMimeData
-    from PyQt6.QtWidgets import QApplication
+    from PyQt6.QtWidgets import QApplication, QLabel
 
     app = QApplication.instance() or QApplication([])
     assert app is not None
@@ -148,8 +151,8 @@ def main() -> int:
 
     # ===== §1b 运行配置单行 + 思考深度冰糖葫芦滑块 =====
     print("—— §1b 配置单行/冰糖葫芦滑块 ——")
-    check("1m1 滑块默认 = 第 0 档（跟随配置，effort 空）",
-          w._effort_slider.value() == 0 and w._effort_slider.effort() == "")
+    check("1m1 滑块默认 = medium（与「标准编码」默认预设同档）",
+          w._effort_slider.value() == 2 and w._effort_slider.effort() == "medium")
     check("1m2 六档 = 默认 + low/medium/high/xhigh/max（由浅到深）",
           [v for _, v, _ in w._effort_slider.STOPS] == ["", "low", "medium", "high", "xhigh", "max"])
     check("1m3 滑块 tooltip 讲清拖动用法 + 跟随配置",
@@ -170,11 +173,16 @@ def main() -> int:
                                 w._thinking_combo, w._perm_btn)} == {w._composer})
     check("1m10 技能/工具按钮在携带内容行（composer 之外）",
           w._skills_btn.parent() is not w._composer and w._tools_btn.parent() is not w._composer)
+    captions = [c for c in w._composer.findChildren(QLabel)
+                if c.objectName() == "composerCaption"]
+    check("1m11 配置项名称标签在控件下方（上下放，不占横向宽度）",
+          {c.text() for c in captions} == {"模型", "思考深度", "运行预设", "扩展思考", "权限模式"}
+          and all(c.parent() is w._composer for c in captions))
 
     # ===== §1c 权限模式 = 输入框内弹出多选列表 =====
     print("—— §1c 权限多选浮层 ——")
-    check("1n1 按钮文案恒短（当前模式在 tooltip，不占行宽）",
-          w._perm_btn.text() == "权限 ▾" and "自动接受编辑" in w._perm_btn.toolTip())
+    check("1n1 按钮显示当前生效模式（全名在 tooltip，标签在按钮下方）",
+          w._perm_btn.text() == "接受编辑 ▾" and "自动接受编辑" in w._perm_btn.toolTip())
     check("1n2 浮层是 Popup 窗、列表五档齐全",
           w._perm_popup.windowFlags() & Qt.WindowType.Popup
           and w._perm_list.count() == 5)
@@ -275,18 +283,48 @@ def main() -> int:
     ed.long_paste.connect(got.append)
     ok_text = "x" * LONG_PASTE_THRESHOLD  # 恰好 3000：阈值内，走原路径
     mime = QMimeData(); mime.setText(ok_text)
-    ret = ed.insertFromMimeData(mime)
+    ed.insertFromMimeData(mime)  # Qt void 虚函数，返回 None——只断言行为
     check("4a 阈值内（3000）原样插入、不发信号",
-          ret is True and ed.toPlainText() == ok_text and not got)
+          ed.toPlainText() == ok_text and not got)
 
     ed2 = _PasteAwareTextEdit()
     got2 = []
     ed2.long_paste.connect(got2.append)
     long_text = "y" * (LONG_PASTE_THRESHOLD + 1)  # 3001：吞掉
     mime2 = QMimeData(); mime2.setText(long_text)
-    ret2 = ed2.insertFromMimeData(mime2)
+    ed2.insertFromMimeData(mime2)
     check("4b 超阈值（3001）吞掉原文、发 long_paste",
-          ret2 is True and ed2.toPlainText() == "" and got2 == [long_text])
+          ed2.toPlainText() == "" and got2 == [long_text])
+
+    # Exercise the actual window input: emitting window.long_paste directly misses
+    # a broken input-to-window signal connection and silently lost clipboard text.
+    paste_window = FloatingAIWindow()
+    with tempfile.TemporaryDirectory() as paste_dir:
+        paste_host = SimpleNamespace(_project=SimpleNamespace(local_path=paste_dir),
+                                     ai_assistant=paste_window)
+        paste_window.long_paste.connect(
+            lambda text: StartWorkPanel._on_ai_attachment(paste_host, text))
+        QApplication.clipboard().setText("短文本粘贴")
+        paste_window.ai_prompt.paste()
+        check("4b1 弹窗短文本剪贴板粘贴原样插入",
+              paste_window.ai_prompt.toPlainText() == "短文本粘贴")
+        paste_window.ai_prompt.clear()
+        QApplication.clipboard().setText(long_text)
+        paste_window.ai_prompt.paste()
+        attachments = list(Path(paste_dir).glob('.worknode/files/*'))
+        check("4b2 弹窗长文本粘贴经完整信号链落盘并回填路径",
+              len(attachments) == 1
+              and attachments[0].read_text(encoding='utf-8') == long_text
+              and str(attachments[0]) in paste_window.ai_prompt.toPlainText())
+    paste_window.long_paste.disconnect()
+    paste_window.ai_prompt.clear()
+    fallback_host = SimpleNamespace(_project=None, ai_assistant=paste_window)
+    paste_window.long_paste.connect(
+        lambda text: StartWorkPanel._on_ai_attachment(fallback_host, text))
+    paste_window.ai_prompt.paste()
+    check("4b3 弹窗无项目时长粘贴回退原文，内容不丢",
+          paste_window.ai_prompt.toPlainText() == long_text)
+    paste_window.deleteLater()
 
     with tempfile.TemporaryDirectory() as tmp:
         p_txt = _save_paste_attachment(tmp, "纯文本，无标记")
@@ -434,7 +472,7 @@ def main() -> int:
     # —— 源码断言（接线 / 所见即所发 / 守卫形态）——
     src = read_src("ui/start_work.py")
     check("5m _dispatch_ai_run 用 _tools_for_run 组 allowed_tools",
-          "tools_for_run = self._tools_for_run(cfg)" in src
+          "else self._tools_for_run(cfg)" in src
           and "allowed_tools=list(tools_for_run) if tools_for_run else None" in src)
     check("5n 无配置文件 + 临时工具也带上",
           'elif self._temp_tools:' in src
@@ -457,8 +495,8 @@ def main() -> int:
           "LONG_PASTE_THRESHOLD = 3000" in fw and "if self._loading:" in fw
           and fw.count("runConfigCard") >= 2)
     aa = read_src("ui/components/ai_assistant.py")
-    check("5t AIAssistant：window_opened 恰两处（创建/重显示）、long_paste 转发",
-          aa.count("self.window_opened.emit()") == 2
+    check("5t AIAssistant：统一显示入口发 window_opened、long_paste 转发",
+          aa.count("self.window_opened.emit()") == 1 and "def _show_ai_window(" in aa
           and "long_paste.connect(self.attachment_requested.emit)" in aa)
 
     print(f"\n=== {PASSED} passed, {FAILED} failed ===")

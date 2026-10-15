@@ -92,7 +92,10 @@ def main() -> int:
     check("1f powershell -Command 单 argv 直传",
           argv[4] == "-Command" and argv[5] == _PS_UTF8_PREFIX + "echo hi")
     check("1g powershell UTF8 前缀内容",
-          "OutputEncoding=[System.Text.Encoding]::UTF8" in argv[5])
+          "InputEncoding=[System.Text.UTF8Encoding]::new($false)" in argv[5]
+          and "OutputEncoding=[System.Text.UTF8Encoding]::new($false)" in argv[5]
+          and "$OutputEncoding=[Console]::OutputEncoding" in argv[5]
+          and "$env:PYTHONIOENCODING='utf-8'" in argv[5])
     multi = "line1\nline2\r\nline3"
     check("1h 多行命令单 argv 逐字保留",
           compose_argv("powershell", multi)[5] == _PS_UTF8_PREFIX + multi)
@@ -138,7 +141,24 @@ def main() -> int:
     check("1r strip_output ANSI+CRLF",
           strip_output("\x1b[32mok\x1b[0m\r\n") == "ok\n",
           repr(strip_output("\x1b[32mok\x1b[0m\r\n")))
-    check("1s strip_output 裸 CR 归一", strip_output("a\rb") == "a\nb")
+    check("1s strip_output 裸 CR 覆盖进度行", strip_output("a\rb") == "b")
+    progress = ("Cloning into 'repo'...\r\n"
+                "remote: Counting objects:   0% (1/17629)\r"
+                "remote: Counting objects:   1% (177/17629)\r"
+                "remote: Counting objects: 100% (17629/17629), done.\r\n"
+                "remote: Compressing objects: 10%\r"
+                "remote: Compressing objects: 100%, done.\n"
+                "fatal: test error\n")
+    compact = strip_output(progress)
+    check("1s1 Git 阶段进度只保留最新行，普通日志和错误保留",
+          compact == ("Cloning into 'repo'...\n"
+                      "remote: Counting objects: 100% (17629/17629), done.\n"
+                      "remote: Compressing objects: 100%, done.\n"
+                      "fatal: test error\n"))
+    check("1s2 输出快照末尾 CR 不清空进度",
+          strip_output("log\nprogress 1%\rprogress 2%\r") == "log\nprogress 2%")
+    check("1s3 普通重复日志与空行原样保留",
+          strip_output("log\nlog\n\n") == "log\nlog\n\n")
 
     # —— exec_log_filename / write_exec_log ——
     check("1t 落盘文件名（序号 3 位补零）",
@@ -348,6 +368,21 @@ def main() -> int:
         check("2q 盘上内容 = 剥净输出",
               disk.endswith("ab\nc") and "\x1b[" not in disk, repr(disk[-20:]))
         del rl
+        rp, outs_p, fins_p = make_runner(
+            cwd=logdir, spawn=lambda a, c, **kw: FakeProc(
+                chunks=["Cloning...\r", "\nCounting: 1%\r", "Counting: 100%, done.\r",
+                        "\nfatal: test error\n"], code=1, chunk_delay=0.03))
+        rp.run("gitbash", "git clone test")
+        completed = wait_until(lambda: bool(fins_p))
+        expected = "Cloning...\nCounting: 100%, done.\nfatal: test error\n"
+        check("2q1 跨 PTY 分块的进度覆盖正确，保留失败退出码",
+              completed and fins_p[0][1] == 1 and outs_p[-1][1] == expected)
+        if completed:
+            with open(fins_p[0][2], encoding="utf-8") as f:
+                progress_log = f.read()
+            check("2q2 预览和落盘都保留最终进度与错误，不重复历史百分比",
+                  progress_log.endswith(expected) and "Counting: 1%" not in progress_log)
+        del rp
     finally:
         shutil.rmtree(logdir, ignore_errors=True)
 

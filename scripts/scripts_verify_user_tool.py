@@ -242,8 +242,9 @@ def test_wiring_sources() -> None:
     # 完整注意事项随 describe 返回（user 的提示词仍作 mcp__user__confirm 工具描述）
     check("_mcp_prompt_notes 注入「MCP 按需工具」describe/call 说明",
           '"MCP 按需工具"' in sw_src and "describe(name)" in sw_src)
-    check("代码分析工具选择按 enable_code_analysis 门控（关闭不注入）",
-          "'enable_code_analysis'" in sw_src and "CODE_ANALYSIS_POLICY" in sw_src)
+    check("手动启用后注入 codegraph-mcp 图谱说明，不再依赖旧代码分析实现",
+          "GRAPH_POLICY" in sw_src and "resolve_mcp_prompt('codegraph-mcp'" in sw_src
+          and "CODE_ANALYSIS_POLICY" not in sw_src)
 
     snap_src = _read(os.path.join(_ROOT, "core", "context_mirror", "snapshot.py"))
     check("快照 _SECTION_NOTES 登记新段名", "内建 MCP 使用注意事项" in snap_src)

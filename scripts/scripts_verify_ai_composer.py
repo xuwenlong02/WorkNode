@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QLabel
 from core.ai_module import ai_config
 from ui.components.ai_assistant import AIAssistant
 from ui.start_work import StartWorkPanel
@@ -68,6 +68,11 @@ def main():
     # 权限模式 = 输入框内弹出多选列表（勿回退成主布局整行按钮 + 内嵌展开卡）
     assert "_perm_toggle_btn" not in src and "_perm_frame" not in src
     assert "PERM_RANK" in src
+    # 上下放（用户拍板「标签放下面，上下放，免得占空间」）：五个配置项的名称标签
+    # 在控件下方（QLabel#composerCaption），不占横向宽度
+    captions = [c for c in w._composer.findChildren(QLabel) if c.objectName() == "composerCaption"]
+    assert {c.text() for c in captions} == {"模型", "思考深度", "运行预设", "扩展思考", "权限模式"}
+    assert "composerCaption" in src
 
     # 模拟宿主在每次勾选后同步回推，连续点击不关闭、不丢焦点、不删除原条目。
     w.skills_applied.connect(lambda picked: w.set_run_choices(
@@ -119,7 +124,7 @@ def main():
     w._model_combo.setCurrentIndex(w._model_combo.findData("custom-model"))
     w._effort_slider.set_effort("high")
     w.set_model_choices("configured-model", [], "low")
-    assert assistant.get_run_options() == {"model": "custom-model", "effort": "high"}
+    assert assistant.get_run_options() == {"model": "custom-model", "effort": "high", "enable_code_analysis": False}
     w._model_combo.setEditText("typed-model")
     assert assistant.get_run_options()["model"] == "typed-model"
     assistant.ai_float_btn.click()
@@ -136,7 +141,7 @@ def main():
     w._thinking_combo.setCurrentIndex(w._thinking_combo.findData(True))
     assert assistant.get_run_options() == {
         "model": "typed-model", "effort": "high",
-        "preset": "claude_think", "thinking": True}
+        "preset": "claude_think", "thinking": True, "enable_code_analysis": False}
     # 宿主重推清单（window_opened）保留用户已选预设
     w.set_preset_choices(ai_config.preset_choices())
     assert w._preset_combo.currentData() == "claude_think"

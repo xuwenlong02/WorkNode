@@ -266,7 +266,7 @@ def main() -> int:
         dlg_src = open(os.path.join(repo_root, "ui", "context_mirror_dialog.py"),
                        encoding="utf-8").read()
         for tab in ["🧠 系统提示词", "⚙️ 配置", "📎 附加目录 & 技能",
-                    "🧩 技能定义", "📚 会话续接", "🗺️ 代码图谱 & 影响面",
+                    "🧩 技能定义", "📚 会话续接", "🔗 知识图谱 / 代码逻辑图",
                     "📊 Token 占用", "✏️ 编辑上下文"]:
             check(f"对话框含标签 {tab}", tab in dlg_src)
         check("对话框无「用户提示词」标签", "📄 用户提示词" not in dlg_src)
@@ -278,17 +278,11 @@ def main() -> int:
         check("对话框 set_snapshot 可刷新", "def set_snapshot(" in dlg_src)
         check("对话框零 WebEngine", "QWebEngineView" not in dlg_src
               and "from PyQt6.QtWebEngine" not in dlg_src)
-        # 用户要「上下文对话框宽些」→ 已放宽 + 给最小尺寸；AST/CST 改左文件树+右真图，不再挤在树列
-        check("对话框已放宽（resize(1180,840)+setMinimumSize）",
-              "self.resize(1180, 840)" in dlg_src and "setMinimumSize" in dlg_src)
-        check("代码图谱用右 CST/AST 真图查看器(非树列,左文件树)",
-              "SyntaxTreeView" in dlg_src and "_ast_view" in dlg_src and "_ast_mode" in dlg_src
-              and "_on_project_tree_current_changed" in dlg_src and "QSplitter" in dlg_src
-              and "_append_ast_children" not in dlg_src and "_on_project_item_expanded" not in dlg_src)
-        check("对话框后台构建分析(不卡UI)",
-              "run_cpu" in dlg_src and "preparse_ast_cache" in dlg_src and "_build_analysis" in dlg_src
-              and "_start_analysis" in dlg_src and "_on_analysis_ready" in dlg_src
-              and "build_code_outline" not in dlg_src)
+        check("context dialog delegates graph work to one workspace",
+              'CodeGraphBrowser' in dlg_src and '_blast_view' not in dlg_src
+              and '_build_analysis' not in dlg_src and '_project_tree' not in dlg_src)
+        check("context recompute does not rescan graph",
+              'heavy=False' in src[src.index('    def _on_mirror_recompute'):src.index('    def _editor_defaults')])
         # 系统提示词当前**只注入「项目目录结构」**（build_dir_tree，只列目录/文件名、不解析）：
         # 「代码逻辑」摘要（build_code_context / AST/CST + 符号边）仍在研究中，**暂不注入**；
         # 且它要对整个项目跑 tree-sitter（实测 14s+），一旦在 UI 线程同步调用就整窗冻结。
@@ -510,61 +504,15 @@ def main() -> int:
             s_light = build_context_snapshot(repo_root, base_user_prompt="hi", system_prompt="sys",
                                              config_fields={"model": "x"}, source="current")
             dl = ContextMirrorDialog(s_light, None, {"project_dir": repo_root})
-            check("离屏冒烟 对话框能建", dl is not None)
-            check("离屏冒烟 9 个标签", dl._tabs.count() == 9, f"count={dl._tabs.count()}")
-            check("离屏冒烟 含「🔗 代码逻辑图」标签",
-                  any("代码逻辑图" in dl._tabs.tabText(i) for i in range(dl._tabs.count())))
-            check("离屏冒烟 代码图谱页有文件树+CST/AST 查看器",
-                  hasattr(dl, "_project_tree") and hasattr(dl, "_ast_view")
-                  and hasattr(dl, "_on_project_tree_current_changed") and hasattr(dl, "_populate_project_tree"))
-            # 轻量快照 → 不跑 list_source_files，占位
-            check("离屏冒烟 轻量快照显示占位",
-                  dl._project_tree.topLevelItemCount() >= 1
-                  and "加载" in dl._project_tree.topLevelItem(0).text(0))
-            # 重快照（analysis_loaded=True + 项目源码）→ 左文件树能建出根节点；
-            # 但 `_build_analysis` 走 QThreadPool 后台异步（避免卡 UI），离屏同步断言不等待——
-            # 故手动用 list_source_files 建一棵树、选中一个文件，验证右侧 SyntaxTreeView 逐文件懒解析。
-            from core.context_mirror.graph import list_source_files as _lsf
-            edges = build_import_graph(repo_root)  # 给快照喂 graph_edges（宿主重算等价物）
-            s_heavy = build_context_snapshot(
-                repo_root, base_user_prompt="hi", system_prompt="sys",
-                config_fields={"model": "x"}, graph_edges=edges, inventory=None,
-                source="current", analysis_loaded=True)
-            dl2 = ContextMirrorDialog(s_heavy, None, {"project_dir": repo_root})
-            files = _lsf(repo_root)
-            root_item = QTreeWidgetItem(["📁 repo"])
-            dl2._project_tree.blockSignals(True)
-            dl2._project_tree.clear()
-            dl2._project_tree.addTopLevelItem(root_item)
-            dl2._append_module_children(root_item, files)
-            dl2._project_tree.blockSignals(False)
-            top = dl2._project_tree.topLevelItem(0)
-            check("离屏冒烟 结构树根为项目",
-                  top is not None and top.text(0).startswith("📁"), repr(top.text(0)) if top else "no-top")
-            # 递归找 core/context_mirror/graph.py 文件节点并选中 → 右侧解析该文件 CST/AST
-            def _find_path(item, target):
-                for i in range(item.childCount()):
-                    c = item.child(i)
-                    if c.data(0, 0x0100) == target:
-                        return c
-                    r = _find_path(c, target)
-                    if r:
-                        return r
-                return None
-            gfile = _find_path(top, "core/context_mirror/graph.py")
-            if gfile is not None:
-                dl2._on_project_tree_current_changed(gfile, None)
-                check("离屏冒烟 选中文件右侧解析出 CST/AST(AST 模式)",
-                      dl2._ast_view._root is not None and dl2._ast_view.node_count() > 0,
-                      f"nodes={dl2._ast_view.node_count()}")
-                ast_n = dl2._ast_view.node_count()
-                dl2._ast_view.set_mode("cst")
-                cst_n = dl2._ast_view.node_count()
-                check("离屏冒烟 CST 模式节点更多或相等(含匿名节点)",
-                      cst_n >= ast_n, f"ast={ast_n} cst={cst_n}")
-                check("离屏冒烟 AST 边数=节点数-1(树)", dl2._ast_view.edge_count() >= (ast_n - 1))
-            else:
-                check("离屏冒烟 选中 graph.py", False, "未找到 graph.py")
+            check("eight context tabs", dl._tabs.count() == 8, f"count={dl._tabs.count()}")
+            check("no obsolete impact or syntax tree pane", not hasattr(dl, '_blast_view') and not hasattr(dl, '_project_tree'))
+            check("shared graph workspace is present", hasattr(dl, '_codegraph_browser'))
+            dl.focus_graph('core/context_mirror/graph.py')
+            check("target routes into graph search", dl._codegraph_browser._query.text() == 'core/context_mirror/graph.py')
+            check("target selects graph tab", dl._tabs.currentWidget() is dl._codegraph_browser.parentWidget())
+            dl.set_snapshot(snap2, {})
+            check("snapshot refresh retains eight tabs", dl._tabs.count() == 8)
+            dl.close()
         except Exception as e:  # noqa: BLE001
             check("离屏冒烟（跳过: 无 Qt/offscreen）", True, f"skip={e}")
     finally:

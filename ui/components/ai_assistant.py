@@ -53,6 +53,8 @@ class AIAssistant(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._ai_window = None  # FloatingAIWindow
+        self._execution_callback = None
+        self._assist_draft = None
         self._usage_timer = QTimer(self)
         self._usage_timer.setInterval(5000)
         self._usage_timer.timeout.connect(self._request_session_usage)
@@ -60,6 +62,9 @@ class AIAssistant(QWidget):
         # 在飞的 AI run id 集合（**计数制**：同项目可并发多条 run，谁结束只注销谁，
         # 不能像旧布尔那样把别人的「运行中」一起清掉）
         self._active_runs: set[str] = set()
+        self._run_scopes = {}
+        self._run_stops = {}
+        self._current_scope = None
         # 本面板对应的 AI client key（多项目并行：停止只停本项目）。
         # None = 未绑定，停止时停全部（兜底，兼容旧调用方）
         self._client_key = None
@@ -105,10 +110,14 @@ class AIAssistant(QWidget):
 
     def _request_session_usage(self):
         if self._ai_window and self._ai_window.isVisible():
+            if self._execution_callback is not None:
+                self._ai_window.session_tokens_label.setText("围栏使用独立会话；发送后按该围栏的运行记录新建或续接。")
+                self._ai_window.compress_session_btn.setEnabled(False)
+                return
             self.session_usage_requested.emit()
 
     def set_session_usage(self, text, tooltip='', can_compress=False):
-        if self._ai_window:
+        if self._ai_window and self._execution_callback is None:
             self._ai_window.session_tokens_label.setText(text)
             self._ai_window.session_tokens_label.setToolTip(tooltip)
             self._ai_window.compress_session_btn.setEnabled(can_compress and not self.is_running())
@@ -153,6 +162,21 @@ class AIAssistant(QWidget):
     def get_run_options(self) -> dict:
         return self._ai_window.get_run_options() if self._ai_window else {}
 
+    def set_codegraph_default(self, enabled: bool, scope: str = "") -> None:
+        if self._ai_window:
+            self._ai_window.set_codegraph_default(enabled, scope)
+
+    def request_execution(self, title: str, on_confirm) -> None:
+        """始终显示协助窗；只有发送才把文本、权限和配置交给调用方。"""
+        if not self._ensure_ai_window():
+            return
+        if self._execution_callback is None:
+            self._assist_draft = self._ai_window.get_text()
+        self._execution_callback = on_confirm
+        self._ai_window.set_text("")
+        self._ai_window.set_execution_target(title)
+        self._show_ai_window()
+
     def clear_input(self) -> None:
         """清空悬浮窗口输入"""
         if self._ai_window:
@@ -165,7 +189,16 @@ class AIAssistant(QWidget):
         """
         self._client_key = key
 
-    def add_run(self, run_id: str) -> None:
+    def set_scope(self, scope) -> None:
+        """Select the task whose run state is displayed."""
+        self._current_scope = scope
+        self._refresh_running_state()
+
+    def _visible_runs(self):
+        return {rid for rid in self._active_runs
+                if self._run_scopes.get(rid) == self._current_scope}
+
+    def add_run(self, run_id: str, scope=None, stop=None) -> None:
         """登记一条在飞的 AI run（普通 run 与流水线节点共用，由业务层调用）。
 
         **计数制而非布尔**：同项目允许并发 run，A 跑完不能把 B 还在跑时的按钮
@@ -174,6 +207,9 @@ class AIAssistant(QWidget):
         """
         if run_id:
             self._active_runs.add(run_id)
+            self._run_scopes[run_id] = scope
+            if stop is not None:
+                self._run_stops[run_id] = stop
         # 新 run 登记 → 上一轮「停止中」状态已过期，允许再次停止
         self._stopping = False
         self._refresh_running_state()
@@ -181,11 +217,15 @@ class AIAssistant(QWidget):
     def remove_run(self, run_id: str) -> None:
         """注销一条已结束的 AI run（幂等）。"""
         self._active_runs.discard(run_id)
+        self._run_scopes.pop(run_id, None)
+        self._run_stops.pop(run_id, None)
         self._refresh_running_state()
 
     def clear_runs(self) -> None:
         """清空在飞登记（用户点了停止/强杀：该项目的 run 全被停掉）。"""
         self._active_runs.clear()
+        self._run_scopes.clear()
+        self._run_stops.clear()
         self._refresh_running_state()
 
     def is_running(self) -> bool:
@@ -199,10 +239,10 @@ class AIAssistant(QWidget):
 
     # ---- 内部 ----
 
-    def _toggle_ai_window(self) -> None:
+    def _ensure_ai_window(self) -> bool:
         if FloatingAIWindow is None:
             self.ai_output_signal.emit("[错误] FloatingAIWindow 模块未找到\n")
-            return
+            return False
 
         if self._ai_window is None:
             self._ai_window = FloatingAIWindow(self)
@@ -210,29 +250,38 @@ class AIAssistant(QWidget):
             self._ai_window.execute_requested.connect(
                 self._on_execute_requested
             )
-            self._ai_window.closed.connect(lambda: self._set_active(False))
+            self._ai_window.closed.connect(self._on_window_closed)
             # 运行配置卡（技能/工具临时选择）与长粘贴落盘的转发（创建时连接 → 链路恒在）
             self._ai_window.skills_applied.connect(self.skills_applied.emit)
             self._ai_window.tools_applied.connect(self.tools_applied.emit)
             self._ai_window.long_paste.connect(self.attachment_requested.emit)
-            self._ai_window.show()
-            self._center_ai_window()
-            self._ai_window.raise_()
-            self._ai_window.activateWindow()
-            self._set_active(True)
-            self.window_opened.emit()
-        elif self._ai_window.isVisible():
-            self._ai_window.hide()
-            self._set_active(False)
-        else:
-            self._ai_window.show()
-            self._center_ai_window()
-            self._ai_window.raise_()
-            self._ai_window.activateWindow()
-            self._set_active(True)
-            self.window_opened.emit()
+        return True
 
+    def _show_ai_window(self) -> None:
+        self._ai_window.show()
+        self._center_ai_window()
+        self._ai_window.raise_()
+        self._ai_window.activateWindow()
+        self._set_active(True)
+        self.window_opened.emit()
         self._request_session_usage()
+
+    def _on_window_closed(self) -> None:
+        self._execution_callback = None
+        if self._ai_window:
+            self._ai_window.set_execution_target()
+            if self._assist_draft is not None:
+                self._ai_window.set_text(self._assist_draft)
+                self._assist_draft = None
+        self._set_active(False)
+
+    def _toggle_ai_window(self) -> None:
+        if not self._ensure_ai_window():
+            return
+        if self._ai_window.isVisible():
+            self._ai_window._on_close()
+        else:
+            self._show_ai_window()
 
     def _center_ai_window(self) -> None:
         """在主窗口中央显示，并限制在当前屏幕的可用区域内。"""
@@ -250,12 +299,16 @@ class AIAssistant(QWidget):
         permission_mode = "acceptEdits"
         if self._ai_window and hasattr(self._ai_window, "get_selected_permission_mode"):
             permission_mode = self._ai_window.get_selected_permission_mode()
-        self.ai_run_requested.emit(text, permission_mode)
+        callback, self._execution_callback = self._execution_callback, None
+        if callback is not None:
+            callback(text, permission_mode, self.get_run_options())
+        else:
+            self.ai_run_requested.emit(text, permission_mode)
 
     def _set_active(self, active: bool) -> None:
         """设置悬浮窗口激活状态（按钮样式切换）。
         注意：AI 运行时会覆盖此状态，显示停止按钮。"""
-        if self._active_runs:
+        if self._visible_runs():
             # AI 运行时，保持停止按钮状态
             return
         if active:
@@ -274,7 +327,7 @@ class AIAssistant(QWidget):
 
     def _on_ai_button_clicked(self) -> None:
         """AI 按钮点击处理：运行中则停止，否则切换悬浮窗口"""
-        if self._active_runs:
+        if self._visible_runs():
             # 只停本项目的 client（多项目并行，其它项目不受影响）。
             # 前缀匹配 → 本项目**所有并发 run** 一起停。
             self._stop_ai()
@@ -301,20 +354,31 @@ class AIAssistant(QWidget):
         if self._stopping:
             return  # 已有一次停止在途，防抖
         self._stopping = True
-        self.clear_runs()
+        selected = self._visible_runs()
+        stops = [self._run_stops[rid] for rid in selected if rid in self._run_stops]
+        scoped = self._current_scope is not None
+        for rid in selected:
+            self.remove_run(rid)
         # 通知业务层「这是用户主动停止」——完成回调只会给出退出码 0，
         # 与正常跑完无法区分（见 core/ai_module/client.py 的 _emit_error）
-        self.run_stopped.emit()
+        if not scoped:
+            self.run_stopped.emit()
         self.ai_output_signal.emit("\n⏹️ 正在停止 AI...\n")
         key = self._client_key
 
         def _do_stop() -> None:
             try:
                 from core.ai_module import stop_claude
-                ok = stop_claude(key)
+                if scoped:
+                    ok = any([stop() is not False for stop in stops])
+                else:
+                    ok = stop_claude(key)
             except Exception:  # noqa: BLE001  停止失败也要回报并解除防抖
                 ok = False
-            self._stop_done.emit(bool(ok))
+            try:
+                self._stop_done.emit(bool(ok))
+            except RuntimeError:
+                pass  # The panel has already been closed.
 
         threading.Thread(target=_do_stop, daemon=True).start()
 
@@ -335,7 +399,7 @@ class AIAssistant(QWidget):
 
     def _refresh_running_state(self) -> None:
         """按在飞 run 数刷新按钮态（唯一入口，勿绕过它直接 _set_running）。"""
-        self._set_running(bool(self._active_runs))
+        self._set_running(bool(self._visible_runs()))
         if self._ai_window and self._active_runs:
             self._ai_window.compress_session_btn.setEnabled(False)
         self._request_session_usage()

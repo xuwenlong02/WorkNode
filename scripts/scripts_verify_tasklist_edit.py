@@ -12,7 +12,7 @@ from core.md_plugins.task_list import parse_tasklist_fences
 import ui.markdown_preview as preview_module
 from core.md_plugins.builtins import build_tasklist_html
 from core.ai_module.task_prompt import tasks_for_ai
-from PyQt6.QtWidgets import QApplication, QDialogButtonBox
+from PyQt6.QtWidgets import QApplication, QDialogButtonBox, QMenu
 from ui.components.task_input_dialog import TaskInputDialog
 
 app = QApplication.instance() or QApplication([])
@@ -61,22 +61,16 @@ for action, row, title in [('delete', -1, ''), ('delete', 3, ''), ('add', -1, ' 
     else:
         raise AssertionError('invalid edit accepted')
 
-class FakeMenu:
-    selection = 0
-    def __init__(self, *_): self.actions = []
-    def addAction(self, label):
-        action = object()
-        self.actions.append(action)
-        return action
-    def exec(self, *_): return self.actions[self.selection]
-    def addMenu(self, *_): return FakeMenu()
-    def setEnabled(self, *_): pass
+selection = '在此任务后新增'
+def choose_task_action(menu, *_):
+    return next(action for action in menu.actions() if action.text() == selection)
 
 emitted = []
 entry = {'kind': 'plugin', 'raw': raw, 'nth': 1}
 view = SimpleNamespace(_inline_edit=True, _last_render_token=3, editable_source=lambda _: entry,
                        edit_block_committed=SimpleNamespace(emit=lambda *args: emitted.append(args)))
-with patch.object(preview_module, 'QMenu', FakeMenu), \
+with patch.object(preview_module, 'QMenu', side_effect=lambda _: QMenu()), \
+     patch.object(QMenu, 'exec', choose_task_action), \
      patch.object(preview_module, 'ask_task_text', return_value=('新增', False, True)), \
      patch.object(preview_module.QCursor, 'pos', return_value=None):
     preview_module.MarkdownPreview._on_task_context(view, '7', 0, '120')
@@ -84,7 +78,7 @@ with patch.object(preview_module, 'QMenu', FakeMenu), \
     with patch.object(preview_module, 'ask_task_text', return_value=('本地验证', True, True)):
         preview_module.MarkdownPreview._on_task_context(view, '7', 0, '120')
         assert emitted[-1] == ('7', edit_tasklist(raw, 'add', 0, '本地验证', local=True), '120')
-    FakeMenu.selection = 1
+    selection = '删除此任务（含正文）'
     preview_module.MarkdownPreview._on_task_context(view, '7', 1, '120')
     assert emitted[-1] == ('7', edit_tasklist(raw, 'delete', 1), '120')
     view._inline_edit = False
@@ -118,8 +112,9 @@ for newline in ('\n', '\r\n'):
     assert len(parse_tasklist_fences(edit_tasklist(refreshed, 'add', 0, 'next'))) == 2
 view._inline_edit = True
 view.editable_source = lambda _: state._edit_sources[0]
-FakeMenu.selection = 0
-with patch.object(preview_module, 'QMenu', FakeMenu), \
+selection = '在此任务后新增'
+with patch.object(preview_module, 'QMenu', side_effect=lambda _: QMenu()), \
+     patch.object(QMenu, 'exec', choose_task_action), \
      patch.object(preview_module, 'ask_task_text', return_value=('follow up\ndetails', True, True)), \
      patch.object(preview_module.QCursor, 'pos', return_value=None), \
      patch.object(preview_module.QMessageBox, 'information') as info:

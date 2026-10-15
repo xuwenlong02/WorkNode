@@ -156,6 +156,18 @@ def main() -> int:
     check("1i 默认任务视图（用户拍板：默认任务，代码按需切换）",
           ctab.view() == VIEW_TASK and ctab.task_widget() is task_page
           and ctab.editor() is None)
+    check("1i2 顶部只有一颗切换按钮，显示目标代码视图",
+          ctab._switch_btn.text() == "💻 代码"
+          and ctab._switch_btn.parentWidget().layout().count() == 2)
+    ctab._switch_btn.click()
+    check("1i3 点击切换按钮进入代码视图，按钮改显示任务",
+          ctab.view() == VIEW_CODE and views == [VIEW_CODE]
+          and ctab._switch_btn.text() == "📋 任务")
+    ctab._switch_btn.click()
+    check("1i4 再点击返回任务视图",
+          ctab.view() == VIEW_TASK and views == [VIEW_CODE, VIEW_TASK]
+          and ctab._switch_btn.text() == "💻 代码")
+    views.clear()
     ctab.set_view(VIEW_CODE)
     check("1j set_view(code) → 切代码视图 + 发 view_changed（编程化切换同源）",
           ctab.view() == VIEW_CODE and views == [VIEW_CODE])

@@ -405,15 +405,22 @@ class PRReviewPanel(QWidget):
         result_queue = queue.Queue()
 
         def on_output(text: str, subtype: str = "") -> None:
-            result_queue.put(text)
+            if subtype == 'success':
+                result_queue.put(text)  # Only complete results, never model/status diagnostics.
 
         def on_error(text: str) -> None:
             if text:
                 result_queue.put(f"ERROR:{text}")
 
+        from core.ai_module.ai_config import load_config
+        project_dir = os.path.join(load_settings().workspace_dir, self._current_project)
+        project_config = load_config(project_dir)
         config = ClaudeConfig(
             system_prompt="你是一个代码审查助手，帮助开发者解决 PR 评论中的问题。请直接返回修改后的代码，不要添加解释。",
-            model="glm-5.2",
+            model=project_config.model,
+            cwd=project_dir,
+            env_vars=project_config.env_vars,
+            fallback_model=project_config.fallback_model or None,
         )
 
         run_claude(

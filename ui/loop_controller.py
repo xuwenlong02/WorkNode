@@ -1,5 +1,6 @@
 """StartWork adapter for loop fences: isolated sessions, progress and durable results."""
 from datetime import datetime
+from copy import deepcopy
 import json
 from pathlib import Path
 import threading
@@ -14,6 +15,7 @@ from core.md_plugins.loop import find_loops, execution_plan
 from core.project.predefined_tasks import project_definition_document
 from core.ai_module.options_builder import check_input_length
 from ui.loop_runner import LoopRunner
+from ui.plugin_ai_request import request_plugin_ai, loop_request_identity
 from core.md_plugins.loop_state import plan_fingerprint, restore_rows, node_states, require_verified_prefix, rewind_repository, history_paths, completed_count, row_status_label
 from core.md_plugins.loop_results import render_conclusions
 
@@ -36,14 +38,14 @@ class LoopController(QObject):
             entry['runner'].stop(reason)
 
     @pyqtSlot(str, str)
-    def action(self, key, action, resume_path=None):
+    def action(self, key, action, resume_path=None, *, execution=None):
         from core.ai_module.logger import logger
         if action == 'refresh':
             return self._action(key, action, resume_path)
         try:
             logger.info('Loop action received: key=%s action=%s', key, action)
             self.feedback(key, '宿主已收到请求，正在校验循环定义…')
-            self._action(key, action, resume_path)
+            self._action(key, action, resume_path, execution=execution)
         except Exception as exc:
             logger.exception('Loop action failed: key=%s action=%s', key, action)
             self.feedback(key, f'循环启动失败：{type(exc).__name__}: {exc}')
@@ -54,7 +56,15 @@ class LoopController(QObject):
         if preview:
             preview.web.page().runJavaScript('wbLoopFeedback(' + json.dumps(key) + ',' + json.dumps(text) + ')')
 
-    def _action(self, key, action, resume_path=None):
+    def _execution_settings(self, root, execution):
+        text, permission, options = execution or ('', 'acceptEdits', {})
+        from core.ai_module import ai_config
+        self.panel._ai_cfg = ai_config.load_config(str(root))
+        system = self.panel._build_system_prompt({}, use_task=False, use_task_list=False, run_options=options)
+        system += '\n仅处理本次指定的仓库；执行命令前核对实际工作目录与目标仓库路径。'
+        return dict(user_input=text, permission=permission, options=deepcopy(options), system=system)
+
+    def _action(self, key, action, resume_path=None, *, execution=None):
         panel = self.panel
         if not panel._project:
             if action == 'refresh':
@@ -111,6 +121,7 @@ class LoopController(QObject):
                 raise ValueError('未知节点状态')
             self.set_item_status(root, key, int(index), int(node), status)
             return
+        requested_action = action
         retry_index = None
         if action.startswith('retry:'):
             retry_index = int(action.split(':')[1])
@@ -119,28 +130,42 @@ class LoopController(QObject):
             return
         existing = self.runs.get((str(root), key))
         if existing and existing['runner'].active:
-            if retry_index is not None:
-                current = project_definition_document(panel.editor.document_text(), str(root))
-                if current != existing.get('document'):
-                    raise ValueError('循环定义已变化，请先结束旧循环，再按新定义执行')
-                self.feedback(key, existing['runner'].enqueue_restart(retry_index))
-            else:
+            if retry_index is None:
                 self.show_status(root, key)
                 self.feedback(key, '此循环正在运行，可在任务标题继续加入重跑任务')
-            return
+                return
+            current = project_definition_document(panel.editor.document_text(), str(root))
+            if current != existing.get('document'):
+                raise ValueError('循环定义已变化，请先结束旧循环，再按新定义执行')
         try:
-            if existing and (existing.get('inflight') or any(not event.is_set() for event in existing.get('cancellations', []))):
+            if existing and not existing['runner'].active and (existing.get('inflight') or any(not event.is_set() for event in existing.get('cancellations', []))):
                 raise ValueError('上次运行仍在结束，请等待取消完成后再继续，避免复用仍被占用的会话')
             # Resolve from the current source, never execute a payload supplied by the browser.
             matches = [spec for spec in find_loops(panel.editor.document_text()) if spec.key == key]
             if len(matches) != 1:
                 raise ValueError('循环块已变更或存在完全相同的重复块，请刷新预览并为各循环设置不同名称')
             spec = matches[0]
-            document = project_definition_document(panel.editor.document_text(), str(root))
+            source = panel.editor.document_text()
+            from core.md_plugins.prompt_context import enclosing_task_prose
+            task_context = enclosing_task_prose(source, lambda text: any(s.key == key for s in find_loops(text)))
+            document = project_definition_document(source, str(root))
             plan = execution_plan(spec, document)
             steps = plan['steps']
             if not steps:
                 raise ValueError('执行区只有展示内容，没有可执行任务')
+            if execution is None and any(not plan.get('executors', {}).get(node) for node, _ in steps):
+                request_plugin_ai(panel, f'循环「{spec.name}」',
+                                  lambda text, permission, options: self.action(
+                                      key, requested_action, resume_path, execution=(text, permission, options)),
+                                  source_identity=lambda: loop_request_identity(panel, key))
+                self.feedback(key, '请在 AI 协助窗口确认本次执行配置')
+                return
+            settings = self._execution_settings(root, execution)
+            if existing and existing['runner'].active:
+                message = existing['runner'].enqueue_restart(retry_index)
+                existing.setdefault('pending_executions', {})[retry_index + 1] = settings
+                self.feedback(key, message)
+                return
             skill_source = ''
             if spec.executor == 'skill':
                 from core.ai_module import ai_config
@@ -182,12 +207,6 @@ class LoopController(QObject):
                         rows = rewind_repository(rows, selection['index'], selection['step'])
                 else:
                     require_verified_prefix(rows)
-            # A loop may be the first AI action after opening a project. Load
-            # before building the prompt, not later in _dispatch_ai_run.
-            from core.ai_module import ai_config
-            panel._ai_cfg = ai_config.load_config(str(root))
-            system = panel._build_system_prompt({}, use_task=False, use_task_list=False)
-            system += '\n仅处理本次指定的仓库；执行命令前核对实际工作目录与目标仓库路径。'
             owner = panel._project
             workspace_key = panel._workspace.key if panel._workspace else ''
             run_token = 'loop-' + uuid4().hex
@@ -195,7 +214,7 @@ class LoopController(QObject):
             folder.mkdir(parents=True, exist_ok=True)
             path = folder / (datetime.now().strftime('%Y%m%d_%H%M%S_') + uuid4().hex[:8] + '.json')
             state = {'path': path, 'spec': spec, 'plan': plan, 'token': run_token, 'saving_error': False, 'inflight': set(), 'cancellations': []}
-            state.update(document=document, local_jobs={})
+            state.update(document=document, local_jobs={}, execution=settings, executions={}, pending_executions={})
 
             def save():
                 if state['saving_error']:
@@ -244,6 +263,11 @@ class LoopController(QObject):
                 if row.get('cwd') and Path(row['cwd']).resolve() != cwd:
                     raise ValueError('仓库工作目录与上次运行不一致，不能恢复旧会话')
                 row['cwd'] = str(cwd)
+                index = row['index']
+                if row.get('explicit_restart') and index in state['pending_executions']:
+                    state['executions'][index] = state['pending_executions'].pop(index)
+                selected = state['executions'].get(index, state['execution'])
+                system = selected['system']
                 executor = plan.get('executors', {}).get(node, {})
                 if executor:
                     if executor.get('kind') != 'local':
@@ -275,6 +299,10 @@ class LoopController(QObject):
                         raise
                     return ticket
                 row.pop('explicit_restart', None)
+                if task_context:
+                    prompt = '当前任务正文：\n' + task_context + '\n\n' + prompt
+                if selected['user_input']:
+                    prompt += '\n\n本次执行补充要求：\n' + selected['user_input']
                 ok, error = check_input_length(prompt, system)
                 if not ok:
                     raise ValueError(error)
@@ -295,12 +323,14 @@ class LoopController(QObject):
                 try:
                     run_id = panel._dispatch_ai_run(
                         prompt, system, f'{spec.name} · {row["index"]} · {node}', {},
-                        permission_mode='acceptEdits', on_result=on_result, on_finished=finished_run,
+                        permission_mode=selected['permission'], run_options_override=selected['options'],
+                        on_result=on_result, on_finished=finished_run,
                         manage_running=False, run_label=f'{spec.name} [{row["index"]}/{len(spec.items)}] {node}',
                         analysis_owner=owner_key('loop', spec.name, row['index'], row['item']),
                         session_resume_id=row['session_id'], session_sink=session_ready,
                         session_title=f'{spec.name} · {row["item"]}', cwd_override=str(cwd),
-                        skills_override=[spec.target] if spec.executor == 'skill' else None)
+                        skills_override=list(dict.fromkeys([spec.target, *selected['options'].get('skills', [])]))
+                        if spec.executor == 'skill' else None)
                 except Exception:
                     state['inflight'].discard(ticket)
                     raise

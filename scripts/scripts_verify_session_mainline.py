@@ -117,7 +117,7 @@ class _Panel:
         self.consumed_answers: list[str] = []
         self.usage: list = []
         # —— 桩依赖（本脚本不验这些）——
-        self.ai_assistant = SimpleNamespace(add_run=lambda *a: None,
+        self.ai_assistant = SimpleNamespace(add_run=lambda *a, **k: None,
                                             remove_run=lambda *a: None)
         self._build_extra_args = lambda extra: {}
         self._effective_add_dirs = lambda cfg=None: []
@@ -439,6 +439,7 @@ class _PromptPanel(_Panel):
 
     _run_ai_with_prompt = StartWorkPanel._run_ai_with_prompt
     _plain_run_label = staticmethod(StartWorkPanel._plain_run_label)
+    _ai_step_scope = StartWorkPanel._ai_step_scope
 
     def __init__(self, *, running: bool, session_id: str = "S-MAIN"):
         super().__init__(running=running, session_id=session_id)
@@ -450,7 +451,7 @@ class _PromptPanel(_Panel):
         self.ai_assistant = SimpleNamespace(
             get_input=lambda: "", use_task=lambda: True,
             use_task_list=lambda: True, clear_input=lambda: None,
-            add_run=lambda *a: None, remove_run=lambda *a: None)
+            add_run=lambda *a, **k: None, remove_run=lambda *a: None)
         self._parse_ai_command = lambda raw: (raw, {})
         self._build_system_prompt = lambda *a, **k: "SYS"
         self._pending_card_session_started = lambda *a, **k: None
@@ -627,7 +628,7 @@ def _func_body(name: str) -> str:
     return sw[i:j]
 
 
-flow_body = _func_body("_on_flow_run_requested")
+flow_body = _func_body("_start_flow_run")
 # PipelineRun 持有独立会话（holds_session 字段已随主线/分支二分法一起退役）
 _pr_i = sw.index("class PipelineRun")
 check("PipelineRun 有 session_id 字段（独立会话，整条链沿用）",
@@ -994,6 +995,55 @@ for outcome in ('success', 'failure', 'stopped', 'project_changed'):
         check('completion: conclusion and original step',
               writes[0][0] == ('Analyze', 'Implemented and verified.')
               and writes[0][1]['step_title'] == '示例步骤')
+
+import json
+for mode in ('both', 'legacy_missing_marker', 'missing_receipt', 'modified_task', 'write_exception'):
+    panel = _PromptPanel(running=False)
+    panel.editor.editor_text = task_text
+    panel._build_ai_prompt = lambda *a, **k: task_prompt
+    panel._finish_ai_run = lambda *a: None
+    writes, finished = [], []
+
+    def apply_result(title, conclusion, **kwargs):
+        writes.append(title)
+        if title == 'Analyze' and mode == 'modified_task':
+            kwargs['on_rejected']('任务内容在运行期间已修改')
+            return False
+        if title == 'Analyze' and mode == 'write_exception':
+            raise OSError('fixture save error')
+        return True
+
+    panel.editor.set_task_ai_result = apply_result
+    panel._run_ai_with_prompt('Analyze both tasks', on_finished=lambda *a: finished.append(a))
+    callbacks = panel._main_window.kwargs
+    keys = re.findall(r'WB_TASK_DONE:[a-f0-9]+:\d+', callbacks['user_prompt'])
+    check(f'completion protocol: {mode} has two single-block receipts',
+          len(keys) == 2 and callbacks['user_prompt'].count('<!-- WB_TASK_RESULT\n') == 2)
+    if mode == 'legacy_missing_marker':
+        result = (f'<!-- {keys[0]} -->\n'
+                  f'<!-- WB_TASK_CONCLUSION:{keys[0]}\nFirst task complete.\n-->\n'
+                  f'<!-- WB_TASK_CONCLUSION:{keys[1]}\nSecond task complete.\n-->')
+    else:
+        selected = keys[:1] if mode == 'missing_receipt' else keys
+        result = '\n'.join('<!-- WB_TASK_RESULT\n' + json.dumps(
+            dict(id=key, status='ai_done', conclusion='Implemented and verified.')) + '\n-->'
+            for key in selected)
+    callbacks['on_result'](result)
+    callbacks['on_finished'](0, '')
+    output = panel.out()
+    check(f'completion integration: {mode} reaches each accepted task independently',
+          writes == (['Analyze'] if mode == 'missing_receipt' else ['Analyze', 'Other']))
+    if mode in ('both', 'legacy_missing_marker'):
+        check(f'completion integration: {mode} reports two successful writes',
+              output.count('→ AI完成，结论已回填') == 2)
+    else:
+        expected_reason = {'missing_receipt': '未收到有效任务回执',
+                           'modified_task': '任务内容在运行期间已修改',
+                           'write_exception': 'fixture save error'}[mode]
+        check(f'completion integration: {mode} explains the rejected task', expected_reason in output)
+        check(f'completion integration: {mode} still writes the other valid task',
+              output.count('→ AI完成，结论已回填') == 1)
+    check(f'completion integration: {mode} preserves final callback', finished == [(0, '')])
 
 print(f"\n=== {'ALL VERIFICATIONS PASSED' if FAILED == 0 else str(FAILED) + ' FAILED'}"
       f" ({PASSED} passed) ===")

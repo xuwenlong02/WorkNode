@@ -40,7 +40,7 @@ class CompletionTests(unittest.TestCase):
             panel._dispatch_ai_run = dispatch
             controller, pump = LoopController(panel), Pump()
             with patch('ui.loop_runner.QTimer.singleShot', pump.later), patch.object(controller, 'show_status'), patch('ui.loop_controller.QMessageBox.warning') as warning:
-                controller.action(spec.key, 'rework', dict(path=source, index=0, step=0)); pump.drain()
+                controller.action(spec.key, 'rework', dict(path=source, index=0, step=0), execution=('', 'acceptEdits', {})); pump.drain()
                 warning.assert_not_called()
                 self.assertEqual(len(calls), 1)
                 self.assertEqual(calls[0]['session_resume_id'], 'sid-repo-a')

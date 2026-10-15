@@ -242,7 +242,7 @@ def _get_parser(ext: str):
     return _get_fallback_parser(ext)
 
 
-def preparse_ast_cache(project_dir: str, extensions=_SOURCE_EXTS) -> dict[str, object]:
+def preparse_ast_cache(project_dir: str, extensions=_SOURCE_EXTS, file_filter=None, source_files=None) -> dict[str, object]:
     """并行解析项目源码 → ``{canon: Tree}``，供 ``build_symbol_graph`` / ``build_import_graph`` 复用。
 
     只做 tree-sitter **解析**（最贵的部分）：离线 wheel 语言用线程池并行（每线程独立 Parser、
@@ -250,7 +250,9 @@ def preparse_ast_cache(project_dir: str, extensions=_SOURCE_EXTS) -> dict[str, o
     不参与并行。返回 dict 作 ``file_ast_cache`` 传给各 build_* —— 大项目首建稍慢、之后构建免费。
     """
     files: list[str] = []
-    for f in _iter_source_files(project_dir, extensions):
+    for f in (source_files if source_files is not None else _iter_source_files(project_dir, extensions)):
+        if file_filter is not None and not file_filter(f):
+            continue
         if _rel_posix(f, project_dir):
             files.append(f)
     if not files:
@@ -459,7 +461,8 @@ def _git_scope(project_dir: str) -> set[str] | None:
         proc = subprocess.run(
             ["git", "-C", project_dir, "ls-files", "--cached", "--others",
              "--exclude-standard", "-z"],
-            capture_output=True, timeout=30,
+            capture_output=True, timeout=30, stdin=subprocess.DEVNULL,
+            close_fds=True, creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0,
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -472,7 +475,7 @@ def _git_scope(project_dir: str) -> set[str] | None:
     return {_canon(os.path.join(project_dir, r)) for r in rels}
 
 
-def _iter_source_files(project_dir: str, extensions=_SOURCE_EXTS) -> Iterator[str]:
+def _iter_source_files(project_dir: str, extensions=_SOURCE_EXTS, file_filter=None) -> Iterator[str]:
     """遍历项目源码文件（跳过 SKIP_DIRS + git 忽略的 vendored/产物），返回绝对路径。软上限 _MAX_FILES。
 
     收录规则：扩展名在 ``extensions``（白名单）里，**或**按语言检测判定为编程源码
@@ -491,6 +494,8 @@ def _iter_source_files(project_dir: str, extensions=_SOURCE_EXTS) -> Iterator[st
             abs_path = os.path.join(dirpath, fn)
             if scope is not None and _canon(abs_path) not in scope:
                 continue
+            if file_filter is not None and not file_filter(abs_path):
+                continue
             yield abs_path
             count += 1
             if count >= _MAX_FILES:
@@ -503,7 +508,7 @@ def _grep_imports(text: str, ext: str) -> list[str]:
 
 
 def build_import_graph(project_dir: str, extensions=_SOURCE_EXTS,
-                       file_ast_cache: dict[str, object] | None = None) -> dict[str, set[str]]:
+                       file_ast_cache: dict[str, object] | None = None, file_filter=None, source_files=None) -> dict[str, set[str]]:
     """构建导入图：``{项目相对路径(键): {被导入的项目相对路径(键)}}``。
 
     只建「源码文件 → 它 import 的源码文件」的前向边；外部依赖 / 无法解析的说明符被丢弃。
@@ -511,7 +516,9 @@ def build_import_graph(project_dir: str, extensions=_SOURCE_EXTS,
     已解析的 Tree，避免逐个文件重复解析（大项目显著提速）。
     """
     graph: dict[str, set[str]] = {}
-    for file in _iter_source_files(project_dir, extensions):
+    for file in (source_files if source_files is not None else _iter_source_files(project_dir, extensions)):
+        if file_filter is not None and not file_filter(file):
+            continue
         try:
             with open(file, "r", encoding="utf-8", errors="ignore") as f:
                 text = f.read()
@@ -548,10 +555,10 @@ _AST_MAX_NODES = 400
 _AST_MAX_DEPTH = 24
 
 
-def list_source_files(project_dir: str) -> list[str]:
+def list_source_files(project_dir: str, file_filter=None) -> list[str]:
     """列出项目源码文件的相对 posix 路径（供「上下文镜」代码图谱页的文件下拉）。"""
     out: list[str] = []
-    for file in _iter_source_files(project_dir):
+    for file in (_iter_source_files(project_dir, file_filter=file_filter) if file_filter is not None else _iter_source_files(project_dir)):
         rel = _rel_posix(file, project_dir)
         if rel:
             out.append(rel)
