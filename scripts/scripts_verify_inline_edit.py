@@ -198,7 +198,9 @@ html2 = render(md2, DUP)
 dups = [e for e in md2._edit_sources if e["kind"] == "code" and e["raw"].rstrip("\n") == PYTHON_FENCE]
 ok(len(dups) == 2, "两段同文围栏各登记一个单元")
 ok(sorted(e["nth"] for e in dups) == [0, 1], "nth 分别为 0/1")
-ok(len(re.findall(r'data-wb-edit="\d+"', html2)) == 2, "两个 <pre> 都有标记")
+ok(len(re.findall(r'<pre data-wb-edit="\d+"', html2)) == 2, "两个 <pre> 都有标记")
+ok(sum(entry['kind'] == 'prose' for entry in md2._edit_sources) == 3,
+   "围栏前、围栏间与围栏后的普通文字均可独立编辑")
 second = next(e for e in dups if e["nth"] == 1)
 after = splice(DUP, PYTHON_FENCE, '```python\nprint("第二个")\n```', second["nth"])
 ok(after.count('print("第二个")') == 1 and after.count('print("hi")') == 1,
@@ -247,7 +249,8 @@ UNCLOSED = "正文\n\n```python\nprint(1)\n"
 md5 = make_md()
 html5 = render(md5, UNCLOSED)
 ok(all("print(1)" not in e["raw"] for e in md5._edit_sources), "未闭合围栏不产出可编辑单元")
-ok(isinstance(html5, str) and "data-wb-edit" not in html5, "未闭合围栏渲染不崩、无标记")
+ok(isinstance(html5, str) and any(entry['kind'] == 'prose' for entry in md5._edit_sources),
+   "未闭合围栏前的普通正文仍可编辑，围栏内部不误标")
 
 # ── 内容对不上就不标（_mark_plain_code_blocks 保守分支）──
 print("== 7. 内容匹配保守分支 ==")
@@ -570,7 +573,7 @@ for needle, what in [
     ("closest('[data-wb-edit]')", "双击按 data-wb-edit 定位"),
     ("bridge.onEditBlockCommit(", "提交经桥上报宿主"),
     (".wb-edit-area", "编辑态 textarea 样式"),
-    ("[data-wb-edit]:hover", "可编辑块悬停提示样式"),
+    ("[data-wb-edit]:not([data-wb-document]):hover", "可编辑块悬停提示样式"),
     ("function onTaskRunClick(", "本地执行任务按钮 JS"),
     (".local-run-btn", "本地执行按钮 CSS"),
     (".task-local-badge", "本地执行徽章 CSS"),
@@ -646,6 +649,23 @@ with tempfile.TemporaryDirectory() as directory:
     editor.set_step(WorkStep(level=1, title="Task"), filename)
     ok("New task" in editor.editor_text, "重新打开步骤后新增任务仍在")
 
+    # Both receipts use the dispatch-time snapshots.  Saving the first result
+    # must not make the second task stale or overwrite the first conclusion.
+    source = '# Task\n\n```tasklist\n- [ ] First\nfirst details\n- [ ] Second\nsecond details\n```\n'
+    with open(filename, 'w', encoding='utf-8') as stream:
+        stream.write(source)
+    editor.set_step(WorkStep(level=1, title='Task'), filename)
+    snapshots = parse_tasklist_fences(editor.editor_text)
+    for task in snapshots:
+        ok(editor.set_task_ai_result(task.title, task.title + ' completed', expected_task=task),
+           '同轮两任务按原始快照依次回填：' + task.title)
+    with open(filename, encoding='utf-8') as stream:
+        saved = stream.read()
+    results = parse_tasklist_fences(saved)
+    ok([task.status for task in results] == ['ai_done', 'ai_done'], '同轮两任务的 AI完成 状态均实际落盘')
+    ok('First completed' in results[0].body and 'Second completed' in results[1].body,
+       '同轮两任务的结论均保留，后写不覆盖先写')
+
 # Blank-area menus use the same commit path as inline edits, without switching tabs.
 from types import SimpleNamespace
 from PyQt6.QtWidgets import QMenu
@@ -710,5 +730,114 @@ with tempfile.TemporaryDirectory() as directory:
             mdp.MarkdownPreview._on_task_context(view, '0', -1, '120')
             ok(not count, '只读预览不提供添加功能')
         editor.deleteLater()
+
+# Delete a duplicated top-level plugin through the real editor commit/save path.
+with tempfile.TemporaryDirectory() as directory:
+    filename = os.path.join(directory, 'schedule.md')
+    command = '```gitbash\necho keep\n```'
+    source = '# Root\n\nFirst\n' + command + '\n\nSecond\n' + command + '\n\nAfter\n'
+    with open(filename, 'w', encoding='utf-8') as stream:
+        stream.write(source)
+    with patch.dict(sys.modules, {'ui.markdown_preview': _mp}):
+        editor = ScheduleEditor()
+    editor.set_step(WorkStep(level=0, title='Root'), filename)
+    pv = editor.detail_preview
+    pv._sources = {0: {'kind': 'plugin', 'raw': command, 'nth': 1}}
+    view = SimpleNamespace(
+        _inline_edit=True, _last_render_token=1, editable_source=pv.editable_source,
+        edit_block_committed=pv.edit_block_committed,
+    )
+    def choose_delete(menu, *_):
+        return next(action for action in menu.actions() if action.text() == '删除当前插件')
+    with patch.object(mdp, 'QMenu', side_effect=lambda _: QMenu()), \
+         patch.object(QMenu, 'exec', choose_delete):
+        mdp.MarkdownPreview._on_task_context(view, '0', -1, '120')
+    with open(filename, encoding='utf-8') as stream:
+        saved = stream.read()
+    at = source.rfind(command)
+    expected = source[:at] + source[at + len(command):]
+    ok(saved.rstrip('\n') == expected.rstrip('\n'), '删除重复插件只移除所点的第二个，并保存原有正文')
+    ok(editor.detail_tabs.currentIndex() == 1 and pv._scroll == 120, '删除插件后保持渲染模式和滚动位置')
+    editor.set_step(WorkStep(level=0, title='Root'), filename)
+    ok(editor.editor_text.count(command) == 1, '重新打开任务后插件删除结果仍在')
+    editor.deleteLater()
+
+# Settings use the same real persistence path as inline edits, including nth and scroll.
+from ui.components.plugin_edit_dialog import PluginEditDialog
+def verify_plugin_settings_persistence(lesson, canonical=None):
+    with tempfile.TemporaryDirectory() as directory:
+        filename = os.path.join(directory, 'schedule.md')
+        source = '# Root\n\nFirst\n' + lesson + '\n\nSecond\n' + lesson + '\n\nAfter\n'
+        with open(filename, 'w', encoding='utf-8') as stream:
+            stream.write(source)
+        with patch.dict(sys.modules, {'ui.markdown_preview': _mp}):
+            editor = ScheduleEditor()
+        editor.set_step(WorkStep(level=0, title='Root'), filename)
+        pv = editor.detail_preview
+        pv._sources = {0: {'kind': 'plugin', 'raw': lesson, 'nth': 1}}
+        if canonical:
+            pv._sources[0]['plugin_source'] = canonical
+        view = QWidget()
+        view._inline_edit = True
+        view._last_render_token = 1
+        view.editable_source = pv.editable_source
+        view.edit_block_committed = pv.edit_block_committed
+        def choose_settings(menu, *_):
+            return next(action for action in menu.actions() if action.text() == '插件设置')
+        def save_settings(dialog):
+            dialog.inputs['param'].setText('E:/new project')
+            dialog.save()
+            return dialog.result()
+        with patch.object(mdp, 'QMenu', side_effect=lambda _: QMenu()), \
+             patch.object(QMenu, 'exec', choose_settings), \
+             patch.object(PluginEditDialog, 'exec', save_settings):
+            mdp.MarkdownPreview._on_plugin_context(view, '0', canonical or lesson, -1, '120')
+        updated_lesson = '```lesson { name: flutter_test, param: "E:/new project" }\n```'
+        at = source.rfind(lesson)
+        with open(filename, encoding='utf-8') as stream:
+            saved = stream.read()
+        expected = source[:at] + updated_lesson + source[at + len(lesson):]
+        ok(saved.rstrip('\n') == expected.rstrip('\n'), '插件设置只修改并保存第二个同文插件的参数')
+        ok(editor.detail_tabs.currentIndex() == 1 and pv._scroll == 120, '保存插件设置后保留渲染模式和滚动位置')
+        editor.set_step(WorkStep(level=0, title='Root'), filename)
+        ok(updated_lesson in editor.editor_text and lesson in editor.editor_text, '重新打开任务后参数修改仍在，另一插件不受影响')
+        view.close()
+        editor.deleteLater()
+
+canonical = '```lesson { name: flutter_test, param: "E:/old" }\n```'
+verify_plugin_settings_persistence(canonical)
+verify_plugin_settings_persistence('@LESSON flutter_test(project=E:/old)', canonical)
+
+# Prose edits use their own source range, even when identical text surrounds a plugin.
+with tempfile.TemporaryDirectory() as directory:
+    filename = os.path.join(directory, 'schedule.md')
+    prose = '重复正文 **加粗**，包含 `内联代码`。'
+    command = '```powershell\nWrite-Output keep\n```'
+    source = '# Root\n\n' + prose + '\n\n' + command + '\n\n' + prose + '\n'
+    with open(filename, 'w', encoding='utf-8') as stream:
+        stream.write(source)
+    with patch.dict(sys.modules, {'ui.markdown_preview': _mp}):
+        editor = ScheduleEditor()
+    editor.set_step(WorkStep(level=0, title='Root'), filename)
+    rendered = make_md()
+    render(rendered, editor.editor_text)
+    index, entry = next((i, item) for i, item in enumerate(rendered._edit_sources)
+                        if item['kind'] == 'prose' and item['nth'] == 1)
+    pv = editor.detail_preview
+    pv._sources = {index: entry}
+    editor._on_preview_edit_drafted(str(index), '取消的输入', '120')
+    editor._on_preview_edit_cancelled(str(index))
+    ok(editor.editor_text == source and editor._pending_preview_edit is None,
+       '取消散文编辑保留原文和插件，不写入草稿')
+    pv.edit_block_committed.emit(str(index), '修改后的第二段正文。', '120')
+    expected = source[:source.rfind(prose)] + source[source.rfind(prose):].replace(prose, '修改后的第二段正文。', 1)
+    with open(filename, encoding='utf-8') as stream:
+        saved = stream.read()
+    ok(saved == expected, '散文提交只修改第二处同文段落，插件和第一段逐字保留')
+    ok(editor.detail_tabs.currentIndex() == 1 and pv._scroll == 120,
+       '散文提交后保留渲染模式和滚动位置')
+    editor.set_step(WorkStep(level=0, title='Root'), filename)
+    ok(editor.editor_text == expected, '重新打开任务后散文修改仍在')
+    editor.deleteLater()
 
 print(f"\n=== ALL VERIFICATIONS PASSED ({_passed}) ===")

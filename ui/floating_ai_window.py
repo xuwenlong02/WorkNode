@@ -242,9 +242,10 @@ class FloatingAIWindow(QWidget):
         self.title_label = QLabel("AI 协助")
         self.title_label.setObjectName("assistantTitle")
         heading.addWidget(self.title_label)
-        subtitle = QLabel("描述目标，让 AI 接着处理当前工作")
-        subtitle.setObjectName("muted")
-        heading.addWidget(subtitle)
+        self.subtitle = QLabel("描述目标，让 AI 接着处理当前工作")
+        self.subtitle.setObjectName("muted")
+        self.subtitle.setWordWrap(True)
+        heading.addWidget(self.subtitle)
         title_layout.addLayout(heading, 1)
         self.min_btn = QPushButton("−")
         self.min_btn.setObjectName("windowControl")
@@ -308,6 +309,10 @@ class FloatingAIWindow(QWidget):
         context_row.addWidget(self._skills_btn)
         context_row.addWidget(self._tools_btn)
         main_layout.addLayout(context_row)
+
+        self.codegraph_cb = QCheckBox("使用代码图谱（开发阶段）")
+        self.codegraph_cb.setToolTip("仅影响本次 AI 执行；勾选后允许 AI 按需查询项目代码图谱，不修改项目配置。")
+        main_layout.addWidget(self.codegraph_cb)
 
         self._composer = QFrame()
         self._composer.setObjectName("composer")
@@ -656,11 +661,34 @@ class FloatingAIWindow(QWidget):
     def _on_execute(self):
         """执行 AI 请求，然后关闭窗口"""
         text = self.ai_prompt.toPlainText().strip()
-        if text:
-            self.execute_requested.emit(text)
+        if text or getattr(self, '_execution_target', ''):
             self.ai_prompt.clear()
             self.hide()
+            self.execute_requested.emit(text)
             self.closed.emit()
+
+    def set_execution_target(self, title: str = "") -> None:
+        """围栏已有任务目标，输入框只补充要求，允许留空发送。"""
+        self._execution_target = title
+        self.subtitle.setText(f"即将执行：{title}" if title else "描述目标，让 AI 接着处理当前工作")
+        self.exec_btn.setText("开始执行 ↗" if title else "发送 ↗")
+        self.ai_prompt.setPlaceholderText(
+            "可补充本次执行要求（可留空）" if title else
+            "这次需要做什么？\n\n例如：分析当前任务，先定位问题，再修改并验证。")
+        # 围栏自身提供目标和上下文，避免把无关步骤或整份计划混入每个节点。
+        self.use_task_cb.setEnabled(not title)
+        self.use_task_list_cb.setEnabled(not title)
+        self.use_task_cb.setToolTip("由围栏提供当前执行目标和任务正文" if title else
+                                   "将当前工作步骤作为任务内容；取消后只使用输入内容")
+        self.use_task_list_cb.setToolTip("由围栏提供节点任务，不附带整份任务列表" if title else
+                                        "附带工作计划中的任务列表，供 AI 参考进度")
+
+    def set_codegraph_default(self, enabled: bool, scope: str = "") -> None:
+        """同项目保留临时选择，换项目或配置默认值变化时重新初始化。"""
+        configured = (scope, bool(enabled))
+        if getattr(self, '_codegraph_default', None) != configured:
+            self.codegraph_cb.setChecked(enabled)
+            self._codegraph_default = configured
 
     # ===== 运行配置卡（技能/工具临时选择） =====
 
@@ -731,7 +759,7 @@ class FloatingAIWindow(QWidget):
         self._thinking_combo.setToolTip(f"扩展思考：{self._thinking_combo.currentText()}\n{tip}")
 
     def get_run_options(self) -> dict:
-        options = {}
+        options = {"enable_code_analysis": self.codegraph_cb.isChecked()}
         combo = self._model_combo
         if combo.currentIndex() >= 0 and combo.currentText() == combo.itemText(combo.currentIndex()):
             model = combo.currentData()
@@ -908,6 +936,10 @@ class FloatingAIWindow(QWidget):
         self.hide()
         self.closed.emit()
 
+    def closeEvent(self, event):
+        event.ignore()
+        self._on_close()
+
     def _toggle_minimize(self):
         """最小化/恢复窗口"""
         if self._is_minimized:
@@ -923,6 +955,8 @@ class FloatingAIWindow(QWidget):
 
     def _show_help(self):
         """显示帮助信息（与 /help 命令行为一致）"""
+        # 帮助不应被当作围栏的补充提示启动执行。
+        self._on_close()
         self.execute_requested.emit("/help")
 
     def set_text(self, text: str) -> None:

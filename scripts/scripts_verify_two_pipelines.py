@@ -406,7 +406,8 @@ class _PanelStub(QObject):
     那会让 `_ws_alive` 一类的守卫全数返回 False）。
     """
 
-    _on_flow_run_requested = StartWorkPanel._on_flow_run_requested
+    # This suite starts after composer confirmation; popup gating has native UI tests.
+    _on_flow_run_requested = StartWorkPanel._start_flow_run
     _find_pipeline = StartWorkPanel._find_pipeline
     _any_run_alive = StartWorkPanel._any_run_alive          # 被测件，勿桩
     _holds_session = StartWorkPanel._holds_session

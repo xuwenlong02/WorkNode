@@ -390,6 +390,11 @@ QWidget#projectCard:hover {
 QLabel#projectCardTitle { font-size: 16px; font-weight: bold; color: @@TEXT@@; }
 QLabel#projectCardStats { color: @@TEXT_MUTED@@; font-size: 12px; }
 QLabel#projectCardProgress { color: @@TEXT_MUTED@@; font-size: 12px; }
+QToolButton#projectSubprojects {
+    color: @@ACCENT@@; background-color: transparent; border: none;
+    border-radius: 6px; padding: 2px 6px; font-size: 12px;
+}
+QToolButton#projectSubprojects:hover { background-color: @@MENU_SELECTED_BG@@; }
 /* 状态徽章（标题行右端 pill）：底/字色按 st 属性分流，软底同系深字 */
 QLabel#projectCardBadge {
     border-radius: 8px; padding: 1px 8px; font-size: 11px; font-weight: bold;

@@ -4,11 +4,15 @@
 
 随时查看本文：软件顶部 **帮助 → 代码知识图谱使用说明**，或图谱页右上角 **使用说明**。两处展示同一份文档。
 
-codegraph-mcp 默认替代旧 code_analysis 的运行时注册，新旧项目均无需选择 MCP 安装目录或导入配置。每个项目使用自己的 `<项目>/.worknode/codegraph/graph.db`；图形界面与 AI 查询读取同一份索引。旧安装路径配置不再控制内置服务，不修改用户级 MCP 配置。
+codegraph-mcp 当前处于开发阶段，**默认关闭**。可在 **AI 协助弹窗** 勾选“使用代码图谱（开发阶段）”，仅对本次执行生效，不修改项目配置；取消勾选也可以覆盖项目中已启用的默认值。项目 **AI 配置 → MCP → 代码知识图谱** 仍可设置该项目的默认值。关闭时不自动注册服务、不注入图谱提示词或工具权限，也不因打开上下文窗口自动同步索引；历史自定义服务器中的 `code_analysis` / `codegraph-mcp` 条目不会绕过这个开关。图谱页仍可手动查看、重建索引和验证接口。
+
+流程和循环围栏中的 AI 执行也会先打开 AI 协助弹窗，可选模型、权限、技能、工具和代码图谱，补充要求可留空；点击“开始执行”后才启动。关闭弹窗取消本次请求。一次流程或循环的后续节点沿用确认时的选择，不会读取后来其他弹窗中的配置。本地终端命令直接执行。
+
+启用后替代旧 code_analysis 的运行时注册，无需选择 MCP 安装目录或导入配置。每个项目使用自己的 `<项目>/.worknode/codegraph/graph.db`；图形界面与 AI 查询读取同一份索引。旧安装路径配置不再控制内置服务，不修改用户级 MCP 配置。
 
 上游 [ourzeta/codegraph-mcp](https://github.com/ourzeta/codegraph-mcp) 以嵌套 Git 子模块放在 `core/ai_module/mcp/code_analysis/codegraph-mcp/`。父目录 `code_analysis/` 是统一桥接包，集中管理运行时准备、MCP 客户端、stdio 服务和 WorkNode 适配；其他模块通过此包调用服务。旧 Python 代码分析实现已移除。源码版本跟随仓库锁定的子模块提交；拉取项目时使用 `git clone --recurse-submodules`，已有检出运行 `git submodule update --init --recursive`。WorkNode 的范围、语言和自动更新分析模块由桥接调用，上游源码不做本地修改。
 
-首次点击“重建索引”会先打开范围对话框，选择一个或多个重点目录，其他源码主动保留为黑盒；也可以明确选择“整个项目深入解析”。保存范围后，打开图谱、刷新及 AI 查询前会自动核对源码内容，先更新新增、修改和删除，再返回结果。AI 同样可按已保存范围调用 index_rebuild。AI 配置页显示内置启用状态，工具权限中的显式禁用规则仍生效。
+首次点击“重建索引”会先打开范围对话框，选择一个或多个重点目录，其他源码主动保留为黑盒；也可以明确选择“整个项目深入解析”。保存范围后，手动刷新或已启用的 AI 查询会自动核对源码内容，先更新新增、修改和删除，再返回结果。手动启用后，打开图谱也会自动加载和同步已有索引，AI 同样可按已保存范围调用 index_rebuild。AI 配置页提供项目启用开关，工具权限中的显式禁用规则仍生效。
 
 ## 代码改动后自动更新
 
@@ -154,7 +158,7 @@ AI 的 `index_rebuild` 同样支持 `dependency_sources`，并在后续重建时
 
 ## 让 AI 使用图谱
 
-在当前项目正常发起 AI 协助即可，codegraph-mcp 已默认启用。例如：
+打开 **AI 协助**，手动勾选“使用代码图谱（开发阶段）”，再发送请求。例如：
 
 > 请先用 codegraph-mcp 定位 `实际函数名`，检查谁调用它以及可能的修改影响；查询前服务会自动更新代码变化，未解析的位置请结合相关源码核对。
 
@@ -169,6 +173,36 @@ AI 的 `index_rebuild` 同样支持 `dependency_sources`，并在后续重建时
 ```
 
 替换为当前项目的实际路径。之后省略范围字段即可沿用已保存范围；完整解析必须显式传 `scope_mode: "full"`，首次缺省不会自动解析全仓。扩展范围时提交包含原重点目录与新目录的列表。
+
+理解单个符号时，先用 `symbol_search` 获取精确的 `qualified_name`，再调用 `symbol_context`：
+
+```json
+{
+  "qualified_name": "复制 symbol_search 返回的精确限定名",
+  "edge_type": "CALLS",
+  "limit": 30
+}
+```
+
+一次返回声明签名、参数、返回类型、文档摘要、定义源码范围，以及入向 / 出向一跳关系和已记录的调用位置。省略 `edge_type` 可查看所有边类型，也可传类型数组。`limit` 是每个方向的关系上限，默认 30，最大 100；返回 `total`、`returned` 和 `truncated`。每条边最多展示 50 个调用位置，另附总数和截断标记。本地调用边按文件、行、列去重，保留同一行的多次调用；保留原 `line` 字段供旧调用方读取。没有记录调用位置时返回空列表，不用定义行号代替调用点。
+
+`status=ambiguous` 时返回最多 20 个候选，附带搜索得到的整数 `node_id` 再查；不会自动选取或合并同名符号。`status=not_found` 表示当前索引没有这个精确目标。图谱工作区“能力验证”中的“符号全景”也可执行这个查询，选中符号时自动填写参数。
+
+重点符号 metadata 新增 `signature`、`params`、`returns`、`doc`、`declarations` 和 `metadata_truncated`，原 `symbol_search`、`symbol_inbound`、`symbol_outbound` 同样返回这些信息。Python 使用 docstring 或相邻注释，JavaScript/TypeScript、Java、Go、C/C++ 使用相邻注释；PHP 通过桥接适配器复用上游已安装的解析器补充声明，保留原结构化参数到 `upstream_params`，不修改上游源码。文档只保留前两条非空行、最多 600 字符；签名最多 1500 字符，参数最多 64 个、每个 256 字符，返回类型最多 500 字符；截断字段记入 `metadata_truncated`。重载声明分别保存签名及行号范围，最多 8 个。没有声明类型或文档时保留为空，不推断动态类型。
+
+旧索引首次查询会按已保存范围自动升级提取缓存；首次升级需要重新提取，之后继续复用未变化文件。`symbol_context` 复用查询前同步和查询后源码校验，并在同一 SQLite 只读事务内获取定义和邻边。静态图谱仍可能遗漏动态调用；黑盒 API 仍然只是公开声明。源码范围用于后续按需读取，不会自动附带完整函数体。
+
+目标模糊时先用 **`code_overview`** 获取项目定向地图，可传 `directory`（项目相对目录）和 `limit`（默认 20，最多 100）。索引时预计算每个文件的语义入度 / 出度、声明文档首行和入口候选；查询只读 SQLite 缓存，按文件所在目录汇总模块并排序，不重新解析源码。`modules` 展示模块枢纽和文档摘要，`entry_symbols` 展示 main、handler、路由、公开 API 等线索，并标注启发式依据。范围外黑盒仍不展开实现；概览不会自动注入系统提示词。
+
+**`impact_analysis` 的建议回归集**保存在 `regression_tests`：按影响链涉及的文件，查找已索引 `File → IMPORTS → File` 中直接导入这些文件的测试；受影响文件本身是测试时也包含它。识别 `tests/`、`test/`、`__tests__/`、`spec/`、`specs/`、`test_*`、`*_test.*`、`*.test.*` 和 `*.spec.*`。每项带文件、命中的依赖和 `confidence=inferred`；同时返回总数、截断情况和覆盖限制。未执行测试，动态导入、未索引测试或命名不符合规则的文件可能遗漏。Laravel 的模型到表映射仍保留在 `by_edge_type.MAPS_TO_TABLE`。
+
+**紧凑关系输出**：`symbol_inbound`、`symbol_outbound`、`symbol_trace` 和 `impact_analysis` 支持 `compact: true`，按文件分组，保留符号身份、声明摘要、跳数和汇总调用行，省去重复的完整 metadata。图谱工作区默认使用紧凑形式；MCP 默认保留原列表 / 分组结构以兼容已有调用方，建议 AI 显式传 `compact: true`。入向 / 出向和追踪的 `limit` 最多 500，影响分析默认每方向 200；追踪深度仍为 1–10，单方向最多检查 10000 条边。紧凑结果标明 `returned` 和 `truncated`，直接关系还提供 `total`；旧追踪列表的每条记录也带截断标记。影响链截断时，建议回归集同样只能基于已取得的影响文件。
+
+所有已索引边在 `metadata.confidence` 统一标明静态依据，关系查询也提供 `confidence`：`confirmed` 表示明确静态定位 / 结构依据，`inferred` 表示推断（包括继承代理和推断节点），`candidate` 表示未确认候选。缺少解析依据的上游边保守记为推断；仅同名或候选关系不会被升级为确认调用。这些标签均不证明运行时执行过该关系，可通过只读 SQL 核对原始证据。
+
+**`signature_check` 与编辑后反馈**：用精确的 `qualified_name`（有歧义时加 `node_id`）核验当前 Python 声明与已索引、已确认的同文件调用。支持必选 / 默认参数、位置专用、关键字专用、命名参数以及普通实例 / 静态 / 类方法的接收者规则；不执行项目代码。`findings` 只列静态参数绑定不匹配，`skipped` 列动态 `*args` / `**kwargs`、未知装饰器、动态接收者、跨文件、重定义、黑盒和其他语言等未核验项。当前不做类型兼容、返回值兼容或全语言语义检查，不能替代编译器、语言检查器和测试。
+
+用户手动启用图谱后，Claude SDK 的 Write / Edit / MultiEdit 会在已有索引上检查 Python 参数声明变化，并通过 PostToolUse 的补充上下文回传结果；不自动修复文件、不写审阅决定。未启用、无索引、目标文件索引已过期、工具失败或参数声明未变化时不触发。钩子不会启动 MCP、安装依赖、重建索引或扫描项目，单次最多检查 3 个变更符号，复用最多 2 秒的检查预算。手动查询每符号最多读 32 个文件、每文件 1 MiB、检查 200 个调用，达到预算明确截断。Shell / 其他编辑工具或其他语言可在编辑后手动调用工具，并使用相应语言的检查器验证。
 
 将示例名称替换为项目里的实际符号。工具返回的图谱事实来自当前项目索引；整个图谱不会自动塞进每条提示词，界面中的图谱也不等于 AI 已读过全部源码。查看图谱、重建索引和手动验证 MCP 本身不请求 AI 模型；发起 AI 协助仍按正常模型调用计费。
 
@@ -219,6 +253,9 @@ WHERE category = 'boundary_dependency';
 | --- | --- |
 | index_rebuild | 当前项目重建索引 |
 | symbol_search | 按名称、类型或文件定位符号 |
+| symbol_context | 符号全景：声明、文档摘要、源码范围和一跳关系及调用位置 |
+| code_overview | 项目定向地图：模块枢纽、声明摘要和入口候选 |
+| signature_check | Python 调用参数静态核验，区分不匹配和未核验项 |
 | symbol_inbound | 谁引用当前符号 |
 | symbol_outbound | 当前符号引用谁 |
 | symbol_trace | 按方向与边类型进行多层追踪 |
@@ -232,7 +269,7 @@ WHERE category = 'boundary_dependency';
 
 ## 提取方式与运行依赖
 
-上游：[ourzeta/codegraph-mcp](https://github.com/ourzeta/codegraph-mcp)，当前固定提交 `67cf71ca3d20858bc5ebee309335ffc9213ea6a2`。WorkNode 通过 `core/ai_module/mcp/code_analysis/server.py` 转接其十个接口；调用方使用同包的公开入口或 `client.py`，不直接依赖上游目录。
+上游：[ourzeta/codegraph-mcp](https://github.com/ourzeta/codegraph-mcp)，当前固定提交 `67cf71ca3d20858bc5ebee309335ffc9213ea6a2`。WorkNode 通过 `core/ai_module/mcp/code_analysis/server.py` 接入其十个接口，并为关系遍历补充本地有界查询；另提供 `symbol_context`、`code_overview` 和 `signature_check`。调用方使用同包的公开入口或 `client.py`，不直接依赖上游目录，上游源码保持不变。
 
 1. 按项目自有文件范围筛选，排除 `.gitignore`、`.worknode`、依赖与构建产物。
 2. 上游使用 PHP WASM grammar 与 PHP/Laravel 提取规则解析 PHP，再恢复真实源码路径。
@@ -250,6 +287,8 @@ Dart 当前没有实现深入符号与调用提取规则；黑盒公开接口的
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/scripts_verify_codegraph_integration.py
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_codegraph_features.py
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_codegraph_opt_in.py
 .\.venv\Scripts\python.exe scripts/scripts_verify_codegraph_scope.py
 .\.venv\Scripts\python.exe scripts/scripts_verify_codegraph_interfaces.py
 .\.venv\Scripts\python.exe scripts/scripts_verify_codegraph_dependencies.py

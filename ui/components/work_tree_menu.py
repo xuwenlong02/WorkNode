@@ -1,6 +1,6 @@
 """任务树右键菜单 — 动作清单 + 菜单构建（零业务逻辑）。
 
-菜单**只做即时动作、保持简易**（用户明确的原则）：插件收进**子菜单**只列名称，
+菜单**只做即时动作、保持简易**：插件收进**子菜单**，名称下显示一行功能说明，
 技能列表是多选对话框（一次勾选/取消多个）；完整内容（插件模板全文）在
 「设置」页里看，不占菜单。
 
@@ -20,6 +20,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QMenu, QStyle
 
 from core.md_plugins.templates import TEMPLATES
+from ui.components.plugin_menu import add_plugin_menu_item
 
 
 # (动作键, 菜单标签)。顺序即菜单从上到下的顺序。
@@ -139,7 +140,7 @@ def build_plugin_submenu(
     on_pick: Callable[[str], None],
     on_help: Callable[[], None] | None = None,
 ) -> QMenu:
-    """填充「添加插件」子菜单：**只列插件名称**，点了直接插入（模板细节走 tooltip）。
+    """填充「添加插件」子菜单：名称下显示简短说明，点击名称打开填写对话框。
 
     顶部一条「❓ 插件使用帮助…」打开用法帮助对话框（与「帮助」菜单同一份），
     入口位对齐技能多选对话框（SkillsPickerDialog）的「⚙️ 在 AI 配置中编辑…」。
@@ -163,11 +164,7 @@ def build_plugin_submenu(
     menu.addAction(help_action)
     menu.addSeparator()
     for tpl in TEMPLATES:
-        action = QAction(tpl.name, menu)
-        action.setToolTip(f"{tpl.summary}\n\n{tpl.usage}" if tpl.usage else tpl.summary)
-        action.setStatusTip(tpl.summary)
+        action = add_plugin_menu_item(menu, tpl)
         # 零参语义：triggered 会带 checked，名前加默认参数把它吃掉（否则键值错乱）
         action.triggered.connect(lambda _checked=False, name=tpl.name: on_pick(name))
-        action.setData(tpl.name)
-        menu.addAction(action)
     return menu

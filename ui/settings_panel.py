@@ -171,7 +171,7 @@ class SettingsPanel(QWidget):
 
         layout.addWidget(env_group)
 
-        # 插件模板组（只读）：右键「🧩 添加插件」菜单只列名称、点了直接插入，
+        # 插件模板组（只读）：右键「🧩 添加插件」菜单显示名称与简述、点击进入填写，
         # 模板全文（含嵌套围栏语法）在这里看——菜单保持简易、细节集中一处。
         plugin_group = QGroupBox("插件模板（右键「添加插件」插入的就是这些原文）")
         plugin_layout = QVBoxLayout(plugin_group)

@@ -5,6 +5,34 @@ from pathlib import Path
 import sys
 
 
+def enable_native_diagnostics(root, logger):
+    """Keep native traces, including handled Windows first-chance exceptions.
+
+    CPython's Windows vectored handler labels these as "fatal" before later
+    native handlers get a chance to catch them. The label alone does not prove
+    that the application exited. Never swallow or resume a native exception.
+    """
+    import faulthandler
+    path = Path(root) / '.worknode/logs/native-fault.log'
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        stream = path.open('a', encoding='utf-8')
+    except OSError:
+        faulthandler.enable()
+        logger.warning('native_trace_file_unavailable; using stderr', exc_info=True)
+        return None
+    import os
+    from datetime import datetime
+    stream.write(f'\n{datetime.now().astimezone().isoformat()} pid={os.getpid()} '
+                 'native trace enabled; Windows first-chance records may be handled without exiting\n')
+    stream.flush()
+    faulthandler.enable(file=stream)
+    # The descriptor must remain open while native code can still report faults.
+    logger._native_trace_stream = stream
+    logger.info('native_trace_enabled path=%s records_may_be_handled=true', path)
+    return path
+
+
 def start_diagnostics(root):
     directory = Path(root) / '.worknode/logs'
     logger = logging.getLogger('worknode.startup')

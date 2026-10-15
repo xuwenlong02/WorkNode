@@ -14,6 +14,9 @@ from utils.async_worker import run_cpu
 TOOL_LABELS = {
     'index_rebuild': ('重建项目索引', '执行时打开范围对话框：选择一个或多个重点目录，其他代码保留为黑盒。'),
     'symbol_search': ('搜索符号', '按名称、类型或文件范围定位符号。'),
+    'symbol_context': ('符号全景', '一次查看声明、文档摘要、源码范围及直接入向 / 出向关系和调用位置。'),
+    'code_overview': ('项目定向地图', '从索引缓存查看模块枢纽、文档摘要及入口候选；可限定目录。'),
+    'signature_check': ('调用签名检查', '静态核验已索引 Python 调用参数，分别显示不匹配和未核验项。'),
     'symbol_inbound': ('谁引用它', '查看指向选中符号的直接关系。'),
     'symbol_outbound': ('它引用谁', '查看选中符号指向的直接关系。'),
     'symbol_trace': ('多层关系追踪', '按方向、关系类型和跳数探索调用链。'),
@@ -52,13 +55,15 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
         self.set_project(project)
 
     def _initial_load(self):
-        if self.project and Path(self._database.text()).is_file() and self._stats is None and not self._busy:
+        if self._ai_enabled and self.project and Path(self._database.text()).is_file() and self._stats is None and not self._busy:
             self._load()
 
     def set_project(self, project):
         self._generation += 1
         self._set_busy(False)
         self.project = project
+        from core.ai_module.ai_config import load_config
+        self._ai_enabled = bool(project and load_config(project).enable_code_analysis)
         self._selected = None
         self._nodes, self._search_nodes, self._edges, self._stats = {}, {}, [], None
         self._last_trace = None
@@ -104,9 +109,11 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
         for metric in self._metrics.values():
             metric.setText('—')
         self._tool_changed()
-        self._status.setText('codegraph-mcp 已内置启用。' + ('尚无索引，点击“重建索引”开始解析当前项目。'
+        state = ('codegraph-mcp 已按项目配置启用。' if self._ai_enabled else
+                 'codegraph-mcp 开发阶段，AI 默认关闭；可在“AI 配置 → MCP”手动启用。图谱按钮可手动操作。')
+        self._status.setText(state + ('尚无索引，点击“重建索引”开始解析当前项目。'
                             if not project or not Path(self._database.text()).is_file() else '已发现项目索引，可以刷新查看。'))
-        if project:
+        if project and self._ai_enabled:
             QTimer.singleShot(0, self._initial_load)
 
     def _job(self, work, done, message, synchronize=True):
@@ -513,6 +520,11 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
             'index_rebuild': dict(directory=self.project),
             'symbol_search': dict(name=self._query.text().strip(), limit=100,
                                   **({'type': self._node_type.currentData()} if self._node_type.currentData() else {})),
+            'symbol_context': dict(qualified_name=qualified, limit=30,
+                                   **({'node_id': int(node['id'])} if str(node.get('id', '')).isdigit() else {})),
+            'code_overview': dict(limit=20),
+            'signature_check': dict(qualified_name=qualified, limit=30,
+                                    **({'node_id': int(node['id'])} if str(node.get('id', '')).isdigit() else {})),
             'symbol_inbound': dict(qualified_name=qualified, limit=100),
             'symbol_outbound': dict(qualified_name=qualified, limit=100),
             'symbol_trace': dict(qualified_name=qualified, direction='inbound' if self._direction.currentData() == 'in' else 'outbound', depth=self._depth.value(), limit=100),
@@ -521,9 +533,13 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
             'edge_search': dict(limit=100, **({'type': kind} if kind else {})),
             'graph_stats': {},
             'graph_query': dict(sql='SELECT type, COUNT(*) AS count FROM nodes GROUP BY type ORDER BY count DESC', limit=100),
-            'impact_analysis': dict(qualified_name=qualified, direction='both', depth=self._depth.value()),
+            'impact_analysis': dict(qualified_name=qualified, direction='both', depth=self._depth.value(), limit=200),
         }.get(name, {})
-        if kind and name in ('symbol_inbound', 'symbol_outbound', 'symbol_trace', 'impact_analysis'):
+        if name in ('symbol_inbound', 'symbol_outbound', 'symbol_trace', 'impact_analysis'):
+            arguments['compact'] = True
+            if str(node.get('id', '')).isdigit():
+                arguments['node_id'] = int(node['id'])
+        if kind and name in ('symbol_context', 'symbol_inbound', 'symbol_outbound', 'symbol_trace', 'impact_analysis'):
             arguments['edge_type'] = kind
         self._tool_arguments.setPlainText(json.dumps(arguments, ensure_ascii=False, indent=2))
         schema = self._tool_schemas.get(name)
@@ -549,7 +565,7 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
             arguments = json.loads(self._tool_arguments.toPlainText())
             if not isinstance(arguments, dict):
                 raise ValueError('参数必须为 JSON 对象')
-            if name in ('symbol_inbound', 'symbol_outbound', 'symbol_trace', 'impact_analysis') and not arguments.get('qualified_name'):
+            if name in ('symbol_context', 'signature_check', 'symbol_inbound', 'symbol_outbound', 'symbol_trace', 'impact_analysis') and not arguments.get('qualified_name'):
                 raise ValueError('请在图谱中选择符号，或填写 qualified_name')
         except (ValueError, TypeError) as error:
             self._status.setText('查询参数有误：' + str(error))
@@ -610,9 +626,24 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
             elif isinstance(item, dict):
                 scalar = {key: val for key, val in item.items() if not isinstance(val, (dict, list))}
                 if scalar:
+                    source = item.get('source')
+                    if item.get('qualified_name') and isinstance(source, dict):
+                        scalar.update(file_path=source.get('file'), start_line=source.get('start_line'),
+                                      end_line=source.get('end_line'))
                     rows.append((path, scalar))
+                groups = item.get('groups')
+                if isinstance(groups, list):
+                    for group in groups:
+                        if not isinstance(group, dict):
+                            continue
+                        for relation in group.get('relations', []):
+                            if len(rows) >= 500:
+                                break
+                            if isinstance(relation, dict):
+                                rows.append(((path + ' / ' if path else '') + str(group.get('file') or '未知文件'),
+                                             dict(relation, file_path=group.get('file'))))
                 for key, entry in item.items():
-                    if isinstance(entry, (dict, list)):
+                    if key != 'groups' and isinstance(entry, (dict, list)):
                         collect(entry, (path + ' / ' if path else '') + key)
             else:
                 rows.append((path, {'value': item}))

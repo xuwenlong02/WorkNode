@@ -60,13 +60,12 @@ def _set_windows_app_user_model_id(logger=None) -> None:
 
 
 def main() -> None:
-    # 原生层崩溃（access violation 等）默认**静默退出**——用户报过「一启动就
-    # 退出、也不报错」，无从定位。faulthandler 把崩溃瞬间的线程栈直接打到
-    # stderr（等价命令行 -X faulthandler），崩溃至少留下现场。
-    import faulthandler
-    faulthandler.enable()
-    from utils.startup_diagnostics import start_diagnostics
-    startup = start_diagnostics(os.path.dirname(os.path.abspath(__file__)))
+    # Keep real native crash traces. On Windows, faulthandler also records
+    # handled first-chance COM exceptions with a misleading "fatal" label.
+    from utils.startup_diagnostics import start_diagnostics, enable_native_diagnostics
+    root = os.path.dirname(os.path.abspath(__file__))
+    startup = start_diagnostics(root)
+    native_trace = enable_native_diagnostics(root, startup)
     # Set process identity before importing modules that can initialize native UI.
     _set_windows_app_user_model_id(startup)
     startup.info('ui_import_begin')
@@ -120,6 +119,9 @@ def main() -> None:
     def event_loop_ready():
         startup.info('event_loop_ready')
         print('[startup] UI event loop is running; diagnostics: .worknode/logs/startup.log', flush=True)
+        if native_trace:
+            print('[startup] Native exception traces: .worknode/logs/native-fault.log '
+                  '(a trace alone does not mean the process exited)', flush=True)
     QTimer.singleShot(1000, event_loop_ready)
     app.aboutToQuit.connect(lambda: startup.info('qt_quit_requested'))
     startup.info('event_loop_enter')

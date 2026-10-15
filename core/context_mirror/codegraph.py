@@ -6,7 +6,13 @@ import sqlite3
 
 SERVER_NAME = 'codegraph-mcp'
 GRAPH_POLICY = ('代码符号及关系查询优先使用 codegraph-mcp：symbol_search 定位符号，'
+                '目标模糊时先用 code_overview 查看预计算模块枢纽与入口线索，再定位具体符号。'
+                '理解单个符号优先 symbol_context，一次获取签名、参数、返回类型、文档摘要、定义范围和一跳入向/出向关系及调用点；'
+                '使用搜索返回的精确 qualified_name，同名候选用 node_id 消歧，并留意截断标记。'
                 'symbol_inbound/symbol_outbound 查询直接关系，symbol_trace 查询有限深度影响链。'
+                '关系查询优先 compact=true，留意截断和 confidence（confirmed/inferred/candidate）。'
+                'impact_analysis 的 regression_tests 是按导入推导的建议回归集，未执行测试且不保证完整覆盖。'
+                'signature_check 静态核验已索引 Python 调用参数，区分不匹配与未核验项；编辑后的签名提示也只覆盖有限静态调用。'
                 'graph_stats 检查索引规模和提取器来源；查询前服务自动检测新增、修改和删除并更新索引，失败则停止查询。首次使用 index_rebuild 明确范围，后续源码变化无需反复手动全量重建。'
                 '每个项目使用独立 CODEGRAPH_DB。索引仅代表提取器已识别的关系，'
                 '零入边不证明没有引用；动态调用和未支持语言需按需读取源码验证。'
@@ -40,7 +46,6 @@ def configure_project(project, repository=None):
     entry = builtin_server(project)
     cfg = load_config(project)
     cfg.mcp_servers = [item for item in cfg.mcp_servers if item.get('name') != SERVER_NAME] + [entry]
-    cfg.enable_code_analysis = False
     # Existing explicit denials continue to win over this allow rule.
     allow = 'mcp__' + SERVER_NAME + '__*'
     if allow not in cfg.allowed_tools:
@@ -79,8 +84,10 @@ def node_data(row):
 
 def edge_data(row):
     raw = _metadata(row)
+    from .codegraph_evidence import confidence
     return dict(src=str(raw['source_id']), dst=str(raw['target_id']), kind=str(raw['type']),
-                extractor=raw.get('extractor') or raw.get('extractor_name') or raw.get('provenance'), raw=raw)
+                extractor=raw.get('extractor') or raw.get('extractor_name') or raw.get('provenance'),
+                confidence=raw.get('confidence') or confidence(raw['type'], raw), raw=raw)
 
 
 def type_registry(conn):

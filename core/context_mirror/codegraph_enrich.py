@@ -115,7 +115,7 @@ def _enrich_graph(project, database, scope=None, inventory=None, incremental=Fal
         if not call.resolved:
             blackbox_dependencies = sorted({boundary_by_file[target] for target in imports.get(call.file, set()) if target in boundary_by_file})
             data = dict(file=call.file, line=call.line, caller=call.caller_name, target=call.callee_name,
-                        kind=call.kind, blackbox_dependencies=blackbox_dependencies,
+                        kind=call.kind, confidence='candidate', blackbox_dependencies=blackbox_dependencies,
                         reason='静态解析未定位到唯一的项目内目标；可能是外部依赖、动态接收者或当前规则未覆盖'
                         + ('。当前文件还依赖未深入的黑盒：' + '、'.join(blackbox_dependencies) + '；未推断此调用的黑盒内部目标' if blackbox_dependencies else ''))
             from .codegraph_dependencies import covered_call, covered_candidate
@@ -182,8 +182,10 @@ def _enrich_graph(project, database, scope=None, inventory=None, incremental=Fal
             used_nodes.add(node_id)
             return node_id
         def edge(source, target, kind, provider, **evidence):
-            metadata = json.dumps(dict(worknode_provider=1, extractor=provider, **evidence), ensure_ascii=False)
-            desired_edges[(source, target, kind)] = metadata
+            from .codegraph_evidence import confidence
+            details = dict(worknode_provider=1, extractor=provider, **evidence)
+            details['confidence'] = confidence(kind, details)
+            desired_edges[(source, target, kind)] = json.dumps(details, ensure_ascii=False)
         module_ids = {}
         for rel, description in descriptions.items():
             module_ids[rel] = node('Module', Path(rel).name, 'blackbox::' + rel, rel, None, None,
@@ -220,7 +222,10 @@ def _enrich_graph(project, database, scope=None, inventory=None, incremental=Fal
                 continue
             provider = 'worknode:symbol:' + _LANG_BY_EXT.get(Path(symbol.rel).suffix.lower(), 'unknown')
             symbol_ids[key] = node(kinds.get(symbol.kind, symbol.kind.title()), symbol.name,
-                                   symbol.key, symbol.rel, symbol.line, symbol.end_line, provider)
+                                   symbol.key, symbol.rel, symbol.line, symbol.end_line, provider,
+                                   signature=symbol.signature, params=symbol.params, returns=symbol.returns,
+                                   doc=symbol.doc, metadata_truncated=symbol.metadata_truncated,
+                                   declarations=symbol.declarations)
             edge(ids[symbol.file], symbol_ids[key], 'DEFINES', provider)
         for key, symbol in graph.symbols.items():
             if key not in symbol_ids or not symbol.scope_chain:
@@ -230,10 +235,14 @@ def _enrich_graph(project, database, scope=None, inventory=None, incremental=Fal
             if len(parents) == 1:
                 edge(symbol_ids[parents[0].key], symbol_ids[key],
                      'HAS_PROPERTY' if symbol.kind == 'field' else 'HAS_METHOD', 'worknode:symbol')
+        call_sites = {}
         for call in graph.calls:
             if call.resolved and call.caller_key in symbol_ids and call.callee_key in symbol_ids:
-                edge(symbol_ids[call.caller_key], symbol_ids[call.callee_key], 'CALLS', 'worknode:call',
-                     file=call.file, line=call.line, resolved=True)
+                identity = (symbol_ids[call.caller_key], symbol_ids[call.callee_key])
+                call_sites.setdefault(identity, set()).add((call.file, call.line, call.col))
+        for (caller, callee), locations in call_sites.items():
+            sites = [dict(file=file, line=line, col=col) for file, line, col in sorted(locations)]
+            edge(caller, callee, 'CALLS', 'worknode:call', resolved=True, **sites[0], call_sites=sites)
         for inherit in graph.inherits:
             if inherit.child_key not in symbol_ids:
                 continue
@@ -244,7 +253,7 @@ def _enrich_graph(project, database, scope=None, inventory=None, incremental=Fal
             if inherit.resolved and len(candidates) == 1:
                 edge(symbol_ids[inherit.child_key], symbol_ids[candidates[0].key],
                      'IMPLEMENTS' if inherit.kind == 'implements' else 'EXTENDS', 'worknode:inheritance',
-                     file=inherit.file, line=inherit.line)
+                     file=inherit.file, line=inherit.line, resolved=True)
             else:
                 report['unresolved_inheritance'] += 1
                 data = dict(file=inherit.file, line=inherit.line, caller=inherit.child_name, target=inherit.parent_name,
@@ -282,6 +291,10 @@ def _enrich_graph(project, database, scope=None, inventory=None, incremental=Fal
         conn.execute('DELETE FROM worknode_interface_cache')
         conn.executemany('INSERT INTO worknode_interface_cache VALUES(?,?)', [(key, json.dumps(item, ensure_ascii=False)) for key, item in INTERFACE_CACHE.get()['used'].items()])
         report['symbol_count'] = len(symbol_ids)
+        from .codegraph_evidence import annotate_edges
+        from .codegraph_overview import cache_overview
+        annotate_edges(conn)
+        cache_overview(conn, root)
         report['node_count'] = conn.execute('SELECT COUNT(*) FROM nodes').fetchone()[0]
         report['edge_count'] = conn.execute('SELECT COUNT(*) FROM edges').fetchone()[0]
         report['local_total_ms'] = round((perf_counter() - started) * 1000, 2)

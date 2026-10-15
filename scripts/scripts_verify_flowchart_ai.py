@@ -1231,7 +1231,7 @@ check("start_work: 流水线不逐节点重算 system_prompt",
 # 流水线独立会话（.worknode/flow_runs/ 哈希文件夹，core/flow_run_store）：
 # 不再借用项目主线，也不碰主线的一次性标志——_force_new_session / 继承文件
 # 留给下一次主线 run（消费掉会让主线的摘要续接静默失效）。
-_flowfn = sw[sw.index("def _on_flow_run_requested("):]
+_flowfn = sw[sw.index("def _start_flow_run("):]
 _flowfn = _flowfn[:_flowfn.index("\n    def ")]
 check("start_work: 流水线起跑不消费主线一次性标志（_force_new_session/继承文件归主线）",
       "self._force_new_session" not in _flowfn

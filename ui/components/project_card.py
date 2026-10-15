@@ -18,6 +18,7 @@
   已完成/空闲）；② 时间行「最近更新 X前」（``relative_time`` 相对时间）；
   ③ 进度行 = 真进度条（``#projectCardBar``，6px 圆角细条）+ ``d/total``
   小字（无顶级步骤时整行隐藏）；④ 统计行（token/会话/运行，muted 小字）。
+- 统计行右侧可显示「子项目（数量）」入口；数量由 Picker 传入，卡片只发送打开菜单请求。
 - 轻投影：``QGraphicsDropShadowEffect``（QSS 不支持 box-shadow）；颜色用
   数值 rgba，控件内**不出现任何十六进制色值**。
 - ``update_state`` 供 Picker 的 5s 运行态轮询就地刷新（徽章/进度/时间），
@@ -28,7 +29,7 @@
 ``open_project_requested``）。
 """
 
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import QPoint, Qt, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QGraphicsDropShadowEffect,
@@ -36,6 +37,7 @@ from PyQt6.QtWidgets import (
     QLabel,
     QProgressBar,
     QSizePolicy,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -79,6 +81,7 @@ class ProjectCard(QWidget):
 
     # 单击整卡打开项目（Picker 侧闭包携带项目名）
     clicked = pyqtSignal()
+    subprojects_requested = pyqtSignal(QPoint)
 
     def __init__(
         self,
@@ -161,11 +164,28 @@ class ProjectCard(QWidget):
             f" · ▶ 运行 {stats.runs}"
         )
         self._nums.setObjectName("projectCardStats")
-        body.addWidget(self._nums)
+        footer = QHBoxLayout()
+        footer.addWidget(self._nums, 1)
+        self._subprojects_button = QToolButton()
+        self._subprojects_button.setObjectName("projectSubprojects")
+        self._subprojects_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._subprojects_button.setToolTip("直接打开子项目，无需先进入主项目")
+        self._subprojects_button.clicked.connect(self._request_subprojects)
+        footer.addWidget(self._subprojects_button)
+        body.addLayout(footer)
+        self.set_subproject_count(0)
 
         root.addLayout(body, 1)
 
         self.update_state(stats, running)
+
+    def set_subproject_count(self, count: int, *, failed: bool = False) -> None:
+        self._subprojects_button.setText(f"子项目（{count}） ▾" if not failed else "子项目（读取失败） ▾")
+        self._subprojects_button.setVisible(count > 0 or failed)
+
+    def _request_subprojects(self) -> None:
+        button = self._subprojects_button
+        self.subprojects_requested.emit(button.mapToGlobal(QPoint(0, button.height())))
 
     def update_state(self, stats: ProjectStats, running: bool = False) -> None:
         """就地刷新徽章/进度/时间（Picker 的 5s 运行态轮询调用）。

@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox,
     QTextEdit, QLabel, QTabWidget, QDialog, QListWidget,
     QListWidgetItem, QLineEdit, QMessageBox, QMenu, QFrame,
-    QGridLayout, QScrollArea, QApplication,
+    QGridLayout, QScrollArea, QApplication, QAbstractItemView,
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QSize, QEvent
 from PyQt6.QtGui import QTextCursor, QFont, QKeySequence, QShortcut
@@ -614,7 +614,8 @@ class ScheduleEditor(QWidget):
         return True
 
     def set_task_ai_result(
-        self, title: str, conclusion: str, step_title: str = "", *, expected_task=None
+        self, title: str, conclusion: str, step_title: str = "", *, expected_task=None,
+        on_rejected: Callable[[str], None] | None = None,
     ) -> bool:
         """Atomically write AI-done status and a replaceable conclusion into one task.
 
@@ -626,10 +627,12 @@ class ScheduleEditor(QWidget):
         conclusion = (conclusion or "").strip()[:4000]
         if not title or not conclusion:
             return False
-        from core.md_plugins.tasklist_edit import write_task_ai_result
+        from core.md_plugins.tasklist_edit import task_change_reason, write_task_ai_result
         from core.md_plugins.task_list import parse_tasklist_fences
+        rejection = ''
 
         def transform(text):
+            nonlocal rejection
             target = expected_task
             if target is None:
                 matches = [
@@ -637,8 +640,12 @@ class ScheduleEditor(QWidget):
                     if task.title == title
                 ]
                 if len(matches) != 1:
+                    rejection = '任务不存在或存在多个同名任务，无法唯一定位'
                     return text
                 target = matches[0]
+            rejection = task_change_reason(text, target)
+            if rejection:
+                return text
             return write_task_ai_result(text, target, conclusion)
 
         changed, updated = self._write_document_transform(
@@ -646,11 +653,16 @@ class ScheduleEditor(QWidget):
             step_title=step_title,
         )
         if not changed:
+            if on_rejected:
+                on_rejected(rejection or '目标步骤未找到或未能写入，或结论已存在')
             return False
         if updated is None:
             return True
+        if self.save() is False:
+            if on_rejected:
+                on_rejected('任务文件保存失败，变更仅保留在编辑器中')
+            return False
         self.detail_preview.update_task_ai_result(title, conclusion, updated)
-        self.save()
         return True
 
     def _write_document_transform(
@@ -1025,16 +1037,27 @@ class ScheduleEditor(QWidget):
 
         dialog = QDialog(self)
         dialog.setWindowTitle("选择 LESSON")
-        dialog.setFixedSize(320, 340)
+        dialog.setMinimumSize(560, 440)
+        dialog.resize(680, 580)
+        dialog.setSizeGripEnabled(True)
         # 主题跟随：不硬编码背景/文字色，交给全局 QSS（亮/暗主题自动适配）
         dlg_layout = QVBoxLayout(dialog)
         dlg_layout.setContentsMargins(12, 12, 12, 12)
         dlg_layout.setSpacing(8)
 
         lw = QListWidget()
+        lw.setObjectName("lessonPickerList")
+        lw.setSpacing(5)
+        lw.setUniformItemSizes(True)
+        lw.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        lw.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        lw.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         lw.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
         for name, _ in lessons:
-            lw.addItem(name)
+            item = QListWidgetItem(name)
+            item.setSizeHint(QSize(0, max(72, lw.fontMetrics().height() * 2 + 32)))
+            item.setToolTip(name)
+            lw.addItem(item)
         lw.setCurrentRow(0)
         dlg_layout.addWidget(lw)
 

@@ -89,10 +89,12 @@ worknode:
     mcp__user__confirm。任务里出现「非阻塞确认」要求时，绝不用阻塞式死等。
 
 codegraph-mcp:
-  label: codegraph-mcp — 项目代码知识图谱（默认启用）
-  applies: 系统提示词中的图谱查询说明；在上下文图谱页可验证实际接口
+  label: codegraph-mcp — 项目代码知识图谱（开发阶段，默认关闭）
+  applies: 手动启用后的图谱查询说明；在上下文图谱页可验证实际接口
   prompt: |
-    代码符号与关系优先使用 codegraph-mcp。symbol_search 定位符号，symbol_inbound/symbol_outbound 查询直接关系，symbol_trace 追踪有限跳数的关系链，impact_analysis 查看上下游影响。
+    代码符号与关系优先使用 codegraph-mcp。symbol_search 定位符号；理解单个符号优先 symbol_context，一次获取声明签名、参数/返回类型、文档摘要、定义源码范围和一跳入向/出向关系及调用位置。使用搜索返回的精确 qualified_name；同名候选附带 node_id 消歧；关注关系及调用点截断标记，需要时读取对应源码。symbol_inbound/symbol_outbound 查询直接关系，symbol_trace 追踪有限跳数的关系链，impact_analysis 查看上下游影响。
+    目标模糊时先用 code_overview 读取预计算模块枢纽、文档摘要和入口候选，可用 directory 限定目录；概览只描述已索引范围，不证明启动路径，不自动注入系统提示词。关系查询优先 compact=true，按文件分组并汇总调用行；留意 truncated。confidence=confirmed 表示明确静态证据，inferred 表示推断，candidate 表示未确认候选；均不等于运行验证。graph_query 可直接读取边 metadata.confidence。
+    impact_analysis 的 regression_tests 按受影响文件与已索引 IMPORTS、测试文件命名推导，是建议回归集，不代表已执行测试或完整覆盖。signature_check 可静态核验当前 Python 调用的必选、命名、位置专用参数等绑定规则；只检查已索引且可确认的同文件调用。手动启用图谱后，Write/Edit/MultiEdit 的函数签名变化会产生同类补充提示，复用已有索引，不自动启动或重建索引。动态参数、接收者、装饰器、跨文件及其他语言明确记为未核验，仍需语言检查器或测试验证。
     graph_stats 检查节点、关系与提取器；所有图谱查询前服务会自动检查源码内容，更新新增、修改和删除，复用未变化的解析结果并核对相关关系，更新失败停止查询，不返回旧关系。首次用 index_rebuild 选择范围；后续代码变化无需反复手动全量重建，范围改变或强制重建才再次调用。每个项目使用独立数据库，无需配置 MCP 安装目录。
     重建沿用项目已保存的重点范围，首次先明确 focus_directories；不要默认全仓解析，完整解析必须显式 scope_mode=full。范围外自动浅层分析黑盒公开接口和用法，无需用户填写约定；查看 Module / API 的声明、参数、返回类型、文档及导入边界，候选调用不等于已确认调用。需要深入时扩展重点目录，并保留既有重点目录。
     边界依赖的接口依据可来自项目源码、技能提供的可读接口资料或实际取得内容的查询、公开标准接口。已有依据的不算知识缺口；仅提到技能或查询方式尚未取得结果的不算已覆盖。graph_stats 的 extraction.dependency_knowledge 提供覆盖汇总；graph_query 可查询 worknode_index_diagnostics 的 category=boundary_dependency，核对 data 中的依据和 has_gap。资料覆盖不生成内部 CALLS 边，也不证明版本兼容或调用正确。

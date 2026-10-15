@@ -53,6 +53,8 @@ class AIAssistant(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._ai_window = None  # FloatingAIWindow
+        self._execution_callback = None
+        self._assist_draft = None
         self._usage_timer = QTimer(self)
         self._usage_timer.setInterval(5000)
         self._usage_timer.timeout.connect(self._request_session_usage)
@@ -108,10 +110,14 @@ class AIAssistant(QWidget):
 
     def _request_session_usage(self):
         if self._ai_window and self._ai_window.isVisible():
+            if self._execution_callback is not None:
+                self._ai_window.session_tokens_label.setText("围栏使用独立会话；发送后按该围栏的运行记录新建或续接。")
+                self._ai_window.compress_session_btn.setEnabled(False)
+                return
             self.session_usage_requested.emit()
 
     def set_session_usage(self, text, tooltip='', can_compress=False):
-        if self._ai_window:
+        if self._ai_window and self._execution_callback is None:
             self._ai_window.session_tokens_label.setText(text)
             self._ai_window.session_tokens_label.setToolTip(tooltip)
             self._ai_window.compress_session_btn.setEnabled(can_compress and not self.is_running())
@@ -155,6 +161,21 @@ class AIAssistant(QWidget):
 
     def get_run_options(self) -> dict:
         return self._ai_window.get_run_options() if self._ai_window else {}
+
+    def set_codegraph_default(self, enabled: bool, scope: str = "") -> None:
+        if self._ai_window:
+            self._ai_window.set_codegraph_default(enabled, scope)
+
+    def request_execution(self, title: str, on_confirm) -> None:
+        """始终显示协助窗；只有发送才把文本、权限和配置交给调用方。"""
+        if not self._ensure_ai_window():
+            return
+        if self._execution_callback is None:
+            self._assist_draft = self._ai_window.get_text()
+        self._execution_callback = on_confirm
+        self._ai_window.set_text("")
+        self._ai_window.set_execution_target(title)
+        self._show_ai_window()
 
     def clear_input(self) -> None:
         """清空悬浮窗口输入"""
@@ -218,10 +239,10 @@ class AIAssistant(QWidget):
 
     # ---- 内部 ----
 
-    def _toggle_ai_window(self) -> None:
+    def _ensure_ai_window(self) -> bool:
         if FloatingAIWindow is None:
             self.ai_output_signal.emit("[错误] FloatingAIWindow 模块未找到\n")
-            return
+            return False
 
         if self._ai_window is None:
             self._ai_window = FloatingAIWindow(self)
@@ -229,29 +250,38 @@ class AIAssistant(QWidget):
             self._ai_window.execute_requested.connect(
                 self._on_execute_requested
             )
-            self._ai_window.closed.connect(lambda: self._set_active(False))
+            self._ai_window.closed.connect(self._on_window_closed)
             # 运行配置卡（技能/工具临时选择）与长粘贴落盘的转发（创建时连接 → 链路恒在）
             self._ai_window.skills_applied.connect(self.skills_applied.emit)
             self._ai_window.tools_applied.connect(self.tools_applied.emit)
             self._ai_window.long_paste.connect(self.attachment_requested.emit)
-            self._ai_window.show()
-            self._center_ai_window()
-            self._ai_window.raise_()
-            self._ai_window.activateWindow()
-            self._set_active(True)
-            self.window_opened.emit()
-        elif self._ai_window.isVisible():
-            self._ai_window.hide()
-            self._set_active(False)
-        else:
-            self._ai_window.show()
-            self._center_ai_window()
-            self._ai_window.raise_()
-            self._ai_window.activateWindow()
-            self._set_active(True)
-            self.window_opened.emit()
+        return True
 
+    def _show_ai_window(self) -> None:
+        self._ai_window.show()
+        self._center_ai_window()
+        self._ai_window.raise_()
+        self._ai_window.activateWindow()
+        self._set_active(True)
+        self.window_opened.emit()
         self._request_session_usage()
+
+    def _on_window_closed(self) -> None:
+        self._execution_callback = None
+        if self._ai_window:
+            self._ai_window.set_execution_target()
+            if self._assist_draft is not None:
+                self._ai_window.set_text(self._assist_draft)
+                self._assist_draft = None
+        self._set_active(False)
+
+    def _toggle_ai_window(self) -> None:
+        if not self._ensure_ai_window():
+            return
+        if self._ai_window.isVisible():
+            self._ai_window._on_close()
+        else:
+            self._show_ai_window()
 
     def _center_ai_window(self) -> None:
         """在主窗口中央显示，并限制在当前屏幕的可用区域内。"""
@@ -269,7 +299,11 @@ class AIAssistant(QWidget):
         permission_mode = "acceptEdits"
         if self._ai_window and hasattr(self._ai_window, "get_selected_permission_mode"):
             permission_mode = self._ai_window.get_selected_permission_mode()
-        self.ai_run_requested.emit(text, permission_mode)
+        callback, self._execution_callback = self._execution_callback, None
+        if callback is not None:
+            callback(text, permission_mode, self.get_run_options())
+        else:
+            self.ai_run_requested.emit(text, permission_mode)
 
     def _set_active(self, active: bool) -> None:
         """设置悬浮窗口激活状态（按钮样式切换）。

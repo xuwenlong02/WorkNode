@@ -717,7 +717,7 @@ class AIConfigDialog(QDialog):
         hb.setSpacing(8)
         self._builtin_mcp_checks = {}
         entries = [
-            ('codegraph-mcp', 'code_analysis_enable', 'enable_code_analysis', '代码知识图谱（默认启用）', '项目独立索引；符号、调用链、继承、零引用候选与变更影响；在上下文图谱页查看覆盖和验证'),
+            ('codegraph-mcp', 'code_analysis_enable', 'enable_code_analysis', '代码知识图谱（开发阶段，默认关闭）', '按项目手动启用；符号、调用链、继承和变更影响；在上下文图谱页查看覆盖和验证'),
             ('hypium', 'hypium_enable', 'enable_hypium', '鸿蒙设备测试', '需要本机 hypium / hdc；按用例操作和截图验收'),
             ('user', 'user_tool_enable', 'enable_user_tool', '非阻塞确认', '登记待确认卡片，用户稍后处理'),
             ('worknode', 'ask_user_enable', 'enable_ask_user', '交互提问', '向用户提问并等待答复'),
@@ -1180,11 +1180,8 @@ class AIConfigDialog(QDialog):
         if page in (None, 'MCP'):
             self._fill_mcp(cfg.mcp_servers)
             for field, check in self._builtin_mcp_checks.items():
-                check.setChecked(getattr(cfg, field, True))
+                check.setChecked(getattr(cfg, field, field != 'enable_code_analysis'))
                 check.setText('已启用' if check.isChecked() else '已关闭')
-            self.code_analysis_enable.setChecked(True)
-            self.code_analysis_enable.setText('内置启用')
-            self.code_analysis_enable.setEnabled(False)
             for name, box in self.mcp_prompt_boxes.items():
                 override = str((cfg.mcp_prompts or {}).get(name, '') or '').strip()
                 box.set_text(override if override else box.default_text)
@@ -1371,10 +1368,8 @@ class AIConfigDialog(QDialog):
         cfg.mcp_servers = self._mcp_collect()
         cfg.enable_hypium = self.hypium_enable.isChecked()
         cfg.enable_user_tool = self.user_tool_enable.isChecked()
-        cfg.enable_code_analysis = False  # legacy setting; codegraph is now always installed by the host
         for field, check in self._builtin_mcp_checks.items():
-            if field != 'enable_code_analysis':
-                setattr(cfg, field, check.isChecked())
+            setattr(cfg, field, check.isChecked())
         # 只存与软件默认不同的项（未展开/未改的 MCP 不进 yaml）
         cfg.mcp_prompts = {
             name: box.text() for name, box in self.mcp_prompt_boxes.items() if box.is_customized()

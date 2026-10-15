@@ -8,7 +8,7 @@ from pathlib import Path
 import sqlite3
 from time import perf_counter
 
-VERSION = 1
+VERSION = 3
 INTERFACE_CACHE = ContextVar('codegraph_interface_cache', default=None)
 
 

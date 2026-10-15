@@ -124,7 +124,7 @@ def main():
     w._model_combo.setCurrentIndex(w._model_combo.findData("custom-model"))
     w._effort_slider.set_effort("high")
     w.set_model_choices("configured-model", [], "low")
-    assert assistant.get_run_options() == {"model": "custom-model", "effort": "high"}
+    assert assistant.get_run_options() == {"model": "custom-model", "effort": "high", "enable_code_analysis": False}
     w._model_combo.setEditText("typed-model")
     assert assistant.get_run_options()["model"] == "typed-model"
     assistant.ai_float_btn.click()
@@ -141,7 +141,7 @@ def main():
     w._thinking_combo.setCurrentIndex(w._thinking_combo.findData(True))
     assert assistant.get_run_options() == {
         "model": "typed-model", "effort": "high",
-        "preset": "claude_think", "thinking": True}
+        "preset": "claude_think", "thinking": True, "enable_code_analysis": False}
     # 宿主重推清单（window_opened）保留用户已选预设
     w.set_preset_choices(ai_config.preset_choices())
     assert w._preset_combo.currentData() == "claude_think"

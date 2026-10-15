@@ -279,10 +279,11 @@ ok(by_key["add_plugin"].isEnabled(), "有子菜单的项不因缺 handler 被置
 ok(by_key["skill_list"].menu() is None and not by_key["skill_list"].isEnabled(),
    "未装配 submenu 的项仍按缺 handler 置灰")
 # 子菜单结构 = [❓ 帮助, 分隔线, 插件名…]：第 3 条模板名在动作位 4
-by_key["add_plugin"].menu().actions()[4].trigger()
+next(action for action in by_key["add_plugin"].menu().actions()
+     if action.data() == TEMPLATES[2].name).trigger()
 ok(sub_fired == [TEMPLATES[2].name], "子菜单项触发回传到宿主（就是第 3 条模板名）")
 
-# ---- 插件子菜单：❓ 帮助入口 + 只列名称（悬停可见「说明 + 用法」）----
+# ---- 插件子菜单：帮助入口 + 名称下方的功能说明 ----
 picked_names: list = []
 help_fired: list = []
 sub_plugin = QMenu(view)
@@ -293,9 +294,15 @@ ok(acts[0].text() == "❓ 插件使用帮助…" and acts[0].data() == "plugin_h
 ok(acts[1].isSeparator(), "帮助入口与插件清单之间是分隔线")
 ok(sub_plugin.toolTipsVisible(),
    "插件子菜单打开 toolTipsVisible（QMenu 默认不显示 tooltip，说明不可见）")
-name_acts = acts[2:]
+name_acts = acts[2::2]
+description_acts = acts[3::2]
 ok([a.text() for a in name_acts] == [t.name for t in TEMPLATES],
-   "插件子菜单只列名称、数量与顺序同 TEMPLATES")
+   "插件名称数量与顺序同 TEMPLATES")
+ok([a.text() for a in description_acts] == [t.menu_description for t in TEMPLATES],
+   "每个插件名下方都有简短功能说明")
+ok(all(a.property('pluginMenuDescription') and not a.isEnabled() and
+       a.defaultWidget().objectName() == 'mutedText' for a in description_acts),
+   "说明行不参与选择，使用全局次要文字样式")
 ok(all(a.toolTip() == f"{t.summary}\n\n{t.usage}" for a, t in zip(name_acts, TEMPLATES)),
    "每个插件项 tooltip = 说明 + 用法（完整配置不塞进菜单）")
 ok(all(a.data() == t.name for a, t in zip(name_acts, TEMPLATES)),

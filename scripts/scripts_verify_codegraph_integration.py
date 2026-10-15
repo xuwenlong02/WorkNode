@@ -127,7 +127,7 @@ class DatabaseTests(unittest.TestCase):
         second_project.mkdir()
         second = configure_project(str(second_project), installation)
         cfg = ai_config.load_config(str(self.root))
-        self.assertFalse(cfg.enable_code_analysis)
+        self.assertTrue(cfg.enable_code_analysis)
         self.assertEqual({row['name'] for row in cfg.mcp_servers}, {'other', 'codegraph-mcp'})
         self.assertIn('mcp__codegraph-mcp__*', cfg.allowed_tools)
         self.assertNotEqual(first['env']['CODEGRAPH_DB'], second['env']['CODEGRAPH_DB'])
@@ -144,7 +144,7 @@ class DatabaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             index_arguments(dict(properties=dict(path={}), required=['path', 'unknown']), str(self.root))
 
-    def test_default_service_requires_no_project_config_or_installation_path(self):
+    def test_service_is_opt_in_without_installation_path_configuration(self):
         self.assertFalse((self.root / '.worknode' / 'settings.yaml').exists())
         entry = configured_server(str(self.root))
         self.assertEqual(entry, builtin_server(str(self.root)))
@@ -152,10 +152,16 @@ class DatabaseTests(unittest.TestCase):
         self.assertFalse((self.root / '.worknode').exists())
         servers = effective_servers(str(self.root), [dict(name='other', command='other'),
                                                     dict(name='codegraph-mcp', command='broken-old-path')])
+        self.assertEqual([item['name'] for item in servers], ['other'])
+        servers = effective_servers(str(self.root), [dict(name='other', command='other')], enabled=True)
         self.assertEqual([item['name'] for item in servers], ['other', 'codegraph-mcp'])
         options = SimpleNamespace(mcp_servers={'code_analysis': {}, 'other': {}}, system_prompt={'append': 'existing'},
                                   allowed_tools=['Read'], disallowed_tools=['mcp__codegraph-mcp__graph_query'])
         config = SimpleNamespace(cwd=str(self.root), enable_code_analysis=False)
+        self.assertFalse(install_codegraph(options, config))
+        self.assertEqual(set(options.mcp_servers), {'other'})
+        self.assertEqual(options.system_prompt, {'append': 'existing'})
+        config.enable_code_analysis = True
         self.assertTrue(install_codegraph(options, config))
         self.assertNotIn('code_analysis', options.mcp_servers)
         self.assertIn('other', options.mcp_servers)
@@ -242,6 +248,38 @@ class BrowserTests(unittest.TestCase):
         self.widget._validate()
         self.assertIn('通过', self.widget._status.text())
 
+    def test_symbol_context_form_uses_selected_name_and_optional_integer_id(self):
+        self.widget._load()
+        self.widget._selected = 'c'
+        self.widget._tool.setCurrentIndex(self.widget._tool.findData('symbol_context'))
+        self.widget._tool_changed()
+        values = self.widget._tool_parameters.values()
+        self.assertEqual(values['qualified_name'], 'entry')
+        self.assertEqual(values['limit'], 30)
+        self.assertNotIn('node_id', values)
+        self.widget._tool_parameters._inputs['node_id'].setText('123')
+        self.assertEqual(self.widget._tool_parameters.values()['node_id'], 123)
+        self.widget._tool_parameters._inputs['node_id'].clear()
+        self.assertNotIn('node_id', self.widget._tool_parameters.values())
+        self.widget._show_tool_results(dict(status='ok', symbol=dict(id='c', name='entry', qualified_name='entry',
+                                           type='Function', source=dict(file='file.py', start_line=1, end_line=1))))
+        row = next(i for i, value in enumerate(self.widget._tool_display_rows) if value.get('id') == 'c')
+        self.widget._open_tool_node(row)
+        self.assertIn('def entry', self.widget._source_view.toPlainText())
+
+    def test_overview_directory_and_compact_symbol_rows_are_usable(self):
+        self.widget._tool.setCurrentIndex(self.widget._tool.findData('code_overview'))
+        directory = self.widget._tool_parameters._inputs['directory']
+        self.assertFalse(directory.isReadOnly())
+        directory.setText('app')
+        self.assertEqual(self.widget._tool_parameters.values()['directory'], 'app')
+        self.widget._load()
+        self.widget._show_tool_results(dict(returned=1, truncated=False, groups=[dict(file='file.py', relations=[
+            dict(id='c', name='entry', qualified_name='entry', type='Function', start_line=1, confidence='confirmed')])]))
+        row = next(i for i, value in enumerate(self.widget._tool_display_rows) if value.get('id') == 'c')
+        self.widget._open_tool_node(row)
+        self.assertIn('def entry', self.widget._source_view.toPlainText())
+
     def test_no_automatic_indexing_and_project_switch_clears_old_data(self):
         self.assertEqual(self.widget._symbols.rowCount(), 0)
         self.assertFalse(self.widget._busy)
@@ -258,7 +296,7 @@ class BrowserTests(unittest.TestCase):
         self.assertTrue(all(not button.styleSheet() for button in buttons))
         self.assertFalse(any('安装目录' in button.text() for button in buttons))
         self.assertEqual([self.widget._navigation.item(i).text() for i in range(5)], ['项目概览', '关系探索', '解析缺口', '能力验证', '边界依赖'])
-        self.assertEqual(self.widget._tool.count(), 10)
+        self.assertEqual(self.widget._tool.count(), 13)
         self.widget._load()
         self.widget._query.setText('entry')
         self.widget._search()

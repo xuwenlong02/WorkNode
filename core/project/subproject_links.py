@@ -82,6 +82,42 @@ def validate_links(project):
     _read(project)
 
 
+def project_subprojects(project):
+    """Read all child workspaces for home navigation, without changing task links.
+
+    Recorded children remain reachable even after their source task is renamed or
+    removed. Older immediate children can also be found by their explicit parent.
+    """
+    import yaml
+    from .config_inheritance import _read as read_config
+
+    root = Path(project).resolve()
+    directories = {_key(row['directory']): Path(row['directory']).resolve() for row in _read(root)}
+    if root.is_dir():
+        for directory in root.iterdir():
+            if directory.name.startswith('.') or not directory.is_dir() or _key(directory) in directories:
+                continue
+            try:
+                metadata = read_config(directory / '.worknode/settings.yaml').get('__worknode_inheritance__', {})
+                if not isinstance(metadata, dict):
+                    continue
+                parent = metadata.get('parent')
+                if (metadata.get('explicit_parent') and isinstance(parent, str)
+                        and Path(parent).is_absolute() and _key(parent) == _key(root)):
+                    directories[_key(directory)] = directory.resolve()
+            except (OSError, ValueError, yaml.YAMLError):
+                continue
+    result = []
+    for directory in directories.values():
+        if directory == root:
+            continue
+        exists = directory.is_dir()
+        available = exists and (directory / '.worknode/schedule.md').is_file()
+        result.append(dict(directory=str(directory), name=directory.name, available=available,
+                           reason='' if available else '任务计划不存在' if exists else '目录不存在'))
+    return sorted(result, key=lambda item: (item['name'].casefold(), item['directory'].casefold()))
+
+
 def _write(project, rows):
     path = _path(project)
     temporary = path.with_name(path.name + '.' + uuid.uuid4().hex + '.tmp')

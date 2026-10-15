@@ -17,7 +17,7 @@ from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
     QButtonGroup, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
-    QListView, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
+    QListView, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton,
     QTabWidget, QTextEdit, QVBoxLayout, QWidget,
 )
 
@@ -26,6 +26,7 @@ from core.ai_module import is_claude_running
 from core.project.project_manager import create_project, ensure_project
 from core.project.project_registry import project_entries, register_project_dir
 from core.project.project_stats import ProjectStatsCache, project_status
+from core.project.subproject_links import project_subprojects
 from ui.components.project_card import CARD_HEIGHT, CARD_WIDTH, ProjectCard
 
 # 筛选胶囊（label, key）：key 进 _cur_pill / PILL_MATCH；「最近使用」额外
@@ -216,6 +217,10 @@ class ProjectPickerPage(QWidget):
         """进入「开始工作」页时刷新项目列表。"""
         self.refresh()
 
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.refresh()
+
     def refresh(self) -> None:
         """重新扫描工作区目录，以项目卡片填充列表。
 
@@ -265,6 +270,12 @@ class ProjectPickerPage(QWidget):
             card = ProjectCard(os.path.basename(os.path.normpath(name)) or name, stats, running)
             card.setToolTip(project_dir)
             card.clicked.connect(lambda _n=name: self._open_by_name(_n))
+            try:
+                card.set_subproject_count(len(project_subprojects(project_dir)))
+            except (OSError, ValueError):
+                card.set_subproject_count(0, failed=True)
+            card.subprojects_requested.connect(
+                lambda point, _n=name, _c=card: self._show_subprojects(_n, _c, point))
             item = QListWidgetItem()
             item.setData(Qt.ItemDataRole.UserRole, name)
             item.setData(Qt.ItemDataRole.UserRole + 1, stats)
@@ -363,6 +374,33 @@ class ProjectPickerPage(QWidget):
         self._select_name(name)
         if name:
             self.open_project_requested.emit(name)
+
+    def _show_subprojects(self, name, card, point) -> None:
+        from ui.components.work_tree_menu import add_subproject_menu
+
+        directory = os.path.join(self._workspace_dir, name)
+        try:
+            projects = project_subprojects(directory)
+        except (OSError, ValueError) as exc:
+            card.set_subproject_count(0, failed=True)
+            QMessageBox.warning(self, "打开子项目", f"读取子项目列表失败：{exc}")
+            return
+        card.set_subproject_count(len(projects))
+        parent_menu = QMenu(card)
+        menu = add_subproject_menu(parent_menu, projects, self._open_subproject)
+        if menu is None:
+            menu = parent_menu
+            menu.addAction("暂无关联子项目").setEnabled(False)
+        try:
+            menu.exec(point)
+        finally:
+            parent_menu.deleteLater()
+
+    def _open_subproject(self, directory: str) -> None:
+        if not os.path.isdir(directory) or not os.path.isfile(os.path.join(directory, '.worknode', 'schedule.md')):
+            QMessageBox.warning(self, "打开子项目", "子项目目录或任务计划不存在：" + directory)
+            return
+        self.open_project_requested.emit(os.path.abspath(directory))
 
     def _selected_name(self) -> str:
         item = self.project_list.currentItem()

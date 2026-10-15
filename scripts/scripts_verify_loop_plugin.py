@@ -219,11 +219,11 @@ class HostTests(unittest.TestCase):
             controller = LoopController(panel)
             pump = Pump()
             with patch('ui.loop_runner.QTimer.singleShot', pump.later), patch.object(controller, 'show_status'), patch('core.ai_module.ai_config.ensure_skills_registered'), patch('core.ai_module.skills.get_skill_registry', return_value=SimpleNamespace(get=lambda name: object())):
-                controller.action(spec.key, 'run'); pump.drain()
+                controller.action(spec.key, 'run', execution=('', 'acceptEdits', {})); pump.drain()
                 self.assertEqual(calls[0]['skills_override'], ['code-review'])
                 calls[0]['on_result'](accepted('review done')); calls[0]['on_finished'](0, ''); pump.drain()
                 with patch('pathlib.Path.write_text', side_effect=OSError('disk full')):
-                    controller.action(spec.key, 'run'); pump.drain()
+                    controller.action(spec.key, 'run', execution=('', 'acceptEdits', {})); pump.drain()
                 self.assertEqual(len(calls), 1)
                 self.assertFalse(controller.active)
             panel.close()
@@ -257,7 +257,7 @@ class HostTests(unittest.TestCase):
             controller = LoopController(panel)
             pump = Pump()
             with patch('ui.loop_runner.QTimer.singleShot', pump.later), patch.object(controller, 'show_status'):
-                controller.action(spec.key, 'run'); pump.drain()
+                controller.action(spec.key, 'run', execution=('', 'acceptEdits', {})); pump.drain()
                 self.assertEqual(len(calls), 2)
                 self.assertEqual({Path(c['cwd_override']).name for c in calls}, {'repo-a', 'repo-b'})
                 self.assertEqual([c['session_resume_id'] for c in calls], ['', ''])

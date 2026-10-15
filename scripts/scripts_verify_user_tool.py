@@ -242,7 +242,7 @@ def test_wiring_sources() -> None:
     # 完整注意事项随 describe 返回（user 的提示词仍作 mcp__user__confirm 工具描述）
     check("_mcp_prompt_notes 注入「MCP 按需工具」describe/call 说明",
           '"MCP 按需工具"' in sw_src and "describe(name)" in sw_src)
-    check("默认注入 codegraph-mcp 图谱说明，不再依赖旧代码分析实现",
+    check("手动启用后注入 codegraph-mcp 图谱说明，不再依赖旧代码分析实现",
           "GRAPH_POLICY" in sw_src and "resolve_mcp_prompt('codegraph-mcp'" in sw_src
           and "CODE_ANALYSIS_POLICY" not in sw_src)
 

@@ -14,12 +14,27 @@ _AI_CONCLUSION_RE = re.compile(
 )
 
 
-def task_unchanged(text: str, expected) -> bool:
-    """Check a task snapshot before applying an asynchronous status update."""
+def task_change_reason(text: str, expected) -> str:
+    """Explain why an asynchronous result must not overwrite a task."""
     matches = [t for t in parse_task_sections(text) + parse_tasklist_fences(text)
                if t.title == expected.title]
-    return (len(matches) == 1 and matches[0].body == expected.body
-            and matches[0].status == expected.status and matches[0].local == expected.local)
+    if not matches:
+        return '任务已删除或改名'
+    if len(matches) != 1:
+        return '存在多个同名任务，无法唯一定位'
+    current = matches[0]
+    if current.body != expected.body:
+        return '任务内容在运行期间已修改'
+    if current.status != expected.status:
+        return '任务状态在运行期间已修改'
+    if current.local != expected.local:
+        return '任务执行方式在运行期间已修改'
+    return ''
+
+
+def task_unchanged(text: str, expected) -> bool:
+    """Check a task snapshot before applying an asynchronous status update."""
+    return not task_change_reason(text, expected)
 
 
 def write_task_ai_result(text: str, expected, conclusion: str) -> str:

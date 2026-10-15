@@ -80,8 +80,17 @@ def replace_nested(raw, target, updated, occurrence=0):
             replacement, found = visit(child[0])
             if found:
                 body = body[:child.start()] + replacement + body[child.end():]
-                mark = '`' * max(len(match['mark']), max((len(m)+1 for m in re.findall(r'`{3,}', body)), default=3))
-                return f"{mark}{match['info']}{match['args']}\n{body.rstrip()}\n{mark}", True
+                # Splice only this child; settings must not rewrite sibling tasks,
+                # whitespace, CRLF, or the container's original parameter text.
+                at = source.index(match[0])
+                opening = source[:at + match.start('body')]
+                closing = source[at + match.end('body'):]
+                mark = match['mark'] if updated == '' else '`' * max(
+                    len(match['mark']), max((len(m)+1 for m in re.findall(r'`{3,}', body)), default=3))
+                start = at + match.start('mark')
+                opening = opening[:start] + mark + opening[start + len(match['mark']):]
+                closing = closing.replace(match['mark'], mark, 1)
+                return opening + body + closing, True
         return source, False
     result, found = visit(raw)
     if not found:

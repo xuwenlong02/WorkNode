@@ -19,7 +19,17 @@ def main() -> int:
     )
     terminal.resize(800, 420)
     terminal.show()
-    result = {"started": False}
+    result = {"started": False, "sent": False, "output": ""}
+    terminal._bridge.writeData.connect(lambda text: result.update(output=(result['output'] + text)[-16000:]))
+
+    def exercise():
+        if not terminal._pty or not terminal._pty.isalive():
+            QTimer.singleShot(100, exercise)
+            return
+        result['sent'] = terminal.execute_command_directly("Write-Output ('WORKNODE_' + 'PTY_SMOKE_OK')")
+        terminal.resize(900, 460)
+
+    QTimer.singleShot(100, exercise)
 
     def finish():
         result["started"] = bool(terminal._pty and terminal._pty.isalive())
@@ -34,10 +44,10 @@ def main() -> int:
 
     QTimer.singleShot(5000, finish)
     app.exec()
-    if result["started"]:
-        print("[diag] PASS — WebChannel ready, PTY started, native process stayed alive")
+    if result["started"] and result['sent'] and 'WORKNODE_PTY_SMOKE_OK' in result['output']:
+        print("[diag] PASS — WebChannel ready, PTY started, command output received, native process stayed alive")
         return 0
-    print("[diag] FAIL — PTY did not start before timeout")
+    print("[diag] FAIL — PTY did not start or command output was not received before timeout")
     return 1
 
 

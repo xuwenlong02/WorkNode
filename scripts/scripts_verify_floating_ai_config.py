@@ -85,6 +85,9 @@ class _FakeAI:
     def set_preset_choices(self, choices):
         self.preset_pushes.append(list(choices))
 
+    def set_codegraph_default(self, enabled, scope=""):
+        pass
+
     def insert_at_cursor(self, text):
         self.inserted.append(text)
 
@@ -469,7 +472,7 @@ def main() -> int:
     # —— 源码断言（接线 / 所见即所发 / 守卫形态）——
     src = read_src("ui/start_work.py")
     check("5m _dispatch_ai_run 用 _tools_for_run 组 allowed_tools",
-          "tools_for_run = self._tools_for_run(cfg)" in src
+          "else self._tools_for_run(cfg)" in src
           and "allowed_tools=list(tools_for_run) if tools_for_run else None" in src)
     check("5n 无配置文件 + 临时工具也带上",
           'elif self._temp_tools:' in src
@@ -492,8 +495,8 @@ def main() -> int:
           "LONG_PASTE_THRESHOLD = 3000" in fw and "if self._loading:" in fw
           and fw.count("runConfigCard") >= 2)
     aa = read_src("ui/components/ai_assistant.py")
-    check("5t AIAssistant：window_opened 恰两处（创建/重显示）、long_paste 转发",
-          aa.count("self.window_opened.emit()") == 2
+    check("5t AIAssistant：统一显示入口发 window_opened、long_paste 转发",
+          aa.count("self.window_opened.emit()") == 1 and "def _show_ai_window(" in aa
           and "long_paste.connect(self.attachment_requested.emit)" in aa)
 
     print(f"\n=== {PASSED} passed, {FAILED} failed ===")

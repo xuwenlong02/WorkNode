@@ -63,7 +63,7 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(set(options.mcp_servers), {'other', 'codegraph-mcp'})
             self.assertEqual(options.allowed_tools.count('mcp__codegraph-mcp__*'), 1)
             self.assertIn('mcp__codegraph-mcp__graph_query', options.disallowed_tools)
-            entries = codegraph.effective_servers(directory, [{'name':'code_analysis'}, {'name':'other'}, {'name':'codegraph-mcp','command':'old-path'}])
+            entries = codegraph.effective_servers(directory, [{'name':'code_analysis'}, {'name':'other'}, {'name':'codegraph-mcp','command':'old-path'}], enabled=True)
             self.assertEqual([entry['name'] for entry in entries], ['other', 'codegraph-mcp'])
             self.assertEqual(Path(entries[-1]['env']['CODEGRAPH_DB']), Path(directory) / '.worknode/codegraph/graph.db')
 

@@ -92,7 +92,10 @@ def main() -> int:
     check("1f powershell -Command 单 argv 直传",
           argv[4] == "-Command" and argv[5] == _PS_UTF8_PREFIX + "echo hi")
     check("1g powershell UTF8 前缀内容",
-          "OutputEncoding=[System.Text.Encoding]::UTF8" in argv[5])
+          "InputEncoding=[System.Text.UTF8Encoding]::new($false)" in argv[5]
+          and "OutputEncoding=[System.Text.UTF8Encoding]::new($false)" in argv[5]
+          and "$OutputEncoding=[Console]::OutputEncoding" in argv[5]
+          and "$env:PYTHONIOENCODING='utf-8'" in argv[5])
     multi = "line1\nline2\r\nline3"
     check("1h 多行命令单 argv 逐字保留",
           compose_argv("powershell", multi)[5] == _PS_UTF8_PREFIX + multi)
