@@ -10,7 +10,9 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QSplitter, QList
 
 from core.ai_module import pending_questions as store
 from core.ai_module.human_tasks import items_for, validate_answer
+from core.documents.text_files import read_text_file
 from ui.markdown_preview import MarkdownPreview
+from ui.document_links import bind_preview_links, set_preview_document
 from ui.pending_card_analysis import analysis_markdown
 
 
@@ -29,6 +31,8 @@ class CardAnalysisDialog(QDialog):
         bar.addWidget(reload_button)
         layout.addLayout(bar)
         self.preview = MarkdownPreview(self)
+        bind_preview_links(self.preview)
+        self.preview.set_project_path(project_dir)
         layout.addWidget(self.preview)
         self._last = None
         def refresh(force=False):
@@ -100,6 +104,8 @@ class HumanTaskDialog(QDialog):
         splitter.setSizes([260, 860])
         body = QVBoxLayout(right)
         self.details = MarkdownPreview(self)
+        bind_preview_links(self.details)
+        self.details.set_project_path(project_dir)
         self.details.setMinimumHeight(310)
         body.addWidget(self.details, 1)
         self.materials = QVBoxLayout()
@@ -212,7 +218,9 @@ class HumanTaskDialog(QDialog):
                 dialog.resize(950, 720)
                 layout = QVBoxLayout(dialog)
                 preview = MarkdownPreview(dialog)
-                preview.set_markdown(Path(url.toLocalFile()).read_text(encoding='utf-8-sig'))
+                bind_preview_links(preview)
+                set_preview_document(preview, url.toLocalFile())
+                preview.set_markdown(read_text_file(url.toLocalFile()))
                 layout.addWidget(preview)
                 edit = QPushButton('使用本地应用打开 / 编辑')
                 edit.clicked.connect(lambda: QDesktopServices.openUrl(url))
@@ -245,6 +253,8 @@ class HumanTaskDialog(QDialog):
         dialog.resize(900, 650)
         layout = QVBoxLayout(dialog)
         preview = MarkdownPreview(dialog)
+        bind_preview_links(preview)
+        preview.set_project_path(self.root)
         preview.set_markdown(self.content.toPlainText() or '尚未填写内容。')
         layout.addWidget(preview)
         dialog.show()

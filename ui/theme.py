@@ -266,6 +266,22 @@ QPushButton#primaryBtn, QPushButton#primary {
 }
 QPushButton#primaryBtn:hover, QPushButton#primary:hover { background-color: @@ACCENT_HOVER@@; }
 QPushButton#primaryBtn:pressed, QPushButton#primary:pressed { background-color: @@ACCENT_PRESSED@@; }
+QToolButton#mirrorInputAction, QToolButton#mirrorInputConfirm {
+    border: none; border-radius: 5px;
+    padding: 0px; font-size: 11px; font-weight: 600;
+}
+QToolButton#mirrorInputAction { background-color: @@TAB_BG@@; color: @@TEXT@@; font-weight: 500; }
+QToolButton#mirrorInputAction:hover { background-color: @@MENU_SELECTED_BG@@; color: @@ACCENT@@; }
+QToolButton#mirrorInputAction:pressed { background-color: @@TAB_HOVER_BG@@; color: @@ACCENT@@; }
+QToolButton#mirrorInputConfirm {
+    background-color: @@ACCENT@@; color: #ffffff;
+}
+QToolButton#mirrorInputConfirm:hover { background-color: @@ACCENT_HOVER@@; }
+QToolButton#mirrorInputConfirm:pressed { background-color: @@ACCENT_PRESSED@@; }
+QToolButton#mirrorInputAction:disabled, QToolButton#mirrorInputConfirm:disabled {
+    background-color: @@TAB_BG@@; color: @@TEXT_MUTED@@;
+    border: 1px solid @@BORDER@@;
+}
 QPushButton#dangerBtn {
     background-color: #c0392b; color: #ffffff; border: none; border-radius: 4px; padding: 8px 18px;
 }
@@ -281,6 +297,90 @@ QPushButton#outputDrawerHandle {
 QPushButton#outputDrawerHandle:hover { background-color: @@ACCENT@@; }
 QPushButton#outputDrawerHandle:pressed { background-color: @@TAB_BG@@; }
 QWidget#outputDrawerStrip { background-color: transparent; border: none; }
+
+/* ---- 项目预定义工作流：紧凑目录、画布预览、源码 ---- */
+QLabel#workflowPageTitle { font-size: 17px; font-weight: 600; }
+QLabel#workflowCount {
+    background-color: @@TAB_BG@@; color: @@TEXT_MUTED@@;
+    border-radius: 7px; padding: 3px 8px; font-size: 11px;
+}
+QToolButton#workflowMode {
+    background-color: transparent; color: @@TEXT_MUTED@@;
+    border: none; border-radius: 5px; padding: 6px 10px;
+}
+QToolButton#workflowMode:hover { background-color: @@TAB_HOVER_BG@@; }
+QToolButton#workflowMode:checked { background-color: @@BADGE_INFO_BG@@; color: @@BADGE_INFO_TEXT@@; font-weight: 600; }
+QFrame#workflowSidebar, QFrame#workflowPreviewCard, QFrame#workflowEmpty {
+    background-color: @@PANEL_BG@@; border: 1px solid @@BORDER@@; border-radius: 8px;
+}
+QSplitter#workflowSplitter::handle { background-color: transparent; }
+QSplitter#workflowSplitter::handle:hover { background-color: @@TAB_HOVER_BG@@; border-radius: 3px; }
+QListWidget#workflowList {
+    background-color: transparent; border: none; outline: none;
+    selection-background-color: @@BADGE_INFO_BG@@; selection-color: @@BADGE_INFO_TEXT@@;
+}
+QListWidget#workflowList::item:selected { background-color: @@BADGE_INFO_BG@@; color: @@BADGE_INFO_TEXT@@; }
+QListWidget#workflowList::item:hover { background-color: @@TAB_HOVER_BG@@; }
+QWidget#workflowSelectionHeader { border-bottom: 1px solid @@BORDER@@; }
+QWidget#workflowSelectionFooter { border-top: 1px solid @@BORDER@@; }
+QLabel#workflowSelectedTitle { font-size: 14px; font-weight: 600; border: none; }
+QLabel#workflowEmptyTitle { font-size: 17px; font-weight: 600; padding: 10px 0 2px; }
+QLabel#workflowPlaceholder { color: @@TEXT_MUTED@@; }
+QLabel#workflowNotice { color: @@TEXT_MUTED@@; font-size: 11px; }
+QLabel#workflowNotice[error="true"] { color: @@BADGE_ERR_TEXT@@; }
+QToolButton#workflowMore {
+    background-color: transparent; color: @@TEXT_MUTED@@;
+    border: none; border-radius: 5px; padding: 3px 8px; font-size: 19px; font-weight: 600;
+}
+QToolButton#workflowMore::menu-indicator { image: none; }
+QToolButton#workflowMore:hover { background-color: @@TAB_HOVER_BG@@; }
+QPlainTextEdit#workflowSource { padding: 12px; border-radius: 8px; font-family: Consolas, 'Microsoft YaHei', monospace; }
+/* ---- 功能页顶栏与设备选择 ---- */
+QFrame#featureHeader {
+    background-color: @@PANEL_BG@@;
+    border: 1px solid @@CARD_BORDER@@;
+    border-radius: 10px;
+}
+QFrame#featureHeader QLabel, QWidget#deviceSelector {
+    background-color: transparent; border: none;
+}
+QFrame#featureHeader QLabel#pageTitle {
+    color: @@TEXT@@; font-size: 18px; font-weight: 600;
+}
+QPushButton#featureBack {
+    background-color: @@BADGE_INFO_BG@@; color: @@BADGE_INFO_TEXT@@;
+    border: none; border-radius: 6px; padding: 0px 12px;
+}
+QPushButton#featureBack:hover { background-color: @@MENU_SELECTED_BG@@; }
+QPushButton#featureBack:pressed { background-color: @@TAB_HOVER_BG@@; }
+QLabel#deviceSelectorLabel { color: @@TEXT_MUTED@@; background-color: transparent; }
+QComboBox#devicePicker {
+    background-color: @@INPUT_BG@@; color: @@TEXT@@;
+    border: 1px solid @@CARD_BORDER@@; border-radius: 6px; padding: 0px 12px;
+}
+QComboBox#devicePicker:hover, QComboBox#devicePicker:focus { border-color: @@ACCENT@@; }
+QComboBox#devicePicker:disabled { color: @@TEXT_MUTED@@; background-color: @@TAB_BG@@; }
+QComboBox#devicePicker::drop-down {
+    subcontrol-origin: padding; subcontrol-position: top right;
+    width: 28px; border: none; background: transparent;
+}
+QComboBox#devicePicker::down-arrow { image: none; width: 0px; height: 0px; }
+QPushButton#deviceRefresh {
+    background-color: @@PANEL_BG@@; border: 1px solid @@CARD_BORDER@@;
+    border-radius: 6px; padding: 0px;
+}
+QPushButton#deviceRefresh:hover { background-color: @@BADGE_INFO_BG@@; border-color: @@ACCENT@@; }
+QPushButton#deviceRefresh:pressed { background-color: @@TAB_HOVER_BG@@; }
+QProgressBar#deviceUploadProgress {
+    border: 1px solid @@CARD_BORDER@@; border-radius: 5px;
+    background-color: @@TAB_BG@@; color: @@TEXT@@;
+    min-height: 16px; text-align: center;
+}
+QProgressBar#deviceUploadProgress::chunk { background-color: @@ACCENT@@; border-radius: 4px; }
+QPlainTextEdit#deviceConnectionStatus { padding: 10px; border-radius: 6px; background-color: @@TAB_BG@@; }
+QPlainTextEdit#deviceConnectionStatus[state="busy"] { background-color: @@BADGE_INFO_BG@@; color: @@BADGE_INFO_TEXT@@; }
+QPlainTextEdit#deviceConnectionStatus[state="success"] { background-color: @@BADGE_OK_BG@@; color: @@BADGE_OK_TEXT@@; }
+QPlainTextEdit#deviceConnectionStatus[state="error"] { background-color: @@BADGE_ERR_BG@@; color: @@BADGE_ERR_TEXT@@; }
 
 /* ---- 输入控件 ---- */
 QLineEdit, QTextEdit, QTextBrowser, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QDateEdit {
@@ -431,6 +531,35 @@ QLabel#projectCardIcon {
     border-radius: 10px; font-size: 20px; font-weight: bold;
 }
 
+/* 工作产出三页入口卡片（doc_entry_card）：结构对齐 #projectCard——
+   radius 12 + card_border 描边（投影由 QGraphicsDropShadowEffect 数值 rgba 承担）；
+   hover 描边转 ACCENT */
+QWidget#docEntryCard {
+    background-color: @@PANEL_BG@@;
+    border: 1px solid @@CARD_BORDER@@;
+    border-radius: 12px;
+}
+QWidget#docEntryCard:hover {
+    border: 1px solid @@ACCENT@@;
+}
+QLabel#docEntryCardIcon { font-size: 20px; }
+QLabel#docEntryCardTitle { color: @@TEXT@@; font-size: 16px; font-weight: bold; }
+QLabel#docEntryCardDesc { color: @@TEXT_MUTED@@; font-size: 12px; }
+
+/* GitHub daily list: cards paint their own palette-aware selection and typography. */
+QLabel#repositoryPageTitle { color: @@TEXT@@; font-size: 17px; font-weight: 600; }
+QLabel#repositorySectionTitle { color: @@TEXT@@; font-size: 14px; font-weight: 600; padding: 2px 0; }
+QLabel#repositoryMuted { color: @@TEXT_MUTED@@; font-size: 11px; }
+QListWidget#githubRepositoryList {
+    background: transparent; border: none; padding: 0px; outline: none;
+}
+QListWidget#githubRepositoryList::item {
+    background: transparent; border: none; margin: 0px; padding: 0px;
+}
+QListWidget#githubRepositoryList::item:selected, QListWidget#githubRepositoryList::item:hover {
+    background: transparent;
+}
+
 /* Shared project graph metrics; all controls inherit the global widget rules. */
 QWidget#graphMetricCard {
     background-color: @@PANEL_BG@@; border: 1px solid @@CARD_BORDER@@; border-radius: 8px;
@@ -542,7 +671,7 @@ QMenu {
     background-color: @@MENU_BG@@; color: @@MENU_TEXT@@;
     border: 1px solid @@BORDER@@; padding: 4px;
 }
-QMenu::item { background-color: transparent; color: @@MENU_TEXT@@; padding: 6px 24px; border-radius: 4px; }
+QMenu::item { background-color: transparent; color: @@MENU_TEXT@@; padding: 6px 16px; border-radius: 4px; }
 QMenu::item:selected { background-color: @@MENU_SELECTED_BG@@; color: @@MENU_SELECTED_TEXT@@; }
 QMenu::separator { height: 1px; background: @@BORDER@@; margin: 4px 8px; }
 
@@ -643,6 +772,34 @@ def markdown_document_css(t: Theme) -> str:
     )
 
 
+def bind_markdown_preview_theme(preview):
+    """Apply shared document colors to a browser preview on reload and theme changes."""
+    if not hasattr(preview,'web') or getattr(preview,'_document_theme_bound',False):
+        return
+    import json
+    import weakref
+    from PyQt6 import sip
+    from PyQt6.QtWidgets import QApplication
+    reference = weakref.ref(preview)
+    def update(*_):
+        widget = reference()
+        if widget is None or sip.isdeleted(widget):
+            return
+        theme = THEMES[current_theme_name(QApplication.instance())]
+        colors = {'fg-default':theme.text,'fg-muted':theme.text_muted,'fg-subtle':theme.text_muted,
+                  'canvas-default':theme.panel_bg,'canvas-subtle':theme.window_bg,
+                  'border-default':theme.border,'border-muted':theme.border,'accent-fg':theme.accent}
+        css = '.markdown-body {'+''.join(f'--color-{key}:{value};' for key,value in colors.items())+'}'
+        css += f'html, body.markdown-body {{ background:{theme.panel_bg}; color:{theme.text}; }}'
+        css += markdown_document_css(theme)
+        widget.web.page().runJavaScript("(() => { let style=document.getElementById('worknode-document-theme');"
+            "if(!style){style=document.createElement('style');style.id='worknode-document-theme';document.head.appendChild(style);}"
+            'style.textContent='+json.dumps(css)+'; })()')
+    preview.web.loadFinished.connect(update)
+    on_theme_apply(update)
+    preview._document_theme_bound = True
+
+
 def theme_palette(t: Theme) -> QPalette:
     """用主题色构造 QPalette，让不写 QSS 的原生控件也跟随主题。
 
@@ -682,6 +839,9 @@ def apply_theme(app, name: str, persist: bool = False) -> Theme:
     if name not in THEMES:
         name = DEFAULT_THEME
     t = THEMES[name]
+    # PaletteChange is delivered before persistence; web surfaces need the active
+    # theme during that event, including temporary previews with persist=False.
+    app._wb_theme_name = name
     # 只设一次 style：Fusion 让 QSS 生效且不随系统
     if getattr(app, "_wb_theme_style_set", False) is not True:
         try:
@@ -694,6 +854,8 @@ def apply_theme(app, name: str, persist: bool = False) -> Theme:
     except Exception:
         pass
     app.setStyleSheet(build_qss(t))
+    from ui.components.menu_icons import install_menu_icons
+    install_menu_icons(app, normal=t.menu_text, selected=t.menu_selected_text, disabled=t.text_muted)
     if persist:
         _persist_theme(name)
     _notify(t)
@@ -709,7 +871,13 @@ def _persist_theme(name: str) -> None:
 
 
 def current_theme_name(app) -> str:
-    """读取当前生效的主题名（settings.json 优先，缺省回退 light）。"""
+    """读取应用中生效的主题；应用尚未设置主题时回退到持久化配置。"""
+    name = getattr(app, '_wb_theme_name', None)
+    if name not in THEMES:
+        from PyQt6.QtWidgets import QApplication
+        name = getattr(QApplication.instance(), '_wb_theme_name', None)
+    if name in THEMES:
+        return name
     try:
         from config.settings import load_settings
         name = load_settings().theme

@@ -50,7 +50,7 @@ class SyntaxTests(unittest.TestCase):
         for kind, expected in [('queue', ('a', 'b')), ('list', ('a', 'b')), ('stack', ('b', 'a'))]:
             spec = parse_loop(body(('a', 'b')), {'name': 'loop', 'container': kind, 'concurrency': '50'})
             self.assertEqual(spec.ordered_items, expected)
-            self.assertEqual(spec.concurrency, 2)
+            self.assertEqual(spec.concurrency, 10)
         self.assertEqual(parse_loop(body(), {'name': 'x'}).concurrency, 1)
 
     def test_invalid_values_and_empty_container(self):

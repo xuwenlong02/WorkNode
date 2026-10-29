@@ -393,6 +393,7 @@ class MarkdownPreviewStub(QWidget):
     task_toggle_requested = pyqtSignal(str, str)
     flow_toggle_requested = pyqtSignal(str, str, str, str)
     flow_run_requested = pyqtSignal(str, str)
+    flow_restart_requested = pyqtSignal(str, str, str)
     loop_action_requested = pyqtSignal(str, str)
     task_run_requested = pyqtSignal(str)
     edit_block_committed = pyqtSignal(str, str, str)
@@ -415,6 +416,9 @@ class MarkdownPreviewStub(QWidget):
         self._scroll = restore_scroll
 
     def set_project_path(self, path=""):
+        pass
+
+    def set_execution_scope(self, scope):
         pass
 
     def enable_inline_edit(self):
@@ -565,6 +569,7 @@ finally:
 print("== 11. 源码断言 ==")
 
 mp_src = read_src("ui/markdown_preview.py")
+mp_src += read_src("ui/markdown_assets/inline_edit.js")
 for needle, what in [
     ("function wbBeginEdit(", "模板含 wbBeginEdit"),
     ("function wbCommitEdit(", "模板含 wbCommitEdit"),
@@ -670,7 +675,7 @@ with tempfile.TemporaryDirectory() as directory:
 from types import SimpleNamespace
 from PyQt6.QtWidgets import QMenu
 from core.md_plugins.templates import TEMPLATES
-import ui.components.plugin_insert_dialog as insert_dialog
+import ui.components.plugin_dialogs as insert_dialog
 
 class AppendDialog:
     accepted = True
@@ -709,7 +714,7 @@ with tempfile.TemporaryDirectory() as directory:
         editor._caret_active = True
         with patch.object(mdp, 'QMenu', side_effect=lambda _: QMenu()), \
              patch.object(QMenu, 'exec', choose_plugin), \
-             patch.object(insert_dialog, 'PluginInsertDialog', AppendDialog):
+             patch.object(insert_dialog, 'create_plugin_insert_dialog', AppendDialog):
             mdp.MarkdownPreview._on_task_context(view, '0', -1, '120')
             expected = source + ('\n\n' if source else '') + '```gitbash\necho added\n```'
             with open(filename, encoding='utf-8') as stream:
@@ -839,5 +844,44 @@ with tempfile.TemporaryDirectory() as directory:
     editor.set_step(WorkStep(level=0, title='Root'), filename)
     ok(editor.editor_text == expected, '重新打开任务后散文修改仍在')
     editor.deleteLater()
+
+# New prose can be inserted from empty tasks or between source-owned blocks.
+from core.markdown.prose import add_prose_gaps, prose_gap_value
+command = '```powershell\nWrite-Output keep\n```'
+for source in ('', '# Root\n', '# Root\n\n' + command + '\n\n' + command + '\n'):
+    with tempfile.TemporaryDirectory() as directory:
+        filename = os.path.join(directory, 'schedule.md')
+        with open(filename, 'w', encoding='utf-8') as stream:
+            stream.write(source)
+        with patch.dict(sys.modules, {'ui.markdown_preview': _mp}):
+            editor = ScheduleEditor()
+        editor.set_step(WorkStep(level=0, title='Root'), filename)
+        renderer = make_md()
+        renderer._buffer = editor.editor_text
+        html = render(renderer, renderer._buffer)
+        add_prose_gaps(html, renderer._buffer, renderer._edit_sources, renderer._register_prose_gap)
+        gaps = [(index, entry) for index, entry in enumerate(renderer._edit_sources) if entry['kind'] == 'prose-gap']
+        index, entry = gaps[1] if source.count(command) == 2 else gaps[-1]
+        pv = editor.detail_preview
+        pv._sources = {index: entry}
+        editor._on_preview_edit_drafted(str(index), '未保存的正文', '120')
+        ok(editor._materialize_pending_preview_edit(), '新增散文草稿可合并到源码，支持空任务')
+        editor._on_preview_edit_drafted(str(index), '继续输入的正文', '120')
+        editor._on_preview_edit_cancelled(str(index))
+        ok(editor.editor_text == source, '取消新增散文还原原始空白和两侧插件')
+        text = '新增 **正文**\n中文第二行'
+        pv.edit_block_committed.emit(str(index), text, '120')
+        expected = source[:entry['offset']] + prose_gap_value(entry, text) + source[entry['end']:]
+        with open(filename, encoding='utf-8') as stream:
+            saved = stream.read()
+        ok(saved == expected, '渲染页新增散文成功保存，换行和插件完整保留')
+        editor.set_step(WorkStep(level=0, title='Root'), filename)
+        ok(editor.editor_text == expected, '重新打开任务后新增散文仍在')
+        editor._on_preview_edit_drafted(str(index), '过期草稿', '120')
+        with patch.object(se_mod.QApplication, 'beep'):
+            ok(not editor._materialize_pending_preview_edit(), '旧页面插入位置失效时拒绝覆盖新文档')
+        ok(editor.editor_text == expected, '位置冲突后保留原文和输入草稿')
+        editor._pending_preview_edit = None
+        editor.deleteLater()
 
 print(f"\n=== ALL VERIFICATIONS PASSED ({_passed}) ===")

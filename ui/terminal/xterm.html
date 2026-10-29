@@ -28,6 +28,7 @@
     <script src="xterm/xterm.js"></script>
     <script src="xterm/xterm-addon-fit.js"></script>
     <script src="xterm/xterm-addon-web-links.js"></script>
+    <script src="file_links.js"></script>
     <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
     <script>
         // 全局变量
@@ -36,11 +37,29 @@
         let bridge = null;
         let isReady = false;
         let pendingWrites = [];
+        let resizeFrame = 0;
+        let lastSize = '';
+        let resizeObserver = null;
+
+        function activateTerminalLink(event, reference) {
+            event.preventDefault();
+            if (bridge && bridge.onLinkActivated) bridge.onLinkActivated(reference);
+        }
+
+        function applyTerminalOptions(options) {
+            if (!term) return;
+            if (options.backend === 'conpty' || options.backend === 'winpty') {
+                term.options.windowsPty = {
+                    backend: options.backend,
+                    buildNumber: options.buildNumber
+                };
+            }
+        }
 
         // 初始化终端
-        function initTerminal() {
+        function initTerminal(options) {
             term = new Terminal({
-                fontFamily: '"Courier New", Courier, monospace',
+                fontFamily: 'Consolas, "Cascadia Mono", "Microsoft YaHei", monospace',
                 fontSize: 14,
                 theme: {
                     background: '#1e1e1e',
@@ -68,9 +87,11 @@
                 cursorStyle: 'block',
                 scrollback: 10000,
                 allowProposedApi: true,
-                // 修复换行问题：将 \\r\\n 统一处理为 \\n
-                convertEol: true,
+                linkHandler: {activate: activateTerminalLink, allowNonHttpProtocols: true},
+                // PTY owns CR/LF and cursor positioning; preserve its byte stream.
+                convertEol: false,
             });
+            applyTerminalOptions(options || {});
 
             // 添加插件
             fitAddon = new FitAddon.FitAddon();
@@ -78,12 +99,16 @@
 
             // 链接检测插件
             if (typeof WebLinksAddon !== 'undefined') {
-                term.loadAddon(new WebLinksAddon.WebLinksAddon());
+                term.loadAddon(new WebLinksAddon.WebLinksAddon(activateTerminalLink));
             }
+            WorkNodeFileLinks.registerFileLinks(term, activateTerminalLink);
+            term.parser.registerOscHandler(7, function(directory) {
+                if (bridge && bridge.onDirectoryChanged) bridge.onDirectoryChanged(directory);
+                return true;
+            });
 
             // 打开终端
             term.open(document.getElementById('terminal'));
-            fitAddon.fit();
 
             // 自动聚焦终端，确保光标可见
             term.focus();
@@ -97,17 +122,16 @@
 
             // 处理终端大小变化
             term.onResize(function(size) {
-                if (bridge && bridge.onResize) {
-                    bridge.onResize(size.cols, size.rows);
-                }
+                reportSize(size.cols, size.rows);
             });
 
             // 窗口大小变化时自动适应
             window.addEventListener('resize', function() {
-                if (fitAddon) {
-                    fitAddon.fit();
-                }
+                scheduleFit();
             });
+            resizeObserver = new ResizeObserver(scheduleFit);
+            resizeObserver.observe(document.getElementById('terminal'));
+            if (document.fonts) document.fonts.ready.then(scheduleFit);
 
             // 点击终端时聚焦，确保光标可见
             document.getElementById('terminal').addEventListener('click', function() {
@@ -120,18 +144,37 @@
 
             // 处理待写入的数据
             while (pendingWrites.length > 0) {
-                const text = pendingWrites.shift();
-                term.write(text);
+                const pending = pendingWrites.shift();
+                term.write(pending.data, pending.done);
             }
         }
 
+        function reportSize(cols, rows) {
+            const size = cols + 'x' + rows;
+            if (cols > 1 && rows > 0 && size !== lastSize && bridge && bridge.onResize) {
+                lastSize = size;
+                bridge.onResize(cols, rows);
+            }
+        }
+
+        function scheduleFit() {
+            if (resizeFrame) return;
+            resizeFrame = requestAnimationFrame(function() {
+                resizeFrame = 0;
+                fitTerminal();
+            });
+        }
+
         // 向终端写入数据（供 Python 调用）
-        function writeToTerminal(data) {
+        function writeToTerminal(data, ticket) {
+            const done = function() {
+                if (ticket !== undefined && bridge && bridge.onRendered) bridge.onRendered(ticket);
+            };
             if (!isReady || !term) {
-                pendingWrites.push(data);
+                pendingWrites.push({data: data, done: done});
                 return;
             }
-            term.write(data);
+            term.write(data, done);
         }
 
         // 清空终端
@@ -152,11 +195,15 @@
         // 重新按容器适配终端尺寸（供 Python 在 PTY 启动后调用）。
         // fit 在尺寸未变化时不触发 onResize，因此启动后必须显式上报尺寸。
         function fitTerminal() {
-            if (fitAddon) {
+            const container = document.getElementById('terminal');
+            if (fitAddon && container.clientWidth > 0 && container.clientHeight > 0) {
                 try {
-                    fitAddon.fit();
-                    if (bridge && term) {
-                        bridge.onResize(term.cols, term.rows);
+                    const size = fitAddon.proposeDimensions();
+                    if (size && size.cols > 1 && size.rows > 0) {
+                        if (term.cols !== size.cols || term.rows !== size.rows) {
+                            term.resize(size.cols, size.rows);
+                        }
+                        reportSize(term.cols, term.rows);
                     }
                 } catch (e) {
                     // 容器不可见（尺寸为 0）时忽略，等可见后再由 resize 事件同步
@@ -173,20 +220,27 @@
                 bridge.writeData.connect(function(data) {
                     writeToTerminal(data);
                 });
+                bridge.renderData.connect(function(data, ticket) {
+                    writeToTerminal(data, ticket);
+                });
 
                 bridge.clearTerminal.connect(function() {
                     clearTerminal();
                 });
+                bridge.terminalOptions.connect(function(data) {
+                    applyTerminalOptions(JSON.parse(data));
+                });
+                bridge.resetTerminal.connect(function() {
+                    if (term) term.reset();
+                });
             }
 
-            // 初始化终端
-            initTerminal();
-
-            // 通知 Python 前端已就绪
-            if (bridge && bridge.onReady) {
-                bridge.onResize(term.cols, term.rows);
+            bridge.getOptions(function(data) {
+                initTerminal(JSON.parse(data));
+                fitTerminal();
+                reportSize(term.cols, term.rows);
                 bridge.onReady();
-            }
+            });
         });
     </script>
 </body>

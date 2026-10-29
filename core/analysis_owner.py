@@ -9,6 +9,7 @@ def owner_key(kind, *parts):
 
 def analysis_button(kind, *parts):
     key = escape(owner_key(kind, *parts), quote=True)
-    return (f'<button type="button" class="flow-run-btn" data-analysis-owner="{key}" '
+    return (f'<button type="button" class="flow-run-btn" title="查看AI分析" '
+            f'data-analysis-owner="{key}" '
             'onclick="event.preventDefault();event.stopPropagation();if(bridge)bridge.onViewAnalysis(this.dataset.analysisOwner)">'
-            '查看AI分析</button>')
+            '🔍</button>')

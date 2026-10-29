@@ -321,9 +321,9 @@ from core.ai_module.mcp.hypium_tool import (  # noqa: E402
 # 1. 源码断言：client.py 注册 + config flag
 # ─────────────────────────────────────────────────────────────────────────────
 
-client_src = _read("core/ai_module/client.py")
+client_src = _read("core/ai_module/claude/client.py")
 check("client.py import hypium_tool 三件套",
-      "from .mcp.hypium_tool import (" in client_src
+      "from ..mcp.hypium_tool import (" in client_src
       and "HYPIUM_SERVER_NAME" in client_src
       and "HYPIUM_TOOL_NAMES" in client_src
       and "build_hypium_mcp_server" in client_src)
@@ -958,7 +958,7 @@ _base = build_base_opts(ClaudeConfig())
 check("build_base_opts 写入 max_buffer_size（主路径）",
       _base.get("max_buffer_size") == MAX_TRANSPORT_BUFFER_BYTES,
       f"got {_base.get('max_buffer_size')}")
-_ob_src = _read("core/ai_module/options_builder.py")
+_ob_src = _read("core/ai_module/claude/options_builder.py")
 check("options_builder 源码接线（_set_if_supported 版本守卫）",
       'opts, "max_buffer_size", MAX_TRANSPORT_BUFFER_BYTES' in _ob_src)
 # Task hook 已改为原位追加（options.hooks = hooks），不再重建 options 对象、
@@ -979,7 +979,7 @@ check("client.py 降级重建也带 deny 规则（_hypium_mounted 守卫）",
       f"count={client_src.count('merge_image_deny_settings')}")
 check("client._handle_run_error 识别传输缓冲超限",
       "is_buffer_overflow(error_text)" in client_src)
-_mh_src = _read("core/ai_module/message_handler.py")
+_mh_src = _read("core/ai_module/claude/message_handler.py")
 check("message_handler ResultMessage 错误也识别（is_error 路径）",
       "is_buffer_overflow(result)" in _mh_src)
 _ut_src = _read("core/ai_module/utils.py")

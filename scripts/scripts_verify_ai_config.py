@@ -176,6 +176,33 @@ sk = get_skill_registry().get("sample_skill")
 assert sk is not None and sk.name == "sample_skill", sk
 print("[OK] 技能：get_skill_catalog 列出 name+简述 + ensure_skills_registered 灌入全局注册表")
 
+# ── 9c. 技能双源：extra_skill_dirs（全局技能目录，archify 这类 -g 安装的） ──
+# patch 指到临时目录：get_skill_catalog 与 ensure_skills_registered 两处都要吃第二源
+from unittest.mock import patch as _patch9c
+
+extra_dir = tempfile.mkdtemp(prefix="wb_skills_global_")
+os.makedirs(os.path.join(extra_dir, "archify"), exist_ok=True)
+with open(os.path.join(extra_dir, "archify", "SKILL.md"), "w", encoding="utf-8") as f:
+    f.write("---\ndescription: 交互图生成技能\n---\n# archify\n用 node CLI 出交互图。\n")
+with _patch9c.object(ac, "extra_skill_dirs", return_value=[extra_dir]):
+    cat3 = ac.get_skill_catalog(skill_dir)
+    names3 = {s["name"] for s in cat3}
+    assert "sample_skill" in names3, f"技能库主源丢失: {names3}"
+    assert "archify" in names3, f"全局技能目录第二源未进清单: {names3}"
+    arch_entry = next(s for s in cat3 if s["name"] == "archify")
+    assert "交互图生成技能" in arch_entry["description"], arch_entry
+    assert str(arch_entry.get("source") or "").startswith(extra_dir), arch_entry
+    # 全局注册表同样要吃第二源（on_demand/full 注入走的都是它）
+    ac.ensure_skills_registered(skill_dir)
+    gsk = get_skill_registry().get("archify")
+    assert gsk is not None and gsk.name == "archify", gsk
+    assert "用 node CLI 出交互图" in (gsk.template or ""), gsk.template
+# 回归：默认返回 ~/.claude/skills（绝对路径、list 形态；目录不存在也照返回）
+_real_dirs = ac.extra_skill_dirs()
+assert isinstance(_real_dirs, list) and _real_dirs, _real_dirs
+assert all(os.path.isabs(p) for p in _real_dirs), _real_dirs
+print("[OK] 技能：extra_skill_dirs 双源注册（catalog/registry 都吃全局技能目录）")
+
 # ── 10. ping_endpoint 不可达（假 URL，不真连外网） ──
 from unittest.mock import patch
 import requests

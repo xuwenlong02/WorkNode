@@ -19,10 +19,11 @@ class TerminalInputTests(unittest.TestCase):
         terminal._pty.write.assert_called_once_with('Get-Location\r')
         terminal._bridge.writeData.emit.assert_not_called()
 
-    def test_cd_quotes_literal_paths_and_submits_once(self):
+    def test_directory_request_never_overwrites_active_input(self):
         terminal = self.terminal()
         TerminalWidget.set_working_directory(terminal, "E:/project's files/[src]")
-        terminal._pty.write.assert_called_once_with("Set-Location -LiteralPath 'E:/project''s files/[src]'\r")
+        terminal._pty.write.assert_not_called()
+        self.assertEqual(terminal._pending_cwd, "E:/project's files/[src]")
 
     def test_startup_size_is_retained_before_pty_exists(self):
         terminal = self.terminal()

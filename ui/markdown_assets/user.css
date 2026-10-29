@@ -1,0 +1,21 @@
+/* ============================================================
+   WorkNode Markdown 预览 · 用户自定义样式层（对齐 Typora base.user.css）
+   ------------------------------------------------------------
+   这一层会叠加在内置样式（github-markdown / highlight 主题）之后注入，
+   优先级天然更高，适合做无代码的外观微调。改动即时生效：
+   重新打开一个预览（切步骤/重开项目 Tab）即可看到，无需重启应用。
+
+   常用示例（取消注释即可生效）：
+
+   正文统一用 14px 字号
+   .markdown-body { font-size: 14px !important; }
+
+   代码块字体换JetBrains Mono
+   pre code { font-family: 'JetBrains Mono', Consolas, monospace !important; }
+
+   隐藏 AI 分组前缀的字母徽章
+   .ai-run-prefix { display: none; }
+
+   表格行间距略松
+   .markdown-body table td, .markdown-body table th { padding: 8px 14px; }
+   ============================================================ */

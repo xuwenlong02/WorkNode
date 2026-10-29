@@ -8,8 +8,11 @@
   2. clip_to_tokens：短文本原样 / 长文本截尾 + 标记 / 单调（预算越小结果越短）/ 预算内
   3. check_input_length：字符超限 / token 超限 / 正常（双门槛）
   4. is_prompt_too_long + prompt_too_long_message：识别并给出可执行提示
+  4b. is_stream_stalled + stream_stalled_message：识别「流式响应中断」瞬时错误
   5. 源码断言：options_builder 令牌感知；start_work 各注入段裁剪接线；
      message_handler/client 对 400 max-length 识别
+  5b. 源码断言：message_handler/client/utils 三处接线 stream-stalled 识别
+     （client 侧须位于会话降级之前，防瞬时网络错误被误判成会话问题）
 """
 import os
 import sys
@@ -22,7 +25,9 @@ from core.ai_module.constants import (
     clip_to_tokens,
     estimate_tokens,
     is_prompt_too_long,
+    is_stream_stalled,
     prompt_too_long_message,
+    stream_stalled_message,
 )
 from core.ai_module.options_builder import check_input_length
 
@@ -93,9 +98,26 @@ def main() -> int:
     check("prompt_too_long_message 含可执行建议",
           "新会话" in hm and "任务列表" in hm)
 
+    # 4b. is_stream_stalled / stream_stalled_message
+    check("is_stream_stalled 命中真实报错原文",
+          is_stream_stalled(
+              "API Error: Response stalled mid-stream. The response above may be incomplete."))
+    check("is_stream_stalled 命中 'response stalled' 变体（大小写不敏感）",
+          is_stream_stalled("response STALLED, retry later")
+          and is_stream_stalled("Stream stalled mid-stream"))
+    check("is_stream_stalled 拒绝无关错误（勿误伤会话占用/超时）",
+          not is_stream_stalled("Network timeout after 5s")
+          and not is_stream_stalled("Session ID is already in use")
+          and not is_stream_stalled(""))
+    sm = stream_stalled_message()
+    check("stream_stalled_message 含重试与续跑指引",
+          "重试" in sm and "流水线" in sm and "会话" in sm)
+    check("stream_stalled_message 说明是瞬时问题（非代码错误）",
+          "瞬时" in sm)
+
     # 5. 源码断言
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    src_ob = open(os.path.join(repo_root, "core", "ai_module", "options_builder.py"), encoding="utf-8").read()
+    src_ob = open(os.path.join(repo_root, "core", "ai_module", "claude", "options_builder.py"), encoding="utf-8").read()
     check("options_builder 令牌感知（estimate_tokens 参与 check_input_length）",
           "estimate_tokens(user_prompt) + estimate_tokens(system_prompt)" in src_ob
           and "MAX_INPUT_TOKENS" in src_ob)
@@ -106,11 +128,11 @@ def main() -> int:
     check("start_work 继承结论段裁剪接线", "clip_to_tokens(inherited_context, _INHERITED_CONTEXT_TOKEN_BUDGET)" in src_sw)
     check("start_work 项目规格段裁剪接线", "clip_to_tokens(spec, _PROJECT_SPEC_TOKEN_BUDGET)" in src_sw)
 
-    src_mh = open(os.path.join(repo_root, "core", "ai_module", "message_handler.py"), encoding="utf-8").read()
+    src_mh = open(os.path.join(repo_root, "core", "ai_module", "claude", "message_handler.py"), encoding="utf-8").read()
     check("message_handler 识别 max-length 错误",
           "is_prompt_too_long(result)" in src_mh and "prompt_too_long_message()" in src_mh)
 
-    src_cl = open(os.path.join(repo_root, "core", "ai_module", "client.py"), encoding="utf-8").read()
+    src_cl = open(os.path.join(repo_root, "core", "ai_module", "claude", "client.py"), encoding="utf-8").read()
     check("client._handle_run_error 识别 max-length 错误",
           "is_prompt_too_long(error_text)" in src_cl)
 
@@ -118,6 +140,22 @@ def main() -> int:
     check("constants 定义 MAX_INPUT_TOKENS / estimate_tokens / clip_to_tokens",
           "MAX_INPUT_TOKENS = 64_000" in src_cn and "def estimate_tokens" in src_cn
           and "def clip_to_tokens" in src_cn)
+
+    # 5b. 源码断言：stream-stalled 三处接线（对齐 400 max-length 识别模式）
+    check("message_handler 识别 stream-stalled 错误",
+          "is_stream_stalled(result)" in src_mh and "stream_stalled_message()" in src_mh)
+    check("client._handle_run_error 识别 stream-stalled 错误",
+          "is_stream_stalled(error_text)" in src_cl and "stream_stalled_message()" in src_cl)
+    # client 侧必须在会话降级（resume 降级换新会话）**之前**识别：瞬时网络错误
+    # 被误判成会话问题会白白丢掉中断前的上下文。取调用点而非函数定义定位。
+    idx_stall = src_cl.find("is_stream_stalled(error_text)")
+    idx_degrade = src_cl.find("_is_session_conflict(error_text)")
+    check("client stream-stalled 识别位于会话降级之前",
+          idx_stall != -1 and idx_degrade != -1 and idx_stall < idx_degrade,
+          f"stall@{idx_stall} degrade@{idx_degrade}")
+    src_ut = open(os.path.join(repo_root, "core", "ai_module", "utils.py"), encoding="utf-8").read()
+    check("utils.format_api_error 识别 stream-stalled 错误",
+          "is_stream_stalled(error_str)" in src_ut)
 
     print(f"\n=== {'ALL VERIFICATIONS PASSED' if FAILED == 0 else str(FAILED) + ' FAILED'} ({PASSED} passed) ===")
     sys.exit(1 if FAILED else 0)

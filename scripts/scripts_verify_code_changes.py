@@ -29,6 +29,7 @@ from core.ai_module.code_changes import (
 from PyQt6.QtWidgets import QApplication, QWidget
 from PyQt6.QtCore import QObject
 import ui.markdown_preview as mdp
+import ui.preview_link_page as preview_link_page
 import ui.main_window as mw_mod
 from ui.project_workspace import ProjectWorkspace
 
@@ -609,11 +610,24 @@ class _FakeWeb(QWidget):
     def setAttribute(self, *args):
         pass
 
+    def setPage(self, page):
+        self._page_of_page = page
+
     def setHtml(self, html):
         self.loaded_html.append(html)
 
     def setUrl(self, url):
         self.loaded_html.append("URL:" + url.toString())
+
+
+class _FakeLinkPage:
+    """PreviewLinkPage 桩：_init_ui 会建真 QWebEnginePage，沙箱必崩，换掉。"""
+
+    def __init__(self, parent=None):
+        self.link_activated = _FakeSignal()
+
+    def consume_rejected_link_load(self):
+        return False
 
 
 class _FakeChannel:
@@ -642,12 +656,17 @@ class TestPreviewCards(unittest.TestCase):
         cls._old_channel = mdp.QWebChannel
         mdp.QWebEngineView = _FakeWeb
         mdp.QWebChannel = _FakeChannel
-        cls.app = QApplication.instance() or QApplication([])
+        # _init_ui 里 PreviewLinkPage 是真 QWebEnginePage（from ui.preview_link_page
+        # 运行时 import），不在 mdp 桩覆盖面内——不换掉的话 offscreen 构造即原生中止。
+        cls._old_link_page = preview_link_page.PreviewLinkPage
+        preview_link_page.PreviewLinkPage = _FakeLinkPage
+        cls.app = QApplication.instance() or QApplication([sys.argv[0]])
 
     @classmethod
     def tearDownClass(cls):
         mdp.QWebEngineView = cls._old_view
         mdp.QWebChannel = cls._old_channel
+        preview_link_page.PreviewLinkPage = cls._old_link_page
 
     def setUp(self):
         self.md = mdp.MarkdownPreview()
@@ -661,20 +680,29 @@ class TestPreviewCards(unittest.TestCase):
         self.assertIn('id="chg-g1"', html)
         self.assertIn('data-run-id="run1"', html)
         self.assertIn('<div class="chg-reason">修复登录跳转</div>', html)
-        self.assertIn("2 个文件 · +2 -1", html)              # 卡头聚合统计
-        self.assertIn('onclick="onChangeGroupAnswer(this, true)"', html)
-        self.assertIn('onclick="onChangeGroupAnswer(this, false)"', html)
         for cid in ("t1", "t2"):
             self.assertIn(f'id="chgfile-{cid}"', html)
             self.assertIn(f'data-change-id="{cid}"', html)
             self.assertIn('data-state="pending"', html)
-        self.assertIn('onclick="onChangeFileAnswer(this, true)"', html)
-        self.assertIn('onclick="onChangeFileAnswer(this, false)"', html)
+        self.assertIn('onclick="event.stopPropagation();onChangeFileAnswer(this, true)"', html)
+        self.assertIn('onclick="event.stopPropagation();onChangeFileAnswer(this, false)"', html)
         self.assertIn('<code class="hljs">', html)           # 防 hljs 重染抹内联色
-        self.assertIn('<details class="change-diff" open>', html)  # 开发过程默认突出差异
-        self.assertLess(html.index('chg-reason'), html.index('<details class="change-diff"'))
+        self.assertNotIn('<details class="change-file" open>', html)  # 文件行默认收起（展开由用户决定）
+        self.assertLess(html.index('chg-reason'), html.index('<details class="change-file"'))
         self.assertIn('title="E:/p/src/a.py"', html)
-        self.assertIn("+1 -1", html)
+        self.assertIn('class="chg-added" title="新增行数">+1</span>', html)
+        self.assertIn('class="chg-removed" title="删除行数">-1</span>', html)
+        # 每文件一行：summary 内 路径 → 统计 → 按钮（行尾），点行展开差异
+        row = html.split('id="chgfile-t1"', 1)[1].split('</details>', 1)[0]
+        self.assertIn('<summary class="chg-file-head">', row)
+        self.assertLess(row.index('<code '), row.index('chg-stat'))
+        self.assertLess(row.index('chg-stat'), row.index('onChangeFileAnswer(this, true)'))
+        self.assertIn('<span class="chg-actions">', row)
+        self.assertIn('class="chg-btn chg-copy"', row)
+        self.assertIn('onclick="onChangeFileCopy(event, this)"', row)
+        # 啰嗦件全删：卡头标题/聚合统计/提示行/全部接受拒绝/「修改内容与差异」标签
+        for gone in ("chg-title", "chg-meta", "chg-hint", "onChangeGroupAnswer", "修改内容与差异"):
+            self.assertNotIn(gone, html)
 
     def test_card_four_color_spans(self):
         html = self.md._build_change_card_html("g", "r", "x", [
@@ -682,7 +710,7 @@ class TestPreviewCards(unittest.TestCase):
              "diff": "@@ -1 +1 @@\n-旧\n+新\n 上下文", "added": 1, "removed": 1}])
         self.assertIn("color:#0550ae", html)                 # @@
         self.assertIn("color:#1a7f37", html)                 # +
-        self.assertIn("color:#cf222e", html)                 # -
+        self.assertIn("color:#c0392b", html)                 # -
         self.assertIn("color:#57606a", html)                 # 上下文
 
     def test_card_escaping(self):
@@ -700,9 +728,8 @@ class TestPreviewCards(unittest.TestCase):
         long_reason = "长" * 200
         html2 = self.md._build_change_card_html("g", "r", long_reason, _files()[:1])
         self.assertIn(long_reason, html2)
-        diff = html2.split('<details class="change-diff"', 1)[1].split('</details>', 1)[0]
-        self.assertNotIn(long_reason, diff)
-        self.assertNotIn('chg-file-head', diff)
+        row = html2.split('<details class="change-file"', 1)[1].split('</details>', 1)[0]
+        self.assertNotIn(long_reason, row)
 
     def test_card_answered_row_rendered(self):
         files = _files()
@@ -710,7 +737,7 @@ class TestPreviewCards(unittest.TestCase):
         html = self.md._build_change_card_html("g1", "r", "x", files)
         self.assertIn('id="chgfile-t1" data-change-id="t1" data-state="answered"', html)
         self.assertIn('change-file answered', html)
-        self.assertIn('<div class="chg-note">✅ 已接受</div>', html)
+        self.assertIn('<span class="chg-note">✅ 已接受</span>', html)
 
     def test_format_diff_spans_extracted_shared(self):
         # 四色循环抽成纯函数且 append_action_diff 复用（勿手抄第二份）
@@ -787,6 +814,7 @@ class TestPreviewCards(unittest.TestCase):
         self.assertIn('dataset.state="answered"', last)
         self.assertIn("classList.add('answered')", last)
         self.assertIn("chg-note", last)
+        self.assertIn("querySelector('.chg-file-head')", last)  # 注记落在 summary 行（折叠时也可见）
         self.assertIn(json.dumps("⌛ 已回退 src/a.py"), last)  # 非 ASCII 走 \u 转义（同 mark_ask_user_state）
 
     def test_mark_change_state_pending_reset(self):
@@ -801,17 +829,19 @@ class TestPreviewCards(unittest.TestCase):
         tmpl = self.md._html_template
         self.assertIn("function wbChangeAnswerRow", tmpl)
         self.assertIn("function onChangeFileAnswer", tmpl)
-        self.assertIn("function onChangeGroupAnswer", tmpl)
-        self.assertIn(".change-file[data-state=\"pending\"]", tmpl)
+        self.assertNotIn("function onChangeGroupAnswer", tmpl)  # 全部接受/拒绝按钮已删（用户拍板「不需要」）
         self.assertIn("bridge.onChangeAnswered", tmpl)
         self.assertIn("row.dataset.changeId", tmpl)
         # 就地锁定：置 state + answered 类（复用权限卡模式）
         self.assertIn("row.dataset.state = 'answered'", tmpl)
+        # stopPropagation 防点按钮顺带翻转差异折叠——该防护在 Python 构建器的
+        # onclick 属性里（§3 test_card_html_structure 已断），模板本体不含。
 
     def test_template_css(self):
         tmpl = self.md._html_template
-        for sel in (".change-card", ".chg-head", ".chg-btn", ".change-file",
-                    ".change-file.answered .chg-btn", ".chg-note", ".change-diff"):
+        for sel in (".change-card", ".chg-reason", ".chg-btn", ".change-file",
+                    ".change-file.answered .chg-accept", ".change-file.answered .chg-reject",
+                    ".chg-actions", ".chg-note", ".chg-file-head"):
             self.assertIn(sel, tmpl, sel)
 
     def test_bridge_signal_emission(self):
@@ -820,6 +850,13 @@ class TestPreviewCards(unittest.TestCase):
         bridge.change_answered.connect(lambda cid, aj: got.append((cid, aj)))
         bridge.onChangeAnswered("t1", '{"accept": false}')
         self.assertEqual(got, [("t1", '{"accept": false}')])
+        before = self.app.clipboard().text()
+        try:
+            diff = '--- a/中文.py\n+++ b/中文.py\n-旧 <tag>\n+新 & "值"\n'
+            self.assertTrue(bridge.onCopyText(diff))
+            self.assertEqual(self.app.clipboard().text(), diff)
+        finally:
+            self.app.clipboard().setText(before)
         # 桥 → 控件信号连接（真构造的预览已连）
         self.assertIn("self._bridge.change_answered.connect(self.change_answered)",
                       (Path(__file__).resolve().parents[1] / "ui" / "markdown_preview.py"
@@ -879,7 +916,7 @@ class _RelayPreview(QWidget):
 class TestOutputTabsRelay(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = QApplication.instance() or QApplication([])
+        cls.app = QApplication.instance() or QApplication([sys.argv[0]])
 
     def test_change_answered_bubbles_to_container(self):
         from ui.components.ai_output_tabs import AIOutputTabs
@@ -918,7 +955,7 @@ class TestClientWiring(unittest.TestCase):
         self.assertIn("on_code_change", src)
 
     def test_client_init_and_creation(self):
-        src = self.source("core/ai_module/client.py")
+        src = self.source("core/ai_module/claude/client.py")
         self.assertIn("self._change_tracker = None", src)
         self.assertIn("ChangeTracker(", src)
         self.assertIn("config.on_code_change is not None", src)
@@ -926,7 +963,7 @@ class TestClientWiring(unittest.TestCase):
     def test_timing_redline_observe_user_before_handle(self):
         # 时序红线：observe_user 必须先于 handle_user_message（登记 meta 先于 tool_diff
         # 抑制查询）；observe_assistant 同理先于 handle_assistant_message
-        src = self.source("core/ai_module/client.py")
+        src = self.source("core/ai_module/claude/client.py")
         i_obs_user = src.index("self._change_tracker.observe_user(message)")
         i_handle_user = src.index("handle_user_message(message, emit_output)")
         self.assertLess(i_obs_user, i_handle_user)
@@ -1046,7 +1083,7 @@ class _SupCtx(ProjectWorkspace):
 class TestToolDiffSuppression(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = QApplication.instance() or QApplication([])
+        cls.app = QApplication.instance() or QApplication([sys.argv[0]])
 
     def _make_win(self):
         win = mw_mod.MainWindow.__new__(mw_mod.MainWindow)

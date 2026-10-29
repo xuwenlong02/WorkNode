@@ -17,9 +17,10 @@ from PyQt6.QtCore import Qt, QUrl, QTimer, pyqtSignal, QObject, pyqtSlot
 from PyQt6.QtWebChannel import QWebChannel
 
 from config.settings import load_settings
-from core.output_phases import wrap_output_phases
+from core.output_phases import PHASE_TITLES, wrap_output_phases
 from ui.components.task_input_dialog import ask_task_text
-from ui.preview_exec import _STOPPED_EXIT, PreviewCommandRunner
+from ui.preview_exec import PreviewCommandRunner
+from ui.preview_exec_results import PreviewExecutionResults
 from core.ai_module.ai_run_group import (
     RUN_COLORS,
     build_run_group_open,
@@ -62,6 +63,65 @@ def _read_asset(name: str) -> str:
     return _asset_cache[name]
 
 
+def _read_user_css() -> str:
+    """读取可选的用户自定义样式层（ui/markdown_assets/user.css，缺省空串）。
+
+    对齐 Typora base.user.css 的思路：用户无代码自定义预览观感，改动只落在
+    这一层、不碰内联资产。**不走 _read_asset 进程缓存**——用户改完 CSS 重开
+    预览即生效，无需重启应用；``</style`` 换成注释防提前闭合 <style> 块。
+    """
+    path = os.path.join(_ASSET_DIR, "user.css")
+    try:
+        if os.path.isfile(path):
+            with open(path, "r", encoding="utf-8") as f:
+                css = f.read()
+            return css.replace("</style", "/*</style*/")
+    except OSError:
+        pass
+    return ""
+
+
+# hljs 语言分包目录：罕见语言不进 highlight.min.js 主包，按需从这里注入
+# （Typora 懒加载 CodeMirror mode.min.js 的同款思路，离线约束不破）。
+_HLJS_LANG_NAME_RE = re.compile(r"^[a-z0-9_-]+$")
+
+
+def _hljs_langs_dir() -> str:
+    return os.path.join(_ASSET_DIR, "hljs_langs")
+
+
+def _hljs_lang_src(lang: str) -> "str | None":
+    """读取语言分包源码（<lang>.js，内容须自调 hljs.registerLanguage）。
+
+    名字严格白名单（小写字母/数字/``-``/``_``）防路径逃逸；不存在/读不了返回
+    None。不走 _read_asset 进程缓存：用户随时丢新语言包进来即生效。
+    """
+    name = (lang or "").strip().lower()
+    if not _HLJS_LANG_NAME_RE.match(name):
+        return None
+    path = os.path.join(_hljs_langs_dir(), name + ".js")
+    try:
+        if os.path.isfile(path):
+            with open(path, "r", encoding="utf-8") as f:
+                return f.read()
+    except OSError:
+        pass
+    return None
+
+
+# 渲染产物里的 <img> 统一补懒加载属性（Typora 同款）：已带 loading= 的不碰，
+# 单次正则替换、幂等；data: 内联图与 http 图同样安全。
+_IMG_NO_LAZY_RE = re.compile(r"<img\b(?![^>]*\bloading=)", re.IGNORECASE)
+
+
+def _lazy_img_attrs(html: str) -> str:
+    """给 HTML 里的 <img> 统一补 loading="lazy" decoding="async"。
+
+    AI 输出里反复出现的截图（hypium 场景）不再随首渲染全部解码。
+    """
+    return _IMG_NO_LAZY_RE.sub('<img loading="lazy" decoding="async"', html)
+
+
 #: 预览内部执行结果块正文显示上限（字符）：保**尾部**（错误/退出信息在末尾），
 #: 全文在落盘文件里，块里只留必要的一段。
 _EXEC_DISPLAY_LIMIT = 200 * 1024
@@ -88,7 +148,7 @@ def _format_diff_spans(diff_text: str) -> str:
         elif line.startswith("+"):
             rows.append(f'<span style="color:#1a7f37;background:#ecfdf3">{esc}</span>')
         elif line.startswith("-"):
-            rows.append(f'<span style="color:#cf222e;background:#ffefef">{esc}</span>')
+            rows.append(f'<span style="color:#c0392b;background:#ffefef">{esc}</span>')
         else:
             rows.append(f'<span style="color:#57606a">{esc}</span>')
     return "\n".join(rows)
@@ -130,11 +190,13 @@ def _ask_md_html(text: str) -> str:
     ``javascript:``（python-markdown 无 sanitizer）。
     """
     safe = _html.escape(str(text), quote=False)
-    out = md_lib.markdown(safe, extensions=["extra", "tables", "fenced_code", "sane_lists"])
+    out = md_lib.markdown(safe, extensions=["extra", "tables", "fenced_code", "sane_lists", "nl2br"])
 
     def _fix(m: "re.Match") -> str:
         href = m.group(2)
-        if href.startswith(_ASK_HREF_OK):
+        from ui.document_links import resolve_document_link
+        target = resolve_document_link(_html.unescape(href))
+        if href.startswith(_ASK_HREF_OK) or (target.isValid() and not target.isEmpty()):
             return m.group(0)
         return f"{m.group(1)}#{m.group(3)}"
 
@@ -172,6 +234,17 @@ class _JsBridge(QObject):
     execute_with_code_requested = pyqtSignal(int, str, str)
     view_analysis_requested = pyqtSignal(str)
     session_cards_requested = pyqtSignal(str, str)
+    link_activated = pyqtSignal(str, str)
+    document_review_requested = pyqtSignal(str)
+
+    @pyqtSlot(str)
+    def onDocumentReview(self, payload):
+        self.document_review_requested.emit(payload)
+
+    @pyqtSlot(str)
+    @pyqtSlot(str, str)
+    def onLinkActivated(self, href, card_id=''):
+        self.link_activated.emit(href, card_id)
 
     @pyqtSlot(str, str)
     def onSessionCards(self, project_dir: str, session_id: str):
@@ -185,7 +258,7 @@ class _JsBridge(QObject):
     change_answered = pyqtSignal(str, str)  # (change_id, answer_json) 代码审阅卡接受/拒绝
     task_toggle_requested = pyqtSignal(str, str)  # (task_title, 状态名，见 core.md_plugins.task_list.STATUS_ALL)
     task_context_requested = pyqtSignal(str, int, str)
-    plugin_context_requested = pyqtSignal(str, str, int, str, int)
+    plugin_context_requested = pyqtSignal(str, str, int, str, int, str)
     task_edit_requested = pyqtSignal(str, str, int, str, int)
 
     @pyqtSlot(str, str, int, str, int)
@@ -193,14 +266,30 @@ class _JsBridge(QObject):
         self.task_edit_requested.emit(idx, raw, row, scroll, occurrence)
 
     @pyqtSlot(str, str, int, str, int)
-    def onPluginContext(self, idx, raw, row, scroll, occurrence):
-        self.plugin_context_requested.emit(idx, raw, row, scroll, occurrence)
+    @pyqtSlot(str, str, int, str, int, str)
+    def onPluginContext(self, idx, raw, row, scroll, occurrence, copy_raw=''):
+        self.plugin_context_requested.emit(idx, raw, row, scroll, occurrence, copy_raw or raw)
+
+    @pyqtSlot(str, result=bool)
+    def onPluginCopyContent(self, raw):
+        from ui.components.plugin_menu import copy_plugin_content
+        return copy_plugin_content(raw)
+
+    @pyqtSlot(str, result=bool)
+    def onCopyText(self, text):
+        from PyQt6.QtWidgets import QApplication
+        if QApplication.instance() is None:
+            return False
+        QApplication.clipboard().setText(text)
+        return True
     # (流水线名, 任务标题, 节点 id, 状态名，见 core.md_plugins.flowchart_ai.FLOW_STATUS_ALL)。
     # 任务标题是必需的定位维度——状态按**调用处**存，两个任务引用同一条流水线时
     # 只按节点 id 写回会改错那个调用处。
     flow_toggle_requested = pyqtSignal(str, str, str, str)
     # (流水线名, 任务标题)：点了「▶ 执行流程」，由宿主的执行器逐节点串行跑
     flow_run_requested = pyqtSignal(str, str, str)
+    flow_restart_requested = pyqtSignal(str, str, str)
+    flow_inspect_requested = pyqtSignal(str, str)
     loop_action_requested = pyqtSignal(str, str)
     # (任务标题)：点了本地执行任务卡片上的「▶ 本地执行」——宿主直接跑任务
     # 正文里的命令围栏（不经 AI）
@@ -219,6 +308,15 @@ class _JsBridge(QObject):
     edit_block_requested = pyqtSignal(str)
     # (job_id)：预览内部执行结果块上的「⏹ 停止」——停当前在跑的一次性作业
     exec_stop_requested = pyqtSignal(str)
+    exec_delete_requested = pyqtSignal(str)
+    # (lang)：页面发现未注册的 highlight.js 语言——宿主从
+    # ui/markdown_assets/hljs_langs/<lang>.js 读分包注入（离线，绝不联网）
+    hljs_lang_requested = pyqtSignal(str)
+    # ()：页面发现 ```mermaid 块——宿主从 ui/markdown_assets/ 读
+    # mermaid.min.js 惰性注入（离线，绝不联网；无 mermaid 的页面零开销）
+    mermaid_requested = pyqtSignal()
+    # (图路径)：archify 引用卡「🖼 弹出」按钮——图已内嵌正文，弹出供大图/分屏
+    archify_open_requested = pyqtSignal(str)
     # (块索引, 新源码, 页面滚动位置)：就地编辑完成且内容有变，宿主写回源文件。
     # 未改动/取消走页面内还原（不发这个信号），避免无谓的整页重渲。
     edit_block_committed = pyqtSignal(str, str, str)
@@ -265,6 +363,10 @@ class _JsBridge(QObject):
         self.flow_toggle_requested.emit(name, task_title, node_id, status)
 
     @pyqtSlot(str, str)
+    def onFlowInspect(self, name: str, task_title: str):
+        self.flow_inspect_requested.emit(name, task_title)
+
+    @pyqtSlot(str, str)
     def onLoopAction(self, key: str, action: str):
         self.loop_action_requested.emit(key, action)
 
@@ -274,10 +376,19 @@ class _JsBridge(QObject):
         """「▶ 执行流程」点击回调（流水线名 + 归属任务标题）"""
         self.flow_run_requested.emit(name, task_title, viewport)
 
+    @pyqtSlot(str, str, str)
+    def onFlowRestart(self, name: str, task_title: str, viewport: str):
+        self.flow_restart_requested.emit(name, task_title, viewport)
+
     @pyqtSlot(str)
     def onTaskRun(self, title: str):
         """本地执行任务「▶ 本地执行」点击回调（按任务标题定位）"""
         self.task_run_requested.emit(title)
+
+    @pyqtSlot(str)
+    def onArchifyOpen(self, path: str):
+        """archify 引用卡「🖼 弹出」回调（自包含 HTML 的绝对路径）"""
+        self.archify_open_requested.emit(path)
 
     @pyqtSlot(str)
     def onPendingProcess(self, question_id: str):
@@ -323,16 +434,43 @@ class _JsBridge(QObject):
 
     @pyqtSlot(str)
     def onEditBlockCancel(self, idx: str):
+        from ui.markdown_prose_join import finish_prose_join
+        finish_prose_join(self.parent(), idx, cancelled=True)
         self.edit_block_cancelled.emit(idx)
+
+    @pyqtSlot(str, str, result=str)
+    def onProseJoin(self, current: str, previous: str):
+        from ui.markdown_prose_join import begin_prose_join
+        return begin_prose_join(self.parent(), current, previous)
+
+    @pyqtSlot(str)
+    def onProseJoinAbort(self, idx: str):
+        from ui.markdown_prose_join import finish_prose_join
+        finish_prose_join(self.parent(), idx, aborted=True)
 
     @pyqtSlot(str)
     def onExecStop(self, job_id: str):
         """预览内部执行「⏹ 停止」回调（按 job_id 停当前作业）"""
         self.exec_stop_requested.emit(job_id)
 
+    @pyqtSlot(str)
+    def onExecDelete(self, result_id: str):
+        self.exec_delete_requested.emit(result_id)
+
+    @pyqtSlot(str)
+    def requestHljsLang(self, lang: str):
+        """页面请求注入 hljs 语言分包（wbHighlightBlock 发现未注册语言时调）"""
+        self.hljs_lang_requested.emit(lang)
+
+    @pyqtSlot()
+    def requestMermaid(self):
+        """页面请求注入 mermaid.min.js（wbRequestMermaid 发现未加载时调）"""
+        self.mermaid_requested.emit()
+
 
 class MarkdownPreview(QWidget):
     session_cards_requested = pyqtSignal(str, str)
+    link_activated = pyqtSignal(QUrl)
     """
     Markdown 预览控件，基于 QWebEngineView 增强渲染。
     支持代码块高亮、表格、TOC 等，同时为 wsl/powershell/gitbash 代码块添加执行按钮。
@@ -353,9 +491,13 @@ class MarkdownPreview(QWidget):
     flow_toggle_requested = pyqtSignal(str, str, str, str)
     # 信号：请求执行整条流水线（流水线名, 任务标题）——宿主执行器逐节点串行跑
     flow_run_requested = pyqtSignal(str, str)
+    flow_restart_requested = pyqtSignal(str, str)
+    flow_inspect_requested = pyqtSignal(str, str)
     loop_action_requested = pyqtSignal(str, str)
     # 信号：本地执行任务「▶ 本地执行」(任务标题) —— 宿主直接跑命令围栏、不经 AI
     task_run_requested = pyqtSignal(str)
+    # 信号：archify 引用卡「🖼 弹出」(HTML 绝对路径) —— 宿主查看器窗口打开
+    archify_open_requested = pyqtSignal(str)
     # 信号：非阻塞卡片「▶ 立即处理」(question_id) —— 答复当场交给 AI
     pending_process_requested = pyqtSignal(str)
     # 信号：非阻塞卡片「🗑 删除」(question_id)
@@ -392,13 +534,16 @@ class MarkdownPreview(QWidget):
     _run_statuses: dict = {}
     _render_recovery_attempts = 0
     _force_file_render = False
+    _standard_document = False
+    _document_url = ''
 
     # 预编译正则（避免每次渲染重复编译）
     _LESSON_RE = re.compile(r"^@LESSON\s+([^\s(]+)(?:\(([^)]+)\))?\s*$", re.MULTILINE)
     _OUTPUT_RE = re.compile(r"^[ \t]*@OUTPUT\s+(.+)$", re.MULTILINE)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, standard_document=False):
         super().__init__(parent)
+        self._standard_document = bool(standard_document)
         self._code_blocks: list[dict] = []  # 存储代码块信息
         self._buffer = ""  # 累积原始 markdown 文本
         self._page_initialized = False  # 页面是否已初始化
@@ -417,6 +562,7 @@ class MarkdownPreview(QWidget):
         self._lesson_counter = 0
         self._action_placeholders: dict[str, str] = {}  # 操作占位符缓存 {action_id: markdown_placeholder}
         self._project_path: str = ""  # 项目根目录路径（用于解析相对路径）
+        self._document_path = ""  # 文档链接/图片的基准目录，与执行 cwd 分开。
         self._last_task_items: list[dict] = []  # 最近一次任务看板快照
         # 最近一次的流水线按钮态：{流水线名: (state, detail)}。**跨整页重渲存活**——
         # 切编辑页再切回预览会 _refresh_preview 重建文档，按钮会回到默认态；
@@ -460,18 +606,49 @@ class MarkdownPreview(QWidget):
         self._exec_runner = PreviewCommandRunner(parent=self)
         self._exec_runner.job_output.connect(self._on_exec_job_output)
         self._exec_runner.job_finished.connect(self._on_exec_job_finished)
-        # job_id → ▶ 按钮来源代码块索引（None = 本地任务链，结果块挂容器末尾）。
-        # 作业完成后即弹出；不清理的孤儿条目只影响已结束 job 的迟到信号（被
-        # membership 检查丢弃），不占资源。
-        self._exec_job_index: dict[str, int | None] = {}
-        # job_id → 完成回调 (exit_code, 输出路径)（本地任务链推进用，见 start_work）
-        self._exec_callbacks: dict[str, Callable] = {}
+        self._execution_scope = ''
+        self._exec_results = PreviewExecutionResults(
+            self._exec_runner, self._display_exec_result, self._remove_exec_result)
         self._init_ui()
+
+    def set_execution_scope(self, scope: str) -> None:
+        """Identify a document section when one preview displays several steps."""
+        self._execution_scope = scope
 
     def set_project_path(self, path: str) -> None:
         """设置项目根目录路径（@OUTPUT 相对路径解析 + 预览内部执行工作目录）"""
         self._project_path = path
         self._exec_runner.set_cwd(path)
+
+    def set_document_path(self, path: str) -> None:
+        """Set the source file for relative document links and embedded assets."""
+        self._document_path = os.path.abspath(path) if path else ''
+        self._document_url = ''
+
+    def set_document_url(self, url: str) -> None:
+        """Remote document context, independent of local execution directories."""
+        target = QUrl(url)
+        if url and (not target.isValid() or target.scheme() not in ('http', 'https') or not target.host()):
+            raise ValueError('远程文档需要有效的 HTTP(S) 地址')
+        self._document_url = str(url or '')
+        self._document_path = ''
+
+    def _on_link_activated(self, href, card_id='') -> None:
+        from ui.document_links import resolve_document_link
+        if self._document_url:
+            from core.markdown.documents import document_url
+            target = document_url(href, self._document_url)
+            if target:
+                self.link_activated.emit(QUrl(self._document_url).resolved(QUrl(target)))
+            return
+        document_path, project_path = getattr(self, '_document_path', ''), self._project_path
+        if card_id:
+            from core.ai_module.pending_questions import card_project
+            project_path = card_project(card_id) or project_path
+            document_path = ''
+        target = resolve_document_link(href, document_path, project_path)
+        if target.isValid() and not target.isEmpty():
+            self.link_activated.emit(target)
 
     def set_document_provider(self, provider) -> None:
         """注入「整篇文档」供给者（ctx.document 的回查源，渲染范围不变）。
@@ -499,7 +676,7 @@ class MarkdownPreview(QWidget):
     # ------------------------------------------------------------------
 
     def enable_inline_edit(self) -> None:
-        """开启「双击渲染块 → 就地编辑源码」交互（开始工作的步骤预览页）。
+        """开启散文/标题点击原位输入，以及插件/代码的源码编辑。
 
         开启后给普通文字、插件块、任务列表及代码块注入 data-wb-edit 标记；
         只读预览（ai_out / 技能面板等）不调用本方法，行为与从前完全一致。
@@ -509,11 +686,26 @@ class MarkdownPreview(QWidget):
     def editable_source(self, idx: int) -> dict | None:
         """取可编辑块登记条目（{"kind", "raw", "nth"}）；越界/未开启返回 None"""
         if 0 <= idx < len(self._edit_sources):
-            return self._edit_sources[idx]
+            entry = self._edit_sources[idx]
+            return entry if entry['kind'] != 'retired' else None
         return None
 
+    @staticmethod
+    def find_nth(text: str, needle: str, nth: int) -> int:
+        """needle 在 text 里第 nth+1 次出现的起始位置；不足那么多次返回 -1。
+
+        薄委托到 ``core.markdown.prose.find_nth``（共享实现，零 Qt；就地编辑
+        提交的定位依据）：同文重复块按登记时的出现序号（nth）定位，两个位置
+        嵌一模一样的围栏也不会串。ScheduleEditor._find_nth 直接委托 core 同一
+        实现（勿在 ui.markdown_preview 之外经本方法中转——验证脚本会用桩模块
+        替换本模块，中转会在槽里炸 RuntimeError 原生中止）。
+        """
+        from core.markdown.prose import find_nth
+
+        return find_nth(text, needle, nth)
+
     def _on_edit_block(self, idx: str) -> None:
-        """双击某渲染块：往页面注入 textarea 进入编辑态（未开启则忽略）"""
+        """激活指定块；页面按散文或插件类型选择编辑方式。"""
         if not self._inline_edit:
             return
         entry = self.editable_source(int(idx) if idx.isdigit() else -1)
@@ -522,7 +714,7 @@ class MarkdownPreview(QWidget):
         # wbBeginEdit 是模板里的全局函数；raw 经 json.dumps 转成 JS 字符串字面量
         # （runJavaScript 直接求值 JS，不经 <script> 标签解析，无标签逃逸问题）
         self.web.page().runJavaScript(
-            f"wbBeginEdit({int(idx)}, {json.dumps(entry['raw'], ensure_ascii=False)})"
+            f"wbBeginEdit({int(idx)}, {json.dumps('' if entry['kind'] == 'prose-gap' else entry['raw'], ensure_ascii=False)})"
         )
 
     def _on_edit_preview(self, idx: str, value: str, revision: str) -> None:
@@ -549,7 +741,7 @@ class MarkdownPreview(QWidget):
         )
 
     def inline_edit_commit_failed(self, idx: str) -> None:
-        """保存失败时保留 textarea，并解除提交锁供用户继续编辑或重试。"""
+        """保存失败时保留当前输入，并解除提交锁供用户继续编辑或重试。"""
         if idx.isdigit():
             self.web.page().runJavaScript(f"wbEditCommitFailed({int(idx)})")
 
@@ -568,13 +760,24 @@ class MarkdownPreview(QWidget):
         error_layout.addWidget(retry)
         self._render_error_bar.hide()
         layout.addWidget(self._render_error_bar)
-        self.web = QWebEngineView(self)
+        from ui.components.diagram_web_view import DiagramWebView
+        self.web = DiagramWebView(self)
+        self.web.examples_requested.connect(self.show_diagram_examples, Qt.ConnectionType.QueuedConnection)
+        from ui.preview_link_page import PreviewLinkPage
+        link_page = PreviewLinkPage(self.web)
+        link_page.link_activated.connect(self._on_link_activated)
+        self.web.setPage(link_page)
         # 测试证据轮播使用 file:/// 原图并按步骤惰性加载。卡片页自身也会切到
         # file:/// 临时 HTML；不要依赖 Qt/Chromium 不同版本的默认策略，否则
         # 路径和文件都正确时仍会触发 img.onerror，界面只剩“截图无法加载”。
         self.web.settings().setAttribute(
             QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True
         )
+        self.web.settings().setAttribute(
+            QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True
+        )
+        if self._standard_document:
+            self.web.settings().setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, False)
         layout.addWidget(self.web)
 
         # 追踪页面加载状态：加载期间增量 append 的 runJavaScript 会丢，须等页面就绪
@@ -593,15 +796,22 @@ class MarkdownPreview(QWidget):
         self._bridge.permission_answered.connect(self.permission_answered)
         self._bridge.change_answered.connect(self.change_answered)
         self._bridge.task_toggle_requested.connect(self.task_toggle_requested)
-        self._bridge.task_context_requested.connect(self._on_task_context)
+        # Return from WebEngine/WebChannel before entering a native modal loop.
+        # A child WebEngine preview cannot finish loading inside that IPC callback.
+        self._bridge.task_context_requested.connect(self._on_task_context, Qt.ConnectionType.QueuedConnection)
         self._bridge.view_analysis_requested.connect(self._view_source_analysis)
         self._bridge.session_cards_requested.connect(self.session_cards_requested)
+        self._bridge.link_activated.connect(self._on_link_activated)
         self._bridge.task_edit_requested.connect(self._on_task_edit)
-        self._bridge.plugin_context_requested.connect(self._on_plugin_context)
+        self._bridge.plugin_context_requested.connect(self._on_plugin_context, Qt.ConnectionType.QueuedConnection)
         self._bridge.flow_toggle_requested.connect(self.flow_toggle_requested)
+        self._bridge.flow_inspect_requested.connect(self._on_flow_inspect_view)
         self._bridge.flow_run_requested.connect(self._on_flow_run_view)
+        self._bridge.flow_restart_requested.connect(
+            lambda name, task, viewport: self._on_flow_run_view(name, task, viewport, restart=True))
         self._bridge.loop_action_requested.connect(self.loop_action_requested)
         self._bridge.task_run_requested.connect(self.task_run_requested)
+        self._bridge.archify_open_requested.connect(self.archify_open_requested)
         self._bridge.pending_process_requested.connect(self.pending_process_requested)
         self._bridge.pending_ignore_requested.connect(self.pending_ignore_requested)
         self._bridge.card_analysis_requested.connect(self._refresh_card_analysis, Qt.ConnectionType.QueuedConnection)
@@ -616,6 +826,11 @@ class MarkdownPreview(QWidget):
         self._bridge.edit_preview_requested.connect(self._on_edit_preview)
         # 预览内部执行：⏹ 停止按钮
         self._bridge.exec_stop_requested.connect(self._on_exec_stop_requested)
+        self._bridge.exec_delete_requested.connect(self._on_exec_delete_requested)
+        # hljs 语言分包按需注入：页面发现未注册语言时请求（只读本地文件）
+        self._bridge.hljs_lang_requested.connect(self._on_hljs_lang_requested)
+        # mermaid 惰性注入：页面发现 ```mermaid 块时请求（只读本地文件）
+        self._bridge.mermaid_requested.connect(self._on_mermaid_requested)
         self._channel.registerObject("bridge", self._bridge)
         self.web.page().setWebChannel(self._channel)
 
@@ -627,6 +842,8 @@ class MarkdownPreview(QWidget):
     <meta charset="utf-8">
     <style>@@GITHUB_MARKDOWN_CSS@@</style>
     <style>@@HIGHLIGHT_GITHUB_CSS@@</style>
+    <style>@@MARKDOWN_BASE_CSS@@</style>
+    <style id="wb-user-css">@@USER_CSS@@</style>
     <script>@@HIGHLIGHT_JS@@</script>
     <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
     <script>
@@ -634,6 +851,10 @@ class MarkdownPreview(QWidget):
         var bridge = null;
         new QWebChannel(qt.webChannelTransport, function(channel) {
             bridge = channel.objects.bridge;
+            wbFlushLinkRequests();
+            if (document.querySelector('pre[data-wb-mermaid="pending"]')) {
+                wbRequestMermaid();
+            }
         });
 
         // 代码块执行按钮点击处理：读取编辑后的代码内容，传回 Python
@@ -645,81 +866,234 @@ class MarkdownPreview(QWidget):
             bridge.onExecuteClicked(index, terminalType, code);
         }
 
-        // 预览内部执行结果块上的「⏹ 停止」：结果块带 data-job-id，交回宿主
-        function onExecStopClick(btn) {
-            if (!bridge || !btn) return;
-            var block = btn.closest('details.exec-result');
-            if (!block) return;
-            var jobId = block.getAttribute('data-job-id') || '';
-            if (jobId) bridge.onExecStop(jobId);
+        @@EXEC_RESULTS_JS@@
+
+        // ===== 视口感知的代码高亮（Typora 式懒装饰，勿回退成整页 highlightAll）=====
+        // 1.7MB 的 ai_out.md 一次几百个代码块，整页高亮会把首渲染拖到秒级：
+        // 只装饰滚进视口（含上下缓冲）的块；滚动未静止（距上次滚动事件 <60ms，
+        // Typora isScrolling 判据）时推迟，滚动帧率优先；无 IntersectionObserver
+        // 的环境整页直亮（回退为旧行为，不比旧版差）。
+        var wbLastScrollTs = 0;
+        window.addEventListener('scroll', function() {
+            wbLastScrollTs = Date.now();
+        }, { passive: true, capture: true });
+
+        function wbIsScrolling() {
+            return (Date.now() - wbLastScrollTs) < 60;
         }
 
-        // 预览内部执行结果块（create-or-update）：宿主每次输出/状态变化都调它。
-        //   jobId        - 作业 id（data-job-id 定位，整页重渲后同 job 也能重建）
-        //   stateClass   - exec-running / exec-ok / exec-err / exec-stopped
-        //   statusText   - summary 上的状态文字（⏳ 运行中… / ✅ exit 0 / …）
-        //   output       - 输出正文（null = 不动正文，只刷状态行）
-        //   pathText     - 落盘文件名提示（空串 = 未落盘，不显示）
-        //   anchorIndex  - 来源代码块索引（null = 本地任务链 → 容器末尾）
-        // 动态 DOM 不进宿主 buffer：整页重渲会把它冲掉，宿主靠下一次输出 tick
-        // 重建运行中块；已完成块丢失靠盘上文件兜底（已接受的取舍）。
-        function wbExecResult(jobId, stateClass, statusText, output, pathText, anchorIndex) {
-            if (!jobId) return;
-            var block = document.querySelector(
-                'details.exec-result[data-job-id="' + jobId + '"]');
-            if (!block) {
-                block = document.createElement('details');
-                block.className = 'exec-result';
-                block.setAttribute('data-job-id', jobId);
-                block.setAttribute('open', '');
-                block.innerHTML = '<summary><span class="exec-status"></span>'
-                    + '<button type="button" class="exec-stop-btn" '
-                    + 'onclick="onExecStopClick(this)">⏹ 停止</button>'
-                    + '<span class="exec-path"></span></summary>'
-                    + '<pre><code></code></pre>';
-                var anchor = null;
-                if (typeof anchorIndex === 'number' && anchorIndex >= 0) {
-                    var codeEl = document.getElementById('code-' + anchorIndex);
-                    if (codeEl && codeEl.closest) {
-                        anchor = codeEl.closest('.collapsible-code-block');
+        // 空闲调度（Typora requestSmartSchedule 思路）：先让出一帧再进 idle，
+        // 带 timeout 保证总会执行；无 requestIdleCallback 的环境退化为 setTimeout。
+        function wbSmartSchedule(fn, minDelay, timeout) {
+            var ric = window.requestIdleCallback || function(cb) {
+                return setTimeout(function() { cb({ didTimeout: true }); }, 1);
+            };
+            setTimeout(function() {
+                ric(fn, { timeout: timeout || 200 });
+            }, minDelay || 0);
+        }
+
+        // 语言分包按需注入的页面侧负缓存：同一语言只问宿主一次（无论成败）
+        var wbLangRequested = {};
+
+        function wbLangOf(el) {
+            var m = (el.className || '').match(/language-([A-Za-z0-9_+#-]+)/);
+            return m ? m[1].toLowerCase() : '';
+        }
+
+        function wbBlocksOfLang(lang) {
+            var alias = (lang || '').toLowerCase();
+            var blocks = document.querySelectorAll('pre code:not(.hljs)');
+            var hit = [];
+            for (var i = 0; i < blocks.length; i++) {
+                if (wbLangOf(blocks[i]) === alias) hit.push(blocks[i]);
+            }
+            return hit;
+        }
+
+        function wbHighlightBlock(el) {
+            if (!el || el.classList.contains('hljs')) return;
+            if (typeof hljs === 'undefined') return;
+            // Mermaid 块走渲染管线而非 hljs（资产缺失时 wbMermaidMissing 置位，
+            // 落回普通代码块高亮——源码保持可双击编辑）
+            if (!wbMermaidMissing && wbLangOf(el) === 'mermaid') {
+                var preM = el.closest('pre');
+                if (preM && !preM.getAttribute('data-wb-mermaid')) {
+                    preM.setAttribute('data-wb-mermaid', 'pending');
+                }
+                if (window.mermaid) wbRenderMermaid();
+                else wbRequestMermaid();
+                return;
+            }
+            var lang = wbLangOf(el);
+            if (lang && !hljs.getLanguage(lang)) {
+                // 未注册语言：请宿主从 ui/markdown_assets/hljs_langs/ 注入分包，
+                // 命中后 wbApplyHljsLang 回来补亮；无此语言时
+                // wbHljsLangUnavailable 回退自动检测（与旧版行为一致）。
+                if (!wbLangRequested[lang]) {
+                    wbLangRequested[lang] = true;
+                    if (bridge && typeof bridge.requestHljsLang === 'function') {
+                        try { bridge.requestHljsLang(lang); } catch (err) {}
                     }
                 }
-                if (anchor && anchor.parentNode) {
-                    // 同一代码块多次执行按时间序堆叠：越过锚点后**连续**的
-                    // 结果块链，插在链尾（最新在下）
-                    var ref = anchor;
-                    while (ref.nextSibling) {
-                        var nx = ref.nextSibling;
-                        if (nx.nodeType === 1 && nx.classList
-                                && nx.classList.contains('exec-result')) {
-                            ref = nx;
-                        } else {
-                            break;
+                return;
+            }
+            hljs.highlightElement(el);
+        }
+
+        // 宿主注入语言包后回调：把该语言的待高亮块补亮（含触发请求的那块）
+        function wbApplyHljsLang(lang) {
+            if (typeof hljs === 'undefined') return;
+            wbBlocksOfLang(lang).forEach(function(el) {
+                hljs.highlightElement(el);
+            });
+        }
+
+        // 宿主无该语言分包：回退整块自动检测高亮（旧版 highlightAll 的行为）
+        function wbHljsLangUnavailable(lang) {
+            if (typeof hljs === 'undefined') return;
+            wbBlocksOfLang(lang).forEach(function(el) {
+                hljs.highlightElement(el);
+            });
+        }
+
+        // ------------------------------------------------------------------
+        // Mermaid 惰性渲染：```mermaid 保持普通代码块（不注册插件，源码双击
+        // 可编辑），块进入视口才请宿主注入本地 mermaid.min.js。页面级负缓存：
+        // 无论注入成败，每页只请求一次（对齐 wbLangRequested 思路）。
+        // ------------------------------------------------------------------
+        var wbMermaidRequested = false;
+        var wbMermaidMissing = false;
+
+        function wbRequestMermaid() {
+            if (window.mermaid) { wbRenderMermaid(); return; }
+            if (wbMermaidMissing || wbMermaidRequested) return;
+            if (bridge && typeof bridge.requestMermaid === 'function') {
+                wbMermaidRequested = true;
+                try { bridge.requestMermaid(); }
+                catch (err) { wbMermaidRequested = false; }
+            }
+        }
+
+        // 宿主无 mermaid.min.js：pending 块回退普通代码块高亮（hljs 自动检测），
+        // 之后发现的 mermaid 块也直接按普通块处理（不再请求）。
+        function wbMermaidUnavailable() {
+            wbMermaidMissing = true;
+            var pend = document.querySelectorAll('pre[data-wb-mermaid="pending"]');
+            for (var i = 0; i < pend.length; i++) {
+                pend[i].setAttribute('data-wb-mermaid', 'plain');
+                var code = pend[i].querySelector('code');
+                if (code && typeof hljs !== 'undefined') hljs.highlightElement(code);
+            }
+        }
+
+        // 宿主注入 mermaid + 初始化完成后回调：逐个渲染 pending 块。
+        // 成功 = svg 装入 .wb-mermaid 容器 + data-wb-edit 从 pre 迁到容器
+        //（双击渲染出的图仍走原就地编辑回路）+ 源码 pre 隐藏；
+        // 失败 = 红提示块插在 pre 前，pre 保持原位可双击修语法（修复后随
+        // 整页重渲重新走渲染管线）。
+        function wbRenderMermaid() {
+            if (!window.mermaid) { wbRequestMermaid(); return; }
+            var pend = document.querySelectorAll('pre[data-wb-mermaid="pending"]');
+            for (var i = 0; i < pend.length; i++) {
+                (function(pre) {
+                    // Claim the block before the asynchronous render; another visible
+                    // diagram may re-enter this function while Mermaid is still busy.
+                    pre.setAttribute('data-wb-mermaid', 'rendering');
+                    var code = pre.querySelector('code');
+                    var uid = 'wb-mermaid-' + Math.random().toString(36).slice(2, 10);
+                    window.mermaid.render(uid, code ? code.textContent : '').then(function(result) {
+                        var svg = (result && result.svg) ? result.svg : String(result);
+                        var box = document.createElement('div');
+                        box.className = 'wb-mermaid';
+                        box.innerHTML = svg;
+                        var editIdx = pre.getAttribute('data-wb-edit');
+                        if (editIdx !== null && editIdx !== '') {
+                            box.setAttribute('data-wb-edit', editIdx);
+                            pre.removeAttribute('data-wb-edit');
                         }
-                    }
-                    ref.parentNode.insertBefore(block, ref.nextSibling);
-                } else {
-                    var container = wbAppendTarget('');
-                    if (container) container.appendChild(block);
-                    else document.body.appendChild(block);
-                }
+                        pre.parentNode.insertBefore(box, pre);
+                        pre.setAttribute('data-wb-mermaid', 'done');
+                        pre.classList.add('wb-mermaid-source');
+                    }).catch(function(error) {
+                        pre.setAttribute('data-wb-mermaid', 'failed');
+                        var err = document.createElement('div');
+                        err.className = 'mermaid-error';
+                        err.textContent = '⚠️ Mermaid 渲染失败——请双击源码修正语法后重试';
+                        err.title = error && error.message ? error.message : String(error);
+                        if (pre.parentNode) pre.parentNode.insertBefore(err, pre);
+                    });
+                })(pend[i]);
             }
-            block.className = 'exec-result ' + stateClass;
-            var st = block.querySelector('.exec-status');
-            if (st) st.textContent = statusText;
-            var stopBtn = block.querySelector('.exec-stop-btn');
-            if (stopBtn) stopBtn.style.display = (stateClass === 'exec-running') ? '' : 'none';
-            var p = block.querySelector('.exec-path');
-            if (p) p.textContent = pathText || '';
-            var code = block.querySelector('pre code');
-            if (code && output !== null && output !== undefined) code.textContent = output;
         }
 
-        // 页面加载完成后高亮代码
-        document.addEventListener("DOMContentLoaded", function() {
-            if (typeof hljs !== "undefined") {
-                hljs.highlightAll();
+        // 高亮工作队列：每片 ≤8ms、滚动未静止时整队推迟、空闲续跑——
+        // 首屏几十个可见块也不会产生一个长任务卡住交互。
+        var wbHlQueue = [];
+        var wbHlPumpArmed = false;
+
+        function wbHlPump() {
+            if (wbIsScrolling()) { setTimeout(wbHlPump, 60); return; }
+            var t0 = Date.now();
+            while (wbHlQueue.length && (Date.now() - t0) < 8) {
+                wbHighlightBlock(wbHlQueue.shift());
             }
+            if (wbHlQueue.length) { wbSmartSchedule(wbHlPump, 16, 200); }
+            else { wbHlPumpArmed = false; }
+        }
+
+        function wbEnqueueHighlight(el) {
+            wbHlQueue.push(el);
+            if (!wbHlPumpArmed) {
+                wbHlPumpArmed = true;
+                wbSmartSchedule(wbHlPump, 0, 120);
+            }
+        }
+
+        var wbHlObserver = null;
+        if (typeof IntersectionObserver !== 'undefined') {
+            wbHlObserver = new IntersectionObserver(function(entries) {
+                entries.forEach(function(entry) {
+                    if (!entry.isIntersecting) return;
+                    wbHlObserver.unobserve(entry.target);
+                    wbEnqueueHighlight(entry.target);
+                });
+            }, { rootMargin: '600px 0px' });
+        }
+
+        // 登记并装饰未高亮的代码块：整页渲染（DOMContentLoaded）与增量追加
+        // （宿主 _inject_dom）共用入口。data-wb-hl 防重复登记；已带 hljs 类的
+        // 差异块（tool_diff）被选择器天然排除，不会被二次高亮。
+        function wbDecorateCode() {
+            if (typeof hljs === 'undefined') return;
+            var blocks = document.querySelectorAll(
+                'pre code:not(.hljs):not([data-wb-hl])');
+            if (!wbHlObserver) {
+                // 无 IO 环境：直接高亮——走 wbHighlightBlock 单点（mermaid
+                // 守卫同样生效），不走队列
+                for (var i = 0; i < blocks.length; i++) {
+                    wbHighlightBlock(blocks[i]);
+                }
+                return;
+            }
+            for (var j = 0; j < blocks.length; j++) {
+                blocks[j].setAttribute('data-wb-hl', '1');
+                wbHlObserver.observe(blocks[j]);
+            }
+        }
+
+        // 首渲染遮罩揭开：<body> 初始带 wb-before-first-render（内容 opacity:0），
+        // 宿主在 loadFinished + fonts.ready 后调它；CSS 里另有 1.6s 自动揭开的
+        // 兜底动画，JS 全挂也不会永久空白。
+        function wbReveal() {
+            if (document.body && document.body.classList) {
+                document.body.classList.remove('wb-before-first-render');
+            }
+        }
+
+        // 页面加载完成后装饰代码（视口感知，见 wbDecorateCode）
+        document.addEventListener("DOMContentLoaded", function() {
+            wbDecorateCode();
         });
 
         // 抑制 ResizeObserver 警告（频繁内容更新导致）
@@ -860,29 +1234,8 @@ class MarkdownPreview(QWidget):
             }
         }
 
-        // 代码审阅卡：单文件 接受/拒绝——就地锁定（data-state）后回传 Python。
-        // 拒绝在 Python 端可能弹冲突确认并复位（conflict 且用户选不回退时
-        // state 会被 mark_change_state 复位回 pending，可重新选择）。
-        function wbChangeAnswerRow(row, accept) {
-            if (!row || row.dataset.state !== 'pending') return;
-            row.dataset.state = 'answered';
-            row.classList.add('answered');
-            if (bridge) {
-                bridge.onChangeAnswered(row.dataset.changeId, JSON.stringify({accept: !!accept}));
-            }
-        }
-        function onChangeFileAnswer(btn, accept) {
-            wbChangeAnswerRow(btn.closest('.change-file'), accept);
-        }
-        // 全部接受/全部拒绝：逐行复用单文件路径（每文件一条消息——拒绝回退
-        // 是按文件各自判定的，Python 端不能合成一次批量回退）
-        function onChangeGroupAnswer(btn, accept) {
-            var card = btn.closest('.change-card');
-            if (!card) return;
-            card.querySelectorAll('.change-file[data-state="pending"]').forEach(function(row) {
-                wbChangeAnswerRow(row, accept);
-            });
-        }
+        @@CHANGE_CARDS_JS@@
+        @@FLOW_ROUTING_JS@@
 
         // 任务列表状态：下拉框直选目标状态（选项顺序与标签由 Python 注入，勿硬编码）
         var TASK_STATUS_ORDER = @@TASK_STATUS_ORDER@@;
@@ -896,44 +1249,7 @@ class MarkdownPreview(QWidget):
                 top: Math.round(el && el.getBoundingClientRect ? el.getBoundingClientRect().top : 0)
             });
         }
-        function wbPluginSourceOwner(plugin, block) {
-            // A lesson/output may render plugins loaded from another file. Its
-            // contents belong to the referencing plugin, not to this document.
-            var parent = plugin && plugin.parentElement;
-            while (parent && block && parent !== block.parentElement) {
-                if (parent.dataset.wbPluginContainer === 'false') plugin = parent;
-                if (parent === block) break;
-                parent = parent.parentElement;
-            }
-            return plugin;
-        }
-        document.addEventListener('contextmenu', function(ev) {
-            if (!bridge || ev.target.closest('textarea, input, select, [contenteditable="true"], .wb-editing, .wb-edit-preview')) return;
-            var nearest = ev.target.closest('[data-wb-plugin-source]');
-            var block = nearest ? nearest.closest('[data-wb-edit]') : ev.target.closest('[data-wb-edit]');
-            var plugin = wbPluginSourceOwner(nearest, block);
-            if (ev.target.closest('[data-plugin-instance]')) plugin = block;
-            if (!plugin || !block) {
-                // 文档标记仅在可编辑预览中存在，也覆盖空任务和页面外围留白。
-                var doc = document.querySelector('[data-wb-document]');
-                if (!doc || document.querySelector('.wb-editing, .wb-edit-preview')) return;
-                ev.preventDefault();
-                ev.stopPropagation();
-                bridge.onTaskContext(doc.dataset.wbEdit, -1, wbScrollAnchor(null));
-                return;
-            }
-            if (block.closest('.wb-editing, .wb-edit-preview')) return;
-            var body = plugin.querySelector('.task-list-body');
-            var item = ev.target.closest('.task-item');
-            var rows = body ? Array.from(body.children).filter(function(el) { return el.classList.contains('task-item'); }) : [];
-            ev.preventDefault();
-            ev.stopPropagation();
-            var raw = new TextDecoder().decode(Uint8Array.from(atob(plugin.dataset.wbPluginSource), function(c) { return c.charCodeAt(0); }));
-            var matches = [block].concat(Array.from(block.querySelectorAll('[data-wb-plugin-source]'))).filter(function(el) {
-                return el.dataset.wbPluginSource === plugin.dataset.wbPluginSource && wbPluginSourceOwner(el, block) === el;
-            });
-            bridge.onPluginContext(block.dataset.wbEdit, raw, rows.indexOf(item), wbScrollAnchor(block), matches.indexOf(plugin));
-        }, true);
+        @@PREVIEW_CONTEXT_MENU_JS@@
 
         function onTaskStatusChange(sel) {
             if (sel.closest('[data-plugin-instance]') || sel.disabled) return;
@@ -985,6 +1301,7 @@ class MarkdownPreview(QWidget):
         }
 
         // 阶段按 run 的容器独立维护；只合并相邻同阶段，保留分析/开发交替顺序。
+        var AI_PHASE_TITLES = @@AI_PHASE_TITLES@@;
         function wbAppendPhaseNode(root, node) {
             if (!root._phaseBody && !root.dataset.outputPhase) {
                 var tail = root.lastElementChild;
@@ -1006,9 +1323,11 @@ class MarkdownPreview(QWidget):
                 var group = document.createElement(phase === 'analysis' ? 'details' : 'section');
                 group.className = 'ai-phase ai-phase-' + phase;
                 if (phase === 'analysis') group.open = true;
-                var heading = document.createElement(phase === 'analysis' ? 'summary' : 'h3');
-                heading.textContent = {analysis:'思考与分析', development:'开发修改', summary:'总结'}[phase];
-                group.appendChild(heading);
+                if (AI_PHASE_TITLES[phase]) {
+                    var heading = document.createElement(phase === 'analysis' ? 'summary' : 'h3');
+                    heading.textContent = AI_PHASE_TITLES[phase];
+                    group.appendChild(heading);
+                }
                 var body = document.createElement('div');
                 body.className = 'ai-phase-body';
                 group.appendChild(body);
@@ -1100,12 +1419,15 @@ class MarkdownPreview(QWidget):
                 bridge.onLoopAction(block.dataset.loopPreview, 'refresh');
             });
         }, 1500);
-        function onFlowRunClick(btn) {
+        function onFlowRunClick(btn, restart) {
             if (!btn) return;
             if (btn.closest('[data-plugin-instance]') || btn.disabled) return;
             var owner = flowOwner(btn);
-            if (owner.name && bridge) bridge.onFlowRun(owner.name, owner.task,
-                wbScrollAnchor(btn.closest('[data-wb-edit]') || btn));
+            if (owner.name && bridge) {
+                var viewport = wbScrollAnchor(btn.closest('[data-wb-edit]') || btn);
+                if (restart) bridge.onFlowRestart(owner.name, owner.task, viewport);
+                else bridge.onFlowRun(owner.name, owner.task, viewport);
+            }
         }
 
         // 「▶ 本地执行」：本地执行任务的按钮（宿主直接跑任务正文里的命令围栏，
@@ -1115,6 +1437,15 @@ class MarkdownPreview(QWidget):
             if (btn.closest('[data-plugin-instance]') || btn.disabled) return;
             var title = btn.getAttribute('data-task-title') || '';
             if (title && bridge) bridge.onTaskRun(title);
+        }
+
+        // 「🖼 弹出」：archify 引用卡按钮（图已内嵌 iframe，这是弹出路径；
+        // data-archify-path = 自包含 HTML 绝对路径），宿主在独立查看器窗口打开
+        function onArchifyOpenClick(btn) {
+            if (!btn) return;
+            if (btn.closest('[data-plugin-instance]') || btn.disabled) return;
+            var p = btn.getAttribute('data-archify-path') || '';
+            if (p && bridge) bridge.onArchifyOpen(p);
         }
 
         // 流水线节点内容：**悬浮看浮层（只读）、点击固定在块下方详情区**
@@ -1226,164 +1557,22 @@ class MarkdownPreview(QWidget):
             gallery.querySelector('select').value = String(next);
         }
 
-        // ===== Typora 式双击就地编辑 =====
-        // 只有带 data-wb-edit 的渲染块（普通文字/插件/任务/代码，由 Python
-        // 在渲染时注入）会响应；只读预览（ai_out 等）没有该属性，双击无反应。
-        // 编辑态完全由页面维护（备份 outerHTML + textarea），未改动/取消就在
-        // 页面内还原（不触发整页重渲）；改动了才经 bridge 上报宿主写回源文件。
-        var __wbEditBackup = {};
-        var __wbEditRaw = {};
-        var __wbEditRevision = 0;
-        function wbUpdateEditPreview(idx, revision, html) {
-            var el = wbEditEl(idx);
-            if (!el || el.dataset.editRevision !== revision) return;
-            var preview = el.querySelector('.wb-edit-preview');
-            if (preview) preview.innerHTML = html;
-        }
-        function wbEditEl(idx) {
-            return document.querySelector('[data-wb-edit="' + idx + '"]');
-        }
-        function wbRestoreEdit(idx) {
-            var el = wbEditEl(idx);
-            if (!el || !__wbEditBackup[idx]) return;
-            el.outerHTML = __wbEditBackup[idx];
-            if (bridge) bridge.onEditBlockCancel(String(idx));
-            delete __wbEditBackup[idx];
-            delete __wbEditRaw[idx];
-        }
-        function wbCommitEdit(idx) {
-            var el = wbEditEl(idx);
-            if (!el || !__wbEditBackup[idx]) return;
-            var ta = el.querySelector('textarea.wb-edit-area');
-            if (!ta) return;
-            if (ta.value === __wbEditRaw[idx]) {
-                wbRestoreEdit(idx);  // 没改：页面内还原，不打扰宿主
-                return;
-            }
-            if (bridge) {
-                if (el.dataset.committing === 'true') return;
-                el.dataset.committing = 'true';
-                bridge.onEditBlockCommit(String(idx), ta.value, wbScrollAnchor(el));
-            }
-            // 宿主会整页重渲（写回 + set_markdown），这里保持编辑态避免闪一下又还原
-        }
-        function wbEditCommitFailed(idx) {
-            var el = wbEditEl(idx);
-            if (el) delete el.dataset.committing;
-            var ta = el && el.querySelector('textarea.wb-edit-area');
-            if (ta) ta.focus();
-        }
-        function wbBeginEdit(idx, raw) {
-            var el = wbEditEl(idx);
-            if (!el || __wbEditBackup[idx]) return;  // 不存在 / 已在编辑
-            // 同时只编辑一个块，避免相同源码块的出现序号在两次提交间漂移。
-            if (document.querySelector('textarea.wb-edit-area')) return;
-            __wbEditBackup[idx] = el.outerHTML;
-            __wbEditRaw[idx] = raw;
-            var ta = document.createElement('textarea');
-            ta.className = 'wb-edit-area';
-            ta.value = raw;
-            // 注意：本模板是 Python 普通字符串——JS 里要表示反斜杠转义（如换行符）
-            // 必须双写反斜杠，否则被 Python 先解释成真实换行，字符串字面量跨行导致
-            // 整块 script 解析失败（所有页面函数一起报废）
-            ta.rows = Math.max(4, Math.min(30, raw.split('\\n').length + 1));
-            ta.spellcheck = false;
-            while (el.firstChild) el.removeChild(el.firstChild);
-            el.classList.add('wb-editing');
-            el.appendChild(ta);
-            var hint = document.createElement('div');
-            hint.className = 'wb-edit-hint';
-            hint.textContent = 'Ctrl+Enter 保存 · Esc 取消 · 点击其他位置保存';
-            el.appendChild(hint);
-            var preview = document.createElement('div');
-            preview.className = 'wb-edit-preview';
-            preview.setAttribute('inert', '');
-            el.appendChild(preview);
-            var timer;
-            function refresh() {
-                var revision = String(++__wbEditRevision);
-                el.dataset.editRevision = revision;
-                clearTimeout(timer);
-                timer = setTimeout(function() {
-                    if (bridge && el.isConnected && el.dataset.committing !== 'true')
-                        bridge.onEditPreview(String(idx), ta.value, revision);
-                }, 120);
-            }
-            ta.addEventListener('input', function() {
-                if (bridge)
-                    bridge.onEditBlockDraft(String(idx), ta.value, wbScrollAnchor(el));
-                refresh();
-            });
-            refresh();
-            ta.focus();
-            ta.addEventListener('keydown', function(ev) {
-                if (ev.key === 'Escape') {
-                    ev.preventDefault();
-                    wbRestoreEdit(idx);
-                } else if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'Enter' || ev.key.toLowerCase() === 's')) {
-                    ev.preventDefault();
-                    ev.stopPropagation();
-                    wbCommitEdit(idx);
-                } else {
-                    ev.stopPropagation();
-                }
-            });
-            // 点其他地方 = 结束编辑：没改就地还原，改了提交
-            ta.addEventListener('blur', function() {
-                setTimeout(function() {
-                    if (wbEditEl(idx) && wbEditEl(idx).querySelector('textarea.wb-edit-area')) {
-                        wbCommitEdit(idx);
-                    }
-                }, 0);
-            });
-        }
-        document.addEventListener('dblclick', function(ev) {
-            if (ev.target.closest('[data-plugin-instance]')) return;
-            if (ev.target.closest('textarea, input, button, select, a, .wb-edit-preview')) return;
-            var el = ev.target && ev.target.closest ? ev.target.closest('[data-wb-edit]') : null;
-            if (!el) return;
-            ev.preventDefault();
-            var idx = el.getAttribute('data-wb-edit');
-            var item = ev.target.closest('.task-item');
-            var plugin = item && item.closest('[data-wb-plugin-source]');
-            if (item && plugin) {
-                var raw = new TextDecoder().decode(Uint8Array.from(atob(plugin.dataset.wbPluginSource), function(c) { return c.charCodeAt(0); }));
-                if (/^\\s*`{3,}tasklist(?:\\s|$)/.test(raw)) {
-                    var body = item.parentElement;
-                    var rows = Array.from(body.children).filter(function(node) { return node.classList.contains('task-item'); });
-                    var matches = [el].concat(Array.from(el.querySelectorAll('[data-wb-plugin-source]'))).filter(function(node) {
-                        return node.dataset.wbPluginSource === plugin.dataset.wbPluginSource;
-                    });
-                    if (bridge) bridge.onTaskEdit(idx, raw, rows.indexOf(item), wbScrollAnchor(el), matches.indexOf(plugin));
-                    return;
-                }
-            }
-            if (bridge) bridge.onEditBlock(idx);
-        });
-        window.addEventListener('blur', function() {
-            Object.keys(__wbEditBackup).forEach(wbCommitEdit);
-        });
+        @@DOCUMENT_LINKS_JS@@
+        @@PLUGIN_ACTIONS_JS@@
+        @@PROSE_EDITOR_JS@@
+@@INLINE_EDIT_JS@@
     </script>
     <style>
-        body {
-            font-family: "Microsoft YaHei", -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
-            padding: 16px 24px;
-            max-width: 900px;
-            margin: auto;
-        }
-        .markdown-body { font-size: 14px; line-height: 1.6; }
-        pre code { font-family: 'Consolas', 'Courier New', 'Microsoft YaHei', monospace; }
-
         /* 执行按钮样式 */
         .exec-bar {
             display: flex;
             justify-content: space-between;
             align-items: center;
             padding: 4px 8px;
-            font-family: Consolas, monospace;
+            font-family: 'Consolas', 'Courier New', 'Microsoft YaHei', monospace;
             font-size: 12px;
         }
-        .exec-label { color: #888; }
+        .exec-label { color: #57606a; }
         /* ———— 执行按钮家族（exec 围栏 / 本地执行 / 执行流程）————
            统一「软底 + 彩色描边」胶囊按钮：终端类型只换强调色
            （wsl 紫 / powershell 蓝 / gitbash 绿），悬停加深 + 微投影，
@@ -1399,7 +1588,7 @@ class MarkdownPreview(QWidget):
             background: #eaf6ec;
             color: #1a7f37;
             font-size: 12px;
-            font-weight: 600;
+            font-weight: 700;
             font-family: 'Microsoft YaHei', sans-serif;
             line-height: 18px;
             cursor: pointer;
@@ -1409,9 +1598,22 @@ class MarkdownPreview(QWidget):
         .exec-btn:hover {
             background: #d9f0de;
             border-color: #1a7f37;
+            color: #146729;
             box-shadow: 0 1px 4px rgba(26, 127, 55, .22);
         }
         .exec-btn:active { transform: translateY(1px); box-shadow: none; }
+        /* 键盘可达性：动作元素仅在键盘导航时显示聚焦环（不扰鼠标点击） */
+        .exec-btn:focus-visible, .local-run-btn:focus-visible, .flow-run-btn:focus-visible, .flow-restart-btn:focus-visible,
+        .chg-btn:focus-visible, .flow-node:focus-visible, .flow-detail-close:focus-visible {
+            outline: 2px solid #4f46e5;
+            outline-offset: 2px;
+        }
+        /* 围栏插件动作按钮 = 纯 icon 呈现（用户拍板「显示 icon 就行，功能名在悬浮提示」）；
+           min-width 保住胶囊形状不塌成小方块；执行态文字（⏳ 2/5 等）可自由撑宽 */
+        .exec-btn, .local-run-btn, .flow-run-btn, .flow-restart-btn, .archify-btn {
+            min-width: 34px;
+            padding: 2px 10px;
+        }
         /* 终端强调色（只换底/字/描边，形状与动效继承基类） */
         .exec-btn-wsl {
             border-color: rgba(111, 66, 193, .45);
@@ -1420,6 +1622,7 @@ class MarkdownPreview(QWidget):
         }
         .exec-btn-wsl:hover {
             background: #e6dbf6; border-color: #6f42c1;
+            color: #6441b8; /* 钉住紫字：防 .exec-btn:hover(0,2,0) 特异度劫持 */
             box-shadow: 0 1px 4px rgba(111, 66, 193, .22);
         }
         .exec-btn-ps {
@@ -1429,6 +1632,7 @@ class MarkdownPreview(QWidget):
         }
         .exec-btn-ps:hover {
             background: #d6e9f8; border-color: #0078d4;
+            color: #0067b4; /* 钉住蓝字(加深到 4.69:1)：防劫持 + 过 AA */
             box-shadow: 0 1px 4px rgba(0, 120, 212, .22);
         }
         .exec-btn-gitbash {
@@ -1438,6 +1642,7 @@ class MarkdownPreview(QWidget):
         }
         .exec-btn-gitbash:hover {
             background: #d9f0de; border-color: #1a7f37;
+            color: #146729; /* 悬停加深绿字(5.82:1)，其余终端同构 */
             box-shadow: 0 1px 4px rgba(26, 127, 55, .22);
         }
         .code-block-wrapper {
@@ -1446,17 +1651,58 @@ class MarkdownPreview(QWidget):
         }
         .code-block-wrapper pre {
             margin: 0;
-            background: #f0f7ff;
+            background: #f6f8fa;
             padding: 8px;
             border-radius: 4px;
         }
         /* 双击就地编辑：可编辑块的悬停提示 + 编辑态 textarea */
         [data-wb-edit]:not([data-wb-document]):hover {
-            outline: 1px dashed #9ec3f0;
+            outline: 1px dashed #a5b4fc;
             outline-offset: 2px;
         }
+        /* Mermaid 渲染：渲染容器 / 失败提示 / 隐藏源码（双击渲染图可编辑源码） */
+        .wb-mermaid {
+            margin: 8px 0;
+            padding: 8px;
+            background: #fff;
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            overflow: auto;
+            text-align: center;
+        }
+        .wb-mermaid svg { max-width: 100%; height: auto; }
+        .wb-mermaid-source { display: none; }
+        .mermaid-error {
+            color: #c0392b;
+            background: #fdf0ef;
+            border: 1px solid #e6b0ae;
+            border-radius: 6px;
+            padding: 6px 10px;
+            margin: 8px 0;
+            font-size: 13px;
+        }
+        .wb-prose-gap:not(.wb-editing) {
+            min-height: 20px;
+            margin: 2px 0;
+            border-radius: 4px;
+            cursor: text;
+            outline: none;
+        }
+        .wb-prose-gap:not(.wb-editing):hover,
+        .wb-prose-gap:not(.wb-editing):focus { background: rgba(79, 70, 229, .04); }
+        .wb-prose-tail:not(.wb-editing) { min-height: 80px; }
+        .wb-prose-gap:not(.wb-editing)::before {
+            content: '点击输入正文…';
+            color: #8b949e;
+            font-size: 13px;
+            opacity: 0;
+        }
+        .wb-prose-tail:not(.wb-editing)::before,
+        .wb-prose-gap:not(.wb-editing):hover::before,
+        .wb-prose-gap:not(.wb-editing):focus::before { opacity: 1; }
+        [data-wb-prose] { cursor: text; }
         .wb-editing {
-            outline: 2px solid #2f6fdb !important;
+            outline: 2px solid #4f46e5 !important;
             outline-offset: 2px;
         }
         .wb-edit-hint {
@@ -1492,16 +1738,18 @@ class MarkdownPreview(QWidget):
             width: 100%;
             box-sizing: border-box;
             min-height: 60px;
-            font-family: Consolas, 'Courier New', monospace;
+            font-family: 'Consolas', 'Courier New', 'Microsoft YaHei', monospace;
             font-size: 13px;
-            line-height: 1.5;
+            line-height: 1.45;
             padding: 8px;
-            border: 1px solid #2f6fdb;
+            border: 1px solid #4f46e5;
             border-radius: 4px;
             background: #fffdf5;
             color: #24292e;
             resize: vertical;
         }
+@@PROSE_EDITOR_CSS@@
+@@PLUGIN_ACTIONS_CSS@@
         /* LESSON 引用块样式 - 使用 details/summary */
         .lesson-block {
             margin: 8px 0;
@@ -1519,7 +1767,7 @@ class MarkdownPreview(QWidget):
             background: #e8f5e9;
             padding: 6px 12px;
             font-size: 13px;
-            color: #2e7d32;
+            color: #1a7f37;
             cursor: pointer;
             user-select: none;
             list-style: none;
@@ -1531,7 +1779,8 @@ class MarkdownPreview(QWidget):
             background: #c8e6c9;
         }
         .lesson-title {
-            font-weight: bold;
+            font-weight: 700;
+            font-size: 14px;
         }
         .lesson-content {
             background: #f1f8e9;
@@ -1622,7 +1871,7 @@ class MarkdownPreview(QWidget):
         }
         .inout-section pre {
             margin: 0;
-            background: #f0f7ff;
+            background: #f6f8fa;
             padding: 8px;
             border-radius: 4px;
             overflow-x: auto;
@@ -1637,18 +1886,18 @@ class MarkdownPreview(QWidget):
         /* @OUTPUT 折叠块样式 */
         .output-block {
             margin: 8px 0;
-            border: 1px solid #d0e0f0;
+            border: 1px solid #d0d7de;
             border-radius: 6px;
             overflow: hidden;
         }
         .output-block details {
-            background: #f0f7ff;
+            background: #f6f8fa;
         }
         .output-block summary {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: #e3f2fd;
+            background: #eef0fe;
             padding: 6px 12px;
             font-size: 13px;
             cursor: pointer;
@@ -1659,19 +1908,19 @@ class MarkdownPreview(QWidget):
             display: none;
         }
         .output-block summary:hover {
-            background: #bbdefb;
+            background: #e0e4fd;
         }
         .output-title {
             font-weight: bold;
-            color: #1565c0;
+            color: #4338ca;
         }
         .output-path {
             font-size: 11px;
-            color: #666;
+            color: #57606a;
             margin-left: 8px;
         }
         .output-content {
-            background: #f0f7ff;
+            background: #f6f8fa;
             padding: 10px 12px;
             max-height: 600px;
             overflow-y: auto;
@@ -1689,6 +1938,79 @@ class MarkdownPreview(QWidget):
             line-height: 1.4;
             white-space: pre-wrap;
             word-break: break-word;
+        }
+        /* ```archify 交互图引用卡（图内嵌正文 iframe，自包含 HTML 隔离防样式污染）：
+           配色沿用 .output-block 头部的靛蓝系；按钮与 .exec-btn/.flow-run-btn
+           同一套软底描边胶囊语言。wrap 的 resize:vertical 给原生拖高手柄 */
+        .archify-block {
+            margin: 8px 0;
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            background: #f6f8fa;
+            overflow: hidden;
+        }
+        .archify-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            background: #eef0fe;
+            padding: 6px 12px;
+        }
+        .archify-title {
+            font-weight: bold;
+            font-size: 13px;
+            color: #4338ca;
+        }
+        .archify-path {
+            font-size: 11px;
+            color: #57606a;
+            word-break: break-all;
+        }
+        .archify-note {
+            padding: 6px 12px;
+            font-size: 12px;
+            color: #57606a;
+        }
+        .archify-btn {
+            flex-shrink: 0;
+            margin-left: auto;
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 12px;
+            border: 1px solid rgba(67, 56, 202, .45);
+            border-radius: 999px;
+            background: #ffffff;
+            color: #4338ca;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: 'Microsoft YaHei', sans-serif;
+            transition: background-color .15s ease, border-color .15s ease,
+                        box-shadow .15s ease;
+        }
+        .archify-btn:hover {
+            background: #e0e4fd;
+            border-color: #4338ca;
+            color: #3730a3;
+            box-shadow: 0 1px 4px rgba(67, 56, 202, .22);
+        }
+        .archify-btn[disabled] { opacity: .75; cursor: default; }
+        .archify-frame-wrap {
+            height: 480px;
+            min-height: 240px;
+            max-height: 85vh;
+            resize: vertical;
+            overflow: hidden;
+            border-top: 1px solid #d0d7de;
+            background: #ffffff;
+        }
+        .archify-frame {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: block;
+            background: #ffffff;
         }
         /* 可折叠代码块样式 */
         .collapsible-code-block {
@@ -1722,7 +2044,7 @@ class MarkdownPreview(QWidget):
             align-items: center;
             gap: 8px;
             padding: 4px 8px;
-            font-family: Consolas, monospace;
+            font-family: 'Consolas', 'Courier New', 'Microsoft YaHei', monospace;
             font-size: 12px;
         }
         .collapsible-code-block .exec-bar button {
@@ -1737,7 +2059,7 @@ class MarkdownPreview(QWidget):
         }
         .collapsible-code-block pre {
             margin: 0;
-            background: #f0f7ff;
+            background: #f6f8fa;
             padding: 8px;
             border-radius: 0 0 4px 4px;
         }
@@ -1745,22 +2067,6 @@ class MarkdownPreview(QWidget):
         .collapsible-code-block code[contenteditable] {
             display: block;
             outline: none;
-            border: 1px dashed transparent;
-            border-radius: 3px;
-            padding: 2px 4px;
-            transition: border-color 0.15s;
-            cursor: text;
-        }
-        .collapsible-code-block code[contenteditable]:hover {
-            border-color: #90caf9;
-        }
-        .collapsible-code-block code[contenteditable]:focus {
-            border-color: #2196f3;
-            background: #ffffff;
-        }
-        .collapsible-code-block code[contenteditable] {
-            display: block;
-            outline: none;
             cursor: text;
             border: 1px dashed transparent;
             border-radius: 3px;
@@ -1768,10 +2074,10 @@ class MarkdownPreview(QWidget):
             transition: border-color 0.15s;
         }
         .collapsible-code-block code[contenteditable]:hover {
-            border-color: #90caf9;
+            border-color: #a5b4fc;
         }
         .collapsible-code-block code[contenteditable]:focus {
-            border-color: #2196f3;
+            border-color: #4f46e5;
             border-style: solid;
             background: #ffffff;
         }
@@ -1795,31 +2101,41 @@ class MarkdownPreview(QWidget):
             background: #f8f9fa;
         }
         .exec-result > summary::-webkit-details-marker { display: none; }
-        .exec-result .exec-status { font-weight: 600; }
+        .exec-result .exec-status { font-weight: 700; }
         .exec-result .exec-stop-btn {
             border: 1px solid rgba(207, 34, 46, .45);
             border-radius: 999px;
             padding: 0 10px;
             font-size: 11px;
-            font-weight: 600;
-            color: #cf222e;
+            font-weight: 700;
+            color: #c0392b;
             background: #ffebe9;
             cursor: pointer;
         }
         .exec-result .exec-stop-btn:hover {
             background: #ffdfd9;
-            border-color: #cf222e;
+            border-color: #c0392b;
         }
+        .exec-result .exec-delete-btn {
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            padding: 0 8px;
+            color: #57606a;
+            background: transparent;
+            cursor: pointer;
+        }
+        .exec-result .exec-delete-btn:hover:not(:disabled) { color: #c0392b; border-color: #c0392b; }
+        .exec-result .exec-delete-btn:disabled { opacity: .45; cursor: default; }
         .exec-result .exec-path {
             font-size: 11px;
-            color: #666;
+            color: #57606a;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
         }
         .exec-result pre {
             margin: 0;
-            background: #f0f7ff;
+            background: #f6f8fa;
             padding: 8px;
             border-radius: 0 0 4px 4px;
             max-height: 420px;
@@ -1832,12 +2148,12 @@ class MarkdownPreview(QWidget):
             white-space: pre-wrap;
             word-break: break-word;
         }
-        .exec-result.exec-running { border-left-color: #0366d6; }
-        .exec-result.exec-running .exec-status { color: #0366d6; }
-        .exec-result.exec-ok { border-left-color: #28a745; }
-        .exec-result.exec-ok .exec-status { color: #28a745; }
-        .exec-result.exec-err { border-left-color: #dc3545; }
-        .exec-result.exec-err .exec-status { color: #dc3545; }
+        .exec-result.exec-running { border-left-color: #0969da; }
+        .exec-result.exec-running .exec-status { color: #0969da; }
+        .exec-result.exec-ok { border-left-color: #1a7f37; }
+        .exec-result.exec-ok .exec-status { color: #1a7f37; }
+        .exec-result.exec-err { border-left-color: #c0392b; }
+        .exec-result.exec-err .exec-status { color: #c0392b; }
         .exec-result.exec-stopped { border-left-color: #6c757d; }
         .exec-result.exec-stopped .exec-status { color: #6c757d; }
         /* 任务看板样式（TaskQueue 驱动；固定容器在页面顶部、内容流之外，
@@ -1853,7 +2169,7 @@ class MarkdownPreview(QWidget):
         .task-board-header {
             background: #e3ecf7;
             padding: 8px 12px;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: bold;
             color: #2c4a6e;
             display: flex;
@@ -1881,13 +2197,13 @@ class MarkdownPreview(QWidget):
         .task-row:last-child { border-bottom: none; }
         .task-row .task-icon { flex-shrink: 0; width: 20px; text-align: center; }
         .task-row .task-subject { flex: 1; color: #333; }
-        .task-row .task-status-label { flex-shrink: 0; font-size: 11px; color: #888; }
-        .task-row.task-status-running .task-subject { color: #b06a00; font-weight: 600; }
-        .task-row.task-status-running .task-status-label { color: #f0ad4e; font-weight: bold; }
-        .task-row.task-status-done .task-subject { color: #777; text-decoration: line-through; }
-        .task-row.task-status-done .task-status-label { color: #5cb85c; }
-        .task-row.task-status-failed .task-subject { color: #a94442; }
-        .task-row.task-status-failed .task-status-label { color: #d9534f; }
+        .task-row .task-status-label { flex-shrink: 0; font-size: 11px; color: #57606a; }
+        .task-row.task-status-running .task-subject { color: #8a5a00; font-weight: 700; }
+        .task-row.task-status-running .task-status-label { color: #8a5a00; font-weight: bold; }
+        .task-row.task-status-done .task-subject { color: #57606a; text-decoration: line-through; }
+        .task-row.task-status-done .task-status-label { color: #1a7f37; }
+        .task-row.task-status-failed .task-subject { color: #c0392b; }
+        .task-row.task-status-failed .task-status-label { color: #c0392b; }
         /* 任务列表样式（schedule.md 内 #### 任务列表 章节渲染，交互式勾选） */
         .task-list-block {
             margin: 12px 0;
@@ -1899,7 +2215,7 @@ class MarkdownPreview(QWidget):
         .task-list-header {
             background: #e3ecf7;
             padding: 8px 12px;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: bold;
             color: #2c4a6e;
             display: flex;
@@ -1936,7 +2252,7 @@ class MarkdownPreview(QWidget):
         .task-item.task-status-in_progress .task-toggle { color: #0969da; border-color: #54aeff; background: #ddf4ff; }
         .task-item.task-status-ai_done .task-toggle { color: #8250df; border-color: #b083f0; background: #f0e7fb; }
         .task-item.task-status-done .task-toggle { color: #1a7f37; border-color: #4ac26b; background: #e6f5e6; }
-        .task-item.task-status-blocked .task-toggle { color: #cf222e; border-color: #ff818266; background: #ffebe9; }
+        .task-item.task-status-blocked .task-toggle { color: #c0392b; border-color: #ff818266; background: #ffebe9; }
         /* 本地执行任务：卡片上的「▶ 本地执行」按钮与「💻 本地」徽章
            （宿主直接跑，不提交给 AI；任务本体经 core 侧整体剔除）
            按钮与 .exec-btn 家族同一套胶囊语言（青色强调、软底描边） */
@@ -1951,7 +2267,7 @@ class MarkdownPreview(QWidget):
             background: #e8f5f3;
             color: #0f766e;
             font-size: 12px;
-            font-weight: 600;
+            font-weight: 700;
             cursor: pointer;
             font-family: 'Microsoft YaHei', sans-serif;
             transition: background-color .15s ease, border-color .15s ease,
@@ -1960,6 +2276,7 @@ class MarkdownPreview(QWidget):
         .local-run-btn:hover {
             background: #d7edea;
             border-color: #0f766e;
+            color: #0c5f57; /* 悬停加深青字(6.16:1) */
             box-shadow: 0 1px 4px rgba(15, 118, 110, .22);
         }
         .task-local-badge {
@@ -1971,7 +2288,7 @@ class MarkdownPreview(QWidget):
             background: #f0fdfa;
             padding: 0 8px;
         }
-        .task-item-title { min-width: 0; color: #333; overflow-wrap: anywhere; }
+        .task-item-title { min-width: 0; font-weight: 700; color: #333; overflow-wrap: anywhere; }
         .task-item-actions {
             display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
             align-items: center; gap: 8px; width: 240px; justify-self: end;
@@ -1985,34 +2302,12 @@ class MarkdownPreview(QWidget):
         .task-item-actions > button:not([data-analysis-owner]) { grid-column: 1; grid-row: 1; }
         .task-item-actions:empty { display: none; }
         .task-item-head:has(> .task-item-actions:empty) > .task-item-title { grid-column: 2 / -1; }
-        .task-item.task-status-done .task-item-title { color: #777; text-decoration: line-through; }
-        .loop-item { margin: 12px 0; border: 1px solid #b8bec8; border-radius: 8px; overflow: hidden; }
-        .loop-items { container: wb-loop / inline-size; }
-        .loop-item-heading {
-            display: grid; grid-template-columns: 14px minmax(0, 1fr) 240px;
-            align-items: start; gap: 8px 12px; padding: 14px; cursor: pointer; line-height: 1.6;
-        }
-        .loop-item-heading::before { content: '▸'; padding-top: 3px; }
-        .loop-item[open] > .loop-item-heading::before { content: '▾'; }
-        .loop-item-heading::-webkit-details-marker { display: none; }
-        .loop-item-info { min-width: 0; }
-        .loop-item-heading strong { display: block; overflow-wrap: anywhere; }
-        .loop-item-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
-        .loop-item-meta > span { font-size: 12px; opacity: .8; }
-        .loop-item-states { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px 16px; }
-        .loop-item-states label { font-size: 12px; }
-        .loop-item-states select { padding: 4px 6px; border-radius: 4px; }
+        .task-item.task-status-done .task-item-title { color: #57606a; text-decoration: line-through; }
+        @@LOOP_CARDS_CSS@@
         @container wb-task (max-width: 580px) {
             .task-item-head { grid-template-columns: 86px minmax(0, 1fr); }
             .task-item-head > .task-item-actions { grid-column: 1 / -1; width: min(240px, 100%); }
         }
-        @container wb-loop (max-width: 580px) {
-            .loop-item-heading { grid-template-columns: 14px minmax(0, 1fr); }
-            .loop-item-heading > .loop-item-actions { grid-column: 2; width: min(240px, 100%); }
-            .loop-item-states { grid-column: 2; }
-        }
-        .loop-item-content { padding: 0 16px 16px; }
-        .loop-item-results { border-top: 1px solid #b8bec8; margin-top: 16px; padding-top: 8px; }
         .task-item-body { margin-top: 6px; font-size: 13px; }
         .task-ai-conclusion {
             margin: 8px 0 2px;
@@ -2042,7 +2337,7 @@ class MarkdownPreview(QWidget):
         .flow-header {
             background: #e8eff9;
             padding: 8px 12px;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: bold;
             color: #2c4a6e;
             display: flex;
@@ -2050,7 +2345,7 @@ class MarkdownPreview(QWidget):
             gap: 8px;
         }
         .flow-header .flow-title { flex: 1; }
-        .flow-header .flow-meta { font-weight: normal; font-size: 11px; color: #6b7c93; }
+        .flow-header .flow-meta { font-weight: normal; font-size: 11px; color: #57606a; }
         .flow-header .flow-owner {
             font-weight: normal; font-size: 11px; color: #2c4a6e;
             background: #ffffff; border-radius: 10px; padding: 1px 8px;
@@ -2079,15 +2374,15 @@ class MarkdownPreview(QWidget):
             font-size: 12px; color: #34495e;
             border-left: 3px solid #d6dde6; padding: 3px 0 3px 8px;
         }
-        .flow-status-item .flow-status-name { font-weight: 600; }
-        .flow-status-item .flow-status-label { font-size: 11px; color: #8a94a3; }
+        .flow-status-item .flow-status-name { font-weight: 700; }
+        .flow-status-item .flow-status-label { font-size: 11px; color: #57606a; }
         .flow-status-item .flow-toggle { font-size: 11px; padding: 1px 4px; }
         .flow-status-item.flow-status-in_progress { border-left-color: #0969da; }
-        .flow-status-item.flow-status-blocked { border-left-color: #cf222e; }
+        .flow-status-item.flow-status-blocked { border-left-color: #c0392b; }
         .flow-status-item.flow-status-ai_done { border-left-color: #8250df; }
         .flow-status-item.flow-status-done { border-left-color: #1a7f37; }
         .flow-call-hint, .flow-definition-hint {
-            padding: 0 12px 10px 12px; font-size: 12px; color: #9a6a00;
+            padding: 0 12px 10px 12px; font-size: 12px; color: #8a5a00;
         }
         .flow-definition-body { padding: 6px 12px 10px 12px; }
         .flow-definition-body summary { cursor: pointer; font-size: 12px; color: #55606e; }
@@ -2097,11 +2392,11 @@ class MarkdownPreview(QWidget):
             font-size: 12px; color: #55606e; padding: 2px 0;
         }
         .flow-definition-item .flow-definition-state {
-            font-size: 11px; color: #8a94a3; min-width: 48px;
+            font-size: 11px; color: #57606a; min-width: 48px;
         }
-        .flow-definition-item .flow-definition-name { font-weight: 600; color: #34495e; }
-        .flow-definition-item .flow-definition-desc { font-size: 11px; color: #8a94a3; }
-        .flow-definition-note { margin-top: 6px; font-size: 11px; color: #8a94a3; }
+        .flow-definition-item .flow-definition-name { font-weight: 700; color: #34495e; }
+        .flow-definition-item .flow-definition-desc { font-size: 11px; color: #57606a; }
+        .flow-definition-note { margin-top: 6px; font-size: 11px; color: #57606a; }
         .flow-count {
             font-weight: normal;
             font-size: 12px;
@@ -2126,62 +2421,13 @@ class MarkdownPreview(QWidget):
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 6px;
+            gap: var(--flow-content-gap);
             padding: 0;
             cursor: pointer;
             text-align: center;
             user-select: none;
         }
-        .flow-node-circle {
-            width: 34px; height: 34px;
-            box-sizing: border-box;
-            border-radius: 50%;
-            border: 2px solid #c3cbd6;
-            background: #ffffff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 18px;
-            font-weight: bold;
-            line-height: 1;
-            transition: box-shadow .12s ease-out;
-        }
-        .flow-node-title {
-            font-size: 12px;
-            font-weight: 700;
-            line-height: 1.3;
-            color: #333;
-            word-break: break-word;
-        }
-        .flow-node-status { font-size: 11px; color: #8a94a3; }
-        .flow-node:hover .flow-node-circle { box-shadow: 0 0 0 5px rgba(9, 105, 218, 0.14); }
-        .flow-node-pinned .flow-node-circle { box-shadow: 0 0 0 5px rgba(9, 105, 218, 0.26); }
-        /* 五态：圆 + 标题 + 状态行各自配色（功能色，不随全局主题） */
-        .flow-node.node-status-in_progress .flow-node-circle {
-            border-color: #0969da;
-            animation: flowPulse 1.8s ease-out infinite;
-        }
-        .flow-node.node-status-in_progress .flow-node-circle::after {
-            content: "▶"; font-size: 13px; color: #0969da;
-        }
-        .flow-node.node-status-in_progress .flow-node-title { color: #0550ae; }
-        .flow-node.node-status-in_progress .flow-node-status { color: #0969da; }
-        .flow-node.node-status-blocked .flow-node-circle { border-color: #cf222e; }
-        .flow-node.node-status-blocked .flow-node-circle::after {
-            content: "!"; color: #cf222e;
-        }
-        .flow-node.node-status-blocked .flow-node-title { color: #cf222e; }
-        .flow-node.node-status-blocked .flow-node-status { color: #cf222e; }
-        .flow-node.node-status-ai_done .flow-node-circle { border-color: #8250df; background: #8250df; }
-        .flow-node.node-status-ai_done .flow-node-circle::after {
-            content: "🤖"; font-size: 15px;
-        }
-        .flow-node.node-status-ai_done .flow-node-title { color: #6639ba; }
-        .flow-node.node-status-ai_done .flow-node-status { color: #8250df; }
-        .flow-node.node-status-done .flow-node-circle { border-color: #1a7f37; background: #1a7f37; }
-        .flow-node.node-status-done .flow-node-circle::after { content: "✓"; color: #ffffff; }
-        .flow-node.node-status-done .flow-node-title { color: #57606a; }
-        .flow-node.node-status-done .flow-node-status { color: #1a7f37; }
+        @@FLOW_NODES_CSS@@
         /* 节点内容载荷：常驻 DOM 但隐藏，悬浮克隆进浮层 / 点击移进详情区 */
         .flow-node-content[hidden] { display: none; }
         .flow-node-head {
@@ -2203,8 +2449,8 @@ class MarkdownPreview(QWidget):
         .flow-toggle:disabled { opacity: .5; cursor: not-allowed; background: #f6f8fa; }
         .flow-node-id {
             flex-shrink: 0;
-            font-family: Consolas, monospace;
-            font-size: 11px;
+            font-family: 'Consolas', 'Courier New', 'Microsoft YaHei', monospace;
+            font-size: 12px;
             color: #57606a;
             background: #eef2f6;
             border-radius: 3px;
@@ -2217,10 +2463,10 @@ class MarkdownPreview(QWidget):
             padding: 1px 6px;
             border: 1px solid transparent;
         }
-        .flow-badge-local { background: #fff2e8; color: #bc4c00; border-color: #ffd0aa; }
+        .flow-badge-local { background: #fff2e8; color: #8a5a00; border-color: #ffd0aa; }
         .flow-badge-ai { background: #f0e7fb; color: #8250df; border-color: #dcc7f7; }
         .flow-badge-skip { background: #e6f5e6; color: #1a7f37; border-color: #b8e0b8; }
-        .flow-node-meta { margin-top: 4px; font-size: 11px; color: #6b7c93; }
+        .flow-node-meta { margin-top: 4px; font-size: 11px; color: #57606a; }
         .flow-meta-item { margin-right: 10px; }
         .flow-node-body { margin-top: 8px; font-size: 13px; }
         /* 悬浮浮层：只读预览（pointer-events: none，交互一律走点击固定的详情区） */
@@ -2229,13 +2475,12 @@ class MarkdownPreview(QWidget):
             display: none;
             z-index: 40;
             max-width: 420px;
-            max-height: 320px;
+            max-height: 480px;
             overflow: hidden;
             padding: 10px 12px;
             border: 1px solid #c9d6e8;
             border-radius: 8px;
             background: #ffffff;
-            box-shadow: 0 8px 24px rgba(31, 45, 61, .18);
             pointer-events: none;
             font-size: 13px;
         }
@@ -2266,11 +2511,11 @@ class MarkdownPreview(QWidget):
             color: #57606a;
             padding: 0 4px;
         }
-        .flow-detail-close:hover { color: #cf222e; }
+        .flow-detail-close:hover { color: #c0392b; }
         .flow-detail-body { padding: 10px 12px; }
         /* 「▶ 执行流程」：流水线块头部 + 引用它的任务卡片共用（宿主执行器入口）
            与 .exec-btn 家族同一套胶囊语言（绿色强调、软底描边） */
-        .flow-run-btn {
+        .flow-run-btn, .flow-restart-btn {
             flex-shrink: 0;
             margin-left: auto;
             display: inline-flex;
@@ -2281,15 +2526,17 @@ class MarkdownPreview(QWidget):
             background: #eaf6ec;
             color: #1a7f37;
             font-size: 12px;
-            font-weight: 600;
+            font-weight: 700;
             cursor: pointer;
             font-family: 'Microsoft YaHei', sans-serif;
             transition: background-color .15s ease, border-color .15s ease,
                         box-shadow .15s ease;
         }
-        .flow-run-btn:hover {
+        .flow-restart-btn { margin-left: 6px; }
+        .flow-run-btn:hover, .flow-restart-btn:hover {
             background: #d9f0de;
             border-color: #1a7f37;
+            color: #146729; /* 悬停加深绿字(5.82:1)，与 .exec-btn 家族同构 */
             box-shadow: 0 1px 4px rgba(26, 127, 55, .22);
         }
         /* 运行态由宿主经 update_flow_pipeline_state 就地切换（不整页重渲） */
@@ -2297,8 +2544,9 @@ class MarkdownPreview(QWidget):
             background: #0969da; border-color: #0969da; cursor: progress;
         }
         .flow-run-btn.flow-done { background: #e6f5e6; color: #1a7f37; border-color: #b8e0b8; cursor: default; }
-        .flow-run-btn.flow-halted { background: #fff7f6; color: #cf222e; border-color: #ffc9c4; cursor: default; }
-        .flow-run-btn[disabled] { opacity: .75; cursor: default; }
+        .flow-run-btn.flow-warn { background: #fff8e6; color: #9a6700; border-color: #f0d98c; cursor: default; }
+        .flow-run-btn.flow-halted { background: #fff7f6; color: #c0392b; border-color: #ffc9c4; cursor: default; }
+        .flow-run-btn[disabled], .flow-restart-btn[disabled] { opacity: .75; cursor: default; }
         /* ```flowref 引用 chip（@FLOW 的围栏版，任意位置可用）：软底描边胶囊，
            与 .exec-btn/.flow-run-btn 同一套语言；▶ 首触后状态清单物化在其位置 */
         .flow-block.flow-ref {
@@ -2312,8 +2560,8 @@ class MarkdownPreview(QWidget):
             background: #f4f7fb;
             font-size: 13px;
         }
-        .flow-ref-title { font-weight: 600; color: #2c4a6e; }
-        .flow-ref-task { font-size: 12px; color: #6b7c93; }
+        .flow-ref-title { font-weight: 700; color: #2c4a6e; }
+        .flow-ref-task { font-size: 12px; color: #57606a; }
         .flow-block.flow-ref .flow-run-btn { margin-left: auto; }
         /* flowref 围栏正文 = 私有提示词（执行时作为「本次目标」，只归这个引用） */
         .flow-ref-note {
@@ -2327,17 +2575,12 @@ class MarkdownPreview(QWidget):
         .flow-ref-empty {
             padding: 6px 12px;
             font-size: 12px;
-            color: #9a6a00;
+            color: #8a5a00;
             background: #fff8e6;
             border-color: #ecd9a0;
         }
         /* 边行之后不属于任何节点的散文字（不丢，挂在块尾） */
-        .flow-loose { padding: 0 12px 10px 12px; font-size: 12px; color: #6b7c93; }
-        @keyframes flowPulse {
-            0%   { box-shadow: 0 0 0 0 rgba(9, 105, 218, 0.30); }
-            70%  { box-shadow: 0 0 0 8px rgba(9, 105, 218, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(9, 105, 218, 0); }
-        }
+        .flow-loose { padding: 0 12px 10px 12px; font-size: 12px; color: #57606a; }
         @keyframes flowSlide {
             0%   { background-position: 0% 0; }
             100% { background-position: 200% 0; }
@@ -2376,7 +2619,7 @@ class MarkdownPreview(QWidget):
             font-size: 14px;
             color: #333;
             margin-bottom: 8px;
-            font-weight: 500;
+            font-weight: 700;
         }
         /* statement 的 markdown 渲染产物：首尾段落不吃卡片的下边距 */
         .ask-md p:first-child { margin-top: 0; }
@@ -2414,12 +2657,12 @@ class MarkdownPreview(QWidget):
             color: #333;
             transition: border-color 0.15s, background 0.15s;
         }
-        .ask-option:hover { border-color: #2196f3; background: #f0f7ff; }
+        .ask-option:hover { border-color: #a5b4fc; background: #eef0fe; }
         .ask-option.selected {
-            border-color: #2e7d32;
+            border-color: #1a7f37;
             background: #e8f5e9;
-            color: #1b5e20;
-            font-weight: 600;
+            color: #1a7f37;
+            font-weight: 700;
         }
         .ask-option-multi {
             display: flex;
@@ -2433,8 +2676,8 @@ class MarkdownPreview(QWidget):
             cursor: pointer;
         }
         .ask-option-multi input { margin-top: 3px; }
-        .ask-opt-label { font-weight: 500; color: #333; }
-        .ask-opt-desc { display: block; font-size: 11px; color: #888; margin-top: 2px; }
+        .ask-opt-label { font-weight: 400; color: #333; }
+        .ask-opt-desc { display: block; font-size: 11px; color: #57606a; margin-top: 2px; }
         .ask-freetext {
             width: 100%;
             box-sizing: border-box;
@@ -2446,21 +2689,28 @@ class MarkdownPreview(QWidget):
         }
         .ask-submit {
             display: block;
-            width: 100%;
-            background: #28a745;
-            color: white;
-            border: none;
-            border-radius: 4px;
+            background: #e8f5e9;
+            color: #1a7f37;
+            border: 1px solid rgba(26, 127, 55, .45);
+            border-radius: 999px;
             padding: 8px;
             font-size: 14px;
             font-weight: bold;
             cursor: pointer;
             margin: 8px 12px;
             width: calc(100% - 24px);
+            box-sizing: border-box;
         }
-        .ask-submit:hover { background: #218838; }
+        .ask-submit:hover {
+            background: #c8e6c9;
+            border-color: #1a7f37;
+            color: #146729;
+            box-shadow: 0 1px 4px rgba(26, 127, 55, .22);
+        }
         .ask-user-block.answered .ask-submit {
-            background: #999;
+            background: #f3f4f6;
+            border-color: #d0d7de;
+            color: #57606a;
             cursor: not-allowed;
         }
         .ask-user-block.answered .ask-option,
@@ -2472,7 +2722,7 @@ class MarkdownPreview(QWidget):
         .ask-answered-note {
             padding: 6px 12px;
             font-size: 12px;
-            color: #2e7d32;
+            color: #1a7f37;
             background: #e8f5e9;
             border-top: 1px solid #c8e6c9;
         }
@@ -2488,8 +2738,8 @@ class MarkdownPreview(QWidget):
         .ask-img-path {
             margin: 6px 12px;
             font-size: 12px;
-            color: #666;
-            font-family: monospace;
+            color: #57606a;
+            font-family: 'Consolas', 'Courier New', 'Microsoft YaHei', monospace;
             word-break: break-all;
         }
         .ask-user-block.pending {
@@ -2505,14 +2755,14 @@ class MarkdownPreview(QWidget):
         .pending-btn {
             flex: 1;
             border: 1px solid #bbb;
-            border-radius: 4px;
+            border-radius: 999px;
             padding: 7px;
             font-size: 13px;
             cursor: pointer;
             background: #f5f5f5;
         }
-        .pending-btn.pending-process { background: #e3f2fd; border-color: #2196f3; color: #0d47a1; }
-        .pending-btn.pending-process:hover { background: #bbdefb; }
+        .pending-btn.pending-process { background: #eef0fe; border-color: rgba(79, 70, 229, .45); color: #4338ca; }
+        .pending-btn.pending-process:hover { background: #e0e4fd; border-color: #4f46e5; color: #3730a3; }
         .pending-btn.pending-repro { background: #fff8e1; border-color: #f9a825; color: #795548; }
         .pending-btn.pending-repro:hover { background: #ffecb3; }
         .pending-btn.pending-delete { color: #b71c1c; }
@@ -2539,7 +2789,7 @@ class MarkdownPreview(QWidget):
         .perm-title {
             background: #fdeecd;
             padding: 8px 12px;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: bold;
             color: #8a5a00;
         }
@@ -2551,7 +2801,7 @@ class MarkdownPreview(QWidget):
         .perm-meta {
             padding: 2px 12px;
             font-size: 11px;
-            color: #888;
+            color: #57606a;
         }
         .perm-input {
             margin: 6px 12px;
@@ -2579,7 +2829,7 @@ class MarkdownPreview(QWidget):
             gap: 6px;
             padding: 4px 12px;
             font-size: 12px;
-            color: #666;
+            color: #57606a;
             cursor: pointer;
             user-select: none;
         }
@@ -2590,17 +2840,17 @@ class MarkdownPreview(QWidget):
         }
         .perm-btn {
             flex: 1;
-            border: none;
-            border-radius: 4px;
+            border: 1px solid;
+            border-radius: 999px;
             padding: 8px;
             font-size: 14px;
             font-weight: bold;
             cursor: pointer;
         }
-        .perm-allow { background: #28a745; color: white; }
-        .perm-allow:hover { background: #218838; }
-        .perm-deny { background: #dc3545; color: white; }
-        .perm-deny:hover { background: #c82333; }
+        .perm-allow { background: #e8f5e9; border-color: rgba(26, 127, 55, .45); color: #1a7f37; }
+        .perm-allow:hover { background: #c8e6c9; border-color: #1a7f37; color: #146729; box-shadow: 0 1px 4px rgba(26, 127, 55, .22); }
+        .perm-deny { background: #ffebee; border-color: rgba(192, 57, 43, .45); color: #c0392b; }
+        .perm-deny:hover { background: #f6cfcc; border-color: #c0392b; color: #a93226; box-shadow: 0 1px 4px rgba(192, 57, 43, .22); }
         .permission-block.answered .perm-btn,
         .permission-block.answered .perm-always {
             opacity: 0.5;
@@ -2621,59 +2871,73 @@ class MarkdownPreview(QWidget):
         .ai-phase-analysis .ai-phase-body { color: #7a818c; font-size: 13px; }
         .ai-phase-analysis p, .ai-phase-analysis pre, .ai-phase-analysis code,
         .ai-phase-analysis blockquote { color: inherit; }
-        .ai-phase-development > h3 { color: #2563eb; }
         .chg-reason { padding: 8px 0; line-height: 1.65; white-space: pre-wrap; }
         .change-card {
             margin: 10px 0;
             border: none;
             background: transparent;
         }
-        .chg-head {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 8px;
-            padding: 8px 0;
-            background: transparent;
-        }
-        .chg-title { font-weight: bold; font-size: 13px; color: #1f4e79; }
-        .chg-meta { font-size: 12px; color: #57606a; }
         .chg-btn {
-            border: 1px solid #2f6fbb;
+            border: 1px solid #d0d7de;
             border-radius: 999px;
             background: #ffffff;
-            color: #1f4e79;
+            color: #57606a;
             padding: 3px 12px;
             font-size: 12px;
             cursor: pointer;
         }
-        .chg-btn:hover { background: #eaf3fd; }
-        .chg-accept { border-color: #28a745; color: #1a7f37; }
-        .chg-reject { border-color: #cf222e; color: #cf222e; }
-        .change-file { padding: 8px 0; }
-        .change-file:last-child { border-bottom: none; }
-        .chg-file-head {
+        .chg-btn:hover { background: #f3f4f6; }
+        .chg-accept { border-color: rgba(79, 70, 229, .45); background: #eef0fe; color: #4338ca; }
+        .chg-accept:hover { background: #e0e4fd; border-color: #4f46e5; color: #3730a3; box-shadow: 0 1px 4px rgba(79, 70, 229, .22); }
+        .chg-reject { border-color: #d0d7de; color: #57606a; }
+        /* 每文件一行（details 本体即差异框）：summary 行 = 路径 + 增删 + 接受/拒绝，
+           点行展开 diff；按钮 stopPropagation 后不会顺带翻转折叠 */
+        .change-files { display: flex; flex-direction: column; gap: 6px; }
+        .change-file {
+            padding: 6px 12px;
+            border: 1px solid rgba(79, 70, 229, .30);
+            border-radius: 6px;
+            background: #f6f8fa;
+            overflow-x: auto;
+        }
+        .markdown-body .chg-file-head {
             display: flex;
             align-items: center;
             flex-wrap: wrap;
             gap: 8px;
+            cursor: pointer;
+            list-style: none;
         }
+        .chg-file-head::before { content: '▸'; color: #4338ca; font-size: 12px; }
+        .change-file[open] > .chg-file-head::before { content: '▾'; }
         .chg-file-head code {
             font-size: 12px;
-            background: #eaf3fd;
+            background: #eef0fe;
             padding: 2px 6px;
             border-radius: 4px;
+            max-width: 100%;
+            overflow-wrap: anywhere;
         }
         .chg-stat { font-size: 12px; color: #57606a; }
-        .change-file.answered .chg-btn { opacity: 0.5; pointer-events: none; }
-        .chg-note { margin-top: 4px; font-size: 12px; color: #8a5a00; }
-        .change-diff { margin: 8px 0 16px; padding: 10px 12px; border: 1px solid #c5dcf3; border-radius: 6px; background: #f3f8fd; overflow-x: auto; }
-        .change-diff summary { cursor: pointer; font-size: 12px; color: #2f6fbb; }
+        .chg-added { color: #1a7f37; }
+        .chg-removed { color: #c0392b; }
+        .chg-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-shrink: 0; }
+        .chg-actions .chg-btn { white-space: nowrap; }
+        .change-file.answered .chg-accept, .change-file.answered .chg-reject { opacity: 0.5; pointer-events: none; }
+        .chg-copy:disabled { opacity: 0.5; cursor: default; }
+        .chg-note { margin: 0; font-size: 12px; color: #8a5a00; }
+        .change-file pre {
+            white-space: pre-wrap;
+            font-family: 'Consolas', 'Courier New', 'Microsoft YaHei', monospace;
+            font-size: 13px;
+            line-height: 1.45;
+            margin: 4px 0;
+        }
         .transient-line {
             padding: 2px 0;
             font-size: 12px;
             color: #8a8f98;
-            font-style: italic;
+            font-style: normal;
             font-family: 'Consolas', 'Courier New', 'Microsoft YaHei', monospace;
         }
         /* AI 输出分组（同项目并发 run 各自一组）。配色按 [data-color="N"] 由
@@ -2715,10 +2979,19 @@ class MarkdownPreview(QWidget):
         .ai-run-group[data-state="done"] > .ai-run-head .ai-run-status::after { content: '✅ 已完成'; }
         .ai-run-group[data-state="halted"] > .ai-run-head { background: #fff5f5; }
         .ai-run-group[data-state="halted"] > .ai-run-head .ai-run-status::after { content: '⛔ 已中断'; }
+        /* 首渲染遮罩（Typora ty-before-first-render 同款思路）：整页重渲的
+           字体与样式就绪前隐藏内容，防切换步骤时的白屏闪烁；宿主
+           loadFinished + fonts.ready 后调 wbReveal 揭开；下面的 forwards
+           动画是 JS 全挂时的兜底（1.6s 后自动显示，不会永久空白）。 */
+        body.wb-before-first-render #content-container {
+            opacity: 0;
+            animation: wb-auto-reveal 0s linear 1.6s forwards;
+        }
+        @keyframes wb-auto-reveal { to { opacity: 1; } }
 @@AI_RUN_COLOR_CSS@@
     </style>
 </head>
-<body class="markdown-body">
+<body class="markdown-body wb-before-first-render">
 <div id="task-board-container"></div>
 <div id="content-container">
 {content}
@@ -2727,7 +3000,23 @@ class MarkdownPreview(QWidget):
 </html>"""
             .replace("@@GITHUB_MARKDOWN_CSS@@", _read_asset("github-markdown.min.css"))
             .replace("@@HIGHLIGHT_GITHUB_CSS@@", _read_asset("highlight-github.min.css"))
+            .replace("@@MARKDOWN_BASE_CSS@@", _read_asset("markdown_base.css"))
+            .replace("@@LOOP_CARDS_CSS@@", _read_asset("loop_cards.css"))
+            .replace("@@USER_CSS@@", _read_user_css())
             .replace("@@HIGHLIGHT_JS@@", _read_asset("highlight.min.js"))
+            .replace("@@INLINE_EDIT_JS@@", _read_asset("inline_edit.js"))
+            .replace("@@EXEC_RESULTS_JS@@", _read_asset("exec_results.js"))
+            .replace("@@DOCUMENT_LINKS_JS@@", _read_asset("document_links.js"))
+            .replace("@@PLUGIN_ACTIONS_JS@@", _read_asset("plugin_actions.js"))
+            .replace("@@PREVIEW_CONTEXT_MENU_JS@@", _read_asset("preview_context_menu.js"))
+            .replace("@@PLUGIN_ACTIONS_CSS@@", _read_asset("plugin_actions.css"))
+            .replace("@@PROSE_EDITOR_JS@@", _read_asset("prose_selection.js") + "\n" + _read_asset("marked.min.js") + "\n" + _read_asset("prose_model.js")
+                     + "\n" + _read_asset("prose_boundary.js") + "\n" + _read_asset("prose_input.js") + "\n" + _read_asset("prose_editor.js"))
+            .replace("@@PROSE_EDITOR_CSS@@", _read_asset("prose_editor.css"))
+            .replace("@@FLOW_NODES_CSS@@", _read_asset("flow_nodes.css"))
+            .replace("@@CHANGE_CARDS_JS@@", _read_asset("change_cards.js"))
+            .replace("@@FLOW_ROUTING_JS@@", _read_asset("flow_routing.js"))
+            .replace("@@AI_PHASE_TITLES@@", json.dumps(PHASE_TITLES, ensure_ascii=False))
             .replace("@@TASK_STATUS_ORDER@@", json.dumps(list(STATUS_ALL)))
             .replace(
                 "@@TASK_STATUS_LABELS@@",
@@ -2790,7 +3079,7 @@ class MarkdownPreview(QWidget):
                 raise ValueError('正文包含新的任务行，请使用普通列表或将示例放在代码块内')
             updated = replace_nested(entry['raw'], raw, updated, occurrence)
             if updated != entry['raw']:
-                self.edit_block_committed.emit(idx, updated, scroll)
+                MarkdownPreview._commit_source_edit(self, idx, updated, scroll)
         dialog = TaskEditDialog(title, body, save, self)
         dialog.exec()
 
@@ -2798,16 +3087,39 @@ class MarkdownPreview(QWidget):
         """Compatibility entry for task/blank-area events from older previews."""
         MarkdownPreview._on_plugin_context(self, idx, target_raw, row, scroll, occurrence)
 
-    def _on_plugin_context(self, idx: str, target_raw, row: int, scroll: str, occurrence=0) -> None:
+    def _commit_source_edit(self, idx: str, value: str, scroll: str):
+        """Native editing dialogs close only after the owning editor saves."""
+        handler = self.__dict__.get('_edit_commit_handler')
+        if handler is not None:
+            if handler(idx, value, scroll) is False:
+                raise ValueError('修改未能保存，请检查文档状态和保存提示后重试。')
+        else:
+            self.edit_block_committed.emit(idx, value, scroll)
+
+    def _on_plugin_context(self, idx: str, target_raw, row: int, scroll: str, occurrence=0, copy_raw=None) -> None:
         """Shared context menu for every registered plugin, independent of tasklists."""
+        from PyQt6.QtWidgets import QApplication
+        from ui.components.plugin_menu import copy_plugin_content, plugin_context_actions
         if not self._inline_edit:
+            from core.md_plugins.editing import plugin_source
+            try:
+                match = plugin_source(target_raw or '')
+            except ValueError:
+                return
+            menu = QMenu(self)
+            common = plugin_context_actions(menu, match['info'], editable=False)
+            chosen = menu.exec(QCursor.pos())
+            if chosen is common['copy']:
+                QApplication.clipboard().setText(target_raw)
+            elif chosen is common['copy_content']:
+                copy_plugin_content(copy_raw or target_raw)
             return
         try:
             entry = self.editable_source(int(idx))
         except ValueError:
             return
         if not entry or entry.get('kind') != 'plugin':
-            if entry and entry.get('kind') == 'document':
+            if entry and entry.get('kind') in ('document', 'prose-gap', 'prose', 'heading'):
                 self._on_document_context(idx, entry, scroll)
             return
         entry = dict(entry)
@@ -2815,26 +3127,47 @@ class MarkdownPreview(QWidget):
         source = entry.get('plugin_source', entry['raw'])
         raw = target_raw or source
         from core.md_plugins.nesting import compatible_children, insert_child, replace_nested, inside_loop
-        from core.md_plugins.process import _PLUGIN_FENCE_RE
-        match = _PLUGIN_FENCE_RE.fullmatch(raw.strip())
+        from core.md_plugins.fences import match_plugin_fence
+        match = match_plugin_fence(raw.strip())
         if not match:
             return
         token = self._last_render_token
         menu = QMenu(self)
-        from ui.components.plugin_menu import plugin_context_actions
-        children = compatible_children(raw, inside_loop=inside_loop(source, raw))
-        common = plugin_context_actions(menu, match['info'], children=children, row=row)
+        from core.md_plugins.clipboard import paste_plugins, paste_placements
+        clipboard = QApplication.clipboard().text()
+        try:
+            pasteable = paste_placements(source, raw, clipboard, occurrence)
+        except ValueError:
+            pasteable = set()
+        children = compatible_children(raw, inside_loop=inside_loop(source, raw, occurrence))
+        common = plugin_context_actions(menu, match['info'], children=children, row=row,
+                                        paste_enabled='after' in pasteable, paste_inside='inside' in pasteable)
         settings, edit_plugin = common['settings'], common['edit']
+        prompt, content = common.get('prompt'), common.get('content')
         add, edit_task, delete = (common.get(key) for key in ('add_task', 'edit_task', 'delete_task'))
         delete_plugin, actions = common['delete'], common['children']
         chosen = menu.exec(QCursor.pos())
         if chosen is None:
             return
         if chosen is common['copy']:
-            from PyQt6.QtWidgets import QApplication
             QApplication.clipboard().setText(raw)
             return
-        if chosen in (settings, edit_plugin, edit_task):
+        if chosen is common['copy_content']:
+            copy_plugin_content(copy_raw or raw)
+            return
+        for placement in pasteable:
+            if chosen is common.get('paste_' + placement):
+                if self._last_render_token != token or self.editable_source(int(idx)) != entry:
+                    QMessageBox.information(self, '任务已变化', '请在当前插件上重新打开右键菜单。')
+                    return
+                try:
+                    updated = paste_plugins(source, raw, clipboard, placement, occurrence=occurrence,
+                                            row=row, original=entry['raw'])
+                    MarkdownPreview._commit_source_edit(self, idx, updated, scroll)
+                except ValueError as exc:
+                    QMessageBox.information(self, '无法粘贴插件', str(exc))
+                return
+        if chosen in (settings, edit_plugin, edit_task, prompt, content):
             if self._last_render_token != token or self.editable_source(int(idx)) != entry:
                 QMessageBox.information(self, "任务已变化", "请在当前插件上重新打开右键菜单。")
                 return
@@ -2843,14 +3176,16 @@ class MarkdownPreview(QWidget):
                 if chosen is edit_task:
                     self._on_task_edit(idx, raw, row, scroll, occurrence)
                     return
-                from ui.components.plugin_edit_dialog import PluginEditDialog
+                from ui.components.plugin_dialogs import create_plugin_edit_dialog as PluginEditDialog
                 def save(updated):
                     if self._last_render_token != token or self.editable_source(int(idx)) != entry:
                         raise ValueError('插件已在编辑期间变化，请保留输入并基于最新插件重新打开设置')
                     updated = replace_nested(source, raw, updated, occurrence)
                     if updated != source:
-                        self.edit_block_committed.emit(idx, updated, scroll)
-                dialog = PluginEditDialog(raw, save, self, edit_content=chosen is edit_plugin)
+                        MarkdownPreview._commit_source_edit(self, idx, updated, scroll)
+                section = 'prompt' if chosen is prompt else 'content' if chosen is content else ''
+                dialog = PluginEditDialog(raw, save, self, edit_content=chosen in (edit_plugin, content), section=section,
+                                          lesson_path=load_settings().lesson_path)
                 dialog.exec()
             except ValueError as exc:
                 QMessageBox.information(self, "无法修改插件", str(exc))
@@ -2858,12 +3193,8 @@ class MarkdownPreview(QWidget):
         title = ""
         local = False
         if chosen in actions:
-            from ui.components.plugin_insert_dialog import PluginInsertDialog
-            dlg = PluginInsertDialog(self, plugin_name=actions[chosen])
-            for i in range(dlg.template_list.count()):
-                item = dlg.template_list.item(i)
-                if item.text() not in children:
-                    item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
+            from ui.components.plugin_dialogs import create_plugin_insert_dialog as PluginInsertDialog
+            dlg = PluginInsertDialog(self, plugin_name=actions[chosen], allowed_plugins=children)
             if not dlg.exec():
                 return
             child, _ = dlg.result_fence()
@@ -2891,42 +3222,28 @@ class MarkdownPreview(QWidget):
             self._pending_task_input = None
 
     def _on_document_context(self, idx: str, entry: dict, scroll: str) -> None:
-        """空白处添加插件：追加到当前任务，沿用预览编辑的保存与滚动恢复。"""
-        from core.md_plugins.templates import TEMPLATES
-        from ui.components.plugin_insert_dialog import PluginInsertDialog
-        from ui.components.plugin_menu import add_plugin_menu_item
+        """Insert at the captured prose caret or source gap through the host save."""
+        from ui.components.preview_insertion_menu import show_insertion_menu
+        show_insertion_menu(self, idx, entry, scroll,
+                            lambda value: MarkdownPreview._commit_source_edit(self, idx, value, scroll))
 
-        entry = dict(entry)
-        token = self._last_render_token
-        menu = QMenu(self)
-        submenu = menu.addMenu('🧩 添加插件')
-        submenu.setToolTipsVisible(True)
-        actions = {}
-        for template in TEMPLATES:
-            action = add_plugin_menu_item(submenu, template)
-            actions[action] = template.name
-        chosen = menu.exec(QCursor.pos())
-        if chosen not in actions:
+    def _on_flow_inspect_view(self, name: str, task_title: str) -> None:
+        if self.receivers(self.flow_inspect_requested):
+            self.flow_inspect_requested.emit(name, task_title)
             return
-        dlg = PluginInsertDialog(self, plugin_name=actions[chosen])
-        if not dlg.exec():
-            return
-        child, _ = dlg.result_fence()
-        if not child:
-            return
-        if self._last_render_token != token or self.editable_source(int(idx)) != entry:
-            QMessageBox.information(self, "任务已变化", "请在当前任务上重新打开右键菜单。")
-            return
-        raw = entry['raw']
-        newline = '\r\n' if '\r\n' in raw else '\n'
-        child = child.replace('\r\n', '\n').replace('\n', newline)
-        sep = '' if not raw or raw.endswith(newline * 2) else (newline if raw.endswith(newline) else newline * 2)
-        self.edit_block_committed.emit(idx, raw + sep + child, scroll)
+        from ui.components.flowchart_run_dialog import FlowchartRunDialog
+        try:
+            dialog = FlowchartRunDialog(self, provider=lambda: (self._buffer, self._lookup_document(self._buffer)),
+                project_dir=self._project_path, name=name, task=task_title, include_project=False)
+            dialog.exec()
+        except ValueError as exc:
+            QMessageBox.information(self, '无法查看流程', str(exc))
 
-    def _on_flow_run_view(self, name: str, task_title: str, viewport: str) -> None:
+    def _on_flow_run_view(self, name: str, task_title: str, viewport: str, *, restart: bool = False) -> None:
         self._flow_start_scroll = self.decode_scroll_restore(viewport) if viewport else None
         try:
-            self.flow_run_requested.emit(name, task_title)
+            signal = self.flow_restart_requested if restart else self.flow_run_requested
+            signal.emit(name, task_title)
         finally:
             self._flow_start_scroll = None
 
@@ -2936,6 +3253,9 @@ class MarkdownPreview(QWidget):
         restore_scroll：渲染完成后要恢复的页面滚动位置（就地编辑提交后的
         整页重渲用它滚回原处，否则每次提交都被打回顶部）。
         """
+        from ui.markdown_prose_patch import apply_prose_commit
+        if apply_prose_commit(self, text, restore_scroll):
+            return
         self._buffer = text
         self._render_recovery_attempts = 0
         self._lesson_cache.clear()
@@ -3211,8 +3531,8 @@ class MarkdownPreview(QWidget):
             f'<div class="action-result-block">\n'
             f'<details open>\n'
             f'<summary>📝 {cached_summary}</summary>\n'
-            f'<pre style="white-space:pre-wrap;font-family:Consolas,Monaco,monospace;'
-            f'font-size:12px;line-height:1.4;margin:4px 0;">'
+            f'<pre style="white-space:pre-wrap;font-family:\'Consolas\', \'Courier New\', \'Microsoft YaHei\', monospace;'
+            f'font-size:13px;line-height:1.45;margin:4px 0;">'
             f'<code class="hljs">{body}</code></pre>\n'
             f'</details>\n'
             f'</div>\n'
@@ -3513,9 +3833,8 @@ class MarkdownPreview(QWidget):
         if status:
             parts.append(f'<div class="ask-status-note">{_html.escape(status)}</div>')
         if pending:
-            # 「▶ 立即处理」在作答前置灰（已作答的卡片重渲时带 answered=True 点亮、
-            # 就地作答/回填状态时由 mark_ask_user_state 点亮）
-            disabled = ""
+            # 「▶ 立即处理」渲染恒可点：作答前点击由宿主提示先作答，
+            # 提交后由 mark_ask_user_state(lock_process=True) 就地置灰
             queue_label = '恢复执行' if queue_paused else '暂不执行'
             # 「🔄 复现」：AI 调 confirm 时留了 repro 复现指令（questions 里任一
             # repro 非空）才渲染；排首位（复现→作答→处理 的自然流）。不随作答态
@@ -3536,7 +3855,7 @@ class MarkdownPreview(QWidget):
                 '<div class="pending-actions">'
                 f'{repro_btn}'
                 f'{ignore_btn}'
-                f'<button {"" if continue_ai else "hidden"} class="pending-btn pending-process{disabled}" '
+                f'<button {"" if continue_ai else "hidden"} class="pending-btn pending-process" '
                 f'onclick="onPendingProcess(this)">{queue_label}</button>'
                 '<button class="pending-btn pending-delete" '
                 'onclick="onPendingDelete(this)">🗑 删除</button>'
@@ -3711,50 +4030,42 @@ class MarkdownPreview(QWidget):
         def esc(s) -> str:
             return _html.escape(str(s), quote=True)
 
-        total_add = sum(int(f.get("added") or 0) for f in files)
-        total_rm = sum(int(f.get("removed") or 0) for f in files)
         explanation = str(reason or "").strip()
         parts = [
             f'<div class="change-card" id="chg-{esc(group_id)}" data-run-id="{esc(run_id)}">',
-            '<div class="chg-head">',
-            '<span class="chg-title">代码修改</span>',
-            f'<span class="chg-meta">{len(files)} 个文件 · +{total_add} -{total_rm}</span>',
-            '<button class="chg-btn chg-accept" onclick="onChangeGroupAnswer(this, true)">✅ 全部接受</button>',
-            '<button class="chg-btn chg-reject" onclick="onChangeGroupAnswer(this, false)">❌ 全部拒绝</button>',
-            '</div>',
             (f'<div class="chg-reason">{esc(explanation)}</div>' if explanation else ''),
             '<div class="change-files">',
         ]
         for f in files:
             cid = esc(f.get("change_id", ""))
+            diff_text = str(f.get("diff") or "")
             answered = f.get("state") == "answered"
             state = "answered" if answered else "pending"
+            # 每文件一行：路径 + 增删统计 + 接受/拒绝按钮（行末），行本身即差异
+            # 折叠开关（点行展开 diff）。按钮 onclick 里的 stopPropagation 防止
+            # 点按钮顺带翻转 details。
             parts.append(
-                f'<div class="change-file{" answered" if answered else ""}" '
+                f'<details class="change-file{" answered" if answered else ""}" '
                 f'id="chgfile-{cid}" data-change-id="{cid}" data-state="{state}">'
             )
-            parts.append('<div class="chg-file-head">')
-            if f.get("kind"):
-                parts.append(f'<span class="chg-stat">{esc(f["kind"])}</span>')
+            parts.append('<summary class="chg-file-head">')
             parts.append(f'<code title="{esc(f.get("abs_path", ""))}">{esc(f.get("path", ""))}</code>')
             parts.append(
-                f'<span class="chg-stat">+{int(f.get("added") or 0)} '
-                f'-{int(f.get("removed") or 0)}</span>'
+                f'<span class="chg-stat"><span class="chg-added" title="新增行数">+{int(f.get("added") or 0)}</span> '
+                f'<span class="chg-removed" title="删除行数">-{int(f.get("removed") or 0)}</span></span>'
             )
-            parts.append('<button class="chg-btn chg-accept" onclick="onChangeFileAnswer(this, true)">✅ 接受</button>')
-            parts.append('<button class="chg-btn chg-reject" onclick="onChangeFileAnswer(this, false)">❌ 拒绝</button>')
-            parts.append('</div>')
             if f.get("note"):
-                parts.append(f'<div class="chg-note">{esc(f["note"])}</div>')
-            diff_text = str(f.get("diff") or "")
+                parts.append(f'<span class="chg-note">{esc(f["note"])}</span>')
+            parts.append('<span class="chg-actions">')
+            parts.append('<button class="chg-btn chg-accept" title="保留该文件的修改" onclick="event.stopPropagation();onChangeFileAnswer(this, true)">✅ 接受</button>')
+            parts.append('<button class="chg-btn chg-reject" title="把该文件回退到修改前；新建文件先备份到 .worknode/review_rejects/ 再删除" onclick="event.stopPropagation();onChangeFileAnswer(this, false)">❌ 拒绝</button>')
+            parts.append('<button class="chg-btn chg-copy" title="复制该文件的修改差异" '
+                         'onclick="onChangeFileCopy(event, this)"' + ('' if diff_text else ' disabled') + '>复制</button>')
+            parts.append('</span>')
+            parts.append('</summary>')
             if diff_text:
-                parts.append(
-                    '<details class="change-diff" open><summary>修改内容与差异</summary>'
-                    '<pre style="white-space:pre-wrap;font-family:Consolas,Monaco,monospace;'
-                    'font-size:12px;line-height:1.4;margin:4px 0;">'
-                    f'<code class="hljs">{_format_diff_spans(diff_text)}</code></pre></details>'
-                )
-            parts.append('</div>')
+                parts.append(f'<pre class="chg-diff"><code class="hljs">{_format_diff_spans(diff_text)}</code></pre>')
+            parts.append('</details>')
         parts.append('</div>')
         parts.append('</div>')
         return "".join(parts)
@@ -3804,6 +4115,7 @@ class MarkdownPreview(QWidget):
 
         ``state="answered"``：置 data-state、加 answered 类（CSS 置灰按钮）、
         更新 ``.chg-note``（没有则创建；可重复更新，对齐 mark_ask_user_state）。
+        注记落在 ``summary`` 行里（那行折叠时也可见——已决结论不该要求展开）。
         ``state="pending"``：复位——conflict 弹窗用户选「不回退」后可重新选择。
         """
         id_json = json.dumps(f"chgfile-{change_id}")
@@ -3815,7 +4127,9 @@ class MarkdownPreview(QWidget):
             f"b.dataset.state={'\"answered\"' if state == 'answered' else '\"pending\"'};"
             f"b.classList.{'add' if state == 'answered' else 'remove'}('answered');"
             "var n=b.querySelector('.chg-note');"
-            "if(!n){n=document.createElement('div');n.className='chg-note';b.appendChild(n);}"
+            "if(!n){n=document.createElement('span');n.className='chg-note';"
+            "var h=b.querySelector('.chg-file-head');"
+            "if(h)h.insertBefore(n,h.querySelector('.chg-actions'));else b.appendChild(n);}"
             f"n.textContent={note_json};"
             "})();"
         )
@@ -3839,12 +4153,15 @@ class MarkdownPreview(QWidget):
         # 增量 append 路径不经这里，只追加不重建）
         self._edit_sources = []
         html = self._replay_append_log()
+        self._prose_join_backups = {}
         # 分组复原：把标记之间的顶层片段包回 <details class="ai-run-group">。
         # **单次正则切片**（见 core/ai_run_group 的性能约束），无标记时逐字节不变。
         # 分组只由 _buffer/_append_log 里的标记决定，不靠实时 DOM 记忆——故看门狗
         # 重渲、切 Tab 重载、甚至 _append_log 被塌成单条，都能照样还原分组。
         html = wrap_run_groups(html, body_transform=wrap_output_phases)
         if self._inline_edit:
+            from core.markdown.prose import add_prose_gaps
+            html = add_prose_gaps(html, self._buffer, self._edit_sources, self._register_prose_gap)
             # Prose/headers also support double-click editing; specialized blocks
             # keep their narrower source range through closest('[data-wb-edit]').
             idx = self._register_edit_source("document", self._buffer, self._buffer, 0)
@@ -3870,8 +4187,10 @@ class MarkdownPreview(QWidget):
         # 普通页面和临时 HTML 页面均以 Markdown 所在目录解析资源。
         # 临时文件的目录不是文档目录；用 base 保证两种加载路径一致。
         base_url = None
-        if self._project_path:
-            base_url = QUrl.fromLocalFile(os.path.abspath(self._project_path) + os.sep)
+        asset_dir = os.path.dirname(getattr(self, '_document_path', '')) or self._project_path
+        if asset_dir:
+            document_path = getattr(self, '_document_path', '')
+            base_url = QUrl.fromLocalFile(os.path.abspath(document_path) if document_path else os.path.abspath(asset_dir) + os.sep)
             base_tag = '<base href="' + _html.escape(base_url.toString(), quote=True) + '">'
             full_html = full_html.replace('<head>', '<head>' + base_tag, 1)
         if (not self._force_file_render and 'class="test-step-gallery"' not in full_html
@@ -3987,6 +4306,10 @@ class MarkdownPreview(QWidget):
                 })();
             """ % (json.dumps(selector), top, y)
             self.web.page().runJavaScript(script)
+            if isinstance(restore.get('proseFocus'), dict):
+                self.web.page().runJavaScript(
+                    'wbResumeProseEdit(' + json.dumps(restore['proseFocus'], ensure_ascii=False) + ')'
+                )
         elif restore > 0:
             self.web.page().runJavaScript(f"window.scrollTo(0, {int(restore)})")
 
@@ -4014,6 +4337,10 @@ class MarkdownPreview(QWidget):
         若加载期间有过追加（_needs_render），统一重渲一次，不再逐块重渲；
         任务看板快照在页面真正就绪后补齐（重渲已开始新加载时其 runJavaScript
         会落在旧页面被顶掉，须等下一次 loadFinished）。"""
+        if not ok:
+            rejected_link = getattr(self.web.page(), 'consume_rejected_link_load', None)
+            if rejected_link is not None and rejected_link():
+                ok = True  # Qt reports loadFinished(false) for an intercepted navigation.
         self._load_count = max(0, self._load_count - 1)
         if self._load_count == 0:
             if not ok:
@@ -4027,9 +4354,24 @@ class MarkdownPreview(QWidget):
             if self._needs_render:
                 self._render()
                 return  # 新加载已开始，任务看板由下一次 loadFinished 补齐
+            # 首渲染遮罩揭开（Typora ty-before-first-render 思路）：等字体就绪
+            # 再显示内容，消灭整页重渲时的白屏闪烁；页面另有 1.6s CSS 兜底动画。
+            self.web.page().runJavaScript(
+                "(function() {"
+                " var reveal = function() {"
+                "  if (typeof wbReveal === 'function') wbReveal();"
+                " };"
+                " if (document.fonts && document.fonts.ready"
+                "     && document.fonts.ready.then) {"
+                "  document.fonts.ready.then(reveal);"
+                "  setTimeout(reveal, 300);"
+                " } else { reveal(); }"
+                "})();"
+            )
             if self._last_task_items:
                 self.update_task_list(self._last_task_items)
             self._repush_pipeline_states()
+            self._restore_exec_results()
             for run_id, text in list(self._run_statuses.items()):
                 self.update_run_status(run_id, text)
             running = list(getattr(self, '_running_phase_runs', ()))
@@ -4165,6 +4507,7 @@ class MarkdownPreview(QWidget):
 
         使用 JSON 编码确保正确的 JS 字符串转义。
         """
+        html = _lazy_img_attrs(html)
         # 使用 JSON 编码确保正确的 JS 字符串转义
         html_json = json.dumps(html)
         run_json = json.dumps(self._active_run_id)
@@ -4202,11 +4545,11 @@ class MarkdownPreview(QWidget):
                     wbAppendPhaseNode(container, node);
                 }}
             }}
-            // 高亮新添加的代码块
-            if (typeof hljs !== 'undefined') {{
-                document.querySelectorAll('pre code:not(.hljs)').forEach(function(block) {{
-                    hljs.highlightElement(block);
-                }});
+            // 视口感知地登记/高亮新代码块（首屏立即、屏外滚到再亮，见模板
+            // wbDecorateCode）。旧的全量循环在几百块的大页上每追加一段就扫
+            // 全页，流式输出时会把追加拖成长任务。
+            if (typeof wbDecorateCode === 'function') {{
+                wbDecorateCode();
             }}
             // 跟随输出（用户未刻意翻上去时）滚动到底部显示新内容
             if (window._wb_follow) {{
@@ -4214,6 +4557,79 @@ class MarkdownPreview(QWidget):
             }}
         }})();
         """
+        self.web.page().runJavaScript(js)
+
+    def _on_hljs_lang_requested(self, lang: str) -> None:
+        """页面发现未注册的 highlight.js 语言，按需注入本地语言分包。
+
+        语言定义放 ``ui/markdown_assets/hljs_langs/<lang>.js``（内容须自调
+        ``hljs.registerLanguage``，与官方语言包同格式）。命中 → 注入源码并让
+        页面回补该语言的代码块（``wbApplyHljsLang``）；未命中/名字非法 → 通知
+        页面回退自动检测（``wbHljsLangUnavailable``，与旧版行为一致）。页面侧
+        负缓存保证同一语言只问一次。离线约束不破：只读本地文件、绝不联网。
+        """
+        name = (lang or "").strip().lower()
+        src = _hljs_lang_src(name) if name else None
+        if src:
+            js = (
+                "(function() {\n"
+                + src
+                + "\nif (typeof wbApplyHljsLang === 'function')"
+                " wbApplyHljsLang("
+                + json.dumps(name)
+                + ");\n})();"
+            )
+        else:
+            js = (
+                "if (typeof wbHljsLangUnavailable === 'function')"
+                " wbHljsLangUnavailable(" + json.dumps(name) + ");"
+            )
+        self.web.page().runJavaScript(js)
+
+    def show_diagram_examples(self):
+        from ui.components.diagram_examples_dialog import DiagramExamplesDialog
+        dialog = DiagramExamplesDialog(self)
+        dialog.exec()
+        dialog.deleteLater()
+
+    def _on_mermaid_requested(self) -> None:
+        """页面发现 ```mermaid 块，惰性注入本地 mermaid.min.js。
+
+        对齐 ``_on_hljs_lang_requested`` 的惰性注入思路：命中 → 注入源码 +
+        初始化（``startOnLoad:false`` 手动渲染、``securityLevel:'strict'``
+        消毒、固定默认主题）+ 让页面渲染 pending 块（``wbRenderMermaid``）；
+        未命中 → ``wbMermaidUnavailable`` 降级普通代码块（双击源码编辑仍
+        可用）。资产走 ``runJavaScript`` 注入而非哨兵内联——模板体积不变，
+        无 mermaid 的页面零开销。页面侧负缓存保证每页只请求一次。离线
+        约束不破：只读 ``ui/markdown_assets/mermaid.min.js``、绝不联网。
+        """
+        src = _read_asset("mermaid.min.js")
+        if src:
+            try:
+                icons = json.loads(_read_asset('diagram_icons.json'))
+            except (OSError,ValueError):
+                icons = None  # Ordinary diagrams still render without the optional device icons.
+            registration = ("\nif (window.mermaid && mermaid.registerIconPacks) mermaid.registerIconPacks(["
+                "{name:'lucide',icons:"+json.dumps(icons)+"}]);\n") if icons else ''
+            # The bundle exports through globalThis.__esbuild_esm_mermaid.
+            # A function wrapper would make its var declaration local and break
+            # that export, leaving every diagram waiting for an undefined library.
+            js = (
+                src
+                + registration
+                + "\nif (window.mermaid) mermaid.initialize("
+                "{ startOnLoad: false, securityLevel: 'strict', theme: 'base',"
+                " fontFamily: 'Microsoft YaHei, Segoe UI, sans-serif', fontSize: 14,"
+                " themeVariables: {primaryColor:'#eef2ff',primaryTextColor:'#233047',primaryBorderColor:'#818cf8',"
+                " lineColor:'#64748b',secondaryColor:'#f0fdf4',tertiaryColor:'#f8fafc',edgeLabelBackground:'#ffffff'},"
+                " flowchart: {curve:'basis',nodeSpacing:24,rankSpacing:40,diagramPadding:16} });\n"
+                "if (typeof wbRenderMermaid === 'function') wbRenderMermaid();"
+            )
+        else:
+            js = (
+                "if (typeof wbMermaidUnavailable === 'function')"
+                " wbMermaidUnavailable();"
+            )
         self.web.page().runJavaScript(js)
 
     def update_transient(self, key: str, text: str) -> None:
@@ -4229,6 +4645,20 @@ class MarkdownPreview(QWidget):
             return
         html = f'<div class="transient-line" data-transient-key="{key}">{_html.escape(text)}</div>'
         self._inject_transient(key, html)
+
+    def update_stream(self, key: str, text: str) -> None:
+        """Display a temporary streaming message; the completed message is committed once."""
+        html = (f'<div class="stream-preview" style="white-space:pre-wrap" '
+                f'data-transient-key="{_html.escape(key, quote=True)}">{_html.escape(text)}</div>')
+        self._inject_transient(key, html)
+
+    def remove_transient(self, key: str) -> None:
+        key_json = json.dumps(key)
+        self.web.page().runJavaScript(f"""
+            document.querySelectorAll('[data-transient-key]').forEach(function(el) {{
+                if (el.getAttribute('data-transient-key') === {key_json}) el.remove();
+            }});
+        """)
 
     def _inject_transient(self, key: str, html: str) -> None:
         """通过 runJavaScript 把瞬态行插入页面：同 key 已存在则原地替换 outerHTML，
@@ -4276,7 +4706,8 @@ class MarkdownPreview(QWidget):
 
     def run_exec_internal(self, terminal_key: str, command: str,
                           on_finished: Callable | None = None,
-                          source_index: int | None = None) -> bool:
+                          source_index: int | None = None,
+                          context: tuple | None = None) -> bool:
         """在本预览内部一次性执行一条命令（隐藏 PTY，进程退出=完成）。
 
         - 结果块渲染在来源代码块（``source_index``）下方；``source_index=None``
@@ -4284,63 +4715,53 @@ class MarkdownPreview(QWidget):
         - ``on_finished(exit_code, output_path)`` 在作业完成时回调（UI 线程）；
           ``exit_code``：0=成功，非零=失败，-1=用户停止，路径空串=未落盘。
         - 返回是否受理（未知终端类型 / 空命令 = False，任务链按发送失败中断）。
+        - 同一围栏保留一个结果；运行中重复执行复用当前作业，结束后重跑更新原结果。
+        - 任务链可冻结 ``context``，切换步骤后继续把后续结果归到原步骤。
         """
-        job_id = self._exec_runner.run(terminal_key, command)
-        if not job_id:
-            return False
-        # 信号经队列回 UI 线程，最早也在本方法返回、事件循环再入后投递——
-        # 这里登记索引/回调无竞态
-        self._exec_job_index[job_id] = source_index
-        if on_finished is not None:
-            self._exec_callbacks[job_id] = on_finished
-        self._update_exec_result(job_id, "exec-running", "⏳ 运行中…", "", "")
-        return True
+        return self._exec_results.run(
+            self.execution_context() if context is None else context,
+            self._code_blocks, terminal_key, command,
+            source_index=source_index, on_finished=on_finished)
+
+    def execution_context(self) -> tuple:
+        """Snapshot the project/document/section owning a command chain's output."""
+        return (os.path.normcase(os.path.abspath(self._project_path)) if self._project_path else '',
+                self._document_path or self._document_url, self._execution_scope)
 
     def _on_exec_stop_requested(self, job_id: str) -> None:
-        """结果块「⏹ 停止」：只允许停**当前在跑**的作业（陈旧 job_id 不误停后继）"""
         if job_id and job_id == self._exec_runner.current_job_id():
             self._exec_runner.stop_current()
 
+    def _on_exec_delete_requested(self, result_id: str) -> None:
+        self._exec_results.delete(result_id, self.execution_context())
+
     def _on_exec_job_output(self, job_id: str, snapshot: str) -> None:
-        """中间输出快照：结果块正文原地覆盖（节流由 runner 负责）"""
-        if job_id not in self._exec_job_index:
-            return   # 未知作业（预览重建后遗留）或已完成（索引已弹出）
-        self._update_exec_result(job_id, "exec-running", "⏳ 运行中…",
-                                 _clip_for_display(snapshot), "")
+        self._exec_results.output(job_id, _clip_for_display(snapshot))
 
     def _on_exec_job_finished(self, job_id: str, code: int, path: str) -> None:
-        """作业完成：翻结果块终态 + 触发本地任务链回调（若有）"""
-        if job_id not in self._exec_job_index:
+        self._exec_results.finish(job_id, code, path)
+
+    def _display_exec_result(self, result) -> None:
+        if not self._page_ready or not self._page_initialized:
             return
-        self._exec_job_index.pop(job_id, None)
-        callback = self._exec_callbacks.pop(job_id, None)
-        if code == _STOPPED_EXIT:
-            state, status = "exec-stopped", "⏹ 已停止"
-        elif code == 0:
-            state, status = "exec-ok", "✅ exit 0"
-        else:
-            state, status = "exec-err", f"❌ exit {code}"
-        # 正文不动（runner 在 finished 紧前发了最终全量快照，队列保序先到）；
-        # 只刷状态行 + 落盘文件名提示
-        self._update_exec_result(job_id, state, status, None,
-                                 f"📄 {os.path.basename(path)}" if path else "")
-        if callback is not None:
-            try:
-                callback(code, path)
-            except Exception:  # noqa: BLE001 - 回调异常不波及预览状态机
-                import traceback
-                traceback.print_exc()
+        payload = self._exec_results.payload(result, self.execution_context(), self._code_blocks)
+        if payload is not None:
+            self.web.page().runJavaScript(
+                'if (typeof wbExecResult === "function") wbExecResult.apply(null, ' + json.dumps(payload) + ');')
 
-    def _update_exec_result(self, job_id: str, state: str, status_text: str,
-                            output: str | None, path_text: str) -> None:
-        """把一次执行结果状态写进页面（create-or-update，JS 见模板 wbExecResult）。
+    def _restore_exec_results(self) -> None:
+        results = self.__dict__.get('_exec_results')
+        if results is not None and self._page_initialized:
+            payloads = results.replay(self.execution_context(), self._code_blocks)
+            self.web.page().runJavaScript(
+                '(function(items) { if (typeof wbExecResult !== "function") return; '
+                'items.forEach(function(p) { wbExecResult.apply(null, p); }); })('
+                + json.dumps(payloads) + ');')
 
-        ``output=None`` 只刷状态行不动正文（完成时正文已是最终快照）。JSON 列表
-        编码承载全部参数（None→null 由 JS 侧判型），无字符串拼接转义问题。
-        """
-        payload = json.dumps([job_id, state, status_text, output, path_text,
-                              self._exec_job_index.get(job_id)])
-        self.web.page().runJavaScript(f"wbExecResult.apply(null, {payload});")
+    def _remove_exec_result(self, result_id: str) -> None:
+        if self._page_ready:
+            self.web.page().runJavaScript(
+                'if (typeof wbExecRemove === "function") wbExecRemove(' + json.dumps(result_id) + ');')
 
     def eventFilter(self, obj, event):
         """拦截键盘事件，处理 Ctrl+S 保存快捷键"""
@@ -4351,7 +4772,17 @@ class MarkdownPreview(QWidget):
 
             # Ctrl+S: 保存
             if key == Qt.Key.Key_S and modifiers == Qt.KeyboardModifier.ControlModifier:
-                self.save_requested.emit()
+                if self._inline_edit:
+                    # Qt consumes the native shortcut before Chromium's keydown.
+                    # Let the active prose/source editor run its normal save path.
+                    def saved(active):
+                        from PyQt6 import sip
+                        if not active and not sip.isdeleted(self):
+                            self.save_requested.emit()
+                    self.web.page().runJavaScript(
+                        'typeof wbSaveCurrentEdit === "function" && wbSaveCurrentEdit()',saved)
+                else:
+                    self.save_requested.emit()
                 return True
 
             # Ctrl+C: 复制（让 WebEngineView 自己处理）
@@ -4383,19 +4814,10 @@ class MarkdownPreview(QWidget):
         r'<!--\s*@OUTPUT_SHOW\s+(.+?)\s*-->'
     )
 
-    # URL 正则：匹配纯文本中的链接（非 Markdown 链接语法）
-    # 匹配 http://, https://, ftp://, file:// 等 URL
-    _URL_RE = re.compile(
-        r'(?<![\]\(])'  # 前面不是 ] 或 (（避免匹配 Markdown 链接语法）
-        r'(https?://|ftp://|file://)'
-        r'[^\s<>"\')\]]+'
-        r'(?<![.,;:!?\'\")])'  # 末尾不是标点符号
-    )
-
     # 代码块保护占位符（用于预处理阶段隔离代码块内容）
     _CODE_BLOCK_PLACEHOLDER_RE = re.compile(r'CODE_BLOCK_\d+')
     # 普通围栏代码块的成对配平（```/~~~ 开行 + 裸的等长同种闭行，均锚定行首）——
-    # 与 _FenceState / _PLUGIN_FENCE_RE 同一条规则。旧的 ```[\s\S]*?``` 不锚定
+    # 插件已在此前由共享扫描器提取；这里仅保护普通代码。旧的 ```[\s\S]*?``` 不锚定
     # 行首，正文里**行中出现** ```（如 `cd x // 见```备注` 的注释）会被误当闭合、
     # 把代码块从中间截断，截断后的剩余部分暴露给预处理（# 标题被当文档结构）。
     _FENCED_BLOCK_PROTECT_RE = re.compile(
@@ -4467,8 +4889,14 @@ class MarkdownPreview(QWidget):
         """
         idx = len(self._edit_sources)
         self._edit_sources.append(
-            {"kind": kind, "raw": raw, "nth": original[:offset].count(raw)}
+            {"kind": kind, "raw": raw, "nth": original[:offset].count(raw), "offset": offset}
         )
+        return idx
+
+    def _register_prose_gap(self, start: int, end: int) -> int:
+        idx = len(self._edit_sources)
+        self._edit_sources.append(dict(kind='prose-gap', raw=self._buffer[start:end], nth=0,
+                                       offset=start, end=end, document=self._buffer))
         return idx
 
     def _mark_editable(self, html: str, idx: int) -> str:
@@ -4483,7 +4911,7 @@ class MarkdownPreview(QWidget):
     def _scan_plain_code_fences(self, text: str) -> list[dict]:
         """扫描**顶层**普通代码围栏（未注册 info / 无 info / ~~~ 围栏）。
 
-        与 `_PLUGIN_FENCE_RE` 的分工对齐：只有「反引号 + 已注册 info」的围栏是
+        与插件扫描器的分工对齐：只有「反引号 + 已注册 info」的围栏是
         插件块（登记走 token_spans 那条路）；其余围栏由 `_protect_code_blocks`
         保护、md_lib 渲染成顶层 <pre><code>，就是这里的 code 单元。闭合判定与
         ``core.md_plugins.task_list._FenceState`` 同规则：裸的、等长同种的闭合行。
@@ -4492,6 +4920,7 @@ class MarkdownPreview(QWidget):
         标记时还是 TASK_LIST 占位 token，其内部代码块不会出现在 10.5 步的 html
         里，若仍产出单元会造成指针错位。
         """
+        from core.md_plugins.fences import fence_end
         units: list[dict] = []
         lines = text.splitlines(keepends=True)
         offsets: list[int] = []
@@ -4513,12 +4942,8 @@ class MarkdownPreview(QWidget):
                 i += 1
                 continue
             mark, rest = m.group("mark"), m.group("rest").strip()
-            close = -1
-            for j in range(i + 1, n):
-                if lines[j].strip() == mark:
-                    close = j
-                    break
-            if close < 0:
+            close = fence_end(lines, i)
+            if close == n:
                 break  # 未闭合围栏不会被渲染成代码块，之后的行也一并放弃
             info = rest.split()[0] if rest.split() else ""
             is_plugin = mark.startswith("`") and bool(info) and plugin_get(info) is not None
@@ -4588,6 +5013,9 @@ class MarkdownPreview(QWidget):
 
     def _markdown_to_html(self, text: str) -> str:
         """Markdown 转 HTML，处理 @LESSON 指令并添加执行按钮"""
+        if self._standard_document:
+            from core.markdown.documents import render_document_markdown
+            return _lazy_img_attrs(render_document_markdown(text, self._document_url))
         # 就地编辑登记一律以**原始文本**的字符偏移为准（提交时要在编辑区原文里
         # find-and-splice）：extract / protect 都会改行号，先留底。
         original = text
@@ -4670,8 +5098,8 @@ class MarkdownPreview(QWidget):
         # 9. 恢复代码块占位符（任务正文占位符已随章节剥离并恢复，这里只恢复剩余的主文本占位符）
         text = self._restore_code_blocks(text, code_placeholders)
 
-        # 10. 使用 markdown 库转换基础 HTML
-        html = md_lib.markdown(text, extensions=["extra", "tables", "fenced_code", "toc", "sane_lists"])
+        # 10. 单次换行也保留为可见换行，与源码编辑和就地编辑的分行一致。
+        html = md_lib.markdown(text, extensions=["extra", "tables", "fenced_code", "toc", "sane_lists", "nl2br"])
 
         # 步骤页的首行标题是任务树标题的唯一右侧呈现。给标题自身标记
         # 精确的源码范围，双击时只编辑标题行，而不是整篇文档。
@@ -4680,9 +5108,13 @@ class MarkdownPreview(QWidget):
             heading = re.match(r"^(#{1,6})[ \t]+\S.*$", first_line)
             rendered = re.match(r"<h([1-6])\b[^>]*>", html)
             if heading and rendered and len(heading.group(1)) == int(rendered.group(1)):
+                import base64
                 idx = self._register_edit_source("heading", first_line, original, 0)
+                opening = self._mark_editable(html[rendered.start():rendered.end()], idx)
+                encoded = base64.b64encode(first_line.encode('utf-8')).decode('ascii')
+                opening = opening[:-1] + f' data-wb-prose-heading data-wb-prose-source="{encoded}">'
                 html = (html[:rendered.start()]
-                        + self._mark_editable(html[rendered.start():rendered.end()], idx)
+                        + opening
                         + html[rendered.end():])
 
         # 10.5 就地编辑标记（仅开启时）——普通代码块的 <pre> 注入 data-wb-edit。
@@ -4705,7 +5137,18 @@ class MarkdownPreview(QWidget):
             from core.markdown.prose import restore_prose
             html = restore_prose(html, prose_tokens)
 
-        return html
+        if self._inline_edit and 'task-item-body' in html:
+            from core.markdown.task_prose import mark_task_prose
+            from ui.markdown_fragments import render_prose_fragment
+            html = mark_task_prose(html, original, self._edit_sources,
+                lambda raw: render_prose_fragment(self, raw),
+                lambda raw, offset: self._register_edit_source('prose', raw, original, offset))
+
+        # 13. 图片懒加载（Typora 同款）：渲染产物里的 <img> 统一补
+        #     loading="lazy" decoding="async"，首渲染不再同步解码全部截图。
+        #     放最后一步：任务 token / 插件围栏还原之后的完整 HTML 一次过，
+        #     单遍正则、幂等（增量路径 _inject_dom 会再过一遍，无重复）。
+        return _lazy_img_attrs(html)
 
     def _process_task_sections(
         self,
@@ -4870,7 +5313,7 @@ class MarkdownPreview(QWidget):
         body = dedent(body)
         return md_lib.markdown(
             body,
-            extensions=["extra", "tables", "fenced_code", "toc", "sane_lists"],
+            extensions=["extra", "tables", "fenced_code", "toc", "sane_lists", "nl2br"],
         )
 
     def _sync_incremental_markdown(self, updated_markdown: str) -> None:
@@ -4891,6 +5334,22 @@ class MarkdownPreview(QWidget):
                            None, old_lines, new_lines, autojunk=False).get_opcodes() if tag != 'equal']
             rebased = []
             for entry in entries:
+                if entry.get('kind') == 'document':
+                    rebased.append({**entry, 'raw': updated_markdown, 'offset': 0, 'nth': 0})
+                    continue
+                if entry.get('kind') == 'prose-gap':
+                    start, end = entry['offset'], entry['end']
+                    shift, valid = 0, entry['document'] == original
+                    for _, i, j, a, b in changes:
+                        if j <= start:
+                            shift += (b - a) - (j - i)
+                        elif i < end:
+                            valid = False
+                    new_start, new_end = start + shift, end + shift
+                    if valid and updated_markdown[new_start:new_end] == entry['raw']:
+                        entry = {**entry, 'offset': new_start, 'end': new_end, 'document': updated_markdown}
+                    rebased.append(entry)
+                    continue
                 raw = entry["raw"]
                 start = -1
                 offset = 0
@@ -4925,32 +5384,18 @@ class MarkdownPreview(QWidget):
                 if updated_markdown[new_start:new_start + len(raw)] != raw:
                     raw = ""
                 rebased.append({**entry, "raw": raw,
+                                "offset": new_start,
                                 "nth": updated_markdown[:new_start].count(raw) if raw else 0})
             self._edit_sources = rebased
             # The context menu reads these DOM attributes, not _edit_sources.
             # Keep both copies in sync after AI conclusions/status patches.
             if self._page_ready:
                 import base64
-                from core.md_plugins.process import _PLUGIN_FENCE_RE
-                from core.md_plugins.plugin import get
-                def sources(raw):
-                    found = []
-                    for match in _PLUGIN_FENCE_RE.finditer(raw):
-                        plugin = get(match['info'])
-                        if plugin is None:
-                            continue
-                        found.append((match['info'], base64.b64encode(match[0].encode('utf-8')).decode('ascii')))
-                        if plugin.container:
-                            found.extend(sources(match['body']))
-                    return found
-                patches = []
-                for index, (before, after) in enumerate(zip(entries, rebased)):
-                    if before.get('kind') != 'plugin' or not after['raw']:
-                        continue
-                    old, new = sources(before['raw']), sources(after['raw'])
-                    if [x[0] for x in old] == [x[0] for x in new]:
-                        patches.append([index, [[a[1], b[1]] for a, b in zip(old, new)]])
-                self.web.page().runJavaScript('''(function(patches) {
+                from core.markdown.source_updates import plugin_source_updates
+                patches = plugin_source_updates(entries, rebased)
+                prose_sources = [[index, base64.b64encode(entry['raw'].encode('utf-8')).decode('ascii')]
+                                 for index, entry in enumerate(rebased) if entry.get('kind') == 'prose']
+                self.web.page().runJavaScript('''(function(patches, proseSources) {
                     patches.forEach(function(patch) {
                         var block = document.querySelector('[data-wb-edit="' + patch[0] + '"]');
                         if (!block) return;
@@ -4967,7 +5412,11 @@ class MarkdownPreview(QWidget):
                             }
                         });
                     });
-                })(''' + json.dumps(patches) + ');')
+                    proseSources.forEach(function(patch) {
+                        var block = document.querySelector('[data-wb-edit="' + patch[0] + '"]');
+                        if (block) block.dataset.wbProseSource = patch[1];
+                    });
+                })(''' + json.dumps(patches) + ', ' + json.dumps(prose_sources) + ');')
         self._buffer = updated_markdown
         self._append_log = [("md", updated_markdown)]
         self._rendered_buffer = updated_markdown
@@ -5065,7 +5514,7 @@ class MarkdownPreview(QWidget):
             return
         rendered = md_lib.markdown(
             conclusion,
-            extensions=["extra", "tables", "fenced_code", "sane_lists"],
+            extensions=["extra", "tables", "fenced_code", "sane_lists", "nl2br"],
         )
         js = f"""
         (function() {{
@@ -5234,7 +5683,8 @@ class MarkdownPreview(QWidget):
 
         Args:
             name: 流水线名（对应 ``.flow-block[data-flow-name]`` 与按钮的 data-flow-name）
-            state: ``running`` / ``done`` / ``halted`` / ``idle``（见 ui/pipeline_runner.py）
+            state: ``running`` / ``done`` / ``warn`` / ``halted`` / ``idle``（见
+                ui/pipeline_runner.py；``warn`` = 已执行完毕但有节点未通过验收）
             detail: 按钮文字后缀（如 ``2/5`` 或中断原因），空则用默认文案。
             task_title: 归属任务标题；给定时**只切这次调用**的按钮（同一条流水线被多个
                 任务引用时，另一个调用处的按钮不该跟着变）。
@@ -5259,26 +5709,42 @@ class MarkdownPreview(QWidget):
             var detail = {detail_json};
             var wantTask = {task_json};
             var labels = {{
-                running: '⏳ 执行中',
-                done: '✅ 已完成',
-                halted: '⛔ 已中断',
-                idle: '▶ 执行流程'
+                running: '⏳',
+                done: '✅',
+                warn: '⚠️',
+                halted: '⛔',
+                idle: '▶'
             }};
-            var btns = document.querySelectorAll('.flow-run-btn');
+            // 纯 icon 按钮：执行态/中断原因放 title，悬停可见（功能名打头）
+            var titles = {{
+                running: '执行流程 · 执行中',
+                done: '执行流程 · 已完成',
+                warn: '执行流程 · 已执行完毕（有节点未通过验收）',
+                halted: '执行流程 · 已中断',
+                idle: '执行流程：由宿主逐节点依次执行该流水线（每个节点一次 AI 调用，共享同一会话）'
+            }};
+            var btns = document.querySelectorAll('.flow-run-btn, .flow-restart-btn');
             for (var i = 0; i < btns.length; i++) {{
                 var b = btns[i];
                 if (b.closest('[data-plugin-instance]')) continue;
                 if (b.getAttribute('data-flow-name') !== name) continue;
                 // 给了任务标题就只切这次调用——同一条流水线被两个任务引用时，
                 // 另一个调用处的按钮不该跟着变
-                if (wantTask && (b.getAttribute('data-flow-task') || '') !== wantTask) continue;
-                b.classList.remove('flow-running', 'flow-done', 'flow-halted');
+                if ((b.getAttribute('data-flow-task') || '') !== wantTask) continue;
+                if (b.classList.contains('flow-restart-btn')) {{
+                    b.disabled = state === 'running';
+                    continue;
+                }}
+                b.classList.remove('flow-running', 'flow-done', 'flow-warn', 'flow-halted');
                 if (state === 'running') b.classList.add('flow-running');
                 else if (state === 'done') b.classList.add('flow-done');
+                else if (state === 'warn') b.classList.add('flow-warn');
                 else if (state === 'halted') b.classList.add('flow-halted');
                 var text = labels[state] || labels.idle;
-                if (detail) text += ' ' + detail;
+                var title = titles[state] || titles.idle;
+                if (detail) {{ text += ' ' + detail; title += '：' + detail; }}
                 b.textContent = text;
+                b.title = title;
                 if (state === 'running') b.setAttribute('disabled', 'disabled');
                 else b.removeAttribute('disabled');
             }}
@@ -5571,49 +6037,10 @@ class MarkdownPreview(QWidget):
 
         return self._OUTPUT_SHOW_RE.sub(_replace_show, text)
 
-    # 行内代码正则：匹配 `...` 或 ``...`` 包裹的内容
-    _INLINE_CODE_RE = re.compile(r'`[^`]+`')
-    # 引用块行正则：匹配以 > 开头的行（包括 > 后的空格）
-    _BLOCKQUOTE_RE = re.compile(r'^>[ \t].*$', re.MULTILINE)
-
     def _auto_link_urls(self, text: str) -> str:
-        """
-        自动将纯文本中的 URL 转换为 Markdown 链接语法 [text](url)。
-
-        只转换未被 Markdown 链接语法包裹的 URL，避免重复转换。
-        支持的协议：http://, https://, ftp://, file://
-
-        跳过以下区域中的 URL：
-        - 代码块（``` 或 ~~~ 包裹的内容）
-        - 行内代码（`...` 包裹的内容）
-        - 引用块（> 开头的行）
-        避免代码/配置中的 URL 被转成链接，导致显示异常或执行错误。
-        """
-        import html as _html
-
-        def _replace_url(match):
-            url = match.group(0)
-            # 保留原始 URL 作为链接文本
-            return f"[{url}]({url})"
-
-        # 保护区域正则：匹配 fenced code block、inline code、blockquote 行
-        # 按优先级排序：先匹配 fenced code block（跨行），再匹配其他
-        _PROTECTED_RE = re.compile(
-            r'(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`]+`|^>[ \t].*$)',
-            re.MULTILINE
-        )
-
-        result_parts = []
-        last_end = 0
-        for m in _PROTECTED_RE.finditer(text):
-            # 替换保护区域之前的普通文本
-            result_parts.append(self._URL_RE.sub(_replace_url, text[last_end:m.start()]))
-            # 保护区域原样保留
-            result_parts.append(m.group(0))
-            last_end = m.end()
-        # 替换最后一段普通文本
-        result_parts.append(self._URL_RE.sub(_replace_url, text[last_end:]))
-        return "".join(result_parts)
+        """Link bare URLs without rewriting references, HTML or existing links."""
+        from core.markdown.linkify import auto_link_urls
+        return auto_link_urls(text)
 
 
 class MarkdownTextEdit(QWebEngineView):
@@ -5637,6 +6064,8 @@ class MarkdownTextEdit(QWebEngineView):
     <meta charset="utf-8">
     <style>@@GITHUB_MARKDOWN_CSS@@</style>
     <style>@@HIGHLIGHT_GITHUB_CSS@@</style>
+    <style>@@MARKDOWN_BASE_CSS@@</style>
+    <style id="wb-user-css">@@USER_CSS@@</style>
     <script>@@HIGHLIGHT_JS@@</script>
     <script>@@MARKED_JS@@</script>
     <script>
@@ -5662,6 +6091,10 @@ class MarkdownTextEdit(QWebEngineView):
             // 使用 marked.js 解析完整 Markdown
             var html = marked.parse(mdText, { breaks: true, gfm: true });
 
+            // 图片懒加载（与 MarkdownPreview 的 _lazy_img_attrs 同款）
+            html = html.replace(/<img(?![^>]*loading=)/g,
+                '<img loading="lazy" decoding="async"');
+
             // 替换内容
             document.getElementById('content-container').innerHTML = html;
 
@@ -5679,23 +6112,15 @@ class MarkdownTextEdit(QWebEngineView):
             }
         }
     </script>
-    <style>
-        body {
-            font-family: "Microsoft YaHei", -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
-            padding: 12px 20px;
-            max-width: 900px;
-            margin: auto;
-        }
-        .markdown-body { font-size: 13px; line-height: 1.5; }
-        pre code { font-family: 'Consolas', 'Courier New', 'Microsoft YaHei', monospace; }
-    </style>
 </head>
-<body class="markdown-body">
+<body class="markdown-body wb-streaming">
 <div id="content-container"></div>
 </body>
 </html>"""
             .replace("@@GITHUB_MARKDOWN_CSS@@", _read_asset("github-markdown.min.css"))
             .replace("@@HIGHLIGHT_GITHUB_CSS@@", _read_asset("highlight-github.min.css"))
+            .replace("@@MARKDOWN_BASE_CSS@@", _read_asset("markdown_base.css"))
+            .replace("@@USER_CSS@@", _read_user_css())
             .replace("@@HIGHLIGHT_JS@@", _read_asset("highlight.min.js"))
             .replace("@@MARKED_JS@@", _read_asset("marked.min.js"))
         )

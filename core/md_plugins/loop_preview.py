@@ -42,13 +42,13 @@ def render_progress(spec, plan, root='', ctx=None):
     for i, row in enumerate(rows):
         from core.analysis_owner import analysis_button
         parts.append(f'<details class="loop-item" data-loop-row="{i}" data-loop-repository="{i}">'
-                     f'<summary class="loop-item-heading"><span class="loop-item-info"><strong>{escape(row["item"])}</strong><span class="loop-item-meta">'
+                     f'<summary class="loop-item-heading"><span class="loop-item-info"><strong class="loop-item-title" title="{escape(row["item"],quote=True)}">{escape(row["item"])}</strong><span class="loop-item-meta">'
                      f'<span data-loop-status>{escape(row_status_label(row,plan["steps"]))}</span> '
                      f'<span data-loop-count>{completed_count(row,plan["steps"])}/{len(plan["steps"])}</span>'
                      f'<span data-loop-completed>上次完成：{escape(completion_time_label(row))}</span></span></span>'
-                     f'<span class="task-item-actions loop-item-actions">'
-                     f'<button class="flow-run-btn" data-loop-key="{spec.key}" data-loop-action="retry:{i}" '
-                     f'onclick="event.preventDefault(); event.stopPropagation(); onLoopActionClick(this)">重新执行此项</button>')
+                     f'<span class="loop-item-actions">'
+                     f'<button type="button" class="flow-run-btn" title="重新执行此项" aria-label="重新执行此项" data-loop-key="{spec.key}" data-loop-action="retry:{i}" '
+                     f'onclick="event.preventDefault(); event.stopPropagation(); onLoopActionClick(this)">↻</button>')
         from .task_list import STATUS_ALL, status_label
         states = node_states(row, plan['steps'])
         parts.append(analysis_button('loop', spec.name, row['index'], row['item']))

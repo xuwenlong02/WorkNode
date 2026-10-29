@@ -1,0 +1,16 @@
+{
+  "repository": "https://github.com/lucide-icons/lucide",
+  "commit": "e8f86fc2d2b35d62c8f7848f89068586755c73e7",
+  "files": {
+    "icons/smartphone.svg": "f9fdb700b50feb5fc6436f53eb9813e9eb56a9071ac4cdcba69c7f7c1c13877d",
+    "icons/car-front.svg": "9a0f210d67464e67dcf0bb17efced326ebe9df662905336428d720c071f9f739",
+    "icons/bluetooth.svg": "f2bf3d88cf608834dc389f01b1ee41fdb7bf3656dabef69632c60d5498f3bf29",
+    "icons/wifi.svg": "5c4c795d014fa95d1e1038362df44a0f0f32ded9cb08c833ae72419ebadc9a91",
+    "icons/usb.svg": "6d3feae2abc694973d7dc8000a7016688306b82530426288c163257ac90d3e21",
+    "icons/router.svg": "6266881cf691541259ea5e07e5e40ffeba1f61b95c76707d967ebe7827414428",
+    "icons/cloud.svg": "28a34022ed00177eb1f218eea5d2b7af30d09b529187fe32219e4dd8ea2b9740",
+    "icons/server.svg": "f7bea54b609dc488f3b848995014041846b2443fd2a880653e9e583d7a034f61",
+    "icons/database.svg": "471eb14bc8d144896a82dfc4aa9daf350f769f0896f4bef33e50aabdbb51130d",
+    "icons/monitor.svg": "d1a443233345724859de8e4fb48968ba91e885e12ddbd710701548bd91b39428"
+  }
+}

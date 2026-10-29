@@ -103,16 +103,18 @@ def main() -> int:
     # ══════════════════ 1. 导航/页面契约（源码守卫 + ProjectWorkTab 行为） ══════════════════
     src = read_src(root, "ui", "main_window.py")
     nsrc = read_src(root, "ui", "components", "nav_sidebar.py")
-    check("1a 导航 5 项、无「代码开发」（合并进项目 Tab，勿回退成独立页）",
-          'PAGE_ORDER = ["start", "products", "repos", "skills", "settings"]' in nsrc
+    check("1a 导航含设备管理/开发助手，无独立「代码开发」",
+          'PAGE_ORDER = ["start", "products", "repos", "skills", "devices", "assistants", "settings"]' in nsrc
           and '("code", "代码开发"' not in nsrc
           and 'PAGE_ORDER = ["start", "code"' not in nsrc)
     check("1b _build_page_actions：code 项已删、索引连续重排",
           '("start", "🚀 开始工作", 0)' in src
           and '("products", "📦 工作产出", 1)' in src
-          and '("repos", "📚 库管理", 2)' in src
+          and '("repos", "📚 仓库管理", 2)' in src
           and '("skills", "🧩 SKILL管理", 3)' in src
-          and '("skill_settings", "⚙️ 设置", 4)' in src
+          and '("devices", "📱 设备管理", 4)' in src
+          and '("assistants", "🛠️ 开发助手", 5)' in src
+          and '("skill_settings", "⚙️ 设置", 6)' in src
           and '("code", "💻 代码开发"' not in src)
     check("1c 独立页三件套整体删除（残留即错）",
           all(tok not in src for tok in (

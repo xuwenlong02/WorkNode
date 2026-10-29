@@ -11,7 +11,7 @@ from PyQt6.QtCore import QObject, QTimer, pyqtSlot
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QLabel, QPushButton,
                             QTableWidget, QTableWidgetItem, QPlainTextEdit, QTextBrowser, QMessageBox, QComboBox)
 
-from core.md_plugins.loop import find_loops, execution_plan
+from core.md_plugins.loop import find_loops, loop_for_key, execution_plan
 from core.project.predefined_tasks import project_definition_document
 from core.ai_module.options_builder import check_input_length
 from ui.loop_runner import LoopRunner
@@ -141,14 +141,18 @@ class LoopController(QObject):
             if existing and not existing['runner'].active and (existing.get('inflight') or any(not event.is_set() for event in existing.get('cancellations', []))):
                 raise ValueError('上次运行仍在结束，请等待取消完成后再继续，避免复用仍被占用的会话')
             # Resolve from the current source, never execute a payload supplied by the browser.
-            matches = [spec for spec in find_loops(panel.editor.document_text()) if spec.key == key]
-            if len(matches) != 1:
-                raise ValueError('循环块已变更或存在完全相同的重复块，请刷新预览并为各循环设置不同名称')
-            spec = matches[0]
             source = panel.editor.document_text()
-            from core.md_plugins.prompt_context import enclosing_task_prose
-            task_context = enclosing_task_prose(source, lambda text: any(s.key == key for s in find_loops(text)))
             document = project_definition_document(source, str(root))
+            spec = loop_for_key(source, key, document)
+            if spec.instance_id and any(
+                    location == str(root) and old_key != key and
+                    getattr(state.get('spec'), 'instance_id', '') == spec.instance_id and
+                    (state['runner'].active or state.get('inflight') or
+                     any(not event.is_set() for event in state.get('cancellations', [])))
+                    for (location, old_key), state in self.runs.items()):
+                raise ValueError('此循环引用的旧版本仍在运行或停止中，请等待结束后再执行新配置')
+            from core.md_plugins.prompt_context import enclosing_task_prose, task_prose
+            task_context = enclosing_task_prose(source, lambda text: any(s.key == key for s in find_loops(text, document)))
             plan = execution_plan(spec, document)
             steps = plan['steps']
             if not steps:
@@ -221,7 +225,7 @@ class LoopController(QObject):
                     return
                 current_spec = state['spec']
                 data = dict(version=2, fingerprint=plan_fingerprint(current_spec, plan, skill_source), plan=plan, resumed_from=str(source_path or ''),
-                            name=current_spec.name, definition=current_spec.__dict__, steps=[s[0] for s in steps],
+                            name=current_spec.name, definition=current_spec.definition, steps=[s[0] for s in steps],
                             active=state['runner'].active, rows=state['runner'].rows,
                             updated_at=datetime.now().isoformat(timespec='seconds'))
                 temporary = path.with_suffix('.tmp')
@@ -302,7 +306,7 @@ class LoopController(QObject):
                 if task_context:
                     prompt = '当前任务正文：\n' + task_context + '\n\n' + prompt
                 if selected['user_input']:
-                    prompt += '\n\n本次执行补充要求：\n' + selected['user_input']
+                    prompt += '\n\n本次执行补充要求：\n' + task_prose(selected['user_input'])
                 ok, error = check_input_length(prompt, system)
                 if not ok:
                     raise ValueError(error)
@@ -326,7 +330,7 @@ class LoopController(QObject):
                         permission_mode=selected['permission'], run_options_override=selected['options'],
                         on_result=on_result, on_finished=finished_run,
                         manage_running=False, run_label=f'{spec.name} [{row["index"]}/{len(spec.items)}] {node}',
-                        analysis_owner=owner_key('loop', spec.name, row['index'], row['item']),
+                        analysis_owner=owner_key('loop', spec.instance_id or spec.name, row['index'], row['item']),
                         session_resume_id=row['session_id'], session_sink=session_ready,
                         session_title=f'{spec.name} · {row["item"]}', cwd_override=str(cwd),
                         skills_override=list(dict.fromkeys([spec.target, *selected['options'].get('skills', [])]))
@@ -378,8 +382,9 @@ class LoopController(QObject):
         if getattr(editor, '_pending_preview_edit', None):
             raise ValueError('请先保存正在编辑的内容，再调整并发数')
         before_doc = project_definition_document(editor.document_text(), str(root))
+        loop_for_key(editor.document_text(), key, before_doc)
         raw = editor.detail_edit.toPlainText()
-        updated, spec = change_concurrency(raw, key, value)
+        updated, spec = change_concurrency(raw, key, value, before_doc)
         entry = self.runs.get((str(root), key))
         if entry and entry['runner'].active and entry.get('document') != before_doc:
             raise ValueError('运行定义已发生其他变化，请先结束旧循环')
@@ -425,6 +430,8 @@ class LoopController(QObject):
                 });
                 var input=block.querySelector('[data-loop-concurrency]');
                 if(input)input.value=value;
+                var output=block.querySelector('[data-loop-concurrency-value]');
+                if(output)output.value=value;
             });
         })(''' + ','.join(json.dumps(v) for v in (key, spec.key, value)) + ');')
         self.feedback(spec.key, f'并发数已保存为 {value}；已启动任务继续执行，后续任务按新上限调度')
@@ -438,11 +445,9 @@ class LoopController(QObject):
                       any(not e.is_set() for e in entry.get('cancellations', []))):
             raise ValueError('循环仍在运行或停止中，请结束后再修改状态')
         document = self.panel.editor.document_text()
-        matches = [s for s in find_loops(document) if s.key == key]
-        if len(matches) != 1:
-            raise ValueError('循环定义已变化，请刷新预览')
-        spec = matches[0]
-        plan = execution_plan(spec, project_definition_document(document, str(root)))
+        lookup = project_definition_document(document, str(root))
+        spec = loop_for_key(document, key, lookup)
+        plan = execution_plan(spec, lookup)
         skill_source = ''
         if spec.executor == 'skill':
             from core.ai_module import ai_config
@@ -466,7 +471,7 @@ class LoopController(QObject):
             data = {}
             rows = [dict(item=item, index=i+1, status='pending', step=0,
                          results=[], session_id='') for i, item in enumerate(spec.ordered_items)]
-        data.update(version=2, name=spec.name, definition=spec.__dict__, plan=plan,
+        data.update(version=2, name=spec.name, definition=spec.definition, plan=plan,
                     fingerprint=fingerprint, steps=[n for n, _ in plan['steps']], rows=rows)
         data = set_node_status(data, index, node, status, '用户修改状态：' + status_label(status))
         data['resumed_from'] = str(source or '')
@@ -494,7 +499,7 @@ class LoopController(QObject):
         current_spec, current_plan = None, None
         if hasattr(self.panel.editor, 'document_text'):
             text = self.panel.editor.document_text()
-            matches = [s for s in find_loops(text) if s.key == key]
+            matches = [s for s in find_loops(text, project_definition_document(text, str(root))) if s.key == key]
             if len(matches) == 1:
                 current_spec = matches[0]
                 try:
@@ -559,7 +564,7 @@ class LoopController(QObject):
                         cache['file_key'] = file_key
                     data = cache['data']
                     if not path and current_spec and current_plan:
-                        data = dict(version=2, name=current_spec.name, definition=current_spec.__dict__, plan=current_plan,
+                        data = dict(version=2, name=current_spec.name, definition=current_spec.definition, plan=current_plan,
                             fingerprint=plan_fingerprint(current_spec,current_plan), steps=[n for n,_ in current_plan['steps']],
                             rows=[dict(item=item,index=i+1,status='pending',step=0,results=[],session_id='')
                                   for i,item in enumerate(current_spec.ordered_items)])
@@ -726,7 +731,7 @@ class LoopController(QObject):
                     data = json.loads(Path(source).read_text(encoding='utf-8')) if source else deepcopy(cache['data'])
                     if current_plan and cache['plan'] == current_plan:
                         rows = restore_rows(data, current_spec, current_plan, plan_fingerprint(current_spec, current_plan))
-                        data = dict(data, rows=rows, plan=current_plan, definition=current_spec.__dict__,
+                        data = dict(data, rows=rows, plan=current_plan, definition=current_spec.definition,
                                     fingerprint=plan_fingerprint(current_spec, current_plan), steps=[n for n,_ in current_plan['steps']])
                     if mode.currentIndex()==1:
                         data = confirm_progress(data, index, progress.currentData(), reason.toPlainText())

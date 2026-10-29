@@ -133,7 +133,7 @@ def main() -> int:
                      "_restart_output_idle_timer", "_on_output_area_context_changed",
                      "_create_drawer_strip", "_on_drawer_strip_clicked",
                      "_sync_drawer_strip_arrow", "_resize_output_docks_default",
-                     "_save_layout", "_load_layout", "_on_save_layout_action",
+                     "_save_layout", "_load_layout", "_restore_dock_layout", "_on_save_layout_action",
                      "_on_reset_layout_action",
                      "_apply_nav_page_state", "_apply_nav_width_if_needed",
                      "_nav_key_for_index", "_toggle_nav_fold",
@@ -590,9 +590,9 @@ def main() -> int:
     # 卫生双管；布局 contract ⑦
     check("4p 几何双门槛：_inspect_geometry_blob 校验 + 保存卫生（最大化不覆写）",
           "def _inspect_geometry_blob" in src
-          and "self._inspect_geometry_blob(geometry)" in src
-          and 'settings.setValue("layout_maximized", maximized)' in src
-          and "self.normalGeometry()" in src
+          and "return inspect_geometry_blob(geometry)" in src
+          and "save_window_geometry(self, settings)" in src
+          and "restore_window_geometry(self, settings)" in src
           and "Qt.WindowState.WindowMaximized" in src)
 
     print(f"\n=== view_layout: {PASSED} passed, {FAILED} failed ===")

@@ -2,10 +2,8 @@
 
 import os
 import json
-import shutil
 import threading
 import time
-from dataclasses import dataclass, field
 from functools import partial
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget,
@@ -16,7 +14,7 @@ from PyQt6.QtWidgets import (
     QMenuBar, QMenu, QPushButton, QHBoxLayout, QStyle,
 )
 from typing import Callable, Optional
-from PyQt6.QtCore import Qt, QSize, pyqtSignal, QSettings, QByteArray, QTimer
+from PyQt6.QtCore import Qt, QSize, pyqtSignal, QSettings, QByteArray, QTimer, QUrl
 from PyQt6.QtGui import QAction, QActionGroup, QKeySequence, QTextDocument
 
 from ui.start_work import StartWorkPanel
@@ -25,8 +23,16 @@ from ui.work_products import WorkProductsPanel
 from ui.repo_manager import RepoManagerPanel
 from ui.skill_manager import SkillManagerPanel
 from ui.settings_panel import SettingsPanel
+from ui.device_manager import DeviceManagerPanel
+from ui.window_placement import inspect_geometry_blob, restore_window_geometry, save_window_geometry
+from ui.settings_store import app_settings
+from ui.components.device_status import DeviceStatusBar
+from ui.development_assistants import DevelopmentAssistantsPanel
 # from ui.knowledge_base_panel import KnowledgeBasePanel
-from ui.terminal_widget import TerminalWidget, find_git_bash
+from ui.terminal_widget import TerminalWidget
+from core.terminal.profiles import TerminalProfile, discover_profiles, validate_profile
+from config.terminal_profiles import load_terminal_profiles, save_terminal_profiles
+from utils.async_worker import run_cpu
 from ui.markdown_preview import MarkdownPreview
 from ui.components.desktop_toast import DesktopToast
 from ui.components.card_notification import CardNotificationWindow
@@ -50,6 +56,7 @@ from core.ai_module import (
     ClaudeConfig,
 )
 from core.ai_module.task_queue import TASK_TOOLS
+from core.ai_module.utils import sanitize_output_text
 from core.ai_module.constants import DEFAULT_AUTO_HANDOFF_TOKENS
 from core.ai_module.last_run import write_last_run
 from core.ai_module.ai_output import (
@@ -84,90 +91,6 @@ _CODE_DEV_AI_IDLE_QSS = (
     "background-color: #10a37f; color: white; font-weight: bold; padding: 6px 16px;"
 )
 
-
-# ──────────────────────────── 终端注册表 ────────────────────────────
-
-@dataclass
-class TerminalEntry:
-    """单个终端的注册信息（可用性检查 + 构造器描述，多项目并行后 Dock 与
-    控件按 workspace 惰性创建，不再挂 MainWindow 属性）。
-
-    新增终端类型只需在 TERMINAL_REGISTRY 中添加一项即可，无需修改其他代码。
-    """
-    key: str                          # 内部标识（如 "powershell"）
-    display_name: str                 # 显示名称（如 "PowerShell"）
-    aliases: list[str] = field(default_factory=list)  # 外部别名（如 ["ps", "pwsh"]）
-    # check_available: 返回 True 表示终端可用；None 表示始终可用
-    check_available: Callable[[], bool] | None = None
-    # build_widget: 创建 TerminalWidget 实例；None 表示使用默认构建方式
-    build_widget: Callable[[], TerminalWidget] | None = None
-
-    def matches(self, terminal_type: str) -> bool:
-        """判断给定的终端类型字符串是否匹配此终端。"""
-        t = terminal_type.lower()
-        if t == self.key.lower():
-            return True
-        for alias in self.aliases:
-            if t == alias.lower():
-                return True
-        return False
-
-
-def find_terminal_entry(terminal_type: str) -> TerminalEntry | None:
-    """按终端类型字符串（含别名）查注册表项。"""
-    for entry in TERMINAL_REGISTRY:
-        if entry.matches(terminal_type):
-            return entry
-    return None
-
-
-# ── 可用性检查函数 ──
-
-def _check_powershell_available() -> bool:
-    return shutil.which("powershell.exe") is not None
-
-
-def _check_wsl_available() -> bool:
-    return shutil.which("wsl.exe") is not None
-
-
-def _check_gitbash_available() -> bool:
-    path = find_git_bash()
-    return path != "bash" and os.path.isfile(path)
-
-
-def _build_powershell_widget() -> TerminalWidget:
-    return TerminalWidget("PowerShell", "powershell.exe", [])
-
-
-def _build_wsl_widget() -> TerminalWidget:
-    return TerminalWidget("WSL", "wsl.exe", [])
-
-
-def _build_gitbash_widget() -> TerminalWidget:
-    return TerminalWidget("GitBash", find_git_bash(), ["--login", "-i"])
-
-
-# 全局终端注册表：新增终端只需在此列表中添加一项
-TERMINAL_REGISTRY: list[TerminalEntry] = [
-    TerminalEntry(
-        "powerShell", "PowerShell",
-        aliases=["ps", "pwsh"],
-        check_available=_check_powershell_available,
-        build_widget=_build_powershell_widget,
-    ),
-    TerminalEntry(
-        "wsl", "WSL",
-        check_available=_check_wsl_available,
-        build_widget=_build_wsl_widget,
-    ),
-    TerminalEntry(
-        "gitbash", "Git Bash",
-        aliases=["git_bash", "git-bash", "bash"],
-        check_available=_check_gitbash_available,
-        build_widget=_build_gitbash_widget,
-    ),
-]
 
 #: Dock 布局状态版本：v1 = 每终端类型一个 Dock（PowerShell/WSL/Git Bash 三个），
 #: v2 = 单个「终端」Dock + 标签页。restoreState 对 Dock 集合变化极其敏感，
@@ -244,6 +167,11 @@ class MainWindow(QMainWindow):
         # 工作面板的 ctx；"_skill" 为 SKILL 面板的轻量 ctx（无输出控件）
         self._workspaces: dict[str, ProjectWorkspace] = {}
         self._active_key: str | None = None
+        self._terminal_profiles: list[TerminalProfile] = []
+        self._terminal_discovery_pending = False
+        self._terminal_discovery_again = False
+        self._terminal_discovered = False
+        self._terminal_profile_worker = None
         # 挂起中的权限请求元信息 {request_id: (ctx, run_id, 渲染目标控件, 工具名)}。
         # request_id 全局唯一，作答/回收按 id 跨 workspace 路由。
         # **run_id 必须收进来（勿回退）**：回收时若只按 ctx 过滤，同项目里 A run
@@ -274,6 +202,9 @@ class MainWindow(QMainWindow):
         # 这些卡片**不渲染进 AI 输出面板**——面板是流式追加的，后续消息会把卡片
         # 冲走，用户再也找不到（见 ui/pending_questions_window.py 的模块说明）。
         self._pending_window = None
+        # archify 交互图查看器（懒建、全局单例复用；WebEngine 不可用时降级
+        # webbrowser.open，见 _ensure_archify_window / open_archify_viewer）
+        self._archify_window = None
         # 围栏插件使用帮助对话框（懒建、非模态可复用）：右键菜单与「帮助」
         # 菜单两个入口共用同一份实例（内容是静态 TEMPLATES，无需刷新）
         self._plugin_help_dialog = None
@@ -339,7 +270,7 @@ class MainWindow(QMainWindow):
         self.toolbar.setFloatable(False)
         self.addToolBar(self.toolbar)
 
-        # 页面导航动作组（开始工作/工作产出/库管理/SKILL管理/设置）。
+        # 页面导航动作组（开始工作/工作产出/仓库管理/SKILL管理/设置）。
         # 「代码开发」已合并进「开始工作」的项目 Tab（任务/代码切换），不再是独立页
         self._page_actions: dict[str, QAction] = {}
         self._build_page_actions()
@@ -348,6 +279,8 @@ class MainWindow(QMainWindow):
         self.toolbar.addAction(self._page_actions["products"])
         self.toolbar.addAction(self._page_actions["repos"])
         self.toolbar.addAction(self._page_actions["skills"])
+        self.toolbar.addAction(self._page_actions["devices"])
+        self.toolbar.addAction(self._page_actions["assistants"])
         self.toolbar.addSeparator()
         self.toolbar.addAction(self._page_actions["skill_settings"])
 
@@ -392,11 +325,17 @@ class MainWindow(QMainWindow):
         # 恢复（用户拍板「在首页，输出窗口应该自动隐藏」）
         self.project_tabs.currentChanged.connect(self._on_output_area_context_changed)
 
-        self.work_products_panel = WorkProductsPanel()
-        self.repo_manager_panel = RepoManagerPanel()
+        self.work_products_panel = WorkProductsPanel(main_window=self)
+        self.repo_manager_panel = RepoManagerPanel(main_window=self)
         self.skill_manager_panel = SkillManagerPanel(main_window=self)
         # self.knowledge_base_panel = KnowledgeBasePanel()
         self.settings_panel = SettingsPanel()
+        self.device_manager_panel = DeviceManagerPanel()
+        self.device_status = DeviceStatusBar(self)
+        self.statusBar().addPermanentWidget(self.device_status, 1)
+        self.device_manager_panel.status_changed.connect(self.device_status.set_status)
+        self.development_assistants_panel = DevelopmentAssistantsPanel()
+        self.development_assistants_panel.location_requested.connect(self._open_assistant_location)
         # 代码编辑器不再在此创建：多项目并行后随 workspace 惰性创建
         # （挂进各项目 Tab 的 ProjectWorkTab「代码」视图页，见 _ensure_editor）
 
@@ -408,10 +347,12 @@ class MainWindow(QMainWindow):
         self.stacked_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.stacked_widget.addWidget(self.project_tabs)          # 0 - 开始工作（项目 Tab 页）
         self.stacked_widget.addWidget(self.work_products_panel)   # 1 - 工作产出
-        self.stacked_widget.addWidget(self.repo_manager_panel)    # 2 - 库管理
+        self.stacked_widget.addWidget(self.repo_manager_panel)    # 2 - 仓库管理
         self.stacked_widget.addWidget(self.skill_manager_panel)   # 3 - SKILL管理
         # self.stacked_widget.addWidget(self.knowledge_base_panel)  # 4 - 知识库
-        self.stacked_widget.addWidget(self.settings_panel)        # 4 - 设置
+        self.stacked_widget.addWidget(self.device_manager_panel) # 4 - 设备管理
+        self.stacked_widget.addWidget(self.development_assistants_panel) # 5 - 开发助手
+        self.stacked_widget.addWidget(self.settings_panel)        # 6 - 设置
 
         # ===== 左侧导航栏 Dock =====
         # 列表 + 底部折叠按钮 + 折叠/悬停/每页偏好状态机都在 NavSidebar
@@ -455,25 +396,112 @@ class MainWindow(QMainWindow):
         self._build_menu_bar()
 
     def showEvent(self, event) -> None:
-        """窗口首次显示时触发：进入开始工作页并自动打开第一个项目"""
+        """首次显示恢复上次打开的全部项目和选中项；无记录时停留首页。"""
         super().showEvent(event)
         # 延迟触发一次，确保所有 UI 初始化完成
         # 只在首次显示时设置默认页面，避免隐藏/最小化后切回时重置
         if not hasattr(self, '_first_shown'):
             def _first_show():
                 self.menu_list.setCurrentRow(0)
-                self._auto_open_first_project()
+                self._restore_startup_project()
 
             QTimer.singleShot(0, _first_show)
             self._first_shown = True
 
-    def _auto_open_first_project(self) -> None:
-        """启动时自动打开工作区第一个项目（用户确认的行为）。"""
+    @staticmethod
+    def _session_settings() -> QSettings:
+        """会话位置独立于窗口布局，重置布局不会改变启动项目。"""
+        return app_settings('Session',factory=QSettings)
+
+    def _restore_startup_project(self) -> None:
+        """按标签顺序恢复上次的项目会话，跳过已移除或失效的项目。"""
         if self.project_tabs.count() > 1:
-            return  # 已有项目 Tab（布局恢复等场景）
-        first = self.project_picker.first_project()
-        if first:
-            self.open_project(first)
+            return  # 保留首次显示前已经主动打开的项目
+        self.project_tabs.setCurrentIndex(0)
+        settings = self._session_settings()
+        has_session = settings.contains("startup_projects")
+        raw = settings.value("startup_projects" if has_session else "startup_project", "")
+        if not isinstance(raw, str) or not raw:
+            return
+        try:
+            session = json.loads(raw)
+            if not isinstance(session, dict):
+                return
+            if has_session:
+                records = session.get("projects")
+                active_path = session.get("active_path", "")
+            else:
+                # 兼容旧版只记住一个项目的会话；下次退出会写入完整会话。
+                records = [session]
+                active_path = session.get("path", "")
+            if not isinstance(records, list):
+                return
+        except (ValueError, OSError, TypeError):
+            return  # 损坏的记录或不可访问目录不影响首页启动
+
+        seen = set()
+        for record in records:
+            try:
+                if not isinstance(record, dict):
+                    continue
+                path, name = record.get("path"), record.get("name", "")
+                if not isinstance(path, str) or not os.path.isabs(path) or not isinstance(name, str):
+                    continue
+                key = os.path.normcase(os.path.abspath(path))
+                if key in seen or not os.path.isdir(path):
+                    continue
+                # 项目被移除但空目录尚在时不能自动重建它。
+                if not any(os.path.isfile(os.path.join(path, metadata, "schedule.md"))
+                           for metadata in (".worknode", ".workbuddy")):
+                    continue
+                if name:
+                    current = self._project_dir(name)
+                    if not current or os.path.normcase(os.path.abspath(current)) != key:
+                        continue  # 工作目录已切换，不打开同名的其他项目
+                    seen.add(key)
+                    self.open_project(name)
+                else:
+                    seen.add(key)
+                    self.open_project_dir(path)
+            except (ValueError, OSError, TypeError):
+                continue  # 单个目录失效不妨碍其余项目恢复
+
+        # 用路径定位选中项，前面的失效项目被跳过后也不会选错标签。
+        self.project_tabs.setCurrentIndex(0)
+        if isinstance(active_path, str) and os.path.isabs(active_path):
+            active_key = os.path.normcase(os.path.abspath(active_path))
+            for index in range(1, self.project_tabs.count()):
+                ctx = getattr(self.project_tabs.widget(index), "_workspace", None)
+                path = getattr(ctx, "ai_out_project_dir", "") if ctx is not None else ""
+                if path and os.path.normcase(os.path.abspath(path)) == active_key:
+                    self.project_tabs.setCurrentIndex(index)
+                    break
+
+    def _save_startup_project(self) -> None:
+        """记住所有已打开项目的顺序，以及退出时选中的项目或首页。"""
+        selected = self.project_tabs.currentIndex()
+        records, seen = [], set()
+        active_path = ""
+        for index in range(self.project_tabs.count()):
+            ctx = getattr(self.project_tabs.widget(index), "_workspace", None)
+            path = getattr(ctx, "ai_out_project_dir", "") if ctx is not None else ""
+            if not isinstance(path, str) or not path:
+                continue
+            path = os.path.abspath(path)
+            if index == selected:
+                active_path = path
+            key = os.path.normcase(path)
+            if key in seen:
+                continue
+            seen.add(key)
+            label = self.project_tabs.tabText(index)
+            # 独立目录/子项目必须按路径恢复，不能把它注册为列表项目。
+            records.append({"path": path, "name": "" if os.path.isabs(label) else label})
+        settings = self._session_settings()
+        settings.setValue("startup_projects", json.dumps(
+            {"projects": records, "active_path": active_path}, ensure_ascii=False))
+        settings.remove("startup_project")
+        settings.sync()
 
     def _setup_dock_output(self) -> None:
         """设置底部 Dock 输出面板（参考 MainWindow.cpp 的 createDock 模式）
@@ -850,9 +878,11 @@ class MainWindow(QMainWindow):
         pages = [
             ("start", "🚀 开始工作", 0),
             ("products", "📦 工作产出", 1),
-            ("repos", "📚 库管理", 2),
+            ("repos", "📚 仓库管理", 2),
             ("skills", "🧩 SKILL管理", 3),
-            ("skill_settings", "⚙️ 设置", 4),
+            ("devices", "📱 设备管理", 4),
+            ("assistants", "🛠️ 开发助手", 5),
+            ("skill_settings", "⚙️ 设置", 6),
         ]
         for key, label, index in pages:
             act = QAction(label, self)
@@ -889,6 +919,8 @@ class MainWindow(QMainWindow):
         view_menu.addAction(self._page_actions["products"])
         view_menu.addAction(self._page_actions["repos"])
         view_menu.addAction(self._page_actions["skills"])
+        view_menu.addAction(self._page_actions["devices"])
+        view_menu.addAction(self._page_actions["assistants"])
         view_menu.addSeparator()
         view_menu.addAction(self._page_actions["skill_settings"])
 
@@ -1052,11 +1084,15 @@ class MainWindow(QMainWindow):
         """创建初始 workspace。
 
         项目 workspace 随 open_project 按需创建（key = 项目目录
-        normcase(abspath)）；这里只建 SKILL 面板的轻量 "_skill"（无输出
-        控件，流式输出走其自带预览区）。初始无激活 workspace，打开第一个
-        项目 Tab 后才有。
+        normcase(abspath)）；这里只建轻量面板 workspace（无输出控件，
+        流式输出走各自面板的预览区）：SKILL 面板的 "_skill" 与工作产出
+        三页的 "_products"。初始无激活 workspace，打开第一个项目 Tab 后才有。
         """
         self._create_workspace("_skill", lightweight=True)
+        # 工作产出三页 AI 生成共用轻量 workspace（对齐 _skill：流式走页内
+        # 输出预览，不落 ai_out.md、不进 Dock 栈）
+        self._create_workspace("_products", lightweight=True)
+        self._create_workspace("_repositories", lightweight=True)
 
     def _create_workspace(
         self,
@@ -1083,6 +1119,11 @@ class MainWindow(QMainWindow):
         # 走 _connect_target_answer_signals 统一判重（记录到 _answer_targets）
         # （预览内代码块执行已改为预览内部一次性执行，不再路由 Dock 终端）
         self._connect_target_answer_signals(ctx.ai_output)
+        ctx.ai_output.file_link_requested.connect(partial(self._open_output_file_link, ctx),
+                                                  type=Qt.ConnectionType.QueuedConnection)
+        ctx.log_output.edit_requested.connect(partial(self._open_console_file, ctx))
+        ctx.log_output.location_requested.connect(partial(self._open_problem_location, ctx))
+        ctx.log_output.environment_requested.connect(partial(self._configure_development_environment, ctx))
 
         if ctx.panel is None:
             return
@@ -1186,6 +1227,9 @@ class MainWindow(QMainWindow):
         卡片的「查看AI分析」独立窗口查看（docs/任务AI分析窗口.md）。
         """
         ctx.ai_out_project_dir = project_dir if project_dir else None
+        if project_dir and ctx.log_output is not None:
+            project = getattr(ctx.panel, "_project", None)
+            ctx.log_output.set_workspace(getattr(project, "local_path", "") or project_dir)
         if project_dir:
             migrate_legacy_ai_out(project_dir)
         # 会话标题映射（流水线运行的任务标题，存于 flow_runs/*/meta.json）
@@ -1202,6 +1246,8 @@ class MainWindow(QMainWindow):
         ctx = getattr(widget, "_workspace", None)
         if ctx is not None:
             self.activate_workspace(ctx.key)
+        elif (products := self.__dict__.get('work_products_panel')) is not None:
+            products.set_workspace('')
         # 选择页（index 0）不改变激活 workspace：Dock 保持上一项目内容
 
     def _on_tab_close_requested(self, index: int) -> None:
@@ -1222,6 +1268,8 @@ class MainWindow(QMainWindow):
             if answer != QMessageBox.StandardButton.Yes:
                 return
 
+        if ctx is not None and ctx.editor_panel is not None and not ctx.editor_panel.confirm_close():
+            return
         self.project_tabs.removeTab(index)
 
         if ctx is None:
@@ -1236,6 +1284,12 @@ class MainWindow(QMainWindow):
         不会碰正在拆的控件）→ 停 AI（延迟一拍，避免 join 卡 UI）→ 停终端 →
         各 Dock 栈摘页 → 大文档临时文件清理 → deleteLater。
         """
+        for name in ('device_manager_panel', 'development_assistants_panel', 'repo_manager_panel', 'work_products_panel'):
+            panel = self.__dict__.get(name)
+            if panel is not None:
+                panel.close_workspace(ctx.ai_out_project_dir or '')
+        if ctx.log_output is not None:
+            ctx.log_output.shutdown()
         self._workspaces.pop(ctx.key, None)
         if self._active_key == ctx.key:
             self._active_key = None
@@ -1329,30 +1383,82 @@ class MainWindow(QMainWindow):
         self._ensure_editor(ctx)
         # 「代码」视图动作条跟随激活项（六按钮重挂进该 workspace 编辑器）
         self._sync_code_dev_actions()
+        for name in ('device_manager_panel', 'development_assistants_panel', 'repo_manager_panel', 'work_products_panel'):
+            panel = self.__dict__.get(name)
+            if panel is not None:
+                panel.set_workspace(ctx.ai_out_project_dir or '')
 
     def _ensure_terminal_tabs(self, ctx: ProjectWorkspace) -> TerminalTabs:
         """惰性创建该 workspace 的终端标签容器并挂入终端 Dock 的 stack。
 
-        TerminalTabs 是纯 UI 组件（零 PTY），首次激活即建无负担；可选类型按
-        TERMINAL_REGISTRY 的可用性过滤后注入（➕ 菜单只列本机装了的终端）。
+        TerminalTabs 是纯 UI 组件（零 PTY）；后台发现结果供所有 workspace 共用。
         """
         if ctx.terminal_tabs is None:
             tabs = TerminalTabs()
-            types = [
-                (entry.key, entry.display_name)
-                for entry in TERMINAL_REGISTRY
-                if entry.check_available is None or entry.check_available()
-            ]
-            tabs.set_available_types(types)
+            tabs.set_available_types(self._terminal_types(ctx))
+            tabs.set_discovering(self._terminal_discovery_pending)
             tabs.terminal_create_requested.connect(
                 partial(self._on_terminal_create_requested, ctx))
             tabs.terminal_close_requested.connect(
                 partial(self._on_terminal_close_requested, ctx))
+            tabs.terminal_refresh_requested.connect(self._refresh_terminal_profiles)
+            tabs.terminal_profiles_requested.connect(self._configure_terminal_profiles)
             ctx.terminal_tabs = tabs
             self._terminal_stack.addWidget(tabs)
+            if not self._terminal_discovered and not self._terminal_discovery_pending:
+                self._refresh_terminal_profiles()
         return ctx.terminal_tabs
 
-    def _create_terminal(self, ctx: ProjectWorkspace, entry: TerminalEntry) -> TerminalWidget:
+    def _terminal_types(self, ctx):
+        types = [(profile.key, profile.display_name) for profile in self._terminal_profiles]
+        client = getattr(ctx, "remote_client", None)
+        if client is not None and not client.closed and "pty" in client.hello.get("capabilities", []):
+            types.append(("remote", "远程终端"))
+        return types
+
+    def _update_terminal_menus(self):
+        for ctx in self._workspaces.values():
+            if ctx.terminal_tabs is not None:
+                ctx.terminal_tabs.set_available_types(self._terminal_types(ctx))
+                ctx.terminal_tabs.set_discovering(self._terminal_discovery_pending)
+
+    def _refresh_terminal_profiles(self):
+        if self._terminal_discovery_pending:
+            self._terminal_discovery_again = True
+            return
+        self._terminal_discovery_pending = True
+        self._update_terminal_menus()
+        custom = load_terminal_profiles()
+
+        def finished(profiles):
+            self._terminal_profiles = profiles
+            self._terminal_discovery_pending = False
+            self._terminal_discovered = True
+            self._update_terminal_menus()
+            if self._terminal_discovery_again:
+                self._terminal_discovery_again = False
+                self._refresh_terminal_profiles()
+
+        def failed(error):
+            self._terminal_discovery_pending = False
+            self._update_terminal_menus()
+            QMessageBox.warning(self, "终端检测失败", error)
+
+        self._terminal_profile_worker = run_cpu(lambda: discover_profiles(custom), finished, failed)
+
+    def _configure_terminal_profiles(self):
+        from ui.components.terminal_profiles_dialog import TerminalProfilesDialog
+        dialog = TerminalProfilesDialog(load_terminal_profiles(), self)
+        if dialog.exec() != dialog.DialogCode.Accepted:
+            return
+        try:
+            save_terminal_profiles(dialog.profiles)
+        except OSError as error:
+            QMessageBox.warning(self, "终端配置保存失败", str(error))
+            return
+        self._refresh_terminal_profiles()
+
+    def _create_terminal(self, ctx: ProjectWorkspace, entry: TerminalProfile) -> TerminalWidget:
         """创建一个终端实例（➕ 请求触发）并挂进本 workspace 的标签容器。
 
         tid = "<类型>-<序号>"（ctx.terminal_seq 自增，跨类型不撞）；标签名同类型
@@ -1360,11 +1466,17 @@ class MainWindow(QMainWindow):
         """
         ctx.terminal_seq += 1
         tid = f"{entry.key}-{ctx.terminal_seq}"
-        widget = entry.build_widget() if entry.build_widget else TerminalWidget(
-            entry.key, entry.key, [])
+        widget = TerminalWidget(entry.display_name, entry.program, list(entry.args),
+                                family=entry.family, env=entry.env)
+        widget.link_activated.connect(partial(self._open_terminal_link, ctx, widget),
+                                      type=Qt.ConnectionType.QueuedConnection)
         project = getattr(ctx.panel, "_project", None) if ctx.panel is not None else None
-        if project is not None and getattr(project, "local_path", ""):
-            widget.set_working_directory(project.local_path)
+        editor = getattr(ctx, "editor_panel", None)
+        tree = getattr(editor, "file_tree", None) if editor is not None else None
+        directory = tree._root_path if tree is not None else ""
+        directory = directory or (getattr(project, "local_path", "") if project is not None else "")
+        if directory:
+            widget.set_working_directory(directory)
         ctx.terminals[tid] = widget
         tabs = self._ensure_terminal_tabs(ctx)
         same = [t for t in ctx.terminals if t.startswith(f"{entry.key}-")]
@@ -1376,8 +1488,17 @@ class MainWindow(QMainWindow):
         """➕ 新建终端：类型可用性复核后建实例（workspace 已关则忽略）。"""
         if not self._ws_alive(ctx):
             return
-        entry = find_terminal_entry(key)
-        if entry is None or (entry.check_available is not None and not entry.check_available()):
+        if key == "remote":
+            self._create_remote_terminal(ctx)
+            return
+        entry = next((profile for profile in self._terminal_profiles if profile.matches(key)), None)
+        if entry is None:
+            return
+        try:
+            entry = validate_profile(entry)
+        except ValueError as error:
+            QMessageBox.warning(self, "终端不可用", str(error))
+            self._refresh_terminal_profiles()
             return
         self._create_terminal(ctx, entry)
         # 新终端立刻可见：抬终端 Dock（仅激活 workspace 抢焦点）
@@ -1406,6 +1527,9 @@ class MainWindow(QMainWindow):
             return ctx.editor_panel
         editor = EditorPanel()
         ctx.editor_panel = editor
+        editor.document_changed.connect(ctx.log_output.document_changed)
+        editor.diagnostics_ready.connect(ctx.log_output.publish_diagnostics)
+        editor.file_saved.connect(lambda *_: ctx.log_output.reload_tasks())
         tab_view = getattr(ctx, "tab_view", None)
         if tab_view is not None:
             tab_view.set_editor(editor)
@@ -1417,11 +1541,147 @@ class MainWindow(QMainWindow):
             editor.set_project_path(project.local_path)
         return editor
 
+    def _open_console_file(self, ctx, path):
+        self._open_problem_location(ctx, path, 1, 1)
+
+    def _open_output_file_link(self, ctx, target, terminal=None):
+        if not self._ws_alive(ctx):
+            return
+        from core.documents.source_links import parse_source_link, resolve_source_link
+        reference = target.toString(QUrl.ComponentFormattingOption.FullyEncoded) if isinstance(target, QUrl) else str(target)
+        project = getattr(ctx.panel, '_project', None)
+        directory = getattr(project, 'local_path', '') or ctx.ai_out_project_dir or ''
+        if terminal is not None:
+            if terminal not in ctx.terminals.values():
+                return
+            directory = terminal.get_link_directory() or directory
+            client = getattr(terminal, 'client', None)
+            if client is not None:
+                if client is not getattr(ctx, 'remote_client', None) or client.closed:
+                    self.statusBar().showMessage('远程连接已变化，请重新打开此终端的文件链接', 6000)
+                    return
+                import posixpath
+                location = parse_source_link(reference)
+                if location is not None:
+                    path = posixpath.normpath(posixpath.join(directory, location.path.replace('\\', '/')))
+                    self._open_problem_location(ctx, client.uri(path), location.line, location.column)
+                return
+        location = resolve_source_link(reference, directory)
+        if location is None:
+            return
+        if not os.path.isfile(location.path):
+            self.statusBar().showMessage('文件不存在，无法打开：' + location.path, 6000)
+            return
+        self._open_problem_location(ctx, location.path, location.line, location.column)
+
+    def _open_terminal_link(self, ctx, terminal, reference):
+        if not self._ws_alive(ctx) or terminal not in ctx.terminals.values():
+            return
+        url = QUrl(reference)
+        if url.scheme().lower() in ('http', 'https'):
+            from PyQt6.QtGui import QDesktopServices
+            QDesktopServices.openUrl(url)
+            return
+        self._open_output_file_link(ctx, reference, terminal)
+
+    def _configure_development_environment(self, ctx):
+        from ui.remote_development import DevelopmentEnvironmentDialog
+        console = ctx.log_output
+        if any(not run.done.is_set() for run in console.runs.values()):
+            QMessageBox.information(self, "任务正在运行", "请先完成或停止构建任务，再切换开发环境。")
+            return
+        dialog = DevelopmentEnvironmentDialog(console.workspace, getattr(ctx, "remote_client", None), self)
+        def connected(client, config):
+            from core.remote.client import RemoteExecutor
+            ctx.remote_client = client
+            console.executor = RemoteExecutor(client, console.workspace)
+            if ctx.editor_panel is not None:
+                for uri in ctx.editor_panel._providers:
+                    if uri.startswith("worknode-remote://" + client.session + "/"):
+                        ctx.editor_panel._providers[uri] = client
+            console.environment_label.setText(f"{config.kind.upper()} · {config.target} · {client.hello['root']}（AI/语言服务仍在本机）")
+            tabs = self._ensure_terminal_tabs(ctx)
+            if "pty" in client.hello["capabilities"]:
+                tabs.set_available_types([(key, label) for key, label in tabs._available_types if key != "remote"] + [("remote", "远程终端")])
+        def disconnect():
+            for tid in list(ctx.terminals):
+                if tid.startswith("remote-"):
+                    self._on_terminal_close_requested(ctx, tid)
+            executor, console.executor = console.executor, None
+            ctx.remote_client = None
+            console.environment_label.setText("本机 · 远程连接已断开，编辑内容仍保留")
+            if executor:
+                import threading
+                threading.Thread(target=executor.close, daemon=True).start()
+            if ctx.terminal_tabs is not None:
+                tabs = ctx.terminal_tabs
+                tabs.set_available_types([(key, label) for key, label in tabs._available_types if key != "remote"])
+        dialog.connected.connect(connected)
+        dialog.disconnect_requested.connect(disconnect)
+        dialog.file_requested.connect(partial(self._open_remote_document, ctx))
+        dialog.terminal_requested.connect(partial(self._create_remote_terminal, ctx))
+        dialog.exec()
+
+    def _open_remote_document(self, ctx, uri, line=1, column=1):
+        client = getattr(ctx, "remote_client", None)
+        if client is None:
+            raise ValueError("请通过 Tasks → 开发环境手动连接对应远程工作区")
+        client.path(uri)
+        editor = self._ensure_editor(ctx)
+        if ctx.tab_view is not None:
+            self.project_tabs.setCurrentWidget(ctx.tab_view)
+            self.switch_page(0)
+            ctx.tab_view.set_view(VIEW_CODE)
+        editor.open_remote_file(uri, client, line, column)
+
+    def _create_remote_terminal(self, ctx):
+        from ui.remote_terminal import RemoteTerminalWidget
+        client = getattr(ctx, "remote_client", None)
+        if client is None or "pty" not in client.hello["capabilities"]:
+            return
+        ctx.terminal_seq += 1
+        tid = f"remote-{ctx.terminal_seq}"
+        widget = RemoteTerminalWidget(client)
+        widget.link_activated.connect(partial(self._open_terminal_link, ctx, widget),
+                                      type=Qt.ConnectionType.QueuedConnection)
+        ctx.terminals[tid] = widget
+        self._ensure_terminal_tabs(ctx).add_terminal(tid, widget, "远程终端")
+        self.dock_terminal.raise_()
+
+    def _open_assistant_location(self, workspace, path, line, column):
+        ctx = self._workspaces.get(os.path.normcase(os.path.abspath(workspace)))
+        candidate = path if os.path.isabs(path) else os.path.join(workspace, path)
+        if ctx is None or '://' in path or not os.path.isfile(candidate):
+            self.statusBar().showMessage('未找到此调用栈对应的本地源码：' + path, 6000)
+            return
+        self._open_problem_location(ctx, os.path.abspath(candidate), line, column)
+
+    def _open_problem_location(self, ctx, uri, line, column):
+        if not self._ws_alive(ctx):
+            return
+        from core.documents.working_copy import local_path
+        try:
+            path = local_path(uri) if uri.startswith("file://") else uri
+            if "://" in path:
+                self._open_remote_document(ctx, path, line, column)
+                return
+            editor = self._ensure_editor(ctx)
+            if ctx.tab_view is not None:
+                self.project_tabs.setCurrentWidget(ctx.tab_view)
+                self.switch_page(0)
+                ctx.tab_view.set_view(VIEW_CODE)
+            editor.open_location(path, line, column)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "无法打开位置", str(exc))
+
     def _on_menu_changed(self, index: int) -> None:
         """菜单项切换时更新中间工作区"""
         if index < 0 or index >= self.stacked_widget.count():
             return
 
+        previous = self.stacked_widget.currentWidget()
+        if previous is not self.stacked_widget.widget(index) and hasattr(previous, 'on_leave'):
+            previous.on_leave()
         self.stacked_widget.setCurrentIndex(index)
         self.page_changed.emit(index)
 
@@ -1819,37 +2079,12 @@ class MainWindow(QMainWindow):
     @staticmethod
     def _layout_settings() -> QSettings:
         """布局持久化 QSettings（验证脚本覆写点：注入临时 ini 隔离真实配置）。"""
-        return QSettings("WorkNode", "Layout")
+        return app_settings('Layout',factory=QSettings)
 
     @staticmethod
     def _inspect_geometry_blob(geometry: QByteArray) -> tuple:
-        """解码 saveGeometry blob，返回 (可用, 保存时最大化)。
-
-        实测字段映射（Qt 6.11 受控实验测绘，2026-09-16）：word[0]=magic
-        0x01D9D0CB；word[2..5]=外框矩形 x1,y1,x2,y2；word[6..9]=客户区矩形；
-        word[11]=窗口状态字（最大化态非零（实测 0x02000000），正常态恒 0）。
-        **最大化态存盘的 blob 是毒源**：状态字=最大化 + 客户区还是还原中的
-        小窗矩形的错位组合，经 restoreGeometry+restoreState 后首次 show()
-        触发 Chromium 合成器原生 access violation（真机二分实锤：用户
-        geometry × 任意 state 必崩、换任一半都不崩）。载入侧一律拒用，
-        最大化偏好由 layout_maximized 键 + showMaximized 重建，不碰毒 blob。
-        矩形字段做结构校验（x2>=x1、尺寸 (0, 32768]）——y1 为负（贴顶 -6px）
-        合法，勿拒。
-        """
-        import struct
-
-        data = bytes(geometry)
-        if len(data) < 48:
-            return False, False
-        # 有符号解读：贴顶窗口的 y1=-6 合法（实证无毒），无符号会当巨数误拒
-        words = struct.unpack(">12i", data[:48])
-        maximized = words[11] != 0
-        rects = ((words[2], words[4]), (words[3], words[5]),
-                 (words[6], words[8]), (words[7], words[9]))
-        sizes_sane = all(lo <= hi and 0 < (hi - lo + 1) <= 32768
-                         for lo, hi in rects)
-        ok = (words[0] == 0x01D9D0CB and sizes_sane and not maximized)
-        return ok, maximized
+        """兼容既有调用；窗口几何校验由独立模块统一处理。"""
+        return inspect_geometry_blob(geometry)
 
     def _save_layout(self) -> None:
         """保存窗口布局（Dock 状态 + 意图字典 + 版本号）。
@@ -1859,16 +2094,11 @@ class MainWindow(QMainWindow):
         崩（见 _inspect_geometry_blob 注）。保留上一份正常态 blob 不动，
         最大化偏好单独记 layout_maximized 键，size 落还原矩形（非全屏）。
         """
+        products = self.__dict__.get('work_products_panel')
+        if products is not None:
+            products.restore_file_view()
         settings = self._layout_settings()
-        maximized = self.isMaximized()
-        settings.setValue("layout_maximized", maximized)
-        if maximized:
-            normal = self.normalGeometry()
-            if normal.isValid() and not normal.isEmpty():
-                settings.setValue("size", normal.size())
-        else:
-            settings.setValue("geometry", self.saveGeometry())
-            settings.setValue("size", self.size())
+        save_window_geometry(self, settings)
         settings.setValue("state", self.saveState())
         settings.setValue("layout_version", _LAYOUT_VERSION)
         # 意图独立于 saveState 持久化：state 里的可见性含页面门控（从设置页
@@ -1883,34 +2113,24 @@ class MainWindow(QMainWindow):
         self._save_nav_prefs()
 
     def _load_layout(self) -> None:
+        """先还原正常窗口位置和 Dock 布局，最后应用最大化偏好。
+
+        不能在 restoreState 前 setWindowState(Maximized)：Qt 6.11.1 真机上
+        此顺序会让首次 show() 原生崩溃，正常 geometry 校验无法阻止它。
+        """
+        settings = self._layout_settings()
+        maximized = restore_window_geometry(self, settings)
+        self._restore_dock_layout(settings)
+        if maximized:
+            self.setWindowState(Qt.WindowState.WindowMaximized)
+
+    def _restore_dock_layout(self, settings) -> None:
         """恢复窗口布局。
 
         state 双门槛：版本不符（v1 = 每终端类型一 Dock 的存量状态，在 v2 的
         Dock 集合上必失配）或 restoreState 返回 False → 走默认布局。
         恢复期间守卫打开（restoreState 会程序性改 Dock 可见性，不写意图）。
         """
-        settings = self._layout_settings()
-        size = settings.value("size")
-        if size and isinstance(size, QSize) and size.isValid():
-            self.resize(size)
-        # geometry 双门槛：blob 校验不过（最大化态/畸形，毒源，见
-        # _inspect_geometry_blob 注）→ 不还原，窗口留在默认摆放（上面的
-        # size 已给 sane 尺寸）；最大化偏好从 layout_maximized 键或毒 blob
-        # 的状态字重建——在干净窗口上置最大化态，勿在毒 blob 上 restore。
-        # QSettings IniFormat 把 bool 存成 "true"/"false" 字符串、
-        # bool("false") 是 True（output_auto_hide 踩过的坑），显式解析。
-        geometry = settings.value("geometry")
-        max_saved = settings.value("layout_maximized", False)
-        geo_maximized = max_saved is True or (
-            isinstance(max_saved, str) and max_saved.strip().lower() == "true")
-        if geometry and isinstance(geometry, QByteArray) and not geometry.isEmpty():
-            geo_ok, blob_maximized = self._inspect_geometry_blob(geometry)
-            if geo_ok:
-                self.restoreGeometry(geometry)
-            else:
-                geo_maximized = geo_maximized or blob_maximized
-        if geo_maximized:
-            self.setWindowState(Qt.WindowState.WindowMaximized)
         state = settings.value("state")
         version = settings.value("layout_version", 0)
         restored = False
@@ -2186,17 +2406,11 @@ class MainWindow(QMainWindow):
     #    不再往 Dock 终端路由命令；这两个方法只剩目录对齐用途） ──
 
     def sync_all_terminals_cwd(self, path: str, ctx: ProjectWorkspace | None = None) -> None:
-        """同步某个 workspace 已创建终端的当前工作目录（ctx=None = 激活页）。
+        """Compatibility hook: directory navigation only affects newly created shells.
 
-        终端实例由用户经 ➕ 手动创建（_create_terminal 首建即按项目目录初始化，
-        此后切基目录/项目路径时经本方法对齐）。新增终端类型无需修改此方法。
+        Existing shells may be in a REPL or contain partially typed input, so
+        file-tree navigation must never inject a cd into their input stream.
         """
-        if ctx is None:
-            ctx = self._active_workspace()
-        if ctx is None:
-            return
-        for widget in ctx.terminals.values():
-            widget.set_working_directory(path)
 
     def run_ai(
         self,
@@ -2253,6 +2467,18 @@ class MainWindow(QMainWindow):
         on_output: Callable[[str, str], None] | None = None,
         report_role: str = '',
         report_parent_session_id: str = '',
+        provider: str = 'claude',
+        codex_cli_path: str | None = None,
+        enable_harmony_docs: bool = True,
+        codex_request_timeout: float = 60.0,
+        enable_session_store: bool = True,
+        tier_models: dict | None = None,
+        opencode_options: dict | None = None,
+        spec_review_enabled: bool = True,
+        provider_options: dict | None = None,
+        extensions: dict | None = None,
+        specification_context: dict | None = None,
+        readonly_task: bool = False,
     ) -> str | None:
         """
         统一的 AI 调用接口。
@@ -2313,6 +2539,7 @@ class MainWindow(QMainWindow):
             session_title=session_title,
         )
         run_id = rs.run_id
+        rs.usage_config = ai_config.load_config(cwd or self._project_dir_of(ctx))
         rs.output_observer = on_output
         report_root = self._project_dir_of(ctx)
         rs.report_root = report_root
@@ -2352,7 +2579,7 @@ class MainWindow(QMainWindow):
             self.ai_finished_signal.emit(ctx, run_id, code)
 
         def _on_usage(usage: dict) -> None:
-            self.ai_usage_signal.emit(ctx, run_id, usage)
+            self.ai_usage_signal.emit(ctx, run_id, {**usage, 'provider': provider})
 
         def _on_ask_user(question_id: str, payload: dict) -> None:
             # 后台线程：把问题序列化后投递到主线程渲染
@@ -2409,9 +2636,28 @@ class MainWindow(QMainWindow):
                 self.ai_session_bound_signal.emit(ctx, run_id, new_sid)
 
         # 构建 ClaudeConfig
+        if extensions is None or provider_options is None or (provider == 'opencode' and opencode_options is None):
+            from core.ai_module.service_profiles import config_for_service
+            resolved = config_for_service(ai_config.load_config(cwd or self._project_dir_of(ctx)), provider)
+            if opencode_options is None:
+                opencode_options = resolved.opencode_options
+            if provider_options is None:
+                provider_options = resolved.provider_options
+            if extensions is None:
+                extensions = resolved.extensions
         from core.ai_path_context import with_path_context
         system_prompt = with_path_context(system_prompt, self._project_dir_of(ctx) or cwd, cwd)
         config = ClaudeConfig(
+            provider=provider,
+            spec_review_enabled=spec_review_enabled,
+            specification_context=specification_context,
+            opencode_options=opencode_options or {},
+            provider_options=provider_options or {},
+            extensions=extensions or {},
+            codex_cli_path=codex_cli_path,
+            codex_request_timeout=codex_request_timeout,
+            enable_session_store=enable_session_store,
+            tier_models=tier_models,
             system_prompt=system_prompt,
             session_id=session_id,
             resume=resume,
@@ -2443,6 +2689,7 @@ class MainWindow(QMainWindow):
             enable_ask_user=enable_ask_user,
             enable_history=enable_history,
             enable_actions=enable_actions,
+            enable_harmony_docs=enable_harmony_docs,
             mcp_prompts=mcp_prompts,
             env_vars=env_vars,
             add_dirs_note=add_dirs_note,
@@ -2458,6 +2705,10 @@ class MainWindow(QMainWindow):
             on_permission_request=_on_permission_request,
             on_code_change=_on_code_change,
         )
+
+        if readonly_task:
+            from core.ai_module.readonly import readonly_config
+            config = readonly_config(config,system_prompt or '只读必要资料，在最终答复输出文档，不修改项目文件。')
 
         # 调用底层 run_claude。client_key = "<workspace key>::<run_id>"：
         # - 跨项目：前缀不同 → 各项目独立的 client/TaskQueue/AskUser/权限桥；
@@ -2494,6 +2745,22 @@ class MainWindow(QMainWindow):
         """主线程槽：处理 AI 输出（路由到该 run 的目标控件）"""
         rs = self._take_run(ctx, run_id)
         if rs is None:
+            return
+        # 工具输出可能带裸 ANSI 颜色码 / C0 控制字节（DevEco hvigorw 等构建工具），
+        # 原样落盘会把 ai_out/<sid>.md 变「binary 乱码」——入口统一清理，
+        # 显示 / 持久化 / result_parts / observer 全走净化后的文本
+        text = sanitize_output_text(text)
+        if subtype.startswith('assistant_stream('):
+            from hashlib import sha256
+            target = ctx.display_target(run_id)
+            if target is not None:
+                key = run_id + ':stream:' + sha256(subtype.encode()).hexdigest()[:24]
+                if hasattr(target, 'set_active_run'):
+                    target.set_active_run(run_id)
+                if text and hasattr(target, 'update_stream'):
+                    target.update_stream(key, text)
+                elif not text and hasattr(target, 'remove_transient'):
+                    target.remove_transient(key)
             return
         if subtype in ('system:status', 'system:progress', 'system:thinking_tokens', 'system:api_retry'):
             line = text.strip()
@@ -2641,6 +2908,9 @@ class MainWindow(QMainWindow):
         rs = self._take_run(ctx, run_id)
         if rs is None:
             return
+        # 错误文本同样可能裹着 ANSI/控制字节（先于空判净化：纯 ANSI 的错误
+        # 文本应判空跳过，而不是渲染一行看不见的控制字符）
+        text = sanitize_output_text(text)
         if not text or not text.strip():
             return  # 空内容占位，跳过（无需显示错误）
         rs.error_text = text
@@ -2649,14 +2919,18 @@ class MainWindow(QMainWindow):
 
     def _handle_ai_finished(self, ctx: ProjectWorkspace, run_id: str, code: int) -> None:
         """主线程槽：处理 AI 完成，触发 on_result"""
+        cards = self.__dict__.get('_specification_cards')
+        if cards is not None:
+            cards.close_run(run_id)
         rs = self._take_run(ctx, run_id)
         if rs is None:
             return
         report_root = getattr(rs, 'report_root', '')
         source = getattr(rs, 'report_session_id', '') or rs.session_id
         result = ''.join(rs.result_parts)
-        succeeded = code == 0 and not rs.error_text and bool(result.strip())
-        status = '处理结束' if succeeded else ('失败' if code or rs.error_text else '中断')
+        from core.ai_module.run_outcome import run_outcome
+        outcome = run_outcome(code, rs.error_text, result)
+        succeeded, status = outcome.succeeded, outcome.status
         conclusion_path = ''
         try:
             from core.session_results import append_result
@@ -2691,7 +2965,7 @@ class MainWindow(QMainWindow):
         # 而这条 run 可能是 SKILL 面板的自定义输出区（回退会让收尾落在错控件上）
         target = ctx.display_target(run_id)
         self._set_output_phase(ctx, run_id, "plain")
-        self._display_ai(ctx, f"\n=== AI 调用完成（退出码: {code}）===\n", run_id)
+        self._display_ai(ctx, f"\n=== {outcome.message} ===\n", run_id)
         self._append_session_cards_link(ctx, run_id, rs)
         # 回收本次 run 未响应的权限卡片（运行结束/停止后 Future 已被取消，
         # 卡片不再可作答）。**按 (ctx, run_id) 双条件收窄（勿回退为只比 ctx）**：
@@ -2736,7 +3010,7 @@ class MainWindow(QMainWindow):
             # 收尾标记先持久化（rs 局部引用在 finish_run 后仍存活），再兜底
             # flush——顺序反了的话结束标记会落进已 flush 过的孤儿 backlog，
             # 永远到不了文件。
-            self._end_run_group(ctx, target, rs, run_id, "done" if code == 0 else "halted")
+            self._end_run_group(ctx, target, rs, run_id, outcome.group_state)
             # 首页卡片 🟠报错 徽章数据源：落盘最近一次 run 结果。ok = 退出码
             # 0 且无错误文本（退出码 0 兼表跑完与用户取消 → 都算 ok，取消不是
             # 报错）；轻量 ctx（SKILL，ai_out_project_dir None）天然跳过。
@@ -2788,22 +3062,30 @@ class MainWindow(QMainWindow):
         # Claude 价/加倍率，对自有便宜模型虚高）；未配置单价则回退网关注。
         cost_basis = "配置单价计算"
         cfg = getattr(ctx.panel, "_ai_cfg", None) if ctx.panel else None
-        computed = ai_config.compute_cost(usage, cfg, fallback=None)
-        if computed is not None:
-            cost = computed
-        else:
-            cost_basis = "网关注"
+        from core.ai_module.pricing import usage_cost
+        cost, cost_basis = usage_cost(usage, getattr(rs, 'usage_config', None) or cfg)
+        usage = {**usage, 'cost_usd': cost, 'cost_basis': cost_basis, 'cost_resolved': True}
 
-        lines = ["\n---\n**自动交接摘要用量（独立请求）**\n" if usage.get("phase") == "auto_handoff" else "\n---\n**用量统计**\n"]
+        usage_label = {'auto_handoff': '自动交接摘要用量（独立请求）',
+                       'specification': '规格规划用量（独立请求）'}.get(usage.get('phase'), '用量统计')
+        lines = [f"\n---\n**{usage_label}**\n"]
         if model:
             lines.append(f"- 模型: `{model}`")
+        from core.ai_module.providers import provider_family
+        if provider_family(usage.get('provider')) == 'opencode':
+            lines.append('- 统计范围: 当前会话及已发现子会话的可见消息，不含后台请求')
+            if usage.get('child_usage_incomplete'):
+                lines.append('- 子会话用量读取不完整，当前统计仅包含已读取部分')
         num_turns = usage.get("num_turns", 0)
         if num_turns:
-            lines.append(f"- SDK 轮数: `{num_turns}`（非用户交互次数）")
+            round_label = '调用轮数' if provider_family(usage.get('provider')) == 'opencode' else 'SDK 轮数'
+            lines.append(f"- {round_label}: `{num_turns}`（非用户交互次数）")
         for key, label in (("model_requests", "模型请求次数"), ("tool_calls", "工具调用次数"),
                            ("first_request_tokens", "首次请求输入 token（含缓存）"),
                            ("last_request_tokens", "末次请求输入 token（含缓存）")):
             if key in usage:
+                if key == 'model_requests' and usage.get('model_requests_complete') is False:
+                    label = '可见模型回复次数'
                 lines.append(f"- {label}: `{usage[key]}`")
         total_in = inp + cr + cc
         in_detail = f"`{total_in}`"
@@ -3009,6 +3291,32 @@ class MainWindow(QMainWindow):
             print(f"[DEBUG] 待确认窗口创建失败: {e}")
             self._pending_window = None
         return self._pending_window
+
+    def _ensure_archify_window(self):
+        """懒建 archify 交互图查看器（失败降级为 None，不影响主流程）。"""
+        if self._archify_window is not None:
+            return self._archify_window
+        try:
+            from ui.archify_viewer import ArchifyViewerWindow
+            self._archify_window = ArchifyViewerWindow()
+        except Exception as e:  # noqa: BLE001 - WebEngine 不可用时走 webbrowser 兜底
+            print(f"[DEBUG] archify 查看器创建失败: {e}")
+            self._archify_window = None
+        return self._archify_window
+
+    def open_archify_viewer(self, path: str) -> None:
+        """在独立窗口打开一张 archify 自包含 HTML（查看器不可用时系统浏览器兜底）。"""
+        if not path:
+            return
+        win = self._ensure_archify_window()
+        if win is not None:
+            win.show_path(path)
+            return
+        import webbrowser
+        try:
+            webbrowser.open(path)
+        except Exception as e:  # noqa: BLE001 - 兜底路径，失败仅提示
+            print(f"[DEBUG] archify 查看器兜底打开失败: {e}")
 
     def _on_pending_refresh(self) -> None:
         """从盘上重读所有已打开项目的待确认卡片，整页重渲。"""
@@ -3269,6 +3577,13 @@ class MainWindow(QMainWindow):
             payload = _json.loads(payload_json)
         except Exception as e:
             self._display_ai(ctx, f"\n[错误] 解析 AI 提问失败: {e}\n", run_id)
+            return
+        if isinstance(payload, dict) and payload.get('_kind') == 'specification':
+            from ui.components.specification_card import SpecificationCards
+            if '_specification_cards' not in self.__dict__:
+                self._specification_cards = SpecificationCards(self)
+            self._specification_cards.show_question(question_id,
+                {**payload, 'context': rs.label or rs.session_title or '当前任务'}, run_id=run_id)
             return
         # 非阻塞：登记到待确认窗口落盘，**不进 AI 输出面板**（会被后续流式输出冲走）。
         # 带上提问 run 自己的会话 id（rs.session_id）：「▶ 立即处理」按它恢复同一会话
@@ -3535,16 +3850,12 @@ class MainWindow(QMainWindow):
             "diff": diff_text,
             "added": added,
             "removed": removed,
-            "kind": ("删除" if record.get("existed_after") is False else
-                     "新增" if record.get("existed_before") is False else "修改"),
         }
         self._code_change_meta[change_id] = (ctx, run_id, target, record)
 
-        reason = str(record.get("reason") or "")
+        # 原因只展示 AI 自己写的说明；没有就空着，不编造「变更说明」占位行
+        shown_reason = str(record.get("reason") or "").strip()
         reason_key = str(record["reason_key"])
-        shown_reason = reason.strip() or (
-            f"变更说明（根据差异生成）：{view['kind']} {view['path']}，"
-            f"新增 {added} 行、删除 {removed} 行。AI 未提供具体修改依据。")
         gkey = (run_id, f"{reason_key}:{getattr(rs, 'output_phase_seq', 0)}")
         group = self._code_change_groups.get(gkey)
         if group is not None and group["target"] is target and group["pending"]:
@@ -3569,10 +3880,10 @@ class MainWindow(QMainWindow):
         # 实时卡片已包含完整修改；历史记录保存同一份原因、路径和差异。
         from core.output_phases import fenced_output
         import html
+        reason_line = f"修改原因：{html.escape(shown_reason)}\n" if shown_reason else ""
         self._persist_ai_text(ctx, rs,
             f"\n### {html.escape(view['path'])}（+{added} -{removed}）\n\n"
-            f"修改原因：{html.escape(shown_reason)}\n"
-            + fenced_output(diff_text, "diff"))
+            + reason_line + fenced_output(diff_text, "diff"))
 
     def _on_change_answered(self, change_id: str, answer_json: str) -> None:
         """主线程槽：用户在审阅卡上作了 ✅接受 / ❌拒绝。
@@ -3707,14 +4018,13 @@ class MainWindow(QMainWindow):
     def _on_editor_base_dir_selected(self, ctx: ProjectWorkspace, path: str) -> None:
         """代码编辑器基准目录切换（回到上一级 / 回到根目录，轻量导航）。
 
-        文件树已由 FileTreeWidget 内部 set_root_path 重载，这里只需同步该
-        workspace 终端的工作目录。注意不能调用 editor_panel.set_project_path
+        文件树已由 FileTreeWidget 内部 set_root_path 重载；新终端取其目录。
+        注意不能调用 editor_panel.set_project_path
         —— 那会把基准目录记成项目根，清掉「回到根目录」的原始根记录。
         """
         if not path or not os.path.isdir(path):
             return
-        self.sync_all_terminals_cwd(path, ctx=ctx)
-        self._append_log_ctx(ctx, f"[代码编辑器] 基准目录已切换为: {path}\n")
+        self._append_log_ctx(ctx, f"[代码编辑器] 基准目录已切换为: {path}（新建终端时生效）\n")
 
     def _on_editor_base_dir_as_project(self, ctx: ProjectWorkspace, path: str) -> None:
         """「设置基目录 → 作为独立项目空间打开」。
@@ -3758,7 +4068,32 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:
         """窗口关闭事件，保存布局并清理进程"""
+        from ui.ai_config_dialog import close_ai_config_dialogs
+        if not close_ai_config_dialogs(self):
+            event.ignore()
+            return
+        for ctx in list(self._workspaces.values()):
+            if ctx.editor_panel is not None and not ctx.editor_panel.confirm_close():
+                event.ignore()
+                return
+        # Finish media containers before letting the Qt event loop exit.
+        tools_ready = True
+        for name in ('device_manager_panel', 'development_assistants_panel', 'repo_manager_panel'):
+            panel = self.__dict__.get(name)
+            if panel is not None:
+                if panel.shutdown() is False:
+                    tools_ready = False
+        if not tools_ready:
+            event.ignore()
+            self.statusBar().showMessage('正在停止设备操作并完成录屏文件…')
+            if not self.__dict__.get('_tools_quit_pending', False):
+                self._tools_quit_pending = True
+                self.setEnabled(False)
+                threading.Thread(target=stop_claude, args=(None,), daemon=True).start()
+            QTimer.singleShot(100, self.close)
+            return
         # 保存布局
+        self._save_startup_project()
         self._save_layout()
         # 停止所有 workspace 的 AI 调用与终端进程（此前只停 ps/wsl，漏 GitBash）
         try:
@@ -3766,6 +4101,8 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
         for ctx in list(self._workspaces.values()):
+            if ctx.log_output is not None:
+                ctx.log_output.shutdown()
             for widget in ctx.terminals.values():
                 try:
                     widget.stop()

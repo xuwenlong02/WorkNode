@@ -3,11 +3,11 @@ import re
 
 from .params import format_fence_info, parse_info_rest
 from .plugin import get
-from .process import _PLUGIN_FENCE_RE
+from .fences import match_plugin_fence
 
 
 def plugin_source(raw):
-    match = _PLUGIN_FENCE_RE.fullmatch(raw.strip())
+    match = match_plugin_fence(raw.strip())
     if not match or not get(match['info']):
         raise ValueError('无法识别当前插件，请重新打开右键菜单')
     return match
@@ -21,7 +21,7 @@ def plugin_body(raw):
 
 def flowchart_directions(body):
     """Locate direction declarations, excluding literal examples in code fences."""
-    from core.markdown.fences import FenceState
+    from core.md_plugins.fences import FenceState
     from .flowchart_ai import _DIRECTIVE_RE
     fence = FenceState()
     for index, line in enumerate(body.splitlines(keepends=True)):
@@ -65,3 +65,16 @@ def update_plugin(raw, params, body=None):
         opening = opening[:start] + mark + opening[start + len(match['mark']):]
         closing = closing.replace(match['mark'], mark, 1)
     return opening + content + closing
+
+
+def replace_plugin_body(raw, body, params=None):
+    """Splice an exact body, sharing parameter handling and safe fence widening."""
+    match = plugin_source(raw)
+    if params is None:
+        params, _ = parse_info_rest(match['args'])
+    candidate = update_plugin(raw, params, re.sub(r'\r?\n$', '', body) if body != match['body'] else None)
+    if body != match['body']:
+        updated = plugin_source(candidate)
+        at = candidate.index(updated[0])
+        candidate = candidate[:at + updated.start('body')] + body + candidate[at + updated.end('body'):]
+    return candidate

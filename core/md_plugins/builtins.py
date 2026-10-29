@@ -20,6 +20,7 @@ HTML 片段。渲染规则与 WorkNode MarkdownPreview 旧的增强语法**逐�
 import html as _html
 import os
 import re
+import urllib.parse
 
 import markdown as md_lib
 from core.md_plugins.exec_fences import (
@@ -41,8 +42,9 @@ from core.md_plugins.flowchart_ai import (
     parse_flow_state_content,
     parse_flowchart_content,
     runnable_nodes,
+    reset_flow_progress,
 )
-from core.md_plugins.flowchart_layout import NODE_R, NODE_W, layout_flowchart
+from core.md_plugins.flowchart_layout import GEOMETRY_STYLE, NODE_R, NODE_W, oriented_layout
 from core.md_plugins.task_list import (
     STATUS_ALL,
     STATUS_AI_DONE,
@@ -60,7 +62,7 @@ from .lesson import expand_lesson_template
 
 
 # ———— 通用渲染辅助 ————
-_MD_EXTENSIONS = ["extra", "tables", "fenced_code", "toc", "sane_lists"]
+_MD_EXTENSIONS = ["extra", "tables", "fenced_code", "toc", "sane_lists", "nl2br"]
 
 
 def md_to_html(text: str) -> str:
@@ -100,8 +102,9 @@ def build_exec_html(
         f'<details>\n'
         f'<summary>\n'
         f'<div class="exec-bar">\n'
-        f'<button class="{btn_class}" onclick="event.stopPropagation(); '
-        f'onExecClicked({index}, \'{terminal_type}\')">▶ 执行</button>\n'
+        f'<button class="{btn_class}" title="执行（{_esc(display_lang)}）" '
+        f'onclick="event.stopPropagation(); '
+        f'onExecClicked({index}, \'{terminal_type}\')">▶</button>\n'
         f'<span class="exec-label">{_esc(display_lang)} — {_esc(first_line)}</span>\n'
         f'</div>\n'
         f'</summary>\n'
@@ -157,7 +160,74 @@ def build_output_html(filepath: str, project_path: str = "", title: str = "") ->
     )
 
 
-def build_inout_html(title: str, in_content: str, out_content: str) -> str:
+def _archify_file_url(path: str) -> str:
+    """绝对路径 → file:// URL（反斜杠归一正斜杠 + 百分号编码，供内嵌 iframe src）。"""
+    return "file:///" + urllib.parse.quote(
+        os.path.abspath(path).replace("\\", "/"), safe="/:")
+
+
+def build_archify_html(filepath: str, project_path: str = "", title: str = "") -> str:
+    """archify 交互图引用块（```archify``` 围栏）。
+
+    围栏只做**引用**：交互图本体是 archify CLI 产出的自包含 HTML 落在
+    ``.worknode/diagrams/<名>.html``。存在 → 图**内嵌正文**——自包含 HTML
+    自带 ``<html>/<style>/<script>``，直接拼进 markdown 流会污染页面样式，
+    故经 iframe 隔离嵌入（``.archify-frame-wrap`` 可拖高；图页拿不到宿主
+    QWebChannel transport，桥不外泄）+ 头部「🖼 弹出」按钮带
+    ``data-archify-path``（绝对路径，宿主 ``open_archify_viewer`` 消费，
+    大图/分屏用）；不存在 → 「交互图尚未生成」占位 + 禁用按钮（IR 已入库
+    但 deliver 未跑的中间态很常见，占位提示比红错误块温和且语义准确）。
+    """
+    abs_path = filepath
+    if project_path and not os.path.isabs(filepath):
+        abs_path = os.path.join(project_path, filepath)
+    exists = os.path.exists(abs_path)
+    title_text = f"🖼 {_esc(title)}" if title else "🖼 交互图"
+    frame = ""
+    if exists:
+        note = ""
+        btn = (
+            f'<button type="button" class="archify-btn" '
+            f'data-archify-path="{_esc(abs_path, quote=True)}" '
+            f'onclick="event.stopPropagation(); onArchifyOpenClick(this)" '
+            f'title="弹出：独立窗口查看（大图 / 分屏对照）">🖼</button>'
+        )
+        frame = (
+            f'<div class="archify-frame-wrap">'
+            f'<iframe class="archify-frame" loading="lazy"'
+            f' src="{_esc(_archify_file_url(abs_path), quote=True)}"'
+            f' title="{_esc(title) if title else "交互图"}"></iframe></div>'
+        )
+    else:
+        note = (
+            '<div class="archify-note">交互图尚未生成——IR 写入 .worknode/diagrams/ 后'
+            '由 archify CLI deliver 产出 .html，届时本按钮自动可用</div>'
+        )
+        btn = (
+            '<button type="button" class="archify-btn" disabled '
+            'title="交互图尚未生成（先跑 archify deliver 生成）">🖼</button>'
+        )
+    return (
+        f'\n<div class="archify-block">\n'
+        f'<div class="archify-head">\n'
+        f'<span class="archify-title">{title_text}</span>\n'
+        f'<span class="archify-path">{_esc(filepath)}</span>\n'
+        f'{btn}\n'
+        f'</div>\n'
+        f'{frame}{note}\n'
+        f'</div>\n'
+    )
+
+
+def _content_html(content: str, ctx: PluginContext | None = None) -> str:
+    """Keep plain output literal; render explicitly fenced Markdown as blocks."""
+    from .fences import iter_fences
+    if ctx and any(block.closed for block in iter_fences(content)):
+        return render_markdown(content, ctx)
+    return f'<pre><code>{_esc(content)}</code></pre>'
+
+
+def build_inout_html(title: str, in_content: str, out_content: str, ctx=None) -> str:
     """IN/OUT 可折叠块 HTML。"""
     return (
         f'\n<div class="inout-block">\n'
@@ -166,11 +236,11 @@ def build_inout_html(title: str, in_content: str, out_content: str) -> str:
         f'<div class="inout-content">\n'
         f'<div class="inout-section">\n'
         f'<div class="inout-label">📥 IN</div>\n'
-        f'<pre><code>{_esc(in_content)}</code></pre>\n'
+        f'{_content_html(in_content, ctx)}\n'
         f'</div>\n'
         f'<div class="inout-section">\n'
         f'<div class="inout-label">📤 OUT</div>\n'
-        f'<pre><code>{_esc(out_content)}</code></pre>\n'
+        f'{_content_html(out_content, ctx)}\n'
         f'</div>\n'
         f'</div>\n'
         f'</details>\n'
@@ -183,6 +253,7 @@ def build_action_html(
     content: str,
     is_error: bool = False,
     expanded: bool = False,
+    ctx: PluginContext | None = None,
 ) -> str:
     """操作结果可折叠块 HTML（[ACTION_RESULT:x] / ```action``` 共用）。"""
     status_icon = "❌" if is_error else "✅"
@@ -191,13 +262,13 @@ def build_action_html(
         f'\n<div class="action-result-block">\n'
         f'<details{details_attr}>\n'
         f'<summary>{status_icon} {_esc(summary)}</summary>\n'
-        f'<pre><code>{_esc(content)}</code></pre>\n'
+        f'{_content_html(content, ctx)}\n'
         f'</details>\n'
         f'</div>\n'
     )
 
 
-def build_flow_run_button(name: str, task_title: str = "") -> str:
+def build_flow_run_button(name: str, task_title: str = "", *, can_run: bool = True) -> str:
     """「▶ 执行流程」按钮（调用处块头部 + 引用它的任务卡片**共用同一份**）。
 
     点击走宿主桥（``onFlowRunClick`` → ``MarkdownPreview.flow_run_requested`` →
@@ -207,12 +278,19 @@ def build_flow_run_button(name: str, task_title: str = "") -> str:
     执行器拒绝，不在此处判）。
     """
     from core.analysis_owner import analysis_button
-    return analysis_button('flow', name, task_title) + (
+    run_button = (
         f'<button type="button" class="flow-run-btn" data-flow-name="{_esc(name, quote=True)}" '
         f'data-flow-task="{_esc(task_title, quote=True)}" '
         f'onclick="event.stopPropagation(); onFlowRunClick(this)" '
-        f'title="由宿主逐节点依次执行该流水线（每个节点一次 AI 调用，共享同一会话）">'
-        f"▶ 执行流程</button>"
+        f'title="执行流程：由宿主逐节点依次执行该流水线（每个节点一次 AI 调用，共享同一会话）">'
+        f"▶</button>"
+    ) if can_run else ""
+    return analysis_button('flow', name, task_title) + run_button + (
+        f'<button type="button" class="flow-restart-btn" data-flow-name="{_esc(name, quote=True)}" '
+        f'data-flow-task="{_esc(task_title, quote=True)}" '
+        f'onclick="event.stopPropagation(); onFlowRunClick(this, true)" '
+        f'title="重新执行：重置本调用处的节点进度，使用新会话从头执行；上次记录保留">'
+        '↻</button>'
     )
 
 
@@ -228,8 +306,8 @@ def build_local_run_button(task_title: str) -> str:
     return (
         f'<button type="button" class="local-run-btn" data-task-title="{_esc(task_title, quote=True)}" '
         f'onclick="event.stopPropagation(); onTaskRunClick(this)" '
-        f'title="按顺序执行本任务正文里的命令围栏（gitbash/wsl/powershell），全部跑完自动标记完成">'
-        f"▶ 本地执行</button>"
+        f'title="本地执行：按顺序执行本任务正文里的命令围栏（gitbash/wsl/powershell），全部跑完自动标记完成">'
+        f"▶</button>"
     )
 
 
@@ -390,10 +468,6 @@ def build_flow_node_payload(
         toggle_attr = ' disabled title="实例状态由执行器维护，不修改共享定义"'
     meta = _flow_node_meta(node, next_of)
     body_html = body_renderer(node) if body_renderer else _flow_node_body(node, ctx)
-    if ctx and ctx.instance_path and body_renderer is None:
-        # Payload can be cloned outside the enclosing instance into a popover.
-        # Carry the read-only boundary with it, not just on the parent graph.
-        body_html = '<fieldset disabled style="border:0;padding:0">' + body_html + '</fieldset>'
     return (
         f'<div class="flow-node-content" hidden data-node-id="{_esc(node.id, quote=True)}">'
         f'<div class="flow-node-head">'
@@ -421,6 +495,7 @@ def build_flow_node_card(node, layout_node, ctx: PluginContext | None, next_of, 
         f'<div class="flow-node node-status-{_esc(node.status)}" '
         f'data-node-id="{_esc(node.id, quote=True)}" data-status="{_esc(node.status)}" '
         f'style="left:{left}px;top:{top}px;width:{NODE_W}px" '
+        f'tabindex="0" role="button" aria-label="流程节点 {_esc(node.id)}：{_esc(flow_status_label(node.status))}" '
         f'onclick="onFlowNodeClick(this)" '
         f'onmouseenter="onFlowNodeEnter(this)" onmouseleave="onFlowNodeLeave(this)">'
         f'<span class="flow-node-circle"></span>'
@@ -449,10 +524,10 @@ def _flow_count_text(chart: FlowChart) -> str:
 
 
 def build_flow_graph_html(chart: FlowChart, ctx: PluginContext | None = None, *, body_renderer=None) -> str:
-    """流水线的**左→右节点图** HTML（``<svg>`` 贝塞尔边 + 绝对定位节点卡片 + 详情区）。
+    """流水线节点图 HTML（按定义方向布局 + libavoid 避障连线 + 详情区）。
 
-    布局是纯函数（``core.md_plugins.flowchart_layout.layout_flowchart``）算出的**圆心坐标**，这里只贴到
-    HTML/SVG 上：``<svg>`` 画分叉/汇合的贝塞尔连线，每个节点是绝对定位的卡片——**圆（状态色 + ✓）
+    纯函数 ``oriented_layout`` 给出种子圆心坐标；浏览器与编辑器共用 Dagre 进行平衡布局，
+    再按实际节点与文字轮廓计算避障路由。每个节点是绝对定位的卡片——**圆（状态色 + ✓）
     + 加粗标题 + 灰色状态行**（不做耗时：没有计时数据）。
 
     **节点内容不在卡上常驻**（勿回退）：正文 / 状态下拉框装在 ``hidden`` 的
@@ -466,7 +541,7 @@ def build_flow_graph_html(chart: FlowChart, ctx: PluginContext | None = None, *,
     for src, dst, _style in chart.edges:
         next_of.setdefault(src, []).append(dst)
 
-    layout = layout_flowchart(chart)
+    layout = oriented_layout(chart)
     by_id = {n.id: n for n in chart.nodes}
     # 箭头 marker 的 id 每块唯一（同页多张流水线 / 同一条流水线的多个调用处都不撞 id）
     arrow_id = "flowArrowHead"
@@ -484,7 +559,8 @@ def build_flow_graph_html(chart: FlowChart, ctx: PluginContext | None = None, *,
         done_cls = " edge-to-done" if target is not None and not target.submitted else ""
         paths.append(
             f'<path class="flow-edge edge-style-{_flow_edge_style_class(edge.style)}'
-            f'{done_cls}" d="{edge.path}" marker-end="url(#{arrow_id})"></path>'
+            f'{done_cls}" data-flow-source="{_esc(edge.src, quote=True)}" data-flow-target="{_esc(edge.dst, quote=True)}" '
+            f'd="" marker-end="url(#{arrow_id})"></path>'
         )
     cards = [
         build_flow_node_card(by_id[ln.id], ln, ctx, next_of, body_renderer)
@@ -493,7 +569,8 @@ def build_flow_graph_html(chart: FlowChart, ctx: PluginContext | None = None, *,
     ]
     return (
         '<div class="flow-graph">'
-        f'<div class="flow-canvas" style="width:{layout.width}px;height:{layout.height}px">'
+        f'<div class="flow-canvas" data-flow-routing="pending" data-flow-layout="dagre" data-flow-direction="{_esc(chart.direction, quote=True)}" style="width:{layout.width}px;height:{layout.height}px;{GEOMETRY_STYLE}">'
+        f'<div class="flow-route-content" style="position:relative;width:{layout.width}px;height:{layout.height}px">'
         f'<svg class="flow-edges" width="{layout.width}" height="{layout.height}" '
         f'viewBox="0 0 {layout.width} {layout.height}" aria-hidden="true">'
         "<defs>"
@@ -505,6 +582,7 @@ def build_flow_graph_html(chart: FlowChart, ctx: PluginContext | None = None, *,
         + "".join(paths)
         + "</svg>"
         + "".join(cards)
+        + "</div>"
         + "</div>"
         "</div>"
         + '<div class="flow-detail" hidden>'
@@ -573,7 +651,7 @@ def build_flow_status_checklist_html(
         "</li>"
         for node_id, status in rows
     )
-    body = f'<ul class="flow-status-list">{items}</ul>'
+    body = f'<ul class="flow-status-list" aria-live="polite">{items}</ul>'
     if not collapsed:
         return body
     return (
@@ -586,10 +664,11 @@ def build_flow_status_checklist_html(
 
 def build_flow_call_site_html(
     chart: FlowChart | None,
-    state: FlowState,
+    state: FlowState | None,
     ctx: PluginContext | None,
     name: str,
     task_title: str,
+    *, body_renderer=None,
 ) -> str:
     """``@FLOW`` **调用处**的块：节点图 + 状态清单都渲染在这里。
 
@@ -602,15 +681,19 @@ def build_flow_call_site_html(
     展开占地方）；降级块清单是唯一内容，保持展开。
     """
     display_name = (name or "").strip()
+    instance = bool(ctx and ctx.instance_path)
     plan = apply_flow_state(chart, state) if chart is not None else None
     run_btn = (
-        build_flow_run_button(display_name, task_title)
-        if (plan is not None and display_name and runnable_nodes(plan))
+        build_flow_run_button(display_name, task_title, can_run=bool(runnable_nodes(plan)))
+        if (not instance and plan is not None and display_name and runnable_nodes(reset_flow_progress(plan)))
         else ""
     )
     if plan is not None:
+        run_btn += ('' if instance else '<button type="button" class="flow-run-btn" '
+                    'onclick="if(bridge){var b=this.closest(\'.flow-block\');'
+                    'bridge.onFlowInspect(b.dataset.flowName,b.dataset.flowTask||\'\');}">展开流程</button>')
         header = build_flow_header_html(plan, task_title=task_title, run_btn=run_btn)
-        graph = build_flow_graph_html(plan, ctx)
+        graph = build_flow_graph_html(plan, ctx, body_renderer=body_renderer)
         hint = ""
     else:
         header = (
@@ -619,7 +702,7 @@ def build_flow_call_site_html(
             + (f'<span class="flow-owner">任务：{_esc(task_title)}</span>' if task_title else "")
             + '<span class="flow-meta">未找到定义</span>'
             + '<span class="flow-count">'
-            + _esc(f"{len(state.entries)} 个节点")
+            + _esc(f"{len(state.entries) if state else 0} 个节点")
             + "</span></div>"
         )
         graph = ""
@@ -628,12 +711,13 @@ def build_flow_call_site_html(
             f"「{_esc(display_name)}」的流水线定义——请先写一个 "
             f"flowchart_ai {_esc(display_name)} 围栏（节点状态仍可照常记录）。</div>"
         )
+    selector = '' if instance else (f' data-flow-name="{_esc(display_name, quote=True)}" '
+                                    f'data-flow-task="{_esc(task_title, quote=True)}"')
     return (
-        f'<div class="flow-block flow-call-site" data-flow-name="{_esc(display_name, quote=True)}" '
-        f'data-flow-task="{_esc(task_title, quote=True)}">'
+        f'<div class="flow-block flow-call-site"{selector}>'
         f"{header}"
         + (f'<div class="flow-body">{graph}</div>' if graph else "")
-        + build_flow_status_checklist_html(plan, state, collapsed=plan is not None)
+        + (build_flow_status_checklist_html(plan, state, collapsed=plan is not None) if state is not None and not instance else '')
         + hint
         + (
             f'<div class="flow-loose">{_body_html("\n".join(plan.loose).strip(), ctx)}</div>'
@@ -695,7 +779,7 @@ def build_flow_definition_html(chart: FlowChart, ctx: PluginContext | None = Non
         '<details class="flow-definition-body">'
         "<summary>节点定义（只读）</summary>"
         f'<ul class="flow-definition-list">{rows}</ul>'
-        '<div class="flow-definition-note">括号里的状态只是**默认值**——'
+        '<div class="flow-definition-note">括号里的状态只是<strong>默认值</strong>——'
         "实际进度看各调用处（<code>@FLOW</code>）的状态清单。</div>"
         "</details>"
         f"{hint}"
@@ -739,16 +823,24 @@ def render_tasklist(content: str, ctx: PluginContext) -> str:
     """渲染 tasklist，标题从 name 参数获取，正文仅包含任务内容。"""
     name = str(ctx.args.get("name") or "").strip()
     heading, tasks = parse_tasklist_content(content, name)
-    return build_tasklist_html(tasks, heading, ctx, allow_empty=True)
+    from .instance_render import bind_tasklist
+    body_renderer = bind_tasklist(tasks, ctx) if ctx.instance_plan else None
+    return build_tasklist_html(tasks, heading, ctx, allow_empty=True, body_renderer=body_renderer)
 
 
 def render_flowchart(content: str, ctx: PluginContext) -> str:
     """渲染 flowchart，名称与方向从结构化参数获取。"""
     name = str(ctx.args.get("name") or "").strip()
     direction = str(ctx.args.get("direction") or "").strip()
-    return build_flow_definition_html(
-        parse_flowchart_content(content, name=name, direction=direction), ctx
-    )
+    chart = parse_flowchart_content(content, name=name, direction=direction)
+    if ctx.instance_path:
+        from .instance_render import node_status, render_children
+        if ctx.instance_plan:
+            for node in chart.nodes:
+                node.status = node_status(ctx, node.id)
+        return build_flow_call_site_html(chart, None, ctx, name, '',
+            body_renderer=(lambda node: render_children(ctx, node.id)) if ctx.instance_plan else None)
+    return build_flow_definition_html(chart, ctx)
 
 
 def render_flow_status(content: str, ctx: PluginContext) -> str:
@@ -800,6 +892,12 @@ def render_flowref(content: str, ctx: PluginContext) -> str:
     """渲染 flowref，name 指定流程，task 可选。"""
     name = str(ctx.args.get("name") or "").strip()
     task = str(ctx.args.get("task") or "").strip()
+    if ctx.instance_path:
+        if ctx.instance_plan:
+            from .instance_render import render_children
+            return render_children(ctx)
+        chart = find_flowchart_by_name(ctx.document, name)
+        return build_flow_call_site_html(chart, None, ctx, name, task)
     return build_flowref_html(name, task, prompt=(content or "").strip())
 
 
@@ -867,6 +965,17 @@ def render_output_show(content: str, ctx: PluginContext) -> str:
     return _output_internal(content, ctx, force_show_title=True)
 
 
+def render_archify(content: str, ctx: PluginContext) -> str:
+    """```archify { path, title }``` 交互图引用卡片（正文须空，path 必填）。"""
+    path = str(ctx.args.get("path") or "").strip()
+    if not path:
+        raise ValueError('archify 缺少 path，请使用 archify { path: "图路径.html" }')
+    if content.strip():
+        raise ValueError('archify 图路径只能写在参数区，正文应留空')
+    title = str(ctx.args.get("title") or "").strip()
+    return build_archify_html(path, ctx.project_path, title=title)
+
+
 def render_inout(content: str, ctx: PluginContext) -> str:
     """```inout`` IN/OUT 可折叠块。支持 `IN:`/`OUT:` 标记。"""
     body = content.strip()
@@ -875,7 +984,7 @@ def render_inout(content: str, ctx: PluginContext) -> str:
     title = body.split("\n", 1)[0].strip() or "IN/OUT"
     rest = "\n".join(body.split("\n", 1)[1:])
     in_content, out_content = _parse_inout(rest)
-    return build_inout_html(title, in_content, out_content)
+    return build_inout_html(title, in_content, out_content, ctx)
 
 
 def render_action(content: str, ctx: PluginContext) -> str:
@@ -891,7 +1000,7 @@ def render_action(content: str, ctx: PluginContext) -> str:
         summary = summary[1:].strip()
     if not content_body:
         return f"\n> {('❌' if is_error else '✅')} 操作结果 (`{_esc(summary)}`)\n"
-    return build_action_html(summary, content_body, is_error=is_error)
+    return build_action_html(summary, content_body, is_error=is_error, ctx=ctx)
 
 
 # ———— 解析辅助 ————
@@ -917,15 +1026,20 @@ def _parse_params(params_str: str) -> dict[str, str]:
 
 def _parse_inout(body: str) -> tuple[str, str]:
     """从 IN: / OUT: 标记提取输入输出。"""
-    in_match = re.search(r"(?:📥\s*)?IN:\s*\n?(.*?)\n?(?:📤\s*)?OUT:", body, re.DOTALL)
-    if in_match:
-        in_content = in_match.group(1).strip()
-    else:
-        in_code = re.search(r"```\n?(.*?)```", body, re.DOTALL)
-        in_content = in_code.group(1).strip() if in_code else ""
-    out_match = re.search(r"(?:📤\s*)?OUT:\s*\n?(.*)", body, re.DOTALL)
-    out_content = out_match.group(1).strip() if out_match else body
-    return in_content, out_content
+    from .fences import FenceState
+    state, current, sections = FenceState(), None, {'IN': [], 'OUT': []}
+    for line in body.splitlines():
+        boundary = state.update(line)
+        marker = re.fullmatch(r'(?:[📥📤]\s*)?(IN|OUT):[ \t]*(.*)', line.strip()) if not boundary and not state.in_fence else None
+        if marker:
+            current = marker[1]
+            if marker[2]:
+                sections[current].append(marker[2])
+        elif current:
+            sections[current].append(line)
+    if current is None:
+        return '', body
+    return tuple('\n'.join(sections[key]).strip() for key in ('IN', 'OUT'))
 
 
 # ———— 内置插件登记 ————
@@ -941,20 +1055,23 @@ def _exec_plugin(lang: str, terminal_type: str) -> MarkdownPlugin:
 # 共用 _exec_internal）；别名清单**唯一事实源**在 core.md_plugins.exec_fences.EXEC_TERMINAL_ALIASES
 # （flowchart_ai 本地节点判定、任务卡片的本地执行按钮共用同一份，勿再抄写）。
 from .loop import render_loop
-from .executable_builtins import compile_flow, compile_ref, compile_tasks, compile_command, compile_nested_loop, render_flow_instance, render_ref_instance, render_tasks_instance
+from .loop_reference import render_reference
+from .executable_builtins import compile_flow, compile_ref, compile_tasks, compile_command, compile_nested_loop
 
 BUILTIN_PLUGINS: list[MarkdownPlugin] = [
     MarkdownPlugin(name="loop", render=render_loop, compile=compile_nested_loop, container=True),
+    MarkdownPlugin(name="loopref", render=render_reference, compile=compile_nested_loop, nested_fences=True),
     *(_exec_plugin(alias, terminal) for alias, terminal in EXEC_TERMINAL_ALIASES.items()),
-    MarkdownPlugin(name="tasklist", render=render_tasklist, compile=compile_tasks, render_instance=render_tasks_instance, container=True),
-    MarkdownPlugin(name="flowchart", render=render_flowchart, aliases=("flowchart_ai",), compile=compile_flow, render_instance=render_flow_instance, container=True),
-    MarkdownPlugin(name="flowref", render=render_flowref, compile=compile_ref, render_instance=render_ref_instance),
-    MarkdownPlugin(name="flow_status", render=render_flow_status),
+    MarkdownPlugin(name="tasklist", render=render_tasklist, compile=compile_tasks, container=True),
+    MarkdownPlugin(name="flowchart", render=render_flowchart, aliases=("flowchart_ai",), compile=compile_flow, container=True),
+    MarkdownPlugin(name="flowref", render=render_flowref, compile=compile_ref, nested_fences=True),
+    MarkdownPlugin(name="flow_status", render=render_flow_status, nested_fences=True),
     MarkdownPlugin(name="lesson", render=render_lesson),
     MarkdownPlugin(name="output", render=render_output),
     MarkdownPlugin(name="output_show", render=render_output_show),
-    MarkdownPlugin(name="inout", render=render_inout),
-    MarkdownPlugin(name="action", render=render_action),
+    MarkdownPlugin(name="archify", render=render_archify),
+    MarkdownPlugin(name="inout", render=render_inout, container=True),
+    MarkdownPlugin(name="action", render=render_action, container=True),
 ]
 
 

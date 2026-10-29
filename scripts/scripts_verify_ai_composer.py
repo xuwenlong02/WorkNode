@@ -13,6 +13,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QLabel
 from core.ai_module import ai_config
+from core.ai_module.model_catalog import ModelChoice
 from ui.components.ai_assistant import AIAssistant
 from ui.start_work import StartWorkPanel
 
@@ -24,6 +25,7 @@ def main():
     w = assistant._ai_window
     w.set_run_choices(["skill-a", "skill-b"], [], ["Read", "Write"], [])
     w.set_model_choices("configured-model", ["custom-model"], "medium")
+    w.set_model_catalog('claude', [ModelChoice('custom-model', 'Custom'), ModelChoice('catalog-model', 'Catalog')])
     w.set_preset_choices(ai_config.preset_choices())
     assert w._preset_combo.count() == 1 + len(ai_config.list_presets())
     assert w._preset_combo.currentData() == "claude_code"
@@ -94,7 +96,7 @@ def main():
         assert not w._run_popup.isVisible()
 
     # 权限模式多选浮层：按钮住进输入卡、默认 acceptEdits、多选按最宽生效、全不勾回默认
-    assert w._perm_btn.parent() is w._composer
+    assert w._composer.isAncestorOf(w._perm_btn)
     assert w._perm_btn.text() == "接受编辑 ▾"
     assert w.get_selected_permission_mode() == "acceptEdits"
     w._perm_btn.click()
@@ -121,15 +123,21 @@ def main():
     assert not w._perm_popup.isVisible()
     assert w.get_text() == "Keep this prompt" and not sent
 
+    # The permission test above made an explicit temporary choice; the next
+    # tests exercise project/preset inheritance with no temporary override.
+    assert w.get_run_options()['permission_explicit'] is True
+    w._provider_permission_choices['claude'] = None
+    w._restore_permissions()
     w._model_combo.setCurrentIndex(w._model_combo.findData("custom-model"))
     w._effort_slider.set_effort("high")
     w.set_model_choices("configured-model", [], "low")
-    assert assistant.get_run_options() == {"model": "custom-model", "effort": "high", "enable_code_analysis": False}
-    w._model_combo.setEditText("typed-model")
-    assert assistant.get_run_options()["model"] == "typed-model"
+    assert assistant.get_run_options() == {"provider": "claude", "model": "custom-model", "effort": "high", "enable_code_analysis": False, "spec_review_enabled": True}
+    assert not w._model_combo.isEditable()
+    w._model_combo.setCurrentIndex(w._model_combo.findData('catalog-model'))
+    assert assistant.get_run_options()["model"] == "catalog-model"
     assistant.ai_float_btn.click()
     assistant.ai_float_btn.click()
-    assert assistant.get_run_options()["model"] == "typed-model"
+    assert assistant.get_run_options()["model"] == "catalog-model"
 
     # 预设/扩展思考：默认跟随配置（不产生覆盖键）；四个内置预设都在且带说明
     assert "preset" not in assistant.get_run_options()
@@ -140,8 +148,8 @@ def main():
     w._preset_combo.setCurrentIndex(w._preset_combo.findData("claude_think"))
     w._thinking_combo.setCurrentIndex(w._thinking_combo.findData(True))
     assert assistant.get_run_options() == {
-        "model": "typed-model", "effort": "high",
-        "preset": "claude_think", "thinking": True, "enable_code_analysis": False}
+        "provider": "claude", "model": "catalog-model", "effort": "high",
+        "preset": "claude_think", "thinking": True, "enable_code_analysis": False, "spec_review_enabled": True}
     # 宿主重推清单（window_opened）保留用户已选预设
     w.set_preset_choices(ai_config.preset_choices())
     assert w._preset_combo.currentData() == "claude_think"
@@ -172,7 +180,11 @@ def main():
             if with_config:
                 ai_config.save_config(directory, cfg)
             result = dispatch()
-            assert result["model"] == "typed-model" and result["effort"] == "high"
+            assert result['spec_review_enabled'] is True
+            w.spec_review_cb.setChecked(False)
+            assert dispatch()['spec_review_enabled'] is False
+            w.spec_review_cb.setChecked(True)
+            assert result["model"] == "catalog-model" and result["effort"] == "high"
             assert dispatch({"model": "explicit-model"})["model"] == "explicit-model"
             for effort in ("low", "medium", "high", "xhigh", "max"):
                 w._effort_slider.set_effort(effort)

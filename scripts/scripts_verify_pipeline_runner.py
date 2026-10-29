@@ -12,8 +12,10 @@
   1. 完成协议语义：用户停止后迟到的 code 0 **不得**写回 [🤖]
   2. 顺序与串行：按拓扑序；同时只有一个在飞
   3. 跳过：不提交/本地执行/无定义行 各有日志；计划为空不 launch
-  4. 成功路径：code 0 → write_back 恰好一次 → 再启下一个
-  5. 失败路径：code != 0 → 不写回、halt、后续无 launch
+  4. 成功路径：code 0 且本次节点验收通过 → write_back 恰好一次 → 再启下一个
+  5. 失败路径（验收未通过**不中止**，最后统一汇报）：code != 0 / 验收未通过 →
+     不写回、记入 failures、跳过并继续后续节点；计划跑完 → ok=False + ⚠️ 聚合汇报
+     （completed_all=True，区别于守卫/用户中断的 ⛔）
   6. 中途停止：立即 finished；迟到的 code 0 无写回无 launch
   7. 重复 finished：同一节点回调两次只推进一次
   8. 写回失败：write_back 返回 False → halt
@@ -35,6 +37,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from tests.pipeline_completion_stub import accepted_pipeline_result
 
 PASSED = 0
 FAILED = 0
@@ -97,6 +100,7 @@ class FakeDriver:
         self.progress = []
         self.finished = []          # [(reason, ok)]
         self._callback = None
+        self._result_override = None
         self._write_back_ok = write_back_ok
         self._fingerprint = fingerprint
         self._check_ok = check_ok
@@ -109,7 +113,11 @@ class FakeDriver:
 
     def launch(self, plan, prompt, on_finished):
         self.launches.append((plan.id, prompt))
-        self._callback = on_finished
+        # _result_override：测试注入「验收未通过」等坏声明（None = 默认通过）
+        self._callback = lambda code, err='': on_finished(
+            code, err,
+            self._result_override if self._result_override is not None
+            else accepted_pipeline_result(prompt))
 
     def write_back(self, node_id, status):
         self.writes.append((node_id, status))
@@ -227,7 +235,8 @@ def main() -> None:
     pump()
     check("2e 三个节点依次跑完",
           [x[0] for x in d.launches] == ["A", "B", "C"] and r.phase == pr.DONE)
-    check("2f 提示词来自 compose", d.launches[0][1] == "PROMPT<A>")
+    check("2f 提示词来自 compose 并附节点验收要求",
+          d.launches[0][1].startswith("PROMPT<A>\n") and 'pipeline_result' in d.launches[0][1])
 
     # ———— 3. 跳过 ————
     skip_chart = chart_of("""graph TD
@@ -241,7 +250,6 @@ echo hi
 A --> B
 A --> C
 A --> D
-A --> E
 """)
     d = FakeDriver(skip_chart)
     r = d.build()
@@ -252,7 +260,12 @@ A --> E
     check("3b 跳过有日志（AI完成/完成）", "B" in joined and "C" in joined and "跳过节点" in joined,
           joined)
     check("3c 本地执行节点被跳过", "D" in joined and "本地执行" in joined)
-    check("3d 无定义行节点被跳过", "E" in joined and "无定义" in joined)
+    invalid = FakeDriver(chart_of('[] A: 第一步\nA --> E'))
+    invalid_runner = invalid.build()
+    invalid_runner.start()
+    pump()
+    check("3d 未定义节点在起跑前拒绝执行", not invalid.launches and invalid_runner.phase == pr.HALTED
+          and any('未定义节点' in line for line in invalid.logs))
 
     # 计划为空：全部节点都已提交过
     empty = chart_of("graph TD\n[🤖] A: 已完成\n[✓] B: 也完成\nA --> B\n")
@@ -283,19 +296,65 @@ A --> E
     check("4d 全部完成后成功结束",
           r.phase == pr.DONE and d.finished and d.finished[-1][1] is True, f"{d.finished}")
 
-    # ———— 5. 失败路径 ————
+    # ———— 5. 失败路径：验收未通过不中止，跳过并继续，最后统一汇报 ————
     d = FakeDriver(chart_of(CHAIN3))
     r = d.build()
     r.start()
     pump()
-    d.finish_node(1)
-    pump()
+    d.finish_node(1)          # A 失败（退出码 1）
+    pump()                    # → 记失败、跳过，B 照常起跑
     check("5a 失败不写回 AI完成（节点留在「正在进行」）",
           d.writes_for(STATUS_AI_DONE) == []
-          and d.writes == [("A", STATUS_IN_PROGRESS)], f"{d.writes}")
-    check("5b 失败即 halt", r.phase == pr.HALTED)
-    check("5c 失败原因含退出码", d.finished and "退出码" in d.finished[-1][0], f"{d.finished}")
-    check("5d 失败后无后续 launch", pump() == 0 and len(d.launches) == 1)
+          and d.writes == [("A", STATUS_IN_PROGRESS), ("B", STATUS_IN_PROGRESS)],
+          f"{d.writes}")
+    check("5b 失败不中止：跳过该节点、继续起下一个",
+          r.phase == pr.WAITING and [x[0] for x in d.launches] == ["A", "B"],
+          f"phase={r.phase} launches={d.launches}")
+    check("5c 失败原因进 ⚠️ 日志（含退出码）",
+          any(l.startswith("⚠️") and "退出码" in l and "跳过" in l for l in d.logs),
+          f"{d.logs}")
+    check("5d 失败记入 failures 清单", bool(r.failures) and r.failures[0][0] == "A"
+          and "退出码" in r.failures[0][1], f"{r.failures}")
+    d.finish_node(0)
+    pump()                    # B 通过
+    d.finish_node(0)
+    pump()                    # C 通过 → 计划跑完，统一汇报
+    check("5e 后续节点照常执行（失败只影响失败的那个节点）",
+          [x[0] for x in d.launches] == ["A", "B", "C"]
+          and d.writes_for(STATUS_AI_DONE) == [("B", STATUS_AI_DONE), ("C", STATUS_AI_DONE)],
+          f"launches={d.launches} writes={d.writes}")
+    check("5f 跑完统一汇报：ok=False + completed_all + 聚合原因含失败节点",
+          r.phase == pr.HALTED and r.completed_all is True
+          and bool(d.finished) and d.finished[-1][1] is False
+          and "1 个节点未通过验收" in d.finished[-1][0] and "A" in d.finished[-1][0]
+          and len(r.failures) == 1,
+          f"phase={r.phase} finished={d.finished} failures={r.failures}")
+    check("5g 最终行是 ⚠️ 部分通过（区别于 ⛔ 中断）",
+          any(l.startswith("⚠️") and "流水线" in l and "未通过验收" in l for l in d.logs),
+          f"{d.logs}")
+
+    # 5h-5j. code 0 但验收未通过（status != completed）同样跳过并继续
+    d = FakeDriver(chart_of(CHAIN3))
+    r = d.build()
+    r.start()
+    pump()
+    d._result_override = accepted_pipeline_result(d.launches[0][1], status='failed')
+    d.finish_node(0)
+    pump()
+    check("5h code 0 验收未通过：不写 AI完成、继续下一节点",
+          r.phase == pr.WAITING and [x[0] for x in d.launches] == ["A", "B"]
+          and d.writes_for(STATUS_AI_DONE) == [],
+          f"phase={r.phase} launches={d.launches} writes={d.writes}")
+    check("5i 验收未通过的原因进 failures（含「未通过验收」）",
+          bool(r.failures) and r.failures[0][0] == "A"
+          and "未通过验收" in r.failures[0][1], f"{r.failures}")
+    d._result_override = None
+    d.finish_node(0)
+    pump()
+    check("5j 后续节点照常推进（坏声明只坑那一个节点）",
+          r.phase in (pr.RUNNING, pr.WAITING) and len(r.failures) == 1
+          and d.writes_for(STATUS_AI_DONE) == [("B", STATUS_AI_DONE)],
+          f"phase={r.phase} failures={r.failures} writes={d.writes}")
 
     # ———— 6. 中途停止 ————
     d = FakeDriver(chart_of(CHAIN3))
@@ -544,7 +603,7 @@ A --> B --> C
 
     def _real_launch(plan, prompt, on_finished):
         real_launches.append((plan.id, prompt))
-        slot["cb"] = on_finished
+        slot["cb"] = lambda code, err='': on_finished(code, err, accepted_pipeline_result(prompt))
 
     def _real_finish(code, error_text=""):
         cb, slot["cb"] = slot["cb"], None
@@ -567,7 +626,8 @@ A --> B --> C
           _read_status("A") == STATUS_IN_PROGRESS,
           f"A={_read_status('A')}")
     check("13b2 提示词是在写「正在进行」之后组的",
-          real_launches and real_launches[0][1] == "PROMPT<A>")
+          real_launches and real_launches[0][1].startswith("PROMPT<A>\n")
+          and 'pipeline_result' in real_launches[0][1])
     _real_finish(0)
     pump()
     check("13b3 节点 A 完成写回 AI完成",
@@ -599,7 +659,8 @@ A --> B --> C
     r13c = pr.PipelineRunner(
         find_flowchart_by_name(doc2["text"], "回归流程"),
         compose=lambda plan: f"PROMPT<{plan.id}>",
-        launch=lambda plan, prompt, cb: slot2.__setitem__("cb", cb),
+        launch=lambda plan, prompt, cb: slot2.__setitem__("cb",
+            lambda code, err='': cb(code, err, accepted_pipeline_result(prompt))),
         write_back=lambda node_id, status: True,
         read_fingerprint=lambda: flow_fence_fingerprint(doc2["text"], "回归流程"),
         log=lambda t: None,
@@ -676,18 +737,18 @@ A --> B --> C
           < sw_src.index("runner = PipelineRunner("))
     check("14p 任务标题优先取 ▶ 带来的，再回退 @FLOW 绑定",
           "task_title = task_title or (" in sw_src)
-    check("14q 进度/结束回传按钮态也带任务标题",
+    check("14q 进度/结束回传按钮态也带任务标题（含 ⚠️ 部分通过态）",
           '"running", f"{done}/{total}", pr.task_title' in sw_src
-          and '"done" if ok else "halted", "" if ok else reason,\n'
-              '                pr.task_title,' in sw_src)
+          and 'state, detail = "warn", f"{len(failures)} 个节点未通过验收"' in sw_src
+          and 'state, detail = "halted", reason' in sw_src
+          and 'update_flow_pipeline_state(\n                pr.chart_name, state, detail, pr.task_title,' in sw_src)
     check("14r 流水线不进提示词（用户明确要求：本地执行的流程不投递）",
           "render_flowcharts_for_ai" not in sw_src)
     check("14r2 目标解析带任务标题（同名流水线点第二个 ▶ 不拿第一个的正文）",
           "task_title=pr.task_title" in sw_src)
+    from core.md_plugins.prompt_context import task_prose
     check("14s 步骤正文剥离 flow_status 清单（宿主记账不进提示词）",
-          "strip_flow_state_fences(text)" in sw_src
-          and sw_src.index("strip_flowchart_fences(text)")
-          < sw_src.index("strip_flow_state_fences(text)"))
+          task_prose('保留目标\n```flow_status flow | task\n- [▶] A\n```\n') == '保留目标')
     check("14t 编辑器写回落落 update_flow_state_in_text（exact 匹配，空键不挂带题块）",
           "update_flow_state_in_text(\n                text, chart_name, task_title, node_id, status, exact=True\n            )" in ed_src
           and "_write_document_transform(" in ed_src)
@@ -853,10 +914,11 @@ A --> B --> C
     pump()
     d.finish_node(1, TOO_LONG)   # 新会话仍失败
     pump()
-    check("15f 同节点只自愈一次，第二次失败照常 halt",
-          r.phase == pr.HALTED and len(calls) == 1
-          and [x[0] for x in d.launches] == ["A", "A"],
-          f"phase={r.phase} calls={calls}")
+    check("15f 同节点只自愈一次，第二次失败记入失败清单并继续后续节点",
+          r.phase == pr.WAITING and len(calls) == 1
+          and [x[0] for x in d.launches] == ["A", "A", "B"]
+          and len(r.failures) == 1 and r.failures[0][0] == "A",
+          f"phase={r.phase} calls={calls} launches={d.launches} failures={r.failures}")
 
     # 15g：不同节点各自可自愈一次
     d = FakeDriver(chart_of(CHAIN3))
@@ -879,34 +941,38 @@ A --> B --> C
           and [x[0] for x in d.launches] == ["A", "A", "B", "B", "C"],
           f"calls={calls} phase={r.phase}")
 
-    # 15h：reset 返回 False（非过长错误 / 新会话本就为空）→ 不重试，直接 halt
+    # 15h：reset 返回 False（非过长错误 / 新会话本就为空）→ 不重试，记失败并继续
     d = FakeDriver(chart_of(CHAIN3))
     r = d.build(session_reset=lambda nid, err: False)
     r.start()
     pump()
     d.finish_node(1, "network error")
     pump()
-    check("15h reset=False 不重试、直接 halt",
-          r.phase == pr.HALTED and len(d.launches) == 1)
+    check("15h reset=False 不重试、记入失败并继续（不 halt）",
+          r.phase == pr.WAITING and len(d.launches) == 2
+          and len(r.failures) == 1 and "network error" in r.failures[0][1],
+          f"phase={r.phase} launches={d.launches} failures={r.failures}")
 
-    # 15i：错误文本拼进 halt 原因（⛔ 行不再只有「退出码 1」）
+    # 15i：错误文本进失败记录与 ⚠️ 日志（不再只有「退出码 1」）
     d = FakeDriver(chart_of(CHAIN3))
     r = d.build()
     r.start()
     pump()
     d.finish_node(1, TOO_LONG)
     pump()
-    check("15i halt 原因含错误摘要",
-          d.finished and "退出码" in d.finished[-1][0]
-          and "exceeds max length" in d.finished[-1][0], f"{d.finished}")
+    check("15i 错误摘要进失败记录与 ⚠️ 日志",
+          bool(r.failures) and "exceeds max length" in r.failures[0][1]
+          and any(l.startswith("⚠️") and "exceeds max length" in l for l in d.logs),
+          f"failures={r.failures} logs={d.logs}")
 
     # 15j：on_finished 两参协议 + 错误文本全链路接线（源码断言）
     mw_src = _src(os.path.join("ui", "main_window.py"))
     check("15j on_finished(code, error_text) 全链路（RunState→main_window→执行器）",
           "rs.on_finished(code, rs.error_text)" in mw_src
           and "rs.error_text = text" in mw_src
-          and "Callable[[int, str], None]" in runner_src
-          and "lambda code, err, _g=gen: self._on_node_finished(code, err, _g)" in runner_src
+          and "Callable[..., None]" in runner_src
+          and "lambda code, err='', result='', _g=gen: self._on_node_finished(code, err, _g, result)" in runner_src
+          and "on_finished(code, error_text, result[-1] if result else '')" in sw_src
           and "_cb(code, error_text)" in sw_src,
           "见 _handle_ai_error/_handle_ai_finished/pipeline_runner._launch_current/_finished_then_release")
 
@@ -921,7 +987,7 @@ A --> B --> C
 
     # 15l：停止路径修复（非阻塞 + 强杀升级 + 重启会话通知执行器，源码断言）
     asst_src = _src(os.path.join("ui", "components", "ai_assistant.py"))
-    client_src = _src(os.path.join("core", "ai_module", "client.py"))
+    client_src = _src(os.path.join("core", "ai_module", "claude", "client.py"))
     _stop_body = (asst_src.split("def _stop_ai", 1)[1].split("def _on_stop_done", 1)[0]
                   if "def _stop_ai" in asst_src else "")
     _stop_pre = _stop_body.split("def _do_stop", 1)[0]   # _stop_ai 体内、_do_stop 闭包之前

@@ -18,7 +18,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 from core.ai_module.message_handler import handle_system_message
-import core.ai_module.client as client_mod
+import core.ai_module.claude.client as client_mod
+import tempfile
+from claude_agent_sdk import ClaudeAgentOptions
 
 
 class FakeSystemMsg:
@@ -175,11 +177,12 @@ async def _run(messages):
     client_mod.ClaudeSDKClient = _FakeSDKClient
     try:
         client = client_mod.ClaudeAIClient()  # 多项目并行后不再有模块级 _client
-        await client._run_query(
-            "hello", {"fake": True},
-            emit_output=lambda t, s="": outputs.append((s, t)),
-            emit_error=lambda t: None,
-        )
+        with tempfile.TemporaryDirectory() as directory:
+            await client._run_query(
+                "hello", ClaudeAgentOptions(cwd=directory),
+                emit_output=lambda t, s="": outputs.append((s, t)),
+                emit_error=lambda t: None,
+            )
     finally:
         client_mod.ClaudeSDKClient = orig
     return outputs

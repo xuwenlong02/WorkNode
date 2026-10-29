@@ -14,8 +14,9 @@ sys.path.insert(0, str(ROOT))
 from core.output_phases import phase_marker, wrap_output_phases, fenced_output, phase_for_change
 from core.ai_module.ai_run_group import build_run_marker, wrap_run_groups
 from scripts.scripts_verify_code_changes import (
-    _FakeWeb, _FakeChannel, TestToolDiffSuppression, _files,
+    _FakeWeb, _FakeChannel, _FakeLinkPage, TestToolDiffSuppression, _files,
 )
+import ui.preview_link_page as preview_link_page
 from PyQt6.QtWidgets import QApplication
 import ui.markdown_preview as mdp
 
@@ -25,6 +26,8 @@ class PhaseTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([sys.argv[0]])
         mdp.QWebEngineView, mdp.QWebChannel = _FakeWeb, _FakeChannel
+        # 真 PreviewLinkPage 是 QWebEnginePage，offscreen 构造即原生中止
+        preview_link_page.PreviewLinkPage = _FakeLinkPage
 
     def test_alternating_and_parallel(self):
         text = (build_run_marker('run001', 'A', 0) + phase_marker('analysis') + '<p>A1</p>'
@@ -34,6 +37,7 @@ class PhaseTests(unittest.TestCase):
         html = wrap_run_groups(text, body_transform=wrap_output_phases)
         self.assertEqual(html.count('class="ai-phase ai-phase-analysis"'), 3)
         self.assertEqual(html.count('class="ai-phase ai-phase-development"'), 1)
+        self.assertNotIn('<h3>开发修改</h3>', html)
         self.assertLess(html.index('A1'), html.index('A2'))
         self.assertLess(html.index('A2'), html.index('A3'))
         self.assertLess(html.index('A3'), html.index('A4'))
@@ -72,7 +76,7 @@ class PhaseTests(unittest.TestCase):
         self.assertEqual(len(win._code_change_groups), 2)
         html = wrap_run_groups(preview._replay_append_log(), body_transform=wrap_output_phases)
         self.assertEqual(html.count('class="change-card"'), 2)
-        self.assertIn('class="change-diff" open', html)
+        self.assertNotIn('class="change-file" open', html)  # 审阅卡文件行默认收起（类 PR 惯例，展开由用户决定）
         self.assertIn('class="ai-phase ai-phase-summary"', html)
         win._handle_ai_error(ctx, run.run_id, '可见错误')
         self.assertEqual(run.output_phase, 'plain')
@@ -118,11 +122,39 @@ class PhaseTests(unittest.TestCase):
             check(!thought.open, 'finished analysis collapses on phase change');
             thought.open = true;
             check(thought.open, 'analysis can expand');
-            check(root.querySelector('.change-diff').open, 'diff expanded');
-            var diffCard = root.querySelector('.change-diff');
-            check(getComputedStyle(diffCard).borderTopStyle === 'solid', 'diff has independent border');
-            check(!diffCard.querySelector('.chg-reason,.chg-file-head,.chg-note'), 'metadata outside diff');
+            check(!root.querySelector('.change-file').open, 'file row collapsed by default');
+            check(!root.querySelector('.ai-phase-development > h3'), 'streamed development has no heading');
+            check(!document.querySelector('#replay .ai-phase-development > h3'), 'replayed development has no heading');
+            var diffCard = root.querySelector('.change-file');
+            check(getComputedStyle(diffCard).borderTopStyle === 'solid', 'file row has its own border');
+            check(getComputedStyle(diffCard.querySelector('.chg-added')).color === 'rgb(26, 127, 55)', 'added line count is green');
+            check(getComputedStyle(diffCard.querySelector('.chg-removed')).color === 'rgb(192, 57, 43)', 'removed line count is red');
+            check(!diffCard.querySelector('.chg-reason'), 'reason outside file rows');
             check(getComputedStyle(root.querySelector('.change-card')).borderTopStyle === 'none', 'outer group is not a card');
+            var copies = [], answers = [];
+            var bridge = {onCopyText:(text,done)=>{copies.push(text);done(true);},
+                onChangeAnswered:(id,answer)=>answers.push([id,answer])};
+            var copy = diffCard.querySelector('.chg-copy');
+            copy.click();
+            check(copies[0] === diffCard.querySelector('.chg-diff code').textContent, 'copy exact file diff');
+            check(!diffCard.open && diffCard.dataset.state === 'pending' && answers.length === 0, 'copy leaves expansion and review state unchanged');
+            diffCard.querySelector('.chg-accept').click();
+            check(diffCard.dataset.state === 'answered' && answers.length === 1, 'accept still reaches host');
+            copy.click();
+            check(copies.length === 2 && getComputedStyle(copy).pointerEvents !== 'none', 'copy available after accepting');
+            var head = diffCard.querySelector('.chg-file-head'), actions = diffCard.querySelector('.chg-actions');
+            function aligned() {
+                var a=actions.getBoundingClientRect(), h=head.getBoundingClientRect();
+                var buttons=[...actions.querySelectorAll('button')].map(b=>b.getBoundingClientRect());
+                check(Math.abs(buttons[buttons.length-1].right-h.right)<1 && a.left>=h.left, 'last action button aligned at right edge');
+                check(buttons.every((b,i)=>i===0 || Math.abs(b.left-buttons[i-1].right-6)<1), 'buttons stay together');
+            }
+            aligned();
+            root.style.width='320px';
+            head.querySelector('code').textContent='src/'+'long_directory/'.repeat(8)+'中文.py';
+            aligned();
+            root.style.width='';
+            head.querySelector('code').textContent='src/a.py';
             check(root.querySelector('.ai-phase-summary').textContent.includes('已修复'), 'visible summary');
             var restored = document.getElementById('replay');
             append(restored, '<p>总结补充</p>');
@@ -139,10 +171,11 @@ class PhaseTests(unittest.TestCase):
             document.title = 'PHASE_TEST_PASS';
         } catch (error) { document.title = 'FAIL: ' + error.message; }
         '''
-        page = ('<!doctype html><meta charset="utf-8"><style>' + css
+        page = ('<!doctype html><meta charset="utf-8"><style>'
+                + mdp._read_asset('github-markdown.min.css') + mdp._read_asset('markdown_base.css') + css
                 + 'body{max-width:960px;margin:24px auto;}#replay{display:none}</style>'
-                + '<div id="live"></div><div id="replay">' + replay + '</div><script>'
-                + js + '\nvar chunks=' + json.dumps(chunks) + ';' + assertions + '</script>')
+                + '<body class="markdown-body"><div id="live"></div><div id="replay">' + replay + '</div><script>'
+                + mdp._read_asset('change_cards.js') + '\n' + js + '\nvar chunks=' + json.dumps(chunks) + ';' + assertions + '</script>')
         artifact = ROOT / '.worknode/ai-output-phases-preview.html'
         artifact.write_text(page, encoding='utf-8')
         with tempfile.TemporaryDirectory() as profile:

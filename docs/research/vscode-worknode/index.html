@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VS Code 功能适配 WorkNode 研究</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7fb;--panel:#fff;--ink:#202938;--muted:#59677b;--line:#dce2ed;--accent:#3949ab;--soft:#edf0ff;--warn:#825b00;--warnbg:#fff5d8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.8 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1160px;margin:auto;padding:32px 28px 80px}header{padding:24px 0}h1{font-size:34px;line-height:1.35;margin:10px 0 18px}h2{font-size:25px;margin:0 0 16px}h3{font-size:19px;margin:24px 0 8px}p{margin:10px 0 16px}a{color:var(--accent);text-underline-offset:3px}code{font:13px/1.65 Consolas,monospace;overflow-wrap:anywhere}pre{background:var(--bg);padding:16px;border-radius:8px;overflow:auto;line-height:1.5}pre code{white-space:pre;overflow-wrap:normal}.meta,.note{color:var(--muted);font-size:14px}.lead{font-size:19px;max-width:940px}.tag{display:inline-block;padding:2px 9px;background:var(--soft);color:var(--accent);border-radius:5px;font-size:13px}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:24px 0}.card{padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:10px}.card strong{display:block;font-size:26px;line-height:1.4}.card span{font-size:13px;color:var(--muted)}nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}nav a{padding:5px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:14px;text-decoration:none}section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:27px;margin:22px 0;scroll-margin-top:15px}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;vertical-align:top;padding:12px;border-bottom:1px solid var(--line)}th{background:var(--soft)}td:first-child{min-width:120px}.callout{padding:14px 18px;border-left:4px solid var(--accent);background:var(--soft);border-radius:4px}.boundary{background:var(--warnbg);border-left-color:var(--warn)}ul,ol{padding-left:24px}li{margin:6px 0}.split{display:grid;grid-template-columns:1fr 1fr;gap:22px}.diagram{display:grid;gap:12px;text-align:center;padding:12px 0}.box{border:1px solid var(--line);padding:16px;border-radius:9px;background:var(--bg)}.box.core{border:2px solid var(--accent);background:var(--soft)}.arrow{color:var(--muted);font-size:13px}.sources{font-size:14px}.sources li{margin:10px 0}details{border-top:1px solid var(--line);margin-top:18px;padding-top:12px}summary{cursor:pointer;font-weight:600}.scope{font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}.evidence{word-break:break-all;font-size:12px}.pill{display:inline-block;font-size:12px;border:1px solid var(--line);padding:0 7px;border-radius:4px;white-space:nowrap}.foot{font-size:13px;color:var(--muted)}button{font:inherit;padding:5px 12px;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+@media(prefers-color-scheme:dark){:root{--bg:#131923;--panel:#1b2431;--ink:#e3e9f2;--muted:#a8b5c8;--line:#344154;--accent:#a6b3ff;--soft:#27314c;--warn:#efd58d;--warnbg:#39321e}}
+@media(max-width:750px){main{padding:18px 12px 50px}section{padding:18px}h1{font-size:27px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}}
+@media print{body{background:white;color:black;font-size:11pt}main{max-width:none;padding:0}section{break-inside:auto;border:0;padding:10px 0}nav,button{display:none}.cards{grid-template-columns:repeat(4,1fr)}a{color:inherit}details{display:block}pre{white-space:pre-wrap}th,td{padding:7px}}
+</style>
+</head>
+<body><main>
+<header>
+<div class="meta">WorkNode 工程研究 · 2026-10-16 · 本机静态制品与固定版本源码</div>
+<h1>VS Code 功能适配 WorkNode 研究</h1>
+<p class="lead">建议保留 PyQt 工作台，围绕统一文档、文件、命令和执行服务，逐步接入编辑器能力、可靠终端、工作台扩展和自有远程 Agent。第一步应完善文档版本与保存冲突，再让插件和远程功能共用这些契约。</p>
+<p><span class="tag">研究与设计方案</span> <span class="tag">REA 已实际运行</span> <span class="tag">首批能力已落地</span></p>
+<p class="callout">2026-10-16 实施更新：文档版本与冲突保存、结构化任务、Problems、终端输出确认和手动 WSL/SSH Agent 已加入代码；真实 WSL 文件、任务与 PTY 验证通过。准确功能范围和待办见<a href="../../development-workbench.html">开发工作台说明</a>，以下保留研究时的架构快照。</p>
+<div class="cards">
+<div class="card"><strong>6.5.0</strong><span>已安装并核验的 REA 版本</span></div>
+<div class="card"><strong>207</strong><span>MCP 握手实际返回的工具数</span></div>
+<div class="card"><strong>6 / 5396</strong><span>选定分析文件 / 清单相关文件</span></div>
+<div class="card"><strong>191.5 秒</strong><span>本次制品分析耗时，非应用性能</span></div>
+</div>
+<nav aria-label="报告目录"><a href="#terminal-followup">终端复查与修复</a><a href="#evidence">安装与证据</a><a href="#map">能力对照</a><a href="#architecture">公共架构</a><a href="#extensions">插件</a><a href="#remote">远程开发</a><a href="#console">控制台与终端</a><a href="#editor">编辑器</a><a href="#roadmap">实施与验收</a><a href="#sources">来源与复现</a></nav>
+</header>
+
+<section id="terminal-followup">
+<h2>交互终端复查：PowerShell 错乱与自动发现</h2>
+<p>2026-10-16 后续复查复用既有 REA 应用证据与 PTY 追踪，补查固定安装包、对应源码和 WorkNode 当前链路。两者都使用 xterm 与 Windows PTY；VS Code 的优势还来自后端兼容、缩放协调、会话管理、shell 集成与配置发现，单独替换渲染库无法解决全部问题。</p>
+<div class="table-wrap"><table><thead><tr><th>方面</th><th>确认的差异</th><th>本次实施</th></tr></thead><tbody>
+<tr><td>换行与重排</td><td>WorkNode 强制将 LF 当 CRLF，未告知 xterm 实际 Windows PTY 后端；VS Code 会传递 backend/version，并协调可见性与 resize。</td><td>关闭 convertEol，显式选择并上报后端，合并容器/字体变化的缩放，过滤隐藏零尺寸。</td></tr>
+<tr><td>会话与输入</td><td>旧 reader 可跨 stop/start 读到新 PTY；初始化和文件树目录同步直接向 stdin 键入命令。</td><td>每个 reader 固定 PTY、取消事件、generation 与额度；UI 投递再次校验；全局唯一 ACK。初始化使用 argv/cwd；文件树目录用于新建终端。</td></tr>
+<tr><td>终端发现</td><td>注册表和策略工厂固定三种；pwsh 指向旧 PowerShell；本机 PATH 的 bash 是 WSL 启动器。</td><td>统一 TerminalProfile，后台发现 PATH/常见安装位置/注册表及 WSL 各发行版，增加“重新检测”和“自定义终端…”；普通 shell 配置即可接入。</td></tr>
+<tr><td>shell 语义</td><td>VS Code 用 shell 集成协议标识提示符、执行边界和目录；WorkNode 的旧提示符启发式不能等价替代。</td><td>修复多行 helper 的反射报错与脚本路径处理；完整交互式命令状态协议、退出码和恢复仍待实现，任务运行继续依赖真实进程退出码。</td></tr>
+</tbody></table></div>
+<p><strong>本机发现结果：</strong>Windows PowerShell、命令提示符、真实 Git Bash、Ubuntu-24.04 (WSL)；未发现 PowerShell 7。检测没有启动 WSL 发行版。</p>
+<p>已有的 256 KiB 输出额度和 xterm 解析确认继续保留；早上“没有背压”的快照描述不再适用于当前代码。确定性 fake 已复现旧 reader/迟到 ACK 风险；独立 PowerShell 5.1 进程已复现旧多行初始化的 InvokeMethodOnNull 错误，但该 helper 没有生产调用点，不能解释所有手输问题。</p>
+<p>原生隐藏诊断窗口已通过 PowerShell → ConPTY → WebChannel → xterm 的中文、长行和连续缩放检查；单元回归使用 fake PTY、原生 Qt，不加载 WebEngine。尚未覆盖所有 IME、用户 Profile/PSReadLine 扩展及长期负载，不能宣称已证明所有显示问题消失。</p>
+<p>使用位置：<strong>项目 → 终端 Dock → ➕</strong>。操作和验证说明见<a href="../../development-workbench.html">开发工作台说明</a>。机器可读的追加证据及实际改动见 <a href="research.json">research.json → terminal_followup</a>。机制说明参考 <a href="https://code.visualstudio.com/docs/terminal/profiles">VS Code Terminal Profiles</a>、<a href="https://code.visualstudio.com/docs/terminal/shell-integration">Shell Integration</a> 和 <a href="https://xtermjs.org/docs/api/terminal/interfaces/iterminaloptions/#converteol">xterm convertEol API</a>。</p>
+</section>
+
+<section id="evidence">
+<h2>安装状态与本次分析范围</h2>
+<p>官方 npm 包 <code>rea-agents@6.5.0</code> 已全局安装；本机 Node.js 为 <code>24.18.1</code>。REA 已写入当前用户的 Codex MCP 配置，并安装匹配工作流。独立 stdio 会话完成 initialize / tools.list，返回服务版本 6.5.0 和 207 个工具。<code>doctor --client codex</code> 报告 healthy；对比备份后，除 REA 条目之外的 Codex 配置保持一致。</p>
+<ul>
+<li>配置：<code>C:\Users\myxua\.codex\config.toml</code>；备份：同路径后缀 <code>.rea.backup</code>。</li>
+<li>配套技能：<code>C:\Users\myxua\.agents\skills\reverse-engineer-anything\SKILL.md</code>。</li>
+<li>当前会话通过 REA CLI 完成研究。以后要让 Codex 在工具列表中发现新注册的 MCP，需重连或重启对应会话；配置核验不等于本轮工具列表已热加载。</li>
+<li>分析对象：本机 VS Code <strong>1.138.0</strong>，commit <code>7debcd0e2acdea1c52de81bf9ee1620444407dda</code>。</li>
+<li>制品目录：<code>D:\ProgramData\Microsoft VS Code\7debcd0e2a\resources\app</code>。源码核对使用相同 commit，WorkNode 基线为 <code>d70c5cdf9915e48d7afe59fe5a71186c392ac929</code>。</li>
+</ul>
+<div class="table-wrap"><table>
+<thead><tr><th>实际执行</th><th>结果</th><th>解释范围</th></tr></thead>
+<tbody>
+<tr><td>JavaScript 应用分析</td><td>6 个选定文件，4 个 JS 解析成功，0 个解析失败；结构图 13,893 节点、15,537 边；读取文本 4,121,834 字节。</td><td>只解析 manifest、主进程、bootstrap、扩展宿主、PTY 宿主相关文件；5390 个清单文件未进入源码分析。节点数包含制品清单与未知项，不是功能理解得分。</td></tr>
+<tr><td>语义图</td><td>保留 20,000 节点、4,825 关系。</td><td>达到全局 20,000 / 每文件 5,000 的保留预算，结果为 partial / truncated；未知项和上限保留在原始记录中。</td></tr>
+<tr><td>Electron 边界</td><td>观察到 3 个 BrowserWindow 语法位置、1 个 utility-process 位置、3 个动态 IPC 操作。</td><td>没有据此确认实际启动了这些进程，也没有把动态 IPC 强配成确定调用关系。</td></tr>
+<tr><td>PTY 模块追踪</td><td>1 个精确种子，66 节点、109 边，11 条图上终止路径；耗时 29.8 秒。</td><td>静态引用包括 <code>node-pty</code>、<code>@xterm/headless</code>、<code>child_process</code> 等。外部引用保持 unresolved；图上路径不是运行时调用栈。</td></tr>
+</tbody></table></div>
+<p class="note">选定文件：<code>package.json</code>、<code>product.json</code>、<code>out/main.js</code>、<code>out/bootstrap-fork.js</code>、<code>out/vs/workbench/api/node/extensionHostProcess.js</code>、<code>out/vs/platform/terminal/node/ptyHostMain.js</code>。没有把 19 MB 的整个 workbench bundle 纳入本轮解析；具体 UI 服务用对应公开源码核对。</p>
+<details><summary>完整证据身份与本地原始记录</summary>
+<p>应用证据：<code class="evidence">ev_ef458c97c9e3bd9c87aad1e780cda91b09d2cb1c342e34835c1b63750d24e84f</code></p>
+<p>PTY 追踪证据：<code class="evidence">ev_e2fc745539cd7748be2595aa9f808d294bf9a5627e2265bbed78d0444f311dfb</code></p>
+<p>根制品 SHA-256：<code class="evidence">5330167c8ff770a8c8c3100a31602302f8f5f71ac9b9ecf0931655dd62409b6c</code></p>
+<p>原始返回位于项目 <code>.worknode/research/rea-vscode/</code>：<code>application-evidence.json</code>（227,852,814 字节）、<code>pty-trace.json</code>、<code>analysis-run.json</code>、<code>trace-run.json</code>、<code>mcp-tools.json</code>。这些是本机研究缓存；随报告交付的 <a href="research.json">research.json</a> 保存摘要、哈希、源码依据和完整适配建议。</p>
+</details>
+<p class="scope">本次完成的是静态架构研究。没有启动被分析的 bundle、操作正在使用的 VS Code 会话、连接 SSH 主机，或实测 WorkNode 的远程、吞吐、语言服务和调试效果。REA 的“无解析失败”不等于关系完整。</p>
+</section>
+
+<section id="map">
+<h2>能力对照与适配优先级</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>能力</th><th>WorkNode 当前基础</th><th>建议补充</th><th>先后关系</th></tr></thead>
+<tbody>
+<tr><td>代码编辑</td><td>qtmonaco、文件树、标签、保存、换行保留；依赖带部分 Python LSP 和 diff API。</td><td>URI、版本化 WorkingCopy、保存冲突、草稿恢复、统一语言诊断与 diff 审阅。</td><td>P0 文档一致性，P1 语言服务</td></tr>
+<tr><td>交互终端</td><td>xterm.js + QWebChannel + pywinpty，多种 shell、多项目终端标签。</td><td>增量流与背压、命令边界/退出码/cwd、稳定 PTY 身份、重新挂接。</td><td>P1，可与语言服务并行</td></tr>
+<tr><td>输出与调试控制台</td><td>项目 Log、AI 流式输出、围栏执行日志。</td><td>按 owner/run 分离输出频道；DAP 调试控制台及 Problems 单独建模。</td><td>P1 输出频道，后续 DAP</td></tr>
+<tr><td>插件</td><td>内置 MarkdownPlugin 渲染 / compile 注册表、通用菜单、外部 MCP。</td><td>工作台扩展 manifest、贡献点、命令总线、延迟激活、独立宿主。</td><td>先统一契约，再开放第三方执行</td></tr>
+<tr><td>远程开发</td><td>有 WSL shell 入口；编辑器、项目身份与 AI cwd 主要是本地路径。</td><td>ExecutionEnvironment + FileService + 自有 Agent，先 WSL 后 SSH。</td><td>依赖 P0 文档与执行抽象</td></tr>
+<tr><td>Tasks</td><td>围栏独立 PTY 有真实 exitstatus；已有 DAG 与循环、流水线调度。</td><td>TaskSpec、结构化结果、ProblemMatcher、后台就绪事件、取消语义。</td><td>P1，直接服务 Flutter / 鸿蒙流程</td></tr>
+<tr><td>Git / 调试 / 搜索</td><td>已有项目管理、代码图谱、修改审阅和文件树。</td><td>GitProvider、DebugSession、按环境路由的搜索和诊断。</td><td>复用公共文件与进程服务</td></tr>
+<tr><td>命令与设置</td><td>菜单、快捷键、围栏参数、AI 临时配置分散在现有组件。</td><td>统一命令上下文，设置区分用户 / 项目 / 本次执行，Schema 驱动表单。</td><td>P0–P1，为插件体系打底</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="architecture">
+<h2>推荐的公共服务架构</h2>
+<div class="diagram" role="img" aria-label="WorkNode 本地界面通过统一工作区服务连接本地后端或远程 Agent">
+<div class="box">PyQt 工作台 · Monaco 编辑器 · xterm.js · 任务 / AI / 插件视图</div>
+<div class="arrow">命令、文档版本和运行事件</div>
+<div class="box core"><strong>工作区公共服务</strong><br>DocumentStore / FileService / CommandRegistry / ExecutionRegistry / Diagnostics<br><code>environmentId + workspaceId + URI + requestId + runId + attemptId</code></div>
+<div class="arrow">统一接口与能力协商</div>
+<div class="split"><div class="box"><strong>本机后端</strong><br>本机文件 · pywinpty · 进程 · LSP · Git · AI SDK / MCP</div><div class="box"><strong>WorkNode Agent</strong><br>WSL → SSH → 按需容器<br>远端文件 · PTY · 进程 · LSP · Git · AI SDK / MCP</div></div>
+</div>
+<p>文档标识采用 URI，工作区身份同时包含执行环境和规范根 URI。比如本机 <code>file:///E:/repo/lib/main.dart</code> 与 <code>wnfs://wsl-ubuntu/home/me/repo/lib/main.dart</code> 是不同文档。传给远端语言服务器时由 Agent 映射为其本地 <code>file:///home/me/repo/...</code>，诊断再反向映射。</p>
+<p>所有异步回调携带工作区与请求身份，文档修改另外校验 version，任务重试另外校验 attempt。保留现有 AI <code>RunState</code> 的并发隔离，在外层增加通用执行登记；不要让第二个任务顶掉第一个任务的输出或收尾回调。</p>
+<p class="note">建议新增模块均为设计落点：<code>core/documents/</code>、<code>core/workspaces/</code>、<code>core/execution/</code>、<code>core/extensions/</code>、<code>core/remote/</code>。已有文件继续作为 UI 适配层，逐步迁移。</p>
+</section>
+
+<section id="extensions">
+<h2>插件体系如何适配</h2>
+<p><span class="pill">源码事实</span> VS Code 的扩展 API 在宿主侧构建，由 RPC 连接工作台服务；激活事件和宿主生命周期由扩展服务管理。WorkNode 当前的 <code>MarkdownPlugin</code> 是内置文档组件：同步渲染、可选执行计划编译、导入时注册。二者的职责和边界不同。<a href="#s-ext">源码依据</a></p>
+<p><span class="pill">建议</span> 保留围栏内核，让“工作台扩展包”可以贡献围栏、命令、菜单、配置、视图、语言服务和 MCP。先把内置插件分散的模板、参数 Schema 和菜单描述统一，再加入用户安装和独立宿主。</p>
+<h3>最小扩展清单</h3>
+<pre><code>{
+  "id": "example.flutter-tools",
+  "version": "0.1.0",
+  "engines": { "pluginApi": "1" },
+  "runtime": { "kind": "python", "entry": "plugin:activate", "host": "workspace" },
+  "activationEvents": ["onCommand:flutter.pubGet", "onFence:flutterBuild"],
+  "capabilities": ["workspace.read", "tasks.execute"],
+  "contributes": {
+    "commands": [{ "id": "flutter.pubGet", "title": "更新 Flutter 依赖" }],
+    "fences": [{ "name": "flutterBuild", "schema": "schemas/build.json" }]
+  }
+}</code></pre>
+<p class="note">这是拟议的 WorkNode API v1 示例，尚不存在；不是 VSIX manifest，也不代表当前产品已有插件版本号。</p>
+<ul>
+<li><strong>发现与启用：</strong>扫描只读清单，不执行入口或安装脚本；按用户 / 项目启用；事件匹配后激活一次；重复 ID 或不兼容 API 明确报错。</li>
+<li><strong>公共命令入口：</strong>菜单、快捷键、围栏按钮共用 commandId + workspace + origin。扩展通过 TaskSpec 启动作业，通过宿主版本化编辑接口修改文档。</li>
+<li><strong>AI 入口：</strong>调用 <code>ai.requestAssistance</code>，转入现有 AI 协助弹窗；确认后冻结配置。扩展不直接绕过弹窗启动 SDK，代码图谱仍由用户勾选。</li>
+<li><strong>生命周期：</strong>activate / deactivate、Disposable、取消与超时、宿主崩溃收尾、受限次数重启、禁用后清理命令和监听。</li>
+<li><strong>第三方 UI：</strong>优先提供可序列化树/列表数据；自定义 Webview 使用独立页面与限定消息接口，不共享 MarkdownPreview 的完整执行桥。同步围栏渲染不直接塞入网络请求，应增加宿主异步占位、缓存与版本校验。</li>
+</ul>
+<div class="callout">Python / Node 子进程可以隔离故障和卡顿，但本身不构成安全沙箱。首期仅运行可信扩展；开放不可信代码需要另外实现操作系统级限制。</div>
+<h3>VS Code 扩展兼容路线</h3>
+<p>先接授权明确的主题、片段等声明资源，再通过 LSP、DAP、MCP 接能力服务。之后选定一个具体扩展，以实际调用的 API 建兼容矩阵。Monaco 本身不能直接运行任意 VS Code 扩展。若大量 web 扩展成为硬需求，可独立验证 <code>monaco-vscode-api</code> 的服务覆盖与 Worker 宿主；它要求额外服务、打包和宿主桥接，不能只换一个 import。Node / 远程扩展还需要相应运行环境。<a href="#s-compat">依据与备选路线</a></p>
+<p class="scope">本轮未导入 VSIX 或运行第三方扩展。激活成功、MCP 握手成功都不能充当扩展全部功能兼容的验收。</p>
+</section>
+
+<section id="remote">
+<h2>远程开发如何适配</h2>
+<p><span class="pill">源码事实</span> VS Code 远程连接包含管理、扩展宿主等连接类型、重连状态和远程文件提供者；它把 UI 与工作区侧运行环境分离。WorkNode 当前以本地 <code>open(path)</code>、<code>abspath</code> 项目标识和本机 SDK cwd 为主；一个 WSL 终端入口尚不能完成这个闭环。<a href="#s-remote">源码依据</a></p>
+<p><span class="pill">建议</span> 先抽象 <code>ExecutionEnvironment</code> 和 FileService，然后编写自有轻量 WorkNode Agent。第一版在 WSL 验证文件、PTY 和构建测试；SSH 使用相同 Agent 协议，再加入端口转发、容器和远端 AI。</p>
+<div class="table-wrap"><table><thead><tr><th>组件</th><th>远程工作区的运行位置</th><th>必须明确的契约</th></tr></thead><tbody>
+<tr><td>Qt / Monaco / xterm 视图</td><td>用户本机</td><td>展示远端 URI、连接状态、执行位置；断线保留 dirty 内容。</td></tr>
+<tr><td>文件 / 监听 / PTY / build / test</td><td>Agent 所在的 WSL 或 SSH 环境</td><td>读写版本、真实 cwd / argv / 退出码、输出序号、取消与能力协商。</td></tr>
+<tr><td>LSP / Git / 调试适配器</td><td>通常与源码和依赖同环境</td><td>双向 URI 映射、版本化诊断、进程生命周期、远端工具版本可见。</td></tr>
+<tr><td>AI SDK / 文件工具 / MCP / 图谱索引</td><td>默认与该工作区同环境</td><td>远端认证单独配置；UI 继续接权限与提问事件；代码图谱仍按次勾选。</td></tr>
+</tbody></table></div>
+<div class="callout boundary">第一版尚未支持远端 AI 时，应禁用远程工作区的 AI 执行入口并说明原因。把 <code>/home/me/repo</code> 填进本机 SDK 的 cwd，不能让 SDK 获得远端源码；本机 MCP 也不会因此自动查询远端文件。</div>
+<h3>建议的协议与一致性</h3>
+<p>WSL / SSH 启动明确版本的 Agent，通过带长度帧的 UTF-8 JSON-RPC 2.0 通信。握手返回版本、agentInstanceId、OS、大小写规则、能力清单和传输上限。文件读写、PTY、进程、语言服务、AI 事件复用同一个工作区身份。</p>
+<pre><code>fs.read(uri) → bytes + revision
+fs.write(uri, expectedRevision, bytes, atomic=true) → newRevision | FILE_CONFLICT
+process.start(argv, cwdUri, envProfile) → jobId
+pty.attach(ptyId, lastSeq) → replay | EVENT_GAP | PROCESS_GONE
+ai.start(runId, prompt, frozenOptions) → events / permissions / finished</code></pre>
+<p>重连先核对 Agent 实例与事件序号，再重挂仍存在的作业。网络断开后状态是“结果未知”，查询 job 状态后再恢复；不要自动重复 build / install。恢复终端显示、重新启动 shell 和重新挂接原 PTY 要分别显示，不能混称会话恢复。</p>
+<p class="scope">未做 SSH、WSL Agent、文件冲突或断线恢复实测。协议字段、模块划分和执行位置均为适配建议。原生二进制与操作系统差异仍需各环境验证。</p>
+</section>
+
+<section id="console">
+<h2>控制台、终端与任务如何适配</h2>
+<div class="table-wrap"><table><thead><tr><th>界面能力</th><th>职责</th><th>WorkNode 的适配方式</th></tr></thead><tbody>
+<tr><td>Terminal</td><td>交互式 shell、光标、ANSI、输入、尺寸。</td><td>保留 xterm.js + pywinpty；抽可替换 PTY backend，补可靠命令事件、背压和重挂。</td></tr>
+<tr><td>Output</td><td>工具或扩展输出，不默认接受 shell 输入。</td><td>以 workspace / owner / run 分频道，支持搜索、级别、限量显示和原始日志定位。</td></tr>
+<tr><td>Debug Console</td><td>调试器输出与选中栈帧的 evaluate 请求。</td><td>独立 DAP session，明确线程/帧上下文；不要把表达式直接发给 shell。</td></tr>
+<tr><td>Problems</td><td>语言服务和构建工具的诊断。</td><td>统一诊断仓库；每项包含 URI、范围、severity、source、文档版本和所属 job。</td></tr>
+</tbody></table></div>
+<h3>先让现有终端更可靠</h3>
+<p><span class="pill">现状</span> 活跃后端是 <code>ui/terminal_widget.py</code> 的 pywinpty，<code>core/bridge/terminal_bridge.py</code> 不是本轮确认的活跃执行路径。交互终端通过提示符启发式识别命令完成；围栏的 <code>PreviewCommandRunner</code> 使用独立 PTY 并读取真实 exitstatus。后者适合优先提取为 Tasks 基础。</p>
+<ul>
+<li><strong>输出流：</strong>将累计全文重发改为带 sequence 的增量事件；前端解析完成后确认字节数，队列与回放环设上限；原始日志持续落盘。UTF-8、ANSI 和 OSC 跨块时保留解析状态。</li>
+<li><strong>命令边界：</strong>接入 shell integration 的命令开始、结束、退出码与 cwd；未支持的 shell 标注检测等级。提示符文本匹配只作回退。VS Code 的 OSC 633 文档可用于协议研究，静态命令标记不替代进程退出证据。</li>
+<li><strong>PTY 生命周期：</strong>将进程与 Qt 控件解耦，保留 sessionId、cwd、shell profile、尺寸与输出序号；增加 heartbeat、attach/detach。默认恢复应显式选择，不在打开项目时自动启动终端。</li>
+</ul>
+<p>对应 VS Code 的 PTY 服务有 input / resize / acknowledgeDataEvent、attach / detach、序列化与 heartbeat 等接口；终端视图接入命令检测与 cwd 检测。<a href="#s-terminal">源码与协议依据</a></p>
+<h3>把 Flutter / 鸿蒙流程转为结构化 Tasks</h3>
+<pre><code>TaskSpec {
+  id, label, environmentId, cwdUri,
+  executable, argv, envProfile,
+  dependsOn, problemMatcher, backgroundReadyPattern,
+  owner: { workspaceId, taskId, nodeId, runId, attemptId }
+}</code></pre>
+<p><code>flutter pub get → 构建 → 安装</code> 共用任务执行器，lesson 和围栏继续提供说明与入口。构建诊断进 Problems，日志进入对应输出频道，完成回填使用同一 job 身份和真实退出码；签名及 bundleName 改动继续显式提示。不要把“进程退出为零”直接当作业务验收完成，也不要把取消当成功。调试通过 DAP 增加 breakpoints、threads、stack、variables、evaluate 和 runInTerminal，保留能力协商。</p>
+</section>
+
+<section id="editor">
+<h2>编辑器如何适配</h2>
+<p><span class="pill">实际路径</span> <code>ui/editor/editor_widget.py</code> 创建 <code>qtmonaco.Monaco</code>；<code>ui/editor/editor.html</code> 的 CDN 页面不是本轮确认的活跃实现。已安装 qtmonaco 0.11.0 内置共享 pylsp 启动与部分 completion / hover / signatureHelp，以及 <code>set_text(uri=...)</code> 和 <code>open_diffs</code>。可以先验证这些现有接口。<a href="#s-editor">源码依据</a></p>
+<h3>优先补齐 WorkingCopy</h3>
+<p>当前宿主打开文件主要传 text / language，未传稳定文件 URI；关闭标签直接移除，保存直接写盘。<code>reload_file</code> API 直接替换缓冲；用户右键刷新已经有丢弃修改确认，不能把两条路径混为一谈。现阶段最有价值的补充是统一文档状态：</p>
+<pre><code>WorkingCopy {
+  uri, environmentId, text, version,
+  savedVersion, baselineHash, diskRevision,
+  encoding, eol, dirty, conflictState
+}</code></pre>
+<ul>
+<li>同一规范 URI 对应一个文档模型；编辑器标签只是视图，可以独立保留光标和滚动位置。</li>
+<li>保存固定版本快照并校验磁盘 revision，使用原子替换；保存过程中继续输入，不能把新版本错误标为 clean。</li>
+<li>关闭、外部改盘、AI 修改、重载统一处理保存 / 放弃 / 取消 / 比较 / 合并，草稿恢复不依赖标签控件存活。</li>
+<li>保留现有编码与 EOL 行为；接入 Monaco diff 时复用已有 <code>core/ai_module/code_changes.py</code> 的 before / after 冲突保护，避免另建无校验的接受/拒绝流程。</li>
+</ul>
+<h3>语言服务和诊断</h3>
+<p>先验证 qtmonaco 在真实项目 URI 下的能力，再补项目级 LSP 会话和 Problems。当前可见依赖 bundle 使用 <code>rootUri:null</code> 和请求前的 <code>didOpen(version:1)</code>；本轮限定搜索未找到完整的文档增量同步、诊断和定义/引用接线，实际运行效果尚未测试。需要以协议记录确认，而不是凭 Monaco 外观认定具备项目级语义。</p>
+<p>目标链路为 <code>initialize(workspaceFolders) → didOpen → didChange(version) → request / diagnostics → didClose</code>。按服务器能力选择同步模式，处理取消和旧结果；统一 Monaco / LSP 的 UTF-16 范围与零基坐标。Python 现有链路先验收，Dart / TypeScript / C++ 分别配置工作区所在环境的语言服务器。代码图谱可作为查询补充，仍默认关闭，由用户选择，不替代实时文档同步。</p>
+</section>
+
+<section id="roadmap">
+<h2>实施顺序和可复核验收</h2>
+<div class="table-wrap"><table><thead><tr><th>阶段</th><th>建议落点</th><th>交付与验收</th></tr></thead><tbody>
+<tr><td>P0 公共基础</td><td><code>core/documents/</code>、<code>core/workspaces/</code>、<code>core/execution/</code></td><td>URI / WorkingCopy / ExecutionTarget；未保存关闭能取消；外部改盘拒绝静默覆盖；并发保存保留新编辑；现有多项目与 AI 回填回归不退化。</td></tr>
+<tr><td>P1 编辑与任务</td><td><code>core/languages/</code>、<code>core/diagnostics/</code>、<code>core/tasks/</code>、现有终端适配层</td><td>稳定 URI 的 Python 服务；诊断跳转正确；TaskSpec 跑通一次 Flutter 依赖/构建/安装；真实 exit / cancel / ready 事件与输出背压。</td></tr>
+<tr><td>P1 扩展清单</td><td><code>core/extensions/manifest.py</code>、<code>commands.py</code>、<code>ui/extensions/</code></td><td>迁移 tasklist / powershell 等内置描述；Schema 生成设置；菜单与围栏调用同一命令；未启用扩展不执行入口。</td></tr>
+<tr><td>P2 宿主与 WSL</td><td><code>core/extensions/host.py</code>、<code>core/remote/</code>、自有 Agent</td><td>慢/崩溃扩展不堵 UI，失败作业有收尾；WSL 文件、保存冲突、PTY、构建测试闭环；远端 AI 未支持时入口禁用。</td></tr>
+<tr><td>P3 SSH 与远端能力</td><td>SSH transport、远端 LSP / Git / AI / MCP 路由</td><td>相同路径不同主机不串台；断线不丢 dirty，不重复启动作业；远端工具和源码同环境；权限提问回到正确 run；图谱按用户勾选工作。</td></tr>
+<tr><td>后续兼容与调试</td><td>DAP、选定 web 扩展兼容、端口转发 / 容器</td><td>一个明确扩展的实际 API / 许可证清单逐项通过；断点/栈/变量和 Debug Console 可核对；不以成功加载作为完整兼容。</td></tr>
+</tbody></table></div>
+<h3>需要记录的观测指标</h3>
+<p>未来试点记录冷启动、扩展激活 P50/P95、语言请求延迟与过期结果丢弃数；终端生产/消费字节、队列峰值、丢弃或回放缺口、CPU/内存；文件冲突、保存失败、草稿恢复；任务 started/finished/cancelled/unknown 数、重复启动数和回填归属。首次 Agent 部署与已有连接的重连成本分开统计。以上是拟议观测项，本轮没有给 WorkNode 编造性能分数。</p>
+<h3>建议的第一个可运行切片</h3>
+<p><strong>本机 WorkingCopy + 结构化 Flutter 构建任务 + Problems + 输出频道</strong>。它能立即改善当前编辑、构建和 AI 协作体验，也能为插件和远程提供稳定接口。随后用同一接口做 WSL 文件/PTY/build，成功后再接 SSH；全面 VSIX 兼容放在明确扩展需求之后评估。</p>
+</section>
+
+<section id="sources">
+<h2>依据、许可边界与复现</h2>
+<p>源码事实、静态制品观察和建议已分别标明。详细文件行号与 SHA-256 保存在 <a href="research.json">research.json</a>；主要本地落点为 <code>ui/editor/editor_widget.py:38–82</code>、<code>ui/editor/editor_panel.py:254–285,392–406</code>、<code>ui/terminal_widget.py:419–501</code>、<code>ui/preview_exec.py:289–364</code>、<code>ui/project_workspace.py:45–97</code>、<code>core/md_plugins/plugin.py:28–97</code>。</p>
+<ol class="sources">
+<li><a href="https://github.com/morluto/rea">REA 官方项目</a>及<a href="https://github.com/morluto/rea/blob/main/docs/javascript-application-workflows.md">JavaScript 应用工作流</a>：本轮实际使用 npm 6.5.0 的 CLI 与实际工具 Schema，未按 main 文档假设未发布能力。</li>
+<li id="s-ext">插件：<a href="https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/api/common/extHost.api.impl.ts#L150">extHost.api.impl.ts</a>、<a href="https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/services/extensions/common/abstractExtensionService.ts#L989">激活管理</a>、<a href="https://code.visualstudio.com/api/advanced-topics/extension-host">官方 Extension Host 说明</a>。</li>
+<li id="s-remote">远程：<a href="https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/platform/remote/common/remoteAgentConnection.ts">remoteAgentConnection.ts</a>、<a href="https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/server/node/remoteExtensionHostAgentServer.ts">服务端连接与认证</a>、<a href="https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/services/remote/common/remoteFileSystemProviderClient.ts">远程文件提供者</a>。</li>
+<li id="s-terminal">终端：<a href="https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/platform/terminal/node/ptyHostService.ts#L199">PTY 生命周期与 ack</a>、<a href="https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/contrib/terminal/browser/terminalInstance.ts#L478">命令与 cwd 检测</a>、<a href="https://code.visualstudio.com/docs/terminal/shell-integration">Shell Integration</a>、<a href="https://code.visualstudio.com/docs/debugtest/tasks">Tasks</a>、<a href="https://microsoft.github.io/debug-adapter-protocol/overview">DAP</a>。</li>
+<li id="s-editor">编辑器：<a href="https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/services/textfile/common/textFileEditorModel.ts">文件模型</a>、<a href="https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/services/workingCopy/common/workingCopyService.ts">WorkingCopy</a>、<a href="https://code.visualstudio.com/api/language-extensions/language-server-extension-guide">LSP 指南</a>。qtmonaco 依据为本机安装的 0.11.0 源文件与前端 bundle；未将其中现有能力写成“完全缺失”。</li>
+<li id="s-compat">兼容候选：<a href="https://github.com/microsoft/monaco-editor#faq">Monaco FAQ</a>明确原生 VS Code 扩展不能直接在 Monaco 中运行；<a href="https://github.com/CodinGame/monaco-vscode-api">monaco-vscode-api</a>提供服务覆盖与扩展宿主路线；<a href="https://theia-ide.org/docs/authoring_vscode_extensions/">Theia 的 VS Code 扩展架构</a>可作工作台替换路线的进一步研究入口。本轮未安装这些替代框架或验证其兼容性。</li>
+</ol>
+<div class="callout boundary"><strong>复用前提：</strong><a href="https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/LICENSE.txt">Code-OSS 源码 MIT 许可</a>与微软发行版、第三方依赖和扩展各自的许可分开核对。<a href="https://code.visualstudio.com/docs/supporting/faq#_can-i-use-a-microsoft-extension-outside-of-vs-code">官方 FAQ</a>明确了 Marketplace 和从其取得的 Microsoft 扩展的产品使用范围；<a href="https://code.visualstudio.com/docs/remote/faq">Remote FAQ</a>说明 Remote 扩展与相关组件的边界。因此本方案研究公开架构并实现自有 Agent，不把微软发行版 Server、Remote 扩展或 Marketplace 当作 WorkNode 可直接捆绑的组件。开放注册表中的具体扩展也要逐个核对许可与 API。</div>
+<details><summary>研究问题的完成状态</summary>
+<ul><li>REA 安装、选定 Codex 配置、MCP 握手：已完成。</li><li>本机 VS Code 身份与关键制品静态分析、PTY 追踪：已完成，范围与语义保留上限见前文。</li><li>插件、远程、终端、编辑器的源码核对与 WorkNode 适配设计：已完成静态研究。</li><li>任意 VSIX 兼容、远程连接、终端吞吐、LSP 完整性、DAP 调试：待实现及运行验证。</li><li>WorkNode 功能代码：本轮未修改；产物为研究报告、结构化证据和复现脚本。</li></ul>
+</details>
+<p>复现脚本：<a href="reproduce.py">reproduce.py</a>。请指定实际 VS Code 应用目录和新的输出目录；脚本只分析文件，不启动 VS Code。完整分析可能生成较大的 JSON，当前样本约 217 MiB。加 <code>--trace</code> 会复用刚得到的完整证据，再追踪 PTY 宿主模块。</p>
+<pre><code>.venv\Scripts\python.exe docs\research\vscode-worknode\reproduce.py `
+  --application 'D:\ProgramData\Microsoft VS Code\7debcd0e2a\resources\app' `
+  --output 'E:\WorkBuddy\.worknode\research\rea-vscode-new' --trace</code></pre>
+<p class="foot">报告日期按 Asia/Shanghai：2026-10-16。软件版本与制品 SHA 来自本机分析；固定 commit 链接用于日后复核。所有拟议 API、阶段和验收均不表示已在 WorkNode 中上线。</p>
+</section>
+</main></body></html>

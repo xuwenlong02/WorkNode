@@ -52,7 +52,7 @@ _WRAPPED = {
     "ui/skill_manager.py": "skill_manager",
     "ui/knowledge_base_panel.py": "knowledge_base_panel",
     "ui/pr_review_panel.py": "pr_review_panel",
-    "ui/work_products.py": "work_products",
+    "ui/work_products/panel.py": "work_products",
     "ui/editor/editor_panel.py": "editor_panel",
     "ui/components/session_manager_dialog.py": "session_manager_dialog",
     "ui/floating_ai_window.py": "floating_ai_window",
@@ -76,7 +76,7 @@ _PANEL_TARGETS = {
     "ui/skill_manager.py",
     "ui/knowledge_base_panel.py",
     "ui/pr_review_panel.py",
-    "ui/work_products.py",
+    "ui/work_products/panel.py",
     "ui/editor/editor_panel.py",
     "ui/components/session_manager_dialog.py",
 }

@@ -4,7 +4,7 @@
 1. 状态解析（规范字符 + 别名 + 本地执行 `- ()`）与 status_mark 写回规范字符
 2. `<!-- /tasks -->` / `<!-- /任务列表 -->` 结束标记：其后的内容不再被吞进任务章节
 3. toggle_task_status_in_text 全状态写回
-4. render_tasks_for_ai 按新状态分组（AI完成单独标注；本地执行整条不投递）
+4. render_tasks_for_ai 只发送待处理 AI 任务（AI完成/已完成/本地执行均不投递）
 5. _build_task_list_html 状态下拉框（直选目标状态，非循环点击）与统计行
 6. 页面模板注入的 TASK_STATUS_ORDER/LABELS 与 core.STATUS_ALL 一致
 7. update_task_item_status 就地更新 DOM（不整页重渲，保持滚动位置）
@@ -127,9 +127,9 @@ _rt = tl.toggle_task_status_in_text("#### 任务\n- ( ) T\n", "T", "in_progress"
 assert "- (▶) T" in _rt, _rt
 _rt2 = tl.toggle_task_status_in_text(_rt, "T", "done")
 assert "- (✓) T" in _rt2, _rt2
-# AI 投递：render_tasks_for_ai 是**纯渲染器**（本地剔除在 tasks_for_ai 上游做）
+# AI 投递：直接调用渲染器也必须过滤本地任务。
 _ai_all = render_tasks_for_ai(_local_tasks)
-assert "T-local" in _ai_all, "纯渲染器不做剔除（调用方须传 tasks_for_ai 的产物）"
+assert "T-local" not in _ai_all, "渲染边界也必须过滤本地任务"
 _ai_local = render_tasks_for_ai(tasks_for_ai(md_local))
 assert "T-local" not in _ai_local and "T-local-done" not in _ai_local, _ai_local
 assert "本地正文" not in _ai_local and "flutter build" not in _ai_local, _ai_local
@@ -271,12 +271,12 @@ md_ai = (
 out = render_tasks_for_ai(tl.parse_task_sections(md_ai))
 assert "**尚未解决**" in out and "未解决任务" in out, out
 assert "**正在进行中**" in out and "进行中任务" in out, out
-assert "**AI 已完成、待人工验证**" in out and "AI完成任务" in out, out
+assert "AI完成任务" not in out, out
 assert "**阻塞中**" in out and "阻塞任务" in out, out
-assert "**已解决**" in out and "已解决任务" in out, out
+assert "已解决任务" not in out, out
 # @STATUS 行带新标签
-assert "@STATUS 进行中" in out and "@STATUS AI完成" in out and "@STATUS 阻塞" in out, out
-print("[OK] render_tasks_for_ai 五状态分组注入")
+assert "@STATUS 进行中" in out and "@STATUS AI完成" not in out and "@STATUS 阻塞" in out, out
+print("[OK] render_tasks_for_ai 只发送未开始/进行中/阻塞的 AI 任务")
 
 # ── 5. _build_task_list_html 状态下拉框 ──
 pv = build_preview()

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 
-def render_manifest(ctx_manifest, blast=None) -> str:
+def render_manifest(ctx_manifest, blast=None, *, for_ai=False) -> str:
     """渲染上下文清单 + 可选影响面到 Markdown 字符串。"""
     lines: list[str] = []
 
@@ -28,8 +28,9 @@ def render_manifest(ctx_manifest, blast=None) -> str:
     )
     skills = knowledge.get("skills") or []
     lines.append(f"- 技能: " + (", ".join(f"`{s}`" for s in skills) if skills else "无"))
-    lessons = knowledge.get("lessons") or []
-    lines.append(f"- 教训/经验: " + (f"{len(lessons)} 条" if lessons else "无"))
+    if not for_ai:
+        lessons = knowledge.get("lessons") or []
+        lines.append(f"- 本地教训/经验（不发送给 AI）: " + (f"{len(lessons)} 条" if lessons else "无"))
     task_counts = knowledge.get("task_counts") or {}
     if task_counts:
         tasks_str = " · ".join(f"{k} {v}" for k, v in task_counts.items())

@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 import ui.markdown_preview as preview_module
 from PyQt6.QtWidgets import QApplication, QMenu, QWidget
-from core.md_plugins.editing import plugin_source
+from core.md_plugins.editing import plugin_body, plugin_source
 from core.md_plugins.params import parse_info_rest
 from core.md_plugins.references import legacy_plugin_sources
 from core.md_plugins.templates import TEMPLATES
@@ -83,7 +83,12 @@ class CommonPluginMenuTests(unittest.TestCase):
         view.edit_block_committed = SimpleNamespace(emit=lambda *args: commits.append(args))
         def choose(menu, *_):
             labels = [action.text() for action in menu.actions()]
-            self.assertEqual(labels[:5], ['复制插件源码', '删除当前插件', '', '插件设置', '修改插件内容'])
+            self.assertEqual(labels[:4], ['复制插件源码', '复制内容', '在此插件前粘贴', '在此插件后粘贴'])
+            from core.md_plugins.editing import plugin_source
+            info = plugin_source(target)['info']
+            edit_label = ('可视化编辑流程' if info in ('flowchart', 'flowchart_ai') else
+                          '可视化编排循环' if info == 'loop' else '修改插件内容')
+            self.assertTrue({'删除当前插件', '插件设置', edit_label}.issubset(labels))
             return next(action for action in menu.actions() if action.text() == label)
         def edit(dialog):
             if interact:
@@ -119,6 +124,44 @@ class CommonPluginMenuTests(unittest.TestCase):
         self.assertEqual(QApplication.clipboard().text(), raw)
         self.assertFalse(commits)
 
+    def test_all_plugins_and_aliases_have_one_copy_icon_per_source_and_copy_body_only(self):
+        bridge = preview_module._JsBridge()
+        for name, raw in self.all_fences():
+            with self.subTest(plugin=name):
+                preview, tree = self.render(raw)
+                wrappers = [node for node in tree.nodes() if 'data-wb-plugin-source' in node['attrs']]
+                for wrapper in wrappers:
+                    buttons = [child for child in wrapper['children'] if child['attrs'].get('class') == 'wb-plugin-copy']
+                    self.assertEqual(len(buttons),1)
+                    self.assertEqual(buttons[0]['attrs']['aria-label'],'复制内容')
+                    self.assertEqual(buttons[0]['attrs']['type'],'button')
+                self.assertTrue(bridge.onPluginCopyContent(raw))
+                self.assertEqual(QApplication.clipboard().text(),plugin_body(raw))
+                self.assertFalse(self.menu(preview.editable_source(0),raw,'复制内容'))
+                self.assertEqual(QApplication.clipboard().text(),plugin_body(raw))
+
+    def test_copy_preserves_nested_code_unicode_blank_lines_and_current_source(self):
+        body = '\n  中文🙂 <tag> & "quote"\n```python\nprint(`example`)\n```\n\n'
+        raw = '````action { custom: "metadata" }\r\n' + body.replace('\n','\r\n') + '\r\n````'
+        bridge = preview_module._JsBridge()
+        self.assertTrue(bridge.onPluginCopyContent(raw))
+        self.assertEqual(QApplication.clipboard().text(),body)
+        self.assertTrue(bridge.onPluginCopyContent(raw.replace('中文','更新')))
+        self.assertEqual(QApplication.clipboard().text(),body.replace('中文','更新'))
+        self.assertFalse(bridge.onPluginCopyContent('not a plugin fence'))
+        self.assertEqual(QApplication.clipboard().text(),body.replace('中文','更新'))
+
+    def test_generated_instance_has_a_copy_target_outside_disabled_controls(self):
+        from core.md_plugins.execution import compile_document, render_plan
+        from core.md_plugins.plugin import PluginContext
+        raw = '```powershell\nWrite-Output {{item}}\n```'
+        ctx = PluginContext(document=raw,variables={'item':'中文🙂'})
+        tree = HtmlTree(render_plan(compile_document(raw,ctx),ctx))
+        wrapper = next(node for node in tree.nodes() if 'data-wb-plugin-source' in node['attrs'])
+        source = base64.b64decode(wrapper['attrs']['data-wb-plugin-source']).decode()
+        self.assertEqual(plugin_body(source),'Write-Output 中文🙂')
+        self.assertTrue(any(child['attrs'].get('class') == 'wb-plugin-copy' for child in wrapper['children']))
+
     def test_legacy_references_receive_common_actions_without_rewriting_on_render(self):
         for raw in ('@LESSON example(project=E:/old,extra=custom)', '@OUTPUT out.log', '<!-- @OUTPUT_SHOW out.log -->'):
             with self.subTest(reference=raw):
@@ -146,6 +189,50 @@ class CommonPluginMenuTests(unittest.TestCase):
         params = parse_info_rest(plugin_source(commits[0][1])['args'])[0]
         self.assertEqual(params, {'name': 'example', 'extra': 'custom', 'param': 'E:/new project'})
 
+    def test_prompt_menu_updates_only_the_selected_nested_loop_without_opening_canvas(self):
+        from tests.test_loop_edit import source, spec
+        loop = source()
+        mark = '`' * 7
+        raw = mark + 'tasklist\n- [] First\n' + loop + '\n- [] Second\n' + loop + '\n' + mark
+        entry = dict(kind='plugin', raw=raw)
+        view = QWidget()
+        self.addCleanup(view.close)
+        view._inline_edit = True
+        view._last_render_token = 1
+        view.editable_source = lambda _: entry
+        commits = []
+        view.edit_block_committed = SimpleNamespace(emit=lambda *args: commits.append(args))
+        def choose(menu, *_):
+            return next(action for action in menu.actions() if action.text() == '设置提示词')
+        def interact(dialog):
+            self.assertEqual(dialog.tabs.currentIndex(), 0)
+            self.assertIn('设置提示词', dialog.windowTitle())
+            dialog.content_settings.inputs['prompt'].setPlainText('仅此任务的目标')
+            dialog.save()
+            return dialog.result()
+        with patch.object(QMenu, 'exec', choose), patch.object(PluginEditDialog, 'exec', interact), \
+             patch('ui.components.loop_editor.LoopEditorDialog') as canvas:
+            preview_module.MarkdownPreview._on_plugin_context(view, '0', loop, -1, '120', 1)
+        canvas.assert_not_called()
+        self.assertEqual(len(commits), 1)
+        updated = commits[0][1]
+        from core.md_plugins.fences import iter_plugin_fences
+        first, second = [block[0] for block in iter_plugin_fences(plugin_source(updated)['body'])]
+        self.assertEqual(first, loop)
+        self.assertEqual(spec(second).prompt, '仅此任务的目标')
+        self.assertEqual(spec(second).execution, spec(loop).execution)
+
+    def test_visual_plugins_also_offer_generic_content_editing(self):
+        from tests.test_loop_edit import source
+        loop = source()
+        def interact(dialog):
+            self.assertEqual(dialog.tabs.currentIndex(), 1)
+            dialog.body_edit.setPlainText(dialog.body_edit.toPlainText().replace('保持 {{item}} 兼容性', '新的每项目标'))
+            dialog.save()
+        commits = self.menu(dict(kind='plugin', raw=loop), loop, '修改插件内容', interact)
+        self.assertEqual(len(commits), 1)
+        self.assertIn('新的每项目标', commits[0][1])
+
     def test_reference_scanner_skips_literal_fences_and_tracks_the_real_duplicate(self):
         raw = '@LESSON example(project=E:/old)'
         document = '```text\r\n' + raw + '\r\n```\r\n\r\n' + raw + '\r\n\r\n' + raw
@@ -168,12 +255,13 @@ class CommonPluginMenuTests(unittest.TestCase):
             attrs = self.sources(tree)[0]['attrs']
             fixtures.append({'name': name, 'tree': tree.root, 'idx': attrs['data-wb-edit'],
                              'raw': base64.b64decode(attrs['data-wb-plugin-source']).decode()})
-        source = Path(preview_module.__file__).read_text(encoding='utf-8')
-        handler = source[source.index('        function wbPluginSourceOwner('):source.index('        function onTaskStatusChange(')]
+        handler = preview_module._read_asset('preview_context_menu.js')
         script = r'''
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 let callback, received;
+let selection = {isCollapsed: true, toString: () => ''};
+const window = {getSelection: () => selection};
 const bridge = {onPluginContext: (...args) => received = args};
 let root;
 const document = {
@@ -211,6 +299,8 @@ class Element {
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
 }
 '''
+        script += preview_module._read_asset('prose_selection.js').split('function wbProseSelectionInside',1)[0]
+        script += preview_module._read_asset('plugin_actions.js')
         script += handler
         script += r'''
 let checked = 0;
@@ -227,6 +317,11 @@ for (const fixture of JSON.parse(fs.readFileSync(0, 'utf8'))) {
     assert.equal(received[4], 0, fixture.name);
     checked++;
   }
+  selection = {isCollapsed: false, toString: () => 'selected prose'};
+  received = null;
+  callback({target: plugin, preventDefault() { throw new Error('selected prose needs the native Copy menu'); }, stopPropagation() {}});
+  assert.equal(received, null);
+  selection = {isCollapsed: true, toString: () => ''};
 }
 console.log(checked);
 '''

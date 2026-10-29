@@ -33,6 +33,26 @@ def migrate_legacy_meta_dir(project_dir: str) -> None:
         pass
 
 
+def _ensure_product_dirs(wb_dir: str) -> None:
+    """确保工作产出目录存在（幂等、best-effort）。
+
+    `.worknode/docs/{requirements,design,artifacts}` 三类文档目录 +
+    `.worknode/diagrams/` 图产物目录（archify IR/HTML）。建目录失败由
+    ``ensure_dir``/OSError 静默兜底（页面 ``set_project`` 另有 makedirs
+    自愈，双保险覆盖存量项目）。
+    """
+    docs = os.path.join(wb_dir, "docs")
+    for kind in ("requirements", "design", "artifacts"):
+        try:
+            os.makedirs(os.path.join(docs, kind), exist_ok=True)
+        except OSError:
+            pass
+    try:
+        os.makedirs(os.path.join(wb_dir, "diagrams"), exist_ok=True)
+    except OSError:
+        pass
+
+
 # 基目录项目缺省 schedule.md（原始代码目录可能没有 WorkNode 计划，给个起始模板）
 _DEFAULT_SCHEDULE_MD = """# 项目任务计划
 
@@ -93,6 +113,7 @@ def create_project(
     # 创建 output 子目录（存放AI工作产出）
     output_dir = os.path.join(wb_dir, "output")
     ensure_dir(output_dir)
+    _ensure_product_dirs(wb_dir)
 
     # 生成 session_id 并持久化
     session_id = str(uuid.uuid4())
@@ -214,6 +235,7 @@ def ensure_project(
     migrate_legacy_meta_dir(project_dir)
     ensure_dir(wb_dir)
     ensure_dir(os.path.join(wb_dir, "output"))
+    _ensure_product_dirs(wb_dir)
 
     # session_id 复用不重建（保住 AI 会话续接）
     session_file = os.path.join(wb_dir, "session_id.txt")
@@ -314,6 +336,7 @@ def load_project(
     # 确保 output 目录存在
     output_dir = os.path.join(wb_dir, "output")
     ensure_dir(output_dir)
+    _ensure_product_dirs(wb_dir)
 
     # 检查 CLAUDE.md 是否存在，不存在则重新执行初始化
     claude_md_path = os.path.join(project_dir, "CLAUDE.md")
@@ -351,7 +374,8 @@ def _init_claude_session(
     """
     异步执行 claude 初始化命令，为项目创建工作目录和会话上下文。
     使用 --session-id 参数启动新会话，让 claude 识别并初始化该项目目录。
-    同时指示 AI 生成项目的 CLAUDE.md 文件，包含知识库、SKILL、经验库路径。
+    同时指示 AI 生成项目的 CLAUDE.md 文件，包含知识库、SKILL 路径。
+    lesson_path 保留调用兼容；经验模板只供本地插件，不写入 AI 项目说明。
 
     此函数在后台线程中执行，不会阻塞调用方。
     通过 on_log 回调实时输出执行过程和状态。
@@ -364,10 +388,10 @@ def _init_claude_session(
             print(msg)
 
     def _run() -> None:
-        # 下方 isdir 检查在 to_posix_path 重绑定**之前**先读 skill_path/
-        # lesson_path：闭包内一旦赋值即整函数局部，少了 nonlocal 会先撞
+        # 下方 isdir 检查在 to_posix_path 重绑定**之前**先读 skill_path：
+        # 闭包内一旦赋值即整函数局部，少了 nonlocal 会先撞
         # UnboundLocalError（真机报过：初始化线程死在首行 isdir 检查）
-        nonlocal skill_path, lesson_path
+        nonlocal skill_path
 
         # 1. 首先生成基础 CLAUDE.md（由 Python 直接写入）
         lines = [
@@ -411,19 +435,6 @@ def _init_claude_session(
                 pass
             lines.append("")
 
-        if lesson_path and os.path.isdir(lesson_path):
-            lines.append("## 经验库")
-            lines.append(f"路径: {lesson_path}")
-            try:
-                entries = os.listdir(lesson_path)
-                if entries:
-                    lines.append("文件清单:")
-                    for entry in entries[:20]:
-                        lines.append(f"  - {entry}")
-            except Exception:
-                pass
-            lines.append("")
-
         # 添加 schedule.md 标记说明（AI 处理工作流时需要了解的规则）
         lines.extend([
             "## WorkNode 标记说明",
@@ -439,11 +450,6 @@ def _init_claude_session(
             lines.append(f"| `@SKILLS name1,name2` | 该步骤需要的 SKILL | 加载对应技能文件：`{skill_path}/{{name1}}/SKILL.md` |")
         else:
             lines.append("| `@SKILLS name1,name2` | 该步骤需要的 SKILL | 加载对应技能文件：`{skill_path}/{name1}/SKILL.md` |")
-        if lesson_path:
-            lesson_path = to_posix_path(lesson_path)
-            lines.append(f"| `@LESSON name` | 经验教训引用 | 加载对应经验库内容：`{lesson_path}/{{name}}.md` |")
-        else:
-            lines.append("| `@LESSON name` | 经验教训引用 | 加载对应经验库内容：`{lesson_path}/{name}.md` |")
         lines.extend([
             "| `@OUTPUT filename` | 产出文件路径 | 将分析结果或报告写入该文件（通常用 markdown 格式） |",
             "| `> text` | 评论/备注 | 可忽略，仅用于人工记录 |",

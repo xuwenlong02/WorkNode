@@ -58,10 +58,11 @@ def main() -> None:
     names = set(registered_names())
     expected = {"wsl", "powershell", "ps", "pwsh", "gitbash", "git_bash", "bash",
                 "tasklist", "lesson", "output", "output_show", "inout", "action",
-                "flowchart", "flowchart_ai", "flow_status", "flowref", "loop"}
+                "flowchart", "flowchart_ai", "flow_status", "flowref", "loop", "loopref",
+                "archify"}
     check("注册表含全部插件规范名 + 别名", expected <= names,
           f"缺少 {expected - names}, 实际 {sorted(names)}")
-    check("内置插件定义非空", len(BUILTIN_PLUGINS) >= 16,
+    check("内置插件定义非空", len(BUILTIN_PLUGINS) >= 17,
           f"{len(BUILTIN_PLUGINS)}")
     check("get('lesson') 返回插件", get("lesson") is not None)
 
@@ -105,13 +106,15 @@ def main() -> None:
         "action": "action-result-block",
         # 拿不到定义（ctx.document 为空）时**也必须**降级出调用处类名
         "flow_status": "flow-call-site",
+        # 路径只认 { path: } 参数区（直调 render 拿不到 info），经端到端渲染
+        "archify": "archify-block",
     }
     for info, cls in cases.items():
         plugin = get(info)
         check(f"get('{info}') 存在", plugin is not None)
         if plugin is None:
             continue
-        if info in ("output", "output_show"):
+        if info in ("output", "output_show", "archify"):
             # 路径只认 { path: } 参数区（直调 render 拿不到 info），经端到端渲染
             html = render_markdown(
                 f'```{info} {{ path: "tests/test_markdown_full.py" }}\n```',
@@ -177,13 +180,18 @@ def main() -> None:
         "flowref": "flow-ref",
         "flow_status": "flow-call-site",
         "loop": "loop-items",
+        "loopref": "loop-items",
         "output": "output-block",
         "output_show": "output-block",
         "inout": "inout-block",
         "action": "action-result-block",
+        "archify": "archify-block",
     }
     for tpl in TEMPLATES:
         t_ctx = PluginContext(project_path=os.path.abspath("."), code_blocks=[])
+        if tpl.name == 'loopref':
+            from core.md_plugins.workflow_library import append_library
+            t_ctx.document = append_library(tpl.fence, [template_for('loop').fence])
         t_html = render_markdown(tpl.fence, t_ctx)
         if tpl.name == "lesson":
             # 占位名对应的经验文件不存在 → 要么正常渲染，要么给「找不到」提示，但不得崩
@@ -254,11 +262,14 @@ def main() -> None:
         "flowref": ("flow-ref",),
         "flow_status": ("flow-call-site",),
         "loop": ("loop-items",),
+        "loopref": ("loop-items",),
         "lesson": ("lesson-block", "LESSON"),
         "output": ("output-block",),
         "output_show": ("output-block",),
         "inout": ("inout-block",),
         "action": ("action-result-block",),
+        # 帮助场景里 HTML 不存在 → 降级「尚未生成」占位，archify-block 两态恒在
+        "archify": ("archify-block",),
     }
     for name, scs in SCENARIOS.items():
         rendered = [render_markdown(sc.md, PluginContext(document=sc.md))
@@ -636,6 +647,49 @@ def main() -> None:
         '前\n```flowref { name: "X" }\n```\n中\n@FLOW Y\n尾\n')
     check("task_list：strip_task_flow_refs 双类剥离保行尾",
           stripped_refs == "前\n中\n尾\n", repr(stripped_refs))
+
+    # 5.14 archify 交互图引用：严格参数区（path 必填/正文须空）+ 存在/缺失两态
+    from core.md_plugins.builtins import build_archify_html
+
+    def _arch_html(fence: str) -> str:
+        return render_markdown(
+            fence, PluginContext(project_path=os.path.abspath("."), code_blocks=[]))
+
+    a_no_path = _arch_html("```archify\n```")
+    check("archify：缺 path 报红错误块（不渲染卡片）",
+          "plugin-syntax-error" in a_no_path and "archify-block" not in a_no_path
+          and "缺少 path" in a_no_path, a_no_path[:80])
+    a_body = _arch_html('```archify { path: "x.html" }\n正文残留\n```')
+    check("archify：正文非空报红错误块（路径只认参数区）",
+          "plugin-syntax-error" in a_body and "正文应留空" in a_body, a_body[:80])
+    a_exists = _arch_html('```archify { path: "tests/test_markdown_full.py", title: "架构图" }\n```')
+    check("archify：文件存在 → 图内嵌 iframe + 弹出按钮带绝对路径 data-archify-path",
+          "archify-block" in a_exists and "archify-btn" in a_exists
+          and "disabled" not in a_exists.split("archify-btn", 1)[1][:80]
+          and 'data-archify-path=' in a_exists
+          and "架构图" in a_exists, a_exists[:120])
+    _arch_esc = os.path.abspath(
+        "tests/test_markdown_full.py").replace("\\", "/")
+    check("archify：内嵌 iframe src=file:/// 绝对 URL + 可拖高 wrap",
+          'class="archify-frame-wrap"' in a_exists
+          and 'iframe class="archify-frame"' in a_exists
+          and f'src="file:///{_arch_esc}"' in a_exists, a_exists[:200])
+    a_missing = _arch_html('```archify { path: ".worknode/diagrams/不存在的图.html" }\n```')
+    check("archify：文件缺失 → 「尚未生成」占位 + 禁用按钮，无 iframe（非红错误）",
+          "archify-block" in a_missing and "尚未生成" in a_missing
+          and "archify-note" in a_missing and "disabled" in a_missing
+          and "archify-frame" not in a_missing
+          and "plugin-syntax-error" not in a_missing, a_missing[:120])
+    check("archify：缺省标题回落「🖼 交互图」",
+          "🖼 交互图" in a_missing and "架构图" not in a_missing)
+    a_direct = build_archify_html(
+        os.path.join(os.path.abspath("."), "tests", "test_markdown_full.py"),
+        project_path=os.path.abspath("."),
+        title="直调",
+    )
+    check("archify：build_archify_html 直调存在态（onArchifyOpenClick 接线在按钮上）",
+          'onclick="event.stopPropagation(); onArchifyOpenClick(this)"' in a_direct,
+          a_direct[:120])
 
     # 6. 源码断言：markdown_preview 已接线
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -32,11 +32,12 @@ from __future__ import annotations
 
 from typing import Any, Callable, Optional
 
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import QUrl, pyqtSignal
 from PyQt6.QtWidgets import QTabWidget, QWidget
 
 from core.ai_module.ai_output import list_session_outputs, read_session_output
 from ui.markdown_preview import MarkdownPreview
+from ui.document_links import bind_preview_links
 
 _EMPTY_PLACEHOLDER = "*暂无 AI 输出记录*"
 
@@ -61,9 +62,11 @@ class AIOutputTabs(QTabWidget):
     permission_answered = pyqtSignal(str, str)
     # 代码修改审阅卡作答（change_id, answer_json）——与上两者同款中继
     change_answered = pyqtSignal(str, str)
+    file_link_requested = pyqtSignal(QUrl)
 
-    def __init__(self, preview_factory: Optional[Callable[[], Any]] = None, parent=None):
+    def __init__(self, preview_factory: Optional[Callable[[], Any]] = None, parent=None, *, editor_file_links=False):
         super().__init__(parent)
+        self._editor_file_links = editor_file_links
         # preview 工厂默认真 MarkdownPreview；验证脚本注入 Fake 工厂绕开 WebEngine
         self._factory: Callable[[], Any] = preview_factory or MarkdownPreview
         self._project_dir: Optional[str] = None
@@ -87,6 +90,10 @@ class AIOutputTabs(QTabWidget):
         self.setMovable(True)
         self.currentChanged.connect(self._on_current_changed)
         self.tabCloseRequested.connect(self._on_tab_close_requested)
+
+    @property
+    def local_file_link_handler(self):
+        return self.file_link_requested.emit if self._editor_file_links else None
 
     # ------------------------------------------------------------------
     # 标签键与命名
@@ -156,6 +163,7 @@ class AIOutputTabs(QTabWidget):
         if preview is not None:
             return preview
         preview = self._factory()
+        bind_preview_links(preview, self)
         # 标记「作答信号已由容器续接」：宿主的 _connect_target_answer_signals
         # 见此标记直接返回，避免同一次作答被投递两次
         preview._wb_answer_relay = True
@@ -440,6 +448,9 @@ class AIOutputTabs(QTabWidget):
                 fn()
 
     def _clear_all(self) -> None:
+        widgets = set(self._widgets.values()) | {
+            self.widget(index) for index in range(self.count())
+        }
         for preview in self._views.values():
             reset = getattr(preview, "clear", None)
             if reset is not None:
@@ -449,6 +460,8 @@ class AIOutputTabs(QTabWidget):
                 cleanup()
         while self.count():
             self.removeTab(0)
+        for widget in widgets:
+            widget.deleteLater()
         self._widgets.clear()
         self._views.clear()
         self._run_keys.clear()

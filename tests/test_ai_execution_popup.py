@@ -137,6 +137,20 @@ class ExecutionPopupTests(unittest.TestCase):
         self.panel.ai_assistant._ai_window.exec_btn.click()
         self.assertFalse(self.panel._start_flow_run.called)
 
+    def test_restart_waits_for_send_and_cancel_does_not_reset_progress(self):
+        self.panel._on_flow_run_requested('flow', 'task', restart=True)
+        w = self.panel.ai_assistant._ai_window
+        self.assertIn('重新执行', w.subtitle.text())
+        self.assertFalse(self.panel._start_flow_run.called)
+        self.assertFalse((self.root / '.worknode').exists())
+        w.close()
+        self.assertFalse(self.panel._start_flow_run.called)
+        self.panel._on_flow_run_requested('flow', 'task', restart=True)
+        self.panel.ai_assistant._ai_window.exec_btn.click()
+        self.panel._start_flow_run.assert_called_once()
+        self.assertEqual(self.panel._start_flow_run.call_args.args[:2], ('flow', 'task'))
+        self.assertEqual(self.panel._start_flow_run.call_args.kwargs, {'restart': True})
+
     def test_dispatch_and_prompt_follow_same_per_run_toggle(self):
         panel = self.panel
         panel._temp_tools = None

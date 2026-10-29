@@ -1,0 +1,36 @@
+.wb-plugin-block {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 28px;
+    column-gap: 6px;
+    align-items: start;
+}
+.wb-plugin-content { min-width: 0; }
+.wb-plugin-copy {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin-top: 8px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    opacity: .65;
+    cursor: pointer;
+}
+.wb-plugin-copy:hover, .wb-plugin-copy:focus-visible {
+    opacity: 1;
+    color: #6366f1;
+    background: rgba(99, 102, 241, .1);
+    border-color: rgba(99, 102, 241, .25);
+}
+.wb-plugin-copy:focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
+.wb-plugin-copy:disabled { cursor: wait; }
+.wb-plugin-copy .wb-copy-done { display: none; }
+.wb-plugin-copy[data-copy-state="copied"] { color: #16a34a; opacity: 1; }
+.wb-plugin-copy[data-copy-state="copied"] .wb-copy-symbol { display: none; }
+.wb-plugin-copy[data-copy-state="copied"] .wb-copy-done { display: block; }
+.wb-plugin-copy[data-copy-state="failed"] { color: #dc2626; opacity: 1; }
+.wb-editing .wb-plugin-copy, .wb-edit-preview .wb-plugin-copy { display: none; }

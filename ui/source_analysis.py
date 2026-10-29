@@ -5,6 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 from PyQt6.QtWidgets import QDialog, QVBoxLayout, QLabel, QPushButton
 from ui.markdown_preview import MarkdownPreview
+from ui.document_links import bind_preview_links
 
 _managers = {}
 
@@ -52,6 +53,7 @@ class SourceAnalysis:
             label.setWordWrap(True)
             layout.addWidget(label)
             view = self.factory()
+            bind_preview_links(view)
             view.set_project_path(self.root)
             view._source_analysis_path = str(self.folder / (identity + '.md'))
             view._source_analysis_dialog = dialog

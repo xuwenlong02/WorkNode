@@ -1,32 +1,47 @@
 """Shared task prose for plugin execution; sibling plugins keep private bodies."""
 import re
 
-from core.markdown.fences import FenceState
+from .fences import fence_end
 from .plugin import get
 
 
-def task_prose(text: str) -> str:
-    """Remove registered plugin fences, preserving ordinary code and line endings.
+def filter_plugin_content(text: str, *, keep_tasklists=False) -> str:
+    """Filter source before task parsing; opaque plugins own all nested content.
 
-    A removed container owns its entire body, including nested fences. An
-    unclosed plugin consumes the remaining source rather than leaking its body.
+    Tasklist carriers may remain for subsequent AI-task selection. Ordinary code
+    is literal, so plugin examples inside it never become executable tasks.
+    Unclosed plugin fences consume the remainder rather than leaking content.
     """
-    fence = FenceState()
-    discard = False
+    lines = text.splitlines(keepends=True)
     kept = []
-    for line in text.splitlines(keepends=True):
-        if not fence.in_fence:
-            opener = re.match(r'^\s*(`{3,}|~{3,})\s*([\w-]+)?', line)
-            discard = bool(opener and opener[2] and get(opener[2]))
-            if not opener and re.match(r'^\s*@FLOW\s+', line, re.I):
-                continue
-        inside = fence.in_fence
-        boundary = fence.update(line)
-        if not discard:
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        opener = re.match(r'^\s*(`{3,}|~{3,})\s*([\w-]+)?', line)
+        if opener:
+            end = fence_end(lines, index)
+            plugin = get(opener[2]) if opener[2] else None
+            if plugin is None:
+                kept.extend(lines[index:min(end + 1, len(lines))])
+            elif keep_tasklists and plugin.name == 'tasklist':
+                kept.append(line)
+                # Nested tasklists belong to their parent task, not to a second
+                # independent task scan. All their content stays private here.
+                kept.append(filter_plugin_content(''.join(lines[index + 1:end])))
+                kept.append('\n')
+                if end < len(lines):
+                    kept.append(lines[end])
+            index = end + 1
+            continue
+        if not re.match(r'^\s*(?:@(?:LESSON|FLOW|OUTPUT|OUTPUT_SHOW)\b|<!--\s*@OUTPUT_SHOW\b)', line, re.I):
             kept.append(line)
-        if inside and boundary:
-            discard = False
-    return ''.join(kept).strip()
+        index += 1
+    return ''.join(kept)
+
+
+def task_prose(text: str) -> str:
+    """Only prose and ordinary code; plugin bodies and legacy references stay local."""
+    return filter_plugin_content(text).strip()
 
 
 def enclosing_task_prose(text: str, contains) -> str:

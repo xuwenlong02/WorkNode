@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WorkNode 开发工作台</title>
+<style>body{font:16px/1.75 system-ui,sans-serif;max-width:980px;margin:40px auto;padding:0 24px;color:#223044}h1,h2{line-height:1.3}code,pre{font-family:Consolas,monospace;background:#f1f4f8}code{padding:2px 5px}pre{padding:18px;overflow:auto}table{border-collapse:collapse;width:100%}td,th{border:1px solid #dce2ea;padding:10px;text-align:left}.note{border-left:4px solid #2879bd;padding:12px 18px;background:#eef6fd}a{color:#145fa3}</style>
+<h1>开发工作台：文档、构建任务、Problems 与远程环境</h1>
+<p>入口在项目的 <strong>Log 输出 Dock</strong>：每个项目独立提供 Log、Tasks 和 Problems 三个页签。代码编辑器仍在项目的“代码”视图。此功能不启用代码图谱；代码图谱维持默认关闭、由用户选择。</p>
+<h2>文档与编辑器</h2>
+<ul><li>每份文本有稳定 URI、递增版本和未保存状态。撤销回已保存内容时清除修改标记。</li>
+<li>本机文件自动检查外部变化；干净文档重新加载，未保存文档保留当前内容并显示冲突。</li>
+<li>保存前比较磁盘内容摘要，写临时文件后原子替换；保留 UTF-8 BOM 与原换行风格。冲突时可比较磁盘版本或另存副本，不会直接覆盖外部修改。</li>
+<li>关闭文件、项目或窗口时，可保存、放弃或取消。远程保存异步执行，保存完成后再关闭。</li>
+<li>编辑菜单提供查找、替换、格式化、自动换行、Ctrl+G 转到行、刷新与磁盘比较。格式化取决于 Monaco 对该语言是否有格式化器。</li>
+<li>本机 Python 文档支持未保存内容的语法诊断和文件大纲；诊断使用文档版本丢弃过期结果，双击大纲跳转。这不是完整的多语言 LSP 客户端。</li></ul>
+<h2>配置与运行构建任务</h2>
+<ol><li>打开项目，进入 Log 输出 → Tasks → 任务配置。首次点击会创建 <code>.worknode/tasks.json</code>，可直接在编辑器修改。</li>
+<li>根据项目填写命令与目录，Ctrl+S 保存。下拉框选择任务后点“运行”。运行目标依赖会依次执行，依赖失败时后续任务停止。</li>
+<li>选中一次运行查看最近输出；“停止”终止进程树，“完整日志”打开日志。取消状态与成功状态独立。</li>
+<li>构建和围栏中的错误进入 Problems；按级别、消息、文件或来源筛选，双击打开文件并定位行列。重复构建会移除同任务上次已完成运行的诊断；并发运行保持独立。</li></ol>
+<p>参考 <a href="examples/build-tasks.json">Python / Flutter 示例</a>。任务不会随打开项目自动运行。<code>argv</code> 是参数数组，不会自动进行 shell 拼接；需要管道、变量或 PowerShell 命令时，显式填写 shell 及其参数。Windows 的 Flutter 示例显式经 PowerShell 执行并透传退出码。</p>
+<pre>{
+  "version": 1,
+  "tasks": [{
+    "id": "check",
+    "label": "检查代码",
+    "argv": ["${python}", "-m", "compileall", "-q", "src"],
+    "cwd": "${workspaceFolder}",
+    "env": {"MY_FLAG": "1"},
+    "dependsOn": [],
+    "encoding": "utf-8",
+    "remote": {"argv": ["python3", "-m", "compileall", "-q", "src"]}
+  }]
+}</pre>
+<p><code>${workspaceFolder}</code> 指当前代码项目根；<code>${python}</code> 指运行 WorkNode 的本机 Python。任务可用 <code>remote.argv</code> 与 <code>remote.cwd</code> 提供远程覆盖。默认诊断匹配支持常见 GCC/Clang、MSVC/TypeScript、Dart/Flutter 与 Python traceback；其他格式可用 <code>problemPatterns</code> 正则数组，命名组为 <code>file</code>、<code>line</code>、<code>column</code>、<code>severity</code>、<code>message</code>，可选 <code>code</code>。</p>
+<p>显示区保留最近约 128K 字符；任务完整字节日志、围栏完整原始文本日志保存在 <code>.worknode/output</code>。单次诊断最多保留 10,000 条，更多信息查看完整日志。交互式终端使用 xterm 解析确认限制在途数据；构建完成状态始终来自任务进程退出码。</p>
+<h2>交互式终端与自动发现</h2>
+<p>在项目的<strong>终端 Dock → 右上角 ➕</strong>选择终端。常见已安装 shell 自动发现：Windows PowerShell、PowerShell 7、命令提示符、Git Bash、WSL 各发行版，以及部分常见安装位置的 MSYS2 / Cygwin。打开项目仍默认 0 个终端；检测只读取安装信息和有界枚举 WSL，不启动 shell 或发行版。</p>
+<ul><li>安装新终端后点“重新检测终端”。“自定义终端…”支持名称、可执行文件、每行一个启动参数、Shell 类型和 JSON 环境变量；null 表示删除继承变量。普通新 shell 可通过配置接入，不必新增 Python 策略。</li>
+<li>Windows PowerShell 与 PowerShell 7 分别显示；本机没安装 PS7 时不会把旧版冒充 pwsh。Git Bash 不再误用 System32 中的 WSL bash 启动器。</li>
+<li>PowerShell 初始化通过启动参数设置 UTF-8，初始目录通过进程 cwd 传入；不再将初始化命令键入活动终端。文件树导航只影响新建终端，正在编辑或运行的终端保持自身目录。</li>
+<li>PTY 数据保留 CR/LF/ANSI 原始含义，向 xterm 传递实际 Windows 后端及系统版本；按容器尺寸合并缩放事件，隐藏期间保留有效尺寸。每个会话独立取消与输出额度，旧 reader 与迟到回执不会混入新会话。</li></ul>
+<p>自定义配置保存在 <code>config/terminal_profiles.json</code>，不随普通设置保存而丢失。通用配置提供交互终端；命令边界、状态追踪等高级 shell 集成仍需对应协议，自动发现不意味着识别任意程序的命令语义。</p>
+<h2>手动连接 WSL / SSH</h2>
+<ol><li>Tasks → 开发环境，填写 WSL 发行版名称，或已配置的 SSH Host / <code>user@host</code>，以及远程已有项目的绝对路径。</li>
+<li>目标需有 Python 3.10+。点击“连接并保存配置”，WorkNode 将自己的标准库 Agent 经 stdio 启动，不安装 VS Code Server。</li>
+<li>“浏览远程文件”支持按目录展开、打开和编辑文件，Ctrl+S 保存；远程内容变化同样触发保存冲突。</li>
+<li>连接后 Tasks 使用同一个远程环境运行命令，输出日志落到本机项目，Problems 打开对应远程文档。</li>
+<li>点击“新建远程终端”，或终端 ➕ 菜单中的“远程终端”，打开 Agent 的 POSIX PTY；支持输入、尺寸调整和关闭。</li>
+<li>断开连接停止远程终端，任务恢复本机；未保存的远程内容留在编辑器。重新连接相同目标与根目录后可继续保存，仍校验远程磁盘版本。</li></ol>
+<p class="note">SSH 使用现有 SSH 配置与密钥，采用 BatchMode；请先在系统终端完成主机信任与认证。配置仅保存连接信息到 <code>.worknode/remote.json</code>，打开项目不自动连接。切换环境前需停止正在运行的构建任务。</p>
+<p><strong>当前远程范围是文件、构建任务与终端。</strong>AI、MCP、Git 操作和现有语言服务仍使用本机项目，不会因连接自动迁移。远程 Python 编辑暂用纯文本模式，避免本机 Python LSP 错用远程路径。远程文件读写限制在选定根目录，单文件上限 8 MiB；执行任务仍具有所登录用户的正常系统权限。</p>
+<h2>验证与边界</h2>
+<table><tr><th>验证</th><th>覆盖</th></tr>
+<tr><td>tests.test_developer_foundation</td><td>真实临时文件、BOM/换行、保存冲突、失败原子写、任务依赖、真实进程退出/取消、中文与大量输出、诊断版本、stdio Agent</td></tr>
+<tr><td>tests.test_developer_ui</td><td>原生 Qt 控件 + Fake Monaco，未保存关闭、外部修改、导航、并发诊断、远程异步保存保留较新编辑</td></tr>
+<tr><td>tests.test_terminal_profiles / tests.test_terminal_sessions / tests.test_terminal_profiles_ui</td><td>自动发现和去重、PS版本区分、参数/环境配置、旧 reader 与 ACK 隔离、初始化不污染输入、菜单刷新与配置持久化；使用 fake PTY / 原生 Qt，零 WebEngine</td></tr>
+<tr><td>scripts/diag_terminal_pty.py</td><td>2026-10-16 真实 Windows PowerShell + ConPTY + WebChannel + bundled xterm：中文、长行与连续缩放尺寸通过；默认使用独立隐藏窗口，可加 --show 显示</td></tr>
+<tr><td>scripts/verify_remote_agent.py --wsl Ubuntu-24.04</td><td>2026-10-16 在本机真实 WSL / Python 3.12.3 通过握手、中文文件读写、保存冲突、退出码与输出、PTY 中文和 resize</td></tr></table>
+<p>SSH 尚未指定主机，未宣称 SSH 实机通过；编辑器 Qt 回归使用 Fake Monaco。终端有上述独立原生烟测，尚未覆盖 IME、所有用户 Profile/PSReadLine 扩展及长时间交互压力。文件保存使用乐观冲突检测；不受 WorkNode 管理的其他写入者仍可能在最后一次检查与系统替换之间竞争。完整多语言 LSP、远程 AI/Git/MCP、DAP 与 VSIX 兼容仍属于后续扩展。</p>
+</html>

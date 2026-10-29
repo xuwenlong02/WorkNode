@@ -1,0 +1,15 @@
+{
+  "repository": "https://github.com/github/spec-kit",
+  "commit": "67e0f7294e6e728ab60bf7b4590deb470448bc2d",
+  "presets": ["lean", "core templates (WorkNode standard adapter)"],
+  "license": "MIT",
+  "files": [
+    "specify.md",
+    "plan.md",
+    "tasks.md",
+    "implement.md",
+    "standard/spec-template.md",
+    "standard/plan-template.md",
+    "standard/tasks-template.md"
+  ]
+}

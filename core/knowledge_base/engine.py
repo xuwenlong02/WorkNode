@@ -2,21 +2,24 @@
 
 import os
 import subprocess
-import chromadb
-from sentence_transformers import SentenceTransformer
 from typing import Optional
+from config.runtime_paths import data_root
 
 
 GITEE_MODEL_URL = "https://gitee.com/txshare/unsloth-all-MiniLM-L6-v2.git"
 
 # 默认模型本地路径（用户可配置）
-default_model_dir = os.path.join(os.path.dirname(__file__), "..", "..", "all-MiniLM-L6-v2")
+default_model_dir = str(data_root() / 'all-MiniLM-L6-v2')
 
 
 class KnowledgeEngine:
     """文件级摘要知识库引擎（不切片）"""
 
     def __init__(self, persist_dir: str = "./.kb_storage", model_path: str = None):
+        try:
+            import chromadb
+        except ImportError as exc:
+            raise RuntimeError('本地知识库依赖未安装，请重新运行安装程序并勾选“本地知识库”。') from exc
         self.persist_dir = persist_dir
 
         # 模型路径优先级：传入参数 > 默认路径
@@ -44,6 +47,10 @@ class KnowledgeEngine:
             return True
         if not self.is_model_ready():
             return False
+        try:
+            from sentence_transformers import SentenceTransformer
+        except ImportError as exc:
+            raise RuntimeError('向量检索依赖未安装，请重新运行安装程序并勾选“本地知识库”。') from exc
         self.embedder = SentenceTransformer(self.model_path)
         return True
 
@@ -55,7 +62,7 @@ class KnowledgeEngine:
             (success, message)
         """
         if target_dir is None:
-            target_dir = os.path.join(os.path.dirname(__file__), "..", "..", "all-MiniLM-L6-v2")
+            target_dir = default_model_dir
 
         if os.path.exists(target_dir):
             return True, f"模型已存在: {target_dir}"

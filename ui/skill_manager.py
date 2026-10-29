@@ -232,6 +232,8 @@ class SkillManagerPanel(QWidget):
         self.test_lab.history_selected.connect(self._on_history_selected)
         self.detail_tabs.addTab(self.test_lab, '🧪 测试')
         self.skill_ai_output = self._preview_factory()
+        from ui.document_links import bind_preview_links
+        bind_preview_links(self.skill_ai_output, self.detail_tabs)
         self.skill_ai_output.setMinimumHeight(240)
         self.skill_ai_output.set_markdown('尚无 AI 活动。生成、检测、补充用例与测试的输出都会显示在这里。')
         self.detail_tabs.addTab(self.skill_ai_output, '💬 AI 活动')
@@ -275,7 +277,8 @@ class SkillManagerPanel(QWidget):
         return os.path.join(settings.workspace_dir, "skills")
 
     def _get_worknode_dir(self) -> str:
-        return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".worknode")
+        from config.runtime_paths import state_dir
+        return str(state_dir())
 
     def _get_list_file(self) -> str:
         return os.path.join(self._get_skill_dir(), "skill_list.json")
@@ -351,6 +354,7 @@ class SkillManagerPanel(QWidget):
             cases = st.normalize_cases(raw_cases)
             self.source_view.set_apply_visible(False)
         self.skill_heading.setText(name + ('（草稿）' if entry['kind'] == 'draft' else ''))
+        self.source_view.set_document_path(str(Path(entry['skill'].path) / 'SKILL.md') if entry['kind'] == 'skill' else '')
         self.source_view.set_source(skill_md)
         self.issue_board.set_source(skill_md, str(Path(entry['skill'].path) / 'SKILL.md')
                                     if entry['kind'] == 'skill' else f'草稿/{name}/SKILL.md')

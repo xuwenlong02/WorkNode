@@ -15,12 +15,8 @@ from ui.editor.directory_actions_delegate import DirectoryActionDelegate
 
 # 「打开预览」支持的后缀注册表（统一小写）。先支持 markdown；后续要预览
 # 更多格式（html/图片…）往这张表加后缀即可，右键菜单与预览标签页自动生效。
-PREVIEW_SUFFIXES = {".md"}
-
-
-def is_previewable(path: str) -> bool:
-    """文件是否支持内置预览（后缀命中 PREVIEW_SUFFIXES，大小写不敏感）。"""
-    return os.path.splitext(str(path or ""))[1].lower() in PREVIEW_SUFFIXES
+from ui.components.local_path_actions import LocalPathActions
+from ui.components.local_path_menu import PREVIEW_SUFFIXES, is_previewable, build_path_menu
 
 
 def _dir_tooltip(path: str) -> str:
@@ -82,13 +78,17 @@ class FileTreeWidget(QWidget):
     save_requested = pyqtSignal()  # 用户请求保存当前文件（目录右键菜单 / 💾 图标）
     save_file_requested = pyqtSignal(str)  # (path) 文件右键「保存」：该文件已打开则保存它
     reload_file_requested = pyqtSignal(str)  # (path) 文件右键「刷新」：从盘重载该文件（宿主侧）
+    file_renamed = pyqtSignal(str, str)  # old path, new path
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._root_path: str = ""
         self._original_root_path: str = ""  # 项目根目录（「回到根目录」的目标）
         self._expanded_items: set = set()
-        self._clipboard: dict | None = None  # 剪切板数据
+        self._file_actions = LocalPathActions(self, root_path=lambda: self._root_path)
+        self._file_actions.changed.connect(self._on_files_changed)
+        self._file_actions.renamed.connect(self._on_file_renamed)
+        self._file_actions.deleted.connect(self._on_file_deleted)
         self._init_ui()
 
     def _init_ui(self):
@@ -366,133 +366,19 @@ class FileTreeWidget(QWidget):
         menu = self._build_context_menu(item, path, os.path.isdir(path))
         menu.exec(self.tree.viewport().mapToGlobal(position))
 
-    def _build_context_menu(self, item: QTreeWidgetItem, path: str, is_dir: bool) -> QMenu:
+    def build_file_menu(self, path: str, *, parent=None, save=None, reload=None) -> QMenu:
+        """按路径构建文件菜单，供文件树和编辑器标签共同使用，无需树节点。"""
+        return self._build_context_menu(None, path, False, parent=parent,
+                                        save=save, reload=reload)
+
+    def _build_context_menu(self, item: QTreeWidgetItem | None, path: str,
+                            is_dir: bool, *, parent=None, save=None, reload=None) -> QMenu:
         """构建右键菜单（纯构建不弹窗）。"""
-        menu = QMenu(self)
-        menu.setStyleSheet("""
-            QMenu {
-                background-color: #3c3c3c;
-                color: #cccccc;
-                border: 1px solid #555555;
-                padding: 4px;
-            }
-            QMenu::item {
-                padding: 6px 20px;
-                border-radius: 3px;
-                color: #cccccc;
-            }
-            QMenu::item:selected {
-                background-color: #094771;
-                color: #ffffff;
-            }
-            QMenu::separator {
-                height: 1px;
-                background-color: #555555;
-                margin: 4px 8px;
-            }
-        """)
-
-        if is_dir:
-            # 保存 / 刷新（原编辑器工具栏按钮迁此，勿回退）：保存当前文件；
-            # 刷新只刷被点的这个目录子树
-            save_action = menu.addAction("💾 保存")
-            save_action.triggered.connect(lambda: self.save_requested.emit())
-
-            refresh_action = menu.addAction("🔄 刷新")
-            refresh_action.triggered.connect(lambda: self._refresh_subtree(item))
-
-            menu.addSeparator()
-
-            # 设置基目录（文件夹）：将所选目录作为基准目录，文件树重置到该目录，终端同步切换
-            set_base_action = menu.addAction("🗂 设置基目录")
-            set_base_action.triggered.connect(lambda: self._set_base_dir(path))
-            menu.addSeparator()
-        else:
-            # 保存 / 刷新（文件右键，与目录对齐）：保存 = 该文件已打开则保存它
-            # （未打开由宿主回落保存当前文件）；刷新 = 从盘重载该文件
-            # （有未保存改动时宿主先确认，防手滑丢改动）
-            save_file_action = menu.addAction("💾 保存")
-            save_file_action.triggered.connect(
-                lambda: self.save_file_requested.emit(path))
-
-            reload_file_action = menu.addAction("🔄 刷新")
-            reload_file_action.triggered.connect(
-                lambda: self.reload_file_requested.emit(path))
-
-            menu.addSeparator()
-
-        # 基目录导航：回到上一级 / 回到根目录（作用于整个文件树，与右键对象无关）
-        go_up_action = menu.addAction("⬆️ 回到上一级")
-        go_up_action.setEnabled(self._can_go_up())
-        go_up_action.triggered.connect(self.go_up_one_level)
-
-        go_root_action = menu.addAction("🏠 回到根目录")
-        go_root_action.setEnabled(self._can_go_to_root())
-        go_root_action.triggered.connect(self.go_to_root)
-
-        menu.addSeparator()
-
-        # 新建文件（文件夹）
-        if is_dir:
-            new_file_action = menu.addAction("📄 新建文件")
-            new_file_action.triggered.connect(lambda: self._create_new_file(path))
-
-            new_folder_action = menu.addAction("📁 新建文件夹")
-            new_folder_action.triggered.connect(lambda: self._create_new_folder(path))
-
-        # 打开预览 / 外部打开（文件）
-        if not is_dir:
-            # 内置预览：仅可预览后缀显示（先支持 markdown，见 PREVIEW_SUFFIXES）；
-            # 其余文件不再挂「预览」假动作——原实现只是再次进编辑器，与双击重复
-            if is_previewable(path):
-                open_preview_action = menu.addAction("👁 打开预览")
-                open_preview_action.triggered.connect(lambda: self.preview_requested.emit(path))
-
-            open_with_action = menu.addAction("🔧 用...打开")
-            open_with_action.triggered.connect(lambda: self._open_with(path))
-
-        # 在资源管理器打开（二者都有）
-        open_explorer_action = menu.addAction(" 在资源管理器打开")
-        open_explorer_action.triggered.connect(lambda: self._open_in_explorer(path))
-
-        menu.addSeparator()
-
-        # 剪切
-        cut_action = menu.addAction("✂️ 剪切")
-        cut_action.triggered.connect(lambda: self._cut_item(path))
-
-        # 复制
-        copy_action = menu.addAction("📋 复制")
-        copy_action.triggered.connect(lambda: self._copy_item(path))
-
-        # 粘贴（文件夹）
-        if is_dir:
-            paste_action = menu.addAction(" 粘贴")
-            paste_action.triggered.connect(lambda: self._paste_item(path))
-
-        menu.addSeparator()
-
-        # 复制路径
-        copy_path_action = menu.addAction(" 复制路径")
-        copy_path_action.triggered.connect(lambda: self._copy_path(path))
-
-        # 复制相对路径
-        copy_rel_path_action = menu.addAction(" 复制相对路径")
-        copy_rel_path_action.triggered.connect(lambda: self._copy_relative_path(path))
-
-        menu.addSeparator()
-
-        # 重命名
-        rename_action = menu.addAction("✏️ 重命名")
-        rename_action.triggered.connect(lambda: self._rename_item(item, path))
-
-        # 删除
-        delete_action = menu.addAction("🗑️ 删除")
-        delete_action.triggered.connect(lambda: self._delete_item(path))
-
-        return menu
-
-    # ── 菜单动作实现 ──
+        return build_path_menu(self, path, parent=parent or self, is_dir=is_dir,
+            save=save or (self.save_requested.emit if is_dir else lambda: self.save_file_requested.emit(path)),
+            reload=reload or ((lambda: self._refresh_subtree(item)) if is_dir else lambda: self.reload_file_requested.emit(path)),
+            preview=self.preview_requested.emit, up=(self._can_go_up, self.go_up_one_level),
+            root=(self._can_go_to_root, self.go_to_root), set_base=self._set_base_dir)
 
     def _set_base_dir(self, dir_path: str) -> None:
         """设置基目录 → 把所选目录作为一个独立项目空间打开。
@@ -534,187 +420,80 @@ class FileTreeWidget(QWidget):
         self.set_root_path(self._original_root_path)
         self.base_dir_selected.emit(self._original_root_path)
 
-    def _create_new_file(self, dir_path: str) -> None:
-        """在指定目录下新建文件"""
-        name, ok = QInputDialog.getText(self, "新建文件", "请输入文件名:")
-        if not ok or not name:
+    @property
+    def _clipboard(self):
+        return self._file_actions.clipboard
+
+    @_clipboard.setter
+    def _clipboard(self, value):
+        self._file_actions.clipboard = value
+
+    def _on_files_changed(self, path):
+        self.file_created.emit(path)
+        self.refresh()
+
+    def _on_file_renamed(self, path, new_path):
+        item = self._find_item_by_path(path)
+        if item is not None:
+            self._retarget_item(item, path, new_path)
+            item.setText(0, os.path.basename(new_path))
+        self.file_renamed.emit(path, new_path)
+        self.file_created.emit(new_path)
+
+    def _create_new_file(self, path):
+        return self._file_actions._create_new_file(path)
+
+    def _create_new_folder(self, path):
+        return self._file_actions._create_new_folder(path)
+
+    def _open_with(self, path):
+        return self._file_actions._open_with(path)
+
+    def _open_in_explorer(self, path):
+        return self._file_actions._open_in_explorer(path)
+
+    def _cut_item(self, path):
+        return self._file_actions._cut_item(path)
+
+    def _copy_item(self, path):
+        return self._file_actions._copy_item(path)
+
+    def _paste_item(self, path):
+        return self._file_actions._paste_item(path)
+
+    def _copy_path(self, path):
+        return self._file_actions._copy_path(path)
+
+    def _copy_relative_path(self, path):
+        return self._file_actions._copy_relative_path(path)
+
+    def _rename_item(self, path):
+        return self._file_actions._rename_item(path)
+
+    def _delete_item(self, path):
+        return self._file_actions._delete_item(path)
+
+    def _retarget_item(self, item: QTreeWidgetItem, old_path: str, new_path: str) -> None:
+        """目录改名时同步已加载的后代路径。"""
+        path = item.data(0, Qt.ItemDataRole.UserRole)
+        if path:
+            relative = os.path.relpath(path, old_path)
+            target = new_path if relative == "." else os.path.join(new_path, relative)
+            item.setData(0, Qt.ItemDataRole.UserRole, target)
+            item.setToolTip(0, target)
+        for index in range(item.childCount()):
+            self._retarget_item(item.child(index), old_path, new_path)
+
+    def _on_file_deleted(self, path):
+        item = self._find_item_by_path(path)
+        if item is None:
             return
-
-        file_path = os.path.join(dir_path, name)
-        if os.path.exists(file_path):
-            QMessageBox.warning(self, "警告", f"文件 '{name}' 已存在")
-            return
-
-        try:
-            # 创建空文件
-            with open(file_path, "w", encoding="utf-8") as f:
-                pass
-            self.file_created.emit(file_path)
-            self.refresh()
-        except Exception as e:
-            QMessageBox.critical(self, "错误", f"创建文件失败: {e}")
-
-    def _create_new_folder(self, dir_path: str) -> None:
-        """在指定目录下新建文件夹"""
-        name, ok = QInputDialog.getText(self, "新建文件夹", "请输入文件夹名:")
-        if not ok or not name:
-            return
-
-        folder_path = os.path.join(dir_path, name)
-        if os.path.exists(folder_path):
-            QMessageBox.warning(self, "警告", f"文件夹 '{name}' 已存在")
-            return
-
-        try:
-            os.makedirs(folder_path, exist_ok=True)
-            self.file_created.emit(folder_path)
-            self.refresh()
-        except Exception as e:
-            QMessageBox.critical(self, "错误", f"创建文件夹失败: {e}")
-
-    def _open_with(self, path: str) -> None:
-        """用外部程序打开文件"""
-        file_path, _ = QFileDialog.getOpenFileName(
-            self, "选择程序", "", "可执行文件 (*.exe);;所有文件 (*)"
-        )
-        if file_path:
-            try:
-                subprocess.Popen([file_path, path], shell=True)
-            except Exception as e:
-                QMessageBox.critical(self, "错误", f"打开文件失败: {e}")
-
-    def _open_in_explorer(self, path: str) -> None:
-        """在资源管理器中打开"""
-        try:
-            if os.path.isfile(path):
-                # 打开文件所在目录并选中文件
-                subprocess.run(["explorer", "/select,", os.path.normpath(path)])
-            else:
-                # 打开目录
-                os.startfile(os.path.normpath(path))
-        except Exception as e:
-            QMessageBox.critical(self, "错误", f"打开资源管理器失败: {e}")
-
-    def _cut_item(self, path: str) -> None:
-        """剪切项目"""
-        self._clipboard = {
-            "operation": "cut",
-            "path": path,
-        }
-
-    def _copy_item(self, path: str) -> None:
-        """复制项目"""
-        self._clipboard = {
-            "operation": "copy",
-            "path": path,
-        }
-
-    def _paste_item(self, dir_path: str) -> None:
-        """粘贴项目到指定目录"""
-        if not self._clipboard:
-            return
-
-        src_path = self._clipboard["path"]
-        operation = self._clipboard["operation"]
-
-        if not os.path.exists(src_path):
-            QMessageBox.warning(self, "警告", "源文件/文件夹不存在")
-            return
-
-        dest_path = os.path.join(dir_path, os.path.basename(src_path))
-
-        # 如果目标已存在，添加后缀
-        if os.path.exists(dest_path):
-            base, ext = os.path.splitext(dest_path)
-            counter = 1
-            while os.path.exists(dest_path):
-                dest_path = f"{base}_{counter}{ext}"
-                counter += 1
-
-        try:
-            if operation == "cut":
-                shutil.move(src_path, dest_path)
-                self._clipboard = None  # 清空剪切板
-            else:
-                if os.path.isdir(src_path):
-                    shutil.copytree(src_path, dest_path)
-                else:
-                    shutil.copy2(src_path, dest_path)
-
-            self.file_created.emit(dest_path)
-            self.refresh()
-        except Exception as e:
-            QMessageBox.critical(self, "错误", f"粘贴失败: {e}")
-
-    def _copy_path(self, path: str) -> None:
-        """复制绝对路径到剪切板"""
-        from PyQt6.QtWidgets import QApplication
-        QApplication.clipboard().setText(os.path.abspath(path))
-
-    def _copy_relative_path(self, path: str) -> None:
-        """复制相对路径到剪切板"""
-        from PyQt6.QtWidgets import QApplication
-        if self._root_path:
-            try:
-                rel_path = os.path.relpath(path, self._root_path)
-                QApplication.clipboard().setText(rel_path)
-            except ValueError:
-                QApplication.clipboard().setText(path)
+        vertical, horizontal = self.tree.verticalScrollBar(), self.tree.horizontalScrollBar()
+        scroll_y, scroll_x = vertical.value(), horizontal.value()
+        parent = item.parent()
+        if parent is not None:
+            parent.takeChild(parent.indexOfChild(item))
         else:
-            QApplication.clipboard().setText(path)
-
-    def _rename_item(self, item: QTreeWidgetItem, path: str) -> None:
-        """重命名项目"""
-        old_name = os.path.basename(path)
-        new_name, ok = QInputDialog.getText(self, "重命名", "新名称:", text=old_name)
-        if not ok or not new_name or new_name == old_name:
-            return
-
-        parent_dir = os.path.dirname(path)
-        new_path = os.path.join(parent_dir, new_name)
-
-        if os.path.exists(new_path):
-            QMessageBox.warning(self, "警告", f"'{new_name}' 已存在")
-            return
-
-        try:
-            os.rename(path, new_path)
-            # 更新树节点数据
-            item.setData(0, Qt.ItemDataRole.UserRole, new_path)
-            item.setText(0, new_name)
-            self.file_created.emit(new_path)
-        except Exception as e:
-            QMessageBox.critical(self, "错误", f"重命名失败: {e}")
-
-    def _delete_item(self, path: str) -> None:
-        """删除文件或目录，仅摘除对应节点，保留文件树的其余状态。"""
-        name = os.path.basename(path)
-        reply = QMessageBox.question(
-            self, "确认删除",
-            f"确定要删除 '{name}' 吗？\n此操作不可撤销！",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No
-        )
-
-        if reply != QMessageBox.StandardButton.Yes:
-            return
-
-        try:
-            if os.path.isdir(path):
-                shutil.rmtree(path)
-            else:
-                os.remove(path)
-            item = self._find_item_by_path(path)
-            if item is not None:
-                vertical = self.tree.verticalScrollBar()
-                horizontal = self.tree.horizontalScrollBar()
-                scroll_y, scroll_x = vertical.value(), horizontal.value()
-                parent = item.parent()
-                if parent is not None:
-                    parent.takeChild(parent.indexOfChild(item))
-                else:
-                    self.tree.takeTopLevelItem(self.tree.indexOfTopLevelItem(item))
-                vertical.setValue(scroll_y)
-                horizontal.setValue(scroll_x)
-        except Exception as e:
-            QMessageBox.critical(self, "错误", f"删除失败: {e}")
+            self.tree.takeTopLevelItem(self.tree.indexOfTopLevelItem(item))
+        vertical.setValue(scroll_y)
+        horizontal.setValue(scroll_x)

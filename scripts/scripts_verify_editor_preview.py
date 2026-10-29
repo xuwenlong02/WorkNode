@@ -32,7 +32,7 @@ except Exception:
     pass
 
 # 必须先于 QApplication 设置该属性，editor 包导入 QtWebEngineWidgets 才不报错
-from PyQt6.QtCore import Qt, QCoreApplication, QPoint
+from PyQt6.QtCore import Qt, QCoreApplication, QPoint, pyqtSignal
 QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 
 PASSED = 0
@@ -65,6 +65,9 @@ class _SpyAction:
 
     def setEnabled(self, en):
         self.enabled = en
+
+    def setObjectName(self, name):
+        self.name = name
 
     def fire(self):
         for cb in self.triggered.callbacks:
@@ -141,15 +144,16 @@ def main() -> int:
         item.setData(0, Qt.ItemDataRole.UserRole, path)
         tree.tree.addTopLevelItem(item)
         spy = _SpyMenu()
-        orig_qmenu = ftw.QMenu
+        import ui.components.local_path_menu as menu_module
+        orig_qmenu = menu_module.QMenu
         orig_item_at = tree.tree.itemAt
-        ftw.QMenu = lambda parent=None: spy
+        menu_module.QMenu = lambda parent=None: spy
         tree.tree.itemAt = lambda pos: item
         try:
             tree._show_context_menu(QPoint(0, 0))
         finally:
             tree.tree.itemAt = orig_item_at
-            ftw.QMenu = orig_qmenu
+            menu_module.QMenu = orig_qmenu
         return spy
 
     def _find(spy, kw):
@@ -187,6 +191,7 @@ def main() -> int:
     class FakePreview(QWidget):
         """MarkdownPreview 桩：只记录调用，零 WebEngine"""
         instances = []
+        edit_block_committed = pyqtSignal(str,str,str)
 
         def __init__(self, parent=None):
             super().__init__(parent)
@@ -198,6 +203,9 @@ def main() -> int:
 
         def set_markdown(self, text, **kw):
             self.calls.append(("markdown", text))
+
+        def enable_inline_edit(self):
+            self.inline_enabled = True
 
     panel = EditorPanel()
     panel._preview_factory = FakePreview
@@ -254,12 +262,13 @@ def main() -> int:
 
     ftw_src = read_src("ui/editor/file_tree_widget.py")
     ep_src = read_src("ui/editor/editor_panel.py")
+    menu_src = read_src('ui/components/local_path_menu.py')
     check("4a 后缀注册表存在（PREVIEW_SUFFIXES）",
-          'PREVIEW_SUFFIXES = {".md"}' in ftw_src)
+          "PREVIEW_SUFFIXES = {'.md'}" in menu_src and 'import PREVIEW_SUFFIXES' in ftw_src)
     check("4b 信号 preview_requested 声明",
           "preview_requested = pyqtSignal(str)" in ftw_src)
     check("4c 菜单动作发 preview_requested",
-          "self.preview_requested.emit(path)" in ftw_src)
+          "preview=self.preview_requested.emit" in ftw_src and 'lambda: preview(path)' in menu_src)
     check("4d 旧假预览接线已删（预览 ≠ 再次进编辑器）",
           "lambda: self.file_opened.emit(path)" not in ftw_src)
     check("4e 面板接线（file_tree.preview_requested → 处理器）",

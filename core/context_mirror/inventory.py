@@ -91,6 +91,9 @@ def build_inventory(
     settings=None,
     editor_text: str = "",
     target: str = "",
+    for_ai: bool = False,
+    use_task: bool = True,
+    use_task_list: bool = True,
 ) -> ContextManifest:
     """构建上下文清单。
 
@@ -99,8 +102,17 @@ def build_inventory(
     - ``settings``：应用设置（knowledge/skill/lesson path）。
     - ``editor_text``：步骤 markdown（用于任务列表 / 未解析 import 建议）。
     - ``target``：用户指定的目标文件（触发影响面时）。
+    - ``for_ai``：投递用清单排除本地插件/经验及非待处理 AI 任务；遵守任务开关。
     """
     project_dir = os.path.abspath(project_dir or ".")
+    if for_ai:
+        from core.ai_module.task_prompt import tasks_for_ai
+        from core.md_plugins.prompt_context import filter_plugin_content, task_prose
+        from core.md_plugins.task_list import strip_task_sections
+        ai_tasks = tasks_for_ai(editor_text) if use_task_list else []
+        editor_text = (task_prose(strip_task_sections(filter_plugin_content(editor_text, keep_tasklists=True)))
+                       if use_task else '')
+        editor_text += '\n' + '\n'.join(task.body for task in ai_tasks)
     manifest = ContextManifest(
         project_dir=project_dir,
         generated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -133,12 +145,14 @@ def build_inventory(
         "has_project_spec": bool(getattr(cfg, "project_spec", "")),
         "project_spec_chars": len(getattr(cfg, "project_spec", "") or ""),
         "skills": list(getattr(cfg, "skills", None) or []) + list(getattr(step, "skills", None) or []),
-        "lessons": list(getattr(step, "lessons", None) or []),
-        "task_counts": _task_counts(_parse_tasks(editor_text)),
+        "lessons": [] if for_ai else list(getattr(step, "lessons", None) or []),
+        "task_counts": _task_counts(ai_tasks if for_ai else _parse_tasks(editor_text)),
         "has_inherited_context": os.path.isfile(os.path.join(project_dir, ".worknode", "inherited_context.md")),
         "paths": _settings_paths(settings),
         "recent_results": _recent_results(project_dir),
     }
+    if for_ai:
+        knowledge['paths'].pop('lesson_path', None)
 
     # —— 可能缺失但相关 ——
     missing: list[MissingSuggestion] = []
@@ -153,7 +167,7 @@ def build_inventory(
             missing.append(MissingSuggestion(skill_name, "技能未在注册表中找到（可能漏注册/路径不对）", "medium"))
 
     # 步骤/目标内容里 import 了但项目内解析不出的模块 → 可能缺上下文
-    probe_text = (editor_text or "") + (getattr(step, "raw", "") or "")
+    probe_text = (editor_text or "") + ("" if for_ai else (getattr(step, "raw", "") or ""))
     for spec in _unresolved_imports(probe_text, project_dir):
         missing.append(MissingSuggestion(spec, "文中提到但项目内未找到的模块", "medium"))
 

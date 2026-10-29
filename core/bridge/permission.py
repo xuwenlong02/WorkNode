@@ -21,14 +21,6 @@ import uuid
 import warnings
 from typing import Any, Callable, Optional
 
-from claude_agent_sdk import (
-    ClaudeAgentOptions,
-    PermissionResult,
-    PermissionResultAllow,
-    PermissionResultDeny,
-    ToolPermissionContext,
-)
-
 import logging
 logger = logging.getLogger(__name__)
 
@@ -72,11 +64,16 @@ class PermissionBridge:
         """本次运行内全部放行（用户勾选「不再询问」）。"""
         self._allow_all = True
 
-    async def ask(self, tool_name: str, tool_input: dict, context: ToolPermissionContext) -> PermissionResult:
-        """在 can_use_tool 回调中调用：展示请求并等待用户决定。"""
+    async def ask(self, tool_name: str, tool_input: dict, context=None):
+        """Legacy SDK callback; vendor result types are adapted lazily."""
+        from core.ai_module.claude.permissions import permission_result
+        return await permission_result(self, tool_name, tool_input, context)
+
+    async def ask_decision(self, tool_name: str, tool_input: dict, context=None) -> dict:
+        """Provider-neutral UI approval; resolve_any keeps the same payload."""
         if self._allow_all:
             logger.info("权限请求自动放行(本次运行全部允许): %s", tool_name)
-            return PermissionResultAllow()
+            return {'allow': True}
 
         request_id = str(uuid.uuid4())
         loop = asyncio.get_running_loop()
@@ -103,17 +100,17 @@ class PermissionBridge:
             decision = await asyncio.wait_for(future, timeout=PERMISSION_TIMEOUT_SEC)
         except asyncio.TimeoutError:
             logger.warning("权限请求超时未响应，按拒绝: id=%s tool=%s", request_id, tool_name)
-            return PermissionResultDeny(message="用户未在超时时间内响应权限请求")
+            return {'allow': False, 'message': '用户未在超时时间内响应权限请求'}
         except asyncio.CancelledError:
             logger.info("权限请求被取消: id=%s tool=%s", request_id, tool_name)
-            return PermissionResultDeny(message="AI 运行已停止，权限请求取消")
+            return {'allow': False, 'message': 'AI 运行已停止，权限请求取消'}
         finally:
             self._pending.pop(request_id, None)
 
         if isinstance(decision, dict) and decision.get("allow"):
-            return PermissionResultAllow()
+            return decision
         message = (decision or {}).get("message") if isinstance(decision, dict) else None
-        return PermissionResultDeny(message=message or "用户拒绝了本次工具调用")
+        return {'allow': False, 'message': message or '用户拒绝了本次工具调用'}
 
     def resolve(self, request_id: str, decision: dict) -> bool:
         """从 UI 线程调用：提交用户决定。返回是否成功唤醒。

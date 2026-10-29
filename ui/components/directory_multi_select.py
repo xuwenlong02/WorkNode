@@ -1,6 +1,6 @@
 """Directory-only tree with genuine Ctrl/Shift multiple selection."""
 from pathlib import Path
-from PyQt6.QtCore import QDir
+from PyQt6.QtCore import QDir, QTimer
 try:
     from PyQt6.QtGui import QFileSystemModel
 except ImportError:
@@ -28,15 +28,17 @@ class DirectoryMultiSelectDialog(QDialog):
         self.tree.setModel(self.model)
         self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tree.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        from .local_path_menu import bind_path_menu
+        self.file_actions = bind_path_menu(self.tree,
+            lambda point: self.model.filePath(self.tree.indexAt(point)), root_path=lambda: str(self._root))
         if within_project:
             self.tree.setRootIndex(self.model.index(str(self._root)))
-        else:
-            index = self.model.index(str(self._root))
-            ancestor = index.parent()
-            while ancestor.isValid():
-                self.tree.expand(ancestor)
-                ancestor = ancestor.parent()
-            self.tree.scrollTo(index)
+        self._initial_location_pending = not within_project
+        self._initial_directory_loaded = False
+        self._location_timer = QTimer(self)
+        self._location_timer.setSingleShot(True)
+        self._location_timer.timeout.connect(self._locate_initial_directory)
+        self.model.directoryLoaded.connect(self._on_directory_loaded)
         for column in (1, 2, 3):
             self.tree.hideColumn(column)
         layout.addWidget(self.tree, 1)
@@ -52,6 +54,39 @@ class DirectoryMultiSelectDialog(QDialog):
             button.clicked.connect(slot)
             row.addWidget(button)
         layout.addLayout(row)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._initial_location_pending:
+            self._location_timer.start(0)
+
+    def _on_directory_loaded(self, directory):
+        if Path(directory) == self._root:
+            self._initial_directory_loaded = True
+        if self._initial_location_pending:
+            self._location_timer.start(0)
+
+    def _locate_initial_directory(self, *_):
+        """Locate after async model loading/layout, without snapping back during use."""
+        if not self._initial_location_pending:
+            return
+        index = self.model.index(str(self._root))
+        if not index.isValid():
+            return
+        ancestors = []
+        ancestor = index.parent()
+        while ancestor.isValid():
+            ancestors.append(ancestor)
+            ancestor = ancestor.parent()
+        for ancestor in reversed(ancestors):
+            self.tree.expand(ancestor)
+        self.tree.expand(index)
+        self.tree.setCurrentIndex(index)
+        self.tree.scrollTo(index, QAbstractItemView.ScrollHint.PositionAtTop)
+        self.tree.setFocus()
+        rect = self.tree.visualRect(index)
+        if self._initial_directory_loaded and self.isVisible() and rect.isValid() and 0 <= rect.top() < self.tree.viewport().height():
+            self._initial_location_pending = False
 
     def _choose(self):
         paths = [Path(self.model.filePath(index)).resolve() for index in self.tree.selectionModel().selectedRows(0)]

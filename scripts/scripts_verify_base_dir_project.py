@@ -74,7 +74,11 @@ assert proj.session_id == existing_sid, f"session_id 应复用，实际 {proj.se
 assert open(os.path.join(tmp, ".worknode", "schedule.md"), encoding="utf-8").read() == custom_schedule
 assert open(project_config_path(tmp), encoding="utf-8").read().startswith("model: sonnet")
 assert os.path.exists(os.path.join(tmp, ".worknode", ".base_dir_project")), "应写入哨兵"
-print("[OK] ensure_project 对已有目录复用 schedule/session/settings + 写入哨兵")
+# 工作产出目录四件套：已有 .worknode 的目录也应被幂等补齐（不重建、不报错）
+for d in (os.path.join("docs", "requirements"), os.path.join("docs", "design"),
+          os.path.join("docs", "artifacts"), "diagrams"):
+    assert os.path.isdir(os.path.join(tmp, ".worknode", d)), f"应补齐 .worknode/{d}"
+print("[OK] ensure_project 对已有目录复用 schedule/session/settings + 写入哨兵 + 补齐产出目录")
 
 # ── 2. ensure_project 对空目录幂等补齐（无 CLAUDE.md，但同样跳过 CLI：目录本身无 .worknode）──
 raw = tempfile.mkdtemp(prefix="wb_bdp_raw_")
@@ -88,7 +92,14 @@ assert os.path.exists(project_config_path(raw)), "应补 settings.yaml"
 assert os.path.exists(os.path.join(raw, ".worknode", "session_id.txt")), "应补 session_id"
 assert os.path.exists(os.path.join(raw, ".worknode", ".base_dir_project")), "应补哨兵"
 assert open(os.path.join(raw, ".worknode", "schedule.md"), encoding="utf-8").read() == pm._DEFAULT_SCHEDULE_MD
-print("[OK] ensure_project 对空目录补齐 .worknode 契约")
+# 工作产出目录四件套（docs×3 + diagrams）随 ensure 幂等创建
+for d in (os.path.join("docs", "requirements"), os.path.join("docs", "design"),
+          os.path.join("docs", "artifacts"), "diagrams"):
+    assert os.path.isdir(os.path.join(raw, ".worknode", d)), f"应补齐 .worknode/{d}"
+# 幂等：再跑一次 ensure 不炸、目录仍在
+pm.ensure_project(raw)
+assert os.path.isdir(os.path.join(raw, ".worknode", "diagrams"))
+print("[OK] ensure_project 对空目录补齐 .worknode 契约（含产出目录四件套，幂等）")
 
 # ── 3. list_projects 过滤哨兵 ──
 ws = tempfile.mkdtemp(prefix="wb_bdp_ws_")
@@ -194,7 +205,8 @@ try:
         time.sleep(0.05)
     assert os.path.exists(claude_md), "初始化线程应生成 CLAUDE.md（UnboundLocalError 复发则不会）"
     body = open(claude_md, encoding="utf-8").read()
-    assert "## SKILL 路径" in body and "## 经验库" in body, body[:400]
+    assert "## SKILL 路径" in body and "## 经验库" not in body, body[:400]
+    assert lessons_dir not in body and '@LESSON' not in body, '本地经验入口不写入 AI 项目说明'
     assert to_posix_path(skills_dir) in body, "SKILL 行应使用 posix 展示路径"
     assert "auto-testing.md" in body, "SKILL 文件清单应列出目录内容"
     print("[OK] _init_claude_session 线程跑通（skill/lesson 前置 isdir 读取不再 UnboundLocalError）")

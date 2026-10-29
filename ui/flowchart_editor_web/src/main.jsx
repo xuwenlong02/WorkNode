@@ -1,0 +1,182 @@
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import {
+  EditorRenderer, FreeLayoutEditorProvider,
+  useClientContext, HistoryService, LineType,
+} from '@flowgram.ai/free-layout-editor';
+import { createFreeLinesPlugin } from '@flowgram.ai/free-lines-plugin';
+import { createFreeSnapPlugin } from '@flowgram.ai/free-snap-plugin';
+import '@flowgram.ai/free-layout-editor/index.css';
+import './style.css';
+
+import { ViewContext } from './view_context';
+import { TaskNode, taskRegistry, refreshLineGeometry, fitCanvas, nextNodePosition } from './canvas_presentation';
+import { autoLayoutCanvas, changeCanvasDirection } from './auto_layout';
+import { arrangeDocument } from './dagre_layout';
+import { TaskInspector } from './task_inspector';
+import { AvoidLineContribution, AvoidArrow, obstacleLineType, disposeCanvasRouting, RoutingNotice } from './canvas_routing';
+
+let bridge, activeSnapshot = () => null, activeFit = () => {}, version = 0;
+const root = createRoot(document.getElementById('root'));
+
+async function arrangeCanvas(ctx, direction) {
+  autoLayoutCanvas(ctx,direction);
+  // Let React update ports and labels before measuring the new orientation.
+  await new Promise(requestAnimationFrame);
+  refreshLineGeometry(ctx,direction);
+  await fitCanvas(ctx);
+}
+
+function EditorTools() {
+  const ctx = useClientContext(), view = useContext(ViewContext);
+  useEffect(()=>()=>disposeCanvasRouting(ctx),[ctx]);
+  useEffect(()=>{
+    const frame = requestAnimationFrame(()=>refreshLineGeometry(ctx,view.graph.direction));
+    return ()=>cancelAnimationFrame(frame);
+  },[ctx,view.graph]);
+  const [from, setFrom] = useState(''), [to, setTo] = useState('');
+  const [editingEdge, setEditingEdge] = useState(null);
+  const [connectionError, setConnectionError] = useState('');
+  const selected = ctx.document.getNode(view.selected);
+  const data = view.graph.nodes.find(n => n.id === view.selected)?.data;
+  const editing = !view.readonly;
+  const change = (key, value) => {
+    selected?.updateExtInfo({ [key]:value });
+    view.changed(ctx);
+  };
+  const add = () => {
+    const id = 'new-' + crypto.randomUUID();
+    let i = 1;
+    while (view.graph.nodes.some(n => n.data.name === '任务' + i)) i++;
+    const position = nextNodePosition(view.graph);
+    ctx.document.createWorkflowNode({id, type:'task', meta:{position},
+      data:{name:'任务' + i, body:'填写目标、范围和验收标准。', source_id:'', status:'pending'}});
+    view.select(id); view.changed(ctx);
+    requestAnimationFrame(()=>fitCanvas(ctx));
+  };
+  const connect = () => {
+    setConnectionError('');
+    const a = ctx.document.getNode(from), b = ctx.document.getNode(to);
+    if (!a || !b || a === b) return;
+    const editingIndex = editingEdge ? view.graph.edges.findIndex(e=>e.sourceNodeID===editingEdge.from && e.targetNodeID===editingEdge.to) : -1;
+    if (editingEdge && editingIndex < 0) {setEditingEdge(null);setConnectionError('原连线已变化，请重新选择。');return;}
+    const edges = view.graph.edges.filter((_,i) => i !== editingIndex);
+    const seen = new Set();
+    const visit = id => {if(id === from) return true;if(seen.has(id)) return false;seen.add(id);return edges.filter(e => e.sourceNodeID === id).some(e => visit(e.targetNodeID));};
+    if (visit(to)) {setConnectionError('这条连线会形成循环依赖。');return;}
+    if (edges.some(e => e.sourceNodeID === from && e.targetNodeID === to)) {setConnectionError('这条依赖已经存在。');return;}
+    if (editingEdge !== null) {
+      const original = view.graph.edges[editingIndex];
+      edges.push({...original,sourceNodeID:from,targetNodeID:to,sourcePortID:undefined,targetPortID:undefined});
+      ctx.operation.fromJSON({...ctx.document.toJSON(),edges});
+      setEditingEdge(null);
+    } else ctx.document.linesManager.createLine({from,to});
+    view.changed(ctx);
+  };
+  const removeEdge = edge => {
+    const line = ctx.document.linesManager.getAllLines().find(l => l.from?.id === edge.sourceNodeID && l.to?.id === edge.targetNodeID);
+    line?.dispose(); view.changed(ctx);
+  };
+  if (view.context === 'catalogue') return <div className="workspace catalogue-preview">
+    <div className="canvas" aria-label="工作流预览"><EditorRenderer /><RoutingNotice ctx={ctx} /></div>
+    <button className="preview-fit" title="缩放以显示全部节点" onClick={() => fitCanvas(ctx)}>适应画布</button>
+  </div>;
+  return <>
+    <div className="tools">
+      {editing && <><button onClick={add}>+ AI 节点</button><button disabled={!selected} onClick={() => {ctx.operation.deleteNode(selected); view.select(''); view.changed(ctx);}}>删除节点</button>
+      <button onClick={async () => {await ctx.get(HistoryService).undo();view.changed(ctx);}}>撤销</button>
+      <button onClick={async () => {await ctx.get(HistoryService).redo();view.changed(ctx);}}>重做</button></>}
+      <button onClick={() => fitCanvas(ctx)}>适应画布</button>
+      <button onClick={async () => {await arrangeCanvas(ctx,view.graph.direction);view.changed(ctx);}}>自动布局</button>
+      <span className="hint">依赖决定顺序 · {view.context === 'loop' ? '同一元素内串行执行' : '串行执行'}</span>
+    </div>
+    <div className="workspace">
+      <div className="canvas" aria-label="流程画布"><EditorRenderer /><RoutingNotice ctx={ctx} /></div>
+      <TaskInspector data={data} readonly={view.readonly} context={view.context} change={change}>
+        {editing && <details className="connection-disclosure"><summary>依赖连线 ({view.graph.edges.length})</summary>
+          <div className="connection-form"><strong>连接依赖</strong><label>前置节点<select aria-label="前置节点" value={from} onChange={e => setFrom(e.target.value)}><option value="">请选择</option>{view.graph.nodes.map(n=><option key={n.id} value={n.id}>{n.data.name}</option>)}</select></label>
+          <label>后续节点<select aria-label="后续节点" value={to} onChange={e => setTo(e.target.value)}><option value="">请选择</option>{view.graph.nodes.map(n=><option key={n.id} value={n.id}>{n.data.name}</option>)}</select></label>
+          <button disabled={!from || !to || from === to} onClick={connect}>{editingEdge === null ? '添加连线' : '应用连线调整'}</button>
+          {editingEdge !== null && <button onClick={() => setEditingEdge(null)}>取消调整</button>}<p className="hint">也可拖动节点端口连线。</p>
+          {connectionError && <p role="alert">{connectionError}</p>}</div>
+          <div className="edge-list">{view.graph.edges.map((edge,i) => <div key={i}><span>{view.graph.nodes.find(n=>n.id===edge.sourceNodeID)?.data.name} → {view.graph.nodes.find(n=>n.id===edge.targetNodeID)?.data.name}</span><button aria-label={'调整连线 ' + (i+1)} onClick={() => {setEditingEdge({from:edge.sourceNodeID,to:edge.targetNodeID});setConnectionError('');setFrom(edge.sourceNodeID);setTo(edge.targetNodeID);}}>调整</button><button aria-label={'删除连线 ' + (i+1)} onClick={() => {removeEdge(edge);setEditingEdge(null);}}>删除</button></div>)}</div>
+        </details>}
+      </TaskInspector>
+    </div>
+  </>;
+}
+
+function App({ document:initial, readonly=false, context='run' }) {
+  const editor = useRef(null), timer = useRef(null), metadata = useRef({name:initial.name,direction:initial.direction});
+  const [graph, setGraph] = useState(initial), [selected, select] = useState(initial.nodes[0]?.id || '');
+  const [name, setName] = useState(initial.name), [direction,setDirection] = useState(initial.direction);
+  const snapshot = ctx => ({...metadata.current,...(ctx || editor.current)?.document.toJSON()});
+  const changed = ctx => {
+    const doc = snapshot(ctx); setGraph(doc);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => bridge?.onChanged(JSON.stringify(doc)),180);
+  };
+  const changeDirection = value => {
+    if(value===metadata.current.direction) return;
+    changeCanvasDirection(editor.current,metadata.current.direction,value,direction=>{
+      metadata.current.direction=direction;
+      setDirection(direction);
+      requestAnimationFrame(()=>{
+        const ctx=editor.current;
+        if(!ctx || ctx.document.disposed) return;
+        refreshLineGeometry(ctx,metadata.current.direction);
+        fitCanvas(ctx);
+      });
+    });
+    changed();
+  };
+  const props = useMemo(() => ({
+    initialData:initial, readonly, background:true, nodeEngine:{enable:false},
+    history:{enable:!readonly, enableChangeNode:true},
+    nodeRegistries:[taskRegistry(initial.direction)],
+    materials:{renderDefaultNode:TaskNode,components:{'arrow-renderer':AvoidArrow}},
+    lineColor:{default:'var(--muted)',hovered:'var(--accent)',selected:'var(--accent)'},
+    isHideArrowLine:()=>false,
+    setLineRenderType:(_ctx,line)=>line.isDrawing?LineType.BEZIER:obstacleLineType,
+    canAddLine:(_ctx,a,b) => a.node !== b.node && !a.node.lines.allInputNodes.includes(b.node),
+    onContentChange:ctx => changed(ctx),
+    onAllLayersRendered:ctx => {requestAnimationFrame(() => {refreshLineGeometry(ctx,metadata.current.direction);fitCanvas(ctx);}); setGraph(snapshot(ctx));},
+    plugins:() => [createFreeLinesPlugin({defaultLineType:obstacleLineType,contributions:[AvoidLineContribution]}),createFreeSnapPlugin({})],
+  }),[]);
+  useEffect(() => {
+    activeSnapshot = () => snapshot();
+    activeFit = () => {if(editor.current){refreshLineGeometry(editor.current,metadata.current.direction);fitCanvas(editor.current);}};
+    const runtime = event => setGraph(event.detail);
+    window.addEventListener('worknode-runtime',runtime);
+    const initialFit = setTimeout(() => activeFit(),100);
+    return () => {clearTimeout(initialFit);clearTimeout(timer.current);window.removeEventListener('worknode-runtime',runtime);};
+  },[]);
+  const contextHint = readonly
+    ? (context === 'run' ? '运行视图 · 进度属于当前引用' : '定义预览 · 编辑时可拖动节点和调整接线')
+    : (context === 'loop' ? '保存后应用到当前循环的执行区' : '编辑后保存到流程定义');
+  return <ViewContext.Provider value={{graph,selected,select,changed,readonly,context}}>
+    {context !== 'catalogue' && <header><label>{context === 'loop' ? '每项流程名称' : '流程名称'}<input aria-label="流程名称" value={name} readOnly={readonly} onChange={e => {setName(e.target.value);metadata.current.name=e.target.value;changed();}} /></label>
+      <label>布局方向<select aria-label="布局方向" value={direction} disabled={readonly} onChange={e => changeDirection(e.target.value)}>{['TD','TB','LR','RL','BT'].map(d=><option key={d}>{d}</option>)}</select></label>
+      <span className="hint">{contextHint}</span></header>}
+    {name !== initial.name && !readonly && context !== 'loop' && <p className="rename-notice">流程改名后，已有 flowref 引用需要同步更新；原有运行记录保留。</p>}
+    <FreeLayoutEditorProvider ref={editor} {...props}><EditorTools /></FreeLayoutEditorProvider>
+  </ViewContext.Provider>;
+}
+
+window.worknodeFlowchart = {
+  load(document, readonly=false, palette={}, context='run') {
+    Object.entries(palette).forEach(([key,value]) => documentElement().style.setProperty('--'+key,value));
+    root.render(<App key={++version} document={arrangeDocument(document)} readonly={readonly} context={context} />);
+  },
+  snapshot:() => activeSnapshot(),
+  fit:() => activeFit(),
+  theme(palette) {Object.entries(palette).forEach(([key,value]) => documentElement().style.setProperty('--'+key,value));},
+  runtime(document) {
+    // Refresh the read-only display without remounting; preserve selection and viewport.
+    window.dispatchEvent(new CustomEvent('worknode-runtime',{detail:document}));
+  },
+};
+function documentElement() { return document.documentElement; }
+if (window.qt && window.QWebChannel) new window.QWebChannel(window.qt.webChannelTransport, channel => {bridge=channel.objects.flowchartBridge;bridge.ready();});
+window.addEventListener('error',event => bridge?.onError(String(event.message)));
+window.addEventListener('unhandledrejection',event => bridge?.onError(String(event.reason)));

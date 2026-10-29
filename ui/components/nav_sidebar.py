@@ -38,12 +38,14 @@ NAV_RETRACT_MS = 300
 # 「代码开发」已合并进「开始工作」的项目 Tab（ProjectWorkTab 任务/代码切换），
 # 不再是独立导航页（勿回退；nav_page_collapsed 偏好按页名键存，存量
 # "code" 键经 set_page_prefs 的 `key in PAGE_ORDER` 过滤自动失效，无迁移）。
-PAGE_ORDER = ["start", "products", "repos", "skills", "settings"]
+PAGE_ORDER = ["start", "products", "repos", "skills", "devices", "assistants", "settings"]
 NAV_ITEMS = [
     ("start", "开始工作", "🚀"),
     ("products", "工作产出", "📦"),
-    ("repos", "库管理", "📚"),
+    ("repos", "仓库管理", "📚"),
     ("skills", "SKILL管理", "🧩"),
+    ("devices", "设备管理", "📱"),
+    ("assistants", "开发助手", "🛠️"),
     ("settings", "设置", "⚙️"),
 ]
 

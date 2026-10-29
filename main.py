@@ -8,7 +8,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 def _ensure_worknode_dir() -> str:
     """确保 .worknode 共享配置目录存在，返回其路径"""
-    wb_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".worknode")
+    from config.runtime_paths import state_dir
+    wb_dir = str(state_dir())
     os.makedirs(wb_dir, exist_ok=True)
     # 创建 skills 子目录用于存储AI分析结果
     skills_dir = os.path.join(wb_dir, "skills")
@@ -63,7 +64,8 @@ def main() -> None:
     # Keep real native crash traces. On Windows, faulthandler also records
     # handled first-chance COM exceptions with a misleading "fatal" label.
     from utils.startup_diagnostics import start_diagnostics, enable_native_diagnostics
-    root = os.path.dirname(os.path.abspath(__file__))
+    from config.runtime_paths import data_root
+    root = str(data_root())
     startup = start_diagnostics(root)
     native_trace = enable_native_diagnostics(root, startup)
     # Set process identity before importing modules that can initialize native UI.

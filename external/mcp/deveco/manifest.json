@@ -1,0 +1,36 @@
+{
+  "id": "deveco",
+  "version": "0.1.0",
+  "host_api": 1,
+  "python_package": "worknode_deveco",
+  "label": "DevEco 鸿蒙开发助手",
+  "description": "让当前 AI 调用 DevEco 助手只读分析项目和方案，或查鸿蒙 API、编译、检查、运行应用并读取日志；也可使用独立 DevEco Code 后端修改工程。",
+  "features": [
+    "示例：让 DevEco 助手分析 example_auto 的应用安装查询方案，返回代码依据、权限前提和验证条件。",
+    "示例：查 TextInput 的 API 文档，确认某个属性的用法。",
+    "示例：编译 entry 模块，读取构建日志中的报错；或安装到指定手机后读取运行日志。",
+    "示例：查某个函数的定义、引用和调用关系；使用独立助手修改代码后重新构建。"
+  ],
+  "capabilities": [
+    {"key": "tools", "label": "向现有 AI 服务提供鸿蒙工具", "description": "开启后，当前 AI 可调用这些工具：\n• 方案分析：调用 DevEco Code 助手只读分析当前项目，返回实际分析结果；不修改代码或操作设备。使用“配置服务 → DevEco Code”保存的模型与账号，需要完成登录或产品协议初始化；无需开启独立后端或切换当前 AI。\n• 文档搜索与阅读：按关键词查鸿蒙 API，再读取搜索结果的文档正文。\n• 工程构建：按产品、模块编译 debug 或 release，返回退出码和完整日志。\n• 代码检查：执行 ArkTS 检查或 lint 规范检查，读取检查结果和日志。\n• 设备运行：构建应用，并安装、启动到指定序列号的鸿蒙设备。\n• 设备日志：读取指定设备最近若干条运行日志。\n类型、定义、引用等代码查询需另外开启下方“代码导航与语言检查”。"},
+    {"key": "agent", "label": "启用独立 DevEco Code 后端", "description": "增加一个可直接处理当前工程的 AI 助手：搜索代码、读取和修改文件、执行终端命令，例如定位 ArkTS 编译报错、修改代码后重新构建。可选择 plan 分析方案，或 build 按权限修改工程。\n启用后在 AI 协助中选择 DevEco Code，并在“配置服务”中配置模型和账号。可写任务执行期间，鸿蒙设备不能同时用于投屏或 Hypium。"}
+  ],
+  "settings": [
+    {"key": "tools.language_service", "type": "boolean", "label": "开启代码导航与语言检查", "description": "额外提供：查询变量或函数的类型与说明、跳转定义和声明、查找引用与接口实现、搜索工程中的符号、列出文件中的符号、查看函数调用关系，以及语言检查诊断。\n需要鸿蒙工程和 SDK 提供对应语言服务；首次初始化可能安装工程依赖并同步工程。此开关用于扩充上方鸿蒙工具。"},
+    {"key": "tools.cli_path", "type": "directory", "label": "鸿蒙工具 CLI", "resolver_key": "tool_cli", "description": "执行上面的文档搜索、构建、检查、设备运行和日志命令，使用的程序是 devecocli。默认自动定位；找不到时选择包含 cli.js 的 deveco-cli 目录，或安装它的 npm 目录。"},
+    {"key": "tools.studio_path", "type": "directory", "label": "DevEco Studio", "resolver_key": "studio", "description": "供 CLI 定位鸿蒙 SDK、构建工具和 ArkTS 语言服务，用于工程编译、代码检查、类型与定义查询。默认自动定位；手动选择时选 DevEco Studio 安装根目录（包含 tools、jbr），无需选择工程目录。"},
+    {"key": "tools.clt_path", "type": "directory", "label": "Command Line Tools", "resolver_key": "clt", "description": "为 CLI 提供工程构建、代码检查所需的独立命令行工具链，不必打开 Studio 界面。使用独立 CLT 时选择其安装根目录；已通过 Studio 定位工具链时可留空。"}
+  ],
+  "environment_resolver": "worknode_deveco.environment:inspect_environment",
+  "provider": {
+    "label": "DevEco Code",
+    "module": "worknode_deveco.provider",
+    "client_class": "DevEcoAIClient",
+    "family": "opencode",
+    "cli_resolver_key": "agent_cli",
+    "setup_module": "worknode_deveco.setup",
+    "setup_help": "登录命令已复制。请先保存配置，再在项目终端执行；第三方模型可将末尾 login 改为 consent，仅完成产品协议初始化。",
+    "description": "可搜索、读取和修改当前工程文件，并执行终端命令；例如定位 ArkTS 编译错误、修改代码并重新构建。plan 用于分析方案，build 按权限修改工程。模型和账号需单独配置；可写任务期间不能同时投屏或运行 Hypium。"
+  },
+  "tools": "worknode_deveco.tools:build_servers"
+}

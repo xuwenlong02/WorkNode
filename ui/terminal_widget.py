@@ -4,9 +4,13 @@
 """
 
 import os
+import json
 import re
+import shlex
 import shutil
+import sys
 import threading
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -20,172 +24,40 @@ from PyQt6.QtWebChannel import QWebChannel
 
 # 导入 pywinpty
 from winpty import PtyProcess
+from core.execution.flow_control import OutputCredits
 
 
 def command_enter(name: str) -> str:
     """Submit once, using the same input as the terminal's Enter key."""
-    return '\n' if name == 'GitBash' else '\r'
+    return '\n' if name.lower() in ('gitbash', 'bash') else '\r'
+
+
+def terminal_family(name: str, family: str | None = None) -> str:
+    """Shell syntax is independent from a profile's user-facing name."""
+    if family is not None:
+        if family not in ('powershell', 'cmd', 'bash', 'wsl', 'generic'):
+            raise ValueError('不支持的 shell family: ' + family)
+        return family
+    return {'powershell': 'powershell', 'pwsh': 'powershell', 'cmd': 'cmd',
+            'gitbash': 'bash', 'bash': 'bash', 'wsl': 'wsl'}.get(name.lower(), 'generic')
 
 
 # ──────────────────────────── 环境变量构建 ────────────────────────────
 
-def _read_registry_env(root, subkey: str) -> dict[str, tuple[str, int]]:
-    """读取注册表中的环境变量，返回 {名称大写: (原始值, 类型)}。
-
-    保留 REG_EXPAND_SZ 的原始未展开值和类型，供后续统一展开。
-    读取失败（权限等）返回空 dict。
-    """
-    import winreg
-
-    result: dict[str, tuple[str, int]] = {}
-    try:
-        with winreg.OpenKey(root, subkey) as key:
-            index = 0
-            while True:
-                try:
-                    name, value, vtype = winreg.EnumValue(key, index)
-                except OSError:
-                    break
-                index += 1
-                if name:
-                    result[name.upper()] = (value, vtype)
-    except OSError:
-        pass
-    return result
-
-
-def _expand_env_refs(value: str, lookup: dict[str, str]) -> str:
-    """展开字符串中的 %VAR% 引用（环境变量名不区分大小写）。
-
-    lookup 中不存在的引用保留原样，与 Windows 行为一致。
-    """
-    if "%" not in value:
-        return value
-    return re.sub(
-        r"%([^%]+)%",
-        lambda m: lookup.get(m.group(1).upper(), m.group(0)),
-        value,
-    )
-
-
-def _build_full_environment() -> dict[str, str]:
-    """构建嵌入式终端的完整环境变量。
-
-    pywinpty 启动的 shell 只继承 WorkNode 进程环境；若 WorkNode 的启动
-    环境过时（如 DEVECO_SDK_HOME 仍是未展开的 %TOOL_HOME%\\sdk 旧值），
-    终端里的构建工具（hvigor/flutter）就会与系统终端行为不一致。
-
-    这里从注册表合并 Machine + User 环境变量并展开 REG_EXPAND_SZ：
-    - 普通变量：User 覆盖 Machine（Windows 系统语义），再覆盖进程值
-    - PATH：Machine + User 拼接（与系统新开终端一致）
-    """
-    import winreg
-
-    machine = _read_registry_env(
-        winreg.HKEY_LOCAL_MACHINE,
-        r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
-    )
-    user = _read_registry_env(winreg.HKEY_CURRENT_USER, "Environment")
-
-    # 展开引用的查找表：进程环境 + 注册表原始值（后写入的优先）
-    lookup = {k.upper(): v for k, v in os.environ.items()}
-    for source in (machine, user):
-        for name, (value, _vtype) in source.items():
-            if name != "PATH":
-                lookup[name] = value
-
-    env = dict(os.environ)
-    for source in (machine, user):
-        for name, (value, vtype) in source.items():
-            if name == "PATH":
-                continue
-            env[name] = _expand_env_refs(value, lookup) if vtype == winreg.REG_EXPAND_SZ else value
-
-    # PATH 单独处理：Machine 在前、User 在后拼接（系统新开终端的顺序）
-    machine_path = machine.get("PATH", ("", 0))
-    user_path = user.get("PATH", ("", 0))
-
-    def _expand_path(entry: tuple[str, int]) -> str:
-        value, vtype = entry
-        if vtype == winreg.REG_EXPAND_SZ:
-            return _expand_env_refs(value, lookup)
-        return value
-
-    path_parts = [p for p in (_expand_path(machine_path), _expand_path(user_path)) if p]
-    if path_parts:
-        env["PATH"] = ";".join(path_parts)
-    return env
+from core.execution.environment import (
+    _read_registry_env, _expand_env_refs, _build_full_environment,
+)
 
 
 # ──────────────────────────── Git Bash 定位 ────────────────────────────
 
 def find_git_bash() -> str:
-    """查找 Git for Windows 的 bin/bash.exe（MINGW64 bash）。
-
-    优先 bin/bash.exe 而非 usr/bin/bash.exe：前者是 MINGW64 包装器，
-    会正确初始化 MSYS 运行时与路径转换，交互提示符与色彩完整。
-    避免 git-bash.exe（会弹独立窗口）。
-
-    查找顺序：
-      1. PATH 中的 bash → 推导其 Git 安装根目录下的 bin/bash.exe
-      2. 常见固定安装位置（含 ProgramData）
-      3. 注册表
-      4. shutil.which("bash") 回退
-
-    用户可通过设置 → 运行环境变量 配置 PATH 来添加 Git bin 目录，
-    确保 shutil.which("bash") 能正确定位。
-    """
-    # 1) PATH 中的 bash → 推导 Git 根目录，优先 bin/bash.exe
-    found = shutil.which("bash")
-    if found:
-        # usr/bin/bash.exe -> 向上三级为 Git 根目录
-        git_root = os.path.dirname(os.path.dirname(os.path.dirname(found)))
-        preferred = os.path.join(git_root, "bin", "bash.exe")
-        if os.path.isfile(preferred):
-            return preferred
-        return found
-
-    # 2) 常见固定安装位置
-    candidates: list[str] = []
-    for env_var in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData"):
-        base = os.environ.get(env_var)
-        if base:
-            candidates.append(os.path.join(base, "Git", "bin", "bash.exe"))
-    local_appdata = os.environ.get("LOCALAPPDATA")
-    if local_appdata:
-        candidates.append(os.path.join(local_appdata, "Programs", "Git", "bin", "bash.exe"))
-
-    for path in candidates:
-        if os.path.isfile(path):
-            return path
-
-    # 3) 尝试通过注册表查找 Git 安装路径
-    try:
-        import subprocess as _sp
-        for hive in (r"HKEY_LOCAL_MACHINE\SOFTWARE\GitForWindows",
-                     r"HKEY_CURRENT_USER\SOFTWARE\GitForWindows"):
-            result = _sp.run(
-                ["reg", "query", hive, "/v", "InstallPath"],
-                capture_output=True, text=True,
-            )
-            if result.returncode == 0:
-                for line in result.stdout.splitlines():
-                    if "InstallPath" in line:
-                        parts = line.strip().split(None, 2)
-                        if len(parts) >= 3:
-                            install_path = parts[-1].strip()
-                            bash_path = os.path.join(install_path, "bin", "bash.exe")
-                            if os.path.isfile(bash_path):
-                                return bash_path
-    except Exception:
-        pass
-
-    # 4) shutil.which 回退（依赖用户配置的 PATH 环境变量）
-    resolved = shutil.which("bash")
-    if resolved:
-        return resolved
-
-    return "bash"
+    """Compatibility entry point shared by interactive and preview execution."""
+    from core.terminal.profiles import find_git_bash as discover_git_bash
+    program = discover_git_bash()
+    if program is None:
+        raise FileNotFoundError('未找到 Git Bash，请安装 Git for Windows 或配置终端路径')
+    return program
 
 
 # ──────────────────────────── 补全源定义（保留用于未来扩展） ────────────────────────────
@@ -206,7 +78,10 @@ class _TerminalJsBridge(QObject):
 
     # Python -> JS 信号
     writeData = pyqtSignal(str)       # 向终端写入数据
+    renderData = pyqtSignal(str, int)  # PTY stream + parser acknowledgement ticket
     clearTerminal = pyqtSignal()      # 清空终端
+    resetTerminal = pyqtSignal()      # New PTY: clear modes as well as scrollback
+    terminalOptions = pyqtSignal(str)
 
     # JS -> Python 信号（通过槽接收）
     dataReceived = pyqtSignal(str)    # 用户输入数据
@@ -214,6 +89,9 @@ class _TerminalJsBridge(QObject):
 
     # 前端就绪信号，用于触发 PTY 启动
     frontendReady = pyqtSignal()
+    rendered = pyqtSignal(int)
+    linkActivated = pyqtSignal(str)
+    directoryChanged = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -234,6 +112,22 @@ class _TerminalJsBridge(QObject):
         """xterm.js 前端就绪"""
         self._ready = True
         self.frontendReady.emit()
+
+    @pyqtSlot(int)
+    def onRendered(self, ticket):
+        self.rendered.emit(ticket)
+
+    @pyqtSlot(str)
+    def onLinkActivated(self, reference):
+        self.linkActivated.emit(reference)
+
+    @pyqtSlot(str)
+    def onDirectoryChanged(self, directory):
+        self.directoryChanged.emit(directory)
+
+    @pyqtSlot(result=str)
+    def getOptions(self):
+        return json.dumps(self.parent().get_terminal_metadata())
 
 
 # ──────────────────────────── 终端策略模式 ────────────────────────────
@@ -308,7 +202,7 @@ class TerminalStrategyFactory:
     def get_strategy(cls, name: str) -> TerminalStrategy:
         if name in cls._strategies:
             return cls._strategies[name]()
-        raise ValueError(f"未知的终端类型: {name}")
+        return TerminalStrategy(name, name)
 
 
 # ──────────────────────────── 终端控件 ────────────────────────────
@@ -332,20 +226,34 @@ class TerminalWidget(QWidget):
     # 提示符检测是启发式：交互式/长跑命令可能永不回调，输出恰含提示符样式行
     # 可能提前回调（已知限制，见 CLAUDE.md #1）。
     direct_command_finished = pyqtSignal(str)
+    _session_output = pyqtSignal(int, str, int)
+    _session_ended = pyqtSignal(int, object, str)
+    link_activated = pyqtSignal(str)
 
-    def __init__(self, name: str, program: str, args: list[str] = None, parent=None):
+    def __init__(self, name: str, program: str, args: list[str] = None, parent=None,
+                 *, family: str | None = None, env: dict | None = None):
         super().__init__(parent)
         self.name = name
         self.program = program
         self.args = args or []
+        self.family = terminal_family(name, family)
+        self._environment_overrides = dict(env or {})
 
         # ── 终端策略 ──
-        self._strategy = TerminalStrategyFactory.get_strategy(name)
+        # Launch is already resolved by a profile; constructing a widget must not
+        # discover a different executable based on its display name.
+        self._strategy = TerminalStrategy(name, program, self.args)
 
         # ── PTY 进程 ──
         self._pty: PtyProcess | None = None
         self._read_thread: threading.Thread | None = None
         self._running = False
+        self._output_credits = OutputCredits()
+        self._session_stop = threading.Event()
+        self._session_generation = 0
+        self._session_lock = threading.RLock()
+        self._terminal_backend = None
+        self._temporary_scripts = set()
         self._terminal_size = (24, 80)
         # frontendReady 来自 Chromium/QWebChannel 的同步 IPC 回调。不能在该回调栈
         # 里启动 ConPTY 后再调用 runJavaScript，否则 Windows COM 会以
@@ -356,10 +264,11 @@ class TerminalWidget(QWidget):
         self._accept_pty_start = True
         # 待应用的工作目录：PTY 未就绪时 set_working_directory 先缓存，启动后应用
         self._pending_cwd: str = ""
+        self._link_cwd: str = ""
 
         # ── 命令执行结果保存 ──
         self._last_command: str = ""
-        self._command_output_buffer: list[str] = []
+        self._command_output_buffer = deque(maxlen=128)
         self._is_collecting_output: bool = False
         self._save_output_enabled: bool = False
         self._project_path: str = ""
@@ -369,6 +278,9 @@ class TerminalWidget(QWidget):
         self._command_history: list[str] = []
         self._history_index: int = -1
         self._history_temp_buffer: str = ""
+
+        self._session_output.connect(self._render_session_output)
+        self._session_ended.connect(self._on_session_ended)
 
         self._init_ui()
         # PTY 在前端就绪后才启动，避免前端未初始化时丢失数据
@@ -391,6 +303,9 @@ class TerminalWidget(QWidget):
         self._bridge.dataReceived.connect(self._on_user_input)
         self._bridge.resizeRequested.connect(self._on_resize)
         self._bridge.frontendReady.connect(self._schedule_pty_init)
+        self._bridge.rendered.connect(self._acknowledge_output)
+        self._bridge.linkActivated.connect(self.link_activated)
+        self._bridge.directoryChanged.connect(self._on_link_directory_changed)
         self._channel.registerObject("bridge", self._bridge)
         self.web.page().setWebChannel(self._channel)
 
@@ -405,7 +320,7 @@ class TerminalWidget(QWidget):
         """Escape the synchronous WebChannel callback before touching ConPTY/WebEngine."""
         if not self._accept_pty_start or self._pty_start_pending:
             return
-        if self._pty is not None and self._pty.isalive():
+        if self._pty is not None and self._pty.isalive() and self._running:
             return
         self._pty_start_pending = True
         QTimer.singleShot(0, self._run_scheduled_pty_init)
@@ -420,110 +335,241 @@ class TerminalWidget(QWidget):
         """初始化 PTY 进程（仅在前端就绪后调用）"""
         if not self._accept_pty_start:
             return
-        # 防止重复启动
-        if self._pty is not None and self._pty.isalive():
+        if self._pty is not None and self._pty.isalive() and self._running:
             return
-        import sys
-        import subprocess as _subprocess
+        generation, stopped, credits = self._begin_session()
+        pty = None
         try:
-            # 使用列表形式传参给 PtyProcess.spawn，确保包含空格的路径被正确解析。
-            # 当传入字符串时，spawn 内部使用 shlex.split(posix=False)，
-            # 该模式不剥离引号，会导致带空格的路径被错误拆分。
-            argv = [self.program] + self.args
-            # 如果 program 不是绝对路径，用 which 解析，确保 PtyProcess.spawn
-            # 内部的 which() 调用能找到命令（Git Bash 的 bin 目录可能不在 PATH 中）
-            program_path = shutil.which(argv[0]) or argv[0]
-            argv[0] = program_path
-            cmd_display = _subprocess.list2cmdline(argv)
-            print(f"[Terminal] 正在启动 {self.name}: {cmd_display}", file=sys.stderr, flush=True)
-            self._pty = PtyProcess.spawn(
-                argv, dimensions=self._terminal_size, env=_build_full_environment()
-            )
-            self._running = True
-            print(f"[Terminal] {self.name} PTY 启动成功", file=sys.stderr, flush=True)
-
-            # 启动读取线程
-            self._read_thread = threading.Thread(target=self._read_loop, daemon=True)
-            self._read_thread.start()
-
-            # 如果是 PowerShell，设置 UTF-8 编码
-            # （环境变量已在 spawn 时从注册表 Machine+User 完整构建，见 _build_full_environment）
-            if self.name == "PowerShell":
-                self._pty.write("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\r")
-                self._pty.write("$OutputEncoding = [System.Text.Encoding]::UTF8\r")
-
-            # 已按前端缓存尺寸启动；再显式同步一次，覆盖启动期间的布局变化。
-            # fit 在尺寸未变化时不会发 onResize，fitTerminal 会主动上报尺寸。
-            try:
-                self.web.page().runJavaScript("fitTerminal()")
-            except Exception:
-                pass
-
-            # 应用启动早期缓存的工作目录（软件启动时项目加载先于 PTY 就绪）
-            if self._pending_cwd:
-                pending = self._pending_cwd
-                self._pending_cwd = ""
-                self.set_working_directory(pending)
-
+            argv, environment, cwd, backend = self._launch_spec()
+            # pywinpty uses `backend or os.environ[...]` before int(backend).
+            # The string '0' preserves an explicit ConPTY choice against a
+            # different parent-process environment, without mutating os.environ.
+            spawn_backend = str(backend) if backend is not None else None
+            pty = PtyProcess.spawn(argv, dimensions=self._terminal_size, env=environment,
+                                   cwd=cwd, backend=spawn_backend)
+            self._terminal_backend = {0: 'conpty', 1: 'winpty'}.get(backend)
+            self._attach_pty(pty, generation, stopped, credits)
         except Exception as e:
             import traceback
             print(f"[Terminal] {self.name} PTY 启动失败: {e}", file=sys.stderr, flush=True)
             traceback.print_exc(file=sys.stderr)
-            # 前端可能尚未就绪，emit 的消息可能被丢弃；stderr 已确保可见
-            self._bridge.writeData.emit(f"[错误] 无法启动 PTY ({self.name}): {e}\r\n")
+            credits.close()
+            stopped.set()
+            if pty is not None:
+                self._close_pty(pty)
+            if generation == self._session_generation:
+                self._running = False
+                self._bridge.writeData.emit(f"[错误] 无法启动 PTY ({self.name}): {e}\r\n")
 
-    def _read_loop(self):
-        """后台读取线程：从 PTY 读取数据并发送到前端"""
-        while self._running and self._pty and self._pty.isalive():
-            try:
-                # pywinpty 的 read 返回 str，使用循环读取获取完整输出
-                data = self._pty.read(4096)
-                if data:
-                    text = data
+    def _launch_spec(self):
+        """Resolve the executable and spawn options against the same environment."""
+        environment = _build_full_environment()
+        for key, value in self._environment_overrides.items():
+            if os.name == 'nt':
+                for old in list(environment):
+                    if old.upper() == key.upper():
+                        del environment[old]
+                key = key.upper()
+            if value is None:
+                environment.pop(key, None)
+                continue
+            environment[key] = value
+        argv = [shutil.which(self.program, path=environment.get('PATH')) or self.program]
+        args = list(self.args)
+        cwd = self._pending_cwd or None
+        if self.family == 'powershell':
+            explicit_entry = any(a.lower() in ('-command', '-encodedcommand', '-file', '-c', '-f')
+                                 for a in args)
+            if not explicit_entry:
+                if '-noexit' not in [a.lower() for a in args]:
+                    args.append('-NoExit')
+                args += ['-Command', '[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false); '
+                         '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); '
+                         '$global:OutputEncoding = [Console]::OutputEncoding']
+        elif self.family == 'wsl' and cwd:
+            args = self._wsl_directory_args(args, self._win_to_wsl_path(cwd))
+            cwd = None
+        argv += args
+        backend = None
+        if os.name == 'nt':
+            from winpty import Backend
+            value = environment.get('PYWINPTY_BACKEND')
+            backend = int(value) if value is not None else (
+                Backend.ConPTY if sys.getwindowsversion().build >= 17763 else Backend.WinPTY)
+            if backend not in (Backend.ConPTY, Backend.WinPTY):
+                raise ValueError('PYWINPTY_BACKEND 必须为 0 (ConPTY) 或 1 (WinPTY)')
+        return argv, environment, cwd, backend
 
-                    # 发送到前端
-                    self._bridge.writeData.emit(text)
-
-                    # 收集输出（用于保存命令结果）
-                    if self._is_collecting_output and text.strip():
-                        self._command_output_buffer.append(text)
-
-                    # 检测提示符（命令完成）
-                    if self._is_collecting_output and self._detect_prompt(text):
-                        self._is_collecting_output = False
-                        done_command = self._last_command
-                        if self._save_output_enabled and done_command and self._command_output_buffer:
-                            full_output = "".join(self._command_output_buffer)
-                            full_output = self._strip_prompt_from_output(full_output)
-                            if full_output.strip():
-                                self._save_and_emit_command_result(done_command, full_output)
-                        self._save_output_enabled = False
-                        self._command_output_buffer = []
-                        self._last_command = ""
-                        # 直发命令完成（read 线程 → UI 线程自动队列）：不带落盘门槛、
-                        # 无输出的命令也算完成；本地任务执行链靠它串行推进
-                        if done_command:
-                            self.direct_command_finished.emit(done_command)
-
-            except Exception:
+    @staticmethod
+    def _wsl_directory_args(args, cwd):
+        args = list(args)
+        # --cd must be a wsl option, before --exec/-- or the shell command.
+        index = 0
+        valued = {'-d', '--distribution', '-u', '--user', '--shell-type'}
+        while index < len(args):
+            arg = args[index]
+            if arg == '--cd':
+                del args[index:index + 2]
+            elif arg in valued:
+                index += 2
+            elif arg in ('--', '-e', '--exec') or not arg.startswith('-'):
                 break
+            else:
+                index += 1
+        args[index:index] = ['--cd', cwd]
+        return args
+
+    def get_terminal_metadata(self):
+        build = sys.getwindowsversion().build if os.name == 'nt' else None
+        return {'backend': self._terminal_backend, 'buildNumber': build, 'family': self.family}
+
+    def _begin_session(self):
+        self._link_cwd = self._pending_cwd or os.getcwd()
+        with self._session_lock:
+            previous, self._pty = self._pty, None
+            self._session_stop.set()
+            self._output_credits.close()
+            self._session_generation += 1
+            self._session_stop = threading.Event()
+            self._output_credits = OutputCredits()
+            self._running = False
+            self._terminal_backend = None
+            session = self._session_generation, self._session_stop, self._output_credits
+        if previous is not None:
+            if self._close_pty(previous):
+                self._cleanup_scripts()
+        return session
+
+    def _session_current(self, pty, stopped, generation):
+        return (generation == self._session_generation and self._pty is pty
+                and not stopped.is_set())
+
+    def _attach_pty(self, pty, generation, stopped, credits):
+        with self._session_lock:
+            if (generation != self._session_generation or stopped.is_set()
+                    or not self._accept_pty_start):
+                self._close_pty(pty)
+                return
+            self._pty, self._running = pty, True
+            self._bridge.resetTerminal.emit()
+            self._bridge.terminalOptions.emit(json.dumps(self.get_terminal_metadata()))
+            self._read_thread = threading.Thread(target=self._read_loop,
+                args=(pty, stopped, credits, generation), daemon=True)
+            self._read_thread.start()
+
+    def _read_loop(self, pty, stopped, credits, generation):
+        """A reader owns exactly one PTY, cancellation event and credit window."""
+        error = ''
+        try:
+            while not stopped.is_set() and pty.isalive():
+                text = pty.read(4096)
+                if not text:
+                    continue
+                if stopped.is_set():
+                    break
+                ticket = credits.reserve(len(text.encode('utf-8')))
+                if ticket is None:
+                    break
+                with self._session_lock:
+                    if not self._session_current(pty, stopped, generation):
+                        credits.acknowledge(ticket)
+                        break
+                    self._session_output.emit(generation, text, ticket)
+        except EOFError:
+            pass
+        except Exception as exc:
+            if not stopped.is_set():
+                error = str(exc)
+        finally:
+            if not stopped.is_set():
+                try:
+                    self._session_ended.emit(generation, pty, error)
+                except RuntimeError:
+                    credits.close()  # The owning widget may already be deleted.
+
+    @pyqtSlot(int, str, int)
+    def _render_session_output(self, generation, text, ticket):
+        # Recheck on the UI thread: queued output may outlive stop/start.
+        if generation != self._session_generation or self._session_stop.is_set():
+            return
+        self._bridge.renderData.emit(text, ticket)
+        if self._is_collecting_output and text.strip():
+            self._command_output_buffer.append(text)
+        if self._is_collecting_output and self._detect_prompt(text):
+            self._is_collecting_output = False
+            command = self._last_command
+            if self._save_output_enabled and command and self._command_output_buffer:
+                output = self._strip_prompt_from_output(''.join(self._command_output_buffer))
+                if output.strip():
+                    self._save_and_emit_command_result(command, output)
+            self._save_output_enabled = False
+            self._command_output_buffer = deque(maxlen=128)
+            self._last_command = ''
+            if command:
+                self.direct_command_finished.emit(command)
+
+    @pyqtSlot(int, object, str)
+    def _on_session_ended(self, generation, pty, error):
+        if not self._session_current(pty, self._session_stop, generation):
+            return
+        self._running = False
+        self._session_stop.set()
+        self._output_credits.close()
+        if error:
+            self._bridge.writeData.emit('[终端读取失败] ' + error + '\r\n')
+        else:
+            try:
+                exited = not pty.isalive()
+            except Exception:
+                exited = False
+            if exited:
+                code = getattr(pty, 'exitstatus', None)
+                suffix = f'，退出码 {code}' if code is not None else ''
+                self._bridge.writeData.emit('[终端已退出' + suffix + ']\r\n')
+                self._cleanup_scripts()
+
+    @pyqtSlot(int)
+    def _acknowledge_output(self, ticket):
+        # Globally unique tickets make a late ACK harmless for a new session.
+        self._output_credits.acknowledge(ticket)
 
     def start(self):
         """启动进程（若尚未启动）"""
         self._accept_pty_start = True
-        if not self._pty or not self._pty.isalive():
+        if not self._pty or not self._pty.isalive() or not self._running:
             self._init_pty()
 
     def stop(self):
         """终止进程"""
-        self._accept_pty_start = False
-        self._running = False
-        if self._pty:
+        with self._session_lock:
+            self._accept_pty_start = False
+            self._running = False
+            self._session_generation += 1
+            self._session_stop.set()
+            self._output_credits.close()
+            pty, self._pty = self._pty, None
+            self._is_collecting_output = False
+            self._last_command = ''
+        if pty is not None and self._close_pty(pty):
+            self._cleanup_scripts()
+
+    @staticmethod
+    def _close_pty(pty):
+        try:
+            pty.close(force=True)
+            return not pty.isalive()
+        except Exception:
+            return False
+
+    def _cleanup_scripts(self):
+        for path in list(self._temporary_scripts):
             try:
-                self._pty.close(force=True)
-            except Exception:
+                os.unlink(path)
+            except FileNotFoundError:
                 pass
-            self._pty = None
+            except OSError:
+                continue
+            self._temporary_scripts.discard(path)
 
     # ---------- 数据流处理 ----------
     @pyqtSlot(str)
@@ -536,8 +582,8 @@ class TerminalWidget(QWidget):
         """
         if self._pty and self._pty.isalive():
             try:
-                if self.name == "GitBash" and "\r" in data:
-                    data = data.replace("\r", "\n")
+                if getattr(self, 'family', terminal_family(self.name)) == 'bash':
+                    data = data.replace('\r\n', '\n').replace('\r', '\n')
                 self._pty.write(data)
             except Exception:
                 pass
@@ -570,7 +616,7 @@ class TerminalWidget(QWidget):
 
         self._save_output_enabled = True
         self._last_command = command
-        self._command_output_buffer = []
+        self._command_output_buffer = deque(maxlen=128)
         self._is_collecting_output = True
 
         # 记录命令历史
@@ -585,41 +631,49 @@ class TerminalWidget(QWidget):
 
         if is_multiline:
             # 多行命令：写入临时脚本文件执行
-            self._execute_multiline_command(command)
+            sent = self._execute_multiline_command(command)
         else:
             # 单行命令：直接发送到终端
             try:
-                eol = command_enter(self.name)
+                eol = command_enter(getattr(self, 'family', self.name))
                 self._pty.write(command + eol)
-            except Exception:
-                pass
-        return True
+                sent = True
+            except Exception as exc:
+                self._bridge.writeData.emit('[错误] 发送命令失败: ' + str(exc) + '\r\n')
+                sent = False
+        if not sent:
+            self._is_collecting_output = False
+            self._save_output_enabled = False
+            self._last_command = ''
+        return sent
 
-    def _execute_multiline_command(self, command: str) -> None:
+    def _execute_multiline_command(self, command: str) -> bool:
         """执行多行命令：写入临时脚本文件后调用终端执行。"""
         import tempfile
 
         # 根据终端类型确定脚本扩展名和解释器
-        if self.name == "PowerShell":
+        family = getattr(self, 'family', terminal_family(self.name))
+        if family == 'powershell':
             ext = ".ps1"
             # 写入 UTF-8 BOM 以避免中文乱码
             encoding = "utf-8-sig"
-        elif self.name == "GitBash":
+        elif family in ('bash', 'wsl'):
             ext = ".sh"
             encoding = "utf-8"
         else:
-            ext = ".sh"
-            encoding = "utf-8"
+            self._bridge.writeData.emit('[错误] 此终端不支持多行脚本，请使用任务执行器\r\n')
+            return False
 
+        script_path = None
         try:
             # 创建临时脚本文件（放在系统临时目录）
             fd, script_path = tempfile.mkstemp(suffix=ext, prefix="wb_cmd_")
             try:
                 with os.fdopen(fd, "w", encoding=encoding, newline="\n") as f:
-                    if self.name == "PowerShell":
+                    if family == 'powershell':
                         # PowerShell 脚本：设置编码并写入命令
                         f.write(command)
-                    elif self.name == "GitBash":
+                    elif family in ('bash', 'wsl'):
                         # Git Bash 脚本：添加 shebang 并写入命令
                         f.write("#!/bin/bash\n")
                         f.write(command)
@@ -636,60 +690,44 @@ class TerminalWidget(QWidget):
                 raise
 
             # 根据终端类型构建执行命令
-            if self.name == "PowerShell":
-                # PowerShell: 使用 -File 参数执行脚本（关闭回显避免逐字符显示）
-                exec_cmd = f"$ExecutionContext.SessionState.PSCommand.GetType().Assembly.GetType('Microsoft.PowerShell.PSConsoleReadLine')::GetReadLineOptions().HistorySaveStyle = 'SaveNothing'; & '{script_path}'"
-                eol = command_enter(self.name)
-            elif self.name == "GitBash":
+            if family == 'powershell':
+                exec_cmd = "& '" + script_path.replace("'", "''") + "'"
+            elif family == 'bash':
                 # Git Bash: 使用 bash 执行脚本
                 bash_path = self._win_to_gitbash_path(script_path)
-                exec_cmd = f"bash '{bash_path}'"
-                eol = "\n"
+                exec_cmd = 'bash ' + shlex.quote(bash_path)
             else:
-                exec_cmd = f"bash '{script_path}'"
-                eol = command_enter(self.name)
+                exec_cmd = 'bash ' + shlex.quote(self._win_to_wsl_path(script_path))
 
-            self._pty.write(exec_cmd + eol)
+            self._pty.write(exec_cmd + command_enter(family))
+            self._temporary_scripts.add(script_path)
+            return True
 
         except Exception as e:
             self._bridge.writeData.emit(f"[错误] 创建临时脚本失败: {e}\n")
-            # 回退到逐行发送
-            try:
-                eol = command_enter(self.name)
-                self._pty.write(command + eol)
-            except Exception:
-                pass
+            if script_path:
+                try:
+                    os.unlink(script_path)
+                except OSError:
+                    pass
+            return False
 
     def set_working_directory(self, path: str) -> None:
-        """设置工作目录（cd 到指定路径）。
+        """Use this directory on the next spawn; never type into a live program."""
+        if path:
+            self._pending_cwd = os.fspath(path)
 
-        PTY 尚未就绪时（如软件启动时 xterm 前端还在加载），先缓存路径，
-        待 PTY 启动成功后自动应用，避免 cd 命令被静默丢弃。
-        """
-        if not (self._pty and self._pty.isalive()):
-            if path:
-                self._pending_cwd = path
+    def get_link_directory(self):
+        return self._link_cwd or self._pending_cwd or self._project_path
+
+    def _on_link_directory_changed(self, directory):
+        url = QUrl(directory)
+        if not url.isLocalFile():
             return
-        eol = command_enter(self.name)
-        if self.name == "WSL":
-            wsl_path = self._win_to_wsl_path(path)
-            try:
-                self._pty.write(f"cd '{wsl_path}'{eol}")
-            except Exception:
-                pass
-        elif self.name == "GitBash":
-            # Git Bash 使用 /c/Users/foo 格式（反斜杠在 bash 中是转义符，需转换）
-            bash_path = self._win_to_gitbash_path(path)
-            try:
-                self._pty.write(f"cd '{bash_path}'{eol}")
-            except Exception:
-                pass
-        else:
-            try:
-                quoted_path = path.replace("'", "''")
-                self._pty.write(f"Set-Location -LiteralPath '{quoted_path}'{eol}")
-            except Exception:
-                pass
+        if getattr(self, 'client', None) is not None:
+            self._link_cwd = url.path()
+        elif os.path.isabs(url.toLocalFile()):
+            self._link_cwd = url.toLocalFile()
 
     # ---------- 命令历史 ----------
     def _history_navigate(self, direction: int) -> None:

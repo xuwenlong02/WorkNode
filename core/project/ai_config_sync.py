@@ -15,7 +15,7 @@ PAGE_FIELDS = {
     '附加目录': ('add_dirs', 'add_dirs_note', 'default_dirs_disabled'),
     '提示词': ('system_prompt_preset', 'system_prompt_append'),
     'MCP': ('mcp_servers', 'mcp_prompts', 'enable_hypium', 'enable_user_tool', 'enable_code_analysis',
-            'enable_ask_user', 'enable_history', 'enable_actions'),
+            'enable_ask_user', 'enable_history', 'enable_actions', 'enable_harmony_docs'),
     '模型': ('model', 'fallback_model', 'tier_models', 'price_input_per_m', 'price_output_per_m',
            'price_cache_read_per_m', 'price_cache_write_per_m'),
     '环境': ('env_vars',),
@@ -25,7 +25,7 @@ PAGE_FIELDS = {
 }
 
 
-def read_parent_section(project_dir, page):
+def read_parent_section(project_dir, page, provider='claude'):
     """Read fresh disk data; invalid YAML must never silently reset the child to defaults."""
     if page not in PAGE_FIELDS:
         raise ValueError('此页面没有可同步的配置：' + page)
@@ -37,11 +37,16 @@ def read_parent_section(project_dir, page):
     source = parent / '.worknode/settings.yaml'
     try:
         config = from_dict(_read(source))
+        from core.ai_module.mcp_catalog import resolve_project
+        config = resolve_project(config)
     except yaml.YAMLError as error:
         mark = getattr(error, 'problem_mark', None)
         position = f'（第 {mark.line + 1} 行）' if mark else ''
         raise ValueError(f'父项目配置 YAML 格式错误{position}：{source}') from None
-    values = {field: deepcopy(getattr(config, field)) for field in PAGE_FIELDS[page]}
+    from core.ai_module.service_profiles import config_for_service, CLAUDE_DEFAULTS, profile_fields
+    config = config_for_service(config, provider)
+    values = {field: deepcopy(getattr(config, field)) for field in PAGE_FIELDS[page]
+              if provider == 'claude' or field not in CLAUDE_DEFAULTS or field in profile_fields(provider)}
     defaults = default_config()
     for field, value in values.items():
         default = getattr(defaults, field)

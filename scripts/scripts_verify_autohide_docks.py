@@ -327,8 +327,8 @@ def main() -> int:
     check("4o2 把手长在输出区：默认摆位与布局恢复都 addDockWidget 追加到右列最底，不再落主窗口底部 Dock 区",
           "RightDockWidgetArea" in _func_body(src, "_apply_default_dock_layout")
           and "_drawer_strip" in _func_body(src, "_apply_default_dock_layout")
-          and "RightDockWidgetArea" in _func_body(src, "_load_layout")
-          and "_drawer_strip" in _func_body(src, "_load_layout")
+          and "RightDockWidgetArea" in _func_body(src, "_restore_dock_layout")
+          and "_drawer_strip" in _func_body(src, "_restore_dock_layout")
           and "BottomDockWidgetArea" not in
           _func_body(src, "_create_drawer_strip"))
     check("4p 抽屉按钮双向都经唯一意图写入点，展开回默认高度",

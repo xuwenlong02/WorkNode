@@ -40,6 +40,7 @@ class SkillSourceView(QWidget):
         self._render_placeholder = QWidget()
         self._loading = False
         self._baseline = ''               # 最近一次装载/保存的文本（脏判定基准）
+        self._document_path = ''
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -91,6 +92,12 @@ class SkillSourceView(QWidget):
         """当前源码全文（含未保存改动）。"""
         return self.source_edit.toPlainText()
 
+    def set_document_path(self, path):
+        self._document_path = path
+        if self._render_page is not None:
+            from ui.document_links import set_preview_document
+            set_preview_document(self._render_page, path)
+
     def is_dirty(self) -> bool:
         return self.source_edit.toPlainText() != self._baseline
 
@@ -131,6 +138,10 @@ class SkillSourceView(QWidget):
         if self._render_page is not None:
             return
         page = self._preview_factory()
+        from ui.document_links import bind_preview_links
+        bind_preview_links(page)
+        from ui.document_links import set_preview_document
+        set_preview_document(page, self._document_path)
         idx = self.stack.indexOf(self._render_placeholder)
         self.stack.removeWidget(self._render_placeholder)
         self._render_placeholder.deleteLater()

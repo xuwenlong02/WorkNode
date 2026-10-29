@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import (
 
 from config.settings import load_settings, save_settings
 from ui.markdown_preview import MarkdownPreview
+from ui.document_links import bind_preview_links
 from core.integrations.gitcode_api import _get_client
 from core.ai_module import run_claude
 from core.ai_module.config import ClaudeConfig
@@ -28,12 +29,17 @@ class PRReviewPanel(QWidget):
     """PR 检视面板"""
 
     log_signal = pyqtSignal(str)
+    ai_question_signal = pyqtSignal(str, object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._current_project: str = ""
         self._pr_list: list[dict] = []  # PR 列表
         self._comments: list[dict] = []  # 当前 PR 的评论
+        self._spec_review_enabled = True
+        from ui.components.specification_card import SpecificationCards
+        self._specification_cards = SpecificationCards(self)
+        self.ai_question_signal.connect(self._specification_cards.show_question)
         self._setup_ui()
 
     # ------------------------------------------------------------------
@@ -78,6 +84,10 @@ class PRReviewPanel(QWidget):
         self.batch_solve_btn.setToolTip("使用 AI 批量解决未回复的评论")
         self.batch_solve_btn.clicked.connect(self._on_batch_solve)
         action_layout.addWidget(self.batch_solve_btn)
+        from ui.components.specification_card import specification_checkbox
+        self.spec_review_cb = specification_checkbox(self)
+        self.spec_review_cb.toggled.connect(lambda value: setattr(self, '_spec_review_enabled', value))
+        action_layout.addWidget(self.spec_review_cb)
 
         layout.addLayout(action_layout)
 
@@ -89,6 +99,7 @@ class PRReviewPanel(QWidget):
         # ---- 4. MarkdownPreview 显示评论 ----
         layout.addWidget(QLabel("PR 评论:"))
         self.comment_preview = MarkdownPreview()
+        bind_preview_links(self.comment_preview)
         self.comment_preview.set_project_path("")
         layout.addWidget(self.comment_preview, 1)
 
@@ -101,6 +112,10 @@ class PRReviewPanel(QWidget):
     # ------------------------------------------------------------------
     # 公共接口
     # ------------------------------------------------------------------
+    def set_project_path(self, path: str) -> None:
+        """Resolve relative links in comments against the selected project."""
+        self.comment_preview.set_project_path(path)
+
     def set_project(self, project_name: str, prs: list[dict]) -> None:
         """设置当前项目和 PR 列表"""
         self._current_project = project_name
@@ -400,7 +415,6 @@ class PRReviewPanel(QWidget):
     def _call_ai_for_code(self, prompt: str) -> str:
         """调用 AI 修改代码"""
         import queue
-        import threading
 
         result_queue = queue.Queue()
 
@@ -416,6 +430,9 @@ class PRReviewPanel(QWidget):
         project_dir = os.path.join(load_settings().workspace_dir, self._current_project)
         project_config = load_config(project_dir)
         config = ClaudeConfig(
+            spec_review_enabled=self._spec_review_enabled,
+            on_ask_user=lambda question_id, payload: self.ai_question_signal.emit(question_id, payload),
+            enable_ask_user=False, enable_user_tool=False,
             system_prompt="你是一个代码审查助手，帮助开发者解决 PR 评论中的问题。请直接返回修改后的代码，不要添加解释。",
             model=project_config.model,
             cwd=project_dir,
@@ -423,18 +440,22 @@ class PRReviewPanel(QWidget):
             fallback_model=project_config.fallback_model or None,
         )
 
-        run_claude(
-            user_prompt=prompt,
-            config=config,
-            on_output=on_output,
-            on_error=on_error,
-        )
-
-        # 等待结果
+        from uuid import uuid4
+        from core.ai_module.client import remove_client
+        client_key = 'pr-review:' + uuid4().hex
         try:
-            result = result_queue.get(timeout=60)
+            run_claude(
+                user_prompt=prompt,
+                config=config,
+                on_output=on_output,
+                on_error=on_error,
+                on_finished=lambda _code: result_queue.put(''),
+                client_key=client_key,
+            )
+            # Review can legitimately wait beyond the old 60-second limit.
+            result = result_queue.get()
             if result.startswith("ERROR:"):
                 return ""
             return result
-        except queue.Empty:
-            return ""
+        finally:
+            remove_client(client_key)

@@ -21,11 +21,25 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import ui.markdown_preview as mdp
 
 
-# ── 0. _read_asset 对 4 个资源都能读到非空内容 ──
-for name in ("github-markdown.min.css", "highlight-github.min.css", "highlight.min.js", "marked.min.js"):
+# ── 0. _read_asset 对 5 个资源都能读到非空内容 ──
+for name in ("github-markdown.min.css", "highlight-github.min.css", "highlight.min.js", "marked.min.js", "loop_cards.css"):
     content = mdp._read_asset(name)
     assert content.strip(), f"{name} 为空"
     print(f"[OK] _read_asset({name}) -> {len(content)} B")
+
+# mermaid.min.js：```mermaid 惰性注入源（runJavaScript 注入，绝不进模板哨兵内联）
+_mermaid = mdp._read_asset("mermaid.min.js")
+assert _mermaid.strip(), "mermaid.min.js 为空"
+assert "__esbuild_esm_mermaid" in _mermaid and "globalThis.mermaid" in _mermaid, \
+    "mermaid.min.js 非浏览器 IIFE 全局构建（须挂 window.mermaid）"
+print(f"[OK] _read_asset(mermaid.min.js) -> {len(_mermaid)} B（IIFE 全局构建）")
+
+# 用户自定义样式层：占位文件随仓库走（缺省只有注释也必须存在，_read_user_css 才有据可依）
+_user_css_path = os.path.join(mdp._ASSET_DIR, "user.css")
+assert os.path.isfile(_user_css_path), "ui/markdown_assets/user.css 占位文件缺失"
+assert mdp._read_user_css() == open(_user_css_path, "r", encoding="utf-8").read().replace("</style", "/*</style*/"), \
+    "_read_user_css 与盘上 user.css 不一致"
+print(f"[OK] user.css 占位存在（{os.path.getsize(_user_css_path)} B），_read_user_css 直读不走缓存")
 
 # ── 1. AST 提取两个模板赋值表达式并 eval（执行真实 _read_asset）──
 src = open(mdp.__file__, "r", encoding="utf-8").read()
@@ -53,7 +67,7 @@ assert "MarkdownTextEdit" in templates, "未找到 MarkdownTextEdit 模板赋值
 # ── 2. 通用断言 ──
 # 只查 CDN 域名引用（资产内容里的 https:// 注释是仓库文档链接，无害）
 CDN_HOSTS = ("cdnjs.cloudflare.com", "jsdelivr.net")
-SENTINELS = ("@@GITHUB_MARKDOWN_CSS@@", "@@HIGHLIGHT_GITHUB_CSS@@", "@@HIGHLIGHT_JS@@", "@@MARKED_JS@@")
+SENTINELS = ("@@GITHUB_MARKDOWN_CSS@@", "@@HIGHLIGHT_GITHUB_CSS@@", "@@HIGHLIGHT_JS@@", "@@MARKED_JS@@", "@@USER_CSS@@", "@@LOOP_CARDS_CSS@@")
 
 for cls_name in ("MarkdownPreview", "MarkdownTextEdit"):
     tmpl = templates[cls_name]
@@ -68,6 +82,15 @@ for cls_name in ("MarkdownPreview", "MarkdownTextEdit"):
 # qwebchannel 只有 MarkdownPreview 需要（执行按钮桥接）
 assert "qrc:///qtwebchannel/qwebchannel.js" in templates["MarkdownPreview"], "MarkdownPreview qwebchannel 引用丢失"
 print("[OK] MarkdownPreview 保留 qwebchannel 引用")
+
+# mermaid 惰性注入：页面侧函数进模板，但 2.5MB 资产绝不内联进模板
+_mp_tmpl = templates["MarkdownPreview"]
+for _needle in ("wbRequestMermaid", "wbRenderMermaid", "wbMermaidUnavailable", "wbHighlightBlock"):
+    assert _needle in _mp_tmpl, f"MarkdownPreview 模板缺 mermaid/hljs 函数 {_needle}"
+assert "__esbuild_esm_mermaid" not in _mp_tmpl, "mermaid.min.js 被误内联进模板（必须走 runJavaScript 惰性注入）"
+assert "function wbDecorateCode" in _mp_tmpl and "wbHighlightBlock(blocks[i])" in _mp_tmpl, \
+    "wbDecorateCode 无 IO 回退分支未收敛到 wbHighlightBlock 单点（mermaid 守卫漏路径）"
+print("[OK] MarkdownPreview mermaid 惰性管线在模板内、资产未内联、回退收敛单点")
 
 # ── 3. MarkdownTextEdit 特有：marked.js 内联 ──
 assert "marked.parse" in templates["MarkdownTextEdit"] or "marked.min.js" not in templates["MarkdownTextEdit"], "MarkdownTextEdit 未内联 marked.js"

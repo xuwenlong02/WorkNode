@@ -58,6 +58,9 @@ TEMPLATES: list[PluginTemplate] = [
             '## 执行\n检查代码中的崩溃风险，说明依据并运行相关测试，最后给出结论。\n````'
         ),
         usage=(
+            "添加 loop 或右键「可视化编排循环」进入画布：左侧配置容器、提示词和并发数，右侧拖动节点与调整连线，编排每个元素的执行步骤。"
+            "保存仍写回 loop 围栏；执行图存入 ## 执行，已有任务列表、命令和流程引用保留在节点正文中，可切换源码。"
+            "右键「插件设置」可直接填写循环队列、容器、并发数与提示词；「设置提示词」直接聚焦目标输入框，无需打开画布或手写章节。"
             "正文分为 ## 容器、## 提示词、## 执行；容器每行 - 元素。"
             "container=queue/stack/list，concurrency 默认1，上限为元素数。"
             "渲染区可直接修改并发数并写回配置；运行中调高会补充任务，调低等待已有任务完成后按新上限调度，不取消正在执行的任务。"
@@ -68,6 +71,19 @@ TEMPLATES: list[PluginTemplate] = [
             "可同时展开多项；标题的「重新执行此项」从最近兼容记录重跑这一项，保留其他项结果。"
             "尚无记录时先执行循环；运行中也可将多项重新加入队列，始终遵守 loop 的并发数。"
             "队列/列表重跑项排到末尾，栈重跑项优先；同一项重复点击合并。正在执行的项等当前步骤结束后从头排队。"
+        ),
+    ),
+    PluginTemplate(
+        name="loopref",
+        menu_description="引用并执行预定义循环工作流",
+        summary="按名称引用循环；默认沿用模板，处理列表、并发数和补充目标可单独设置",
+        fence='```loopref { name: "仓库巡检", id: "巡检一" }\n```',
+        anchor="仓库巡检",
+        usage=(
+            'name 指向 AI 配置中的预定义循环工作流；id 区分同一循环的不同调用，运行进度各自独立。自动插入时生成唯一 id。\n'
+            '可选参数 items: ["E:/repos/a", "E:/repos/b"]、container: queue/stack/list、concurrency: 2 覆盖本次参数；留空沿用模板。\n'
+            '正文是本次补充目标，追加到模板提示词。模板节点在预览和执行时按最新配置解析；已有进度须通过定义兼容性校验才可继续。\n'
+            '工作区右键“预定义工作流”或 AI 配置“复制调用”均生成 loopref；旧 loop 围栏继续可用。'
         ),
     ),
     PluginTemplate(
@@ -210,6 +226,8 @@ TEMPLATES: list[PluginTemplate] = [
         anchor="经验名",
         usage=(
             "参数：name = 经验目录里的 .md 文件名；param 替换 {{project}}，省略时使用当前项目目录。\n"
+            "其他模板变量可使用同名参数，例如 package_name 替换 {{package_name}} 或 {package_name}。\n"
+            "右键「插件设置」按模板变量出现顺序自动生成参数 1、参数 2……，重复变量只显示一次。\n"
             "内置变量：{{lesson_dir}} = 本经验文件所在目录，可用于定位配套脚本。\n"
             "仅支持新围栏参数语法；旧写法会显示红色错误提示。\n"
             "渲染：折叠块显示模板内容；内部 powershell/gitbash/wsl 命令提供执行按钮。"
@@ -238,6 +256,23 @@ TEMPLATES: list[PluginTemplate] = [
             "已并入 output 插件的 show_title 参数（show_title 默认 true 就是本插件的带标题样式）。\n"
             "注册名保留：继续有效，等价于 output 不写 show_title。\n"
             "渲染：带「输出: 文件名」标题的文件内容折叠块。"
+        ),
+    ),
+    PluginTemplate(
+        name="archify",
+        menu_description="引用 archify 交互图",
+        summary="引用 archify 生成的交互图 HTML（图内嵌文档正文，可弹出独立窗口）",
+        fence="```archify { path: \".worknode/diagrams/architecture.html\", title: \"架构图\" }\n```",
+        anchor=".worknode/diagrams/architecture.html",
+        usage=(
+            "参数：path = archify deliver 产出的 HTML 路径（相对项目根）；title 可选，"
+            "卡片标题（默认「🖼 交互图」）。\n"
+            "正文必须留空（路径只写在参数区，缺失或正文非空显示红色错误提示）。\n"
+            "渲染：文件存在时图直接内嵌在文档正文（iframe 隔离自包含 HTML，"
+            "交互可用，可拖动下缘调高度），「🖼 弹出」按钮另开独立窗口"
+            "（大图 / 分屏对照）；尚未生成时显示占位提示与禁用按钮。\n"
+            "图的生成链：IR 写 .worknode/diagrams/<名>.ir.json → "
+            "node <skill>/bin/archify.mjs deliver → 同名 .html → 本围栏引用。"
         ),
     ),
     PluginTemplate(
