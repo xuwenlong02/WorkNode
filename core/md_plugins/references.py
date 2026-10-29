@@ -1,7 +1,7 @@
 """Locate editable legacy plugin references without touching stored Markdown."""
 import re
 
-from core.markdown.fences import FenceState
+from core.md_plugins.fences import FenceState
 from .params import format_fence_info
 
 

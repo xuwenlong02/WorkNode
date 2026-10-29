@@ -53,6 +53,8 @@ class AIAssistant(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._ai_window = None  # FloatingAIWindow
+        from ui.components.ai_model_catalog import AIModelCatalog
+        self._model_catalog = AIModelCatalog(self)
         self._execution_callback = None
         self._assist_draft = None
         self._usage_timer = QTimer(self)
@@ -153,6 +155,9 @@ class AIAssistant(QWidget):
     def set_model_choices(self, model: str, models, effort: str) -> None:
         if self._ai_window:
             self._ai_window.set_model_choices(model, models, effort)
+
+    def set_model_context(self, project_dir, config):
+        self._model_catalog.set_context(project_dir, config)
 
     def set_preset_choices(self, choices) -> None:
         """转发预设清单 [(key, label, 说明)] 到悬浮窗（窗口未创建时 no-op，window_opened 时宿主重推）。"""
@@ -255,6 +260,9 @@ class AIAssistant(QWidget):
             self._ai_window.skills_applied.connect(self.skills_applied.emit)
             self._ai_window.tools_applied.connect(self.tools_applied.emit)
             self._ai_window.long_paste.connect(self.attachment_requested.emit)
+            self._ai_window.provider_changed.connect(lambda _provider: self._request_session_usage())
+            self._ai_window.provider_changed.connect(lambda _provider: self._model_catalog.refresh())
+            self._ai_window.model_refresh_requested.connect(lambda: self._model_catalog.refresh(force=True))
         return True
 
     def _show_ai_window(self) -> None:
@@ -287,6 +295,8 @@ class AIAssistant(QWidget):
         """在主窗口中央显示，并限制在当前屏幕的可用区域内。"""
         parent = self.window()
         available = parent.screen().availableGeometry()
+        self._ai_window.resize(min(self._ai_window.width(), available.width()),
+                               min(self._ai_window.height(), available.height()))
         frame = self._ai_window.frameGeometry()
         frame.moveCenter(parent.frameGeometry().center())
         x = max(available.left(), min(frame.left(), available.right() - frame.width() + 1))

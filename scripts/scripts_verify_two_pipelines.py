@@ -355,6 +355,15 @@ class _FakeEditor:
         )
         return changed
 
+    def set_task_ai_result(self, title, conclusion, step_title=""):
+        return self.set_task_status(title, 'ai_done', step_title)
+
+    def reset_flow_state(self, chart, task_title=""):
+        self._write_document_transform(lambda text: fa.update_flow_state_entries(
+            text, chart.name, task_title,
+            fa.default_flow_state_entries(fa.reset_flow_progress(chart)), exact=True))
+        return fa.find_flow_state(self._text, chart.name, task_title, exact=True) is not None
+
     def set_flow_node_status(self, node_id, status, chart_name="", task_title="",
                              step_title=""):
         changed, _updated = self._write_document_transform(
@@ -465,9 +474,14 @@ class _PanelStub(QObject):
         pass
 
     def _dispatch_ai_run(self, prompt, system_prompt, title, commands, **kw):
+        from tests.pipeline_completion_stub import accepted_pipeline_result
+        def finished(code, error=''):
+            if code == 0 and not error:
+                kw['on_result'](accepted_pipeline_result(prompt))
+            kw['on_finished'](code, error)
         self.dispatched.append(
             (kw.get("run_label"), prompt, kw.get("session_resume_id"),
-             kw.get("session_sink"), kw.get("on_finished"),
+             kw.get("session_sink"), finished,
              kw.get("session_title")))
         self.result_cbs.append(kw.get("on_result"))
 
@@ -1088,7 +1102,7 @@ try:
     check("★ 指纹失配：节点结论保留",
           frs.read_node_conclusion(fp_dir, NAME, T2, "适配补全") == "适配结论（应保留）")
     check("★ 指纹失配：重置说明可见",
-          "流程定义已变更" in fr.ai_output_signal.text())
+          "流程或技能规则已变更" in fr.ai_output_signal.text())
     check("★ 指纹失配：指纹已覆写为当前定义",
           open(os.path.join(_fp_folder, "fingerprint.txt"), encoding="utf-8").read()
           == fa.flow_fence_fingerprint(DOC, NAME))
@@ -1141,13 +1155,19 @@ try:
     check("★ prev_result 仍保留（重跑不丢前序上下文）",
           "提交修复的结论（seed）" in ar1.prev_result)
 
-    # 新会话**再**失败（= 提示词本身过长，重跑无用）→ 不再重试 → halt + 错误摘要
+    # 新会话**再**失败（= 提示词本身过长，重跑无用）→ 不再重试 → 记入失败清单、
+    # 跳过该节点继续后续（验收未通过不中止，最后统一汇报）
     ar.dispatched[1][4](1, TOO_LONG)
     pump()
-    check("★ 新会话再失败不重试（同节点只自愈一次）",
-          ar1.runner.phase == pr_mod.HALTED and len(ar.dispatched) == 2,
-          f"phase={ar1.runner.phase} n={len(ar.dispatched)}")
-    check("★ halt 原因含错误摘要（不再只有「退出码 1」）",
+    check("★ 新会话再失败不重试（同节点只自愈一次：重置只发生一次）",
+          ar.ai_output_signal.text().count("已重置流水线会话") == 1
+          and len(ar.dispatched) == 3,
+          f"n={len(ar.dispatched)} resets={ar.ai_output_signal.text().count('已重置流水线会话')}")
+    check("★ 再失败记入失败清单并继续下一节点（不再中断）",
+          [f[0] for f in ar1.runner.failures] == ["黑盒测试"]
+          and ar1.runner.phase in (pr_mod.RUNNING, pr_mod.WAITING),
+          f"phase={ar1.runner.phase} failures={ar1.runner.failures}")
+    check("★ 失败摘要进 ⚠️ 日志（不再只有「退出码 1」）",
           "exceeds max length" in ar.ai_output_signal.text(),
           ar.ai_output_signal.text()[-200:])
 
@@ -1221,6 +1241,112 @@ try:
           xs.dispatched[0][5] == "7. bluetooth_low_energy"
           and _xs8.session_title == "8. audio_adapter",
           f"{xs.dispatched[0][5]} / {getattr(_xs8, 'session_title', None)}")
+    # 重新执行必须走真实宿主：清单、旧会话、旧结论与其它调用处均纳入验证。
+    restart_dir = os.path.join(TMP, 'restart')
+    rr = _PanelStub(DOC, restart_dir)
+    old_fp = fa.flow_fence_fingerprint(DOC, NAME)
+    frs.ensure_run_state(restart_dir, NAME, T1, old_fp)
+    frs.save_session_id(restart_dir, NAME, T1, 'sess-old')
+    frs.save_node_conclusion(restart_dir, NAME, T1, '提交修复', '旧结论不应带入新一轮')
+    rr._on_flow_run_requested(NAME, T1, restart=True)
+    pump()
+    fresh = rr.pipe_of(T1)
+    check('重新执行：从第一个节点开始，全部 7 个节点进入计划',
+          len(fresh.runner.plans) == 7 and rr.dispatched[0][0].endswith(' · 适配补全'))
+    check('重新执行：新建会话且没有旧前序结论',
+          rr.dispatched[0][2] == '' and fresh.prev_result == ''
+          and '旧结论不应带入新一轮' not in rr.dispatched[0][1])
+    check('重新执行：不修改定义及其它任务调用处',
+          fa.flow_fence_fingerprint(rr.editor.editor_text, NAME) == old_fp
+          and fa.find_flow_state(rr.editor.editor_text, NAME, T2, exact=True).entries
+          == fa.find_flow_state(DOC, NAME, T2, exact=True).entries)
+    _before_restart = rr.editor.editor_text
+    rr._on_flow_run_requested(NAME, T1, restart=True)
+    pump()
+    check('执行中重新执行被拒绝，不重置当前进度',
+          len(rr.dispatched) == 1 and rr.editor.editor_text == _before_restart)
+    old_dispatch = rr.dispatched[0]
+    old_dispatch[4](1, '模拟失败')
+    pump()
+    check('失败原因只输出一次', rr.ai_output_signal.text().count('节点「适配补全」失败（退出码 1）') == 1)
+    check('失败不中止：记入失败清单、跳过并继续后续节点（验收未通过最后统一汇报）',
+          len(rr.dispatched) == 2 and rr.pipe_of(T1) is fresh
+          and [f[0] for f in fresh.runner.failures] == ['适配补全'],
+          f"n={len(rr.dispatched)} failures={fresh.runner.failures}")
+    # 把剩余节点跑完 → ⚠️ 统一汇报收场；失败节点保持「正在进行」（重跑会续跑它）
+    while rr.pipe_of(T1) is not None and rr.dispatched[-1] is not old_dispatch:
+        rr.dispatched[-1][4](0)
+        pump()
+    check('跑完统一汇报：⚠️ 聚合行 + 失败节点仍「正在进行」',
+          '1 个节点未通过验收（适配补全）' in rr.ai_output_signal.text()
+          and any(e.title == '适配补全' and e.status == 'in_progress' for e in fa.find_flow_state(
+              rr.editor.editor_text, NAME, T1, exact=True).entries),
+          rr.ai_output_signal.text()[-200:])
+    rr._on_flow_run_requested(NAME, T1, restart=True)
+    pump()
+    current = rr.pipe_of(T1)
+    check('部分通过后仍能重新执行，仍从首节点开始（全部 7 个节点进入计划）',
+          current is not None and current is not fresh
+          and len(current.runner.plans) == 7
+          and rr.dispatched[-1][0].endswith(' · 适配补全'))
+    current.session_id = 'sess-current'
+    frs.save_session_id(restart_dir, NAME, T1, 'sess-current')
+    _dispatch_before_late = len(rr.dispatched)
+    before_late = rr.editor.editor_text
+    old_dispatch[3]('late-old-session')
+    old_dispatch[4](0)
+    pump()
+    check('重新执行：旧运行迟到的完成和会话回调不污染新一轮',
+          rr.editor.editor_text == before_late and len(rr.dispatched) == _dispatch_before_late
+          and frs.read_session_id(restart_dir, NAME, T1) == 'sess-current')
+    while rr.pipe_of(T1) is not None:
+        rr.dispatched[-1][4](0)
+        pump()
+    check('重新执行：7 个节点按序完成',
+          all(e.status == 'ai_done' for e in fa.find_flow_state(
+              rr.editor.editor_text, NAME, T1, exact=True).entries))
+    rr._on_flow_run_requested(NAME, T1, restart=True)
+    pump()
+    check('全部完成后仍能重新执行，仍从首节点开始',
+          len(rr.pipe_of(T1).runner.plans) == 7
+          and rr.dispatched[-1][0].endswith(' · 适配补全'))
+
+    from unittest.mock import patch
+    from core.ai_module.skills import SkillRegistry
+    import ui.pipeline_rules as rules
+    rule_dir = os.path.join(TMP, 'rule-refresh')
+    os.makedirs(rule_dir, exist_ok=True)
+    skill_file = os.path.join(rule_dir, 'SKILL.md')
+    with open(skill_file, 'w', encoding='utf-8') as f:
+        f.write('Old acceptance: remote install and signing')
+    reg = SkillRegistry()
+    reg.register_file(skill_file, name='acceptance')
+    old_rules = reg.revision(['acceptance'])
+    frs.ensure_run_state(rule_dir, NAME, T1, old_fp, rules_fingerprint=old_rules)
+    frs.save_session_id(rule_dir, NAME, T1, 'session-with-old-rules')
+    frs.save_node_conclusion(rule_dir, NAME, T1, '提交修复', '已完成备份和修复')
+    with open(skill_file, 'w', encoding='utf-8') as f:
+        f.write('Current acceptance: local path; no app signing')
+    changed_rules = _PanelStub(DOC, rule_dir)
+    with patch.object(rules, 'get_skill_registry', return_value=reg), \
+         patch.object(rules.ai_config, 'ensure_skills_registered'):
+        changed_rules._on_flow_run_requested(NAME, T1, run_options={'skills': ['acceptance']})
+        pump()
+        updated = changed_rules.pipe_of(T1)
+        check('技能更新：新建会话，从未完成节点续跑并保留前序结论',
+              changed_rules.dispatched[0][2] == ''
+              and changed_rules.dispatched[0][0].endswith(' · 黑盒测试')
+              and updated.prev_result == '已完成备份和修复')
+        check('技能更新：已完成的前四个节点保持完成',
+              all(e.status == 'ai_done' for e in fa.find_flow_state(
+                  changed_rules.editor.editor_text, NAME, T1, exact=True).entries[:4]))
+        changed_rules.dispatched[0][4](0)
+        with open(skill_file, 'w', encoding='utf-8') as f:
+            f.write('Rules changed between nodes')
+        pump()
+        check('运行期间技能变更：停止陈旧计划，不再启动下一节点',
+              changed_rules.pipe_of(T1) is None and len(changed_rules.dispatched) == 1
+              and '技能规则已变更' in changed_rules.ai_output_signal.text())
 finally:
     _FakeClientRegistry.restore()
     shutil.rmtree(TMP, ignore_errors=True)

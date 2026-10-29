@@ -206,7 +206,9 @@ def main() -> int:
           ba not in ask_active and bb not in ask_active and pa not in perm_active and pb not in perm_active)
 
     from core.ai_module import client as client_mod
-    src = inspect.getsource(client_mod)
+    from core.ai_module import runtime as runtime_mod
+    from core.ai_module.claude import client as claude_mod
+    src = inspect.getsource(client_mod) + inspect.getsource(runtime_mod) + inspect.getsource(claude_mod)
     check("4b client._run_async finally 统一摘除（源码断言）",
           "_unreg_ask(run_ask_bridge)" in src and "_unreg_perm(run_perm_bridge)" in src)
     check("4c run() 闭包捕获本轮桥而非重读实例字段（源码断言）",
@@ -586,7 +588,7 @@ def main() -> int:
           and not [w for w in _ok_warns if "never awaited" in w],
           (_ok_msgs, _ok_warns))
     cli_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                            "core", "ai_module", "client.py")
+                            "core", "ai_module", "claude", "client.py")
     cli_src = open(cli_path, encoding="utf-8").read()
     check("10c 生产线程使用标准异步退出流程并显式关闭消息流（源码守卫）",
           "asyncio.run(" in inspect.getsource(ClaudeAIClient.run)

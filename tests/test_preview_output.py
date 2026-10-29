@@ -79,6 +79,50 @@ class PreviewOutputTests(unittest.TestCase):
             path = write_exec_log(root, 'sample.log', 'powershell', 'Write-Error 中文', output, 1)
             self.assertTrue(Path(path).read_text(encoding='utf-8').endswith('中文错误\n'))
 
+    def test_large_preview_is_bounded_but_raw_log_is_complete(self):
+        parts = ['start\n', 'x' * 65536] * 8 + ['\x1b]0;', 'hidden' * 50000, '\x07中文结束\n']
+        chunks = iter(parts)
+        class Process:
+            exitstatus = 0
+            def read(self, _):
+                try:
+                    return next(chunks)
+                except StopIteration:
+                    raise EOFError
+        with tempfile.TemporaryDirectory() as root:
+            runner = PreviewCommandRunner(cwd=root)
+            job = _ExecJob('large', 'powershell', 'command')
+            output, code = runner._read_all(job, Process())
+            self.assertEqual(code, 0)
+            self.assertLessEqual(len(output), 131072)
+            self.assertTrue(output.endswith('中文结束\n'))
+            self.assertNotIn('hidden', output)
+            with open(job.raw_log_path, encoding='utf-8', newline='') as raw:
+                self.assertEqual(raw.read(), ''.join(parts))
+
+    def test_cancel_during_spawn_closes_new_process_and_reports_cancelled(self):
+        class Process:
+            exitstatus = 0
+            closed = False
+            def close(self, force=False):
+                self.closed = force
+            def read(self, _):
+                if not self.closed:
+                    raise AssertionError('cancelled process was left running')
+                raise EOFError
+        process = Process()
+        def spawn(*_):
+            runner.stop_current()
+            return process
+        runner = PreviewCommandRunner(pty_spawn=spawn)
+        job = _ExecJob('cancel-spawn', 'powershell', 'command')
+        runner._current = job
+        finished = []
+        runner.job_finished.connect(lambda *args: finished.append(args))
+        runner._worker(job)
+        self.assertTrue(process.closed)
+        self.assertEqual(finished[0][1], -1)
+
 
 @unittest.skipUnless(os.name == 'nt' and shutil.which('powershell.exe'), 'Windows PowerShell required')
 class PowerShellEncodingTests(unittest.TestCase):

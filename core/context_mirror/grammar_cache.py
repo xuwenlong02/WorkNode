@@ -26,10 +26,6 @@ PYPI_INDEX = os.environ.get("TREE_SITTER_PYPI_INDEX") or "https://mirrors.aliyun
 # 动态安装超时秒数；超时按失败回退（降级「无法解析」），绝不让 get_parser 卡死
 _INSTALL_TIMEOUT_SEC = 60
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-# core/context_mirror/grammar_cache.py(深度: 仓库根/core/context_mirror) → 上跳 2 级到仓库根
-_REPO_ROOT = os.path.abspath(os.path.join(_HERE, "..", ".."))
-
 _cache_dir: str | None = None
 _def_lock = threading.Lock()  # 默认目录初始化串行
 _install_lock = threading.Lock()  # 同一 grammar 的并发安装串行
@@ -43,7 +39,8 @@ def default_grammar_dir() -> str:
     if _cache_dir is None:
         with _def_lock:
             if _cache_dir is None:
-                _cache_dir = os.path.join(_REPO_ROOT, ".worknode", "tree_sitter_grammars")
+                from config.runtime_paths import state_dir
+                _cache_dir = str(state_dir() / 'tree_sitter_grammars')
     return _cache_dir
 
 

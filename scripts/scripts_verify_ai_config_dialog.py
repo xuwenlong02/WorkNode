@@ -29,11 +29,11 @@ def _tmp_proj():
     return d
 
 
-# ── 1. 构造 + 13 页导航 + 默认值回填 ──
+# ── 1. 构造 + 14 页导航 + 默认值回填 ──
 proj = _tmp_proj()
 dlg = AIConfigDialog(proj)
-assert dlg.nav.count() == 13, dlg.nav.count()
-assert dlg.stack.count() == 13, dlg.stack.count()
+assert dlg.nav.count() == 14, dlg.nav.count()
+assert dlg.stack.count() == 14, dlg.stack.count()
 assert dlg.model_edit.text() == ac.DEFAULT_MODEL, dlg.model_edit.text()
 assert dlg.permission_mode.currentData() == "acceptEdits"
 assert dlg.max_turns.value() == 0  # 默认 None → 0
@@ -45,7 +45,7 @@ assert hasattr(dlg, "add_dirs_list") and hasattr(dlg, "add_dirs_note_edit")
 assert dlg._dirty is False, "打开后不应标记未保存"
 assert dlg.dirty_label.isHidden() is True
 assert dlg.status_label.text().startswith("连接状态"), dlg.status_label.text()
-print("[OK] 构造 + 13 页导航 + 默认值回填 + hypium 默认开 + 目录页存在 + 打开不标记未保存")
+print("[OK] 构造 + 14 页导航 + 默认值回填 + hypium 默认开 + 目录页存在 + 打开不标记未保存")
 
 # ── 2. 工具全集 + 默认勾选 + 搜索过滤 ——
 # 工具页候选含全部内置工具（含 Bash 作用域变体），默认勾选 = DEFAULT_ALLOWED_TOOLS
@@ -124,13 +124,13 @@ assert ac.is_sensitive_env_key("ANTHROPIC_AUTH_TOKEN")
 print("[OK] 敏感 env 控件为密码框")
 
 # ── 8. MCP 表增删 ──
-before = dlg.mcp_table.rowCount()
-dlg._mcp_add()
-assert dlg.mcp_table.rowCount() == before + 1
+before = len(dlg._mcp_collect())
+dlg.mcp_servers_panel.set_servers([*dlg._mcp_collect(), {'name':'fixture','type':'stdio','command':'never-executed'}],selected='fixture',notify=True)
+assert len(dlg._mcp_collect()) == before + 1
 dlg._mcp_remove()
-r2 = dlg.mcp_table.rowCount()
+r2 = len(dlg._mcp_collect())
 assert r2 == before
-assert dlg.mcp_table.horizontalHeaderItem(0).text() == "名称"
+assert dlg.mcp_servers_panel.add_button.text() == '添加 MCP'
 print("[OK] MCP 表增删")
 
 # ── 9. 模型 env 同步（读 settings.json env 块；旧 bug 是只看进程 os.environ） ──
@@ -174,6 +174,7 @@ cfg11 = dlg._collect_all()
 assert cfg11.add_dirs == ["C:/extra_dir"], cfg11.add_dirs
 assert cfg11.add_dirs_note == "测试加目录", cfg11.add_dirs_note
 assert cfg11.default_dirs_disabled == [], "默认目录未取消勾选时不应禁用任何 kind"
+dlg._config = cfg11  # collect is a draft snapshot; explicitly reload that snapshot.
 dlg._load_pages()
 meta_paths = [dlg.add_dirs_list.item(i).data(Qt.ItemDataRole.UserRole)[1]
               for i in range(dlg.add_dirs_list.count())]
@@ -206,7 +207,7 @@ print("[OK] MCP 内建 hypium：默认开启 + 复选框可关")
 
 # ── 13. initial_page 跳页（右键菜单「技能列表」直达技能页）──
 dlg13 = AIConfigDialog(proj, initial_page="技能")
-assert dlg13.nav.count() == 13, "跳页不得改变导航项数"
+assert dlg13.nav.count() == 14, "跳页不得改变导航项数"
 assert dlg13.nav.currentRow() == dlg13._nav_row("技能") != 0, dlg13.nav.currentRow()
 assert dlg13.stack.currentIndex() == dlg13.nav.currentRow(), "stack 应同步到该页"
 assert dlg13.nav.item(dlg13.nav.currentRow()).text() == "技能"
@@ -216,12 +217,12 @@ dlg13b = AIConfigDialog(proj, initial_page="附加目录")
 assert dlg13b.nav.item(dlg13b.nav.currentRow()).text() == "附加目录"
 assert dlg13b._dirty is False
 dlg13c = AIConfigDialog(proj)
-# 不传 initial_page 时维持原行为：nav 无当前行（-1）、stack 停在首屏（概览）
-assert dlg13c.nav.currentRow() == -1 and dlg13c.stack.currentIndex() == 0, \
+# 默认页与可见导航均选中概览。
+assert dlg13c.nav.currentRow() == 0 and dlg13c.stack.currentIndex() == 0, \
     (dlg13c.nav.currentRow(), dlg13c.stack.currentIndex())
 dlg13d = AIConfigDialog(proj, initial_page="不存在的页")
 assert dlg13d.nav.currentRow() == 0, "未知页名回退概览"
-print("[OK] initial_page 跳页（技能/附加目录直达、默认与未知页回退概览、不置脏、nav 仍 12 项）")
+print("[OK] initial_page 跳页（技能/附加目录直达、默认与未知页回退概览、不置脏、nav 仍 14 项）")
 
 # 清理临时配置（预设写入共享 .worknode，测试后清理）
 p = ac.presets_path()
@@ -229,27 +230,21 @@ os.path.exists(p) and os.remove(p)
 
 print("\n=== ALL DIALOG VERIFICATIONS PASSED ===")
 
-class _FakeWorkflowPreview(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.markdown = ''
-    def set_markdown(self, markdown):
-        self.markdown = markdown
-
 predefined = ('```flowchart { name: "Checks" }\n[]analyze: Analyze\n```\n\n'
               '```flowchart { name: "Release" }\n[]publish: Publish\n```')
-dlg_predefined = AIConfigDialog(proj, initial_page='预定义任务',
-                                workflow_preview_factory=_FakeWorkflowPreview)
+dlg_predefined = AIConfigDialog(proj, initial_page='预定义任务')
 assert dlg_predefined.stack.currentWidget() is dlg_predefined._pages['预定义工作流']
 dlg_predefined.predefined_text.setPlainText(predefined)
 assert dlg_predefined._dirty
-assert dlg_predefined.workflow_status.text() == '2 个工作流'
-assert dlg_predefined._workflow_render_page is None, '渲染页必须惰性创建'
-dlg_predefined._toggle_workflow_preview()
-assert isinstance(dlg_predefined._workflow_render_page, _FakeWorkflowPreview)
-assert dlg_predefined._workflow_render_page.markdown == predefined
+assert dlg_predefined.workflow_list.count_label.text() == '2 个'
+assert dlg_predefined.workflow_list.preview is None, '未显示页面时不创建画布'
+dlg_predefined.workflow_list.set_source_mode(True)
+assert dlg_predefined.workflow_list.content_views.currentWidget() is dlg_predefined.workflow_list.selected_source
+assert 'Checks' in dlg_predefined.workflow_list.selected_source.toPlainText()
+dlg_predefined.workflow_list.set_source_mode(False)
+assert dlg_predefined.workflow_list.views.currentWidget() is dlg_predefined.workflow_list.browser
 dlg_predefined.predefined_text.setPlainText('```tasklist { name: "Invalid" }\n- [] no\n```')
-assert '仅支持 flowchart' in dlg_predefined.workflow_status.text()
+assert '仅支持 flowchart' in dlg_predefined.workflow_list.notice.text()
 dlg_predefined.predefined_text.setPlainText(predefined)
 collected = dlg_predefined._collect_all()
 assert collected.predefined_tasks == predefined
@@ -309,3 +304,68 @@ for threshold in (0, 250000, 60000, 600000):
     assert ac.load_config(proj).auto_handoff_tokens == threshold
 assert not copy_dialog._dirty
 print('[OK] session threshold navigation/reset and Apply persist disabled/custom/default values')
+
+# ── archify 状态行（技能页顶部）：三态回填 + 降级，只提示绝不自动安装 ──
+# _refresh_archify_status 内 local import archify_status + run_cpu（回调经队列信号
+# 回 UI 线程，离屏无事件循环不投递）→ 对它直调做「同步 run_cpu 桩 + patch 模块属性」
+# 的确定性全链路：patch core.integrations.archify.archify_status（方法内 local import
+# 于调用期从模块取值，patch 模块属性即生效）。
+import core.integrations.archify as _arch_mod
+import utils.async_worker as _aw
+
+
+def _sync_run_cpu(fn, on_ok, on_err=None):
+    """同步 run_cpu 桩：立即执行并回调（返回 None 充当 worker 引用，防 GC 语义不破）。"""
+    try:
+        on_ok(fn())
+    except Exception as exc:  # 检测抛异常 → 错误回调（对齐真 run_cpu 的 on_err 路径）
+        if on_err:
+            on_err(str(exc))
+    return None
+
+
+def _arch_boom():
+    raise RuntimeError("probe failed")
+
+
+arch_dlg = AIConfigDialog(_tmp_proj())
+assert arch_dlg._archify_label.objectName() == "mutedText", arch_dlg._archify_label.objectName()
+assert arch_dlg._archify_label.text().startswith("archify"), arch_dlg._archify_label.text()
+# ① 已装 + Node ≥18 → ✅ 就绪（message 原样回填）
+with patch.object(_aw, "run_cpu", _sync_run_cpu), \
+     patch.object(_arch_mod, "archify_status",
+                  lambda: {"ok": True, "installed": True,
+                           "message": "archify 就绪（Node v20.11.0）"}):
+    arch_dlg._refresh_archify_status()
+    assert arch_dlg._archify_label.text() == "✅ archify 就绪（Node v20.11.0）", arch_dlg._archify_label.text()
+    assert arch_dlg._archify_worker is None  # 桩返回 None 也得挂得住（不抛即可）
+# ② 已装但 Node 缺/过旧 → ⚠️
+with patch.object(_aw, "run_cpu", _sync_run_cpu), \
+     patch.object(_arch_mod, "archify_status",
+                  lambda: {"ok": False, "installed": True,
+                           "message": "已安装 archify，但需要 Node ≥18（当前 v16.20.2）"}):
+    arch_dlg._refresh_archify_status()
+    assert arch_dlg._archify_label.text().startswith("⚠️"), arch_dlg._archify_label.text()
+# ③ 未装 → ℹ️ + 附安装命令（只提示，应用侧无任何安装动作）
+with patch.object(_aw, "run_cpu", _sync_run_cpu), \
+     patch.object(_arch_mod, "archify_status",
+                  lambda: {"ok": False, "installed": False,
+                           "message": "未安装 archify（可选技能）。安装：npx skills add tt-a1i/archify -g"}):
+    arch_dlg._refresh_archify_status()
+    assert arch_dlg._archify_label.text().startswith("ℹ️"), arch_dlg._archify_label.text()
+    assert "npx skills add tt-a1i/archify -g" in arch_dlg._archify_label.text()
+# ④ 非 dict 返回 → 状态未知（不炸）
+with patch.object(_aw, "run_cpu", _sync_run_cpu), \
+     patch.object(_arch_mod, "archify_status", lambda: None):
+    arch_dlg._refresh_archify_status()
+    assert "状态未知" in arch_dlg._archify_label.text()
+# ⑤ 检测抛异常 → on_err 回调降级文案
+with patch.object(_aw, "run_cpu", _sync_run_cpu), \
+     patch.object(_arch_mod, "archify_status", _arch_boom):
+    arch_dlg._refresh_archify_status()
+    assert "检测失败" in arch_dlg._archify_label.text()
+    assert "不影响其它功能" in arch_dlg._archify_label.text()
+# ⑥ dict 但 message 为空 → 状态未知（槽直调）
+arch_dlg._on_archify_status({"ok": True, "installed": True, "message": "  "})
+assert arch_dlg._archify_label.text() == "archify 状态未知", arch_dlg._archify_label.text()
+print("[OK] archify 状态行三态（✅就绪/⚠️Node 过旧/ℹ️未装+安装命令）+ 非 dict/异常/空文案降级")

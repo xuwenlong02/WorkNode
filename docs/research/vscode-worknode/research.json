@@ -1,0 +1,4289 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-16",
+  "timezone": "Asia/Shanghai",
+  "purpose": "VS Code 插件、远程开发、控制台与编辑器适配 WorkNode 的研究和阶段实施记录；原快照与追加验证分别标注",
+  "worknode_commit": "d70c5cdf9915e48d7afe59fe5a71186c392ac929",
+  "target": {
+    "product": "Visual Studio Code",
+    "version": "1.138.0",
+    "commit": "7debcd0e2acdea1c52de81bf9ee1620444407dda",
+    "path": "D:\\ProgramData\\Microsoft VS Code\\7debcd0e2a\\resources\\app"
+  },
+  "installation": {
+    "package": "rea-agents",
+    "version": "6.5.0",
+    "node_version": "24.18.1",
+    "registry": "https://registry.npmjs.org",
+    "npm_integrity": "sha512-C6BG7LyrAdR74mSjertM6PrxJkcNZ2bfQNOJornPo9erDEp2tyPRVYPnV5Yodr+1RqewCQla68WulXlVnveD+A==",
+    "configured_client": "codex",
+    "configuration": "C:/Users/myxua/.codex/config.toml",
+    "backup": "C:/Users/myxua/.codex/config.toml.rea.backup",
+    "skill": "C:/Users/myxua/.agents/skills/reverse-engineer-anything/SKILL.md",
+    "unrelated_configuration_preserved": true,
+    "doctor_healthy": true,
+    "mcp_server": {
+      "name": "rea",
+      "title": null,
+      "version": "6.5.0",
+      "websiteUrl": null,
+      "icons": null
+    },
+    "mcp_tool_count": 207,
+    "handshake_ms": 1817.0,
+    "current_session_method": "REA CLI; MCP registration requires reconnect for agent discovery"
+  },
+  "rea_analysis": {
+    "evidence_id": "ev_ef458c97c9e3bd9c87aad1e780cda91b09d2cb1c342e34835c1b63750d24e84f",
+    "authority": "shipped-artifact",
+    "confidence": "derived",
+    "subject": {
+      "name": "app",
+      "digest": {
+        "sha256": "5330167c8ff770a8c8c3100a31602302f8f5f71ac9b9ecf0931655dd62409b6c"
+      },
+      "local_path": "D:\\ProgramData\\Microsoft VS Code\\7debcd0e2a\\resources\\app",
+      "format": "directory",
+      "architecture": null
+    },
+    "provider": {
+      "id": "rea-javascript-application",
+      "name": "REA JavaScript application analyzer",
+      "version": "1"
+    },
+    "parameters": {
+      "format": "auto",
+      "integrity_policy": "fail",
+      "max_semantic_nodes": 20000,
+      "max_semantic_nodes_per_file": 5000,
+      "source_paths": [
+        "package.json",
+        "product.json",
+        "out/main.js",
+        "out/bootstrap-fork.js",
+        "out/vs/workbench/api/node/extensionHostProcess.js",
+        "out/vs/platform/terminal/node/ptyHostMain.js"
+      ],
+      "max_heap_mb": 1024,
+      "analysis_timeout_ms": 90000
+    },
+    "statistics": {
+      "relevant_files": 5396,
+      "nested_asar_containers": 1,
+      "text_bytes_read": 4121834,
+      "invalid_utf8_files": 0,
+      "parsed_javascript_files": 4,
+      "visited_ast_nodes": 983477,
+      "findings": 830,
+      "modules": 0,
+      "parse_failures": 0
+    },
+    "electron_summary": {
+      "browser_windows": 3,
+      "explicit_web_preferences": 0,
+      "preload_entrypoints": 0,
+      "context_bridge_apis": 0,
+      "exposed_api_members": 0,
+      "ipc": {
+        "operations": 3,
+        "literal_channels": 0,
+        "dynamic_channel_operations": 3,
+        "renderer_transmissions": 0,
+        "renderer_listeners": 0,
+        "main_handlers": 3,
+        "paired_renderer_transmissions": 0,
+        "ambiguous_renderer_transmissions": 0,
+        "unpaired_literal_renderer_transmissions": 0
+      },
+      "sender_validation_observations": 8,
+      "utility_processes": 1,
+      "resolved_utility_entrypoints": 0,
+      "native_addon_bindings": 0,
+      "resolved_native_addon_bindings": 0
+    },
+    "graph": {
+      "id": "jag_20a03b554bc193122fced66f34d74f236f96084e575dcc039701b89e6f16c39a",
+      "nodes": 13893,
+      "edges": 15537,
+      "coverage": {
+        "status": "partial",
+        "truncated": false,
+        "omitted_count": null,
+        "limits": []
+      }
+    },
+    "semantic_graph": {
+      "id": "jsrg_2bb08f466d71602fabd390008d6eb0a8136791e12793ad8577de35d9259b250b",
+      "nodes": 20000,
+      "relations": 4825,
+      "coverage": {
+        "status": "partial",
+        "truncated": true,
+        "omitted_nodes": null,
+        "omitted_relations": null,
+        "limits": [
+          {
+            "name": "semantic_graph_file_node_ceiling",
+            "value": 5000,
+            "unit": "items"
+          },
+          {
+            "name": "semantic_graph_node_ceiling",
+            "value": 20000,
+            "unit": "items"
+          }
+        ],
+        "families": [
+          {
+            "family": "boundary",
+            "status": "partial",
+            "retained_relations": 7,
+            "omitted_relations": null
+          },
+          {
+            "family": "call-flow",
+            "status": "partial",
+            "retained_relations": 340,
+            "omitted_relations": null
+          },
+          {
+            "family": "child-process",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null
+          },
+          {
+            "family": "closure",
+            "status": "partial",
+            "retained_relations": 1111,
+            "omitted_relations": null
+          },
+          {
+            "family": "configuration",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null
+          },
+          {
+            "family": "data-flow",
+            "status": "partial",
+            "retained_relations": 3032,
+            "omitted_relations": null
+          },
+          {
+            "family": "event",
+            "status": "partial",
+            "retained_relations": 3,
+            "omitted_relations": null
+          },
+          {
+            "family": "object-flow",
+            "status": "partial",
+            "retained_relations": 299,
+            "omitted_relations": null
+          },
+          {
+            "family": "promise-ownership",
+            "status": "partial",
+            "retained_relations": 32,
+            "omitted_relations": null
+          },
+          {
+            "family": "request",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null
+          },
+          {
+            "family": "resource-lifecycle",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null
+          },
+          {
+            "family": "timer",
+            "status": "partial",
+            "retained_relations": 1,
+            "omitted_relations": null
+          }
+        ]
+      }
+    },
+    "source_selection": {
+      "requested_paths": [
+        "package.json",
+        "product.json",
+        "out/main.js",
+        "out/bootstrap-fork.js",
+        "out/vs/workbench/api/node/extensionHostProcess.js",
+        "out/vs/platform/terminal/node/ptyHostMain.js"
+      ],
+      "unselected_file_count": 5390
+    },
+    "selected_modules": [
+      {
+        "node_id": "jag_node_24483ab6f3f44ddae58bee67d92a483c0155716221344e63edee1c6ea83349cd",
+        "identity": {
+          "strategy": "artifact-local-key",
+          "stability": "artifact-version",
+          "artifact_sha256": "e1f0d6274c6299c59ce426954ccfe52c96efdf37549f670aee7952cffca2794b",
+          "namespace": "source-module",
+          "key": "5330167c8ff770a8c8c3100a31602302f8f5f71ac9b9ecf0931655dd62409b6c:out/main.js"
+        },
+        "observations": [
+          {
+            "label": "out/main.js",
+            "location": {
+              "available": true,
+              "value": {
+                "kind": "source-range",
+                "source": "out/main.js",
+                "start": {
+                  "line": 1,
+                  "column": 0
+                },
+                "end": {
+                  "line": 598,
+                  "column": 0
+                }
+              }
+            },
+            "authority": "ast-static-analysis"
+          }
+        ]
+      },
+      {
+        "node_id": "jag_node_8b163500c2fb95b222697f04d1dd8d21f29048a4061ca8128747cc8e798e7bf3",
+        "identity": {
+          "strategy": "artifact-local-key",
+          "stability": "artifact-version",
+          "artifact_sha256": "e0951e52f685fd4b2f513982822a24adeb859a225884eb0fe7f2e9d2048025a3",
+          "namespace": "source-module",
+          "key": "5330167c8ff770a8c8c3100a31602302f8f5f71ac9b9ecf0931655dd62409b6c:out/vs/workbench/api/node/extensionHostProcess.js"
+        },
+        "observations": [
+          {
+            "label": "out/vs/workbench/api/node/extensionHostProcess.js",
+            "location": {
+              "available": true,
+              "value": {
+                "kind": "source-range",
+                "source": "out/vs/workbench/api/node/extensionHostProcess.js",
+                "start": {
+                  "line": 1,
+                  "column": 0
+                },
+                "end": {
+                  "line": 866,
+                  "column": 0
+                }
+              }
+            },
+            "authority": "ast-static-analysis"
+          }
+        ]
+      },
+      {
+        "node_id": "jag_node_e5d35c043ee24692a66ebcac381136112be3e2d7618c768aaf0a1721066ae23a",
+        "identity": {
+          "strategy": "artifact-local-key",
+          "stability": "artifact-version",
+          "artifact_sha256": "78a1d2c4d463d8ecbfea2739d9f23f77202e531be14a764f46b5d9e024dffadf",
+          "namespace": "source-module",
+          "key": "5330167c8ff770a8c8c3100a31602302f8f5f71ac9b9ecf0931655dd62409b6c:out/vs/platform/terminal/node/ptyHostMain.js"
+        },
+        "observations": [
+          {
+            "label": "out/vs/platform/terminal/node/ptyHostMain.js",
+            "location": {
+              "available": true,
+              "value": {
+                "kind": "source-range",
+                "source": "out/vs/platform/terminal/node/ptyHostMain.js",
+                "start": {
+                  "line": 1,
+                  "column": 0
+                },
+                "end": {
+                  "line": 452,
+                  "column": 0
+                }
+              }
+            },
+            "authority": "ast-static-analysis"
+          }
+        ]
+      },
+      {
+        "node_id": "jag_node_e8a84a392b97ba5febdbeff328c131d2f0a5b3b34ad4a8095fe54aa5e9001cf1",
+        "identity": {
+          "strategy": "artifact-local-key",
+          "stability": "artifact-version",
+          "artifact_sha256": "aaa3cec0025aa0c976fc4145f61cbe6922c64d3d6767a6684deb045c23dcb12b",
+          "namespace": "source-module",
+          "key": "5330167c8ff770a8c8c3100a31602302f8f5f71ac9b9ecf0931655dd62409b6c:out/bootstrap-fork.js"
+        },
+        "observations": [
+          {
+            "label": "out/bootstrap-fork.js",
+            "location": {
+              "available": true,
+              "value": {
+                "kind": "source-range",
+                "source": "out/bootstrap-fork.js",
+                "start": {
+                  "line": 1,
+                  "column": 0
+                },
+                "end": {
+                  "line": 412,
+                  "column": 0
+                }
+              }
+            },
+            "authority": "ast-static-analysis"
+          }
+        ]
+      }
+    ],
+    "limitations": [
+      "Caller-selected source analysis leaves 5390 inventoried files outside analysis scope. Inventory identity covers the complete artifact; relationships through unselected sources remain unknown.",
+      "CommonJS and ESM binding relationships were recovered from inert syntax and resolved only within the inventoried artifact container.",
+      "Dynamic IPC channel expressions remain unresolved and are never paired by textual similarity.",
+      "Electron API identity follows proven lexical module aliases and structurally verified module-namespace interop. Other reassignments, dynamic selections, and visibly overwritten namespace members are unresolved; missing findings do not establish absence. Arbitrary call side effects and runtime registration are not evaluated.",
+      "Electron relationships are derived from inert syntax; runtime registration, reachability, defaults, and enforcement remain unproven.",
+      "Graph coverage is incomplete; unavailable facts remain explicit and must not be read as absence.",
+      "JavaScript and HTML were parsed as inert text; bundle bootstrap code was never executed.",
+      "Sender, frame, URL, and origin checks are observations only; REA does not claim that they enforce a complete authorization policy.",
+      "Static imports, entrypoints, workers, endpoints, and storage relationships do not prove runtime execution.",
+      "Static paths and relationships may remain unresolved when expressions are dynamic or obfuscated.",
+      "Webpack/Rspack factories were recovered from AST literals; REA did not invoke push handlers or bundle bootstrap code."
+    ],
+    "run": {
+      "command": [
+        "D:/ProgramData/node/node.exe",
+        "C:/Users/myxua/AppData/Roaming/npm/node_modules/rea-agents/scripts/rea.mjs",
+        "analyze-javascript-application",
+        "D:\\ProgramData\\Microsoft VS Code\\7debcd0e2a\\resources\\app",
+        "--format",
+        "json",
+        "--max-semantic-nodes",
+        "20000",
+        "--max-semantic-nodes-per-file",
+        "5000",
+        "--max-heap-mb",
+        "1024",
+        "--analysis-timeout-ms",
+        "90000",
+        "--source-path",
+        "package.json",
+        "--source-path",
+        "product.json",
+        "--source-path",
+        "out/main.js",
+        "--source-path",
+        "out/bootstrap-fork.js",
+        "--source-path",
+        "out/vs/workbench/api/node/extensionHostProcess.js",
+        "--source-path",
+        "out/vs/platform/terminal/node/ptyHostMain.js"
+      ],
+      "target": "D:\\ProgramData\\Microsoft VS Code\\7debcd0e2a\\resources\\app",
+      "selected_sources": [
+        "package.json",
+        "product.json",
+        "out/main.js",
+        "out/bootstrap-fork.js",
+        "out/vs/workbench/api/node/extensionHostProcess.js",
+        "out/vs/platform/terminal/node/ptyHostMain.js"
+      ],
+      "elapsed_seconds": 191.545,
+      "returncode": 0,
+      "source_hashes": {
+        "package.json": "ecad9c67c5b523a141396bbed99819c1db24621b21ffff4c7354f06fa424f259",
+        "product.json": "a5b212b07e232b30f9d043dc2cf37c295181f6c28c379702feb00ae3d0574584",
+        "out/main.js": "e1f0d6274c6299c59ce426954ccfe52c96efdf37549f670aee7952cffca2794b",
+        "out/bootstrap-fork.js": "aaa3cec0025aa0c976fc4145f61cbe6922c64d3d6767a6684deb045c23dcb12b",
+        "out/vs/workbench/api/node/extensionHostProcess.js": "e0951e52f685fd4b2f513982822a24adeb859a225884eb0fe7f2e9d2048025a3",
+        "out/vs/platform/terminal/node/ptyHostMain.js": "78a1d2c4d463d8ecbfea2739d9f23f77202e531be14a764f46b5d9e024dffadf"
+      }
+    }
+  },
+  "rea_pty_trace": {
+    "evidence_id": "ev_e2fc745539cd7748be2595aa9f808d294bf9a5627e2265bbed78d0444f311dfb",
+    "source_evidence_id": "ev_ef458c97c9e3bd9c87aad1e780cda91b09d2cb1c342e34835c1b63750d24e84f",
+    "seed": {
+      "kind": "node-id",
+      "value": "jag_node_e5d35c043ee24692a66ebcac381136112be3e2d7618c768aaf0a1721066ae23a",
+      "match": null,
+      "case_sensitive": false
+    },
+    "summary": {
+      "matched_seeds": 1,
+      "traced_nodes": 66,
+      "traced_edges": 109,
+      "terminal_paths": 11,
+      "native_handoffs": 0,
+      "observed_facts": 34,
+      "inferred_facts": 215,
+      "unknown_facts": 0,
+      "unavailable_facts": 0
+    },
+    "coverage": {
+      "status": "partial",
+      "source_graph_status": "partial",
+      "total_seed_matches": 1
+    },
+    "limitations": [
+      "A trace reports graph relationships, not proof that code executed or that a feature is reachable in every state.",
+      "Native handoffs never open a binary or invoke a provider automatically; snapshot reuse remains provider/profile/target exact.",
+      "Static, native, passive-runtime, inferred, and unknown facts retain their original authority in the returned graph.",
+      "The source application graph is incomplete; unmatched seeds and frontiers remain unknown."
+    ],
+    "run": {
+      "returncode": 0,
+      "elapsed_seconds": 29.828,
+      "parameters": {
+        "seed": {
+          "kind": "node-id",
+          "value": "jag_node_e5d35c043ee24692a66ebcac381136112be3e2d7618c768aaf0a1721066ae23a"
+        },
+        "direction": "outgoing"
+      }
+    }
+  },
+  "rea_renderer_analysis": {
+    "evidence_id": "ev_ffe9713ed47b9dca77aff6bc263d4c6937e5792e97e674894b9ba0ee82af3767",
+    "authority": "shipped-artifact",
+    "confidence": "derived",
+    "subject": {
+      "name": "app",
+      "digest": {
+        "sha256": "5330167c8ff770a8c8c3100a31602302f8f5f71ac9b9ecf0931655dd62409b6c"
+      },
+      "local_path": "D:\\ProgramData\\Microsoft VS Code\\7debcd0e2a\\resources\\app",
+      "format": "directory",
+      "architecture": null
+    },
+    "provider": {
+      "id": "rea-javascript-application",
+      "name": "REA JavaScript application analyzer",
+      "version": "1"
+    },
+    "parameters": {
+      "format": "auto",
+      "integrity_policy": "fail",
+      "max_semantic_nodes": 30000,
+      "max_semantic_nodes_per_file": 30000,
+      "source_paths": [
+        "out/vs/code/electron-browser/workbench/workbench.js",
+        "out/vs/workbench/workbench.desktop.main.js"
+      ],
+      "max_heap_mb": 2048,
+      "analysis_timeout_ms": 900000
+    },
+    "statistics": {
+      "relevant_files": 5396,
+      "nested_asar_containers": 1,
+      "text_bytes_read": 19409372,
+      "invalid_utf8_files": 0,
+      "parsed_javascript_files": 2,
+      "visited_ast_nodes": 7329,
+      "findings": 35,
+      "modules": 0,
+      "parse_failures": 1
+    },
+    "electron_summary": {
+      "browser_windows": 0,
+      "explicit_web_preferences": 0,
+      "preload_entrypoints": 0,
+      "context_bridge_apis": 0,
+      "exposed_api_members": 0,
+      "ipc": {
+        "operations": 0,
+        "literal_channels": 0,
+        "dynamic_channel_operations": 0,
+        "renderer_transmissions": 0,
+        "renderer_listeners": 0,
+        "main_handlers": 0,
+        "paired_renderer_transmissions": 0,
+        "ambiguous_renderer_transmissions": 0,
+        "unpaired_literal_renderer_transmissions": 0
+      },
+      "sender_validation_observations": 0,
+      "utility_processes": 0,
+      "resolved_utility_entrypoints": 0,
+      "native_addon_bindings": 0,
+      "resolved_native_addon_bindings": 0
+    },
+    "graph": {
+      "nodes": 13564,
+      "edges": 14746,
+      "coverage": {
+        "status": "partial",
+        "truncated": false,
+        "omitted_count": null,
+        "limits": []
+      }
+    },
+    "semantic_graph": {
+      "nodes": 8868,
+      "relations": 4196,
+      "coverage": {
+        "status": "partial",
+        "truncated": false,
+        "omitted_nodes": null,
+        "omitted_relations": null,
+        "limits": [],
+        "families": [
+          {
+            "family": "boundary",
+            "status": "partial",
+            "retained_relations": 1,
+            "omitted_relations": null,
+            "unknown_id_count": 4010
+          },
+          {
+            "family": "call-flow",
+            "status": "partial",
+            "retained_relations": 342,
+            "omitted_relations": null,
+            "unknown_id_count": 4261
+          },
+          {
+            "family": "child-process",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 4010
+          },
+          {
+            "family": "closure",
+            "status": "partial",
+            "retained_relations": 253,
+            "omitted_relations": null,
+            "unknown_id_count": 4010
+          },
+          {
+            "family": "configuration",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 4010
+          },
+          {
+            "family": "data-flow",
+            "status": "partial",
+            "retained_relations": 2999,
+            "omitted_relations": null,
+            "unknown_id_count": 4428
+          },
+          {
+            "family": "event",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 4010
+          },
+          {
+            "family": "object-flow",
+            "status": "partial",
+            "retained_relations": 569,
+            "omitted_relations": null,
+            "unknown_id_count": 4873
+          },
+          {
+            "family": "promise-ownership",
+            "status": "partial",
+            "retained_relations": 30,
+            "omitted_relations": null,
+            "unknown_id_count": 4015
+          },
+          {
+            "family": "request",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 4010
+          },
+          {
+            "family": "resource-lifecycle",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 4010
+          },
+          {
+            "family": "timer",
+            "status": "partial",
+            "retained_relations": 2,
+            "omitted_relations": null,
+            "unknown_id_count": 4010
+          }
+        ]
+      }
+    },
+    "integrity_contradictions": [],
+    "source_selection": {
+      "requested_paths": [
+        "out/vs/code/electron-browser/workbench/workbench.js",
+        "out/vs/workbench/workbench.desktop.main.js"
+      ],
+      "unselected_file_count": 5394
+    },
+    "selected_modules": [
+      {
+        "requested_path": "out/vs/code/electron-browser/workbench/workbench.js",
+        "node_id": "jag_node_2ec4330431550ea13ecf7611cc591775661e5d4dce85c42383bef83e1f32a59e",
+        "module_format": "esm",
+        "import_relationships": 0,
+        "export_relationships": 33,
+        "non_helper_exports": [
+          "default"
+        ],
+        "export_names_are_ts_helpers_only": false,
+        "location": {
+          "available": true,
+          "value": {
+            "kind": "source-range",
+            "source": "out/vs/code/electron-browser/workbench/workbench.js",
+            "start": {
+              "line": 1,
+              "column": 0
+            },
+            "end": {
+              "line": 410,
+              "column": 0
+            }
+          }
+        }
+      }
+    ],
+    "node_kinds": {
+      "unknown": 5395,
+      "asar-entry": 3918,
+      "javascript-asset": 2971,
+      "artifact": 707,
+      "source-map": 512,
+      "javascript-module": 35,
+      "native-addon": 26
+    },
+    "limitations": [
+      "Caller-selected source analysis leaves 5394 inventoried files outside analysis scope. Inventory identity covers the complete artifact; relationships through unselected sources remain unknown.",
+      "CommonJS and ESM binding relationships were recovered from inert syntax and resolved only within the inventoried artifact container.",
+      "Graph coverage is incomplete; unavailable facts remain explicit and must not be read as absence.",
+      "JavaScript and HTML were parsed as inert text; bundle bootstrap code was never executed.",
+      "Static imports, entrypoints, workers, endpoints, and storage relationships do not prove runtime execution.",
+      "Static paths and relationships may remain unresolved when expressions are dynamic or obfuscated.",
+      "Webpack/Rspack factories were recovered from AST literals; REA did not invoke push handlers or bundle bootstrap code."
+    ],
+    "run": {
+      "command": [
+        "D:/ProgramData/node/node.exe",
+        "C:/Users/myxua/AppData/Roaming/npm/node_modules/rea-agents/scripts/rea.mjs",
+        "analyze-javascript-application",
+        "D:\\ProgramData\\Microsoft VS Code\\7debcd0e2a\\resources\\app",
+        "--format",
+        "json",
+        "--source-path",
+        "out/vs/code/electron-browser/workbench/workbench.js",
+        "--source-path",
+        "out/vs/workbench/workbench.desktop.main.js",
+        "--max-semantic-nodes",
+        "30000",
+        "--max-semantic-nodes-per-file",
+        "30000",
+        "--max-heap-mb",
+        "2048",
+        "--analysis-timeout-ms",
+        "900000"
+      ],
+      "started": "2026-10-16T12:01:42+08:00",
+      "finished": "2026-10-16T12:02:16+08:00",
+      "elapsed_seconds": 34,
+      "returncode": 0
+    },
+    "purpose": "渲染进程 workbench 侧静态分析（bootstrap workbench.js + 19.4MB workbench.desktop.main.js），补主进程分析未覆盖的渲染入口。",
+    "parse_outcome": {
+      "out/vs/code/electron-browser/workbench/workbench.js": {
+        "bytes": 34336,
+        "parse_status": "complete",
+        "authority": "artifact-bytes"
+      },
+      "out/vs/workbench/workbench.desktop.main.js": {
+        "bytes": 19375036,
+        "parse_status": "failed",
+        "authority": "artifact-bytes"
+      }
+    },
+    "key_finding": "workbench.desktop.main.js（19,375,036 字节 minified AMD bundle）parse_status=failed：超出 analyze-javascript-application 的 AST 解析能力，仅以 javascript-asset 入册（artifact-bytes）。渲染 workbench 内部结构（编辑器/终端 UI 模块）在本次静态分析中不可见；bootstrap workbench.js 可解析，但恢复出的模块均为 TS __helpers 辅助函数，无业务逻辑。",
+    "followups": [
+      "sessions.desktop.main.js（约 19.9MB）与 extensionHostWorkerMain.js 预计同样超解析上限，重跑前先确认 REA 是否支持分片",
+      "原生 .node 模块需 Rizin/Ghidra 引擎（analyze-javascript-application 不覆盖）"
+    ]
+  },
+  "rea_aux_processes_analysis": {
+    "evidence_id": "ev_99120eb7ab468de3bd31805ac80e97c01d2bf8ce1059c2ca8c0cdf485807c622",
+    "authority": "shipped-artifact",
+    "confidence": "derived",
+    "subject": {
+      "name": "app",
+      "digest": {
+        "sha256": "5330167c8ff770a8c8c3100a31602302f8f5f71ac9b9ecf0931655dd62409b6c"
+      },
+      "local_path": "D:\\ProgramData\\Microsoft VS Code\\7debcd0e2a\\resources\\app",
+      "format": "directory",
+      "architecture": null
+    },
+    "provider": {
+      "id": "rea-javascript-application",
+      "name": "REA JavaScript application analyzer",
+      "version": "1"
+    },
+    "parameters": {
+      "format": "auto",
+      "integrity_policy": "fail",
+      "max_semantic_nodes": 16000,
+      "max_semantic_nodes_per_file": 8000,
+      "source_paths": [
+        "out/vs/code/electron-utility/sharedProcess/sharedProcessMain.js",
+        "out/vs/platform/agentHost/node/agentHostMain.js",
+        "out/vs/code/node/cliProcessMain.js"
+      ],
+      "max_heap_mb": 2048,
+      "analysis_timeout_ms": 600000
+    },
+    "statistics": {
+      "relevant_files": 5396,
+      "nested_asar_containers": 1,
+      "text_bytes_read": 4651767,
+      "invalid_utf8_files": 0,
+      "parsed_javascript_files": 3,
+      "visited_ast_nodes": 1126807,
+      "findings": 761,
+      "modules": 0,
+      "parse_failures": 0
+    },
+    "electron_summary": {
+      "browser_windows": 0,
+      "explicit_web_preferences": 0,
+      "preload_entrypoints": 0,
+      "context_bridge_apis": 0,
+      "exposed_api_members": 0,
+      "ipc": {
+        "operations": 0,
+        "literal_channels": 0,
+        "dynamic_channel_operations": 0,
+        "renderer_transmissions": 0,
+        "renderer_listeners": 0,
+        "main_handlers": 0,
+        "paired_renderer_transmissions": 0,
+        "ambiguous_renderer_transmissions": 0,
+        "unpaired_literal_renderer_transmissions": 0
+      },
+      "sender_validation_observations": 0,
+      "utility_processes": 0,
+      "resolved_utility_entrypoints": 0,
+      "native_addon_bindings": 0,
+      "resolved_native_addon_bindings": 0
+    },
+    "graph": {
+      "nodes": 13900,
+      "edges": 15472,
+      "coverage": {
+        "status": "partial",
+        "truncated": false,
+        "omitted_count": null,
+        "limits": []
+      }
+    },
+    "semantic_graph": {
+      "nodes": 16000,
+      "relations": 47,
+      "coverage": {
+        "status": "partial",
+        "truncated": true,
+        "omitted_nodes": null,
+        "omitted_relations": null,
+        "limits": [
+          {
+            "name": "semantic_graph_file_node_ceiling",
+            "value": 8000,
+            "unit": "items"
+          },
+          {
+            "name": "semantic_graph_node_ceiling",
+            "value": 16000,
+            "unit": "items"
+          }
+        ],
+        "families": [
+          {
+            "family": "boundary",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 4009
+          },
+          {
+            "family": "call-flow",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 54236
+          },
+          {
+            "family": "child-process",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 4009
+          },
+          {
+            "family": "closure",
+            "status": "partial",
+            "retained_relations": 47,
+            "omitted_relations": null,
+            "unknown_id_count": 4009
+          },
+          {
+            "family": "configuration",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 4009
+          },
+          {
+            "family": "data-flow",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 4830
+          },
+          {
+            "family": "event",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 4009
+          },
+          {
+            "family": "object-flow",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 105115
+          },
+          {
+            "family": "promise-ownership",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 4009
+          },
+          {
+            "family": "request",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 4009
+          },
+          {
+            "family": "resource-lifecycle",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 4009
+          },
+          {
+            "family": "timer",
+            "status": "partial",
+            "retained_relations": 0,
+            "omitted_relations": null,
+            "unknown_id_count": 4038
+          }
+        ]
+      }
+    },
+    "integrity_contradictions": [],
+    "source_selection": {
+      "requested_paths": [
+        "out/vs/code/electron-utility/sharedProcess/sharedProcessMain.js",
+        "out/vs/platform/agentHost/node/agentHostMain.js",
+        "out/vs/code/node/cliProcessMain.js"
+      ],
+      "unselected_file_count": 5393
+    },
+    "selected_modules": [
+      {
+        "requested_path": "out/vs/platform/agentHost/node/agentHostMain.js",
+        "node_id": "jag_node_985b622aef113614aa2cbe88b7a1eb8b059267347d2fb62d138c775ab69461aa",
+        "module_format": "esm",
+        "import_relationships": 128,
+        "export_relationships": 33,
+        "non_helper_exports": [
+          "default"
+        ],
+        "export_names_are_ts_helpers_only": false,
+        "location": {
+          "available": true,
+          "value": {
+            "kind": "source-range",
+            "source": "out/vs/platform/agentHost/node/agentHostMain.js",
+            "start": {
+              "line": 1,
+              "column": 0
+            },
+            "end": {
+              "line": 1260,
+              "column": 0
+            }
+          }
+        }
+      },
+      {
+        "requested_path": "out/vs/code/electron-utility/sharedProcess/sharedProcessMain.js",
+        "node_id": "jag_node_d5973593e1a8dab0d88eea5536a975707cfcaa779a9aac6c6d5e4ba195cb8457",
+        "module_format": "esm",
+        "import_relationships": 89,
+        "export_relationships": 34,
+        "non_helper_exports": [
+          "default",
+          "main"
+        ],
+        "export_names_are_ts_helpers_only": false,
+        "location": {
+          "available": true,
+          "value": {
+            "kind": "source-range",
+            "source": "out/vs/code/electron-utility/sharedProcess/sharedProcessMain.js",
+            "start": {
+              "line": 1,
+              "column": 0
+            },
+            "end": {
+              "line": 555,
+              "column": 0
+            }
+          }
+        }
+      },
+      {
+        "requested_path": "out/vs/code/node/cliProcessMain.js",
+        "node_id": "jag_node_efc2189b0c75a2cce94e8744a9a02360e0aba38f539a572f3cc26e47ae686d86",
+        "module_format": "esm",
+        "import_relationships": 39,
+        "export_relationships": 34,
+        "non_helper_exports": [
+          "default",
+          "main"
+        ],
+        "export_names_are_ts_helpers_only": false,
+        "location": {
+          "available": true,
+          "value": {
+            "kind": "source-range",
+            "source": "out/vs/code/node/cliProcessMain.js",
+            "start": {
+              "line": 1,
+              "column": 0
+            },
+            "end": {
+              "line": 495,
+              "column": 0
+            }
+          }
+        }
+      }
+    ],
+    "node_kinds": {
+      "unknown": 5393,
+      "asar-entry": 3918,
+      "javascript-asset": 2971,
+      "artifact": 707,
+      "source-map": 514,
+      "javascript-module": 273,
+      "endpoint": 96,
+      "native-addon": 26,
+      "storage": 1,
+      "worker": 1
+    },
+    "limitations": [
+      "Caller-selected source analysis leaves 5393 inventoried files outside analysis scope. Inventory identity covers the complete artifact; relationships through unselected sources remain unknown.",
+      "CommonJS and ESM binding relationships were recovered from inert syntax and resolved only within the inventoried artifact container.",
+      "Electron API identity follows proven lexical module aliases and structurally verified module-namespace interop. Other reassignments, dynamic selections, and visibly overwritten namespace members are unresolved; missing findings do not establish absence. Arbitrary call side effects and runtime registration are not evaluated.",
+      "Graph coverage is incomplete; unavailable facts remain explicit and must not be read as absence.",
+      "JavaScript and HTML were parsed as inert text; bundle bootstrap code was never executed.",
+      "Static imports, entrypoints, workers, endpoints, and storage relationships do not prove runtime execution.",
+      "Static paths and relationships may remain unresolved when expressions are dynamic or obfuscated.",
+      "Webpack/Rspack factories were recovered from AST literals; REA did not invoke push handlers or bundle bootstrap code."
+    ],
+    "run": {
+      "command": [
+        "D:/ProgramData/node/node.exe",
+        "C:/Users/myxua/AppData/Roaming/npm/node_modules/rea-agents/scripts/rea.mjs",
+        "analyze-javascript-application",
+        "D:\\ProgramData\\Microsoft VS Code\\7debcd0e2a\\resources\\app",
+        "--format",
+        "json",
+        "--source-path",
+        "out/vs/code/electron-utility/sharedProcess/sharedProcessMain.js",
+        "--source-path",
+        "out/vs/platform/agentHost/node/agentHostMain.js",
+        "--source-path",
+        "out/vs/code/node/cliProcessMain.js",
+        "--max-semantic-nodes",
+        "16000",
+        "--max-semantic-nodes-per-file",
+        "8000",
+        "--max-heap-mb",
+        "2048",
+        "--analysis-timeout-ms",
+        "600000"
+      ],
+      "started": "2026-10-16T12:02:16+08:00",
+      "finished": "2026-10-16T12:03:21+08:00",
+      "elapsed_seconds": 65,
+      "returncode": 0
+    },
+    "purpose": "辅助进程三入口（sharedProcessMain / agentHostMain / cliProcessMain）静态分析，覆盖 CLI-server 与 remote-agent 宿主侧；这是 remote 研究的直接证据源。",
+    "endpoint_candidates": {
+      "endpoint_nodes": 96,
+      "unique_labels": 73,
+      "classification_counts": {
+        "candidate": 66,
+        "literal": 7
+      },
+      "authority_note": "全部条目为静态分析产物，authority 均为推断级，不构成运行时可达性或注册主张。candidate=static-relationship-inference（由调用形态推断的候选）；literal=ast-static-analysis（该字符串以字面量形式出现在被解析代码中，是字符串存在的实证、仍非运行时行为证明）。",
+      "candidates": [
+        {
+          "label": "/",
+          "classification": "literal",
+          "endpoint_kind": "route",
+          "mechanism": "property:path"
+        },
+        {
+          "label": "/hooks",
+          "classification": "literal",
+          "endpoint_kind": "route",
+          "mechanism": "property:path"
+        },
+        {
+          "label": "/mcp",
+          "classification": "literal",
+          "endpoint_kind": "route",
+          "mechanism": "property:path"
+        },
+        {
+          "label": "/skills",
+          "classification": "literal",
+          "endpoint_kind": "route",
+          "mechanism": "property:path"
+        },
+        {
+          "label": "/upgrade",
+          "classification": "literal",
+          "endpoint_kind": "route",
+          "mechanism": "property:path"
+        },
+        {
+          "label": "127.0.0.1",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:YS.open"
+        },
+        {
+          "label": "3",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:i.get"
+        },
+        {
+          "label": "EnableAutoMerge",
+          "classification": "literal",
+          "endpoint_kind": "network",
+          "mechanism": "graphql:mutation"
+        },
+        {
+          "label": "PATH",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:get"
+        },
+        {
+          "label": "account/login/start",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:r.request"
+        },
+        {
+          "label": "account/logout",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.request"
+        },
+        {
+          "label": "account/rateLimits/read",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.request"
+        },
+        {
+          "label": "account/read",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.request"
+        },
+        {
+          "label": "bash",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:jt.get"
+        },
+        {
+          "label": "config/batchWrite",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:client.request/call:i.request"
+        },
+        {
+          "label": "config/mcpServer/reload",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:a.client.request"
+        },
+        {
+          "label": "config/read",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.client.request/call:i.request/call:t.client.request"
+        },
+        {
+          "label": "day",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.get"
+        },
+        {
+          "label": "fish",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:jt.get"
+        },
+        {
+          "label": "fish-login",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:jt.get"
+        },
+        {
+          "label": "forwardagent",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:n.get"
+        },
+        {
+          "label": "getAuthStatus",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.request"
+        },
+        {
+          "label": "globalknownhostsfile",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:n.get"
+        },
+        {
+          "label": "hooks/list",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.request/call:r.request"
+        },
+        {
+          "label": "hostname",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:n.get"
+        },
+        {
+          "label": "hour",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.get"
+        },
+        {
+          "label": "identityagent",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:n.get"
+        },
+        {
+          "label": "initialize",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:p.request"
+        },
+        {
+          "label": "mcpServer/resource/read",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:p.client.request"
+        },
+        {
+          "label": "mcpServer/tool/call",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:p.client.request"
+        },
+        {
+          "label": "mcpServerStatus/list",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.request"
+        },
+        {
+          "label": "minute",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.get"
+        },
+        {
+          "label": "model/list",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:t.client.request"
+        },
+        {
+          "label": "month",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.get"
+        },
+        {
+          "label": "network endpoint",
+          "classification": "literal",
+          "endpoint_kind": "network",
+          "mechanism": "graphql:mutation/graphql:query"
+        },
+        {
+          "label": "network endpoint candidate",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.request/call:storageService.get"
+        },
+        {
+          "label": "onErrorOccurred",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.get"
+        },
+        {
+          "label": "onPostToolUse",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.get"
+        },
+        {
+          "label": "onPreToolUse",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.get"
+        },
+        {
+          "label": "onSessionEnd",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.get"
+        },
+        {
+          "label": "onSessionStart",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.get"
+        },
+        {
+          "label": "onUserPromptSubmitted",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.get"
+        },
+        {
+          "label": "port",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:n.get"
+        },
+        {
+          "label": "pwsh",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:jt.get"
+        },
+        {
+          "label": "pwsh-login",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:jt.get"
+        },
+        {
+          "label": "session",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:s.get"
+        },
+        {
+          "label": "skills/extraRoots/set",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.request"
+        },
+        {
+          "label": "skills/list",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:r.request"
+        },
+        {
+          "label": "storage.serviceMachineId",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.get"
+        },
+        {
+          "label": "stricthostkeychecking",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:n.get"
+        },
+        {
+          "label": "thread/archive",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:a.client.request/call:o.request"
+        },
+        {
+          "label": "thread/compact/start",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:f.client.request"
+        },
+        {
+          "label": "thread/fork",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:X.client.request"
+        },
+        {
+          "label": "thread/list",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.client.request"
+        },
+        {
+          "label": "thread/read",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:d.client.request"
+        },
+        {
+          "label": "thread/resume",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:l.client.request"
+        },
+        {
+          "label": "thread/rollback",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:X.client.request/call:client.request"
+        },
+        {
+          "label": "thread/settings/update",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:u.client.request"
+        },
+        {
+          "label": "thread/start",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:I.client.request/call:w.client.request"
+        },
+        {
+          "label": "thread/turns/list",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:d.client.request"
+        },
+        {
+          "label": "thread/unarchive",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:o.request"
+        },
+        {
+          "label": "thread/unsubscribe",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:client.request/call:l.client.request/call:o.client.request/call:r.client.request/call:s.client.request"
+        },
+        {
+          "label": "turn/interrupt",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:d.client.request"
+        },
+        {
+          "label": "turn/start",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:f.client.request"
+        },
+        {
+          "label": "turn/steer",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:d.client.request"
+        },
+        {
+          "label": "user",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:n.get"
+        },
+        {
+          "label": "userknownhostsfile",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:n.get"
+        },
+        {
+          "label": "weekday",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:e.get"
+        },
+        {
+          "label": "windows-pwsh",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:jt.get"
+        },
+        {
+          "label": "windows-pwsh-login",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:jt.get"
+        },
+        {
+          "label": "workspace",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:s.get"
+        },
+        {
+          "label": "zsh",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:jt.get"
+        },
+        {
+          "label": "zsh-login",
+          "classification": "candidate",
+          "endpoint_kind": "network",
+          "mechanism": "call:jt.get"
+        }
+      ]
+    },
+    "worker_and_storage_labels": {
+      "storage": [
+        "sqlite"
+      ]
+    },
+    "key_finding": "三个入口各导出 main（其余导出为 TS __helpers）；agentHost 主进程语义图把 max-semantic-nodes=16000 打满（call-flow unknown 需求 54236、object-flow 105115），关系仅保留 47 条 closure——关系级语义被截断，端点候选不受影响（来自图节点而非语义关系）。96 个端点节点（去重 73 个标签）勾勒出 CLI-server/remote-agent 的 API 面：thread/start·list·fork·resume·compact/start·unsubscribe、turn/steer·interrupt、model/list、skills/list、config/read·batchWrite、hooks/list、mcpServer/tool/call 等，另含 bash/pwsh/zsh/fish/windows-pwsh shell 与 SSH 连接字符串。",
+    "analysis_view_validation": {
+      "evidence_id": "ev_9e7793c66862296315b4269deaa2ecd0a3f88d2390fa5a330013e5cb7b04c0c5",
+      "provider": {
+        "id": "rea-analysis-view",
+        "name": "REA analysis view projection",
+        "version": "1"
+      },
+      "parent_evidence_id": "ev_99120eb7ab468de3bd31805ac80e97c01d2bf8ce1059c2ca8c0cdf485807c622",
+      "method": "inspect-analysis-view 支持 source.kind=inline（内嵌整份 Evidence JSON）；retained-evidence 跨 CLI 调用不可用（evidence_integrity_mismatch，会话级保留）；evidence-import 需 bundle（records+manifest），单份 Evidence 不适用。modules 分页视图验证可用。"
+    },
+    "followups": [
+      "提高 max-semantic-nodes（如 60000+）重跑 Run B 可得关系级语义图，Evidence 体积会显著超过 221MB",
+      "端点候选需运行时验证（CLI 协议握手实测）后才能升级为运行时实证"
+    ]
+  },
+  "source_files": [
+    {
+      "path": "LICENSE.txt",
+      "sha256": "9480271317925265e806a9a196aaa33410a962fa9d4d1e248a4a5187bc8c9df9",
+      "bytes": 1088,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/LICENSE.txt"
+    },
+    {
+      "path": "src/vs/platform/files/common/files.ts",
+      "sha256": "501d9d5c97ed86f225f1c6e7cebd16879650f0dc313fb1afdaa0749bd3bcecb7",
+      "bytes": 50848,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/platform/files/common/files.ts"
+    },
+    {
+      "path": "src/vs/platform/files/common/fileService.ts",
+      "sha256": "8523d49df7a666ed9ee57aadb521e53886954b7255db590462721c5e4fc90e5d",
+      "bytes": 64921,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/platform/files/common/fileService.ts"
+    },
+    {
+      "path": "src/vs/platform/remote/common/remoteAgentConnection.ts",
+      "sha256": "77d942f3b279cf209ca6d909576f15cec279f6256979e12fbf828ab447cd9c0f",
+      "bytes": 34115,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/platform/remote/common/remoteAgentConnection.ts"
+    },
+    {
+      "path": "src/vs/platform/terminal/node/ptyHostService.ts",
+      "sha256": "1dd03ae3ecdc72906320a5370d0109d2a5671a806581fd14f56aed1bd6e82e9f",
+      "bytes": 19407,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/platform/terminal/node/ptyHostService.ts"
+    },
+    {
+      "path": "src/vs/server/node/remoteExtensionHostAgentServer.ts",
+      "sha256": "024564490f5c61a0e8de0f85c5a8cf98999cc3f94823de4a86a95c81b4bb0422",
+      "bytes": 34145,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/server/node/remoteExtensionHostAgentServer.ts"
+    },
+    {
+      "path": "src/vs/server/node/serverServices.ts",
+      "sha256": "470567750200c7156f08dc13a3169f2bcfa5b31b62f1610a1b3038b661fb60da",
+      "bytes": 31663,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/server/node/serverServices.ts"
+    },
+    {
+      "path": "src/vs/workbench/api/browser/mainThreadLanguageFeatures.ts",
+      "sha256": "a926a04a8fe4f3d4737385922b7e80cf3a357a82a6c3498c5a1cf500a501c188",
+      "bytes": 66807,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/api/browser/mainThreadLanguageFeatures.ts"
+    },
+    {
+      "path": "src/vs/workbench/api/common/extHost.api.impl.ts",
+      "sha256": "6788185839c148043d1d9ee8e5fd573720b62fd2aa65df03c54203936fc80911",
+      "bytes": 133602,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/api/common/extHost.api.impl.ts"
+    },
+    {
+      "path": "src/vs/workbench/contrib/terminal/browser/terminalInstance.ts",
+      "sha256": "0814b324675678eb11096cbd4d3e4ec864aadc290da5cd352c7fe50e53f3ae4d",
+      "bytes": 126649,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/contrib/terminal/browser/terminalInstance.ts"
+    },
+    {
+      "path": "src/vs/workbench/contrib/terminal/browser/xterm/xtermTerminal.ts",
+      "sha256": "88cc9f3fe733e845720981c037d7e648d7331f9a5f263719c1b4eb858bb1eefc",
+      "bytes": 50616,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/contrib/terminal/browser/xterm/xtermTerminal.ts"
+    },
+    {
+      "path": "src/vs/workbench/services/extensions/common/abstractExtensionService.ts",
+      "sha256": "32ef155ea42727e3f94809cf96f321bc86fbeaaa30ecc80b11a5dcb19a74be83",
+      "bytes": 68484,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/services/extensions/common/abstractExtensionService.ts"
+    },
+    {
+      "path": "src/vs/workbench/services/extensions/common/extensionHostProtocol.ts",
+      "sha256": "f30c082c4681c126e1ee65c0cbaf3a7aa78c49065ac18336cba995ea0429d7bc",
+      "bytes": 4816,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/services/extensions/common/extensionHostProtocol.ts"
+    },
+    {
+      "path": "src/vs/workbench/services/extensions/common/remoteExtensionHost.ts",
+      "sha256": "60bab515f8f9db98f7222431926fcc803a8b2a25d6aace300e8473a23acd9372",
+      "bytes": 12629,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/services/extensions/common/remoteExtensionHost.ts"
+    },
+    {
+      "path": "src/vs/workbench/services/files/common/elevatedFileService.ts",
+      "sha256": "266f05da4f466f2268a67ab5953882c45b080b603bc45d731bb8a7e4622070d0",
+      "bytes": 1296,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/services/files/common/elevatedFileService.ts"
+    },
+    {
+      "path": "src/vs/workbench/services/remote/common/remoteFileSystemProviderClient.ts",
+      "sha256": "f05ee2adcac16352657076435300de15114475eb7913d261b8630d598ec5f776",
+      "bytes": 2717,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/services/remote/common/remoteFileSystemProviderClient.ts"
+    },
+    {
+      "path": "src/vs/workbench/services/textfile/common/textFileEditorModel.ts",
+      "sha256": "a842b4305f07da7939ab3a633079a5f19f954bca205ff654eeb101f41cdafdea",
+      "bytes": 44647,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/services/textfile/common/textFileEditorModel.ts"
+    },
+    {
+      "path": "src/vs/workbench/services/workingCopy/common/workingCopyService.ts",
+      "sha256": "a83ad8b64d235a17f10a3da3fc8387d569cd5aa926b604fdbddce5da0a52f0eb",
+      "bytes": 11529,
+      "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/services/workingCopy/common/workingCopyService.ts"
+    }
+  ],
+  "research": {
+    "extensions": {
+      "schema_version": 1,
+      "scope": "VS Code 插件系统与 WorkNode 适配研究；只读源码验证与方案，未修改应用代码",
+      "date": "2026-10-16",
+      "target": {
+        "product": "Visual Studio Code",
+        "version": "1.138.0",
+        "commit": "7debcd0e2acdea1c52de81bf9ee1620444407dda",
+        "installed_app": "D:/ProgramData/Microsoft VS Code/7debcd0e2a/resources/app",
+        "source_root": "E:/WorkBuddy/.worknode/research/rea-vscode/source",
+        "identity_basis": "根代理提供的已确认目标与对应提交源码。本分工没有另跑 REA，也没有运行目标扩展。",
+        "evidence_boundary": "源码静态事实与官方文档事实。运行时性能、扩展实际兼容性和进程隔离效果均未测量。REA 制品 Evidence ID 由根代理报告关联，不能把本分工源码观察冒充 REA 运行时证据。"
+      },
+      "executive_conclusion": {
+        "type": "design_inference",
+        "text": "适配 VS Code 的插件架构思想，而不是把围栏注册表当作 VSIX 运行时。先做原生 WorkNode manifest、声明贡献点、命令总线和延迟激活；随后以独立进程宿主连接现有任务、终端、编辑器、MCP 与 AI 协助。围栏继续作为文档内组件。任意 VSIX 兼容不应作为首期承诺。",
+        "supported_by": [
+          "VSC-API",
+          "VSC-ACTIVATION",
+          "VSC-HOST",
+          "WN-FENCE",
+          "WN-EDIT",
+          "WN-MCP",
+          "LICENSE-BOUNDARY"
+        ]
+      },
+      "facts": [
+        {
+          "id": "VSC-API",
+          "type": "source_observation",
+          "claim": "VS Code 向扩展提供按领域划分的宿主 API，并把文档、命令、终端、树、Webview、语言能力等服务注册为可 RPC 访问的角色；兼容 vscode 不等于只实现一个编辑器组件。",
+          "sources": [
+            {
+              "path": "source/src/vs/workbench/api/common/extHost.api.impl.ts",
+              "line": 150,
+              "detail": "createApiFactoryAndRegisterActors"
+            },
+            {
+              "path": "source/src/vs/workbench/api/common/extHost.api.impl.ts",
+              "line": 209,
+              "detail": "ExtHostDocumentsAndEditors、Commands、TerminalService 等角色注册"
+            },
+            {
+              "path": "source/src/vs/workbench/api/common/extHost.api.impl.ts",
+              "line": 230,
+              "detail": "TreeViews、Diagnostics、LanguageFeatures、FileSystem、SCM、Webviews 等角色"
+            },
+            {
+              "path": "source/src/vs/workbench/api/common/extHost.api.impl.ts",
+              "line": 374,
+              "detail": "commands.registerCommand 返回 Disposable"
+            },
+            {
+              "path": "source/src/vs/workbench/api/common/extHost.api.impl.ts",
+              "line": 751,
+              "detail": "languages.registerCompletionItemProvider"
+            },
+            {
+              "path": "source/src/vs/workbench/api/common/extHost.api.impl.ts",
+              "line": 958,
+              "detail": "OutputChannel、WebviewPanel、Terminal、TreeView"
+            },
+            {
+              "path": "source/src/vs/workbench/api/common/extHost.api.impl.ts",
+              "line": 1145,
+              "detail": "workspace 命名空间"
+            },
+            {
+              "path": "source/src/vs/workbench/api/common/extHost.api.impl.ts",
+              "line": 1387,
+              "detail": "registerFileSystemProvider"
+            }
+          ]
+        },
+        {
+          "id": "VSC-ACTIVATION",
+          "type": "source_observation",
+          "claim": "激活按事件处理：已完成扫描后，无扩展关心的事件立即返回；有订阅者时才分发给宿主。初始化尚未完成时等待安装扫描，立即型事件有单独分支。",
+          "sources": [
+            {
+              "path": "source/src/vs/workbench/services/extensions/common/abstractExtensionService.ts",
+              "line": 989,
+              "detail": "activateByEvent 与 containsActivationEvent 快速返回"
+            },
+            {
+              "path": "source/src/vs/workbench/services/extensions/common/abstractExtensionService.ts",
+              "line": 1023,
+              "detail": "_activateByEvent 向宿主分发；远端未就绪的立即型事件延期"
+            },
+            {
+              "url": "https://code.visualstudio.com/api/references/activation-events",
+              "detail": "官方文档：onCommand/onLanguage/onView/onFileSystem 等；声明的 command/language/view 在现代版本可隐式激活"
+            }
+          ]
+        },
+        {
+          "id": "VSC-HOST",
+          "type": "source_and_documentation_observation",
+          "claim": "扩展宿主存在本地进程、本地 WebWorker、远端等运行位置。初始协议携带工作区、扩展快照及事件、环境、远端标识和版本。把插件放在工作区一侧与 UI 一侧区分，是远程开发的基础之一。",
+          "sources": [
+            {
+              "path": "source/src/vs/workbench/services/extensions/common/abstractExtensionService.ts",
+              "line": 542,
+              "detail": "按 LocalProcess/LocalWebWorker/Remote 筛选扩展"
+            },
+            {
+              "path": "source/src/vs/workbench/services/extensions/common/extensionHostProtocol.ts",
+              "line": 12,
+              "detail": "IExtensionDescriptionSnapshot 与 activationEvents"
+            },
+            {
+              "path": "source/src/vs/workbench/services/extensions/common/extensionHostProtocol.ts",
+              "line": 28,
+              "detail": "IExtensionHostInitData"
+            },
+            {
+              "path": "source/src/vs/workbench/services/extensions/common/extensionHostProtocol.ts",
+              "line": 55,
+              "detail": "remote、consoleForward、uiKind"
+            },
+            {
+              "url": "https://code.visualstudio.com/api/advanced-topics/extension-host",
+              "detail": "官方文档列出 Node 本地/远端、Browser WebWorker 及 extensionKind 工作区/UI 偏好"
+            }
+          ]
+        },
+        {
+          "id": "VSC-CRASH",
+          "type": "source_observation",
+          "claim": "宿主崩溃有独立跟踪与重启节流：最近 5 分钟达到 3 次崩溃后不再自动重启。此事实不能证明每个扩展拥有独立宿主或拥有安全沙箱。",
+          "sources": [
+            {
+              "path": "source/src/vs/workbench/services/extensions/common/abstractExtensionService.ts",
+              "line": 1545,
+              "detail": "ExtensionHostCrashTracker；TIME_LIMIT/CRASH_LIMIT 与 shouldAutomaticallyRestart"
+            }
+          ]
+        },
+        {
+          "id": "VSC-MANIFEST",
+          "type": "official_documentation_observation",
+          "claim": "扩展通过 package.json 声明版本/引擎、main/browser 入口、contributes、activationEvents、依赖、extensionKind 等。",
+          "inference": "manifest 声明的 UI 贡献可先注册描述，再按事件激活入口；不代表所有贡献均无需运行时代码。",
+          "sources": [
+            {
+              "url": "https://code.visualstudio.com/api/references/extension-manifest",
+              "detail": "Fields"
+            }
+          ]
+        },
+        {
+          "id": "VSC-UI-BOUNDARY",
+          "type": "official_documentation_observation",
+          "claim": "标准扩展 API 不允许直接访问 VS Code 主 UI DOM；自定义界面通过专门贡献点与 Webview。",
+          "sources": [
+            {
+              "url": "https://code.visualstudio.com/api/extension-capabilities/overview#no-dom-access",
+              "detail": "No DOM Access"
+            }
+          ]
+        },
+        {
+          "id": "WN-FENCE",
+          "type": "local_source_observation",
+          "claim": "当前 WorkNode 围栏插件是 Python 数据模型与全局注册表，核心是 render(content, ctx) 纯函数；还支持 compile、render_instance、container。模块导入会注册内置插件；渲染直接同步调用 plugin.render。它擅长文档内渲染与编译执行计划。",
+          "sources": [
+            {
+              "path": "E:/WorkBuddy/core/md_plugins/plugin.py",
+              "line": 28,
+              "detail": "MarkdownPlugin 字段与纯渲染约定"
+            },
+            {
+              "path": "E:/WorkBuddy/core/md_plugins/plugin.py",
+              "line": 97,
+              "detail": "register；同名覆盖"
+            },
+            {
+              "path": "E:/WorkBuddy/core/md_plugins/__init__.py",
+              "line": 37,
+              "detail": "import 即 register_builtins"
+            },
+            {
+              "path": "E:/WorkBuddy/core/md_plugins/process.py",
+              "line": 74,
+              "detail": "get(info) 后在 89 行同步 plugin.render；未知围栏保留普通代码块"
+            },
+            {
+              "path": "E:/WorkBuddy/core/md_plugins/builtins.py",
+              "line": 946,
+              "detail": "BUILTIN_PLUGINS 列表"
+            }
+          ]
+        },
+        {
+          "id": "WN-EDIT",
+          "type": "local_source_observation",
+          "claim": "插件已有公共复制/删除/设置/内容修改菜单；设置字段和插入模板各有一份静态表，尚未成为统一 manifest/schema 贡献。",
+          "sources": [
+            {
+              "path": "E:/WorkBuddy/ui/components/plugin_menu.py",
+              "line": 7,
+              "detail": "plugin_context_actions"
+            },
+            {
+              "path": "E:/WorkBuddy/ui/components/plugin_edit_dialog.py",
+              "line": 32,
+              "detail": "PARAMETER_FIELDS"
+            },
+            {
+              "path": "E:/WorkBuddy/ui/components/plugin_edit_dialog.py",
+              "line": 83,
+              "detail": "按规范名获取字段，并为已有额外参数提供通用字段"
+            },
+            {
+              "path": "E:/WorkBuddy/core/md_plugins/templates.py",
+              "line": 25,
+              "detail": "PluginTemplate"
+            },
+            {
+              "path": "E:/WorkBuddy/core/md_plugins/templates.py",
+              "line": 49,
+              "detail": "TEMPLATES"
+            }
+          ]
+        },
+        {
+          "id": "WN-BRIDGE",
+          "type": "local_source_observation",
+          "claim": "当前文档插件的 HTML 运行在 MarkdownPreview 中，交互由共享的 QWebChannel bridge 转成宿主信号。这是内置信任代码的集成方式，不可直接用作任意第三方 JS 的权限隔离。",
+          "sources": [
+            {
+              "path": "E:/WorkBuddy/ui/markdown_preview.py",
+              "line": 170,
+              "detail": "_JsBridge"
+            },
+            {
+              "path": "E:/WorkBuddy/ui/markdown_preview.py",
+              "line": 234,
+              "detail": "onExecuteClicked"
+            },
+            {
+              "path": "E:/WorkBuddy/ui/markdown_preview.py",
+              "line": 589,
+              "detail": "QWebChannel"
+            },
+            {
+              "path": "E:/WorkBuddy/ui/markdown_preview.py",
+              "line": 619,
+              "detail": "registerObject bridge"
+            }
+          ]
+        },
+        {
+          "id": "WN-MCP",
+          "type": "local_source_observation",
+          "claim": "当前外部 MCP 配置支持 stdio/http/sse，检查服务器参数并实际握手读取工具分页。它是 AI 工具接入点，不提供编辑器/菜单/视图等通用工作台插件 API。",
+          "sources": [
+            {
+              "path": "E:/WorkBuddy/core/ai_module/external_mcp.py",
+              "line": 8,
+              "detail": "normalize_servers 与内建名称保留"
+            },
+            {
+              "path": "E:/WorkBuddy/core/ai_module/external_mcp.py",
+              "line": 57,
+              "detail": "probe_server；initialize/list_tools"
+            },
+            {
+              "path": "E:/WorkBuddy/ui/ai_config_dialog.py",
+              "line": 826,
+              "detail": "MCP 服务探测入口"
+            }
+          ]
+        },
+        {
+          "id": "WN-AI",
+          "type": "local_source_observation",
+          "claim": "围栏 AI 已有统一的协助弹窗请求入口，确认时冻结选项、校验项目和源位置，取消时不启动执行。新的插件 API 应复用此入口，保留本次 codegraph 选择。",
+          "sources": [
+            {
+              "path": "E:/WorkBuddy/ui/plugin_ai_request.py",
+              "line": 7,
+              "detail": "request_plugin_ai"
+            },
+            {
+              "path": "E:/WorkBuddy/ui/plugin_ai_request.py",
+              "line": 19,
+              "detail": "confirmed 校验来源并 deepcopy 运行选项"
+            },
+            {
+              "path": "E:/WorkBuddy/ui/components/ai_assistant.py",
+              "line": 169,
+              "detail": "request_execution"
+            }
+          ]
+        },
+        {
+          "id": "LICENSE-BOUNDARY",
+          "type": "official_license_documentation_observation",
+          "claim": "Code - OSS 源码与 Microsoft VS Code 成品许可不同。Marketplace 不面向其他编辑器开放；Microsoft/关联方从 Marketplace 获取的扩展不得据此当作可在 WorkNode 使用的资源。第三方扩展逐项按其许可证、依赖、取得渠道核对，VSIX 只是包装格式。",
+          "sources": [
+            {
+              "path": "source/LICENSE.txt",
+              "line": 1,
+              "detail": "Code - OSS 对应源码 MIT 许可；复制实质代码需保留版权与许可"
+            },
+            {
+              "url": "https://code.visualstudio.com/docs/supporting/faq#_what-is-the-difference-between-the-vscode-repository-and-the-microsoft-visual-studio-code-distribution",
+              "detail": "源码 MIT 与成品 Microsoft product license 区别"
+            },
+            {
+              "url": "https://code.visualstudio.com/docs/supporting/faq#_can-i-use-a-microsoft-extension-outside-of-vs-code",
+              "detail": "Microsoft Marketplace 扩展使用边界"
+            },
+            {
+              "url": "https://code.visualstudio.com/docs/supporting/faq#_i-cant-access-the-visual-studio-marketplace-from-product--fill-in-the-blank--why-not",
+              "detail": "Marketplace 服务使用边界"
+            }
+          ],
+          "implementation_consequence": "不把直接接入 Visual Studio Marketplace 或复制 Remote Development 扩展/服务器当作方案；使用有授权的独立资源或开放协议实现。逐项清单仍需在选定扩展时执行。"
+        }
+      ],
+      "differences": [
+        {
+          "dimension": "作用范围",
+          "current_worknode": "文档内部的围栏渲染、参数与执行计划",
+          "vscode_pattern": "整个工作台的命令、视图、编辑器、语言、调试等贡献",
+          "adaptation": "工作台扩展包可贡献一个或多个围栏；围栏是扩展的一种能力，保留现有纯渲染内核"
+        },
+        {
+          "dimension": "发现与启用",
+          "current_worknode": "内置 Python 列表导入即注册；同名键可覆盖",
+          "vscode_pattern": "manifest 扫描与启用状态、激活事件、宿主运行位置分离",
+          "adaptation": "用户级/项目级启用、命名空间 ID、兼容检查、禁用原因、事件索引；禁用扩展不执行其入口"
+        },
+        {
+          "dimension": "配置与模板",
+          "current_worknode": "模型、模板、参数字段、菜单分散在各模块",
+          "vscode_pattern": "声明式 contributes 统一描述",
+          "adaptation": "manifest 的 fence schema/template 生成现有设置表与插入菜单；先迁移内置数据，避免马上改所有执行代码"
+        },
+        {
+          "dimension": "执行边界",
+          "current_worknode": "render 同步 Python 调用；HTML 使用共享桥",
+          "vscode_pattern": "API/RPC 宿主；标准扩展不直接访问工作台 DOM",
+          "adaptation": "第三方入口移出 Qt UI 进程；UI 贡献采用数据或单独 Webview，不开放 shared bridge"
+        },
+        {
+          "dimension": "AI 工具",
+          "current_worknode": "外部 MCP 已可握手接入 AI",
+          "vscode_pattern": "MCP 是众多插件贡献之一",
+          "adaptation": "把 MCP 视为工具服务适配器；禁止把 MCP 接入成功等同 VSIX 兼容"
+        }
+      ],
+      "proposed_manifest": {
+        "status": "design_proposal_not_existing_api",
+        "filename": "worknode-plugin.json",
+        "example": {
+          "id": "example.flutter-tools",
+          "version": "0.1.0",
+          "displayName": "Flutter 工作流",
+          "license": "MIT",
+          "engines": {
+            "worknode": "^1.0",
+            "pluginApi": "1"
+          },
+          "runtime": {
+            "kind": "python",
+            "entry": "plugin:activate",
+            "host": "workspace"
+          },
+          "activationEvents": [
+            "onCommand:example.flutter-tools.pubGet",
+            "onFence:flutterBuild"
+          ],
+          "capabilities": [
+            "workspace.read",
+            "tasks.execute",
+            "ui.notifications"
+          ],
+          "contributes": {
+            "commands": [
+              {
+                "id": "example.flutter-tools.pubGet",
+                "title": "更新 Flutter 依赖"
+              }
+            ],
+            "menus": {
+              "project/context": [
+                {
+                  "command": "example.flutter-tools.pubGet",
+                  "when": "workspace.hasPubspec"
+                }
+              ]
+            },
+            "configuration": {
+              "properties": {
+                "example.flutter-tools.sdkPath": {
+                  "type": "string",
+                  "scope": "user"
+                }
+              }
+            },
+            "fences": [
+              {
+                "name": "flutterBuild",
+                "schema": "schemas/build.json",
+                "template": "templates/build.md",
+                "renderer": "buildSummary"
+              }
+            ]
+          }
+        },
+        "notes": [
+          "engines 示例是拟议插件 API 版本，不是当前 WorkNode 产品已有版本。",
+          "runtime 可先只有 Python 子进程以利用现有技术栈；Node.js 是后续可选宿主，只有真正需要 JS 扩展时才引入。声明数据包无需 runtime。",
+          "manifest 只存声明，不嵌入凭据、不隐式 pip/npm 安装、不在扫描时执行安装脚本。",
+          "ID 必须带发布者命名空间；重复 ID/command/fence 报错或要求明确替换规则，避免当前 register 无提示覆盖。",
+          "capabilities 是宿主协议校验依据；普通 Python/Node 子进程仍可绕过协议访问操作系统，不可宣称它是安全沙箱。允许任意不可信代码前还需操作系统限制或仅接受可信插件。",
+          "host=ui/workspace 预留远程位置语义；首期仅本地工作区，不假装已经支持远端。"
+        ]
+      },
+      "proposed_minimum_api": [
+        {
+          "area": "lifecycle",
+          "surface": "activate(context), deactivate(); context.subscriptions.add(Disposable)",
+          "contract": "幂等激活；disable/uninstall/project-close 自动清理命令、视图、监听、任务；异步请求支持 cancel 与超时"
+        },
+        {
+          "area": "commands",
+          "surface": "commands.register(id, handler), commands.execute(id, args, invocation)",
+          "contract": "命令带 workspaceId/projectUri、来源、requestId；菜单、快捷键、围栏按钮和 AI 授权调用统一走命令总线；不得把任意字符串直接当 shell 命令"
+        },
+        {
+          "area": "configuration",
+          "surface": "configuration.get(section, scope); onDidChange; schema contribution",
+          "contract": "区分用户/项目/本次执行；schema 生成设置控件；运行选项快照不得回写项目默认配置"
+        },
+        {
+          "area": "workspace_and_documents",
+          "surface": "workspace.fs.read/stat/list; documents.open/snapshot/applyEdits(expectedVersion); events",
+          "contract": "URI 而非假定本地路径；修改校验文档版本、可撤销并走宿主保存；项目切换和旧响应不能覆盖新文档"
+        },
+        {
+          "area": "ui",
+          "surface": "ui.notify, ui.quickPick, views.registerTree, output.createChannel",
+          "contract": "用可序列化数据交给 Qt 宿主创建控件；不暴露 QWidget/内部 Python 对象或工作台 DOM。自定义 Webview 后续单独资源范围/CSP/消息方法白名单"
+        },
+        {
+          "area": "fences",
+          "surface": "fences.contribute(schema, template, rendererId); commands for actions",
+          "contract": "复用公共设置/复制/删除/修改；第三方 renderer 使用受限结构化结果或隔离页面。同步 render_markdown 不能直接塞异步远端调用：新增占位与缓存/修订校验的宿主适配层，保留纯 Python 内核"
+        },
+        {
+          "area": "tasks_and_terminal",
+          "surface": "tasks.run({executable,args,cwdUri,environmentRef}), jobs.events(jobId), jobs.cancel(jobId)",
+          "contract": "任务定义与交互终端区分；argv 不经字符串拼接；输出、退出码、取消、cwd 与运行位置关联同一 jobId；终端后端可后接 PTY"
+        },
+        {
+          "area": "ai",
+          "surface": "ai.requestAssistance({target,context,origin})",
+          "contract": "调用现有 request_plugin_ai/AIAssistant.request_execution；先让用户选择模型、权限、工具和代码图谱，确认后冻结；不开放插件直接绕过协助弹窗的 SDK 调用"
+        },
+        {
+          "area": "mcp_and_protocols",
+          "surface": "mcp.contributeServer, languageServers.contribute, debugAdapters.contribute",
+          "contract": "MCP 工具、LSP 语言服务、DAP 调试按独立协议适配；执行位置与工作区一致，均不需要先完成整个 vscode API 仿真"
+        },
+        {
+          "area": "storage_and_logs",
+          "surface": "storage.workspace/global; secrets.get/set refs; logger",
+          "contract": "扩展 ID 与工作区隔离；凭据不出现在 manifest/日志；激活/请求错误有扩展 ID、时间、相关 requestId，方便定位卡死或未回填"
+        }
+      ],
+      "host_design": {
+        "status": "design_proposal",
+        "diagram_text": "manifest scanner -> contribution/command registry -> activation manager -> extension host process -> versioned JSON-RPC -> WorkNode service adapters -> Qt UI / documents / jobs / AI / MCP",
+        "transport": "先用 stdio 或本地 IPC 的版本化 JSON-RPC，明确 framing、最大消息体、请求 ID、cancel、超时、错误码、心跳；stdout 专用协议，日志单独通道。可以复用已有 MCP 进程管理经验，但不用 MCP 假装全部工作台 API。",
+        "lifecycle": "discovered -> disabled/incompatible/registered -> activating -> active/failed -> deactivating；并发相同激活事件共享一个 future。代码运行失败不影响声明菜单可见性，菜单应显示失败原因与重试入口。",
+        "process_granularity": "首期可信内置代码保留原路径，第三方代码使用独立进程；可先每个启用插件一个子进程，资源开销实测后再决定按工作区共享。与 VS Code 具体宿主分组方式不要混同。",
+        "crash_policy": "标记该插件/请求失败、清理 pending 回调并将任务卡写入可重试错误状态；保留日志，限制自动重启次数；禁止无界重启和无界输出队列。",
+        "rendering": "不把第三方 HTML/JS 注入目前可访问 shared bridge 的 MarkdownPreview；受限渲染模型优先。需要任意 HTML 的插件放独立 WebEngine page/profile/消息代理，禁止取得通用 bridge。",
+        "isolation_limit": "独立进程主要改善故障与响应性。仅靠 JSON-RPC capability 检查不限制 Node/Python 本身的文件、网络与进程权限。",
+        "remote_readiness": "所有 workspace API 从第一版使用 URI + authority；UI 插件留本地，依赖源码/工具链的插件以后在远端 agent 运行。远端 agent、身份验证与分发另立方案，不复用专有 Remote 扩展包。"
+      },
+      "compatibility_strategy": [
+        {
+          "tier": 1,
+          "scope": "原生 WorkNode 包",
+          "recommendation": "首选，明确稳定 API；用一个 Flutter/鸿蒙工作流包验证命令、设置、终端任务和围栏整条链。"
+        },
+        {
+          "tier": 2,
+          "scope": "许可证允许的声明资源",
+          "recommendation": "选择性导入 snippets、主题、TextMate grammar、语言配置等；逐项 schema 转换和效果校验，包中代码不执行；许可证及资源来源单列记录。"
+        },
+        {
+          "tier": 3,
+          "scope": "LSP/DAP/MCP 服务",
+          "recommendation": "复用协议服务端，而非搬 VS Code 的扩展客户端；在 WorkNode 自己实现语言/调试/AI 工具的 UI 和进程适配。"
+        },
+        {
+          "tier": 4,
+          "scope": "有限 vscode API shim",
+          "recommendation": "只有选定一两个可授权且需求价值高的扩展后再评估；列出它们实际使用的 API/命令/服务、Node 版本与 native ABI。先做兼容扫描并对缺失 API 明确拒绝，不使用静默 no-op 假装成功。"
+        },
+        {
+          "tier": 5,
+          "scope": "整个 Code - OSS 工作台嵌入或分叉",
+          "recommendation": "作为重产品路线单独评估：Electron+Node 工作台与当前 Qt/Python 生命周期、发布和维护成本明显不同；不是换用 Monaco 就自然获得。当前证据不支持把它作为低成本迁移。"
+        }
+      ],
+      "implementation_phases": [
+        {
+          "phase": "P0",
+          "goal": "统一原生插件描述与宿主命令入口",
+          "proposed_files": [
+            "core/extensions/manifest.py",
+            "core/extensions/registry.py",
+            "core/extensions/commands.py",
+            "ui/extensions/settings_adapter.py",
+            "ui/extensions/menu_adapter.py"
+          ],
+          "integration_points": [
+            "core/md_plugins/plugin.py",
+            "core/md_plugins/templates.py",
+            "ui/components/plugin_edit_dialog.py",
+            "ui/components/plugin_menu.py",
+            "ui/plugin_ai_request.py"
+          ],
+          "acceptance": [
+            "迁移至少 tasklist、powershell 两种内置描述后，插入模板、参数设置、公共菜单行为和原有围栏序列化保持一致。",
+            "未知/禁用插件围栏仍按普通代码块显示，可编辑且不丢源码；重复 ID/不兼容 API 给明确错误。",
+            "安装、扫描、打开项目仅加载声明；测试插件入口中放置 import 时异常，未触发相关命令/围栏前不执行入口。",
+            "同一命令可从菜单和围栏按钮调用；项目切换后旧请求不会操作新项目。",
+            "第三方插件未勾选启用时不启动宿主；AI 与 codegraph 默认开关保持用户控制。"
+          ]
+        },
+        {
+          "phase": "P1",
+          "goal": "独立宿主与故障可恢复",
+          "proposed_files": [
+            "core/extensions/activation.py",
+            "core/extensions/protocol.py",
+            "core/extensions/host.py",
+            "core/extensions/adapters.py",
+            "ui/extensions/manager.py"
+          ],
+          "acceptance": [
+            "同一激活事件并发触发两次只激活一次；未匹配事件不激活无关插件。",
+            "示例插件执行慢任务时主窗口仍可编辑、取消和切换；记录 UI 响应时间实测结果，不先宣称固定性能。",
+            "终止插件进程后相关 job 和 pending 请求进入明确失败状态，其他插件/文档继续使用；自动重启达到阈值后停止并可手动恢复。",
+            "禁用插件会清理命令、菜单、视图、监听；关闭项目后回调不会写回过期任务或错误会话。",
+            "第三方渲染页面不能调用 shared QWebChannel 的执行槽；协议不认识的方法、超大消息与过期文档修订均被拒绝。",
+            "AI 围栏命令先显示协助弹窗，关闭取消无任务副作用；确认后后续节点沿用冻结配置且不能自动启用 codegraph。"
+          ]
+        },
+        {
+          "phase": "P2",
+          "goal": "能力包与有限兼容试点",
+          "proposed_files": [
+            "core/extensions/resources.py",
+            "core/extensions/language_adapter.py",
+            "core/extensions/debug_adapter.py",
+            "plugins/flutter-workflow/worknode-plugin.json"
+          ],
+          "acceptance": [
+            "首个 Flutter/鸿蒙包完成 pub get -> 构建 -> 安装任务链，任务退出码与日志均可回溯；签名与 bundleName 改动仍按现有 lesson 规则显式提示。",
+            "一个授权清晰的纯片段/主题资源包可无代码导入、导出与卸载；无法转换的贡献列出原因。",
+            "一个 LSP 服务可在同文档修订上提供补全、定义、诊断；崩溃与重连不丢未保存编辑。",
+            "选定 JS 扩展才新增 shim 兼容矩阵；未实现 API 报错清晰，不能仅以 activate 成功作为兼容通过。"
+          ]
+        }
+      ],
+      "observability": [
+        "每个插件：安装版本/来源/许可证、API 兼容结果、启用范围、宿主位置/PID、状态、激活事件和激活耗时。",
+        "每个请求：requestId/jobId、插件 ID、工作区、命令、开始/完成/取消时间、耗时、错误与对应日志。",
+        "宿主健康：CPU/RSS、无响应时长、崩溃次数、重启次数、待处理请求数、输出队列与丢弃/截断计数。",
+        "编辑和 AI：文档版本拒绝数、错误来源回填拒绝数、AI 协助取消/确认以及最终冻结选项。敏感参数应脱敏。",
+        "验收优先看实际用户链路与故障恢复，不把插件数量、握手成功或静态字符串命中当作整体兼容率。"
+      ],
+      "unresolved": [
+        {
+          "question": "哪些具体第三方 VS Code 扩展是用户必须保留的？",
+          "status": "unknown",
+          "impact": "没有目标清单无法计算兼容 API 覆盖、许可证边界和真实移植工期。当前方案可以先完成原生契约。"
+        },
+        {
+          "question": "Python/Node 子进程宿主的内存与激活性能",
+          "status": "not_measured",
+          "impact": "每插件进程与按工作区共享的取舍需基准，不能从 VS Code 静态源码推断。"
+        },
+        {
+          "question": "是否允许运行不可信任第三方代码",
+          "status": "product_decision_required_later",
+          "impact": "独立进程本身不是权限沙箱。若需要，应安排操作系统级限制并单独验收。"
+        },
+        {
+          "question": "远端插件热更新、会话恢复及跨版本协议",
+          "status": "design_only",
+          "impact": "本分工未实现或运行远端，须与根代理远程开发结论合并。"
+        },
+        {
+          "question": "已安装 VS Code 扩展在本机的实际运行行为",
+          "status": "not_observed",
+          "impact": "未安装、启动或探测任何用户扩展，本文不构成动态兼容测试。"
+        }
+      ],
+      "checklist": [
+        {
+          "question": "VS Code 插件 API、贡献与激活结构",
+          "status": "answered_statically"
+        },
+        {
+          "question": "WorkNode 当前插件现状与差距",
+          "status": "answered_for_reviewed_paths"
+        },
+        {
+          "question": "最小插件 API、manifest、宿主和兼容策略",
+          "status": "design_delivered_not_implemented"
+        },
+        {
+          "question": "许可与 Marketplace 边界",
+          "status": "documented_general_boundary_specific_extensions_pending"
+        },
+        {
+          "question": "阶段与可执行验收点",
+          "status": "delivered"
+        }
+      ]
+    },
+    "remote": {
+      "topic": "VS Code 远程开发到 WorkNode 的适配研究",
+      "date": "2026-10-16",
+      "target": {
+        "product": "VS Code",
+        "version": "1.138.0",
+        "commit": "7debcd0e2acdea1c52de81bf9ee1620444407dda",
+        "method": "父任务的 REA 发行物检查为背景；本分支仅核对同 commit 官方公开源码与 WorkNode 当前源码。没有连接远程主机、WSL、SSH 或实际启动远程 Agent。",
+        "limitations": [
+          "公开 Code-OSS 源码不能证明微软专有 Remote 扩展的全部实现。",
+          "以下 observation 是静态源码事实；proposal 是建议，尚未实现或运行验证。",
+          "首次尝试的 src/vs/server/node/remoteAgentServer.ts 在固定 commit 返回 404；经入口 import 核对后读取实际存在的 serverServices.ts，没有把猜测路径当作证据。"
+        ]
+      },
+      "sources": [
+        {
+          "id": "vs-remote-host",
+          "path": ".worknode/research/rea-vscode/source/src/vs/workbench/services/extensions/common/remoteExtensionHost.ts",
+          "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/services/extensions/common/remoteExtensionHost.ts",
+          "lines": [
+            95,
+            104,
+            129,
+            137,
+            207,
+            237
+          ],
+          "sha256": "60bab515f8f9db98f7222431926fcc803a8b2a25d6aace300e8473a23acd9372"
+        },
+        {
+          "id": "vs-remote-fs",
+          "path": ".worknode/research/rea-vscode/source/src/vs/workbench/services/remote/common/remoteFileSystemProviderClient.ts",
+          "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/services/remote/common/remoteFileSystemProviderClient.ts",
+          "lines": [
+            16,
+            20,
+            30,
+            35,
+            53,
+            54
+          ],
+          "sha256": "f05ee2adcac16352657076435300de15114475eb7913d261b8630d598ec5f776"
+        },
+        {
+          "id": "vs-server-services",
+          "path": ".worknode/research/rea-vscode/source/src/vs/server/node/serverServices.ts",
+          "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/server/node/serverServices.ts",
+          "lines": [
+            230,
+            238,
+            382,
+            390,
+            393,
+            395,
+            396,
+            398,
+            399,
+            404,
+            406
+          ],
+          "sha256": "470567750200c7156f08dc13a3169f2bcfa5b31b62f1610a1b3038b661fb60da"
+        },
+        {
+          "id": "vs-server-connections",
+          "path": ".worknode/research/rea-vscode/source/src/vs/server/node/remoteExtensionHostAgentServer.ts",
+          "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/server/node/remoteExtensionHostAgentServer.ts",
+          "lines": [
+            319,
+            374,
+            411,
+            420,
+            428,
+            441,
+            447,
+            463,
+            475,
+            489,
+            495,
+            516,
+            531
+          ],
+          "sha256": "024564490f5c61a0e8de0f85c5a8cf98999cc3f94823de4a86a95c81b4bb0422"
+        },
+        {
+          "id": "vs-reconnect",
+          "path": ".worknode/research/rea-vscode/source/src/vs/platform/remote/common/remoteAgentConnection.ts",
+          "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/platform/remote/common/remoteAgentConnection.ts",
+          "lines": [
+            478,
+            485,
+            492,
+            505,
+            513,
+            521,
+            629,
+            648,
+            665,
+            679,
+            685,
+            697,
+            734,
+            758,
+            776
+          ],
+          "sha256": "77d942f3b279cf209ca6d909576f15cec279f6256979e12fbf828ab447cd9c0f"
+        },
+        {
+          "id": "vs-files-contract",
+          "path": ".worknode/research/rea-vscode/source/src/vs/platform/files/common/files.ts",
+          "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/platform/files/common/files.ts",
+          "lines": [
+            598,
+            678,
+            685,
+            696,
+            1393,
+            1398,
+            1406,
+            1489,
+            1568
+          ],
+          "sha256": "501d9d5c97ed86f225f1c6e7cebd16879650f0dc313fb1afdaa0749bd3bcecb7"
+        },
+        {
+          "id": "vs-files-service",
+          "path": ".worknode/research/rea-vscode/source/src/vs/platform/files/common/fileService.ts",
+          "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/platform/files/common/fileService.ts",
+          "lines": [
+            388,
+            398,
+            457,
+            503,
+            520,
+            536
+          ],
+          "sha256": "8523d49df7a666ed9ee57aadb521e53886954b7255db590462721c5e4fc90e5d"
+        },
+        {
+          "id": "vs-text-model",
+          "path": ".worknode/research/rea-vscode/source/src/vs/workbench/services/textfile/common/textFileEditorModel.ts",
+          "url": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/src/vs/workbench/services/textfile/common/textFileEditorModel.ts",
+          "lines": [
+            220,
+            298,
+            938,
+            940,
+            983,
+            992,
+            993
+          ],
+          "sha256": "a842b4305f07da7939ab3a633079a5f19f954bca205ff654eeb101f41cdafdea"
+        },
+        {
+          "id": "vs-remote-faq",
+          "url": "https://code.visualstudio.com/docs/remote/faq",
+          "accessed": "2026-10-16",
+          "sections": [
+            "How do the Remote Development extensions work?",
+            "Can VS Code Server be installed or used on its own?",
+            "What is the advantage of the extension over using WSL as the terminal?",
+            "Why aren't the Remote Development extensions or their components open source?",
+            "Can I repackage or reuse VS Code Server in my own public service offering?"
+          ]
+        },
+        {
+          "id": "vs-remote-extension-guide",
+          "url": "https://code.visualstudio.com/api/advanced-topics/remote-extensions",
+          "accessed": "2026-10-16"
+        }
+      ],
+      "observations": [
+        {
+          "id": "O1",
+          "claim": "远程扩展宿主先解析 remoteAuthority，连接参数包含连接目标和令牌，独立拿到远程扩展及环境初始化数据。远程工作区不是对本地路径做字符串替换。",
+          "evidence": [
+            "vs-remote-host:95-130",
+            "vs-remote-host:207-240"
+          ]
+        },
+        {
+          "id": "O2",
+          "claim": "远程文件提供者注册到 vscode-remote URI scheme，经 remoteFilesystem IPC channel 访问远端，并依据远端 Linux OS 声明路径区分大小写。通用文件服务和具体远程传输分离。",
+          "evidence": [
+            "vs-remote-fs:16-54"
+          ]
+        },
+        {
+          "id": "O3",
+          "claim": "远程服务端有独立环境、终端、文件系统、扩展、MCP 等 channel；PTY 服务在服务端构建。主控、扩展宿主与隧道又有不同连接类型。",
+          "evidence": [
+            "vs-server-services:230-239",
+            "vs-server-services:382-406",
+            "vs-server-connections:411-534"
+          ]
+        },
+        {
+          "id": "O4",
+          "claim": "重连携带会话令牌；服务端拒绝未知或重复令牌，对现有连接 acceptReconnection。客户端公开连接丢失、等待、重连进行、恢复、永久失败事件及尝试次数/失联时长，而不是仅有在线布尔值。",
+          "evidence": [
+            "vs-server-connections:428-451",
+            "vs-server-connections:475-502",
+            "vs-reconnect:478-530",
+            "vs-reconnect:629-734"
+          ]
+        },
+        {
+          "id": "O5",
+          "claim": "文件契约有 capabilities、watch、read/write、mtime/etag 与原子写能力。FileService 在写入前验证文件，可能抛 FILE_MODIFIED_SINCE；文本模型保存失败保留 dirty，在该错误下进入冲突态。这里的 etag 默认来自 mtime 与 size，并非内容哈希。",
+          "evidence": [
+            "vs-files-contract:598-708",
+            "vs-files-contract:1393-1411",
+            "vs-files-contract:1568-1575",
+            "vs-files-service:457-536",
+            "vs-text-model:983-1000"
+          ]
+        },
+        {
+          "id": "O6",
+          "claim": "官方文档将 UI 与工作区执行分开；WSL 终端本身并不让 Windows 上的语言服务获得 WSL 环境。Remote 专有组件并未因 Code-OSS 源码公开而开放，官方也不允许其他客户端直接使用发行版 VS Code Server。",
+          "evidence": [
+            "vs-remote-faq",
+            "vs-remote-extension-guide"
+          ]
+        }
+      ],
+      "worknode_current": [
+        {
+          "claim": "每项目 ProjectWorkspace 独立持有终端、编辑器、输出和按 run_id 分离的运行态，能作为远程环境的 UI 容器，必须保留并发与跨项目隔离。",
+          "path": "ui/project_workspace.py",
+          "lines": [
+            1,
+            44,
+            107,
+            145,
+            171
+          ]
+        },
+        {
+          "claim": "项目 key 仍由本机 normcase(abspath(path)) 得到，Linux 上同大小写不同路径或不同主机同路径不能沿用这种身份算法。",
+          "path": "ui/main_window.py",
+          "lines": [
+            1119,
+            1143,
+            1149,
+            1150
+          ]
+        },
+        {
+          "claim": "终端与编辑器初始化均传 project.local_path；终端策略只是启动 wsl.exe / powershell.exe / Git Bash。当前 WSL 入口只建立 shell，未把编辑器、AI、文件系统迁入 WSL。",
+          "path": "ui/main_window.py",
+          "lines": [
+            1354,
+            1363,
+            1367,
+            1401,
+            1417
+          ],
+          "related": [
+            {
+              "path": "ui/terminal_widget.py",
+              "lines": [
+                241,
+                273,
+                277,
+                439,
+                663,
+                674,
+                795
+              ]
+            }
+          ]
+        },
+        {
+          "claim": "编辑器 open_file/save_file/reload_file 直接用本机 os.path.isfile 和 open，读取 UTF-8 并恢复换行；save_file 直接以 wb 写入，当前这条路径没有条件版本写入。文件树直接 os.listdir。",
+          "path": "ui/editor/editor_panel.py",
+          "lines": [
+            160,
+            174,
+            254,
+            271,
+            301,
+            307
+          ],
+          "related": [
+            {
+              "path": "ui/editor/file_tree_widget.py",
+              "lines": [
+                179,
+                199,
+                221,
+                224
+              ]
+            }
+          ]
+        },
+        {
+          "claim": "代码编辑器封装 qtmonaco，所检查的 ui/editor 与 core 自有源码没有发现通用 LSP 客户端/远程语言服务编排；不能把 Monaco 的显示与基础语言行为当成完整工作区 LSP。",
+          "path": "ui/editor/editor_widget.py",
+          "lines": [
+            3,
+            13,
+            39,
+            74
+          ],
+          "limitation": "这是指定目录的静态搜索结论，不排除外部依赖内部提供部分语言行为。"
+        },
+        {
+          "claim": "MainWindow.run_ai 直接把 cwd 放入 ClaudeConfig，options_builder 又传给本机 SDK；project_runtime 用 Path(cwd).resolve() 建本机 .worknode 并复制本机认证设置。不能把远程 URI 填入 cwd 后期待 SDK 远程运行。",
+          "path": "ui/main_window.py",
+          "lines": [
+            2201,
+            2414,
+            2419,
+            2477
+          ],
+          "related": [
+            {
+              "path": "core/ai_module/options_builder.py",
+              "lines": [
+                187,
+                188,
+                268,
+                278
+              ]
+            },
+            {
+              "path": "core/ai_module/project_runtime.py",
+              "lines": [
+                56,
+                59,
+                69,
+                72
+              ]
+            }
+          ]
+        },
+        {
+          "claim": "图谱启用路径也要求 Path(config.cwd).is_dir()；要研究远程工作区应在远端运行索引与 MCP，或显式设计一致性快照，不能默默索引本地同名目录。图谱仍然必须默认关闭，由每轮 AI 协助勾选。",
+          "path": "core/ai_module/mcp/code_analysis/runtime.py",
+          "lines": [
+            106,
+            108
+          ]
+        }
+      ],
+      "proposal": {
+        "decision": "借鉴 URI 文件服务 + 执行环境 + 自有 Agent 的边界，不移植整个 VS Code Workbench、不接入专有 VS Code Server。WorkNode 保留 PyQt/Monaco/xterm 界面和现有任务/围栏模型。",
+        "environment_model": {
+          "type": "ExecutionEnvironment",
+          "fields": [
+            "id",
+            "kind: local|wsl|ssh|container",
+            "authority",
+            "root_uri",
+            "platform",
+            "path_case_sensitive",
+            "path_separator",
+            "capabilities",
+            "connection_state"
+          ],
+          "example_uri": "worknode-remote://environment-id/home/user/repo/src/main.py",
+          "identity": "workspace_id 基于稳定 environment_id 与服务器规范化 root_uri；authority 使用环境 ID，真实 SSH 主机配置单独存储。远端路径按远端规则比较，本机 os.path.normcase/abspath 只适用于 file URI。URI 不带密码、令牌或私钥。",
+          "split": "区分 UI 工作区身份、远端真实 cwd、客户端本地缓存路径。现有 local_path 过渡期只指本机路径，不让它混装远程 URI。"
+        },
+        "execution_placement": [
+          {
+            "component": "Qt/Monaco/xterm/围栏预览/AI 协助与权限卡",
+            "location": "本地 UI",
+            "reason": "负责渲染、交互、选择，输入输出绑定 workspace_id/run_id。"
+          },
+          {
+            "component": "文件 I/O、搜索、watch、终端 PTY、build/test、Git 工作树操作",
+            "location": "代码所在 ExecutionEnvironment 的 Agent",
+            "reason": "工具、路径、权限和依赖必须与真实工作树一致。Git API 返回结构化结果，任意任务命令仍经统一 process 服务。"
+          },
+          {
+            "component": "LSP、调试器、代码图谱索引与工作区 MCP",
+            "location": "远端工作区环境",
+            "reason": "看到真实 SDK、依赖和文件系统；Monaco 仅接语言结果。LSP 协议中的 URI 统一映射，未保存内容经 didOpen/didChange 同步。"
+          },
+          {
+            "component": "AI 编排与实际 CLI/SDK 工具执行",
+            "location": "首版放远端，UI 经事件流控制",
+            "reason": "现有 AI 工具天然依赖 cwd、shell、MCP、本机文件；远端启动 SDK 最少语义改造。API 请求可从远端发出；使用远端已有认证或独立显式配置，不自动复制本机 .claude/.codex 凭据。"
+          },
+          {
+            "component": "AI 会话/检查点/任务回填",
+            "location": "远端工作区为执行记录权威，本地保留显示与断线草稿缓存",
+            "reason": "继续会话与任务工具在同一环境，回填按 run_id/event_seq 去重；必要时提供显式导出，不默认双向目录同步。"
+          },
+          {
+            "component": "本机设备工具，如 hdc、截图或仅本地 MCP",
+            "location": "显式标为 local capability 的独立代理",
+            "reason": "不能因远程 cwd 把设备控制或本机密钥自动暴露给远端插件/AI。首版缺能力时清楚提示不可用。"
+          }
+        ],
+        "file_consistency": [
+          "统一 FileService 异步提供 stat/read/list/write/watch/rename/delete；LocalProvider 先实现相同契约，再加 AgentProvider。UI 线程不等待网络 I/O。",
+          "read 返回 bytes、encoding/EOL、server revision/content hash；save 传 expected_revision，在 Agent 中完成检查和同目录临时写入+rename。只依靠客户端 mtime/size 不足以消除同时间戳/同大小修改；版本检查与写入仍需考虑并发的其他外部进程，失败时明确报冲突。",
+          "编辑器保留 base revision、buffer version、dirty 状态；版本冲突显示原始/远端/本地三方比较，保留本地文本，用户合并、另存或明确覆盖。断线时只能保存本地草稿，不能显示远端保存成功。",
+          "AI/外部工具变更文件时，未修改的标签可以 reload；dirty 标签不得被 AI 变化自动覆盖。AI 运行前明确使用已保存文件还是本次只读快照，不把未保存缓冲区默认为磁盘内容。",
+          "watch 事件带序号与订阅 ID；重连后发现缺口则重新 stat/scan，忽略 node_modules/build 等可配置目录并合并批量事件。"
+        ],
+        "connection_and_isolation": [
+          "状态机 disconnected → resolving → authenticating → bootstrapping → connecting → connected → reconnecting / failed；显示环境名称、远端路径、最后在线时间、重试次数及错误原因。离线时禁用会执行命令的操作，但允许编辑草稿。",
+          "SSH 使用系统 ssh 的主机配置、主机密钥检查和 agent；WSL 用 wsl.exe --distribution <name> --exec <agent> --stdio argv 直启。控制链路不用交互 shell 的 PTY，避免登录 banner/转义序列破坏 JSON RPC；stdout 专属协议，日志走 stderr。",
+          "Agent 独立进程以登录用户身份运行，不需要管理员。SSH 是传输认证并非文件沙箱；项目根约束/能力列表与远端 OS 权限、容器隔离分别实现，不把路径前缀检查宣称安全沙箱。",
+          "每轮运行冻结 environment_id/workspace_id/run_id/权限/MCP 与代码图谱选项；任何文件或命令必须携带环境身份，防止后台任务误发到当前激活项目。",
+          "重连用 Agent instance_id + session token + event_seq 恢复结果。run.start 带幂等 request_id；重复请求只返回原 run，断线不自动重跑 build/install/Git/AI 命令。无法确认任务状态时标 unknown，先查询，再由用户处理。",
+          "终端输入不自动重放；输出保留有界序号缓冲与背压，可 reconnect/attach；明确关闭终端与 UI 失联的保活 TTL。Agent 重启与传输重连是不同故障。",
+          "隧道作为独立能力，首版仅显式本机 127.0.0.1 绑定的端口转发；不复用 VS Code Dev Tunnels 服务协议，不默认公网暴露，不自动转发所有监听端口。"
+        ],
+        "protocol_draft": {
+          "status": "建议的 WorkNode v1 草案，未实现",
+          "transport": "JSON-RPC 2.0 over framed UTF-8 stdio，通过 SSH/WSL 安全传输；大块文件和 PTY 数据使用带 channel/sequence 的分块帧、大小上限和流量控制。",
+          "hello": {
+            "request": {
+              "protocol_versions": [
+                1
+              ],
+              "client_version": "worknode-version",
+              "resume": {
+                "agent_instance_id": "optional",
+                "last_event_seq": 0
+              }
+            },
+            "response": {
+              "protocol_version": 1,
+              "agent_version": "worknode-version",
+              "agent_instance_id": "uuid",
+              "os": "linux",
+              "arch": "x64",
+              "case_sensitive": true,
+              "capabilities": [
+                "fs",
+                "pty",
+                "process",
+                "ai",
+                "lsp",
+                "ports"
+              ],
+              "max_chunk_bytes": 262144
+            }
+          },
+          "common_request_context": [
+            "environment_id",
+            "workspace_id",
+            "request_id",
+            "deadline",
+            "cancellation_token"
+          ],
+          "methods": [
+            "workspace.open(root_uri)",
+            "fs.stat(uri)",
+            "fs.read(uri, revision?)",
+            "fs.list(uri, cursor?)",
+            "fs.write(uri, expected_revision, bytes, atomic)",
+            "fs.watch(uri, excludes)",
+            "fs.rename(uri, new_uri, expected_revision)",
+            "process.start(argv, cwd_uri, env_profile)",
+            "process.cancel(process_id)",
+            "process.status(process_id)",
+            "pty.create(cwd_uri, shell_profile, cols, rows)",
+            "pty.input(pty_id, data)",
+            "pty.resize(pty_id, cols, rows)",
+            "pty.attach(pty_id, last_seq)",
+            "lsp.start(language_id, workspace_uri)",
+            "lsp.message(server_id, jsonrpc_message)",
+            "ai.start(run_id, prompt, frozen_options)",
+            "ai.respond_permission(run_id, permission_id, decision)",
+            "ai.cancel(run_id)",
+            "ai.status(run_id)",
+            "ports.forward(host, port, local_bind)"
+          ],
+          "events": {
+            "envelope": [
+              "agent_instance_id",
+              "workspace_id",
+              "run_id?",
+              "seq",
+              "kind",
+              "payload"
+            ],
+            "kinds": [
+              "fs.changed",
+              "process.output",
+              "process.exit",
+              "pty.data",
+              "pty.exit",
+              "lsp.message",
+              "ai.output",
+              "ai.permission",
+              "ai.usage",
+              "ai.finished",
+              "connection.heartbeat"
+            ]
+          },
+          "errors": [
+            "VERSION_MISMATCH",
+            "CAPABILITY_UNAVAILABLE",
+            "NOT_CONNECTED",
+            "CANCELLED",
+            "DEADLINE_EXCEEDED",
+            "OUTSIDE_ALLOWED_ROOT",
+            "FILE_CONFLICT",
+            "PERMISSION_DENIED",
+            "EVENT_GAP",
+            "STALE_AGENT_INSTANCE",
+            "UNKNOWN_RUN"
+          ],
+          "bootstrap": "连接配置由用户创建；Agent 部署为明确版本和哈希校验的独立 WorkNode 包，不静默执行项目仓库内自带脚本，不修改远端登录启动脚本。客户端与 Agent 能力协商，不假定版本完全相同。"
+        },
+        "implementation_points": [
+          {
+            "existing": "ui/project_workspace.py:107",
+            "change": "持有 EnvironmentDescriptor、EnvironmentConnection、workspace root URI；RunState 记录冻结环境 ID，保留现有按 run_id 独立收集与回调。",
+            "new_modules": [
+              "core/workspace/environment.py",
+              "core/workspace/resource_uri.py",
+              "core/workspace/file_service.py"
+            ]
+          },
+          {
+            "existing": "ui/main_window.py:1137 / 1354 / 1401 / 2201",
+            "change": "open_project_dir 保留本机入口，新增 open_workspace(environment_id, root_uri)。终端、编辑器与 run_ai 都按 ctx.environment 路由到对应 provider/runner，不使用全局激活环境。",
+            "new_modules": [
+              "core/workspace/providers/local.py",
+              "core/workspace/providers/agent.py",
+              "core/execution/environment_runner.py"
+            ]
+          },
+          {
+            "existing": "ui/editor/editor_panel.py:160 / 254 / 301",
+            "change": "用异步 FileService 替换直接 open；缓存 base revision 和 dirty 缓冲，加入冲突显示和保存中/离线/失败状态。文件树 list/search 同时改造，不能只改编辑器读写。",
+            "new_modules": [
+              "core/workspace/document_state.py",
+              "ui/editor/save_conflict_dialog.py"
+            ]
+          },
+          {
+            "existing": "ui/terminal_widget.py:316 / 439 / 663",
+            "change": "拆 xterm 视图与 PtyBackend，现有 ConPTY 作为 LocalPtyBackend，自有 Agent PTY 为 RemotePtyBackend，UI 无须为 SSH/WSL 再重复实现终端。",
+            "new_modules": [
+              "core/terminal/pty_backend.py",
+              "core/remote/agent_client.py"
+            ]
+          },
+          {
+            "existing": "core/ai_module/options_builder.py:187 / core/ai_module/project_runtime.py:56",
+            "change": "Agent 内继续用真实远端 cwd 构造 SDK，客户端只传序列化 RunSpec，SDK 回调转为有 run_id 的事件。现有本地运行逻辑保留为 LocalRunner；远端不能调用本机 configure_project_runtime 复制凭据。",
+            "new_modules": [
+              "core/execution/run_spec.py",
+              "agent/ai_runner.py",
+              "agent/main.py"
+            ]
+          },
+          {
+            "existing": "core/ai_module/mcp/code_analysis/runtime.py:106",
+            "change": "远端图谱、Git scope 和索引在远端运行；前端查询请求返回 URI 节点并复用文件跳转。图谱选项仍冻结在单次 AI 协助，默认关闭。",
+            "new_modules": [
+              "agent/workspace_services.py"
+            ]
+          }
+        ],
+        "phases": [
+          {
+            "phase": 0,
+            "scope": "先在本地提取环境/URI/FileService/Runner 接口，保持既有行为。",
+            "acceptance": [
+              "本机多项目与同项目并行 AI 回归通过，后台项目的结果不串台。",
+              "原有文件编码、换行、Ctrl+S、预览同步保持；新增保存冲突能阻止覆盖外部修改。",
+              "默认不开连接、不建 PTY、不启代码图谱。"
+            ]
+          },
+          {
+            "phase": 1,
+            "scope": "Windows 场景先做 WSL 单发行版最小闭环；本地启动自有 Agent，跑通文件、PTY、一次 build/test。",
+            "reason": "已有 WSL 入口可复用用户认知，免 SSH 认证/公网网络变量，先验证跨 OS 路径与进程语义；这是优先级建议，不是已验证 WSL Agent。",
+            "acceptance": [
+              "同名目录在 Windows 与 WSL 显示为不同工作区；Linux 文件大小写与空格/中文路径正确。",
+              "文件编辑后命令实际在 WSL 根目录执行，检测到的 Python/Node 版本来自 WSL。",
+              "Windows UI 始终可响应；大文件/大量目录有分页和取消。"
+            ]
+          },
+          {
+            "phase": 2,
+            "scope": "给相同 Agent 接 SSH transport 与环境选择/连接状态，不另做一套执行 API。",
+            "acceptance": [
+              "主机密钥变更不能静默忽略；失败原因可见，不输出密钥。",
+              "网络断开时 dirty 内容不丢，未确认的写入不显示成功；恢复后先对版本。",
+              "断线重连不重复启动 build/install，过期 Agent 会话显示明确状态。",
+              "两台主机相同 /home/user/repo 互不混淆。"
+            ]
+          },
+          {
+            "phase": 3,
+            "scope": "远端 LSP、Git、AI/MCP 与任务/围栏执行统一路由。",
+            "acceptance": [
+              "语言服务和 Git 读取远端依赖/工作树，诊断 URI 能跳转本地界面的正确文档。",
+              "围栏 AI 仍先显示 AI 协助，执行位置可见，选项冻结；远端 AI 回填归属原任务/会话。",
+              "本机无目标 SDK、只有远端装依赖时仍可分析/构建；缺少远端 AI 认证明确提示，不自动拷贝本机凭据。",
+              "图谱未勾选时不启动索引/MCP；勾选时索引真实远端代码。"
+            ]
+          },
+          {
+            "phase": 4,
+            "scope": "按实际需求加本地端口转发、Dev Container transport、离线恢复和 Agent 升级回退。",
+            "acceptance": [
+              "转发只默认绑定 loopback；关闭/切环境按身份回收。",
+              "取消、超时、重连与大流量背压有专门故障注入测试。",
+              "SSH/WSL 连接只代表远端用户权限，隔离效果须由容器或明确 OS 限制验证。"
+            ]
+          }
+        ],
+        "metrics": [
+          "首次连接与温连接时延",
+          "各 channel RPC p50/p95",
+          "文档保存成功/冲突/失败数",
+          "watch 缺口与补扫次数",
+          "重连恢复率与恢复时间",
+          "重复启动计数必须为 0",
+          "事件 backlog/丢弃字节与背压时间",
+          "UI 主线程长阻塞计数",
+          "每环境 CPU/内存与后台进程数"
+        ],
+        "minimum_first_release": {
+          "includes": [
+            "本地环境接口提取",
+            "WSL 单发行版 Agent",
+            "远端目录浏览、编辑、版本检查与保存冲突",
+            "远端 PTY、显式构建测试命令",
+            "连接状态、取消、断线后不自动重复执行"
+          ],
+          "deferred": [
+            "SSH 跨主机",
+            "远端 LSP 与集成 Git",
+            "远端 AI SDK/MCP/任务回填",
+            "端口转发与容器"
+          ],
+          "boundary": "首期若尚未支持远端 AI，必须禁用远程工作区的 AI 执行并解释能力缺失；不能将远端路径填到本机 SDK cwd，也不能默默把命令落到本机。后续支持时 AI SDK、项目文件工具与工作区 MCP 默认同远端环境。"
+        }
+      },
+      "licensing_boundary": {
+        "source_facts": "所读 microsoft/vscode 固定 commit 源文件头标明 MIT，需连同对应 LICENSE 和第三方许可逐项处理。官方 Remote FAQ 同时说明 Remote 扩展及相关组件并未开源，发行版 VS Code Server 不面向其他客户端。",
+        "recommendation": "研究并复用架构思想；优先写 WorkNode 自有轻量 Agent，SSH/WSL 采用公开系统接口。不要把安装目录中的专有扩展或微软发行版 Server 捆绑进 WorkNode。若考虑 OpenVSCode Server/code-server 等另一项目，必须另行核对其版本、许可证、依赖及维护边界，当前未研究或推荐具体替代发行物。",
+        "evidence": [
+          "vs-remote-faq",
+          ".worknode/research/rea-vscode/source/LICENSE.txt"
+        ]
+      }
+    },
+    "editor_terminal": {
+      "scope": "VS Code 编辑器、终端、任务、调试向 WorkNode 的适配研究",
+      "target": {
+        "vscode_version": "1.138.0",
+        "vscode_commit": "7debcd0e2acdea1c52de81bf9ee1620444407dda",
+        "source_prefix": ".worknode/research/rea-vscode/source/",
+        "source_url_prefix": "https://github.com/microsoft/vscode/blob/7debcd0e2acdea1c52de81bf9ee1620444407dda/",
+        "local_qtmonaco_version": "0.11.0"
+      },
+      "method": {
+        "evidence_type": "固定 commit 官方源码、WorkNode 活跃调用路径、已安装 qtmonaco 包的静态检查、一手协议说明",
+        "rea_relation": "复用主调查已完成的 REA 目标识别与 JavaScript 清单；本分支没有安装、启动或重复执行 REA。以下 ET 编号是本报告的来源索引，不是伪造的 REA Evidence ID。",
+        "runtime_observed": false,
+        "limits": [
+          "没有启动 VS Code、WorkNode、pylsp 或调试器，也没有执行用户项目命令。",
+          "源码可以说明设计和可见接线，不能证明本机 Python LSP、终端重连和调试已经运行成功。",
+          "对缺失功能的判断限定在所列宿主路径及有界关键词搜索，不等于完整插件生态不存在该功能。"
+        ]
+      },
+      "sources": {
+        "ET01": {
+          "path": "ui/editor/editor_widget.py",
+          "lines": [
+            38,
+            82
+          ],
+          "type": "worknode_source",
+          "claim": "实际创建 qtmonaco.Monaco，open_file 只传内容和 language，未传稳定文件 URI；reload 直接 set_text。",
+          "sha256": "f10a8893acca57c303e89c9de7467d884222ca43613081ffecc34747b8c2c62e"
+        },
+        "ET02": {
+          "path": "ui/editor/editor_panel.py",
+          "lines": [
+            160,
+            208
+          ],
+          "type": "worknode_source",
+          "claim": "每个文件创建独立 EditorWidget/QWebEngineView；按原始路径字符串登记；UTF-8 读取，保留原始换行符。",
+          "sha256": "2ac3c1f16afd99a19ab02e7021961af97261bc39730cc84165806459b6020d9f"
+        },
+        "ET03": {
+          "path": "ui/editor/editor_panel.py",
+          "lines": [
+            254,
+            285
+          ],
+          "type": "worknode_source",
+          "claim": "保存直接以 wb 写入，未检查磁盘 etag/hash 或在版本变化后保留 dirty 状态。",
+          "sha256": "2ac3c1f16afd99a19ab02e7021961af97261bc39730cc84165806459b6020d9f"
+        },
+        "ET04": {
+          "path": "ui/editor/editor_panel.py",
+          "lines": [
+            301,
+            319
+          ],
+          "type": "worknode_source",
+          "claim": "reload_file 直接从磁盘替换编辑缓冲；用户右键刷新路径另在 366-384 行先询问丢弃修改。不能据此断言当前存在自动 AI 热刷新的调用者。",
+          "sha256": "2ac3c1f16afd99a19ab02e7021961af97261bc39730cc84165806459b6020d9f"
+        },
+        "ET05": {
+          "path": "ui/editor/editor_panel.py",
+          "lines": [
+            392,
+            406
+          ],
+          "type": "worknode_source",
+          "claim": "关闭标签直接移除登记与 tab；该方法未检查未保存修改。",
+          "sha256": "2ac3c1f16afd99a19ab02e7021961af97261bc39730cc84165806459b6020d9f"
+        },
+        "ET06": {
+          "path": ".venv/Lib/site-packages/qtmonaco/monaco.py",
+          "lines": [
+            13,
+            66
+          ],
+          "type": "installed_dependency_source",
+          "claim": "Monaco 初始化取得共享 pylsp host，并在需要时启动 pylsp。",
+          "sha256": "19d091bb45f968260dcbc4d0566a389edda276393fbac1cbc20f83679e0555f4"
+        },
+        "ET07": {
+          "path": ".venv/Lib/site-packages/qtmonaco/monaco.py",
+          "lines": [
+            144,
+            208
+          ],
+          "type": "installed_dependency_source",
+          "claim": "set_text 已支持 uri，open_diffs 已支持 original/modified 与各自 URI；不是从零实现 diff。",
+          "sha256": "19d091bb45f968260dcbc4d0566a389edda276393fbac1cbc20f83679e0555f4"
+        },
+        "ET08": {
+          "path": ".venv/Lib/site-packages/qtmonaco/js_build/assets/index.js",
+          "lines": [
+            3,
+            3
+          ],
+          "type": "installed_dependency_bundle",
+          "claim": "Python completion/hover/signatureHelp 请求前发送 didOpen(version:1)，initialize rootUri:null。该完整 bundle 文本中 didChange、didClose、publishDiagnostics、definition、references 协议字面量计数均为零；这限定于本文件，不代表所有依赖全无该能力。",
+          "sha256": "94d3db2d05099f9afa346fe55e7270f4c75d80af8975fbb6a7a8e4f0516facf5"
+        },
+        "ET09": {
+          "path": ".venv/Lib/site-packages/qtmonaco/js_build/assets/index.js",
+          "lines": [
+            35,
+            35
+          ],
+          "type": "installed_dependency_bundle",
+          "claim": "已有 createDiffEditor、createModel 与传入 URI 的 set_text/open_diffs 实现。",
+          "sha256": "94d3db2d05099f9afa346fe55e7270f4c75d80af8975fbb6a7a8e4f0516facf5"
+        },
+        "ET10": {
+          "path": "src/vs/workbench/services/textfile/common/textFileEditorModel.ts",
+          "lines": [
+            595,
+            640
+          ],
+          "type": "vscode_pinned_source",
+          "claim": "每次内容变更增加 versionId；利用保存版本和 undo 状态更新 dirty。",
+          "sha256": "a842b4305f07da7939ab3a633079a5f19f954bca205ff654eeb101f41cdafdea"
+        },
+        "ET11": {
+          "path": "src/vs/workbench/services/textfile/common/textFileEditorModel.ts",
+          "lines": [
+            936,
+            1000
+          ],
+          "type": "vscode_pinned_source",
+          "claim": "写入携带 mtime/etag；保存成功只在 versionId 未改变时清 dirty；修改冲突保留 dirty 并进入 conflict。",
+          "sha256": "a842b4305f07da7939ab3a633079a5f19f954bca205ff654eeb101f41cdafdea"
+        },
+        "ET12": {
+          "path": "src/vs/workbench/services/workingCopy/common/workingCopyService.ts",
+          "lines": [
+            183,
+            223
+          ],
+          "type": "vscode_pinned_source",
+          "claim": "工作副本按 URI/type 注册，拦截同一身份重复注册，并路由 dirty/content/save 事件。",
+          "sha256": "a83ad8b64d235a17f10a3da3fc8387d569cd5aa926b604fdbddce5da0a52f0eb"
+        },
+        "ET13": {
+          "path": "src/vs/workbench/api/browser/mainThreadLanguageFeatures.ts",
+          "lines": [
+            234,
+            286
+          ],
+          "type": "vscode_pinned_source",
+          "claim": "定义跳转与 hover 按模型 URI、位置、取消 token，经语言 provider 接口转交扩展宿主；Monaco 自身不是整个 VS Code 扩展宿主。",
+          "sha256": "a926a04a8fe4f3d4737385922b7e80cf3a357a82a6c3498c5a1cf500a501c188"
+        },
+        "ET14": {
+          "path": "ui/main_window.py",
+          "lines": [
+            1354,
+            1373
+          ],
+          "type": "worknode_source",
+          "claim": "实际终端创建使用 TerminalWidget，按 workspace 的 tid 登记，首建对齐项目目录。",
+          "sha256": "4b9acb5d180bb73e2f383f89280e9f2ecb1543013430a84b1aac33d50dffff2b"
+        },
+        "ET15": {
+          "path": "ui/terminal_widget.py",
+          "lines": [
+            419,
+            465
+          ],
+          "type": "worknode_source",
+          "claim": "活动 PTY 是 pywinpty.PtyProcess，PowerShell 注入 UTF-8 输出配置，保存初始尺寸/待设 cwd。",
+          "sha256": "d0c1f43fe225af00cc51d55f1e05ec16ca20e92f439abea8eddf464f760a0c3a"
+        },
+        "ET16": {
+          "path": "ui/terminal_widget.py",
+          "lines": [
+            475,
+            509
+          ],
+          "type": "worknode_source",
+          "claim": "读线程每次 read(4096) 后直接发 Qt 信号到前端；命令完成依据提示符启发式。",
+          "sha256": "d0c1f43fe225af00cc51d55f1e05ec16ca20e92f439abea8eddf464f760a0c3a"
+        },
+        "ET17": {
+          "path": "ui/terminal_widget.py",
+          "lines": [
+            719,
+            731
+          ],
+          "type": "worknode_source",
+          "claim": "PS 前缀或以 $/#/> 结束的字符串可能判为提示符，命令自身输出可以误命中；没有实际命令 exit code。",
+          "sha256": "d0c1f43fe225af00cc51d55f1e05ec16ca20e92f439abea8eddf464f760a0c3a"
+        },
+        "ET18": {
+          "path": "ui/terminal/xterm.html",
+          "lines": [
+            119,
+            135
+          ],
+          "type": "worknode_source",
+          "claim": "pendingWrites 无可见容量限制，term.write 无解析完成确认；不能从调用 write 推断前端已经消化数据。",
+          "sha256": "de63e15418456acb065b563c64d2281e0ec641ee00c34dbe26327476771cb517"
+        },
+        "ET19": {
+          "path": "src/vs/workbench/contrib/terminal/browser/terminalInstance.ts",
+          "lines": [
+            1669,
+            1708
+          ],
+          "type": "vscode_pinned_source",
+          "claim": "按 shell command-start/finish 控制序列分段，在 xterm.write 的完成回调里 acknowledgeDataEvent。",
+          "sha256": "0814b324675678eb11096cbd4d3e4ec864aadc290da5cd352c7fe50e53f3ae4d"
+        },
+        "ET20": {
+          "path": "src/vs/workbench/contrib/terminal/browser/xterm/xtermTerminal.ts",
+          "lines": [
+            334,
+            335
+          ],
+          "type": "vscode_pinned_source",
+          "claim": "装载 ShellIntegrationAddon，传入 shell integration nonce。",
+          "sha256": "88cc9f3fe733e845720981c037d7e648d7331f9a5f263719c1b4eb858bb1eefc"
+        },
+        "ET21": {
+          "path": "src/vs/workbench/contrib/terminal/browser/terminalInstance.ts",
+          "lines": [
+            478,
+            513
+          ],
+          "type": "vscode_pinned_source",
+          "claim": "CwdDetection 更新 cwd；CommandDetection 为执行命令关联 commandId。",
+          "sha256": "0814b324675678eb11096cbd4d3e4ec864aadc290da5cd352c7fe50e53f3ae4d"
+        },
+        "ET22": {
+          "path": "src/vs/platform/terminal/node/ptyHostService.ts",
+          "lines": [
+            199,
+            269
+          ],
+          "type": "vscode_pinned_source",
+          "claim": "PTY host 暴露 process id、持久化参数、attach/detach/list/resize/input/ack 数据接口。",
+          "sha256": "1dd03ae3ecdc72906320a5370d0109d2a5671a806581fd14f56aed1bd6e82e9f"
+        },
+        "ET23": {
+          "path": "src/vs/platform/terminal/node/ptyHostService.ts",
+          "lines": [
+            319,
+            353
+          ],
+          "type": "vscode_pinned_source",
+          "claim": "独立提供状态序列化、布局、恢复新进程 ID 和 revive 接口，恢复进程与保留同一进程应区别对待。",
+          "sha256": "1dd03ae3ecdc72906320a5370d0109d2a5671a806581fd14f56aed1bd6e82e9f"
+        },
+        "ET24": {
+          "path": "src/vs/platform/terminal/node/ptyHostService.ts",
+          "lines": [
+            382,
+            411
+          ],
+          "type": "vscode_pinned_source",
+          "claim": "PTY host heartbeat 分阶段报告无响应；创建进程也有超时。",
+          "sha256": "1dd03ae3ecdc72906320a5370d0109d2a5671a806581fd14f56aed1bd6e82e9f"
+        },
+        "ET25": {
+          "path": "ui/preview_exec.py",
+          "lines": [
+            289,
+            364
+          ],
+          "type": "worknode_source",
+          "claim": "围栏执行使用独立命令 PTY，finally 中一次性 job_finished；EOF 后获取真实 exitstatus；stop 使用独立停止码；输出目前累计 chunks 并周期重发完整文本。",
+          "sha256": "2a274f266378eaf78708333eefdc384b286fe6bd5e6b2276ce32ca13ca2d7f91"
+        },
+        "ET26": {
+          "path": "ui/plugin_command.py",
+          "lines": [
+            9,
+            45
+          ],
+          "type": "worknode_source",
+          "claim": "复用 PreviewCommandRunner；退出码为零并有日志才构造本地执行完成凭证，未把进程成功当作业务断言。",
+          "sha256": "7deb3335bb87131a35973b06de207935c258c138c44da92eddf4a2dd29d1bcd1"
+        },
+        "ET27": {
+          "path": "ui/project_workspace.py",
+          "lines": [
+            45,
+            97
+          ],
+          "type": "worknode_source",
+          "claim": "RunState 为并发 AI run 单独保存 run_id、session_id、回调与输出状态。",
+          "sha256": "831e22c8d354ffffc630858c1ed4798af094251dfe9759a1d81413d7a495f3f4"
+        },
+        "ET28": {
+          "path": "ui/project_workspace.py",
+          "lines": [
+            175,
+            229
+          ],
+          "type": "worknode_source",
+          "claim": "begin_run 注册独立 RunState，运行状态按 run_id 存储。",
+          "sha256": "831e22c8d354ffffc630858c1ed4798af094251dfe9759a1d81413d7a495f3f4"
+        },
+        "ET29": {
+          "path": "core/ai_module/code_changes.py",
+          "lines": [
+            154,
+            190
+          ],
+          "type": "worknode_source",
+          "claim": "已有 AI 修改的 before/after 快照回退机制，当前内容与 after 不符时返回冲突；可复用，不应另造无冲突保护的接受/拒绝链路。",
+          "sha256": "d29e8623f07761a1f8209119e2e0b1f565a06161852105ff799fa2947c3dcc23"
+        },
+        "ET30": {
+          "path": "ui/components/skill_diff_view.py",
+          "lines": [
+            44,
+            86
+          ],
+          "type": "worknode_source",
+          "claim": "现有 SkillDiffView 用 QTextBrowser 展示审阅对比；不等于通用多文档 Monaco diff 工作台。",
+          "sha256": "1a2d0c55fba6cb7066eeac700e1a289270202bace0f5f7988fa8fa02981729bf"
+        },
+        "ET31": {
+          "path": "core/md_plugins/execution.py",
+          "lines": [
+            14,
+            81
+          ],
+          "type": "worknode_source",
+          "claim": "已有计划合并、执行器映射和 DAG 循环检测，可复用任务依赖编排。",
+          "sha256": "37d5b22f4f011fcade6fba29014ab5f03f537fd1128ab0d6739716c5315bff45"
+        },
+        "ET32": {
+          "path": "ui/pipeline_runner.py",
+          "lines": [
+            203,
+            223
+          ],
+          "type": "worknode_source",
+          "claim": "现有流水线停机状态独立于 code==0，避免把取消当作成功；Tasks/DAP 接入必须保留此规则。",
+          "sha256": "47b7ae03ecb80ae055a3339998b24cf7a52461078d19ded27989cd5078727871"
+        },
+        "ET33": {
+          "url": "https://code.visualstudio.com/docs/terminal/shell-integration",
+          "type": "official_documentation",
+          "claim": "OSC 633 支持提示符边界、执行边界、可选退出码、命令文本及 nonce、Cwd 属性；shell integration 有 None/Basic/Rich 能力等级。"
+        },
+        "ET34": {
+          "url": "https://code.visualstudio.com/docs/debugtest/tasks",
+          "type": "official_documentation",
+          "claim": "Tasks 支持 shell/process、cwd/env、依赖顺序、终端呈现、problemMatcher；后台任务需要 readiness matcher，不能等进程退出才视为 ready。"
+        },
+        "ET35": {
+          "url": "https://microsoft.github.io/debug-adapter-protocol/overview",
+          "type": "official_documentation",
+          "claim": "DAP 先交换 capability，initialized 后配置断点和 configurationDone；stopped 后取线程/栈/变量；runInTerminal 供需要终端的目标；恢复后旧变量引用失效。"
+        },
+        "ET36": {
+          "url": "https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/",
+          "type": "official_protocol_reference",
+          "claim": "LSP 是语言服务互操作契约；本调查以该协议作为适配目标，没有宣称 qtmonaco 已完整遵守。"
+        }
+      },
+      "findings": [
+        {
+          "id": "editor-current",
+          "status": "answered_static",
+          "fact": "WorkNode 已有 Monaco 编辑、多文件标签、原始换行保留与保存路径。真正主路径是 Python qtmonaco 包，不是 ui/editor/editor.html。",
+          "evidence": [
+            "ET01",
+            "ET02",
+            "ET06",
+            "ET07",
+            "ET09"
+          ],
+          "inference": "保留 Qt 宿主和 Monaco 即可分阶段获得多数编辑能力，不必把 VS Code 的 Electron workbench 整体搬进来。",
+          "unknown": "大文件、IME、撤销栈、页面重载和多个 WebEngine 页的实际性能未测试。"
+        },
+        {
+          "id": "editor-document-consistency",
+          "status": "answered_static",
+          "fact": "当前宿主未形成统一的文件 URI/文档版本/dirty 基线/磁盘版本工作副本契约；关闭标签缺少该方法内的未保存检查，保存没有磁盘冲突判定。右键刷新本身已有丢弃修改确认。",
+          "evidence": [
+            "ET01",
+            "ET03",
+            "ET04",
+            "ET05",
+            "ET10",
+            "ET11",
+            "ET12"
+          ],
+          "inference": "优先补文档一致性，随后再加 LSP、AI diff 和远程文件，否则新能力会放大未保存内容丢失与过期编辑风险。",
+          "unknown": "没有在运行 UI 中复现数据丢失；reload_file 的自动 AI 调用者未发现，只能称可被直接覆盖的接口。"
+        },
+        {
+          "id": "lsp-existing-but-limited",
+          "status": "answered_static_runtime_unknown",
+          "fact": "qtmonaco 0.11.0 已启动 Python pylsp，已安装 bundle 注册 completion/hover/signatureHelp；可见实现 initialize(rootUri:null)，请求前 didOpen(version:1)。宿主未传文件 URI，也未呈现统一 Problems 服务。",
+          "evidence": [
+            "ET01",
+            "ET06",
+            "ET07",
+            "ET08",
+            "ET13",
+            "ET36"
+          ],
+          "inference": "应升级现有语言服务接线，不应声称从无到有；项目根、环境、文档生命周期、取消和过期响应处理仍需要 WorkNode 明确持有。",
+          "unknown": "pylsp 当前能否启动、返回的补全是否项目正确、包内其他 vendor 是否提供额外协议能力，未做运行验证。"
+        },
+        {
+          "id": "terminal-current",
+          "status": "answered_static",
+          "fact": "活动终端为 pywinpty + QtWebChannel + xterm.js，已有 PowerShell/WSL/GitBash、多实例 tid 和 resize。core/bridge/terminal_bridge.py 的 node-pty 实现不能当作现状：有界搜索中未找到其他文件对该桥接工厂的调用。",
+          "evidence": [
+            "ET14",
+            "ET15",
+            "ET16",
+            "ET18"
+          ],
+          "inference": "先抽取 PTY backend 契约包住现有 pywinpty；将来在 POSIX/远程端实现其他 backend，而不是立即更换可用 PTY。",
+          "unknown": "只读研究没有运行三个 shell；node-pty 桥接可能被仓库外代码引用，当前搜索不能排除。"
+        },
+        {
+          "id": "terminal-flow-control",
+          "status": "answered_static",
+          "fact": "当前 read 线程直接 emit 到前端，term.write 无确认且 pendingWrites 没有可见上限；PreviewCommandRunner 累积全部 chunks、周期重新拼接并发送完整文本。VS Code 在 xterm 完成解析后 ack。",
+          "evidence": [
+            "ET16",
+            "ET18",
+            "ET19",
+            "ET22",
+            "ET25"
+          ],
+          "inference": "高输出量下存在跨 Qt/JS 队列与累计内存增长风险。建议增量数据帧、有限缓存、可观测背压；该风险不是已经测出的卡顿结论。",
+          "unknown": "pywinpty 停读时底层的限流行为、输出上限和本机吞吐需要压力测试。"
+        },
+        {
+          "id": "command-completion-two-paths",
+          "status": "answered_static",
+          "fact": "交互式 TerminalWidget 以提示符文本猜测完成；围栏的 PreviewCommandRunner 用独立进程 EOF/exitstatus，有可靠得多的进程完成凭证。两条链路不可混写成同一种完成机制。",
+          "evidence": [
+            "ET16",
+            "ET17",
+            "ET25",
+            "ET26",
+            "ET33"
+          ],
+          "inference": "短期自动 Tasks 复用 PreviewCommandRunner，交互终端逐步引入 shell integration；没有 exit code 的集成只能报告 unknown，不能判成功。",
+          "unknown": "独立 shell 退出码能否精确代表每段复合脚本的业务结果取决于脚本自身失败传播规则。"
+        },
+        {
+          "id": "reconnect-persistence",
+          "status": "answered_design_runtime_unknown",
+          "fact": "当前 TerminalWidget 的 start 只在 PTY 不活跃时新建，stop 会 force close；在已查路径中未见跨应用生命周期的 PTY attach/replay 协议。VS Code 独立 PTY host 有 attach/detach、序列化、revive、heartbeat。",
+          "evidence": [
+            "ET15",
+            "ET16",
+            "ET22",
+            "ET23",
+            "ET24"
+          ],
+          "inference": "重开终端不是重连；应先区分 UI 重挂、网络重连、进程重启恢复三种产品状态，最后一种不能声称保留相同 shell 进程。",
+          "unknown": "没有执行 UI 崩溃、进程退出或网络断开实验。"
+        },
+        {
+          "id": "tasks-and-debug",
+          "status": "partially_answered",
+          "fact": "WorkNode 已有 fence 编译计划、DAG、local executor 和独立日志；已查宿主路径未出现 VS Code tasks.json 兼容 importer、统一 Problems 或 DAP session 实现。",
+          "evidence": [
+            "ET25",
+            "ET26",
+            "ET31",
+            "ET32",
+            "ET34",
+            "ET35"
+          ],
+          "inference": "将 Tasks/ProblemMatcher 加成现有执行计划的一种来源，将 DAP 作为独立适配服务，比把终端日志包装为调试控制台更可控。",
+          "unknown": "仓库外扩展是否自带任务或调试功能尚未知；尚未选择并验证 debugpy、js-debug、Dart 等 adapter 的版本与分发条款。"
+        }
+      ],
+      "adaptation_plan": [
+        {
+          "priority": "P0",
+          "feature": "统一工作副本与模型身份",
+          "proposed_modules": [
+            "core/documents/identity.py",
+            "core/documents/working_copy.py",
+            "core/documents/file_store.py",
+            "ui/editor/monaco_adapter.py"
+          ],
+          "reuse": [
+            "ui/editor/editor_panel.py 的文件树、标签页与 EOL 保留",
+            "qtmonaco set_text(uri=...)"
+          ],
+          "design": [
+            "以 URI(scheme, authority, path) 标识文档。Windows 大小写、规范化路径和远程 authority 由 identity 服务统一处理；不要只用 basename 或裸路径。",
+            "WorkingCopy 记录 text、递增 version、saved_version/内容基线、encoding、EOL、磁盘 stat/hash、dirty、冲突状态；正文状态放服务中，编辑器页只是视图。",
+            "保存固定版本快照，核对磁盘版本，采用同目录临时文件与替换；保存期间继续编辑时仅确认旧版本保存，不清新版本 dirty。",
+            "关闭、外部文件变更、AI 修改和 reload 使用同一冲突策略；未保存视图支持保留/比较/合并，提供可恢复草稿。"
+          ],
+          "acceptance": [
+            "打开同一规范 URI 不会形成两个独立可写工作副本。",
+            "修改后关闭提供保存/丢弃/取消；undo 回到基线恢复 clean。",
+            "外部改盘或 AI 写盘后保存不会静默覆盖；冲突可查看双方内容。",
+            "保存异步进行时再输入，保存结束后新内容仍 dirty；原 EOL 保留。"
+          ]
+        },
+        {
+          "priority": "P1",
+          "feature": "项目级语言服务与 Problems",
+          "proposed_modules": [
+            "core/languages/service.py",
+            "core/languages/lsp_session.py",
+            "core/diagnostics/store.py",
+            "ui/components/problems_panel.py",
+            "ui/editor/monaco_adapter.py"
+          ],
+          "reuse": [
+            "现有 qtmonaco Python completion/hover/signatureHelp",
+            "Monaco language provider 与 marker API",
+            "ProjectWorkspace 项目边界"
+          ],
+          "design": [
+            "language host 按 workspace、语言、目标 authority 和解释器环境分配，显式传 rootUri/workspaceFolders；可先修复 Python，再按需添加 Dart/TypeScript，不预先承诺所有语言。",
+            "实现 didOpen/didChange/didSave/didClose；文档版本单调递增；LSP 位置按协商编码转换，不把 Python 字符下标当作 UTF-16 code unit。",
+            "请求绑定 URI/version，支持取消；版本已过时的 completion、format、rename 等结果需丢弃或重新确认，WorkspaceEdit 在宿主校验版本后统一应用。",
+            "DiagnosticsStore 按 workspace/authority/owner/URI/version 保存 severity/range/code/source/message；兼容无版本 diagnostics 的 freshness 标记；Problems 面板与 Monaco markers 用同一份数据。",
+            "保留现有共享 pylsp 是否可配置的实测结论；如果 qtmonaco 0.11.0 无足够扩展点，用受控 adapter 或维护独立前端构建，不直接改 site-packages。"
+          ],
+          "acceptance": [
+            "同名函数存在于两个项目时，补全/跳转只落入对应项目与环境。",
+            "连续编辑触发的旧诊断和旧格式化结果不会覆盖新版本。",
+            "含中文和 emoji 的诊断范围正确；Problems 点击打开准确 URI/行列。",
+            "关闭文件后 didClose；关闭工作区后 language host 和旧诊断可回收；服务崩溃有明确状态。"
+          ]
+        },
+        {
+          "priority": "P0-P1",
+          "feature": "终端数据通道、可靠命令事件与重挂",
+          "proposed_modules": [
+            "core/terminal/backend.py",
+            "core/terminal/session.py",
+            "core/terminal/stream.py",
+            "core/terminal/shell_events.py",
+            "ui/terminal_widget.py",
+            "ui/terminal/xterm.html"
+          ],
+          "reuse": [
+            "现有 pywinpty spawn/read/write/resize",
+            "TerminalTabs 与 workspace tid 登记",
+            "UTF-8 环境初始化",
+            "PreviewCommandRunner 真实 exitstatus"
+          ],
+          "design": [
+            "Backend 统一 spawn/input/resize/close/read/status 接口；前端帧携带 terminal_id、generation、seq、text。xterm.write 回调回传 ack；限制 in-flight 与预就绪队列并对隐藏页继续确认。",
+            "长输出只发增量，原始流增量落盘；可见滚动缓冲有限，不因截断 UI 丢日志；明确不可暂停 backend 时采用落盘与重放策略。",
+            "PowerShell/Bash shell 脚本上报命令开始、结束、exit/cwd、command_id；控制序列解析必须跨 read 边界缓存，并支持 unknown/Basic/Rich 与 nonce。",
+            "状态分清 starting/running/disconnected/exited/failed，command 结束与 shell 进程退出分别发事件；提示符降级结果标 heuristic，不能触发自动成功回填。",
+            "先把 PTY session 生命周期移出视图，支持 UI 重挂；未来常驻 PTY agent 才支持跨 GUI 重启 attach，带 heartbeat、有限 replay 与最后 ack，不能把新建 shell 叫重连。"
+          ],
+          "acceptance": [
+            "压力基线：持续输出至少 100 MB 时队列/内存有界，日志字节完整，UI 仍可响应停止；具体吞吐阈值通过实测确定。",
+            "命令输出包含 PS > 或以 $/# 结尾不会误报完成；无输出、非零退出、跨帧 OSC、多行中文命令各恰一次完成事件。",
+            "cd 后上报 cwd 正确；多终端并发无 command_id 串台；不支持集成时显示 unknown。",
+            "前端重载可重挂同一存活 PTY 并按序补流；旧 generation 事件不会写到新终端；若 agent 不存活明确报告进程丢失。"
+          ]
+        },
+        {
+          "priority": "P1",
+          "feature": "Tasks 与 ProblemMatcher 接入已有执行图",
+          "proposed_modules": [
+            "core/tasks/schema.py",
+            "core/tasks/vscode_import.py",
+            "core/tasks/service.py",
+            "core/tasks/problem_matcher.py",
+            "ui/components/task_runs_panel.py"
+          ],
+          "reuse": [
+            "core/md_plugins/execution.py 的 DAG 与 executor 映射",
+            "ui/preview_exec.py",
+            "ui/plugin_command.py",
+            "ui/loop_runner.py",
+            "ui/pipeline_runner.py"
+          ],
+          "design": [
+            "TaskSpec 至少包含 id/label、shell 或 process、argv/command、cwd/env、dependsOn、顺序/并行、超时、background、presentation、matcher；统一编译为现有执行计划。",
+            "先支持 tasks.json 2.0.0 的显式 shell/process 子集，未知 extension task type 显示不支持，不宣称可运行全部 VS Code 任务。",
+            "结构化 argv 与 shell command 分开，变量解析限制在已支持字段；项目打开不自动执行导入任务。",
+            "ProblemMatcher 增量处理 ANSI/跨帧/多行文本，解析 file/range/severity/code/message，结合任务 authority/cwd 生成 URI；按 task attempt owner 替换诊断。",
+            "background task 区分 process alive、ready、failed、exited；前置任务 ready 后才允许后续调试，停止并不等于成功。"
+          ],
+          "acceptance": [
+            "pub get → build → install 三步有真实退出码、独立日志、可取消；build 非零时 install 不启动。",
+            "导入含 dependsOrder=sequence 的 fixture 次序正确；循环依赖拒绝；未知 type 不会转成 AI 猜测执行。",
+            "编译器输出进入 Problems 并能跳转；同一任务重跑会清旧 owner，其他并发任务诊断不被清除。",
+            "watch task 的 ready 与 exit 分开；取消后的迟到完成不会推进依赖。"
+          ]
+        },
+        {
+          "priority": "P1-P2",
+          "feature": "复用现有 diff 进入多文档编辑工作台",
+          "proposed_modules": [
+            "ui/editor/diff_editor.py",
+            "ui/editor/model_registry.py",
+            "core/documents/changeset.py"
+          ],
+          "reuse": [
+            "qtmonaco.open_diffs",
+            "core/ai_module/code_changes.py 的 before/after/conflict/reject 逻辑",
+            "现有 SkillDiffView 和 AI 审阅卡"
+          ],
+          "design": [
+            "普通编辑、AI 前后快照与磁盘冲突 diff 统一 URI 身份和 document version；快照用独立只读 scheme，不能抢占真实文件工作副本。",
+            "接受/拒绝改动沿用现有快照冲突检查，新增用户未保存缓冲参与校验，不能仅凭磁盘 after 匹配覆盖更晚的未保存编辑。",
+            "先用已有每文件 EditorWidget 接入 diff 和诊断；随后衡量内存，再决定共享 Monaco model/减少 WebEngine view，避免同时重写全部宿主。"
+          ],
+          "acceptance": [
+            "diff 左侧不可编辑、右侧保存落入正确工作副本；同一文件普通编辑与 diff 能同步版本。",
+            "AI 修改后用户继续编辑，再点拒绝时出现冲突比较，不覆盖新修改。",
+            "关闭 diff 释放临时模型但不销毁仍被普通标签使用的模型与撤销历史。"
+          ]
+        },
+        {
+          "priority": "P2",
+          "feature": "DAP 调试与控制台分离",
+          "proposed_modules": [
+            "core/debug/dap_client.py",
+            "core/debug/session.py",
+            "core/debug/adapters.py",
+            "ui/debug/debug_panel.py",
+            "ui/debug/debug_console.py",
+            "ui/editor/breakpoints.py"
+          ],
+          "reuse": [
+            "文档 URI/定位服务",
+            "Tasks 的 preLaunchTask",
+            "终端 backend 的 runInTerminal",
+            "ProjectWorkspace 与运行关联数据"
+          ],
+          "design": [
+            "按协议实现 initialize capability、launch/attach、initialized、setBreakpoints、configurationDone、stopped/continued/terminated；请求/响应 seq 匹配并有超时取消。",
+            "先选一个可合法分发的 adapter 做 Python 等单语言闭环；其他语言按 adapter 配置扩展，不把 VS Code 的 extension API 当作已有 DAP host。",
+            "Debug Console 的 output/evaluate、应用 stdout/PTTY、WorkNode Log、AI 输出各自独立；DAP runInTerminal 通过 terminal service 创建受关联终端。",
+            "stopped 时请求 threads/stackTrace/scopes/variables；继续执行立即使旧变量引用失效；未 verified 的断点在 gutter 显示未绑定。"
+          ],
+          "acceptance": [
+            "单语言 fixture 能设置断点、启动、暂停、看栈/变量、step/continue、停止；断点移动和未绑定状态可见。",
+            "需要 stdin 的被调试程序走真实终端；Debug Console evaluate 不会误投到 shell。",
+            "并发两项目调试不串输出/断点；停止一个 session 不影响另一个；preLaunchTask 失败不启动 debugger。"
+          ]
+        }
+      ],
+      "execution_identity": {
+        "recommendation": "保留现有 AI RunState，不把 Tasks 和 DebugSession 塞入其 result_parts。新增 ExecutionRegistry 作为父子关联表，并适配现有 run 生命周期。",
+        "fields": [
+          "workspace_key",
+          "authority",
+          "session_id",
+          "parent_ai_run_id",
+          "execution_id",
+          "attempt_id",
+          "task_id",
+          "terminal_id",
+          "command_id",
+          "debug_session_id",
+          "origin_document_uri",
+          "origin_plugin_instance",
+          "generation"
+        ],
+        "rules": [
+          "所有 Qt 信号、诊断和完成事件携带 workspace 与 execution/attempt，不能按当前 UI 页或当前任务推断归属。",
+          "进程成功、命令成功、AI 完成、用户取消、业务验收分别记录；未知 exit 或停止不得产生已完成凭证。",
+          "stop 按父子关系作用到明确 execution；完成事件幂等，旧 attempt 的迟到事件不得回填新一次任务。",
+          "历史记录保留 command/cwd/env 摘要、退出码、日志 URI 与诊断快照，敏感 env 不落盘。",
+          "代码图谱继续用户手动勾选；LSP/Problems/Tasks 不以默认启用图谱为前提。"
+        ],
+        "evidence": [
+          "ET26",
+          "ET27",
+          "ET28",
+          "ET29",
+          "ET31",
+          "ET32"
+        ],
+        "acceptance": [
+          "同项目两任务并发、切换项目页、取消后重跑、旧 callback 迟到四种场景，各自的状态/日志/Problems/审阅卡准确归属，完成仅回填一次。"
+        ]
+      },
+      "remaining_unknowns": [
+        "未做实际 VS Code/WorkNode UI、CPU/内存/延迟和输入法基线，推荐阈值只是验收方案。",
+        "qtmonaco 的语言服务扩展性与最小修改面需要小型运行 spike，不能把已有 Python 补全当作完整 LSP 合规。",
+        "独立 PTY host 的 Windows Job 生命周期、GUI 崩溃后存活、认证重连与 POSIX backend 尚未设计验证。",
+        "Dart/Flutter 与鸿蒙工具链的具体 language/debug adapter 兼容范围尚未测试；并非引入 Monaco 就自动得到 VS Code 插件能力。"
+      ],
+      "bounded_searches": [
+        {
+          "scope": [
+            "ui/**/*.py",
+            "core/**/*.py"
+          ],
+          "pattern": "terminal_bridge|TerminalBridgeFactory|NodePtyBridge|QProcessBridge",
+          "result": "只命中 core/bridge/terminal_bridge.py 内部定义与自引用；未见主 UI 调用"
+        },
+        {
+          "scope": [
+            "ui/**/*.py",
+            "core/**/*.py"
+          ],
+          "pattern": ".reload_file(",
+          "literal": true,
+          "result": "只见 editor_panel.py 自身接口和右键刷新路径；没有确认自动 AI 调用者"
+        },
+        {
+          "scope": [
+            ".venv/Lib/site-packages/qtmonaco/js_build/assets/index.js"
+          ],
+          "method": "完整文件字面量计数",
+          "counts": {
+            "textDocument/didOpen": 1,
+            "textDocument/didChange": 0,
+            "textDocument/didClose": 0,
+            "textDocument/publishDiagnostics": 0,
+            "textDocument/definition": 0,
+            "textDocument/references": 0,
+            "textDocument/completion": 1,
+            "textDocument/hover": 1,
+            "textDocument/signatureHelp": 1,
+            "rootUri:null": 1,
+            "version:1": 1,
+            "createDiffEditor": 1
+          }
+        }
+      ]
+    }
+  },
+  "raw_artifacts": [
+    {
+      "path": ".worknode\\research\\rea-vscode\\application-evidence.json",
+      "bytes": 227852814,
+      "sha256": "f76fc760d7d099571307ed079c2f0aa871d3af52e7e8b72107bc98c2f38f2e81"
+    },
+    {
+      "path": ".worknode\\research\\rea-vscode\\pty-trace.json",
+      "bytes": 470497,
+      "sha256": "d5c186433a654efa06cb606ffebff1ee538e6d7c03f7386c1a2b3098e510d0b5"
+    },
+    {
+      "path": "E:\\WorkBuddy\\.worknode\\research\\rea-vscode\\workbench-analysis.json",
+      "bytes": 91755120,
+      "sha256": "dedc8a51e180c9a5fe65eb809dd6a6dfa6467cf1cd49447fa287688ce5634058"
+    },
+    {
+      "path": "E:\\WorkBuddy\\.worknode\\research\\rea-vscode\\aux-processes-analysis.json",
+      "bytes": 221005167,
+      "sha256": "89b235ae4452f9bd2544d1a6b2739d6cdf3b83145db3b1758164720997702e3f"
+    },
+    {
+      "path": "E:\\WorkBuddy\\.worknode\\research\\rea-vscode\\new-runs-summary.json",
+      "bytes": 16316,
+      "sha256": "58d0ece60ccdcbf338fed666ea77f176f22132a3c22ad3bb06a1b3569c5b036b"
+    },
+    {
+      "path": "E:\\WorkBuddy\\.worknode\\research\\rea-vscode\\aux-modules-view.json",
+      "bytes": 11460,
+      "sha256": "56ba4a0ccab724226923276220a48cd24ee13cc32c991f9de6a4ec6532e38a7f"
+    }
+  ],
+  "runtime_validation": {
+    "performed": false,
+    "remaining": [
+      "WSL/SSH Agent连接与断线恢复",
+      "第三方扩展及VSIX兼容",
+      "WorkNode UI/终端吞吐",
+      "项目级LSP及诊断",
+      "DAP调试"
+    ]
+  },
+  "proposed_order": [
+    "WorkingCopy / URI / ExecutionEnvironment",
+    "可靠终端 + Tasks + LSP/Problems",
+    "原生扩展清单与独立宿主",
+    "WSL Agent",
+    "SSH与远端LSP/Git/AI/MCP",
+    "选定扩展兼容与DAP"
+  ],
+  "terminal_followup": {
+    "date": "2026-10-16",
+    "scope": "交互式终端 PowerShell 稳定性与终端自动发现",
+    "status": "implemented_and_verified_in_scoped_tests",
+    "method": "复用既有 REA 应用与 PTY trace；固定制品/源码核对，确定性 fake 复现，独立 PowerShell 探针及本轮隐藏原生 Qt/ConPTY/xterm 诊断。没有操作用户现有终端。",
+    "vscode_evidence": {
+      "scope": "VS Code 交互终端/PowerShell 稳定性与 shell profile 自动发现；对应 WorkNode 当前修复",
+      "vscode": {
+        "version": "1.138.0",
+        "commit": "7debcd0e2acdea1c52de81bf9ee1620444407dda",
+        "app_root": "D:\\ProgramData\\Microsoft VS Code\\7debcd0e2a\\resources\\app",
+        "node_pty_version": "1.2.0-beta.15"
+      },
+      "rea": {
+        "application_evidence_id": "ev_ef458c97c9e3bd9c87aad1e780cda91b09d2cb1c342e34835c1b63750d24e84f",
+        "pty_trace_evidence_id": "ev_e2fc745539cd7748be2595aa9f808d294bf9a5627e2265bbed78d0444f311dfb",
+        "method": "复用现有 Evidence；追加只读固定安装包/ASAR 成员与对应 commit 源码核对，没有重复全量 REA。"
+      },
+      "observation_limits": [
+        "没有启动 VS Code、交互 shell 或 WSL 发行版。只运行了有界 wsl --list --quiet，以及新 discovery 的同种枚举。",
+        "node-pty 的原生 conpty.node 仅确认存在，没有反汇编或运行验证；不能据 JS 证明原生实现无 bug。",
+        "稳定性原因是可核对的机制差异，不是本机压力/故障注入实验结果，不宣称 VS Code 永远稳定。",
+        "发行版枚举失败/超时无法证明没有安装；产品暂不把仅存在 wsl.exe 当作可用 shell，可稍后刷新或使用自定义配置。"
+      ],
+      "vscode_findings": [
+        {
+          "topic": "ConPTY 启动握手",
+          "kind": "artifact_static_fact",
+          "ref": "node_modules.asar::node-pty/lib/windowsPtyAgent.js:33-87",
+          "details": [
+            "加载 conpty 原生模块，调用 startProcess；先等输出 pipe worker ready，再 completePtyConnection，避免 ConnectNamedPipe 阻塞 Node 事件循环。",
+            "18-24 行定义退出后 drain interval=1000ms、连接 timeout=5000ms。"
+          ],
+          "snippet": "The conout socket must be ready out on another thread to avoid deadlocks"
+        },
+        {
+          "topic": "PTY host 隔离与无响应检测",
+          "kind": "pinned_source_fact",
+          "ref": "src/vs/platform/terminal/node/ptyHostService.ts:382-411",
+          "details": [
+            "heartbeat 分阶段报告不响应；createProcess 有独立超时。",
+            "线程或进程隔离不等于保证成功，但能把原生/连接问题从 UI 状态明确区分。"
+          ],
+          "source_sha256": "1dd03ae3ecdc72906320a5370d0109d2a5671a806581fd14f56aed1bd6e82e9f"
+        },
+        {
+          "topic": "ConPTY 版本兼容",
+          "kind": "pinned_source_fact",
+          "ref": "src/vs/workbench/contrib/terminal/browser/terminalInstance.ts:887-907",
+          "details": [
+            "processReady 后对 ConPTY 注册 DA1 响应，注释明确提及 ConPTY 1.22+ 等待该响应会延迟。",
+            "传 windowsPty trait 给 xterm；按 bundled conpty DLL 配置启用 reflowCursorLine，避免提示符丢失。",
+            "安装包 out/vs/platform/terminal/node/ptyHostMain.js:437 可见 useConpty/useConptyDll 选项；这不代表 WorkNode 必须换成 node-pty，pywinpty 自身也支持 ConPTY。"
+          ],
+          "source_sha256": "0814b324675678eb11096cbd4d3e4ec864aadc290da5cd352c7fe50e53f3ae4d"
+        },
+        {
+          "topic": "尺寸同步",
+          "kind": "pinned_source_fact",
+          "ref": "src/vs/workbench/contrib/terminal/browser/terminalInstance.ts:813-845",
+          "details": [
+            "xterm 初始 cols/rows 与 process manager 相连，resize debouncer 更新 xterm 后 await PTY dimensions。",
+            "node_modules.asar::node-pty/lib/windowsTerminal.js:134-143 拒绝零/负/NaN/Infinity 尺寸，并延迟直到可调整状态。"
+          ],
+          "source_sha256": "0814b324675678eb11096cbd4d3e4ec864aadc290da5cd352c7fe50e53f3ae4d"
+        },
+        {
+          "topic": "前端消化后的背压",
+          "kind": "artifact_and_pinned_source_fact",
+          "ref": "src/vs/workbench/contrib/terminal/browser/terminalInstance.ts:1669-1708",
+          "details": [
+            "xterm.raw.write 的完成回调 acknowledgeDataEvent(data.length)，不是发给前端即认定消费。",
+            "安装包 out/vs/platform/terminal/node/ptyHostMain.js:437：未确认字符>100000时 pause node-pty；ack后<5000时 resume。",
+            "该阈值计字符；WorkNode 新窗口计 UTF-8 bytes，数值不能直接比较为谁更好。"
+          ],
+          "source_sha256": "0814b324675678eb11096cbd4d3e4ec864aadc290da5cd352c7fe50e53f3ae4d"
+        },
+        {
+          "topic": "PowerShell shell integration",
+          "kind": "artifact_static_fact",
+          "ref": "out/vs/workbench/contrib/terminal/common/scripts/shellIntegration.ps1:106-163,210-238",
+          "details": [
+            "Prompt 发 OSC633 A/B，Cwd 属性；PSConsoleHostReadLine 包装器发真实命令文本 E 与执行开始 C，避免靠猜提示符确认完成。",
+            "Prompt 保留原 prompt 与成功状态，PSReadLine 可用时宣告 Rich command detection；不支持时退化。",
+            "27-31 行把 nonce 从环境移到 PowerShell 变量；脚本注释承认有代码执行权限仍可读取，不是对任意已执行程序的安全隔离。",
+            "106-124 行以 [int]!$global:? 生成成功/失败 FakeCode；Ctrl+C/空命令可能没有退出码。不能把它说成对每个原生命令完整复现 LASTEXITCODE。",
+            "安装包 ptyHostMain.js:435 有按 powershell.exe/pwsh.exe 与受支持参数注入脚本的逻辑，不是盲目向所有终端灌命令。"
+          ]
+        },
+        {
+          "topic": "可发现 shell 与可配置 profile",
+          "kind": "artifact_and_pinned_source_fact",
+          "ref": "src/vs/platform/terminal/node/ptyHostService.ts:303-305; out/main.js:474,512-513",
+          "details": [
+            "474 行枚举 Program Files 中稳定/preview PowerShell、架构变体、Store/MSIX、dotnet tool、Scoop，检查程序存在；Windows PowerShell 是独立候选。",
+            "512 行 c7 从 git.exe/PATH、Program Files/LocalAppData/Scoop 推导 Git Bash；u7 有界 wsl.exe -l -q，为每个发行版生成 -d 参数。",
+            "512-513 行支持配置 path、args、env、icon/color、overrideName、source；null 删除自动项；yv 校验路径或 PATH 程序，保留 default/source 标记。",
+            "自动发现改善的是选择正确 shell 与可配置性，不能单凭发现数量证明 PTY 更稳定。Windows Terminal 是宿主应用，不能当作交互 shell 可执行文件混进列表。"
+          ],
+          "source_sha256": "1dd03ae3ecdc72906320a5370d0109d2a5671a806581fd14f56aed1bd6e82e9f"
+        }
+      ],
+      "worknode_reconciliation": {
+        "already_fixed_since_initial_report": [
+          "core/execution/flow_control.py 的 OutputCredits 默认 256KiB 在途窗口；terminal_widget 以 renderData ticket 预留，xterm.html term.write 完成后回 onRendered(ticket)，stop 唤醒等待。早上无背压结论已过时。",
+          "TerminalWidget 命令缓冲现在 deque(maxlen=128)，不再无限增长；这是有限尾部，不能承诺交互命令全文日志无损。",
+          "PreviewCommandRunner 目前增量 raw log 落盘，渲染尾部限制 131072 字符，并接入 ProblemMatcher；早上累计全部 chunks 的风险已有修复。"
+        ],
+        "already_present_before_followup": [
+          "前端 ready 后由 QTimer.singleShot(0) 脱离同步 WebChannel 回调启动 PTY；缓存前端有效尺寸、按尺寸 spawn、再显式 fit 同步。",
+          "pywinpty 使用 argv list，完整合并 Windows Machine/User 环境，PowerShell UTF-8 初始化，WSL/Git Bash 路径处理。"
+        ],
+        "remaining_boundaries_before_parent_terminal_fix": [
+          "交互 TerminalWidget 仍有提示符启发式完成链，没有确认具备完整 PSReadLine/OSC command lifecycle。",
+          "QTimer 延迟能避免重入，但同步 PTY spawn/resize/write 仍可能在 UI 线程执行；不等于已有独立 PTY host 的隔离。",
+          "前端 crash/reload 时丢失的 ack、旧 ticket/generation、重放/重连需要明确处理；256KiB 队列有界不代表断线后必定恢复。",
+          "仅从 pywinpty 名称不能推断用旧 WinPTY；其 enums 有 ConPTY=0/WinPTY=1，spawn 由 backend 参数或 PYWINPTY_BACKEND 再交原生层，未运行探测实际 backend。"
+        ],
+        "new_profiles_module": "core/terminal/profiles.py",
+        "profiles_new_behavior": [
+          "明确 Windows PowerShell 与真实 pwsh 分离；pwsh 绝不再只是 powershell.exe 的别名。",
+          "从合并环境、常见路径、GitForWindows 注册表发现；同一 Git 安装选 bin/bash.exe，usr/bin 为备用，排除 System32/bash.exe WSL launcher。",
+          "WSL 仅枚举，不启动发行版；无已知发行版不显示可用 WSL；default 通过只读 Lxss 注册表，单发行版可确定，多发行版不猜列表第一项。",
+          "按 executable/args/env 去重，保留多版本/不同参数环境。自定义同 key 可替代自动项，同语义可改显示名称并保留旧别名。"
+        ]
+      },
+      "profile_contract": {
+        "fields": {
+          "key": "稳定内部 ID，内置 powerShell/cmd/gitbash/pwsh；非默认 WSL 带发行版哈希",
+          "display_name": "用户可读名称",
+          "program": "验证后绝对程序路径",
+          "args": "独立 argv 字符串数组，保留空格和 shell 元字符字面量",
+          "family": "powershell/cmd/bash/wsl/generic；终端操作按 family 而非显示名分支",
+          "env": "变量字符串映射，null 表示删除；Windows key 不区分大小写",
+          "source": "PATH/Windows/Git/WSL/Store/custom 等来源",
+          "aliases": "兼容 ps/powershell/gitbash/bash/wsl；pwsh 只匹配真实 pwsh"
+        },
+        "api": [
+          "discover_profiles(custom_profiles=None)",
+          "profile_from_dict(data, *, environment=None)",
+          "profile_to_dict(profile)",
+          "validate_profile(profile, *, environment=None)",
+          "find_git_bash(environment=None) -> str | None; no subprocess"
+        ],
+        "limitations": [
+          "只读发现校验程序存在，不执行以验证可交互性；自定义错误在解析时抛 ValueError，批量发现会跳过无效项。",
+          "无发行版与枚举超时会都暂时无 WSL 自动入口；设置可以指定自定义 wsl.exe -d，或稍后刷新。"
+        ]
+      },
+      "local_inventory": {
+        "method": "只读 PATH/常见安装路径/注册表；WSL --list --quiet 有界1.5s，未启动发行版",
+        "profiles": [
+          {
+            "key": "powerShell",
+            "display_name": "Windows PowerShell",
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "args": [],
+            "family": "powershell",
+            "env": {},
+            "source": "Windows",
+            "aliases": [
+              "ps",
+              "powershell.exe",
+              "windowspowershell"
+            ]
+          },
+          {
+            "key": "cmd",
+            "display_name": "Command Prompt",
+            "program": "C:\\Windows\\System32\\cmd.exe",
+            "args": [],
+            "family": "cmd",
+            "env": {},
+            "source": "Windows",
+            "aliases": [
+              "cmd.exe",
+              "commandprompt",
+              "cmd"
+            ]
+          },
+          {
+            "key": "gitbash",
+            "display_name": "Git Bash",
+            "program": "D:\\ProgramData\\Git\\bin\\bash.exe",
+            "args": [
+              "--login",
+              "-i"
+            ],
+            "family": "bash",
+            "env": {},
+            "source": "Git for Windows",
+            "aliases": [
+              "git_bash",
+              "git-bash",
+              "bash"
+            ]
+          },
+          {
+            "key": "wsl",
+            "display_name": "Ubuntu-24.04 (WSL)",
+            "program": "C:\\Windows\\system32\\wsl.exe",
+            "args": [
+              "-d",
+              "Ubuntu-24.04"
+            ],
+            "family": "wsl",
+            "env": {},
+            "source": "WSL",
+            "aliases": [
+              "wsl.exe"
+            ]
+          }
+        ],
+        "initial_raw_path_bash": "C:\\Windows\\system32\\bash.exe",
+        "actual_git_bash": "D:\\ProgramData\\Git\\bin\\bash.exe",
+        "pwsh_found": false,
+        "before_ui_types": 3,
+        "after_distinct_profiles": 4,
+        "concrete_gaps_before_fix": [
+          "未提供 cmd",
+          "Git Bash 定位器可能误选 PATH 的 System32/bash.exe",
+          "WSL 只是一种类型，没有明确 Ubuntu-24.04 配置；本机没有 PS7，不能把未显示 PS7 当作漏检已安装项"
+        ]
+      },
+      "validation": {
+        "command": ".venv/Scripts/python.exe -m unittest discover -s tests -p test_terminal_profiles.py",
+        "passed": 27,
+        "scope": "无 Qt；mock 文件、PATH、注册表结果和 WSL。真实 discover smoke 仅进行有界 WSL 枚举。"
+      },
+      "captured_at_utc": "2026-10-16T03:43:53.683135+00:00",
+      "implementation_files": [
+        {
+          "path": "core/terminal/__init__.py",
+          "sha256": "c421e6ee1c642164f96721a974a6a432908ff2a940c1d1ebd2a59edc6c080f42"
+        },
+        {
+          "path": "core/terminal/profiles.py",
+          "sha256": "b137cb0377aba9b543371a1aaed88ea1805544e14cbe4d8a238a53ec25c790f3"
+        },
+        {
+          "path": "tests/test_terminal_profiles.py",
+          "sha256": "855e1c9762307c0aa6a5e13cab1e9bf690c474e2d1e8c3ec1df486b326fe5752"
+        }
+      ]
+    },
+    "worknode_audit_baseline": {
+      "schema_version": 1,
+      "date": "2026-10-16",
+      "scope": "WorkNode 交互终端当前代码复核、隔离实验及后续修复记录",
+      "evidence_boundary": "本分工未运行 REA，未操作用户已有终端，未执行实际项目构建命令。静态源码、内存 fake、独立 PowerShell 探针分别标明；根代理另行负责真实 PTY/xterm 验证。",
+      "source_locations_note": "pre_fix_locations 指本次修复前读取的工作区版本行号，避免文件修改后把旧行号误当当前代码。修复后入口可按名称定位。",
+      "already_present_before_fix": [
+        {
+          "claim": "前端尺寸已缓存并用于 spawn；resize 更新 PTY；重新显示重新 fit。",
+          "pre_fix_locations": [
+            "ui/terminal_widget.py:275",
+            "ui/terminal_widget.py:367",
+            "ui/terminal_widget.py:478",
+            "ui/terminal_widget.py:753"
+          ]
+        },
+        {
+          "claim": "已存在 term.write 回调 ACK、256 KiB 输出额度、匹配 ticket 确认和关闭唤醒等待者，不能再称缺少背压。",
+          "pre_fix_locations": [
+            "ui/terminal/xterm.html:129",
+            "core/execution/flow_control.py:6",
+            "core/execution/flow_control.py:14",
+            "core/execution/flow_control.py:27",
+            "core/execution/flow_control.py:32"
+          ]
+        },
+        {
+          "claim": "已用下一轮 Qt 事件循环初始化 PTY，防 WebChannel 同步 IPC 回调重入；有关闭门控。",
+          "pre_fix_locations": [
+            "ui/terminal_widget.py:331",
+            "ui/terminal_widget.py:341"
+          ]
+        },
+        {
+          "claim": "终端实例不限数量；受限的是类型注册表，并非只能有三个标签。",
+          "pre_fix_locations": [
+            "ui/main_window.py:1387",
+            "ui/main_window.py:1409",
+            "ui/components/terminal_tabs.py:110"
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "id": "T1",
+          "type": "source_and_deterministic_fake",
+          "claim": "旧 reader 使用共享 self._pty/_running，stop 未隔离线程，restart 可能混旧输出并让旧 reader 读新 PTY。",
+          "pre_fix_locations": [
+            "ui/terminal_widget.py:402",
+            "ui/terminal_widget.py:441",
+            "ui/terminal_widget.py:448"
+          ],
+          "experiment": "从 AST 提取原 _read_loop，Old.read 用 Event 阻塞；读线程进入后模拟 stop 关闭 credits、置 _pty=None，再安装新 FakePty/reopen，最后释放旧 read。",
+          "observed": {
+            "rendered_after_restart": [
+              "OLD_DATA"
+            ],
+            "new_pty_readers": [
+              "old-reader"
+            ]
+          },
+          "limit": "确认一种可达的线程交错，不是用户现场发生频率测量。",
+          "fix": "每次启动使用固定 PTY/stopEvent/credits/generation；UI 转发槽再次验 generation，避免已排队 Qt 输出跨重启。"
+        },
+        {
+          "id": "T2",
+          "type": "source_and_memory_probe",
+          "claim": "原 reopen 保留旧 pending/tickets；前端丢 ACK 时可能卡在旧额度。",
+          "pre_fix_locations": [
+            "core/execution/flow_control.py:37"
+          ],
+          "experiment": "OutputCredits(4); reserve(4); close(); reopen(); 读取 pending/tickets。",
+          "observed": {
+            "pending": 4,
+            "outstanding_tickets": 1
+          },
+          "limit": "原 close/reopen 已由根代理修改；不能继续当成修复后行为。",
+          "fix": "本分工每个 session 新建 credits，不 reopen；根代理提供全局唯一 ticket 与 close 清理。"
+        },
+        {
+          "id": "T3",
+          "type": "source_and_fake",
+          "claim": "set_working_directory 在活动 PTY 直接写 cd；会干扰前台 REPL/编辑器或半输入命令。POSIX 路径单引号也未转义。",
+          "pre_fix_locations": [
+            "ui/terminal_widget.py:595",
+            "ui/terminal_widget.py:609",
+            "ui/terminal_widget.py:616",
+            "ui/terminal_widget.py:621",
+            "ui/main_window.py:2331"
+          ],
+          "experiment": "提取 set_working_directory，以只记录 write 的 FakePty 分别处理 E:/proj/O'Brien。",
+          "observed": {
+            "wsl": "cd '/mnt/e/proj/O'Brien'\\r",
+            "gitbash": "cd '/e/proj/O'Brien'\\n",
+            "powershell": "Set-Location -LiteralPath 'E:/proj/O''Brien'\\r"
+          },
+          "fix": "活动终端仅缓存未来 cwd；本地通过 spawn cwd，WSL 通过 --cd argv，不再模拟输入 cd。"
+        },
+        {
+          "id": "T4",
+          "type": "independent_powershell_process",
+          "claim": "原多行 helper 的 PSReadLine 反射表达式实际报错。",
+          "pre_fix_locations": [
+            "ui/terminal_widget.py:573"
+          ],
+          "probe": {
+            "launch": "全新 powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand；脚本按 UTF-16LE Base64 编码，仅测试对象属性/反射，不执行项目命令。",
+            "expression": "$ExecutionContext.SessionState.PSCommand.GetType().Assembly.GetType('Microsoft.PowerShell.PSConsoleReadLine')::GetReadLineOptions().HistorySaveStyle = 'SaveNothing'",
+            "steps": [
+              "设置 ErrorActionPreference=Stop；打印版本、SessionState 类型与是否有 PSCommand；try/catch 执行原表达式并输出错误类型/ID/消息。",
+              "第二个独立进程使用 Continue，表达式后打印 AFTER_REFLECTION；Import-Module PSReadLine，仅反射列举 GetReadLineOptions/GetOptions 的存在性。"
+            ]
+          },
+          "observed": {
+            "powershell_version": "5.1.26100.9711",
+            "sessionstate_type": "System.Management.Automation.SessionState",
+            "has_PSCommand_property": false,
+            "error_type": "System.Management.Automation.RuntimeException",
+            "error_id": "InvokeMethodOnNull",
+            "error_message": "You cannot call a method on a null-valued expression.",
+            "continue_reaches_next_statement": true,
+            "psreadline_version": "2.0.0",
+            "has_GetReadLineOptions": false,
+            "has_GetOptions": true
+          },
+          "limit": "默认 Continue 仅增加错误，分号后脚本仍可运行；用户 profile 使用 Stop 时才可能中断。helper 当前没有生产调用点，不可直接归因于日常手输终端错乱。",
+          "fix": "移除反射/历史选项副作用，直接安全引用临时 ps1。"
+        },
+        {
+          "id": "T5",
+          "type": "source_and_fake",
+          "claim": "execute_command_directly 捕获 write 失败后仍返回 True。",
+          "pre_fix_locations": [
+            "ui/terminal_widget.py:525"
+          ],
+          "experiment": "FakePty.write 抛 OSError('fake write failure')，调用单行 helper。",
+          "observed": {
+            "returned": true
+          },
+          "fix": "实际发送异常返回 False，退出收集状态并显示错误。",
+          "limit": "当前 helper 只有定义、测试、诊断调用；未发现生产调用链。"
+        },
+        {
+          "id": "T6",
+          "type": "source_observation",
+          "claim": "原 WSL 多行 helper 把 Windows 临时脚本路径原样传 bash；临时文件没有结束清理。",
+          "pre_fix_locations": [
+            "ui/terminal_widget.py:581"
+          ],
+          "fix": "转为 WSL 路径并使用 shlex.quote；只在确认 PTY 终止时清理，不凭提示符启发式提前删除。",
+          "limit": "没有启动实际 WSL 发行版来运行此 helper。"
+        },
+        {
+          "id": "T7",
+          "type": "source_and_fake",
+          "claim": "提示符启发式有误判和分块漏判。",
+          "pre_fix_locations": [
+            "ui/terminal_widget.py:651"
+          ],
+          "experiment": "直接调用原 _detect_prompt，分别传 URL 样式行与分块/完整 PS 提示符。",
+          "observed": {
+            "https://example.invalid>": true,
+            "PS E:\\": false,
+            "project> ": false,
+            "PS E:\\project> ": true
+          },
+          "fix": "未扩展为 shell integration；保留 helper 局限，但移除其提前清理脚本能力。",
+          "limit": "不把 helper 的完成检测当真实命令退出码或当前生产任务执行链。"
+        },
+        {
+          "id": "T8",
+          "type": "source_observation",
+          "claim": "注册表与策略工厂双重硬编码三类；pwsh 别名仍实际启动 powershell.exe；strategy 参数没有成为 spawn 参数。",
+          "pre_fix_locations": [
+            "ui/main_window.py:140",
+            "ui/main_window.py:152",
+            "ui/terminal_widget.py:225",
+            "ui/terminal_widget.py:261",
+            "ui/terminal_widget.py:359"
+          ],
+          "fix": "本分工使未知名称使用 generic strategy，显式 family 与显示名称解耦；profile 发现/配置由根代理分工实现。"
+        },
+        {
+          "id": "T9",
+          "type": "source_observation",
+          "claim": "程序解析用旧进程 PATH，spawn 环境另从注册表刷新，二者可能不一致。",
+          "pre_fix_locations": [
+            "ui/terminal_widget.py:362",
+            "ui/terminal_widget.py:367",
+            "ui/main_window.py:126",
+            "ui/main_window.py:1393"
+          ],
+          "fix": "构建完整环境并应用 profile env 覆盖/删除后，用其 PATH 解析 executable；发现器由根代理统一。"
+        },
+        {
+          "id": "T10",
+          "type": "source_and_official_documentation",
+          "claim": "convertEol=true 改变 PTY LF 语义；前端没有 windowsPty 信息，即使尺寸同步已经存在仍可能影响 resize/reflow。",
+          "pre_fix_locations": [
+            "ui/terminal/xterm.html:72",
+            "ui/terminal/xterm.html:41"
+          ],
+          "bundled_xterm": "5.3.0；文件头验证，包含 windowsPty 支持",
+          "sources": [
+            "https://xtermjs.org/docs/api/terminal/interfaces/iterminaloptions/#converteol",
+            "https://xtermjs.org/docs/api/terminal/interfaces/iterminaloptions/#windowspty"
+          ],
+          "limit": "静态兼容性风险；实际错乱根因需根代理的独立 xterm/native PTY 对照，不宣称已经从用户现场证明。",
+          "fix": "本分工提供 get_terminal_metadata/getOptions/terminalOptions/resetTerminal；前端修改由根代理完成。"
+        },
+        {
+          "id": "T11",
+          "type": "installed_dependency_source",
+          "claim": "pywinpty 的 Backend.ConPTY=0 在 spawn 内被 backend or 父环境再次替代，可能破坏 profile override。",
+          "locations": [
+            ".venv/Lib/site-packages/winpty/ptyprocess.py:93",
+            ".venv/Lib/site-packages/winpty/enums.py:6"
+          ],
+          "observed": "源码先 backend = backend or os.environ.get(...)，下一行 int(backend)。PTY 类型无公开 backend 属性，不能用事后猜测替代。",
+          "fix": "本地默认按 Windows build 显式选择后端；profile PYWINPTY_BACKEND 优先；传给 spawn 的 backend 为字符串 '0'/'1'，库可正常 int 转换且不会被父环境覆盖，不修改全局环境。"
+        }
+      ],
+      "callsite_boundary": {
+        "search": "rg -n 'execute_command_directly\\(' core ui scripts -g '*.py'",
+        "observed_before_fix": [
+          "ui/terminal_widget.py 定义",
+          "ui/remote_terminal.py 定义",
+          "scripts/diag_terminal_pty.py 诊断",
+          "scripts/scripts_verify_terminal_input.py 测试"
+        ],
+        "interpretation": "未发现本地 helper 当前生产调用点。其反射、临时路径、提示符缺陷已修补，但不能用它们单独解释用户日常输入错乱。"
+      },
+      "changed_by_this_worker": [
+        "ui/terminal_widget.py",
+        "ui/remote_terminal.py",
+        "tests/test_terminal_sessions.py"
+      ],
+      "validation": {
+        "new_session_tests": {
+          "command": ".venv/Scripts/python.exe -B -m unittest discover -s tests -p test_terminal_sessions.py -q",
+          "passed": 17,
+          "failed": 0,
+          "boundary": "只构建原生 QWidget 状态与 fake bridge/PTY，不构建 QWebEngineView，不启动 shell。"
+        },
+        "terminal_tabs": {
+          "command": ".venv/Scripts/python.exe -B scripts/scripts_verify_terminal_tabs.py",
+          "passed": 35,
+          "failed": 0
+        },
+        "whitespace": "三个实现/测试路径 git diff --check 通过；两个产品文件规范为 LF。"
+      },
+      "remaining_limits": [
+        "尚未实现完整 OSC shell integration；旧 direct_command_finished 仍为 helper 的启发式信号。",
+        "WSL 真实多行运行、远端 Agent 重连与各 shell 的 raw-mode行为，本分工只做 fake 及协议兼容审阅，没有连接用户远端。",
+        "PTY close 失败时保留临时脚本，宁可后续清理也不删除可能仍在运行的脚本。",
+        "真实 PowerShell+xterm 中文、输入和 resize 验证由根代理的 owned 隐藏诊断窗口完成，结果以根代理报告为准。"
+      ]
+    },
+    "implemented": [
+      "后台自动发现，PS7和WindowsPS独立，cmd/Git/WSL发行版，Git排除WSL bash shim，菜单可重新检测。",
+      "可视化自定义程序/argv/family/env，原子保存独立配置；普通终端不需要新增策略。",
+      "启动用最终环境解析程序，初始cwd传spawn/WSL --cd；PowerShell默认交互配置从argv初始化UTF8。",
+      "文件树导航只影响新终端，活动程序和半输入命令不再收到宿主cd。",
+      "显式并可靠选择ConPTY/WinPTY，实际backend/buildNumber传xterm；保留原始CR/LF，容器观察、字体就绪、有效尺寸过滤和RAF合并。",
+      "reader固定会话，UI二次generation校验，全局唯一ACK与会话独立额度；远程迟到连接关闭，原始键输入保留。",
+      "多行helper去除失败反射表达式、修复WSL脚本路径和引用、真实发送失败返回False；临时脚本确认终止后清理。"
+    ],
+    "entry": "项目 → 终端 Dock → ➕；默认0终端，检测不启动shell或WSL发行版",
+    "profile_storage": "config/terminal_profiles.json",
+    "files": [
+      {
+        "path": "core/terminal/profiles.py",
+        "sha256": "b137cb0377aba9b543371a1aaed88ea1805544e14cbe4d8a238a53ec25c790f3"
+      },
+      {
+        "path": "core/execution/flow_control.py",
+        "sha256": "1f4b49d3214904c5b0b322ef0c84e5aa0672f61cb238c2fdf441e321dcdf36f2"
+      },
+      {
+        "path": "config/terminal_profiles.py",
+        "sha256": "95324df6da7b6d684476399075e3dde646b055602d22086737302496360d61f9"
+      },
+      {
+        "path": "ui/terminal_widget.py",
+        "sha256": "2b698b570889d1d68831dbbddb060b7ad6ae0a0ff0ff1584cae7a2fd1972b0f0"
+      },
+      {
+        "path": "ui/remote_terminal.py",
+        "sha256": "b41afacb277fb9eb5138d8e2330ef90859ea4199405f091b4df3d7b733939a7c"
+      },
+      {
+        "path": "ui/terminal/xterm.html",
+        "sha256": "5b92f08ef4e0582b46b12594f2d1f010536db688477bc42d353b14ab00665a2c"
+      },
+      {
+        "path": "ui/main_window.py",
+        "sha256": "788d8dae4d20825a942bceaf1e9ed3015c8db0f690c11cc36b51a7006b4055a8"
+      },
+      {
+        "path": "ui/components/terminal_tabs.py",
+        "sha256": "6eb7d82807605e299e70be67fc2f68126707a5afb3e811840979ce3110e9afce"
+      },
+      {
+        "path": "ui/components/terminal_profiles_dialog.py",
+        "sha256": "19847fc020c060bcb807fe291d8fac499b59750b5800357cc72882fe0a10aebb"
+      }
+    ],
+    "validation": {
+      "unit_suites": {
+        "tests.test_terminal_profiles": 27,
+        "tests.test_terminal_sessions": 18,
+        "tests.test_terminal_profiles_ui": 8,
+        "developer_foundation_and_ui": 24,
+        "total_unit_tests": 77
+      },
+      "verification_scripts": {
+        "terminal_tabs": 35,
+        "terminal_input": 5,
+        "preview_exec": 61,
+        "code_dev_page": 84,
+        "base_dir_project": "passed",
+        "core_structure": "passed"
+      },
+      "native_smoke": {
+        "script": "scripts/diag_terminal_pty.py",
+        "performed": true,
+        "separate_hidden_window": true,
+        "shell": "Windows PowerShell 5.1",
+        "backend": "conpty",
+        "windows_build": 26200,
+        "passed": [
+          "中文输出",
+          "长行",
+          "PSReadLine长命令跨缩放后Backspace执行",
+          "前后端尺寸一致",
+          "bundled xterm 裸LF保留列位置",
+          "xterm解析ACK全部释放"
+        ]
+      },
+      "visual_qa": "自定义终端对话框 light/dark 原生Qt截图已检查"
+    },
+    "remaining": [
+      "完整交互式shell集成协议（命令边界、cwd、可信状态）和持久化重连未实现。",
+      "独立PTY host进程/心跳未实现；当前仍使用pywinpty，不声称原生隔离等同VS Code。",
+      "自动发现覆盖已列常见来源，不意味着任意新程序都能识别；其他程序用自定义配置。",
+      "未覆盖所有IME/用户Profile/PSReadLine扩展与长期压力；当前原生诊断通过不能证明所有历史错乱均消失。"
+    ]
+  }
+}

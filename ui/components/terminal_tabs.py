@@ -30,14 +30,17 @@ from PyQt6.QtWidgets import (
 class TerminalTabs(QWidget):
     """一个 workspace 的终端标签容器（挂终端 Dock 的 stack 页）。"""
 
-    # 请求创建终端（参数 = TERMINAL_REGISTRY 的 entry.key，如 "gitbash"）
+    # 请求创建终端（参数 = TerminalProfile.key）
     terminal_create_requested = pyqtSignal(str)
+    terminal_refresh_requested = pyqtSignal()
+    terminal_profiles_requested = pyqtSignal()
     # 请求关闭终端（参数 = 终端实例 tid，如 "gitbash-3"；停 PTY 由宿主管）
     terminal_close_requested = pyqtSignal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._available_types: list[tuple[str, str]] = []
+        self._discovering = False
 
         # 标签页容器（可关闭、可拖动排序）——恒为唯一主体，空状态不换走它
         self._tabs = QTabWidget()
@@ -84,6 +87,9 @@ class TerminalTabs(QWidget):
     def set_available_types(self, types: list[tuple[str, str]]) -> None:
         """注入可选终端类型 [(entry.key, display_name), ...]（宿主已按可用性过滤）。"""
         self._available_types = list(types)
+
+    def set_discovering(self, discovering: bool) -> None:
+        self._discovering = discovering
 
     def count(self) -> int:
         """当前终端标签数。"""
@@ -156,6 +162,15 @@ class TerminalTabs(QWidget):
         for key, label in self._available_types:
             act = menu.addAction(label)
             act.triggered.connect(lambda _=False, k=key: self.terminal_create_requested.emit(k))
+        if self._discovering:
+            menu.addAction("正在检测可用终端…").setEnabled(False)
+        elif not self._available_types:
+            menu.addAction("尚未发现可用终端").setEnabled(False)
+        menu.addSeparator()
+        refresh = menu.addAction("重新检测终端")
+        refresh.setEnabled(not self._discovering)
+        refresh.triggered.connect(lambda _=False: self.terminal_refresh_requested.emit())
+        menu.addAction("自定义终端…").triggered.connect(lambda _=False: self.terminal_profiles_requested.emit())
 
     def _on_tab_close_requested(self, index: int) -> None:
         """标签 ✕ → 关闭请求（停 PTY 由宿主做，本控件不碰终端生命周期）。"""

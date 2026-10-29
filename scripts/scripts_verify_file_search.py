@@ -126,13 +126,13 @@ with tempfile.TemporaryDirectory(prefix="wb-file-search-") as tmp:
     window._active_workspace = lambda: ctx
     sync = MainWindow._sync_code_dev_actions.__get__(window)
     sync()
-    for key in ("scan", "ai_config", "skills", "context", "session", "ai"):
+    for key in ("skills", "context", "session", "ai"):
         assert editor.session_actions_layout.indexOf(window._codedev_btns[key]) >= 0
     editor2 = EditorPanel()
     ctx.editor_panel = editor2
     sync()
     assert editor.session_actions_layout.count() == 1  # spacer remains
-    assert editor2.session_actions_layout.count() == 7
+    assert editor2.session_actions_layout.count() == 5
     ctx.panel = None
     sync()
     assert all(b.parent() is window._codedev_action_parking and b.isHidden()

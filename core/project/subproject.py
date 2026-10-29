@@ -38,7 +38,7 @@ def task_snapshot(document, path, *, include_title=True):
 
 def build_subproject_schedule(task_text):
     """Nest copied headings under the introduction, leaving fence contents untouched."""
-    from core.markdown.fences import FenceState
+    from core.md_plugins.fences import FenceState
     newline = '\r\n' if '\r\n' in task_text else '\n'
     lines = task_text.splitlines(keepends=True)
     fence = FenceState()

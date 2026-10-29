@@ -6,31 +6,41 @@
 """
 
 import os
+from core.ai_module.providers import SPECS, provider_family
 from datetime import datetime
+from importlib.util import find_spec
 
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
     QListWidget, QListWidgetItem, QSplitter,
     QMessageBox, QAbstractItemView, QInputDialog,
-    QWidget
+    QWidget, QMenu
 )
 from PyQt6.QtCore import Qt, pyqtSignal
 
 # 可选导入：如果 claude-agent-sdk 不可用，提供降级处理
-try:
-    from claude_agent_sdk import (
-        list_sessions,
-        get_session_messages,
-        list_sessions_from_store,
-        get_session_messages_from_store,
-    )
-    _HAS_SDK = True
-except ImportError:
-    _HAS_SDK = False
-    list_sessions = None
-    get_session_messages = None
-    list_sessions_from_store = None
-    get_session_messages_from_store = None
+_HAS_SDK = find_spec('claude_agent_sdk') is not None
+
+
+def _sdk_call(name, *args, **kwargs):
+    from importlib import import_module
+    return getattr(import_module('claude_agent_sdk'), name)(*args, **kwargs)
+
+
+def list_sessions(*args, **kwargs):
+    return _sdk_call('list_sessions', *args, **kwargs)
+
+
+def get_session_messages(*args, **kwargs):
+    return _sdk_call('get_session_messages', *args, **kwargs)
+
+
+def list_sessions_from_store(*args, **kwargs):
+    return _sdk_call('list_sessions_from_store', *args, **kwargs)
+
+
+def get_session_messages_from_store(*args, **kwargs):
+    return _sdk_call('get_session_messages_from_store', *args, **kwargs)
 
 # 导入 MarkdownPreview
 from ui.markdown_preview import MarkdownPreview
@@ -46,17 +56,29 @@ class SessionManagerDialog(QDialog):
     session_selected = pyqtSignal(str)
     fork_requested = pyqtSignal(str)  # 用户选择「分叉此会话」→ 携带被分叉的 session_id
     inherit_context_ready = pyqtSignal(str)  # 用户选择「新会话（继承最近结论）」→ 携带来源 session_id
+    session_modified = pyqtSignal(str,str)  # session_id, clear/delete
 
-    def __init__(self, project_path: str, current_session_id: str = "", parent=None):
+    def __init__(self, project_path: str, current_session_id: str = "", parent=None, *, provider='claude'):
         super().__init__(parent)
         self.project_path = project_path
+        self.provider = provider
         self.current_session_id = current_session_id
         self._sessions: list = []
         self._selected_session_id: str = ""
+        self._native_cache = {}
+        self._native_workers = {}
+        self._native_generation = 0
+        self._message_generation = 0
+        self._mutation_busy = False
+        self._maintenance_jobs = []
 
         self.setWindowTitle("会话管理")
         self.setMinimumSize(900, 600)
         self._setup_ui()
+        if provider != 'claude':
+            self.setWindowTitle('会话管理 · ' + provider)
+            self.inherit_btn.setEnabled(False)
+            self.inherit_btn.setToolTip('本后端可使用 /compact 原生压缩；Claude 摘要交接不适用于此后端。')
         self._load_sessions()
 
     def _setup_ui(self) -> None:
@@ -91,7 +113,21 @@ class SessionManagerDialog(QDialog):
         self.session_list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.session_list.currentItemChanged.connect(self._on_session_selected)
         self.session_list.itemDoubleClicked.connect(self._on_session_double_clicked)
+        self.session_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.session_list.customContextMenuRequested.connect(self._session_menu)
         left_layout.addWidget(self.session_list)
+
+        maintenance_row=QHBoxLayout()
+        self.clear_btn=QPushButton('清空内容')
+        self.clear_btn.setToolTip('清空选中会话的消息与上下文，保留会话条目')
+        self.clear_btn.clicked.connect(lambda:self._maintain_selected('clear'))
+        self.delete_btn=QPushButton('删除会话')
+        self.delete_btn.setToolTip('删除选中会话及其历史消息')
+        self.delete_btn.clicked.connect(lambda:self._maintain_selected('delete'))
+        for button in (self.clear_btn,self.delete_btn):
+            button.setEnabled(False)
+            maintenance_row.addWidget(button)
+        left_layout.addLayout(maintenance_row)
 
         # 当前会话标记
         self.current_session_label = QLabel("当前会话: 未设置")
@@ -115,6 +151,8 @@ class SessionManagerDialog(QDialog):
 
         # 消息内容 - 使用 MarkdownPreview（占据主要空间）
         self.messages_preview = MarkdownPreview()
+        from ui.document_links import bind_preview_links
+        bind_preview_links(self.messages_preview)
         self.messages_preview.set_project_path(self.project_path)
         right_layout.addWidget(self.messages_preview, 1)  # stretch=1 占据剩余空间
 
@@ -190,13 +228,21 @@ class SessionManagerDialog(QDialog):
 
     def _load_sessions(self) -> None:
         """加载会话列表（优先 SessionStore 镜像，store 为空时回退本地磁盘）"""
-        if not _HAS_SDK or not self.project_path:
+        if (not _HAS_SDK and self.provider == 'claude') or not self.project_path:
             self.session_list.addItem("无法加载会话列表（SDK 不可用或项目路径未设置）")
             return
+        self.session_list.clear()
+        self._native_cache.clear()
+        self._native_generation += 1
+        if provider_family(self.provider) == 'opencode':
+            self._read_native(None, self._native_sessions_loaded)
 
-        store = self._make_store()
+        store = self._make_store() if self.provider == 'claude' else None
         try:
-            if store is not None and list_sessions_from_store is not None:
+            if self.provider != 'claude':
+                from core.ai_module.local_transcripts import list_sessions as local_sessions
+                self._sessions = local_sessions(self.project_path, self.provider, 50)
+            elif store is not None and list_sessions_from_store is not None:
                 # store 路径（含本地被清理后仍存在的会话）
                 import asyncio
                 self._sessions = asyncio.run(
@@ -209,18 +255,23 @@ class SessionManagerDialog(QDialog):
             return
 
         # store 为空 → 回退本地磁盘会话列表
-        if not self._sessions:
+        if not self._sessions and self.provider == 'claude':
             try:
                 self._sessions = list_sessions(directory=self.project_path, limit=50)
             except Exception as e:
                 self.session_list.addItem(f"加载会话失败: {e}")
                 return
 
+        self._fill_sessions()
         if not self._sessions:
             self.session_list.addItem("该项目暂无历史会话")
-            return
 
+    def _fill_sessions(self):
+        from core.ai_module.session_maintenance import visible_sessions
+        self._sessions=visible_sessions(self.project_path,self.provider,self._sessions)
+        selected_id = self._selected_session_id
         # 填充列表
+        self.session_list.clear()
         for session in self._sessions:
             # 构建显示文本：只显示标题，简洁明了
             title = session.summary or session.custom_title or "未命名会话"
@@ -241,10 +292,62 @@ class SessionManagerDialog(QDialog):
                 item.setFont(font)
 
             self.session_list.addItem(item)
+            if session.session_id == selected_id:
+                self.session_list.setCurrentItem(item)
+
+    def _native_config(self):
+        from core.ai_module import ai_config, AIConfig
+        from core.ai_module.service_profiles import config_for_service
+        cfg = config_for_service(ai_config.load_config(self.project_path), self.provider)
+        return AIConfig(provider=self.provider, cwd=self.project_path, model=cfg.model or None,
+            env_vars=cfg.env_vars, opencode_options=cfg.opencode_options,
+            provider_options=cfg.provider_options, extensions=cfg.extensions,
+            codex_cli_path=cfg.codex_cli_path, codex_request_timeout=cfg.codex_request_timeout)
+
+    def _read_native(self, session_id, on_loaded):
+        from utils.async_worker import run_cpu
+        read_sessions = SPECS[self.provider].adapter('sessions').read_sessions
+        from PyQt6 import sip
+        import asyncio
+        from uuid import uuid4
+        key, generation = uuid4().hex, self._native_generation
+        config = self._native_config()
+
+        def ready(rows):
+            self._native_workers.pop(key, None)
+            if not sip.isdeleted(self) and generation == self._native_generation:
+                on_loaded(rows)
+
+        def failed(error):
+            self._native_workers.pop(key, None)
+            if not sip.isdeleted(self) and generation == self._native_generation:
+                self._native_failed(error)
+
+        self._native_workers[key] = run_cpu(lambda: asyncio.run(read_sessions(config, session_id)), ready, failed)
+
+    def _native_sessions_loaded(self, sessions):
+        from PyQt6 import sip
+        if sip.isdeleted(self):
+            return
+        self._sessions = sessions
+        self._fill_sessions()
+        if not self._sessions:
+            self.session_list.addItem('该项目暂无原生 OpenCode 会话')
+
+    def _native_failed(self, error):
+        from PyQt6 import sip
+        if not sip.isdeleted(self):
+            self.meta_label.setText('原生会话暂不可用；保留本地镜像。' + str(error))
 
     def _on_session_selected(self, current: QListWidgetItem, previous: QListWidgetItem) -> None:
         """选中会话时更新右侧详情"""
         if not current:
+            self._selected_session_id=''
+            self._message_generation+=1
+            for button in (self.save_btn,self.fork_btn,self.clear_btn,self.delete_btn):
+                button.setEnabled(False)
+            self.meta_label.setText('请选择一个会话查看详情')
+            self.messages_preview.set_markdown('')
             return
 
         session_id = current.data(Qt.ItemDataRole.UserRole)
@@ -252,8 +355,15 @@ class SessionManagerDialog(QDialog):
             return
 
         self._selected_session_id = session_id
-        self.save_btn.setEnabled(True)
-        self.fork_btn.setEnabled(True)
+        self.clear_btn.setEnabled(not self._mutation_busy)
+        self.delete_btn.setEnabled(not self._mutation_busy)
+        from core.ai_module.providers import available_providers
+        from core.ai_module.ai_config import load_config
+        installed = self.provider in available_providers(load_config(self.project_path))
+        self.save_btn.setEnabled(installed)
+        self.fork_btn.setEnabled(installed)
+        if not installed:
+            self.save_btn.setToolTip('对应后端未安装或未启用；历史仍可查看。')
 
         # 查找会话元数据
         session_info = None
@@ -298,17 +408,37 @@ class SessionManagerDialog(QDialog):
 
     def _load_session_messages(self, session_id: str) -> None:
         """加载并显示会话消息 - 使用 MarkdownPreview（优先 SessionStore）"""
+        from core.ai_module.session_maintenance import session_state
+        state=session_state(self.project_path,self.provider,session_id)
+        if state in ('cleared','deleted'):
+            self.messages_preview.set_markdown('该会话已清空，下次使用将从空白上下文开始。' if state=='cleared' else '该会话已删除。')
+            return
         self.messages_preview.set_markdown("正在加载消息...")
+        if provider_family(self.provider) == 'opencode' and session_id not in self._native_cache:
+            self._message_generation += 1
+            generation = self._message_generation
 
-        if not _HAS_SDK:
+            def loaded(rows):
+                from PyQt6 import sip
+                if sip.isdeleted(self) or generation != self._message_generation or self._selected_session_id != session_id:
+                    return
+                self._native_cache[session_id] = rows
+                self._load_session_messages(session_id)
+
+            self._read_native(session_id, loaded)
+
+        if not _HAS_SDK and self.provider == 'claude':
             self.messages_preview.set_markdown("SDK 不可用，无法加载消息")
             return
 
         # 优先从 SessionStore 镜像读取（本地被清理后仍能恢复内容）
         messages = None
-        store = self._make_store()
+        store = self._make_store() if self.provider == 'claude' else None
         try:
-            if store is not None and get_session_messages_from_store is not None:
+            if self.provider != 'claude':
+                from core.ai_module.local_transcripts import messages as local_messages
+                messages = self._native_cache.get(session_id) if session_id in self._native_cache else local_messages(self.project_path, session_id, self.provider, 100)
+            elif store is not None and get_session_messages_from_store is not None:
                 import asyncio
                 messages = asyncio.run(
                     get_session_messages_from_store(
@@ -320,7 +450,7 @@ class SessionManagerDialog(QDialog):
             return
 
         # store 无该会话 → 回退本地磁盘
-        if not messages:
+        if not messages and self.provider == 'claude':
             try:
                 messages = get_session_messages(
                     session_id, directory=self.project_path, limit=100
@@ -378,6 +508,84 @@ class SessionManagerDialog(QDialog):
 
         self.messages_preview.set_markdown("\n".join(md_lines))
 
+    def _session_menu(self, position):
+        item=self.session_list.itemAt(position)
+        if not item or not item.data(Qt.ItemDataRole.UserRole) or self._mutation_busy:
+            return
+        self.session_list.setCurrentItem(item)
+        menu=QMenu(self)
+        menu.addAction('清空内容',lambda:self._maintain_selected('clear'))
+        menu.addAction('删除会话',lambda:self._maintain_selected('delete'))
+        try:
+            menu.exec(self.session_list.viewport().mapToGlobal(position))
+        finally:
+            menu.deleteLater()
+
+    def _maintain_selected(self, operation):
+        sid=self._selected_session_id
+        if not sid or self._mutation_busy:
+            return
+        info=next((row for row in self._sessions if row.session_id==sid),None)
+        title=(info.summary or info.custom_title or '未命名会话') if info else '新会话'
+        action='清空内容' if operation=='clear' else '删除会话'
+        effect=('将删除历史消息与上下文，保留此会话条目；下次使用从空白上下文开始。' if operation=='clear' else
+                '将删除此会话及其历史、附属子会话内容；如果它是当前会话，将解除绑定。')
+        if QMessageBox.question(self,action,f'{title}\n会话：{sid}\n\n{effect}\n此操作不可撤销，是否继续？',
+                QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
+            return
+        from utils.async_worker import run_cpu
+        from core.ai_module.session_maintenance import maintain_session
+        from PyQt6 import sip
+        import asyncio
+        try:
+            config=self._native_config()
+        except Exception as error:
+            QMessageBox.warning(self,action+'失败',str(error))
+            return
+        self._mutation_busy=True
+        self._native_generation+=1
+        self._message_generation+=1
+        for widget in (self.session_list,self.clear_btn,self.delete_btn,self.new_session_btn,self.inherit_btn,self.fork_btn,self.save_btn):
+            widget.setEnabled(False)
+        self.meta_label.setText('正在'+action+'…')
+
+        def finish(error=''):
+            self._maintenance_jobs.remove(signals)
+            if sip.isdeleted(self):
+                return
+            self._mutation_busy=False
+            self.session_list.setEnabled(True)
+            self.new_session_btn.setEnabled(True)
+            self.inherit_btn.setEnabled(self.provider=='claude')
+            if error:
+                QMessageBox.warning(self,action+'失败',str(error))
+            else:
+                self._native_cache.pop(sid,None)
+                if operation=='delete' and self.current_session_id==sid:
+                    self.current_session_id=''
+                    self.current_session_label.setText('当前会话: 未设置')
+                self.session_modified.emit(sid,operation)
+            self._load_sessions()
+            wanted=sid if operation=='clear' or error else self.current_session_id
+            for index in range(self.session_list.count()):
+                if self.session_list.item(index).data(Qt.ItemDataRole.UserRole)==wanted:
+                    self.session_list.setCurrentRow(index)
+                    break
+
+        signals=run_cpu(lambda:asyncio.run(maintain_session(config,sid,operation,title=title)),
+                        lambda _:finish(),lambda error:finish(error))
+        self._maintenance_jobs.append(signals)
+
+    def reject(self):
+        if not self._mutation_busy:
+            super().reject()
+
+    def closeEvent(self,event):
+        if self._mutation_busy:
+            event.ignore()
+        else:
+            super().closeEvent(event)
+
     def _on_inherit_clicked(self) -> None:
         """新会话（继承最近结论）：提炼结论 → 写 inherited_context.md → 关闭"""
         if not self.project_path:
@@ -434,6 +642,10 @@ class SessionManagerDialog(QDialog):
 
     def _on_new_session_clicked(self) -> None:
         """创建新会话"""
+        if self.provider != 'claude':
+            self.session_selected.emit('')
+            self.accept()
+            return
         # 弹出输入对话框，让用户输入会话标题
         title, ok = QInputDialog.getText(
             self,

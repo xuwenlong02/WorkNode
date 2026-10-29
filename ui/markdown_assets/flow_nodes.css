@@ -1,0 +1,65 @@
+.flow-canvas:not([data-flow-routing="ready"]) .flow-edges { visibility: hidden; }
+.flow-route-error { color: #b42318; font-size: 12px; }
+.flow-edge { stroke-linejoin: round; stroke-linecap: round; }
+.flow-node-circle {
+    width: var(--flow-node-size); height: var(--flow-node-size);
+    flex-shrink: 0;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 2px solid #c3cbd6;
+    background: var(--flow-node-panel, #ffffff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: bold;
+    line-height: 1;
+    transition: box-shadow .12s ease-out;
+}
+.flow-node-title {
+    font-size: var(--flow-title-size);
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--flow-node-title, #333);
+    word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-width: var(--flow-label-width);
+}
+.flow-node-status { font-size: var(--flow-status-size); color: var(--flow-node-muted, #57606a); }
+.flow-node:hover .flow-node-circle { box-shadow: 0 0 0 5px rgba(9, 105, 218, 0.14); }
+.flow-node-pinned .flow-node-circle { box-shadow: 0 0 0 5px rgba(9, 105, 218, 0.26); }
+/* 五态：圆 + 标题 + 状态行各自配色（功能色，不随全局主题） */
+.flow-node.node-status-in_progress .flow-node-circle {
+    border-color: #0969da;
+    animation: flowPulse 1.8s ease-out infinite;
+}
+.flow-node.node-status-in_progress .flow-node-circle::after {
+    content: "▶"; font-size: 13px; color: #0969da;
+}
+.flow-node.node-status-in_progress .flow-node-title { color: #0550ae; }
+.flow-node.node-status-in_progress .flow-node-status { color: #0969da; }
+.flow-node.node-status-blocked .flow-node-circle { border-color: #c0392b; }
+.flow-node.node-status-blocked .flow-node-circle::after {
+    content: "!"; color: #c0392b;
+}
+.flow-node.node-status-blocked .flow-node-title { color: #c0392b; }
+.flow-node.node-status-blocked .flow-node-status { color: #c0392b; }
+.flow-node.node-status-ai_done .flow-node-circle { border-color: #8250df; background: #8250df; }
+.flow-node.node-status-ai_done .flow-node-circle::after {
+    content: "🤖"; font-size: 15px;
+}
+.flow-node.node-status-ai_done .flow-node-title { color: #6639ba; }
+.flow-node.node-status-ai_done .flow-node-status { color: #8250df; }
+.flow-node.node-status-done .flow-node-circle { border-color: #1a7f37; background: #1a7f37; }
+.flow-node.node-status-done .flow-node-circle::after { content: "✓"; color: #ffffff; }
+.flow-node.node-status-done .flow-node-title { color: var(--flow-node-muted, #57606a); }
+.flow-node.node-status-done .flow-node-status { color: #1a7f37; }
+
+@keyframes flowPulse {
+    0%   { box-shadow: 0 0 0 0 rgba(9, 105, 218, 0.30); }
+    70%  { box-shadow: 0 0 0 8px rgba(9, 105, 218, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(9, 105, 218, 0); }
+}

@@ -1,0 +1,149 @@
+<style>
+#wn-flow-proposal { color-scheme:light dark; --wn-bg:light-dark(#f5f6fa,#171c26); --wn-panel:light-dark(#fff,#202735); --wn-text:light-dark(#2c3e50,#e3e8f1); --wn-muted:light-dark(#5b6673,#b1bbca); --wn-line:light-dark(#dce2ed,#3a4557); --wn-accent:light-dark(#4f46e5,#a7a1ff); --wn-soft:light-dark(#eef2ff,#30344e); --wn-green:light-dark(#157b57,#80d6b0); --wn-purple:light-dark(#7548c5,#c5a6ff); font:14px/1.6 'Microsoft YaHei','Segoe UI',sans-serif; color:var(--wn-text); background:var(--wn-bg); border:1px solid var(--wn-line); border-radius:10px; overflow:hidden; }
+#wn-flow-proposal * { box-sizing:border-box; }
+#wn-flow-proposal button, #wn-flow-proposal input, #wn-flow-proposal textarea { font:inherit; color:inherit; }
+#wn-flow-proposal button { background:var(--wn-panel); border:1px solid var(--wn-line); border-radius:5px; padding:5px 12px; }
+#wn-flow-proposal button[aria-pressed="true"] { background:var(--wn-soft); border-color:var(--wn-accent); color:var(--wn-accent); }
+#wn-flow-proposal button:disabled { opacity:.55; }
+#wn-flow-proposal [hidden] { display:none !important; }
+#wn-flow-proposal .wn-top { padding:15px 110px 15px 18px; display:flex; flex-wrap:wrap; gap:8px 24px; border-bottom:1px solid var(--wn-line); background:var(--wn-panel); }
+#wn-flow-proposal .wn-brand { font-weight:600; color:var(--wn-accent); }
+#wn-flow-proposal .wn-secondary { color:var(--wn-muted); font-size:12px; }
+#wn-flow-proposal .wn-shell { display:grid; grid-template-columns:160px minmax(0,1fr); }
+#wn-flow-proposal .wn-tree { padding:20px 12px; border-right:1px solid var(--wn-line); background:var(--wn-panel); }
+#wn-flow-proposal .wn-tree p { margin:0 0 12px; }
+#wn-flow-proposal .wn-tree .wn-current { background:var(--wn-soft); color:var(--wn-accent); padding:8px; border-radius:5px; }
+#wn-flow-proposal .wn-main { min-width:0; padding:18px; }
+#wn-flow-proposal .wn-heading { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px; }
+#wn-flow-proposal .wn-heading strong { font-size:16px; }
+#wn-flow-proposal .wn-toolbar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding-bottom:12px; }
+#wn-flow-proposal .wn-body { display:grid; grid-template-columns:minmax(0,1fr) var(--wn-detail-width,230px); gap:16px; }
+#wn-flow-proposal .wn-graph { min-width:0; background:var(--wn-panel); border:1px solid var(--wn-line); border-radius:8px; padding:22px 18px; }
+#wn-flow-proposal .wn-step { display:grid; grid-template-columns:38px minmax(0,1fr); align-items:center; gap:12px; padding:11px 13px; text-align:left; width:100%; }
+#wn-flow-proposal .wn-step .wn-number { display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--wn-soft); color:var(--wn-accent); }
+#wn-flow-proposal .wn-step small { display:block; color:var(--wn-muted); font-size:12px; }
+#wn-flow-proposal .wn-step.wn-ai-done .wn-number { color:var(--wn-purple); }
+#wn-flow-proposal .wn-step.wn-running .wn-number { color:var(--wn-green); }
+#wn-flow-proposal .wn-connector { color:var(--wn-muted); text-align:center; padding:5px; }
+#wn-flow-proposal .wn-graph-note { margin-top:18px; font-size:12px; color:var(--wn-muted); }
+#wn-flow-proposal .wn-detail { min-width:0; }
+#wn-flow-proposal .wn-detail h3 { font-size:14px; margin:0 0 12px; font-weight:600; }
+#wn-flow-proposal .wn-detail label { display:block; margin:0 0 14px; }
+#wn-flow-proposal input, #wn-flow-proposal textarea { width:100%; min-width:0; background:var(--wn-panel); border:1px solid var(--wn-line); border-radius:5px; padding:8px; display:block; margin-top:5px; }
+#wn-flow-proposal textarea { min-height:108px; resize:vertical; }
+#wn-flow-proposal .wn-detail dl { margin:0; }
+#wn-flow-proposal .wn-detail dt { font-size:12px; color:var(--wn-muted); margin:13px 0 3px; }
+#wn-flow-proposal .wn-detail dd { margin:0; overflow-wrap:anywhere; }
+#wn-flow-proposal .wn-footer { padding:14px 0 0; font-size:12px; color:var(--wn-muted); }
+#wn-flow-proposal .wn-log { border-top:1px solid var(--wn-line); margin-top:18px; padding-top:12px; }
+#wn-flow-proposal .wn-log p { margin:4px 0; }
+#wn-flow-proposal pre { margin:0; background:var(--wn-panel); padding:16px; border:1px solid var(--wn-line); border-radius:8px; white-space:pre-wrap; overflow-wrap:anywhere; font:13px/1.8 Consolas,monospace; }
+@media (max-width:760px) { #wn-flow-proposal .wn-shell { grid-template-columns:1fr; } #wn-flow-proposal .wn-tree { display:flex; flex-wrap:wrap; gap:12px; border-right:0; border-bottom:1px solid var(--wn-line); padding:10px 18px; } #wn-flow-proposal .wn-tree p { margin:0; } #wn-flow-proposal .wn-tree .wn-tree-extra { display:none; } }
+@media (max-width:540px) { #wn-flow-proposal .wn-body { grid-template-columns:1fr; } #wn-flow-proposal .wn-main { padding:14px; } #wn-flow-proposal .wn-detail { padding-top:5px; } #wn-flow-proposal .wn-top { padding-right:18px; } }
+@media (pointer:coarse) { #wn-flow-proposal button { min-height:44px; } #wn-flow-proposal input, #wn-flow-proposal textarea { font-size:16px; } }
+</style>
+<div id="wn-flow-proposal" aria-label="WorkNode 流程可视化交互方案">
+  <div class="wn-top"><span class="wn-brand">WorkNode · 任务</span><span>项目：示例工程</span><span class="wn-secondary">交互方案示意 · 未连接实际执行器</span></div>
+  <div class="wn-shell">
+    <aside class="wn-tree" aria-label="当前任务树">
+      <p class="wn-secondary">工作流程</p><p class="wn-tree-extra">项目任务计划</p><p class="wn-tree-extra">✓ 步骤 1：了解项目</p><p class="wn-current">步骤 2：修复问题</p><p class="wn-tree-extra">步骤 3：人工验收</p>
+    </aside>
+    <main class="wn-main">
+      <div class="wn-heading"><strong>问题修复流程</strong><span class="wn-secondary">项目预定义流程 / 当前步骤引用</span></div>
+      <div class="wn-toolbar" aria-label="流程视图">
+        <button class="cursor-interaction" type="button" data-mode="edit" aria-pressed="true">可视化编排</button>
+        <button class="cursor-interaction" type="button" data-mode="run" aria-pressed="false">运行示意</button>
+        <button class="cursor-interaction" type="button" data-mode="source" aria-pressed="false">围栏源码</button>
+        <button class="cursor-interaction" type="button" id="wn-add-node">+ AI 节点</button>
+      </div>
+      <div id="wn-canvas-view">
+        <div class="wn-body">
+          <section class="wn-graph" aria-label="流程节点与依赖"><div id="wn-nodes"></div><div class="wn-graph-note">连线表示前置依赖 · 本流程按拓扑顺序串行执行</div></section>
+          <aside class="wn-detail" aria-label="选中节点详情">
+            <h3 id="wn-detail-title">节点设置</h3>
+            <div id="wn-edit-fields">
+              <label>节点名称<input id="wn-node-name" aria-label="节点名称" maxlength="40"></label>
+              <label>任务内容<textarea id="wn-node-body" aria-label="任务内容"></textarea></label>
+              <div class="wn-secondary" id="wn-node-identity"></div>
+            </div>
+            <dl id="wn-run-fields" hidden><dt>执行状态</dt><dd id="wn-run-status"></dd><dt>本次目标</dt><dd>修复登录失败，补充回归验证。</dd><dt>上游结论</dt><dd id="wn-run-input"></dd><dt>节点结果</dt><dd id="wn-run-output"></dd></dl>
+          </aside>
+        </div>
+        <div class="wn-log" id="wn-run-log" hidden><strong>本次运行记录（示例）</strong><p>分析问题 → AI 完成，等待人工验收</p><p>修复代码 → 正在执行</p><p class="wn-secondary">实际接入后，节点结果在此汇总；详细分析、文件差异与确认卡片复用现有界面。</p></div>
+      </div>
+      <pre id="wn-source-view" hidden aria-label="生成的 flowchart 围栏"><code id="wn-source-code"></code></pre>
+      <div class="wn-footer" id="wn-mode-notice" aria-live="polite"></div>
+    </main>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('wn-flow-proposal');
+  const byId = id => root.querySelector('#' + id);
+  const defaults = [
+    { name:'分析问题', body:'检查登录失败的原因，给出证据、影响范围和修复建议。' },
+    { name:'修复代码', body:'依据分析结论修复登录问题，遵循项目架构和代码规则。' },
+    { name:'回归验证', body:'执行相关测试，说明通过项、失败项和仍需人工验证的内容。' }
+  ];
+  let nodes = defaults.map(n => ({...n})), selected = 1, mode = 'edit';
+  const statuses = ['AI完成','正在执行','等待执行'];
+  const notes = {
+    edit:'编排示意：选择节点编辑名称和任务；实际编辑器将支持拖拽、连线、撤销，并保存回原 flowchart 围栏。',
+    run:'运行示意：进度属于当前引用；AI 完成与人工验收完成分别展示。',
+    source:'同一份流程定义的源码投影；flowchart 定义流程，flowref 提供本次目标，flow_status 保存调用处进度。'
+  };
+  function restore(snapshot) {
+    const p = snapshot?.privateContent;
+    if (Array.isArray(p?.nodes) && p.nodes.length >= 1 && p.nodes.length <= 6 && p.nodes.every(n => typeof n.name === 'string' && typeof n.body === 'string')) {
+      nodes = p.nodes.map(n => ({name:n.name.slice(0,40), body:n.body.slice(0,1500)}));
+      selected = Math.max(0, Math.min(nodes.length - 1, Number(p.selected) || 0));
+    }
+    if (['edit','run','source'].includes(snapshot?.modelContent?.view)) mode = snapshot.modelContent.view;
+  }
+  function persist() {
+    if (window.openai?.setWidgetState) window.openai.setWidgetState({ modelContent:{view:mode, selectedNode:nodes[selected].name}, privateContent:{nodes,selected} }).catch(() => {});
+  }
+  function source() {
+    const fence = '`'.repeat(3);
+    const definitions = nodes.map(n => '[] ' + n.name + ': ' + n.body.replace(/\n/g,'\n    ')).join('\n');
+    const edges = nodes.slice(1).map((n,i) => nodes[i].name + ' --> ' + n.name).join('\n');
+    return fence + 'flowchart { name: "问题修复流程", direction: "TD" }\n' + definitions + '\n' + edges + '\n' + fence + '\n\n' + fence + 'flowref { name: "问题修复流程" }\n修复登录失败，补充回归验证。\n' + fence;
+  }
+  function paintNodes() {
+    const list = byId('wn-nodes');
+    list.replaceChildren();
+    nodes.forEach((node,i) => {
+      if (i) { const edge = document.createElement('div'); edge.className='wn-connector'; edge.textContent='↓'; edge.setAttribute('aria-hidden','true'); list.append(edge); }
+      const button = document.createElement('button'); button.type='button'; button.className='wn-step cursor-interaction' + (mode === 'run' ? (i === 0 ? ' wn-ai-done' : i === 1 ? ' wn-running' : '') : ''); button.setAttribute('aria-pressed',String(selected === i));
+      const number = document.createElement('span'); number.className='wn-number'; number.textContent=mode === 'run' && i === 0 ? '✓' : String(i+1);
+      const content = document.createElement('span'); const name = document.createElement('span'); name.textContent=node.name; const detail = document.createElement('small'); detail.textContent=mode === 'run' ? (statuses[i] || '等待执行') : 'AI 任务'; content.append(name,detail); button.append(number,content);
+      button.addEventListener('click',() => { selected=i; render(); persist(); }); list.append(button);
+    });
+  }
+  function render(refreshFields=true) {
+    root.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.mode === mode)));
+    byId('wn-canvas-view').hidden = mode === 'source'; byId('wn-source-view').hidden=mode !== 'source';
+    byId('wn-add-node').hidden=mode !== 'edit'; byId('wn-add-node').disabled=nodes.length >= 6;
+    byId('wn-edit-fields').hidden=mode !== 'edit'; byId('wn-run-fields').hidden=mode !== 'run'; byId('wn-run-log').hidden=mode !== 'run';
+    byId('wn-detail-title').textContent=mode === 'run' ? nodes[selected].name + ' · 本次执行' : '节点设置';
+    byId('wn-source-code').textContent=source(); byId('wn-mode-notice').textContent=notes[mode];
+    if (refreshFields) { byId('wn-node-name').value=nodes[selected].name; byId('wn-node-body').value=nodes[selected].body; }
+    byId('wn-node-identity').textContent='示意仅编辑文档预览，不写入项目任务。';
+    byId('wn-run-status').textContent=statuses[selected] || '等待执行';
+    byId('wn-run-input').textContent=selected ? '分析结论：登录态读取存在时序问题，修复后验证首次登录与会话恢复。' : '无上游节点，使用本次目标和项目上下文。';
+    byId('wn-run-output').textContent=selected === 0 ? '已定位原因并提出修复建议；等待人工验收。' : selected === 1 ? '执行中，结果将在本次节点完成后显示。' : '尚未执行。';
+    paintNodes();
+  }
+  root.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click',() => { mode=b.dataset.mode; render(); persist(); }));
+  byId('wn-add-node').addEventListener('click',() => { if (nodes.length >= 6) return; nodes.push({name:'新增任务' + (nodes.length-2),body:'填写该节点的目标与验收标准。'}); selected=nodes.length-1; render(); persist(); });
+  byId('wn-node-name').addEventListener('input',e => { nodes[selected].name=e.target.value.replace(/[\s\[\]{}:：]/g,'_') || '任务'; render(false); persist(); });
+  byId('wn-node-body').addEventListener('input',e => { nodes[selected].body=e.target.value.slice(0,1500); render(false); persist(); });
+  restore(window.openai?.widgetState); render();
+  window.addEventListener('openai:set_globals',e => { if ('widgetState' in (e.detail?.globals || {})) { restore(e.detail.globals.widgetState); render(); } });
+  if (globalThis.Tweak) {
+    const design = {detailWidth:230};
+    const tweak = new Tweak({container:root,onChange:() => root.style.setProperty('--wn-detail-width',design.detailWidth + 'px')});
+    tweak.addSlider(design,'detailWidth',{label:'节点详情面板宽度',min:210,max:300,step:10,unit:'px'});
+  }
+})();
+</script>

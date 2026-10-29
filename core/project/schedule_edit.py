@@ -1,7 +1,7 @@
 """Edit heading subtrees without rewriting unrelated Markdown."""
 import re
 
-from core.markdown.fences import FenceState
+from core.md_plugins.fences import FenceState
 
 
 def heading_spans(text: str) -> dict[tuple[int, ...], tuple[int, int, int]]:

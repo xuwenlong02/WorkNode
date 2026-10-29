@@ -29,6 +29,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ui.markdown_preview import MarkdownPreview
+from ui.document_links import bind_preview_links
 from ui.components.notification_placement import bottom_right_position, fit_size
 
 # 贴屏幕右下角的边距与窗口宽度（高度由内容撑起，超限走内嵌页面滚动）
@@ -95,6 +96,7 @@ class CardNotificationWindow(QWidget):
 
         # 内容：内嵌 MarkdownPreview（与面板同一渲染器，100% 一致）
         self._preview = MarkdownPreview(self._shell)
+        bind_preview_links(self._preview)
         self._preview.setMinimumHeight(0)
         lay.addWidget(self._preview, 1)
 

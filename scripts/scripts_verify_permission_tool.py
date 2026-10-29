@@ -114,7 +114,7 @@ print("[OK] register_permission_callback 按需注册")
 # 否则 A 项目停止会误杀 B 项目挂起的权限请求），桥的创建/摘除见
 # scripts_verify_multi_client.py
 src = open(
-    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core", "ai_module", "client.py"),
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core", "ai_module", "claude", "client.py"),
     encoding="utf-8",
 ).read()
 # Task hook 已改为原位追加（options.hooks = hooks），不再重建/复制属性——

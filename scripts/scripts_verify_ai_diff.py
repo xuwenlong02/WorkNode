@@ -108,7 +108,7 @@ pv.append_action_diff("t_1", diff)
 block = pv._html_blocks[0]
 assert "📝 Edit: E:/proj/lib/a.dart" in block, block
 assert "color:#1a7f37" in block, "新增行应绿色"
-assert "color:#cf222e" in block, "删除行应红色"
+assert "color:#c0392b" in block, "删除行应红色"
 assert "color:#0550ae" in block, "@@ 行应蓝色"
 assert "<details open>" in block, "差异默认展开"
 assert '<code class="hljs">' in block, "差异代码块应带 hljs class（跳过 _inject_dom 的二次高亮，保住内联颜色）"

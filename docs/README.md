@@ -12,13 +12,19 @@
 | [Claude 运行目录](Claude运行目录.md) | 配置、临时文件、记忆和快照 |
 | [技能管理](技能管理.md) | 草稿、检测、差异审阅、用例测试和历史记录 |
 | [外部 MCP 接入](外部MCP接入.md) | JSON 导入、协议选择与连接测试 |
+| [MCP 通用接口测试](MCP通用接口测试.md) | 动态发现、参数表单、批量调用、断言、用例保存与 Markdown 渲染报告 |
 | [代码知识图谱](codegraph-mcp.md) | 建立索引、探索调用与依赖、核对解析缺口、验证 MCP 能力及性能 |
 | [批量测试与人工验收](human-testing.md) | 设备执行、截图证据、人工判定和真机复现 |
 | [人工处理卡片](人工处理卡片.md) | 需要人工参与的任务卡片 |
 | [待确认卡片队列](待确认卡片队列.md) | 非阻塞确认与答复处理 |
 | [同项目并发与输出分组](同项目并发与输出分组.md) | 输出分组、会话主线及停止行为 |
+| [开发工作台](development-workbench.html) | 文档冲突保护、结构化构建任务、Problems、终端与手动 WSL/SSH 连接 |
+| [设备与开发助手](设备与开发助手.md) | 设备发现、安装、截图、投屏、Profiler 与可扩展开发工具入口 |
+| [鸿蒙接口与资料 MCP](harmony-docs-mcp.md) | 本地 ETS SDK、官方文档检索、来源与版本、独立 stdio |
 
 ## 工作流与开发参考
+
+Windows 在线安装包的生成、安装和升级见 [Windows 安装包](Windows安装包.md)。
 
 | 文档 | 内容 |
 | --- | --- |
@@ -31,5 +37,11 @@
 | [AI 模块说明](../core/ai_module/README.md) | AI 模块接口和配置 |
 
 ## 评估与设计资料
+
+[OpenCode 接入说明与方案](OpenCode接入方案.md)：已接入 CLI 1.18.18，包含服务隔离、MCP、权限、会话、用量、验证记录及后续验收边界。操作步骤见[使用帮助](使用帮助.md#31-opencode-配置与运行)。
+
+[DevEco / Android Studio 功能适配 WorkNode 研究](research/ide-worknode-tools/index.html)：设备投屏、Profiler、CodeGenie/Gemini 的客户端反编译证据及原始方案。后续已接入的功能范围以[设备与开发助手](设备与开发助手.md)为准；AI 工作流未纳入本次实现。
+
+[VS Code 功能适配 WorkNode 研究](research/vscode-worknode/index.html)：REA 安装与本机 VS Code 制品证据、适配方案与复现脚本。首批文档、任务、Problems 和远程基础能力的实际范围见[开发工作台](development-workbench.html)，研究报告中的其余规划不代表已实现。
 
 [AI 模块多后端改造评估与方案](AI模块多后端改造评估与方案.md)、[技能优化方案](技能优化方案.md)、[上下文优化实施方案](上下文优化实施方案.md)、[代码分析工具](代码分析工具.md)等包含规划、历史背景或实施过程，不能将其中所有目标当作当前已实现功能。当前操作以使用说明、界面和代码为准。

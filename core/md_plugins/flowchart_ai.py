@@ -66,7 +66,6 @@ from core.md_plugins.task_list import (
     replace_task_mark,
     tasklist_head_title,
     status_mark,
-    strip_task_flow_refs,
     task_item_titles,
     widen_tasklist_carrier_at,
 )
@@ -253,6 +252,7 @@ class FlowChart:
     nodes: list[FlowNode] = field(default_factory=list)
     edges: list[tuple[str, str, str]] = field(default_factory=list)  # (src, dst, style)
     loose: list[str] = field(default_factory=list)  # 边行之后不属于任何节点的文字
+    errors: list[str] = field(default_factory=list)  # 保留原始语法诊断；展示可容错，执行须校验
 
     def node(self, node_id: str) -> FlowNode | None:
         """按 id 取节点（重名取首个）。"""
@@ -312,6 +312,11 @@ def node_skip_reason(node: FlowNode) -> str:
 def runnable_nodes(chart: FlowChart) -> list[FlowNode]:
     """按拓扑序返回可自动执行的节点（空 = 没有可跑的，不渲染执行按钮）。"""
     return [n for n in chart.ordered() if not node_skip_reason(n)]
+
+
+def reset_flow_progress(chart: FlowChart) -> FlowChart:
+    """新一轮执行的计划副本；定义和其它调用处的进度保持原样。"""
+    return replace(chart, nodes=[replace(n, status=STATUS_PENDING) for n in chart.nodes])
 
 
 def is_status_token(token: str) -> bool:
@@ -397,7 +402,8 @@ def parse_flowchart_content(content: str, name: str = "", direction: str = "") -
     body_lines: list[str] = []
     head_inline = False  # body_lines[0] 是否为「冒号后首行」（不参与缩进计算）
     heading_done = False
-    fence_mark = ""  # 非空 = 正在节点内容的代码围栏内（此时行不再当定义/边解析）
+    from .fences import FenceState
+    fence = FenceState()
 
     def _flush() -> None:
         if current is None:
@@ -417,10 +423,9 @@ def parse_flowchart_content(content: str, name: str = "", direction: str = "") -
         stripped = line.strip()
 
         # 代码围栏内的内容一律归当前节点：代码里的 `A --> B` / `X: y` 不是语法
-        if fence_mark:
+        if fence.in_fence:
             body_lines.append(line)
-            if stripped == fence_mark:
-                fence_mark = ""
+            fence.update(line)
             continue
 
         if _COMMENT_RE.match(line):
@@ -432,7 +437,7 @@ def parse_flowchart_content(content: str, name: str = "", direction: str = "") -
 
         m_fence = _FENCE_LINE_RE.match(line)
         if m_fence and current is not None:
-            fence_mark = m_fence.group("mark")
+            fence.update(line)
             body_lines.append(line)
             continue
 
@@ -444,6 +449,8 @@ def parse_flowchart_content(content: str, name: str = "", direction: str = "") -
                 chart.nodes.append(node)
             else:
                 node = existing  # 同名重复定义：以最后一次为准
+                if existing.defined:
+                    chart.errors.append('流程存在重复节点：' + parsed['id'])
             node.status = parsed["status"]
             node.bracketed = parsed["bracketed"]
             node.line = idx
@@ -461,6 +468,7 @@ def parse_flowchart_content(content: str, name: str = "", direction: str = "") -
             head_inline = False
             for src, dst, style in _split_edges(line):
                 if src == dst:
+                    chart.errors.append('流程存在自循环依赖：' + src)
                     continue  # 自环无意义
                 # 同一对起止只留一条（重复声明不重复计数，保留首次的线型）
                 if not any(s == src and d == dst for s, d, _ in chart.edges):
@@ -506,26 +514,27 @@ def parse_flowchart_content(content: str, name: str = "", direction: str = "") -
 def _scan_fences(text: str, open_re: re.Pattern[str]) -> list[tuple[int, int, re.Match]]:
     """通用围栏定位 → ``[(开行号, 闭行号, 开行匹配对象)]``（正文区间为 (开, 闭)）。
 
-    ``open_re`` 必须捕获 ``mark``（开启的那一串反引号）。闭合 = 与开启那一串
-    **逐字相同**的裸行——外层用更多反引号嵌套内层围栏（见 md_plugins.process），
-    与 ``md_plugins.process._PLUGIN_FENCE_RE``、``task_list._FenceState`` 是同一条规则。
+    边界由共享扫描器按层配对；内层标记数量可小于或等于外层。
     未闭合的围栏闭行号取行数（= 到文件末尾）。
     """
-    lines = text.splitlines()
+    from .fences import iter_fences, validate_nested_fences
+    from .plugin import get
     spans: list[tuple[int, int, re.Match]] = []
-    i = 0
-    n = len(lines)
-    while i < n:
-        m = open_re.match(lines[i])
-        if m is None:
-            i += 1
-            continue
-        mark = m.group("mark")
-        j = i + 1
-        while j < n and lines[j].strip() != mark:
-            j += 1
-        spans.append((i, j if j < n else n, m))
-        i = j + 1
+    def visit(source, offset=0):
+        lines = source.splitlines()
+        for block in iter_fences(source):
+            match = open_re.match(lines[block.open_line])
+            if match:
+                try:
+                    validate_nested_fences(block)
+                except ValueError:
+                    continue
+                spans.append((offset + block.open_line, offset + block.close_line, match))
+            else:
+                plugin = get(block['info']) if block['mark'].startswith('`') else None
+                if plugin and plugin.container:
+                    visit(block['body'], offset + block.open_line + 1)
+    visit(text)
     return spans
 
 
@@ -615,18 +624,11 @@ def structure_body(body: str) -> str:
     `[] `，故手动写状态时插入/删除括号也不会误判成结构变更。
     """
     out: list[str] = []
-    fence_mark = ""
+    from .fences import FenceState
+    fence = FenceState()
     for raw in body.splitlines(keepends=True):
         line, ending = _split_ending(raw)
-        stripped = line.strip()
-        if fence_mark:
-            out.append(raw)
-            if stripped == fence_mark:
-                fence_mark = ""
-            continue
-        m_fence = _FENCE_LINE_RE.match(line)
-        if m_fence:
-            fence_mark = m_fence.group("mark")
+        if fence.update(line) or fence.in_fence:
             out.append(raw)
             continue
         hit = _match_node_def(line)
@@ -911,25 +913,40 @@ def update_flow_state_in_text(
     ``exact`` 透传 `find_flow_state`：散文 ``""``-键写回必须 exact，否则会改到
     某个任务带题块里的同名节点（写回串台）。
     """
-    if not node_id:
+    return update_flow_state_entries(
+        text, name, task_title, {node_id: new_status} if node_id else {}, exact=exact
+    )
+
+
+def update_flow_state_entries(
+    text: str, name: str, task_title: str, entries: dict[str, str], *, exact: bool = False
+) -> str:
+    """一次扫描更新一组节点，保留清单外文本、注释、缩进和换行。"""
+    if not entries:
         return text
     state = find_flow_state(text, name, task_title, exact=exact)
     if state is None:
         return text  # R3
     kept = text.splitlines(keepends=True)
     stop = min(state.closer, len(kept))
+    missing = dict(entries)
     for abs_line in range(state.opener + 1, stop):
         body, ending = _split_ending(kept[abs_line])
         hit = parse_task_line(body)
-        if hit is None or hit[1] != node_id:
+        if hit is None or hit[1] not in entries:
             continue
-        kept[abs_line] = replace_task_mark(body, new_status) + ending  # R1
-        return "".join(kept)
+        node_id = hit[1]
+        kept[abs_line] = replace_task_mark(body, entries[node_id]) + ending  # R1
+        missing.pop(node_id, None)
     # R2：定义里新加的节点，清单里还没有这一行 → 补在闭合行之前
     indent = next(
         (_line_indent(ln) for ln in kept[state.opener + 1: stop] if ln.strip()), ""
     )
-    kept.insert(stop, f"{indent}- [{status_mark(new_status)}] {node_id}\n")
+    ending = "\r\n" if kept[state.opener].endswith("\r\n") else "\n"
+    kept[stop:stop] = [
+        f"{indent}- [{status_mark(status)}] {node_id}{ending}"
+        for node_id, status in missing.items()
+    ]
     return "".join(kept)
 
 
@@ -1065,55 +1082,15 @@ def flowref_private_prompt(text: str, name: str, task_title: str = "") -> str:
 
 
 # ———— AI 投递 ————
-def _local_exec_commands(body: str) -> list[str]:
-    """节点内容里嵌套的 exec 围栏 → 各围栏的首行命令（本地执行提示用）。"""
-    if not body:
-        return []
-    lines = body.splitlines()
-    cmds: list[str] = []
-    i = 0
-    n = len(lines)
-    while i < n:
-        if _EXEC_FENCE_RE.match(lines[i]):
-            mark = lines[i].strip().split()[0]
-            j = i + 1
-            while j < n and lines[j].strip() != mark:
-                j += 1
-            first = next((ln.strip() for ln in lines[i + 1:j] if ln.strip()), "")
-            if first:
-                cmds.append(first)
-            i = j + 1
-        else:
-            i += 1
-    return cmds
-
-
-def _strip_local_commands(body: str) -> str:
-    """去掉内容里的 exec 围栏代码（本地执行节点不把命令原文投给 AI）。"""
-    if not body:
-        return body
-    lines = body.splitlines()
-    out: list[str] = []
-    i = 0
-    n = len(lines)
-    while i < n:
-        if _EXEC_FENCE_RE.match(lines[i]):
-            mark = lines[i].strip().split()[0]
-            j = i + 1
-            while j < n and lines[j].strip() != mark:
-                j += 1
-            i = j + 1
-            continue
-        out.append(lines[i])
-        i += 1
-    return "\n".join(out).strip()
-
-
 def _render_node(node: FlowNode, chart: FlowChart) -> list[str]:
     """投递单个节点。
 
     缩进只用 2 空格一级：`- ` 的项目内容列是 2，缩进 ≥6 会被 markdown 当成缩进代码块。
     """
+    if not node.is_local:
+        from dataclasses import replace
+        from .prompt_context import task_prose
+        node = replace(node, body=task_prose(node.body))
     block: list[str] = [f"- [{flow_status_label(node.status)}] {node.id} {node.headline}"]
     if node.status == STATUS_BLOCKED:
         block.append("  · 阻塞中，优先分析阻塞原因")
@@ -1123,9 +1100,9 @@ def _render_node(node: FlowNode, chart: FlowChart) -> list[str]:
         block.append(f"  · 依赖：{', '.join(node.deps)}")
 
     if node.is_local:
-        cmds = _local_exec_commands(node.body)
-        block.append("  · 本地执行（宿主直接跑，不要你执行）：" + "、".join(f"`{c}`" for c in cmds))
-        rest = _strip_local_commands(node.detail)
+        from .prompt_context import task_prose
+        block.append("  · 本地执行（宿主直接跑，不要你执行）")
+        rest = task_prose(node.detail)
         if rest:
             block.append("  · 正文：")
             block.extend(f"    {ln}" for ln in rest.splitlines())
@@ -1156,6 +1133,8 @@ def render_pipeline_for_node(
     由宿主执行器掌握，AI 不需要知道别的节点。``previous`` 是上一个节点的结论
     摘要（首节点传空）。
     """
+    from .prompt_context import task_prose
+    goal = task_prose(goal)
     label = chart_label(chart)
     parts: list[str] = [
         f"## 🔀 流水线执行：{label}（第 {step}/{total} 个节点）",
@@ -1175,7 +1154,7 @@ def render_pipeline_for_node(
 
     parts.append("")
     parts.append("### 上一个节点的结论")
-    prev = (previous or "").strip()
+    prev = task_prose(previous or "")
     if prev:
         if len(prev) > _PREV_RESULT_CHAR_CAP:
             prev = prev[:_PREV_RESULT_CHAR_CAP] + f"\n…（已截断，原文 {len(previous.strip())} 字符）"
@@ -1197,8 +1176,10 @@ def render_pipeline_for_node(
     parts.append(
         "**约束**：只完成「当前节点」这一件事；"
         + scope_rule
-        + "完成后用一段话总结「做了什么、产出在哪、下一个节点需要注意什么」——该总结会作为"
-        "下一个节点的衔接信息。若本节点无法完成，明确说明原因与缺什么，不要伪造完成。"
+        + "完成后先直接回答当前节点及本次目标中的问题，给出具体判断、原因或完成后的实际行为，"
+        "再列必要依据；多个问题逐项回答，不按执行顺序记录阅读、排查、修改和测试过程。"
+        "该结论会作为下一个节点的衔接信息，仅补充后续确实需要的产物位置和未解决事项。"
+        "若无法判断或本节点无法完成，说明已确认的事实、具体原因与缺少的证据，不要伪造完成。"
     )
     return "\n".join(parts)
 
@@ -1219,7 +1200,7 @@ def resolve_pipeline_goal(
     from .prompt_context import task_prose
     from .task_list import strip_task_sections
 
-    typed = (typed_input or "").strip()
+    typed = task_prose(typed_input or "")
     want = (task_title or "").strip()
     name = (chart.name or "").strip()
     private = task_prose(flowref_private_prompt(editor_text, name, task_title)) if name else ''

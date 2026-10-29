@@ -202,6 +202,13 @@ class FileSearch(QWidget):
         self.input.returnPressed.connect(self._open_current)
         self.results.itemClicked.connect(self._open_item)
         self.results.itemActivated.connect(self._open_item)
+        from ui.components.local_path_menu import bind_path_menu
+        self.file_actions = bind_path_menu(self.results,
+            lambda point: item.data(Qt.ItemDataRole.UserRole) if (item := self.results.itemAt(point)) else '',
+            root_path=lambda: self._root, reload=self._query_changed,
+            preview=lambda path: parent.preview_requested.emit(path) if hasattr(parent, 'preview_requested') else self.file_selected.emit(path),
+            changed=lambda _: self._query_changed(), renamed=lambda *_: self._query_changed(),
+            deleted=lambda _: self._query_changed())
 
     def eventFilter(self, obj, event):
         if obj is self.input and event.type() == QEvent.Type.KeyPress:

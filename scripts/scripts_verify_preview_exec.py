@@ -353,8 +353,10 @@ def main() -> int:
         out_dir = os.path.join(logdir, ".worknode", "output")
         files = os.listdir(out_dir)
         check("2n 落盘文件名契约",
-              len(files) == 1 and files[0].startswith("exec_")
-              and files[0].endswith("_001_powershell.log"), files)
+              len(files) == 2 and any(name.startswith("exec_") and name.endswith("_001_powershell.log") for name in files)
+              and any(name.endswith(".raw.log") for name in files), files)
+        with open(os.path.join(out_dir, jid_l + ".raw.log"), "r", encoding="utf-8", newline="") as raw:
+            check("2n1 原始日志逐字保留，渲染日志仍保持控制符清理", raw.read() == "a\x1b[31mb\r\nc")
         snaps = [t for j, t in outs_l if j == jid_l]
         mono = all(snaps[i].startswith(snaps[i - 1])
                    for i in range(1, len(snaps)))
@@ -455,6 +457,7 @@ def main() -> int:
             return f.read()
 
     mp = read_src("ui/markdown_preview.py")
+    exec_js = read_src("ui/markdown_assets/exec_results.js")
     check("4a markdown_preview: run_exec_internal 存在",
           "def run_exec_internal(" in mp)
     check("4b markdown_preview: execute_command 信号已删",
@@ -463,7 +466,8 @@ def main() -> int:
     check("4c markdown_preview: 停止桥 + runner 装配",
           "exec_stop_requested = pyqtSignal" in mp
           and "PreviewCommandRunner(" in mp
-          and "onExecStopClick" in mp and "wbExecResult" in mp)
+          and "onExecStopClick" in exec_js and "wbExecResult" in exec_js
+          and '@@EXEC_RESULTS_JS@@' in mp)
 
     sw = read_src("ui/start_work.py")
     check("4d start_work: 本地链走 run_exec_internal",

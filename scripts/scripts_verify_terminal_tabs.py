@@ -8,7 +8,7 @@
      注入的类型重建、点选发 terminal_create_requested(key)；
   ② add_terminal 自动切新页 / remove_terminal 归零回空状态覆盖层 / 标签 ✕ 经
      tabCloseRequested 带 tid 发 terminal_close_requested（tabData 反查）；
-  ③ MainWindow 接线（真方法嫁接在裸 QMainWindow 上，假 ctx + 假 registry，
+  ③ MainWindow 接线（真方法嫁接在裸 QMainWindow 上，假 ctx + 配置快照，
      绝不建真 TerminalWidget/PTY）：_ensure_terminal_tabs 惰性 + 信号 partial
      固定 ctx；_create_terminal 的 tid 序号/同名后缀/项目目录对齐；
      _on_terminal_close_requested 的 stop→remove→pop→deleteLater；
@@ -91,7 +91,7 @@ def main() -> int:
     tabs._plus_btn.menu().aboutToShow.emit()          # 触发重建（对齐真实弹出）
     actions = tabs._plus_btn.menu().actions()
     check("1b ➕ 菜单按注入类型重建",
-          [a.text() for a in actions] == ["Git Bash", "PowerShell"],
+          [a.text() for a in actions] == ["Git Bash", "PowerShell", "", "重新检测终端", "自定义终端…"],
           [a.text() for a in actions])
     actions[0].trigger()
     check("1c 点选菜单项 → terminal_create_requested(key)",
@@ -99,7 +99,7 @@ def main() -> int:
     tabs.set_available_types([("wsl", "WSL")])
     tabs._plus_btn.menu().aboutToShow.emit()
     check("1d 类型更新后重建跟随",
-          [a.text() for a in tabs._plus_btn.menu().actions()] == ["WSL"])
+          [a.text() for a in tabs._plus_btn.menu().actions()] == ["WSL", "", "重新检测终端", "自定义终端…"])
 
     # add / remove / 关标签信号
     closed = []
@@ -131,7 +131,7 @@ def main() -> int:
     class FakeTerminal(QWidget):
         """假终端：记录 stop/set_working_directory，绝不拉真 PTY。"""
 
-        def __init__(self):
+        def __init__(self, *args, **kwargs):
             super().__init__()
             self.stopped = 0
             self.cwd = None
@@ -144,12 +144,13 @@ def main() -> int:
             self.cwd = path
 
     class FakeEntry:
-        """对齐 TerminalEntry 契约（find_terminal_entry 走 matches/aliases）。"""
+        """终端配置快照桩；生命周期验证不做实际系统发现。"""
 
         def __init__(self, key, name, available=True, aliases=()):
             self.key = key
             self.display_name = name
             self.aliases = list(aliases)
+            self.program, self.args, self.family, self.env = key, [], "generic", {}
             self.check_available = (lambda: available) if available is not None else None
             self.build_widget = FakeTerminal
 
@@ -176,20 +177,27 @@ def main() -> int:
     win._terminal_stack = QStackedWidget()
     win._workspaces = {}
     win._active_key = "k1"
+    win._terminal_discovered = True
+    win._terminal_discovery_pending = False
+    win._terminal_profiles = []
+    win._refresh_terminal_profiles = lambda: None
+    win._configure_terminal_profiles = lambda: None
 
     # 嫁接真实方法（MainWindow.__new__ 壳绕过 QMainWindow.__init__ 会崩 C++
     # 层；裸 QMainWindow + 方法直挂是仓库验证惯例）
     for name in ("_ws_alive", "_active_workspace", "_ensure_terminal_tabs",
-                 "_create_terminal", "_on_terminal_create_requested",
+                 "_terminal_types", "_create_terminal", "_on_terminal_create_requested",
                  "_on_terminal_close_requested"):
         setattr(win, name, getattr(MainWindow, name).__get__(win))
 
-    # 假 registry（避开真 check_available 探测 wsl/gitbash，沙箱慢且不稳定）
+    # 假发现结果；系统发现本身由 test_terminal_profiles 覆盖。
     fake_registry = [FakeEntry("powershell", "PowerShell"),
                      FakeEntry("wsl", "WSL", available=False),
                      FakeEntry("gitbash", "Git Bash")]
-    orig_registry = mw_mod.TERMINAL_REGISTRY
-    mw_mod.TERMINAL_REGISTRY = fake_registry
+    win._terminal_profiles = [entry for entry in fake_registry if entry.check_available()]
+    orig_validate, orig_widget = mw_mod.validate_profile, mw_mod.TerminalWidget
+    mw_mod.validate_profile = lambda profile: profile
+    mw_mod.TerminalWidget = FakeTerminal
 
     try:
         ctx = FakeCtx()
@@ -201,7 +209,7 @@ def main() -> int:
               ctx.terminal_tabs is t1
               and win._terminal_stack.indexOf(t1) >= 0)
         check("2b 二次调用复用同一实例", win._ensure_terminal_tabs(ctx) is t1)
-        check("2c 可用类型按 check_available 过滤（WSL 不可装则不进菜单）",
+        check("2c 仅把已发现的配置注入菜单",
               t1._available_types == [("powershell", "PowerShell"),
                                       ("gitbash", "Git Bash")],
               t1._available_types)
@@ -245,7 +253,7 @@ def main() -> int:
         win._on_terminal_close_requested(ctx, "ghost-tid")
         check("2l 关闭未知 tid 无害", t1.count() == 2)
     finally:
-        mw_mod.TERMINAL_REGISTRY = orig_registry
+        mw_mod.validate_profile, mw_mod.TerminalWidget = orig_validate, orig_widget
 
     # ══════════════════ 3. 源码漂移守卫 ══════════════════
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

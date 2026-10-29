@@ -7,17 +7,23 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from PyQt6.QtWidgets import QApplication
+from PyQt6.QtCore import QCoreApplication, Qt
 from core.ai_module.external_mcp import import_servers, normalize_servers
 from core.ai_module import ai_config
 from core.ai_module.config import ClaudeConfig
 from core.ai_module.options_builder import build_base_opts
 from ui.ai_config_dialog import AIConfigDialog
 
-app = QApplication.instance() or QApplication([])
 MEMORY = '{"servers":{"memory":{"command":"npx","args":["-y","@modelcontextprotocol/server-memory"]}}}'
 
 
 class ExternalTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if QApplication.instance() is None:
+            QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
+        cls.app = QApplication.instance() or QApplication(['external-mcp-test'])
+
     def test_memory_roundtrip(self):
         entries = import_servers(MEMORY)
         with tempfile.TemporaryDirectory() as root:

@@ -29,6 +29,7 @@
 """
 
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -859,7 +860,7 @@ eq("按依赖拓扑排序",
 cyc = parse_flowchart_fences(fence("[] A: 甲\n[] B: 乙\nA --> B\nB --> A\n"))[0]
 check("有环不卡死", [n.id for n in cyc.ordered()] == ["A", "B"])
 
-# 本地执行节点：只列命令首行 + 明确不要 AI 跑
+# 本地执行节点：命令全文及首行都不投递，仅标注由宿主执行
 local_md = fence("\n".join([
     "[▶] L: 本地跑",
     "    " + B3 + "gitbash",
@@ -870,7 +871,7 @@ local_md = fence("\n".join([
 local_chart = parse_flowchart_fences(local_md)[0]
 local_sec = render_pipeline_for_node(local_chart, local_chart.node("L"), step=1, total=1)
 check("本地执行标注", "本地执行（宿主直接跑，不要你执行）" in local_sec)
-check("本地执行列首行命令", "pytest -q tests/test_x.py" in local_sec)
+check("本地执行不投递首行命令", "pytest -q tests/test_x.py" not in local_sec)
 check("本地执行不投递命令全文", "echo 第二行不投递" not in local_sec)
 # 标题（内容首行）已在上行 `- [▶] L 本地跑` 里出现过，正文不得再重复一遍
 check("本地执行正文不重复标题", "· 正文" not in local_sec)
@@ -959,7 +960,7 @@ check("调用处：状态类 node-status-in_progress", "node-status-in_progress"
 check("调用处：节点标题=节点名称", '<span class="flow-node-title">B</span>' in html)
 check("调用处：节点标题不再显示描述", '<span class="flow-node-title">补单测</span>' not in html)
 check("调用处：描述全文进载荷（含首行）",
-      '<div class="flow-node-body"><p>补单测\n正文说明</p></div>' in html,
+      bool(re.search(r'<div class="flow-node-body"><p>补单测(?:\n|<br\s*/?>\s*)正文说明</p></div>', html)),
       repr(html[html.find('data-node-id="B"', html.find("flow-node-content")):][:400]))
 check("调用处：依赖标注", "依赖 ← B" in html)  # C 依赖 B
 check("调用处：下一步标注", "下一步 → C" in html)
@@ -980,17 +981,20 @@ check("调用处：目标已完成的连线转绿", "edge-to-done" in _over_html
 check("调用处：块头部有执行按钮", 'class="flow-run-btn"' in html)
 check("调用处：按钮带流水线名与任务标题",
       "onFlowRunClick(this)" in html and 'data-flow-task="任务甲"' in html)
-check("调用处：按钮不进载荷 div（▶ 执行 + 查看AI分析 各一颗，均在块头）",
-      html.count('class="flow-run-btn"') == 2
-      and html.count("onFlowRunClick") == 1 and html.count("onViewAnalysis") == 1)
+check("调用处：执行、重新执行、查看AI分析及展开流程均在块头",
+      html.count('class="flow-run-btn"') == 3 and 'onFlowInspect' in html
+      and html.count('class="flow-restart-btn"') == 1
+      and html.count("onFlowRunClick") == 2 and html.count("onViewAnalysis") == 1)
 eq("定义块本身不渲染执行按钮", _def_only.count("flow-run-btn"), 0)
-eq("全为不提交状态不渲染执行按钮",
-   render_doc(named_fence("[✓] A: 甲\n", "名", mark=B4) + "\n@FLOW 名\n\n"
-              + state_fence("名", "- [✓] A", "任务甲")).count("flow-run-btn"), 0)
+_all_done = render_doc(named_fence("[✓] A: 甲\n", "名", mark=B4) + "\n@FLOW 名\n\n"
+                       + state_fence("名", "- [✓] A", "任务甲"))
+eq("全部完成无续跑按钮", _all_done.count('onFlowRunClick(this)"'), 0)
+eq("全部完成保留重新执行按钮", _all_done.count('class="flow-restart-btn"'), 1)
 _local_only = ("@FLOW 名\n\n" + state_fence("名", "- [ ] A", "任务甲")
                + "\n" + named_fence("[] A: 甲\n    " + B3 + "gitbash\n    ls\n    " + B3 + "\n",
                                     "名", mark=B4))
-eq("只剩本地执行节点时不渲染执行按钮", render_doc(_local_only).count("flow-run-btn"), 0)
+check("只剩本地执行节点时无 AI 执行按钮，仍可展开流程",
+      'onFlowRunClick(this)' not in render_doc(_local_only) and 'onFlowInspect' in render_doc(_local_only))
 # ctx.args 是 transient 的：渲染完必须复位，否则兄弟围栏拿到脏值
 # （args 是 dict、raw_args 是 str，两者成对保存/恢复）
 _ctx = PluginContext(document=render_md)
@@ -1026,7 +1030,8 @@ check("节点正文不再就地折叠（改走浮层/详情区）", '<details cl
 eq("状态行（灰字，不做耗时）", html.count('<span class="flow-node-status">'), 3)
 check("状态行文字 = 状态标签", '<span class="flow-node-status">未开始</span>' in html)
 eq("连线数 = 边数", html.count('class="flow-edge '), 2)
-check("连线是贝塞尔曲线", 'd="M ' in html and " C " in html)
+check("连线交给浏览器按实际尺寸生成曲线",
+      'data-flow-routing="pending"' in html and 'data-flow-source=' in html and 'd="" marker-end=' in html)
 check("箭头 marker 每块唯一 + 被引用",
       'id="flowArrowHead1"' in html and "url(#flowArrowHead1)" in html)
 # 连线按**目标**状态着色：目标已完成/AI完成 → 绿（与绿 ✓ 呼应），否则灰
@@ -1080,8 +1085,7 @@ check("布局：汇合点落在两支之间（垂直居中）",
       min(by["B"].y, by["C"].y) < by["D"].y < max(by["B"].y, by["C"].y))
 check("布局：x 逐层右移", by["A"].x < by["B"].x < by["D"].x)
 eq("布局：边数 = 边数", len(lay.edges), 4)
-check("布局：边 path 是三次贝塞尔", all(e.path.startswith("M ") and " C " in e.path
-                                        for e in lay.edges))
+check("布局：边路径交由浏览器共享 libavoid 渲染", all(e.path == "" for e in lay.edges))
 check("布局：画布覆盖所有节点（含卡片宽与标题高）",
       all(n.x - NODE_W // 2 >= 0 and n.x + NODE_W // 2 <= lay.width
           and n.y - NODE_R >= 0 and n.y + NODE_R <= lay.height for n in lay.nodes))
@@ -1114,8 +1118,8 @@ def read(rel: str) -> str:
         return f.read()
 
 
-mp = read("ui/markdown_preview.py")
-check("JS: onFlowRunClick 定义", "function onFlowRunClick(btn)" in mp)
+mp = read("ui/markdown_preview.py") + '\n' + read('ui/markdown_assets/flow_nodes.css')
+check("JS: onFlowRunClick 支持续跑和重新执行", "function onFlowRunClick(btn, restart)" in mp)
 check("JS: 调 bridge.onFlowRun", "bridge.onFlowRun(owner.name, owner.task," in mp)
 check("JS: flowOwner 按元素自身属性定位（先自身、再 closest）",
       "function flowOwner(el)" in mp and "el.closest('.flow-block')" in mp)
@@ -1152,7 +1156,7 @@ check("JS: 浮层只读（pointer-events: none）",
 check("CSS: 圆形节点 + 完成态绿底白勾",
       ".flow-node-circle {" in mp and "border-radius: 50%;" in mp
       and '.flow-node.node-status-done .flow-node-circle' in mp and 'content: "✓"' in mp)
-check("CSS: 灰状态行", ".flow-node-status { font-size: 11px; color: #8a94a3; }" in mp)
+check("CSS: 灰状态行", ".flow-node-status { font-size: var(--flow-status-size); color: var(--flow-node-muted, #57606a); }" in mp)
 check("CSS: 详情区样式", ".flow-detail {" in mp and ".flow-detail[hidden]" in mp)
 check("DOM: 就地更新状态行文字", "nd.querySelector('.flow-node-status')" in mp)
 check("DOM: 载荷按块级同步（被移到详情区也能找到）",
@@ -1160,11 +1164,11 @@ check("DOM: 载荷按块级同步（被移到详情区也能找到）",
 
 ly = read("core/md_plugins/flowchart_layout.py")
 check("layout: 纯逻辑（零 Qt）", "PyQt" not in ly and "QtCore" not in ly)
-check("layout: 分层与贝塞尔",
-      "def _assign_layers(" in ly and "def _bezier(" in ly and "def layout_flowchart(" in ly)
+check("layout: 节点分层不再生成自写连线路径",
+      "def _assign_layers(" in ly and "def _bezier(" not in ly and "def layout_flowchart(" in ly)
 bi_src = read("core/md_plugins/builtins.py")
 check("builtins: 渲染用布局纯函数",
-      "from core.md_plugins.flowchart_layout import" in bi_src and "layout_flowchart(chart)" in bi_src)
+      "from core.md_plugins.flowchart_layout import" in bi_src and "oriented_layout(chart)" in bi_src)
 check("builtins: 内容进 hidden 载荷", 'class="flow-node-content" hidden' in bi_src)
 check("builtins: 节点正文不再就地折叠", '<details class="flow-node-body"' not in bi_src)
 
@@ -1265,7 +1269,7 @@ pc = read("ui/pipeline_runner.py")
 check("pipeline_runner: 执行器类", "class PipelineRunner(" in pc)
 check("pipeline_runner: 计划构建纯函数", "def build_node_plan(" in pc)
 check("pipeline_runner: 退出码不可信（先查停止标志）",
-      "if self._stop_requested:" in pc and pc.find("if self._stop_requested:") < pc.find("if code != 0:"))
+      "if self._stop_requested:" in pc and pc.find("if self._stop_requested:") < pc.find("if code != 0 or error_text:"))
 check("pipeline_runner: 每节点回调按代号认领（挡迟到回调）", "generation != self._generation" in pc)
 check("pipeline_runner: 绝不内联启动（QTimer.singleShot）",
       "QTimer.singleShot(0, self._launch_current)" in pc)

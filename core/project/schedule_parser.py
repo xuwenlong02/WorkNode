@@ -6,7 +6,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Optional
 
-from core.markdown.fences import FenceState as _FenceState
+from core.md_plugins.fences import FenceState as _FenceState
 from models.data_models import WorkStep, WorkStatus
 
 

@@ -19,7 +19,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import core.ai_module.client as client_mod
+import core.ai_module.claude.client as client_mod
 from claude_agent_sdk import AssistantMessage, TextBlock, ClaudeAgentOptions
 
 

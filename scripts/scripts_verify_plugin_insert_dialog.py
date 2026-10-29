@@ -320,8 +320,9 @@ def func_src(src, name):
 
 
 ins_body = func_src(sw, "_on_tree_insert_plugin")
-check("D1 「添加插件」弹引导式对话框（PluginInsertDialog）",
-      "PluginInsertDialog(self, plugin_name=tpl.name)" in ins_body
+check("D1 「添加插件」经共用工厂选择流程画布或引导式表单",
+      "PluginInsertDialog(self, plugin_name=tpl.name" in ins_body
+      and 'create_plugin_insert_dialog' in ins_body
       and "dlg.exec()" in ins_body)
 check("D2 确定后插入生成内容（result_fence → insert_plugin_template）",
       "dlg.result_fence()" in ins_body

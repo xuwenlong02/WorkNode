@@ -470,6 +470,27 @@ SCENARIOS: dict[str, tuple[PluginScenario, ...]] = {
             ),
         ),
     ),
+    "archify": (
+        PluginScenario(
+            title="① 引用 archify 交互图",
+            md=(
+                "archify 生成的交互图（自包含 HTML）用围栏**引用**，图直接内嵌在"
+                "文档正文里（iframe 隔离，交互可用，可拖动下缘调高度），"
+                "「🖼 弹出」按钮另开独立窗口（大图 / 分屏对照）：\n"
+                "\n"
+                "```archify { path: \".worknode/diagrams/architecture.html\", title: \"架构图\" }\n"
+                "```\n"
+                "\n"
+                "`path` 相对项目根（必填，正文须空）；`title` 可选（卡片标题，"
+                "默认「🖼 交互图」）。\n"
+                "\n"
+                "帮助示例里 HTML 不存在 → 渲染成「尚未生成」占位 + 禁用按钮"
+                "（真机上文件存在时内嵌 iframe 显示交互图）。生成链：IR 写入 "
+                "`.worknode/diagrams/<名>.ir.json` → archify CLI deliver 产出"
+                "同名 `.html` → 本围栏引用。\n"
+            ),
+        ),
+    ),
     "inout": (
         PluginScenario(
             title="① IN/OUT 输入输出对照",
@@ -512,6 +533,14 @@ SCENARIOS['loop'] = (PluginScenario(title='按容器并发处理多个仓库', m
     + template_for('loop').fence + '\n\n'
     '在执行区使用 flowref {name: 流程名} 围栏引用已有流程；可连续引用多个流程，用 ### 标题分隔自然语言任务，技能要求写入任务正文。'
     '流程可来自文档或 AI 配置的预定义工作流，执行章节也可内嵌 flowchart（外层增加反引号）。'
+)),)
+
+SCENARIOS['loopref'] = (PluginScenario(title='引用循环并单独设置本次处理列表', md=(
+    '实际项目中，在 AI 配置的预定义工作流中保存下面的循环定义；这里只将定义与引用放在同一文档，便于预览。\n\n'
+    + template_for('loop').fence + '\n\n'
+    '下面的 loopref 沿用该循环的节点，处理列表和补充目标只作用于此次调用。不同调用使用不同 id。\n\n'
+    '```loopref { name: "仓库巡检", id: "兼容性检查", items: ["repo-a", "repo-b"], concurrency: 2 }\n'
+    '优先检查接口兼容性，完成后记录验证依据。\n```'
 )),)
 
 

@@ -1,5 +1,6 @@
 """Parameter settings and content editing for an existing fence plugin."""
 from dataclasses import dataclass
+from pathlib import Path
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
@@ -11,8 +12,10 @@ from core.md_plugins.editing import (
     flowchart_directions, plugin_body, plugin_source, update_flowchart_direction, update_plugin,
 )
 from core.md_plugins.params import parse_info_rest
+from core.md_plugins.lesson import BUILD_MODES, DEFAULT_BUILD_MODE, lesson_variables
 from core.md_plugins.plugin import get
 from core.md_plugins.templates import template_for
+from core.md_plugins.content_parameters import content_parameter_names
 
 
 @dataclass(frozen=True)
@@ -22,6 +25,8 @@ class ParameterField:
     placeholder: str = ''
     choices: tuple = ()
     required: bool = False
+    multiline: bool = False
+    choice_labels: tuple = ()
 
 
 _OUTPUT = ParameterField('output', '输出文件路径', '可留空；路径相对项目目录')
@@ -29,6 +34,12 @@ _NAME = ParameterField('name', '流水线名称', required=True)
 _TASK = ParameterField('task', '归属任务标题', '留空时自动判断所属任务')
 _PATH = ParameterField('path', '文件路径', '例如 .worknode/output/report.md', required=True)
 _SHOW_TITLE = ParameterField('show_title', '显示标题', choices=(True, False))
+_LESSON_PROJECT = ParameterField(
+    'param', '项目目录（替换 {{project}}）', '留空使用当前项目；也可填相对目录，例如 example_auto',
+)
+_LESSON_BUILD_MODE = ParameterField('build_mode', '编译模式', '默认（' + DEFAULT_BUILD_MODE + '）', choices=BUILD_MODES)
+_LESSON_FIELDS = {field.key: field for field in (_LESSON_PROJECT, _LESSON_BUILD_MODE)}
+_CONTAINER_LABELS = (('queue', '队列 · 先进先出'), ('stack', '栈 · 后进先出'), ('list', '列表 · 按序遍历'))
 PARAMETER_FIELDS = {
     'gitbash': (_OUTPUT,),
     'wsl': (_OUTPUT,),
@@ -39,16 +50,23 @@ PARAMETER_FIELDS = {
         ParameterField('direction', '图方向', choices=('TD', 'TB', 'LR', 'RL', 'BT')),
     ),
     'flowref': (_NAME, _TASK),
+    'loopref': (
+        ParameterField('name', '预定义循环工作流名称', required=True),
+        ParameterField('id', '本次调用标识', '同一循环的每次调用应使用不同标识'),
+        ParameterField('items', '本次循环队列（处理列表）', '每行一项；留空沿用模板', multiline=True),
+        ParameterField('container', '容器类型', '留空沿用模板', choices=('queue', 'stack', 'list'), choice_labels=_CONTAINER_LABELS),
+        ParameterField('concurrency', '并发数', '留空沿用模板'),
+    ),
     'flow_status': (_NAME, _TASK),
     'lesson': (
         ParameterField('name', '经验名称', '经验库中的 .md 文件名', required=True),
-        ParameterField('param', '项目目录（替换 {{project}}）', '留空使用当前项目目录，例如 E:/projects/my_app'),
+        _LESSON_PROJECT,
     ),
     'output': (_PATH, _SHOW_TITLE),
     'output_show': (_PATH,),
     'loop': (
         ParameterField('name', '循环名称', required=True),
-        ParameterField('container', '容器类型', choices=('queue', 'stack', 'list')),
+        ParameterField('container', '容器类型', '默认：队列 · 先进先出', choices=('queue', 'stack', 'list'), choice_labels=_CONTAINER_LABELS),
         ParameterField('concurrency', '并发数', '默认 1'),
         ParameterField('executor', '执行方式', choices=('task', 'flowchart', 'skill')),
         ParameterField('target', '执行目标', '引用的流程名或技能名（如有）'),
@@ -57,7 +75,7 @@ PARAMETER_FIELDS = {
 
 
 class PluginEditDialog(QDialog):
-    def __init__(self, raw, save_callback, parent=None, *, edit_content=False):
+    def __init__(self, raw, save_callback, parent=None, *, edit_content=False, lesson_path='', section=''):
         super().__init__(parent)
         match = plugin_source(raw)
         self.raw = raw
@@ -81,29 +99,54 @@ class PluginEditDialog(QDialog):
         form = QVBoxLayout(host)
         form.setSpacing(8)
         self.fields = {field.key: field for field in PARAMETER_FIELDS.get(self.plugin_name, ())}
+        if self.plugin_name == 'loop':
+            # Legacy routing remains editable when present; new loops compose
+            # their execution through the canvas instead of hidden selectors.
+            for key in ('executor', 'target'):
+                if key not in self.params:
+                    self.fields.pop(key, None)
         # Parameters supplied by extensions remain visible and keep their types.
         for key in self.params:
             self.fields.setdefault(key, ParameterField(key, key))
         self.inputs = {}
         self.initial = {}
-        for key, field in self.fields.items():
-            label = QLabel(field.label + ('（必填）' if field.required else ''))
-            label.setTextFormat(Qt.TextFormat.PlainText)
-            form.addWidget(label)
-            value = self.params.get(key)
-            if self.plugin_name == 'flowchart' and key == 'direction':
-                directions = list(flowchart_directions(plugin_body(raw)))
-                if directions:
-                    value = directions[-1][2].upper()
-            widget = self._make_input(field, value)
-            widget.setObjectName('pluginParameter_' + key)
-            self.inputs[key] = widget
-            self.initial[key] = self._input_value(widget)
-            form.addWidget(widget)
+        if self.plugin_name == 'lesson':
+            self._add_parameter(form, self.fields['name'], self.params.get('name'))
+            self._lesson_path = lesson_path
+            self._lesson_controls = {}
+            self._lesson_notice = QLabel()
+            self._lesson_notice.setTextFormat(Qt.TextFormat.PlainText)
+            self._lesson_notice.setWordWrap(True)
+            form.addWidget(self._lesson_notice)
+            self._lesson_form = QVBoxLayout()
+            self._lesson_form.setSpacing(8)
+            form.addLayout(self._lesson_form)
+            self.inputs['name'].textChanged.connect(self._refresh_lesson_parameters)
+            self._refresh_lesson_parameters()
+        else:
+            for key, field in self.fields.items():
+                value = self.params.get(key)
+                if self.plugin_name == 'flowchart' and key == 'direction':
+                    directions = list(flowchart_directions(plugin_body(raw)))
+                    if directions:
+                        value = directions[-1][2].upper()
+                self._add_parameter(form, field, value)
         if not self.fields:
             form.addWidget(QLabel('此插件没有可设置的参数，可在“内容”中修改正文。'))
+        self.content_settings = None
+        content_error = ''
+        if content_parameter_names(self.plugin_name):
+            from .plugin_content_settings import PluginContentSettings
+            label = ('本次补充提示词（可留空）' if self.plugin_name == 'loopref' else
+                     '本次目标 / 私有提示词（可留空）' if self.plugin_name == 'flowref' else '提示词 / 每项目标')
+            try:
+                self.content_settings = PluginContentSettings(raw, prompt_label=label)
+                form.addWidget(self.content_settings)
+            except ValueError as exc:
+                content_error = '正文参数暂时无法读取：' + str(exc) + '。请在围栏正文中修正，保存后重新打开设置。'
+            self.resize(820, 820)
         form.addStretch()
-        scroll = QScrollArea()
+        scroll = self.settings_scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         scroll.setWidget(host)
@@ -111,13 +154,16 @@ class PluginEditDialog(QDialog):
         self.body_edit = QPlainTextEdit(plugin_body(raw))
         self.body_edit.setMinimumHeight(160)
         self.body_edit.setPlaceholderText('插件正文，支持 Markdown 和嵌套围栏')
-        self.tabs.addTab(self.body_edit, '内容')
-        self.tabs.setCurrentIndex(1 if edit_content else 0)
+        if self.plugin_name == 'loopref':
+            self.body_edit.setPlaceholderText('本次补充目标，追加到模板提示词；留空沿用模板。执行节点在 AI 配置中统一编排。')
+        self.tabs.addTab(self.body_edit, '围栏正文' if self.plugin_name == 'loop' else '内容')
+        self.tabs.setCurrentIndex(1 if content_error or (edit_content and section != 'prompt') else 0)
         layout.addWidget(self.tabs, 1)
-        self.error = QLabel('')
+        self.error = QLabel(content_error)
         self.error.setWordWrap(True)
         self.error.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.error)
+        self.tabs.currentChanged.connect(self._content_tab_changed)
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         self.buttons.button(QDialogButtonBox.StandardButton.Save).setText('保存修改')
         self.buttons.button(QDialogButtonBox.StandardButton.Save).setObjectName('primaryBtn')
@@ -127,24 +173,99 @@ class PluginEditDialog(QDialog):
         self.buttons.accepted.connect(self.save)
         self.buttons.rejected.connect(self.reject)
         layout.addWidget(self.buttons)
+        if section == 'prompt' and self.content_settings is not None:
+            self.setWindowTitle('设置提示词 · ' + self.plugin_name)
+            self.content_settings.focus_prompt(scroll)
+
+    def _content_tab_changed(self, index):
+        if self.content_settings is None:
+            return
+        try:
+            raw = self._updated_source(use_content_settings=index == 1)
+            if index == 1:
+                self.body_edit.setPlainText(plugin_body(raw))
+            self.content_settings.load(raw)
+            self.error.clear()
+        except ValueError as exc:
+            self.error.setText(str(exc) + '\n输入仍保留，请修正后再切换。')
+            self.tabs.blockSignals(True)
+            self.tabs.setCurrentIndex(1 - index)
+            self.tabs.blockSignals(False)
+
+    def _add_parameter(self, form, field, value):
+        label = QLabel(field.label + ('（必填）' if field.required else ''))
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        form.addWidget(label)
+        widget = self._make_input(field, value)
+        widget.setObjectName('pluginParameter_' + field.key)
+        label.setBuddy(widget)
+        self.inputs[field.key] = widget
+        self.initial[field.key] = self._input_value(widget)
+        form.addWidget(widget)
+        return label, widget
+
+    def _refresh_lesson_parameters(self):
+        name = self.inputs['name'].text().strip()
+        content = None
+        notice = '根据模板变量自动编号；{{lesson_dir}} 由系统填写。'
+        try:
+            if not self._lesson_path:
+                raise ValueError('未配置经验库路径')
+            content = (Path(self._lesson_path) / (name + '.md')).read_text(encoding='utf-8-sig')
+        except (OSError, ValueError) as exc:
+            notice = f'无法读取经验模板：{exc}。当前显示已保存参数及项目目录。'
+
+        # Reuse controls when changing lesson names, retaining both unsaved
+        # values and their original comparison baseline (including list/bool).
+        while self._lesson_form.count():
+            self._lesson_form.takeAt(0).widget().hide()
+        for key in tuple(self.inputs):
+            if key != 'name':
+                self.inputs.pop(key)
+                self.initial.pop(key)
+        self.fields = {'name': self.fields['name']}
+        project_key = 'project' if 'project' in self.params and 'param' not in self.params else 'param'
+        variables = lesson_variables(content) if content is not None else ('project',)
+        keys = dict.fromkeys(project_key if key == 'project' else key for key in variables if key != 'name')
+        keys.update(dict.fromkeys(key for key in self.params if key not in ('name', 'lesson_dir')))
+        for number, key in enumerate(keys, 1):
+            field = _LESSON_FIELDS.get(key) or ParameterField(
+                key, key + '（替换 {{' + key + '}}）', '填写 ' + key + ' 的值')
+            self.fields[key] = field
+            if key not in self._lesson_controls:
+                label, widget = self._add_parameter(self._lesson_form, field, self.params.get(key))
+                self._lesson_controls[key] = label, widget, self.initial[key]
+            else:
+                label, widget, initial = self._lesson_controls[key]
+                self.inputs[key], self.initial[key] = widget, initial
+                self._lesson_form.addWidget(label)
+                self._lesson_form.addWidget(widget)
+            label.setText(f'参数 {number} · {field.label}')
+            label.setObjectName('lessonParameterLabel_' + key)
+            label.show()
+            widget.show()
+        if not keys:
+            notice += '\n此经验没有需要填写的模板参数。'
+        self._lesson_notice.setText(notice)
 
     @staticmethod
     def _make_input(field, value):
         choices = field.choices or ((True, False) if isinstance(value, bool) else ())
         if choices:
             widget = QComboBox()
-            widget.addItem('默认（不设置）', None)
+            widget.addItem(field.placeholder or '默认（不设置）', None)
             for choice in choices:
-                widget.addItem(('是' if choice else '否') if isinstance(choice, bool) else choice, choice)
+                label = dict(field.choice_labels).get(choice, ('是' if choice else '否') if isinstance(choice, bool) else choice)
+                widget.addItem(label, choice)
             index = widget.findData(value)
             if value is not None and index < 0:
                 widget.addItem(str(value), value)
                 index = widget.count() - 1
             widget.setCurrentIndex(max(0, index))
             widget.setMinimumHeight(36)
-        elif isinstance(value, list):
-            widget = QPlainTextEdit('\n'.join(value))
-            widget.setPlaceholderText('每行一个值')
+        elif isinstance(value, list) or field.multiline:
+            widget = QPlainTextEdit('\n'.join(value) if isinstance(value, list) else str(value or ''))
+            widget.setPlaceholderText(field.placeholder or '每行一个值')
             widget.setMinimumHeight(110)
         else:
             widget = QLineEdit(str(value) if value is not None else '')
@@ -161,6 +282,9 @@ class PluginEditDialog(QDialog):
         return widget.text()
 
     def updated_source(self):
+        return self._updated_source(use_content_settings=self.tabs.currentIndex() == 0)
+
+    def _updated_source(self, *, use_content_settings):
         params = dict(self.params)
         for key, widget in self.inputs.items():
             value = self._input_value(widget)
@@ -179,9 +303,14 @@ class PluginEditDialog(QDialog):
         if self.plugin_name == 'flowchart' and self._input_value(self.inputs['direction']) != self.initial['direction']:
             body = update_flowchart_direction(body, params.get('direction'))
         updated = update_plugin(self.raw, params, body)
+        if use_content_settings and self.content_settings is not None:
+            updated = self.content_settings.apply(updated)
         if self.plugin_name == 'loop':
             from core.md_plugins.loop import parse_loop
             parse_loop(plugin_source(updated)['body'], params)
+        if self.plugin_name == 'loopref':
+            from core.md_plugins.loop_reference import reference_args
+            reference_args(params)
         return updated
 
     def save(self):

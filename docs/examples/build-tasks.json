@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "tasks": [
+    {
+      "id": "python-check",
+      "label": "Python 语法检查（调整检查目录）",
+      "argv": ["${python}", "-m", "compileall", "-q", "src"],
+      "cwd": "${workspaceFolder}",
+      "remote": {"argv": ["python3", "-m", "compileall", "-q", "src"]}
+    },
+    {
+      "id": "flutter-pub-get",
+      "label": "Flutter · 更新依赖",
+      "argv": ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); $OutputEncoding=[Console]::OutputEncoding; & flutter pub get; exit $LASTEXITCODE"],
+      "cwd": "${workspaceFolder}",
+      "remote": {"argv": ["flutter", "pub", "get"]}
+    },
+    {
+      "id": "flutter-analyze",
+      "label": "Flutter · 静态检查",
+      "argv": ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); $OutputEncoding=[Console]::OutputEncoding; & flutter analyze --no-pub; exit $LASTEXITCODE"],
+      "cwd": "${workspaceFolder}",
+      "dependsOn": ["flutter-pub-get"],
+      "remote": {"argv": ["flutter", "analyze", "--no-pub"]}
+    }
+  ]
+}

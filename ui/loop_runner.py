@@ -115,7 +115,9 @@ class LoopRunner(QObject):
                   + substitute(body, row['item'], row['index'], len(self.rows))
                   + (f'\n\n已有工作结论摘要：\n{earlier}' if earlier else '')
                   + (f'\n\n最近工作结论（必要时核对）：\n{previous}' if previous else '')
-                  + '\n\n完成后给出本项结论、修改文件与实际验证结果；未验证的明确注明。')
+                  + '\n\n完成后先直接回答本项任务的问题，给出具体判断、原因或改完后的实际行为；'
+                    '多个问题逐项回答。只补充支持结论的文件位置和实际验证结果，不复述执行过程；'
+                    '未解决的问题及缺少的证据明确注明。')
         prompt += '\n\n' + INSTRUCTION
         if row.get('recheck'):
             prompt += '\n\n此前工作未确认完成，可能已修改文件或产生外部操作。先核对 Git 差异、已有产物和执行记录，再补完并验证当前任务要求。已完成且合规的外部操作只需验证，避免重复提交、发布或覆盖。'

@@ -1,40 +1,109 @@
-"""Nested Markdown fence scanner."""
+"""Line-based fence boundaries, with optional nesting supplied by the caller."""
+from dataclasses import dataclass
 import re
+from typing import Callable
 
-_FENCE_OPEN_RE = re.compile(r"^(`{3,}|~{3,})")
+
+FENCE_LINE_RE = re.compile(r"^[ \t]*(?P<mark>`{3,}|~{3,})(?P<rest>[^\r\n]*)")
+_INFO_RE = re.compile(r"[ \t]*(?P<info>[A-Za-z0-9_-]+)?(?P<args>.*)")
 
 
 class FenceState:
-    """追踪是否处于代码围栏内，避免把代码块里的 `####`/`- [ ]` 误当章节/任务。
+    """Track a whole block; update returns true only at its outer boundaries.
 
-    **嵌套感知（勿回退）**：记住开启的那一串反引号/波浪号，只有「裸的、等长的、同种」
-    围栏行才算关闭。朴素的「见围栏行就翻转」在嵌套时是错的——外层 4 反引号里装一个
-    3 反引号的块（任务卡片里的 `flow_status` 状态清单正是这种）会被内层的开/闭各翻转
-    一次，于是块内的 `- [ ]` 被当成任务、任务正文被提前切断。
-
-    精确等长与 ``core/md_plugins/process._PLUGIN_FENCE_RE``、``flowchart_ai._find_fences``
-    三处是同一条规则。3 个套 3 个在 Markdown 语法层无法区分，不为其加特例。
+    A nesting predicate receives the opening line. Nested marks may be no longer
+    than their parent. A bare equal mark closes the innermost block; consequently
+    an equal-length nested opening needs an info string (e.g. ```python).
+    Ordinary code remains opaque when the predicate is unset.
     """
 
-    def __init__(self) -> None:
-        self._mark = ""  # "" = 不在围栏内；否则为开启的那一串
+    def __init__(self, nesting: Callable[[str], bool] | None = None) -> None:
+        self._stack: list[tuple[str, bool]] = []
+        self._nesting = nesting
 
     @property
     def in_fence(self) -> bool:
-        return bool(self._mark)
+        return bool(self._stack)
 
     def update(self, line: str) -> bool:
-        """根据当前行更新围栏状态，返回进入/退出围栏那一行是否为围栏线。"""
-        stripped = line.strip()
-        if not self._mark:
-            m = _FENCE_OPEN_RE.match(stripped)
-            if m is None:
+        match = FENCE_LINE_RE.match(line)
+        if match is None:
+            return False
+        mark, rest = match['mark'], match['rest'].strip()
+        if self._stack:
+            parent, nested = self._stack[-1]
+            if not rest and mark == parent:
+                self._stack.pop()
+                return not self._stack
+            if not nested or len(mark) > len(parent):
                 return False
-            self._mark = m.group(1)  # 开启（允许带 info string）
-            return True
-        # 关闭：与**开启那一串**逐字相同（比当前行的串长则不算——那是内层围栏）
-        if stripped == self._mark:
-            self._mark = ""
-            return True
-        return False
+        self._stack.append((mark, bool(self._nesting and self._nesting(line))))
+        return len(self._stack) == 1
+
+
+def fence_end(lines: list[str], opener: int, nesting=None) -> int:
+    """Return the matching closing line, or len(lines) for an unclosed block."""
+    state = FenceState(nesting)
+    state.update(lines[opener])
+    for index in range(opener + 1, len(lines)):
+        if state.update(lines[index]) and not state.in_fence:
+            return index
+    return len(lines)
+
+
+@dataclass(frozen=True)
+class FenceSpan:
+    """Source match retaining named character offsets for editing and rendering."""
+    source: str
+    ranges: dict
+    open_line: int
+    close_line: int
+    closed: bool
+
+    def group(self, name=0):
+        start, end = self.ranges[name]
+        return self.source[start:end]
+
+    __getitem__ = group
+
+    def start(self, name=0):
+        return self.ranges[name][0]
+
+    def end(self, name=0):
+        return self.ranges[name][1]
+
+    def span(self, name=0):
+        return self.ranges[name]
+
+
+def iter_fences(text: str, nesting=None):
+    """Scan top-level fences once, shielding their bodies from further matches."""
+    lines = text.splitlines(keepends=True)
+    offsets, offset = [], 0
+    for line in lines:
+        offsets.append(offset)
+        offset += len(line)
+    index = 0
+    while index < len(lines):
+        opening = FENCE_LINE_RE.match(lines[index])
+        if opening is None:
+            index += 1
+            continue
+        close = fence_end(lines, index, nesting)
+        closed = close < len(lines)
+        start = offsets[index]
+        body_start = start + len(lines[index])
+        body_end = offsets[close] if closed else len(text)
+        end = offsets[close] + len(lines[close].rstrip('\r\n')) if closed else len(text)
+        head = _INFO_RE.fullmatch(opening['rest'])
+        ranges = {0: (start, end), 'body': (body_start, body_end)}
+        ranges['mark'] = tuple(start + pos for pos in opening.span('mark'))
+        for name in ('info', 'args'):
+            a, b = head.span(name)
+            if a < 0:
+                a = b = 0
+            ranges[name] = (start + opening.start('rest') + a,
+                            start + opening.start('rest') + b)
+        yield FenceSpan(text, ranges, index, close, closed)
+        index = close + 1
 

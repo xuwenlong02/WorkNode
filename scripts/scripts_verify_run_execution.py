@@ -136,7 +136,7 @@ class GuardTests(unittest.IsolatedAsyncioTestCase):
                 yield SimpleNamespace(content=[], subtype='')
                 raise AssertionError('must stop before another message')
         options = ClaudeAgentOptions(system_prompt='existing', setting_sources=[])
-        with patch('core.ai_module.client.ClaudeSDKClient', FakeSDK), \
+        with patch('core.ai_module.claude.client.ClaudeSDKClient', FakeSDK), \
              patch('core.ai_module.project_memory.configure_project_memory'):
             await ClaudeAIClient._run_query.__wrapped__(owner, 'request', options, lambda *_: None, errors.append)
             await asyncio.sleep(0)

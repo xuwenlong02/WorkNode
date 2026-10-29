@@ -882,7 +882,7 @@ check("★ 队列: 完成回调经 singleShot(0) 推迟排空（不内联，对�
 
 from core.ai_module.task_completion import completion_request, completed_tasks
 from core.md_plugins.tasklist_edit import task_unchanged, write_task_ai_result
-from core.md_plugins.task_list import STATUS_AI_DONE
+from core.md_plugins.task_list import STATUS_AI_DONE, parse_tasklist_fences
 from core.ai_module.task_prompt import render_tasks_for_ai
 from core.ai_module.task_prompt import tasks_for_ai
 
@@ -923,7 +923,7 @@ for changed_body in (False, True):
           and len(patches) == (0 if changed_body else 1))
 
 written = write_task_ai_result(task_text, reported[0][0], 'First conclusion\nSecond line')
-parsed_written = tasks_for_ai(written)
+parsed_written = parse_tasklist_fences(written)
 check('completion: status and conclusion written atomically',
       parsed_written[0].status == STATUS_AI_DONE
       and '**🤖 AI 结论**' in parsed_written[0].body

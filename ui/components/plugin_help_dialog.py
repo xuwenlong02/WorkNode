@@ -295,6 +295,8 @@ class PluginHelpDialog(QDialog):
         if self._render_page is not None:
             return
         page = self._preview_factory()
+        from ui.document_links import bind_preview_links
+        bind_preview_links(page)
         idx = self.scenario_stack.indexOf(self._render_placeholder)
         self.scenario_stack.removeWidget(self._render_placeholder)
         self._render_placeholder.deleteLater()

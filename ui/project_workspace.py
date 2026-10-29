@@ -25,20 +25,16 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 from PyQt6.QtCore import QObject
-from PyQt6.QtWidgets import QTextEdit
+from ui.components.developer_console import DeveloperConsole
 
 from core.ai_module.ai_run_group import RUN_COLOR_COUNT
 from ui.components.ai_output_tabs import AIOutputTabs
 from ui.markdown_preview import MarkdownPreview
 
 
-def build_log_output() -> QTextEdit:
+def build_log_output() -> DeveloperConsole:
     """构建 Log 输出控件（各 workspace 一份，样式统一）。"""
-    log = QTextEdit()
-    log.setReadOnly(True)
-    # 背景交给全局主题（亮/暗），只保留功能性的等宽字体
-    log.setStyleSheet("font-family: Consolas, monospace; font-size: 12px;")
-    return log
+    return DeveloperConsole()
 
 
 @dataclass
@@ -129,9 +125,9 @@ class ProjectWorkspace(QObject):
         # ── 输出控件（轻量 ctx 不建，流式输出走 run 的 target）──
         # AI 输出页 = 会话标签容器（每会话一个标签，见 ui/components/ai_output_tabs）
         self.ai_output: Optional[AIOutputTabs] = (
-            None if lightweight else AIOutputTabs()
+            None if lightweight else AIOutputTabs(editor_file_links=True)
         )
-        self.log_output: Optional[QTextEdit] = (
+        self.log_output: Optional[DeveloperConsole] = (
             None if lightweight else build_log_output()
         )
         self.terminals: dict = {}      # tid（如 "gitbash-3"）-> TerminalWidget（➕ 手动创建，默认 0 个）

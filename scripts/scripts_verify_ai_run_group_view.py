@@ -92,11 +92,24 @@ class FakeWeb(QWidget):
     def setAttribute(self, *args):
         pass
 
+    def setPage(self, page):
+        self._page_of_page = page
+
     def setHtml(self, html):
         self.loaded_html.append(html)
 
     def setUrl(self, url):
         self.loaded_html.append("URL:" + url.toString())
+
+
+class FakeLinkPage:
+    """PreviewLinkPage 桩：_init_ui 会建真 QWebEnginePage，沙箱必崩，换掉。"""
+
+    def __init__(self, parent=None):
+        self.link_activated = FakeSignal()
+
+    def consume_rejected_link_load(self):
+        return False
 
 
 class FakeChannel:
@@ -110,7 +123,13 @@ class FakeChannel:
 mdp.QWebEngineView = FakeWeb
 mdp.QWebChannel = FakeChannel
 
-app = QApplication.instance() or QApplication([])
+# _init_ui 里 from ui.preview_link_page import PreviewLinkPage 是**真 QWebEnginePage**，
+# 不在 mdp 桩覆盖面内——不换掉的话 offscreen 下构造即原生中止（exit 127）。
+import ui.preview_link_page as _plp
+
+_plp.PreviewLinkPage = FakeLinkPage
+
+app = QApplication.instance() or QApplication([sys.argv[0]])
 
 
 def make_preview() -> "mdp.MarkdownPreview":

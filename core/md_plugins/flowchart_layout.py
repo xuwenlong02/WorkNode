@@ -1,7 +1,8 @@
 """``flowchart_ai`` 流水线的**几何布局**（纯逻辑，零 Qt / 零 HTML）。
 
-渲染层（``core/md_plugins/builtins.py: build_flowchart_html``）只把这里算出的圆心坐标与
-SVG 边 path 贴到 HTML 上——布局本身是**纯数据变换**，可单测（分层 / 同层不重叠 / 确定性），
+这里提供无浏览器时的确定性种子坐标。编辑器、预定义流程、工作页及循环引用的最终位置
+统一由浏览器共享的 Dagre 引擎计算，包含跨层连线占位、交叉优化和居中平衡；libavoid 按实际节点与文字尺寸计算连线。
+种子布局本身是**纯数据变换**（分层 / 同层不重叠 / 确定性），
 与 ``ui/components/code_graph_view.layout_graph``、``ui/components/syntax_tree_view`` 同款分工。
 
 坐标约定：``x`` / ``y`` 是**圆心**（px）。渲染时节点卡片以 ``x - NODE_W // 2`` 为左边界、
@@ -13,18 +14,24 @@ SVG 边 path 贴到 HTML 上——布局本身是**纯数据变换**，可单测
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from collections import Counter
+import json
+from pathlib import Path
+import re
 
 from core.md_plugins.flowchart_ai import FlowChart
 
-# ———— 几何常量（px）————
-NODE_W = 136  # 节点卡片宽（标题过长的换行边界）
-NODE_R = 17  # 状态圆半径（直径 34）
-COL_GAP = 40  # 层间距（上一层卡片右缘 → 下一层卡片左缘）
-ROW_H = 104  # 同层相邻节点的行距（圆 + 标题 + 状态行 + 间隙）
-PAD = 14  # 画布内边距（圆的外缘到画布边缘）
-LABEL_H = 70  # 圆以下的标题 + 状态行高度（画布高度补偿）
-MIN_CURVE = 24  # 相邻层很近时贝塞尔控制点的最小水平偏移
+# Work-page rendering and the offline editor consume the same geometry profile.
+GEOMETRY = json.loads(Path(__file__).with_name('flowchart_geometry.json').read_text(encoding='utf-8'))
+GEOMETRY_STYLE = ';'.join('--flow-' + re.sub(r'[A-Z]', lambda m: '-' + m[0].lower(), key)
+                          + f':{value}px' for key, value in GEOMETRY.items())
+NODE_W = GEOMETRY['labelWidth']
+NODE_R = GEOMETRY['nodeSize'] // 2
+COL_GAP = GEOMETRY['columnGap']
+ROW_H = GEOMETRY['rowSpacing']
+PAD = GEOMETRY['padding']
+LABEL_H = NODE_R + GEOMETRY['labelExtra']
 
 
 @dataclass(frozen=True)
@@ -40,12 +47,12 @@ class LayoutNode:
 
 @dataclass(frozen=True)
 class LayoutEdge:
-    """一条边（含渲染用的三次贝塞尔 ``path``）。"""
+    """依赖关系；实际路径由浏览器中的 libavoid 负责。"""
 
     src: str
     dst: str
     style: str  # 原样带出（`-->` / `-.->` / `==>`），渲染层映射成 CSS class
-    path: str  # SVG path 的 d 属性（圆心右缘 → 圆心左缘）
+    path: str = ''  # 保留交换格式兼容性，不再由 Python 生成可能穿过节点的曲线。
 
 
 @dataclass(frozen=True)
@@ -56,6 +63,40 @@ class FlowLayout:
     edges: tuple[LayoutEdge, ...]
     width: int
     height: int
+
+
+def canvas_positions(layout: FlowLayout, direction: str) -> dict[str, dict[str, int]]:
+    """Orient the shared layered layout; vertical edges leave room for the labels."""
+    positions = {}
+    degree = max([1, *Counter(edge.src for edge in layout.edges).values(),
+                  *Counter(edge.dst for edge in layout.edges).values()])
+    vertical_gap = GEOMETRY['verticalGap'] + min(NODE_R * 4, (degree - 1) * GEOMETRY['branchGap'])
+    for node in layout.nodes:
+        x, y = node.x, node.y
+        if direction in ('TD', 'TB', 'BT'):
+            x = PAD + NODE_W // 2 + round((node.y - PAD - NODE_R) * (NODE_W + COL_GAP) / ROW_H)
+            y = PAD + NODE_R + node.layer * (GEOMETRY['nodeSize'] + GEOMETRY['labelExtra'] + vertical_gap)
+        if direction == 'RL':
+            x = -x
+        elif direction == 'BT':
+            y = -y
+        positions[node.id] = dict(x=x - NODE_R, y=y - NODE_R)
+    return positions
+
+
+def oriented_layout(chart: FlowChart) -> FlowLayout:
+    """Use the editor's orientation on work pages, with positive HTML bounds."""
+    layout = layout_flowchart(chart)
+    if not layout.nodes:
+        return layout
+    positions = canvas_positions(layout, chart.direction)
+    left = min(p['x'] for p in positions.values()) - (NODE_W // 2 - NODE_R) - PAD
+    top = min(p['y'] for p in positions.values()) - PAD
+    nodes = tuple(replace(n, x=positions[n.id]['x'] - left + NODE_R,
+                          y=positions[n.id]['y'] - top + NODE_R) for n in layout.nodes)
+    return FlowLayout(nodes=nodes, edges=layout.edges,
+                      width=max(n.x for n in nodes) + NODE_W // 2 + PAD,
+                      height=max(n.y for n in nodes) + LABEL_H + PAD)
 
 
 def _assign_layers(chart: FlowChart) -> dict[str, int]:
@@ -108,14 +149,8 @@ def _barycenter(node, rows: dict[str, int]) -> float:
     return sum(placed) / len(placed)
 
 
-def _bezier(x1: int, y1: int, x2: int, y2: int) -> str:
-    """源圆右缘 → 目标圆左缘的三次贝塞尔（分叉/汇合呈平滑曲线）。"""
-    dx = max(MIN_CURVE, (x2 - x1) // 2)
-    return f"M {x1} {y1} C {x1 + dx} {y1}, {x2 - dx} {y2}, {x2} {y2}"
-
-
 def layout_flowchart(chart: FlowChart) -> FlowLayout:
-    """算出一张流水线的节点坐标与边 path（确定性：同输入必得同输出）。"""
+    """算出节点坐标并保留依赖关系；不负责连线路由。"""
     if not chart.nodes:
         return FlowLayout(nodes=(), edges=(), width=PAD * 2 + NODE_W, height=PAD * 2 + LABEL_H)
 
@@ -154,7 +189,6 @@ def layout_flowchart(chart: FlowChart) -> FlowLayout:
                 src=src,
                 dst=dst,
                 style=style,
-                path=_bezier(a.x + NODE_R, a.y, b.x - NODE_R, b.y),
             )
         )
 

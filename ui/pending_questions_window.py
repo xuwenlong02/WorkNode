@@ -35,6 +35,7 @@ from PyQt6.QtWidgets import (
 
 from core.ai_module.pending_questions import read_image_data_url
 from ui.markdown_preview import MarkdownPreview
+from ui.document_links import bind_preview_links
 
 _WINDOW_TITLE = "📋 待确认卡片"
 _VIEW_LABELS = ("待回答卡片", "历史卡片", "任务队列（排队 / 处理中）", "已完成", "失败 / 中断")
@@ -116,6 +117,7 @@ class PendingQuestionsWindow(QWidget):
         filters.addWidget(self._search, 1)
         root.addLayout(filters)
         self._preview = MarkdownPreview(self)
+        bind_preview_links(self._preview)
         self._preview.ask_user_answered.connect(self.ask_user_answered)
         self._preview.pending_process_requested.connect(self.pending_process_requested)
         self._preview.pending_delete_requested.connect(self.pending_delete_requested)

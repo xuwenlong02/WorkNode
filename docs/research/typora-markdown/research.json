@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-16",
+  "purpose": "用 REA 逆向 Typora，回答两个研究问题：(1) 编辑与渲染如何做到流畅自然；(2) 如何对接外部插件。并据此提出 WorkNode markdown_preview 的改进方向。",
+  "worknode_commit": "d70c5cd",
+  "target": {
+    "product": "Typora",
+    "version": "1.14.9 (Windows x64)",
+    "install_path": "C:\\Program Files\\Typora",
+    "renderer_core": "resources/appsrc/window/frame.js (1,713,164 bytes, SystemJS bundle, minified)",
+    "editing_surface": "resources/html/content.html (#write contenteditable + #typora-source CodeMirror)",
+    "main_process": "resources/app.asar -> atom.compiled.dist.jsc (V8 bytecode, bytenode 风格保护，未逆向)",
+    "vendored_libs": "resources/lib.asar (codemirror/mode.min.js, MathJax4 tex-svg-full, mermaid.min.js, bootstrap, pdf libs, jimp, aws-sdk)"
+  },
+  "installation": {
+    "rea": "rea-agents 6.5.0 (CLI at C:\\Users\\myxua\\AppData\\Roaming\\npm\\rea)",
+    "node": "24.18.1",
+    "skill": "C:\\Users\\myxua\\.agents\\skills\\reverse-engineer-anything\\SKILL.md",
+    "asar_extractor": "%TEMP%\\typora-re\\tools\\extract_asar.py (stdlib, 新版 asar 布局: u32[4]=4|header_size|inner_size|json_len, json@16, data base=4+header_size)"
+  },
+  "rea_analysis": {
+    "command": "rea analyze-javascript-application 'C:\\Program Files\\Typora\\resources' --format json --max-semantic-nodes 20000",
+    "evidence_id": "ev_884104be5a50bf134b6e927e7a8150906da1229929cbdafade43d1f832b81975",
+    "statistics": {
+      "relevant_files": 2965,
+      "nested_asar_containers": 3,
+      "text_bytes_read": 21159454,
+      "parsed_javascript_files": 2601,
+      "visited_ast_nodes": 3615102,
+      "findings": 17416,
+      "modules": 17,
+      "parse_failures": 28
+    },
+    "electron_summary": {
+      "browser_windows": 2,
+      "explicit_web_preferences": 0,
+      "preload_entrypoints": 0,
+      "context_bridge_apis": 0,
+      "native_addon_bindings": 1
+    },
+    "limitations_note": "主进程为 V8 字节码（静态不可读）；渲染器核心 frame.js 为压缩 SystemJS 包，结论以字节偏移上下文证据 + REA 静态分析交叉印证。所有机制描述均为静态推断，未做运行时观测。"
+  },
+  "frame_js_evidence": [
+    { "topic": "fences 懒装饰批量+IntersectionObserver", "offsets": [99622, 99824, 100163, 100407, 100817, 100937, 101183] },
+    { "topic": "busyMode 成本估算与延迟进入", "offsets": [499205, 500273, 502615] },
+    { "topic": "节点模型 toHTML 局部渲染/patch 对象", "offsets": [31024, 35068, 40568, 41253, 41734, 43043] },
+    { "topic": "逐块 contenteditable 判定", "offsets": [31741] },
+    { "topic": "MathJax 懒初始化+批量 renderUnder+遮罩", "offsets": [110388, 1230201, 1233125, 1237052] },
+    { "topic": "图片懒加载+像素预算", "offsets": [149614, 152893] },
+    { "topic": "isScrolling 60ms 判据", "offsets": [551093] },
+    { "topic": "requestIdleCallback/requestSmartSchedule", "offsets": [906210, 906377, 206491, 247505] },
+    { "topic": "beforeinput 拦截 + IME composition 门控", "offsets": [527694, 527779] },
+    { "topic": "全局 API 暴露 window.File/editor/getMarkdown", "offsets": [563215, 563294] },
+    { "topic": "主题 CSS 运行时换 href", "offsets": [630858, 767302] },
+    { "topic": "subtree 局部 refreshUnder", "offsets": [501764] },
+    { "topic": "结构化 undo 命令", "offsets": [40052, 53531] },
+    { "topic": "codemirror mode.min.js 懒加载", "offsets": [101208] }
+  ],
+  "findings": [
+    { "id": "F1", "claim": "Typora 渲染流畅的根源是「模型驱动 + 局部补丁 + 可见性懒装饰 + 空闲调度」四层组合，而非单点优化", "confidence": "high(static)" },
+    { "id": "F2", "claim": "代码块 CodeMirror 化只对首屏 ~8 块立即执行，其余 IntersectionObserver 滚到再装；滚动未静止(60ms)时延迟到静止后", "confidence": "high(static)" },
+    { "id": "F3", "claim": "官方外部扩展面只有 CSS 主题（{theme}.css + base.user.css + {theme}.user.css），无官方 JS 插件 API；社区插件依赖 window.File/window.editor 全局对象注入", "confidence": "high(static)" }
+  ],
+  "report": "research.md"
+}

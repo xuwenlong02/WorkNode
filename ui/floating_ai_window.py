@@ -1,3 +1,4 @@
+from core.ai_module.providers import SPECS, provider_family
 """悬浮 AI 协助窗口 - 可拖拽、可关闭、支持快捷键"""
 
 from pathlib import Path
@@ -87,6 +88,7 @@ class _TanghuluSlider(QSlider):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAccessibleName("思考深度")
         self._default_label = ""   # 宿主推送的配置默认深度（显示名），进第 0 档 tooltip
+        self._provider = 'claude'
         self._dragging = False
         self.valueChanged.connect(self._update_tooltip)
         self._update_tooltip()
@@ -105,8 +107,17 @@ class _TanghuluSlider(QSlider):
         if self.value() == 0:
             self._update_tooltip()
 
+    def set_provider(self, provider):
+        self._provider = provider
+        self.setMaximum(4 if provider == 'chatgpt' else 5)
+        self._update_tooltip()
+
     def _update_tooltip(self) -> None:
         name, value, tip = self.STOPS[self.value()]
+        if self._provider == 'chatgpt':
+            self.setToolTip(f'思考深度：{name}（由浅到深拖动选择）\n'
+                            '当前档位传给 Codex；最左档沿用 Codex 默认推理强度。可用强度取决于所选模型。')
+            return
         lines = [f"思考深度：{name}（由浅到深拖动糖珠选择，最左空心珠 = 跟随配置）", tip]
         lines.append("深度控制推理投入程度，不等于扩展思考开关。当前选定档位优先于运行预设；最左档沿用预设/项目配置。")
         if not value and self._default_label:
@@ -115,7 +126,7 @@ class _TanghuluSlider(QSlider):
 
     # ---- 交互：点击/拖动按 x 吸附到最近的珠 ----
     def _apply_position(self, x: float) -> None:
-        n = len(self.STOPS)
+        n = self.maximum() + 1
         step = (self.width() - self._PAD * 2) / (n - 1)
         index = round((x - self._PAD) / step) if step > 0 else 0
         self.setValue(max(0, min(n - 1, int(index))))
@@ -145,7 +156,7 @@ class _TanghuluSlider(QSlider):
         t = DARK if QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128 else LIGHT
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        n = len(self.STOPS)
+        n = self.maximum() + 1
         value = self.value()
         step = (self.width() - self._PAD * 2) / (n - 1)
         centers = [self._PAD + i * step for i in range(n)]
@@ -190,7 +201,7 @@ class _TanghuluSlider(QSlider):
                 painter.drawEllipse(center, float(self._BEAD_R), float(self._BEAD_R))
 
 
-class FloatingAIWindow(QWidget):
+class AIComposer(QWidget):
     """
     悬浮 AI 协助窗口。
     支持拖拽移动、关闭、最小化，带有现代化的视觉效果。
@@ -200,6 +211,8 @@ class FloatingAIWindow(QWidget):
     execute_requested = pyqtSignal(str)  # 用户请求执行 AI
     closed = pyqtSignal()  # 窗口关闭信号
     compress_requested = pyqtSignal()
+    provider_changed = pyqtSignal(str)
+    model_refresh_requested = pyqtSignal()
     # 运行配置卡（技能/工具临时选择）：list[str] = 勾选清单（列表原序）、
     # None = 「♻ 恢复默认」（清除临时覆盖，回到配置层）。勾选变化即时发射。
     skills_applied = pyqtSignal(object)
@@ -207,12 +220,33 @@ class FloatingAIWindow(QWidget):
     # 粘贴超过 LONG_PASTE_THRESHOLD 的原文被吞掉，经此信号交宿主落盘为文件
     long_paste = pyqtSignal(str)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, floating=False):
         super().__init__(parent)
+        self._floating = floating
         self._drag_pos: QPoint | None = None
         self._is_minimized = False
         # set_run_choices 填充期间不发 skills_applied/tools_applied（程序性勾选 ≠ 用户勾选）
         self._loading = False
+        self._provider = 'claude'
+        self._provider_models = {'claude': '', 'chatgpt': ''}
+        self._provider_efforts = {'claude': 'medium', 'chatgpt': ''}
+        self._service_model_defaults = {'chatgpt': ('', '')}
+        self._provider_permission_defaults = {'claude': 'acceptEdits', 'chatgpt': 'acceptEdits'}
+        self._provider_permission_choices = {'claude': None, 'chatgpt': None}
+        self._configured_model = None
+        self._opencode_defaults = None
+        self._configured_models = []
+        self._model_catalogs = {'claude': [], 'chatgpt': []}
+        self._model_status = {'claude': ('', '', False), 'chatgpt': ('', '', False)}
+        from core.ai_module.providers import SPECS
+        for provider in SPECS:
+            self._provider_models.setdefault(provider, '')
+            self._provider_efforts.setdefault(provider, '')
+            self._service_model_defaults.setdefault(provider, ('', ''))
+            self._provider_permission_defaults.setdefault(provider, 'acceptEdits')
+            self._provider_permission_choices.setdefault(provider, None)
+            self._model_catalogs.setdefault(provider, [])
+            self._model_status.setdefault(provider, ('', '', False))
         self.setFont(QFont("Microsoft YaHei", 10))
         self._init_ui()
         self._setup_style()
@@ -221,11 +255,14 @@ class FloatingAIWindow(QWidget):
     def _init_ui(self):
         """A quiet composer with context, input and actions in separate rows."""
         from PyQt6.QtWidgets import QCheckBox, QFrame, QSizeGrip, QTabWidget
-        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
-        self.setWindowTitle("AI 协助")
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setMinimumSize(520, 460)
-        self.resize(620, 570)
+        if self._floating:
+            self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
+            self.setWindowTitle("AI 协助")
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+            self.setMinimumSize(520, 460)
+            self.resize(620, 680)
+        else:
+            self.setMinimumSize(520, 240)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.main_widget = QWidget(self)
@@ -259,9 +296,12 @@ class FloatingAIWindow(QWidget):
         self.close_btn.setToolTip("关闭")
         self.close_btn.clicked.connect(self._on_close)
         title_layout.addWidget(self.close_btn)
+        self.min_btn.setVisible(self._floating)
+        self.close_btn.setVisible(self._floating)
         main_layout.addLayout(title_layout)
 
         session_card = QFrame()
+        self.session_card = session_card
         session_card.setObjectName("sessionCard")
         session_layout = QHBoxLayout(session_card)
         session_layout.setContentsMargins(14, 12, 14, 12)
@@ -285,6 +325,7 @@ class FloatingAIWindow(QWidget):
 
         context_row = QHBoxLayout()
         context_label = QLabel("携带内容")
+        self.context_caption = context_label
         context_label.setObjectName("muted")
         context_row.addWidget(context_label)
         self.use_task_cb = QCheckBox("当前任务")
@@ -318,6 +359,35 @@ class FloatingAIWindow(QWidget):
         self._composer.setObjectName("composer")
         composer_layout = QVBoxLayout(self._composer)
         composer_layout.setContentsMargins(8, 8, 8, 8)
+        service_row = QHBoxLayout()
+        service_row.addWidget(QLabel("AI 服务"))
+        self._provider_combo = QComboBox()
+        self._provider_combo.setObjectName("aiProviderChoice")
+        self._provider_combo.setAccessibleName("AI 服务")
+        from core.ai_module.providers import SPECS
+        for name, spec in SPECS.items():
+            self._provider_combo.addItem(spec.label, name)
+        self._provider_combo.setToolTip("仅影响此窗口发送的任务；不同服务使用独立会话，关闭再打开保留本次选择。")
+        service_row.addWidget(self._provider_combo)
+        self._model_refresh_btn = QPushButton('刷新模型')
+        self._model_refresh_btn.setObjectName('quietAction')
+        self._model_refresh_btn.setToolTip('重新读取当前 AI 服务的模型列表，不发送对话请求')
+        self._model_refresh_btn.clicked.connect(self.model_refresh_requested.emit)
+        service_row.addWidget(self._model_refresh_btn)
+        service_row.addStretch()
+        composer_layout.addLayout(service_row)
+        self._model_status_label = QLabel()
+        self._model_status_label.setObjectName('muted')
+        self._model_status_label.setWordWrap(True)
+        self._model_status_label.hide()
+        composer_layout.addWidget(self._model_status_label)
+        self._provider_note = QLabel("沿用项目 AI 配置；此处选择不修改项目默认设置。")
+        self._provider_note.setObjectName("muted")
+        self._provider_note.setWordWrap(True)
+        composer_layout.addWidget(self._provider_note)
+        from ui.components.specification_card import specification_checkbox
+        self.spec_review_cb = specification_checkbox(self)
+        composer_layout.addWidget(self.spec_review_cb)
         self.ai_prompt = _PasteAwareTextEdit()
         self.ai_prompt.long_paste.connect(self.long_paste.emit)
         self.ai_prompt.setObjectName("aiInput")
@@ -331,9 +401,12 @@ class FloatingAIWindow(QWidget):
         # 都是「发送时读取」的临时选择（get_run_options），不即时发信号、不写配置。
         choice_row = QHBoxLayout()
         choice_row.setSpacing(6)
+        self._choice_groups = {}
         def add_choice(widget, caption):
             widget.setAccessibleName(caption)
-            stack = QVBoxLayout()
+            group = QWidget()
+            self._choice_groups[widget] = group
+            stack = QVBoxLayout(group)
             stack.setSpacing(2)
             stack.setContentsMargins(0, 0, 0, 0)
             if widget.minimumWidth() == widget.maximumWidth():
@@ -344,18 +417,21 @@ class FloatingAIWindow(QWidget):
             label.setObjectName("composerCaption")
             label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
             stack.addWidget(label)
-            choice_row.addLayout(stack, 1)
+            choice_row.addWidget(group, 3 if widget is self._model_combo else 1)
         self._model_combo = QComboBox()
-        self._model_combo.setObjectName("composerChoice")
+        self._model_combo.setObjectName("aiModelChoice")
         # 最小宽而非固定宽：宽窗随内容伸展、窄窗向最小值压缩——给同行的「权限」按钮留位，
         # 且 550px 窗宽（含竖向滚动条）也不出现横向滚动（勿改回固定宽；
         # 最小值预算：本行全部最小宽之和须 ≤ 550 窗宽的可用宽度，见 scripts_verify_scroll_wrap）。
         self._model_combo.setMinimumWidth(76)
-        self._model_combo.setEditable(True)
+        self._model_combo.setEditable(False)
+        self._model_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self._model_combo.setMinimumContentsLength(6)
         self._model_combo.addItem("默认模型", "")
-        self._model_combo.setToolTip("选择或输入模型名称；仅临时生效，不修改项目配置")
+        self._model_combo.setToolTip("选择当前 AI 服务的模型；仅临时生效，不修改项目配置")
         self._model_combo.setAccessibleName("模型")
         self._model_combo.view().setMinimumWidth(240)
+        self._model_combo.currentIndexChanged.connect(self._update_selected_model_tooltip)
         add_choice(self._model_combo, "模型")
         self._effort_slider = _TanghuluSlider()
         self._effort_slider.setFixedWidth(112)
@@ -398,6 +474,19 @@ class FloatingAIWindow(QWidget):
         self._perm_btn.clicked.connect(self._show_perm_picker)
         add_choice(self._perm_btn, "权限模式")
         composer_layout.addLayout(choice_row)
+        self._opencode_row = QWidget()
+        native_options = QHBoxLayout(self._opencode_row)
+        native_options.setContentsMargins(0, 0, 0, 0)
+        native_options.addWidget(QLabel('工作模式'))
+        self._opencode_agent = QComboBox()
+        self._opencode_agent.addItems(['build', 'plan'])
+        native_options.addWidget(self._opencode_agent)
+        native_options.addWidget(QLabel('模型档位'))
+        self._opencode_variant = QComboBox()
+        self._opencode_variant.addItem('服务默认', '')
+        native_options.addWidget(self._opencode_variant, 1)
+        self._opencode_row.hide()
+        composer_layout.addWidget(self._opencode_row)
         main_layout.addWidget(self._composer, 1)
         self.hint_label = QLabel("Enter 发送  ·  Shift + Enter 换行  ·  / 打开命令")
         self.hint_label.setObjectName("muted")
@@ -465,7 +554,7 @@ class FloatingAIWindow(QWidget):
             item.setData(Qt.ItemDataRole.ToolTipRole, tip)
             item.setCheckState(Qt.CheckState.Checked if default else Qt.CheckState.Unchecked)
             self._perm_list.addItem(item)
-        self._perm_list.itemChanged.connect(lambda _item: self._update_perm_caption())
+        self._perm_list.itemChanged.connect(self._on_permission_changed)
         self._perm_popup = QWidget(self, Qt.WindowType.Popup)
         self._perm_popup.setObjectName("runPicker")
         perm_popup_layout = QVBoxLayout(self._perm_popup)
@@ -496,8 +585,15 @@ class FloatingAIWindow(QWidget):
         self.exec_btn.setToolTip("发送 AI 请求 (Enter)")
         self.exec_btn.clicked.connect(self._on_execute)
         btn_layout.addWidget(self.exec_btn)
-        btn_layout.addWidget(QSizeGrip(self))
-        main_layout.addLayout(btn_layout)
+        self.resize_grip = QSizeGrip(self)
+        self.resize_grip.setVisible(self._floating)
+        btn_layout.addWidget(self.resize_grip)
+        if self._floating:
+            main_layout.addLayout(btn_layout)
+        else:
+            # Keep Send reachable even when an embedded panel is made short.
+            btn_layout.setContentsMargins(12, 4, 12, 6)
+            layout.addLayout(btn_layout)
 
         # ===== 命令补全弹出框 =====
         self._cmd_popup = QListWidget(self)
@@ -509,12 +605,7 @@ class FloatingAIWindow(QWidget):
         self._cmd_list = [
             "/init", "/model", "/compact", "/clear", "/cost", "/memory", "/help"
         ]
-        # 子命令选项
-        self._model_options = [
-            ("sonnet", "Claude Sonnet (默认)"),
-            ("opus", "Claude Opus (最强能力)"),
-            ("haiku", "Claude Haiku (最快)"),
-        ]
+        self._provider_combo.currentIndexChanged.connect(self._on_provider_changed)
 
     def _setup_style(self):
         from ui.theme import LIGHT, DARK
@@ -525,6 +616,7 @@ class FloatingAIWindow(QWidget):
             QWidget#runPicker {{ background: {t.panel_bg}; border: 1px solid {t.card_border}; border-radius: 10px; }}
             QFrame#composer {{ background: {t.input_bg}; border: 1px solid {t.card_border}; border-radius: 10px; }}
             QComboBox {{ background: {t.panel_bg}; color: {t.text}; border: 1px solid {t.border}; border-radius: 5px; padding: 5px; }}
+            QComboBox#aiModelChoice {{ font-size: 12px; min-height: 18px; }}
             QPushButton#composerChoice, QComboBox#composerChoice {{ background: transparent; color: {t.text_muted}; border: 1px solid transparent; border-radius: 6px; padding: 5px 7px; font-size: 12px; min-height: 18px; }}
             QPushButton#composerChoice:hover, QComboBox#composerChoice:hover, QComboBox#composerChoice:focus {{ background: {t.window_bg}; color: {t.text}; border-color: {t.card_border}; }}
             QComboBox#composerChoice QLineEdit {{ background: transparent; color: {t.text_muted}; border: none; padding: 0; }}
@@ -645,7 +737,7 @@ class FloatingAIWindow(QWidget):
 
     # ===== 鼠标事件（实现拖拽） =====
     def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton:
+        if self._floating and event.button() == Qt.MouseButton.LeftButton:
             self._drag_pos = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
             event.accept()
 
@@ -661,11 +753,13 @@ class FloatingAIWindow(QWidget):
     def _on_execute(self):
         """执行 AI 请求，然后关闭窗口"""
         text = self.ai_prompt.toPlainText().strip()
-        if text or getattr(self, '_execution_target', ''):
+        if self.exec_btn.isEnabled() and (text or getattr(self, '_execution_target', '')):
             self.ai_prompt.clear()
-            self.hide()
+            if self._floating:
+                self.hide()
             self.execute_requested.emit(text)
-            self.closed.emit()
+            if self._floating:
+                self.closed.emit()
 
     def set_execution_target(self, title: str = "") -> None:
         """围栏已有任务目标，输入框只补充要求，允许留空发送。"""
@@ -709,23 +803,199 @@ class FloatingAIWindow(QWidget):
 
     def set_model_choices(self, model: str, models, effort: str) -> None:
         """刷新配置默认值，保留用户的临时选择。"""
-        selected = self.get_run_options().get("model", "")
-        previous_default = getattr(self, '_configured_model', None)
-        if previous_default is not None and previous_default != model:
-            selected = ''  # A project model change supersedes an old temporary choice.
+        self._provider_models[self._provider] = self._selected_model()
+        if self._configured_model is not None and self._configured_model != model:
+            self._provider_models['claude'] = ''
         self._configured_model = model
+        self._configured_models = list(models)
+        self._rebuild_model_choices()
+        default_effort = effort if self._provider == 'claude' else ''
+        label = {"low": "Low", "medium": "Medium", "high": "High", "xhigh": "Extra high", "max": "Max"}.get(default_effort, default_effort)
+        self._effort_slider.set_default_hint(label)
+
+    def _selected_model(self):
+        return self._model_combo.currentData() or ''
+
+    def set_service_model_defaults(self, provider, model, effort, permission_mode=None):
+        if permission_mode:
+            self._provider_permission_defaults[provider] = permission_mode
+            if provider == self._provider:
+                self._restore_permissions()
+        if provider == 'claude':
+            return
+        previous = self._service_model_defaults[provider]
+        self._service_model_defaults[provider] = (model, effort)
+        if previous[0] != model:
+            self._provider_models[provider] = ''
+        if provider == self._provider:
+            self._effort_slider.set_default_hint(effort or 'Codex 默认')
+            self._rebuild_model_choices()
+
+    def _rebuild_model_choices(self):
+        selected = self._provider_models[self._provider]
+        codex_model = self._service_model_defaults.get(self._provider, ('', ''))[0]
+        model = (self._configured_model or '默认模型') if self._provider == 'claude' else (codex_model or '默认')
+        models = [self._configured_model, *self._configured_models] if self._provider == 'claude' else [codex_model]
         self._model_combo.blockSignals(True)
         self._model_combo.clear()
         self._model_combo.addItem(model, "")
-        self._model_combo.setItemData(0, f"跟随项目配置：{model}", Qt.ItemDataRole.ToolTipRole)
-        for name in dict.fromkeys([model, *models, "sonnet", "opus", "haiku", selected]):
-            if name:
+        from core.ai_module.providers import SPECS
+        tip = f"跟随项目配置：{model}" if self._provider == 'claude' or codex_model else f'沿用 {SPECS[self._provider].label} 默认模型；下拉列表来自当前服务模型目录。'
+        self._model_combo.setItemData(0, tip, Qt.ItemDataRole.ToolTipRole)
+        self._model_combo.setToolTip(tip)
+        seen = set()
+        for entry in self._model_catalogs[self._provider]:
+            if entry.id in seen:
+                continue
+            seen.add(entry.id)
+            self._model_combo.addItem(entry.label, entry.id)
+            self._model_combo.setItemData(self._model_combo.count() - 1,
+                entry.id + ('\n' + entry.description if entry.description else ''), Qt.ItemDataRole.ToolTipRole)
+        for name in dict.fromkeys(models):
+            if name and name not in seen:
                 self._model_combo.addItem(name, name)
+                seen.add(name)
+        if selected not in seen:
+            selected = ''
+            self._provider_models[self._provider] = ''
         self._model_combo.setCurrentIndex(max(0, self._model_combo.findData(selected)))
         self._model_combo.blockSignals(False)
-        label = {"low": "Low", "medium": "Medium", "high": "High", "xhigh": "Extra high", "max": "Max"}.get(effort, effort)
-        # 深度只更新「跟随配置」档的提示（不动用户拖到的档位）
-        self._effort_slider.set_default_hint(label)
+        self._update_selected_model_tooltip()
+        self._sync_opencode_variants()
+
+    def set_available_providers(self, names):
+        # Packages can be added/removed between project configuration updates.
+        previous = self._provider
+        self._provider_combo.blockSignals(True)
+        for index in reversed(range(self._provider_combo.count())):
+            if self._provider_combo.itemData(index) not in SPECS:
+                self._provider_combo.removeItem(index)
+        for name, spec in SPECS.items():
+            if self._provider_combo.findData(name) < 0:
+                self._provider_combo.addItem(spec.label, name)
+            self._provider_models.setdefault(name, '')
+            self._provider_efforts.setdefault(name, '')
+            self._service_model_defaults.setdefault(name, ('', ''))
+            self._provider_permission_defaults.setdefault(name, 'acceptEdits')
+            self._provider_permission_choices.setdefault(name, None)
+            self._model_catalogs.setdefault(name, [])
+            self._model_status.setdefault(name, ('', '', False))
+        for index in range(self._provider_combo.count()):
+            name = self._provider_combo.itemData(index)
+            self._provider_combo.model().item(index).setEnabled(name in names)
+        if previous not in names:
+            self._provider_combo.setCurrentIndex(0)
+        self._provider_combo.blockSignals(False)
+        if self._provider_combo.currentData() != previous:
+            self._on_provider_changed()
+
+    def set_service_options(self, provider, options):
+        if provider_family(provider) != 'opencode':
+            return
+        defaults = (options.get('agent', 'build'), options.get('variant', ''))
+        if defaults != self._opencode_defaults:
+            self._opencode_defaults = defaults
+            self._opencode_agent.setCurrentText(defaults[0])
+            self._sync_opencode_variants(defaults[1])
+
+    def _sync_opencode_variants(self, selected=None):
+        if provider_family(self._provider) != 'opencode':
+            return
+        selected = self._opencode_variant.currentData() if selected is None else selected
+        model = self._selected_model() or self._service_model_defaults.get(self._provider, ('', ''))[0]
+        variants = next((entry.variants for entry in self._model_catalogs[self._provider] if entry.id == model), ())
+        self._opencode_variant.clear()
+        self._opencode_variant.addItem('服务默认', '')
+        for variant in variants:
+            self._opencode_variant.addItem(variant, variant)
+        if selected and not variants:
+            self._opencode_variant.addItem(selected + '（已配置）', selected)
+        self._opencode_variant.setCurrentIndex(max(0, self._opencode_variant.findData(selected)))
+
+    def _update_selected_model_tooltip(self):
+        combo = self._model_combo
+        index = combo.currentIndex()
+        combo.setToolTip(combo.itemData(index, Qt.ItemDataRole.ToolTipRole) or combo.currentText())
+        self._sync_opencode_variants()
+
+    def reset_model_catalog(self):
+        self._opencode_defaults = None
+        self._opencode_agent.setCurrentText('build')
+        self._opencode_variant.clear()
+        self._opencode_variant.addItem('服务默认', '')
+        from core.ai_module.providers import SPECS
+        self._model_catalogs = {name: [] for name in SPECS}
+        self._model_status = {name: ('', '', False) for name in SPECS}
+        self._provider_models = {name: '' for name in SPECS}
+        self._rebuild_model_choices()
+
+    def set_model_catalog(self, provider, choices):
+        if provider == self._provider:
+            self._provider_models[provider] = self._selected_model()
+        self._model_catalogs[provider] = list(choices)
+        text = '' if choices else '服务未返回模型；仍可使用默认或项目配置模型。'
+        self._model_status[provider] = (text, '', False)
+        if provider == self._provider:
+            self._rebuild_model_choices()
+            self._update_model_status()
+
+    def set_model_catalog_loading(self, provider):
+        self._model_status[provider] = ('正在读取模型列表…', '', True)
+        if provider == self._provider:
+            self._update_model_status()
+
+    def set_model_catalog_error(self, provider, error):
+        self._model_status[provider] = ('模型列表加载失败；可用默认模型，或点击“刷新模型”重试。', error, False)
+        if provider == self._provider:
+            self._update_model_status()
+
+    def _update_model_status(self):
+        text, detail, loading = self._model_status[self._provider]
+        self._model_status_label.setText(text)
+        self._model_status_label.setToolTip(detail)
+        self._model_status_label.setVisible(bool(text))
+        self._model_refresh_btn.setEnabled(not loading)
+
+    def _on_provider_changed(self):
+        self._provider_models[self._provider] = self._selected_model()
+        self._provider_efforts[self._provider] = self._effort_slider.effort()
+        self._provider = self._provider_combo.currentData()
+        self._opencode_row.setVisible(provider_family(self._provider) == 'opencode')
+        for control in (self._effort_slider, self._preset_combo, self._thinking_combo):
+            self._choice_groups[control].setVisible(provider_family(self._provider) != 'opencode')
+        self._restore_permissions()
+        from core.ai_module.providers import SPECS
+        claude = SPECS[self._provider].claude_options
+        self._effort_slider.set_provider(self._provider)
+        self._effort_slider.set_effort(self._provider_efforts[self._provider])
+        self._effort_slider.setEnabled(provider_family(self._provider) != 'opencode')
+        self._effort_slider.set_default_hint('' if not claude else '项目配置')
+        self._rebuild_model_choices()
+        self._update_model_status()
+        self._cmd_popup.hide()
+        self._preset_combo.setEnabled(claude)
+        self._thinking_combo.setEnabled(claude)
+        self._tools_btn.setEnabled(claude)
+        self._run_tabs.setTabEnabled(1, claude)
+        self.compress_session_btn.setEnabled(False)
+        self.compress_session_btn.setToolTip(
+            '生成交接摘要，确认后下次发送开启新会话；生成摘要会调用模型' if claude else
+            'Codex 使用原生压缩：可在发送内容前加 /compact。')
+        if not claude:
+            self._run_popup.hide()
+        self._provider_note.setText(
+            "沿用项目 AI 配置；此处选择不修改项目默认设置。" if claude else
+            "先用 codex login 登录 ChatGPT；或在项目 AI 配置 → 环境中设置 API Key。\n"
+            "使用独立会话和 Codex 模型；Claude 预设、预算及轮数限制不适用。")
+        self._provider_note.setToolTip(
+            "ChatGPT 需要已安装 Codex CLI；可先执行 codex login，或在项目环境配置 CODEX_API_KEY / OPENAI_API_KEY。"
+            "找不到 CLI 时可配置 CODEX_CLI_PATH。原生工具由权限模式控制，推理强度通过思考深度选择。")
+        if provider_family(self._provider) == 'opencode':
+            label = SPECS[self._provider].label
+            self._provider_note.setText(label + '：使用独立会话；请在项目 AI 配置中设置模型供应商、网关和认证环境变量。')
+            self._provider_note.setToolTip('需要对应服务已验证的 CLI。模型档位 variant、build/plan 和网关在该服务配置中选择。')
+            self.compress_session_btn.setToolTip('发送内容前加 /compact，执行 ' + label + ' 原生会话压缩。')
+        self.provider_changed.emit(self._provider)
 
     def set_preset_choices(self, choices) -> None:
         """宿主推送预设清单 [(key, label, 说明)]（window_opened 时重推）。
@@ -759,22 +1029,23 @@ class FloatingAIWindow(QWidget):
         self._thinking_combo.setToolTip(f"扩展思考：{self._thinking_combo.currentText()}\n{tip}")
 
     def get_run_options(self) -> dict:
-        options = {"enable_code_analysis": self.codegraph_cb.isChecked()}
-        combo = self._model_combo
-        if combo.currentIndex() >= 0 and combo.currentText() == combo.itemText(combo.currentIndex()):
-            model = combo.currentData()
-        else:
-            model = combo.currentText().strip()
+        options = {"provider": self._provider, "enable_code_analysis": self.codegraph_cb.isChecked(),
+                   "spec_review_enabled": self.spec_review_cb.isChecked()}
+        if provider_family(self._provider) == 'opencode':
+            options[SPECS[self._provider].options_field] = {'agent': self._opencode_agent.currentText(), 'variant': self._opencode_variant.currentData() or ''}
+        if self._provider_permission_choices[self._provider] is not None:
+            options['permission_explicit'] = True
+        model = self._selected_model()
         if model:
             options["model"] = model
-        if self._effort_slider.effort():
+        if self._effort_slider.effort() and provider_family(self._provider) != 'opencode':
             options["effort"] = self._effort_slider.effort()
         preset = self._preset_combo.currentData()
-        if preset:
+        if preset and self._provider == 'claude':
             options["preset"] = preset
         thinking = self._thinking_combo.currentData()
         # 默认项 data 是 ""（跟随配置）；True/False 才是显式开关
-        if thinking is not None and thinking != "":
+        if thinking is not None and thinking != "" and self._provider == 'claude':
             options["thinking"] = bool(thinking)
         return options
 
@@ -886,11 +1157,29 @@ class FloatingAIWindow(QWidget):
         多选浮层允许同时勾选多条（用户拍板「可以多选」）：SDK 的 permission_mode
         是单值，故按 PERM_RANK 宽松度取勾选中最宽的一条；全不勾回默认。
         """
+        if self._provider_permission_choices[self._provider] is None:
+            return self._provider_permission_defaults[self._provider]
         checked = set(self._checked_perm_keys())
         for key in reversed(PERM_RANK):
             if key in checked:
                 return key
         return "acceptEdits"
+
+    def _on_permission_changed(self, _item):
+        self._provider_permission_choices[self._provider] = self._checked_perm_keys()
+        self._update_perm_caption()
+
+    def _restore_permissions(self):
+        selected = self._provider_permission_choices[self._provider]
+        if selected is None:
+            default = self._provider_permission_defaults[self._provider]
+            selected = [{'acceptAll': 'bypassPermissions', 'rejectAll': 'plan'}.get(default, default)]
+        self._perm_list.blockSignals(True)
+        for index in range(self._perm_list.count()):
+            item = self._perm_list.item(index)
+            item.setCheckState(Qt.CheckState.Checked if item.data(Qt.ItemDataRole.UserRole) in selected else Qt.CheckState.Unchecked)
+        self._perm_list.blockSignals(False)
+        self._update_perm_caption()
 
     def _checked_perm_keys(self) -> list[str]:
         """权限浮层当前勾选的模式键（保持列表原序）。"""
@@ -917,7 +1206,8 @@ class FloatingAIWindow(QWidget):
         """标签在按钮下方，按钮显示当前生效模式。"""
         key = self.get_selected_permission_mode()
         self._perm_btn.setText({"default": "询问", "acceptEdits": "接受编辑", "plan": "只读规划",
-                                "dontAsk": "不询问", "bypassPermissions": "全部允许"}.get(key, "默认") + " ▾")
+                                "dontAsk": "不询问", "bypassPermissions": "全部允许",
+                                "acceptAll": "全部允许", "rejectAll": "全部拒绝"}.get(key, "默认") + " ▾")
         label = next((label for mode, label, _, _ in self._perm_defs if mode == key), "自动接受编辑")
         self._perm_btn.setToolTip(
             f"本次运行的权限模式（当前生效：{label}）\n"
@@ -933,8 +1223,9 @@ class FloatingAIWindow(QWidget):
 
     def _on_close(self):
         """关闭窗口"""
-        self.hide()
-        self.closed.emit()
+        if self._floating:
+            self.hide()
+            self.closed.emit()
 
     def closeEvent(self, event):
         event.ignore()
@@ -1046,14 +1337,15 @@ class FloatingAIWindow(QWidget):
     def _show_model_submenu(self) -> None:
         """显示模型选择子菜单"""
         self._cmd_popup.clear()
-        for model_id, desc in self._model_options:
+        choices = [(self._model_combo.itemData(i), self._model_combo.itemText(i)) for i in range(self._model_combo.count())]
+        for model_id, desc in choices:
             item = QListWidgetItem(f"{model_id}  {desc}", self._cmd_popup)
             item.setData(Qt.ItemDataRole.UserRole, model_id)
         self._cmd_popup.setCurrentRow(0)
         # 定位到编辑框下方，确保不超出屏幕边界
         cursor_rect = self.ai_prompt.cursorRect(self.ai_prompt.textCursor())
         global_pos = self.ai_prompt.mapToGlobal(cursor_rect.bottomLeft())
-        self._adjust_popup_position(global_pos, len(self._model_options))
+        self._adjust_popup_position(global_pos, len(choices))
         self._cmd_popup.show()
         # 断开所有连接，再连接模型选择槽
         try:
@@ -1074,10 +1366,8 @@ class FloatingAIWindow(QWidget):
         self._cmd_popup.itemClicked.connect(self._on_cmd_selected)
         # 与输入区模型选择器共用状态，不触发额外请求。
         index = self._model_combo.findData(model)
-        if index < 0:
-            self._model_combo.addItem(model, model)
-            index = self._model_combo.count() - 1
-        self._model_combo.setCurrentIndex(index)
+        if index >= 0:
+            self._model_combo.setCurrentIndex(index)
 
     def _insert_default_prompt(self) -> None:
         """插入默认提示词"""
@@ -1087,3 +1377,9 @@ class FloatingAIWindow(QWidget):
         )
         self.ai_prompt.setPlainText(default)
         self.ai_prompt.setFocus()
+
+
+class FloatingAIWindow(AIComposer):
+    """Floating shell for the same composer used by embedded AI pages."""
+    def __init__(self, parent=None):
+        super().__init__(parent, floating=True)

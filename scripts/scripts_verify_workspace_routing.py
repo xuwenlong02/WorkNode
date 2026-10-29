@@ -64,6 +64,9 @@ class FakeEditorPanel:
     def __init__(self):
         self.base_dir_selected = FakeSignal("base_dir_selected")
         self.base_dir_as_project_selected = FakeSignal("base_dir_as_project_selected")
+        self.document_changed = FakeSignal("document_changed")
+        self.diagnostics_ready = FakeSignal("diagnostics_ready")
+        self.file_saved = FakeSignal("file_saved")
         self.path_calls = []
         FakeEditorPanel.built.append(self)
 
@@ -155,6 +158,24 @@ class FakeTarget:
         self.buffer = ""
         self.calls = []
         self.transients = []
+        self.edit_requested = FakeSignal("edit_requested")
+        self.location_requested = FakeSignal("location_requested")
+        self.environment_requested = FakeSignal("environment_requested")
+
+    def document_changed(self, uri, version):
+        self.calls.append(("document_changed", uri, version))
+
+    def publish_diagnostics(self, owner, problems):
+        self.calls.append(("diagnostics", owner, problems))
+
+    def reload_tasks(self):
+        self.calls.append(("reload_tasks",))
+
+    def set_workspace(self, path):
+        self.calls.append(("workspace", path))
+
+    def shutdown(self):
+        self.calls.append(("shutdown",))
 
     def set_markdown(self, t):
         self.calls.append(("set", t))

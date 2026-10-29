@@ -72,6 +72,14 @@ class FormField:
 # 每个插件的引导字段（键 = 模板规范名）。exec 家族（gitbash/wsl/powershell）
 # 共用一套「命令多行框」；未列出的插件走「直接编辑模板原文」的兜底形态。
 PLUGIN_FORMS: dict[str, list[FormField]] = {
+    "loopref": [
+        FormField("name", "预定义循环工作流名称", "仓库巡检"),
+        FormField("id", "本次调用标识（留空自动生成，同一循环的多次调用应不同）", required=False),
+        FormField("items", "本次处理列表（每行一项，留空沿用模板）", multiline=True, required=False),
+        FormField("container", "容器类型（留空沿用模板）", choices=('', 'queue', 'stack', 'list'), required=False),
+        FormField("concurrency", "并发数（留空沿用模板）", required=False),
+        FormField("prompt", "本次补充目标（追加到模板提示词）", multiline=True, required=False),
+    ],
     "loop": [
         FormField("name", "循环名称", default="仓库巡检"),
         FormField("container", "容器类型", default="queue", choices=("queue", "stack", "list")),
@@ -140,6 +148,11 @@ PLUGIN_FORMS: dict[str, list[FormField]] = {
         FormField("path", "输出文件路径（相对项目根）",
                   ".worknode/output/report.md"),
     ],
+    "archify": [
+        FormField("path", "archify 交互图 HTML 路径（相对项目根）",
+                  ".worknode/diagrams/architecture.html"),
+        FormField("title", "标题（可选，默认取文件名）", required=False),
+    ],
     "inout": [
         FormField("title", "标题", default="输入输出"),
         FormField("inputs", "IN 输入内容", "输入内容", multiline=True),
@@ -178,6 +191,21 @@ def build_fence(name: str, values: dict[str, str]) -> tuple[str, str]:
             return "", ""
         info = format_fence_info(name, {"output": val("output") or None})
         return f"```{info}\n{command}\n```", ""
+
+    if name == "loopref":
+        from core.md_plugins.loop_reference import reference_args
+        from uuid import uuid4
+        params = {k: val(k) for k in ('name', 'id', 'container', 'concurrency') if val(k)}
+        params.setdefault('id', uuid4().hex[:12])
+        if val('items'):
+            params['items'] = _lines(val('items'))
+        try:
+            reference_args(params)
+        except ValueError:
+            return '', ''
+        body = val('prompt').strip()
+        mark = '`' * max(3, max((len(run) + 1 for run in re.findall(r'`{3,}', body)), default=3))
+        return mark + format_fence_info('loopref', params) + '\n' + (body + '\n' if body else '') + mark, ''
 
     if name == "loop":
         from core.md_plugins.loop import parse_loop
@@ -255,6 +283,13 @@ def build_fence(name: str, values: dict[str, str]) -> tuple[str, str]:
         if not path:
             return "", ""
         info = format_fence_info(name, {"path": path})
+        return f"```{info}\n```", ""
+
+    if name == "archify":
+        path = val("path")
+        if not path:
+            return "", ""
+        info = format_fence_info("archify", {"path": path, "title": val("title") or None})
         return f"```{info}\n```", ""
 
     if name == "inout":
@@ -659,6 +694,11 @@ class PluginInsertDialog(QDialog):
                 label.setVisible(not isinstance(edit, TaskItemsEditor))
                 self._form_box.addWidget(label)
                 self._form_box.addWidget(edit, 1 if isinstance(edit, TaskItemsEditor) else 0)
+            if tpl.name in ('flowchart', 'loop'):
+                visual = QPushButton('可视化编排并插入')
+                visual.setMinimumHeight(_BTN_MIN_H)
+                visual.clicked.connect(self._insert_visual_plugin)
+                self._form_box.addWidget(visual)
         else:
             # 兜底：没配引导表单的插件 → 直接编辑模板原文（不退回裸插）
             self._raw_edit = QPlainTextEdit()
@@ -668,6 +708,28 @@ class PluginInsertDialog(QDialog):
             self._form_box.addWidget(QLabel("模板原文："))
             self._form_box.addWidget(self._raw_edit)
         self._refresh_preview()
+
+    def _insert_visual_plugin(self):
+        values = self.collect_values()
+        if self._form_plugin == 'loop':
+            from ui.components.loop_editor import LoopEditorDialog
+            values['name'] = values.get('name') or '新循环'
+            values['items'] = values.get('items') or '待处理对象'
+            values['execution'] = values.get('execution') or '填写 {{item}} 的任务目标与验收标准。'
+            factory = LoopEditorDialog
+        else:
+            from ui.components.flowchart_editor import FlowchartEditorDialog
+            values['name'] = values.get('name') or '新流程'
+            values['nodes'] = values.get('nodes') or '任务1: 填写目标与验收标准'
+            factory = FlowchartEditorDialog
+        raw, _ = build_fence(self._form_plugin, values)
+        if not raw:
+            self.summary_label.setText('请先修正表单中的名称、并发数和执行内容。')
+            return
+        dialog = factory(self, raw=raw)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._result = dialog.result_fence()
+            self.accept()
 
     def _make_editor(self, field: FormField):
         """造一个输入控件（多行 QPlainTextEdit / 单行 QLineEdit），挂变更刷新。
@@ -779,6 +841,8 @@ class PluginInsertDialog(QDialog):
         if self._render_page is not None:
             return
         page = self._preview_factory()
+        from ui.document_links import bind_preview_links
+        bind_preview_links(page)
         idx = self.preview_stack.indexOf(self._render_placeholder)
         self.preview_stack.removeWidget(self._render_placeholder)
         self._render_placeholder.deleteLater()

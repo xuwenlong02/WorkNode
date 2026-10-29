@@ -116,7 +116,8 @@ class CuratedEditorWidget(QWidget):
         form.addWidget(self._skills)
 
         # 经验教训
-        self._lessons = _StringListGroup("📚 经验教训", "教训名，如 sql-plus-one-mistake")
+        self._lessons = _StringListGroup("📚 本地经验教训（不发送给 AI）", "仅供本地 lesson 插件使用")
+        self._lessons.setEnabled(False)
         form.addWidget(self._lessons)
 
         # 继承结论

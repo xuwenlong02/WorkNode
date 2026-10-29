@@ -26,8 +26,12 @@ from core.md_plugins.flowchart_ai import (
     find_flowchart_by_name,
     insert_flow_state_fence,
     update_flow_state_in_text,
+    update_flow_state_entries,
+    reset_flow_progress,
 )
-from core.markdown.fences import FenceState as _FenceState
+from core.md_plugins.fences import FenceState as _FenceState
+from core.md_plugins.lesson import lesson_description
+from ui.components.described_item_delegate import DescribedItemDelegate, configure_described_list
 from core.md_plugins.task_list import (
     fence_mark_len,
     parse_task_sections,
@@ -109,6 +113,8 @@ class ScheduleEditor(QWidget):
     # 由面板的串行执行器逐节点跑（见 ui/pipeline_runner.py）。任务标题是**调用处**
     # 的第二维度——同名流水线被多个任务引用时靠它定位哪一份状态清单。
     flow_run_requested = pyqtSignal(str, str)
+    flow_restart_requested = pyqtSignal(str, str)
+    flow_inspect_requested = pyqtSignal(str, str)
     loop_action_requested = pyqtSignal(str, str)
     # 本地执行任务「▶ 本地执行」(任务标题)：宿主直接跑任务正文里的命令围栏、
     # 不经 AI（执行编排在面板层，编辑器只转发）
@@ -155,6 +161,8 @@ class ScheduleEditor(QWidget):
         preview_layout = QVBoxLayout(preview_widget)
         preview_layout.setContentsMargins(0, 0, 0, 0)
         self.detail_preview = MarkdownPreview()
+        from ui.document_links import bind_preview_links
+        bind_preview_links(self.detail_preview)
         preview_layout.addWidget(self.detail_preview)
         self.detail_tabs.addTab(preview_widget, "👁 渲染")
 
@@ -181,6 +189,9 @@ class ScheduleEditor(QWidget):
         self.detail_preview.flow_toggle_requested.connect(self._on_flow_toggle)
         # 「▶ 执行流程」→ 转发给面板（执行器需要客户/会话等面板级资源，编辑器不管）
         self.detail_preview.flow_run_requested.connect(self.flow_run_requested)
+        self.detail_preview.flow_restart_requested.connect(self.flow_restart_requested)
+        if inspect_signal := getattr(self.detail_preview, 'flow_inspect_requested', None):
+            inspect_signal.connect(self.flow_inspect_requested)
         self.detail_preview.loop_action_requested.connect(self.loop_action_requested)
         # 本地执行任务「▶ 本地执行」→ 同样转发给面板（执行编排在面板层）
         self.detail_preview.task_run_requested.connect(self.task_run_requested)
@@ -189,6 +200,8 @@ class ScheduleEditor(QWidget):
         self.detail_preview.edit_block_drafted.connect(self._on_preview_edit_drafted)
         self.detail_preview.edit_block_cancelled.connect(self._on_preview_edit_cancelled)
         self.detail_preview.edit_block_committed.connect(self._on_preview_edit_committed)
+        # 原生设置窗口需要同步确认结果；Qt 信号不会把槽的保存失败返回给窗口。
+        self.detail_preview._edit_commit_handler = self._on_preview_edit_committed
         # ctx.document 供给者 = 整份文档的**当前态**（document_text：盘上全文 + 当前
         # 步骤区间换成编辑区内容）。步骤式编辑只装当前步骤，而 flow_status 调用处的
         # **定义回查**要跨步骤找 flowchart_ai 围栏（定义集中在「项目任务计划」、引用
@@ -289,6 +302,10 @@ class ScheduleEditor(QWidget):
             return
         self._current_step = step
         self._schedule_path = schedule_path
+        from ui.document_links import set_preview_document
+        set_preview_document(self.detail_preview, schedule_path)
+        self.detail_preview.set_execution_scope(repr(
+            (step.level, step.source_path if step.source_path is not None else step.title)))
 
         # 加载期间光标被程序重置：不认作「用户动过光标」，切完步骤从文末追加
         self._loading_text = True
@@ -324,6 +341,7 @@ class ScheduleEditor(QWidget):
             return False
         baseline = getattr(self, '_saved_editor_text', None)
         if self.detail_edit.toPlainText() == baseline:
+            self._pending_preview_edit = None
             return True  # 不用未修改的编辑器覆盖磁盘上的外部修改
         try:
             saved = self.save()
@@ -381,6 +399,7 @@ class ScheduleEditor(QWidget):
                 temp_step = WorkStep(
                     title=new_title,
                     level=self._current_step.level,
+                    source_path=self._current_step.source_path,
                 )
                 start_idx, end_idx = self._find_heading_range(
                     file_lines, temp_step
@@ -494,8 +513,9 @@ class ScheduleEditor(QWidget):
 
         围栏感知（``_iter_step_headings``）：围栏里的 `#` 注释不是标题。
         """
+        # 状态不属于步骤标题，否则改名后的模型无法与 parse_schedule 对齐。
         for _i, m in _iter_step_headings(raw.splitlines()):
-            return m.group(2).strip()
+            return _strip_status_suffix(m.group(2)).strip()
         return None
 
     def _find_heading_range(
@@ -548,7 +568,7 @@ class ScheduleEditor(QWidget):
         step = self.current_step
         self.detail_preview._analysis_source_scope = step.title if step is not None and step.level > 0 else ''
         raw = self.detail_edit.toPlainText()
-        if raw.strip():
+        if raw.strip() or step is not None:
             self.detail_preview.set_markdown(raw)
         else:
             self.detail_preview.clear()
@@ -753,10 +773,25 @@ class ScheduleEditor(QWidget):
             end = len(lines)
         return "".join(lines[i:end]).rstrip("\n")
 
-    def _on_preview_edit_drafted(self, idx: str, value: str, scroll_y: str) -> None:
+    def _on_preview_edit_drafted(self, idx: str, value: str, scroll_y: str) -> bool:
         """暂存 WebEngine textarea 的最新值，不改 DOM、不写盘。"""
+        try:
+            entry = self.detail_preview.editable_source(int(idx))
+        except ValueError:
+            return False
+        if entry is None:
+            return False
         current = self._pending_preview_edit
-        if current and current.get("idx") == idx:
+        if current and (current.get('idx') != idx or current['entry'] != entry):
+            # Rendered indices are recycled. Finish the previous source-bound
+            # draft before staging a different block, even when its idx is equal.
+            if not self._materialize_pending_preview_edit():
+                return False
+            self._pending_preview_edit = current = None
+        if current:
+            if current['entry'].get('kind') == 'prose-gap':
+                from core.markdown.prose import prose_gap_value
+                value = prose_gap_value(current['entry'], value)
             pos = current.get("materialized_pos")
             if pos is not None:
                 raw = self.detail_edit.toPlainText()
@@ -768,13 +803,12 @@ class ScheduleEditor(QWidget):
                     self.detail_edit.blockSignals(False)
             current["value"] = value
             current["scroll"] = scroll_y
-            return
-        try:
-            entry = self.detail_preview.editable_source(int(idx))
-        except ValueError:
-            return
-        if entry is None:
-            return
+            return True
+        if entry.get('kind') == 'prose-gap':
+            from core.markdown.prose import prose_gap_value
+            value = prose_gap_value(entry, value)
+        if value == entry['raw']:
+            return True  # Merely opening/focusing an input creates no draft.
         self._pending_preview_edit = {
             "idx": idx,
             "value": value,
@@ -782,6 +816,7 @@ class ScheduleEditor(QWidget):
             "entry": dict(entry),
             "materialized_pos": None,
         }
+        return True
 
     def _on_preview_edit_cancelled(self, idx: str) -> None:
         draft = self._pending_preview_edit
@@ -805,11 +840,16 @@ class ScheduleEditor(QWidget):
             return True
         old = draft["entry"]["raw"]
         value = draft["value"]
+        if old == value:
+            self._pending_preview_edit = None
+            return True  # An unchanged input cannot conflict with a later render.
         raw = self.detail_edit.toPlainText()
         pos = draft.get("materialized_pos")
         if pos is not None and raw[pos:pos + len(value)] == value:
             return True
-        if draft["entry"].get("kind") == "document":
+        if draft['entry'].get('kind') == 'prose-gap':
+            pos = draft['entry']['offset'] if raw == draft['entry']['document'] else -1
+        elif draft["entry"].get("kind") == "document":
             # 文档级追加也支持空任务；整段匹配避免覆盖已改变的任务正文。
             pos = 0 if raw == old else -1
         else:
@@ -828,7 +868,7 @@ class ScheduleEditor(QWidget):
         draft["materialized_pos"] = pos
         return True
 
-    def _on_preview_edit_committed(self, idx: str, value: str, scroll_y: str) -> None:
+    def _on_preview_edit_committed(self, idx: str, value: str, scroll_y: str) -> bool:
         """预览块就地编辑提交：按登记的原始源码 find-and-splice 写回并保存。
 
         用「按内容查找」而不是字符偏移——偏移在保存/外部改动后必然过期，
@@ -836,26 +876,34 @@ class ScheduleEditor(QWidget):
         真实状态，绝不把编辑写错位置。同文重复块按登记时的出现序号（nth）
         定位，两个任务里嵌一模一样的围栏也不会串。
         """
-        self._on_preview_edit_drafted(idx, value, scroll_y)
+        if not self._current_step or not self._schedule_path:
+            self.log_message.emit("修改未保存：请先打开任务计划或选择任务节点。\n")
+            self.detail_preview.inline_edit_commit_failed(idx)
+            return False
+        if not self._on_preview_edit_drafted(idx, value, scroll_y):
+            self.detail_preview.inline_edit_commit_failed(idx)
+            return False
         if not self.save_if_modified():
             self.detail_preview.inline_edit_commit_failed(idx)
-            return
+            return False
         updated = self.detail_edit.toPlainText()
         scroll = self.detail_preview.decode_scroll_restore(scroll_y)
         # 整页重渲（新源码要重新渲染）+ 滚回原处，否则每次提交都被打回顶部
         self.detail_preview.set_markdown(updated, restore_scroll=scroll)
+        return True
 
     @staticmethod
     def _find_nth(text: str, needle: str, nth: int) -> int:
-        """needle 在 text 里第 nth+1 次出现的起始位置；不足那么多次返回 -1"""
-        if not needle:
-            return -1
-        pos = -1
-        for _ in range(max(0, nth) + 1):
-            pos = text.find(needle, pos + 1)
-            if pos < 0:
-                return -1
-        return pos
+        """needle 在 text 里第 nth+1 次出现的起始位置；不足那么多次返回 -1
+
+        实现在零 Qt 的 ``core.markdown.prose.find_nth``（与 prose_gap_value
+        同居，就地编辑的定位公共底座；``MarkdownPreview.find_nth`` 也委托
+        同一份）。**勿改回经 ``ui.markdown_preview`` 中转**：验证脚本会用桩
+        模块整只替换它，槽里取不到属性就是 RuntimeError 原生中止。
+        """
+        from core.markdown.prose import find_nth
+
+        return find_nth(text, needle, nth)
 
     def set_flow_node_status(
         self,
@@ -933,10 +981,14 @@ class ScheduleEditor(QWidget):
         updated = insert_flow_state_fence(raw, chart_name, task_title, block)
         if updated == raw:
             return False
+        self._display_flow_state_text(updated)
+        return self.save()
+
+    def _display_flow_state_text(self, updated: str) -> None:
+        """物化和重置共用一次预览刷新，并恢复调用处滚动位置。"""
         self.detail_edit.blockSignals(True)
         self.detail_edit.setPlainText(updated)
         self.detail_edit.blockSignals(False)
-        # 首次插入状态块会重建页面；按点击时的块锚点恢复，避免跳回顶部。
         viewport = getattr(self.detail_preview, '_flow_start_scroll', None)
         if viewport is None:
             web = getattr(self.detail_preview, 'web', None)
@@ -945,8 +997,23 @@ class ScheduleEditor(QWidget):
             self.detail_preview.set_markdown(updated)
         else:
             self.detail_preview.set_markdown(updated, restore_scroll=viewport)
-        self.save()
-        return True
+
+    def reset_flow_state(self, chart, task_title: str = "") -> bool:
+        """一次保存重置当前调用处；保存失败恢复编辑区，不启动新流程。"""
+        raw = self.detail_edit.toPlainText()
+        if find_flow_state(raw, chart.name, task_title, exact=True) is None:
+            return False
+        updated = update_flow_state_entries(
+            raw, chart.name, task_title, default_flow_state_entries(reset_flow_progress(chart)), exact=True)
+        self._display_flow_state_text(updated)
+        try:
+            if self.save():
+                return True
+        except Exception:
+            self._display_flow_state_text(raw)
+            raise
+        self._display_flow_state_text(raw)
+        return False
 
     def _on_flow_toggle(
         self, chart_name: str, task_title: str, node_id: str, status: str
@@ -1047,16 +1114,21 @@ class ScheduleEditor(QWidget):
 
         lw = QListWidget()
         lw.setObjectName("lessonPickerList")
-        lw.setSpacing(5)
-        lw.setUniformItemSizes(True)
+        configure_described_list(lw)
         lw.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         lw.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         lw.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         lw.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
-        for name, _ in lessons:
+        for name, filename in lessons:
             item = QListWidgetItem(name)
-            item.setSizeHint(QSize(0, max(72, lw.fontMetrics().height() * 2 + 32)))
-            item.setToolTip(name)
+            try:
+                with open(os.path.join(lesson_dir, filename), encoding="utf-8-sig") as source:
+                    description = lesson_description(source.read(16384))
+            except (OSError, UnicodeError):
+                description = "无法读取描述"
+            item.setData(Qt.ItemDataRole.UserRole, description)
+            item.setSizeHint(QSize(0, DescribedItemDelegate.row_height(lw.font())))
+            item.setToolTip(f"{name}\n{description}")
             lw.addItem(item)
         lw.setCurrentRow(0)
         dlg_layout.addWidget(lw)

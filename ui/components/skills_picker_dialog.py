@@ -17,50 +17,11 @@ from __future__ import annotations
 from typing import Callable
 
 from PyQt6.QtCore import Qt, QSize, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPalette
 from PyQt6.QtWidgets import (
     QDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
-    QVBoxLayout, QLineEdit, QAbstractItemView, QStyledItemDelegate, QStyleOptionViewItem, QStyle,
+    QVBoxLayout, QLineEdit, QAbstractItemView,
 )
-
-
-class _SkillDelegate(QStyledItemDelegate):
-    """保留原生复选框与键盘操作，在名称下绘制简述。"""
-
-    def paint(self, painter, option, index):
-        description = index.data(Qt.ItemDataRole.UserRole)
-        if description is None:
-            return super().paint(painter, option, index)
-        opt = QStyleOptionViewItem(option)
-        self.initStyleOption(opt, index)
-        title = opt.text
-        style = opt.widget.style()
-        rect = style.subElementRect(QStyle.SubElement.SE_ItemViewItemText, opt, opt.widget)
-        opt.text = ""
-        style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, opt.widget)
-        painter.save()
-        font = QFont(opt.font)
-        font.setBold(True)
-        painter.setFont(font)
-        metrics = QFontMetrics(font)
-        title_rect = rect.adjusted(4, 5, -4, 0)
-        title_rect.setHeight(metrics.height())
-        selected = opt.state & QStyle.StateFlag.State_Selected
-        painter.setPen(opt.palette.color(QPalette.ColorRole.HighlightedText if selected else QPalette.ColorRole.Text))
-        painter.drawText(title_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                         metrics.elidedText(title, Qt.TextElideMode.ElideRight, title_rect.width()))
-        font.setBold(False)
-        if font.pointSizeF() > 0:
-            font.setPointSizeF(max(8, font.pointSizeF() - 1))
-        else:
-            font.setPixelSize(max(10, font.pixelSize() - 2))
-        painter.setFont(font)
-        painter.setPen(QColor("#aaaaaa") if opt.palette.color(QPalette.ColorRole.Base).lightness() < 128
-                       else QColor("#777777"))
-        desc_rect = rect.adjusted(4, 5 + metrics.height() + 4, -4, -3)
-        painter.drawText(desc_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop,
-                         QFontMetrics(font).elidedText(description, Qt.TextElideMode.ElideRight, desc_rect.width()))
-        painter.restore()
+from ui.components.described_item_delegate import DescribedItemDelegate, configure_described_list
 
 
 class SkillsPickerDialog(QDialog):
@@ -137,23 +98,16 @@ class SkillsPickerDialog(QDialog):
         self._list.setObjectName("sessionSkillsList")
         from ui.components.skill_copy import attach_skill_list_copy
         attach_skill_list_copy(self._list)
-        self._list.setItemDelegate(_SkillDelegate(self._list))
-        self._list.setSpacing(5)
-        self._list.setUniformItemSizes(True)
+        configure_described_list(self._list)
         self._list.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
-        self._list.setStyleSheet(
-            "QListWidget#sessionSkillsList { padding: 6px; border-radius: 8px; }"
-            "QListWidget#sessionSkillsList::item { padding: 8px 12px; border-radius: 6px; }"
-            "QListWidget#sessionSkillsList::indicator { width: 18px; height: 18px; }"
-        )
         picked_set = set(picked)
         for name in dict.fromkeys(skills):
             item = QListWidgetItem(name)
             description = " ".join(str((descriptions or {}).get(name) or "暂无描述").split())
             item.setData(Qt.ItemDataRole.UserRole, description)
-            item.setSizeHint(QSize(0, max(72, self._list.fontMetrics().height() * 2 + 32)))
+            item.setSizeHint(QSize(0, DescribedItemDelegate.row_height(self._list.font())))
             item.setToolTip(f"{name}\n{description}")
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(

@@ -1,0 +1,13 @@
+{
+  "nodeSize": 48,
+  "labelWidth": 120,
+  "labelExtra": 60,
+  "columnGap": 8,
+  "rowSpacing": 116,
+  "verticalGap": 32,
+  "padding": 16,
+  "branchGap": 24,
+  "contentGap": 4,
+  "titleSize": 13,
+  "statusSize": 12
+}

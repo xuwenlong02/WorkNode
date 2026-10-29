@@ -33,15 +33,15 @@ class ModelTests(unittest.TestCase):
 
     def test_old_temporary_model_is_cleared_when_project_default_changes(self):
         from ui.floating_ai_window import FloatingAIWindow
-        combo = QComboBox()
-        fake = SimpleNamespace(_model_combo=combo, _effort_slider=SimpleNamespace(set_default_hint=Mock()))
-        fake.get_run_options = lambda: {'model': combo.currentData()} if combo.currentData() else {}
-        FloatingAIWindow.set_model_choices(fake, 'glm-5.2', ['glm-5.2'], '')
+        window = FloatingAIWindow()
+        self.addCleanup(window.deleteLater)
+        combo = window._model_combo
+        window.set_model_choices('glm-5.2', ['glm-5.2'], '')
         combo.setCurrentIndex(combo.findData('glm-5.2'))
-        FloatingAIWindow.set_model_choices(fake, 'glm-5.2', ['glm-5.2'], '')
-        self.assertEqual(fake.get_run_options(), {'model': 'glm-5.2'})
-        FloatingAIWindow.set_model_choices(fake, 'glm-5.3', ['glm-5.3'], '')
-        self.assertEqual(fake.get_run_options(), {})
+        window.set_model_choices('glm-5.2', ['glm-5.2'], '')
+        self.assertEqual(window.get_run_options().get('model'), 'glm-5.2')
+        window.set_model_choices('glm-5.3', ['glm-5.3'], '')
+        self.assertNotIn('model', window.get_run_options())
         self.assertEqual(combo.currentText(), 'glm-5.3')
 
     def test_pr_code_analysis_uses_selected_projects_model(self):

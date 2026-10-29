@@ -2,18 +2,19 @@
 
 从「开始工作」的「⚙️ AI 配置」按钮打开，编辑 `<项目>/.worknode/settings.yaml`。
 顶部 = 连接状态 + 预设管理 + 应用/重启会话/导出；主体 = 左侧导航 + 右侧详情
-（概览/工具/权限/技能/项目规格/预定义工作流/附加目录/提示词/MCP/模型/环境/会话/高级 13 页）。
+（概览/工具/权限/技能/项目规格/预定义工作流/附加目录/提示词/扩展工具/MCP/模型/环境/会话/高级 14 页）。
 
-「附加目录」页列出【默认目录】（技能库/经验库/知识库，来自设置）+ 用户手动添加目录，
+「附加目录」页列出【默认目录】（技能库/知识库，来自设置）+ 用户手动添加目录，
 每项带勾选框——勾选 = 加入上下文（注入 SDK add_dirs），取消勾选 = 不加入（与当前工作目录 cwd 区分）。
 
-纯 QWidget，不实例化 WebEngine；验证脚本用 QT_QPA_PLATFORM=offscreen。
+页面按需创建；预定义工作流的 WebEngine 画布仅在可见时加载，验证可注入替身。
 """
 
 from __future__ import annotations
 
 import json
 import os
+from copy import deepcopy
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QSize
 from PyQt6.QtWidgets import (
@@ -60,14 +61,11 @@ _PERMISSION_MODES = [
     ("bypassPermissions", "bypassPermissions：全部自动放行"),
     ("acceptAll", "acceptAll：接受全部"),
     ("rejectAll", "rejectAll：全部拒绝"),
+    ("default", "default：按需确认"),
+    ("dontAsk", "dontAsk：不询问（受沙箱限制）"),
+    ("plan", "plan：只读分析"),
 ]
 _PRESET_NAMES = ("claude_code", "claude_think", "claude_write", "claude_vision")
-
-
-def _default_workflow_preview():
-    """Lazy import so opening AI config never initializes WebEngine."""
-    from ui.markdown_preview import MarkdownPreview
-    return MarkdownPreview()
 
 
 def _tool_catalog(cfg: AIProjectConfig) -> list[str]:
@@ -142,14 +140,13 @@ class McpPromptBox(QWidget):
 
 
 class AIConfigDialog(QDialog):
-    mcp_test_finished = pyqtSignal(bool, str)
     """编辑当前项目的 AI 配置（settings.yaml）。"""
 
     # 用户在对话框里点「重启会话」时发出，start_work 借此停掉当前 AI 会话并清 session_id。
     restart_session_requested = pyqtSignal()
 
     def __init__(self, project_dir: str, parent=None, initial_page: str = "",
-                 workflow_preview_factory=None):
+                 workflow_preview_factory=None, mcp_test_factory=None, workflow_canvas_factory=None):
         """
         Args:
             initial_page: 打开时直接跳到的导航页名（如 ``"技能"`` / ``"附加目录"``）；
@@ -167,16 +164,22 @@ class AIConfigDialog(QDialog):
         self._loading = False
         self._endpoint = ""
         self._last_status = ("gray", "未检测", "")
-        self._workflow_preview_factory = workflow_preview_factory or _default_workflow_preview
-        self._workflow_render_page = None
+        self._workflow_canvas_factory = workflow_canvas_factory
+        self._mcp_test_factory = mcp_test_factory
         self._sync_buttons = {}
         self._sync_labels = {}
+        from ui.components.ai_config_changes import AIConfigChanges
+        self._changes = AIConfigChanges(self)
+        from ui.components.ai_config_services import AIConfigServices
+        self._services = AIConfigServices(self)
 
         self.setWindowTitle(f"AI 配置 — {os.path.basename(project_dir)}")
         self.resize(920, 660)
 
         self._build_ui()
         self._load_pages()
+        self._changes.checkpoint()
+        self.nav.setCurrentRow(0)
         # 跳页放在 _load_pages 之后：_load_pages 有 _loading 保护，不会把跳页当成用户改动置脏
         if initial_page:
             row = self._nav_row(initial_page)
@@ -191,6 +194,7 @@ class AIConfigDialog(QDialog):
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
+        self._services.build_selector(root)
 
         # ——— 顶部 header ———
         header = QHBoxLayout()
@@ -207,6 +211,7 @@ class AIConfigDialog(QDialog):
         header.addWidget(self.preset_combo)
 
         preset_btn = QToolButton()
+        self.preset_btn = preset_btn
         preset_btn.setText("预设 ▾")
         menu = QMenu(preset_btn)
         menu.addAction("载入选中", self._on_preset_load)
@@ -226,7 +231,8 @@ class AIConfigDialog(QDialog):
         apply_btn = QPushButton("应用更改")
         apply_btn.clicked.connect(self._on_apply)
         header.addWidget(apply_btn)
-        restart_btn = QPushButton("重启会话")
+        restart_btn = QPushButton("重启项目会话")
+        restart_btn.setToolTip('停止本项目的 AI 调用，重置各 AI 服务的主会话；历史记录保留。')
         restart_btn.clicked.connect(self._on_restart_session)
         header.addWidget(restart_btn)
         export_btn = QPushButton("导出配置")
@@ -240,7 +246,7 @@ class AIConfigDialog(QDialog):
         self.nav.setObjectName("aiConfigNav")
         self.nav.setFixedWidth(130)
         self.nav.setSpacing(6)  # item 上下间距（行与行之间），避免 hover 背景压到下一行
-        self.nav.addItems(["概览", "工具", "权限", "技能", "项目规格", "预定义工作流", "附加目录", "提示词", "MCP", "模型", "环境", "会话", "高级"])
+        self.nav.addItems(["概览", "工具", "权限", "技能", "项目规格", "预定义工作流", "附加目录", "提示词", "扩展工具", "MCP", "模型", "环境", "会话", "高级"])
         # 固定行高：QSS padding 计算容易不一致导致 hover 串行，改用确定性 sizeHint 撑高，
         # 高度完全由这里决定，响应式缩放也稳定
         for i in range(self.nav.count()):
@@ -258,6 +264,7 @@ class AIConfigDialog(QDialog):
         self._build_predefined_page()
         self._build_add_dirs_page()
         self._build_prompt_page()
+        self._build_extensions_page()
         self._build_mcp_page()
         self._build_model_page()
         self._build_env_page()
@@ -273,7 +280,17 @@ class AIConfigDialog(QDialog):
         root.addLayout(body, 1)
 
     def _on_nav_changed(self, row: int) -> None:
+        previous = self.stack.currentIndex()
+        if row < 0:
+            return
+        if row != previous and not self._loading and not self._confirm_config_changes('切换配置页面'):
+            blocked = self.nav.blockSignals(True)
+            self.nav.setCurrentRow(previous)
+            self.nav.blockSignals(blocked)
+            return
         self.stack.setCurrentIndex(row)
+        if not self._loading and self.nav.item(row) and self.nav.item(row).text() == '模型':
+            self._services.refresh_models()
 
     def _finalize_page(self, content: QWidget) -> QWidget:
         """把详情页包进垂直滚动区：窗口过小出垂直滚动条，控件高度不被压扁变形。"""
@@ -306,6 +323,7 @@ class AIConfigDialog(QDialog):
         button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_BrowserReload))
         button.setAutoDefault(False)
         button.setEnabled(available)
+        button.setProperty('parentAvailable', available)
         button.setToolTip(f'用父项目的“{page}”配置替换本页；其他页面不受影响。\n检查后点击“应用更改”保存。')
         button.clicked.connect(lambda checked=False, name=page: self._sync_parent_page(name))
         row.addWidget(label, 1)
@@ -319,20 +337,22 @@ class AIConfigDialog(QDialog):
     def _sync_parent_page(self, page):
         from core.project.ai_config_sync import read_parent_section
         try:
-            parent, values = read_parent_section(self._project_dir, page)
+            parent, values = read_parent_section(self._project_dir, page, self._services.provider)
         except Exception as error:
             self._sync_labels[page].setText('同步失败：' + str(error))
             return
-        previous = {field: getattr(self._config, field) for field in values}
+        previous = deepcopy(self._config)
         was_loading = self._loading
         self._loading = True
         try:
+            draft = self._services.current_config(self._config)
             for field, value in values.items():
-                setattr(self._config, field, value)
+                setattr(draft, field, value)
+            from core.ai_module.service_profiles import store_service_config
+            self._config = store_service_config(self._config, draft, self._services.provider)
             self._load_pages_inner(page)
         except Exception as error:
-            for field, value in previous.items():
-                setattr(self._config, field, value)
+            self._config = previous
             self._sync_labels[page].setText('同步失败：' + str(error))
             return
         finally:
@@ -356,6 +376,7 @@ class AIConfigDialog(QDialog):
         form.addRow("cli_path:", self.ov_cli)
         form.addRow("resume:", self.ov_resume)
         form.addRow("当前预设:", self.ov_preset)
+        self._services.build_codex_options(form)
         lay.addLayout(form)
         lay.addStretch()
         self._pages["概览"] = w
@@ -468,6 +489,13 @@ class AIConfigDialog(QDialog):
         tip.setWordWrap(True)
         tip.setStyleSheet("color: gray;")
         lay.addWidget(tip)
+        # archify 状态行（run_cpu 后台回填三态：✅就绪 / ⚠️Node 缺或过旧 / ℹ️未装附
+        # 安装命令）——只检测提示，绝不自动安装（用户拍板：archify 全局安装自理）。
+        self._archify_label = QLabel("archify 交互图技能：检测中…")
+        self._archify_label.setObjectName("mutedText")
+        self._archify_label.setWordWrap(True)
+        lay.addWidget(self._archify_label)
+        self._archify_worker = None  # 持 run_cpu 引用防 GC（对齐 _ping 样板）
         self.skill_list = QListWidget()
         self.skill_context_mode = QComboBox()
         self.skill_context_mode.addItem("按需加载（仅注入技能说明与文件路径）", "on_demand")
@@ -518,82 +546,24 @@ class AIConfigDialog(QDialog):
     def _build_predefined_page(self) -> None:
         page = QWidget()
         layout = QVBoxLayout(page)
-        tip = QLabel(
-            '在这里定义带 name 的 flowchart 工作流，供本项目所有步骤引用。可定义多个工作流，'
-            '每个名称必须唯一。\n'
-            '开始工作中右键 → 预定义工作流，选择后插入 flowref 调用。tasklist 请直接写在任务文档中。')
-        tip.setWordWrap(True)
-        layout.addWidget(tip)
-        header = QHBoxLayout()
-        self.workflow_status = QLabel('还没有工作流')
-        header.addWidget(self.workflow_status)
-        header.addStretch()
-        self.workflow_preview_toggle = QPushButton('👁 渲染')
-        self.workflow_preview_toggle.setToolTip('在工作流源码与渲染效果之间切换')
-        self.workflow_preview_toggle.clicked.connect(self._toggle_workflow_preview)
-        header.addWidget(self.workflow_preview_toggle)
-        layout.addLayout(header)
-        self.workflow_stack = QStackedWidget()
+        layout.setContentsMargins(8, 8, 8, 8)
         self.predefined_text = QPlainTextEdit()
         self.predefined_text.setPlaceholderText(
-            '```flowchart { name: "检查流程" }\n[]检查: 检查代码\n```\n\n'
-            '```flowchart { name: "发布流程" }\n[]准备: 核对变更\n[]发布: 提交并验证\n准备 --> 发布\n```')
-        self.workflow_stack.addWidget(self.predefined_text)
-        self._workflow_render_placeholder = QWidget()
-        self.workflow_stack.addWidget(self._workflow_render_placeholder)
-        layout.addWidget(self.workflow_stack, 1)
-        buttons = QHBoxLayout()
-        button = QPushButton('添加工作流')
-        button.clicked.connect(self._insert_predefined)
-        buttons.addWidget(button)
-        layout.addLayout(buttons)
+            '统一管理单次（flowchart）与循环（loop）工作流。\n'
+            '通过“新建工作流”选择执行方式，或在这里粘贴完整围栏。')
+        from ui.components.predefined_workflows import PredefinedWorkflowsList
+        self.workflow_list = PredefinedWorkflowsList(
+            self.predefined_text.toPlainText, self.predefined_text.setPlainText, self,
+            source_editor=self.predefined_text, canvas_factory=self._workflow_canvas_factory)
+        self.finished.connect(self.workflow_list.shutdown)
+        self.workflow_list.changed.connect(self._mark_dirty)
+        layout.addWidget(self.workflow_list, 1)
         self.predefined_text.textChanged.connect(self._on_workflows_changed)
         self._pages['预定义工作流'] = page
 
-    def _insert_predefined(self) -> None:
-        from ui.components.plugin_insert_dialog import PluginInsertDialog
-        dialog = PluginInsertDialog(self, plugin_name='flowchart')
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            fence, _anchor = dialog.result_fence()
-            if fence:
-                self.predefined_text.textCursor().insertText('\n' + fence + '\n')
-
     def _on_workflows_changed(self) -> None:
-        from core.project.predefined_tasks import definitions
-        try:
-            count = len(definitions(self.predefined_text.toPlainText()))
-            self.workflow_status.setText(f'{count} 个工作流' if count else '还没有工作流')
-            self.workflow_status.setStyleSheet('')
-        except ValueError as exc:
-            self.workflow_status.setText(str(exc))
-            self.workflow_status.setStyleSheet('color: #dc2626;')
         self._mark_dirty()
-        self._push_workflow_preview()
-
-    def _toggle_workflow_preview(self) -> None:
-        if self.workflow_stack.currentIndex() == 0:
-            self._ensure_workflow_render_page()
-            self.workflow_stack.setCurrentIndex(1)
-            self._push_workflow_preview()
-            self.workflow_preview_toggle.setText('📝 源码')
-        else:
-            self.workflow_stack.setCurrentIndex(0)
-            self.workflow_preview_toggle.setText('👁 渲染')
-
-    def _ensure_workflow_render_page(self) -> None:
-        if self._workflow_render_page is not None:
-            return
-        page = self._workflow_preview_factory()
-        index = self.workflow_stack.indexOf(self._workflow_render_placeholder)
-        self.workflow_stack.removeWidget(self._workflow_render_placeholder)
-        self._workflow_render_placeholder.deleteLater()
-        self._workflow_render_placeholder = None
-        self.workflow_stack.insertWidget(index, page)
-        self._workflow_render_page = page
-
-    def _push_workflow_preview(self) -> None:
-        if self._workflow_render_page is not None and self.workflow_stack.currentIndex() == 1:
-            self._workflow_render_page.set_markdown(self.predefined_text.toPlainText())
+        self.workflow_list.refresh()
 
     def _on_spec_changed(self) -> None:
         self.spec_count.setText(f"{len(self.spec_text.toPlainText())} 字符")
@@ -605,7 +575,7 @@ class AIConfigDialog(QDialog):
         lay = QVBoxLayout(w)
         lay.addWidget(QLabel("附加目录（AI 除当前工作目录外可额外访问的文件夹，经 SDK add_dirs 注入）："))
         tip = QLabel("除当前工作目录（cwd）外，这里勾选的目录 AI 也能读取与执行。"
-                     "默认列出 技能库 / 经验库 / 知识库（来自设置），勾选 = 加入上下文；"
+                     "默认列出 技能库 / 知识库（来自设置），勾选 = 加入上下文；经验库仅供本地插件使用。"
                      "取消勾选 = 不加入。也可在下方手动添加其它目录——越少越省上下文。")
         tip.setWordWrap(True)
         tip.setStyleSheet("color: gray;")
@@ -707,18 +677,38 @@ class AIConfigDialog(QDialog):
         preset = ai_config.load_presets().get(name, {})
         self.preset_preview.setPlainText(json.dumps(preset, ensure_ascii=False, indent=2) if preset else "(内置预设无额外字段)")
 
+    # ——— Optional extension packages ———
+    def _build_extensions_page(self) -> None:
+        w = QWidget()
+        layout = QVBoxLayout(w)
+        from .components.ai_extensions import AIExtensions
+        self._extensions = AIExtensions(self, layout)
+        if not self._extensions.panels:
+            note = QLabel('尚未发现扩展工具。将插件包解压到 external/mcp 后，重新打开 AI 配置。')
+            note.setWordWrap(True)
+            layout.addWidget(note)
+        layout.addStretch()
+        self._pages['扩展工具'] = w
+
     # ——— MCP ———
     def _build_mcp_page(self) -> None:
         w = QWidget()
         lay = QVBoxLayout(w)
-
-        hypium_box = QGroupBox("内建 MCP · 下次 AI 调用生效")
+        from .components.mcp_servers import McpServersPanel
+        from .components.collapsible_section import CollapsibleSection
+        self.mcp_servers_panel = McpServersPanel(self)
+        self.mcp_servers_panel.changed.connect(self._mark_dirty)
+        self.mcp_servers_panel.test_requested.connect(lambda row:self._open_mcp_tester('',external_row=row))
+        lay.addWidget(self.mcp_servers_panel)
+        hypium_box = QGroupBox()
         hb = QVBoxLayout(hypium_box)
         hb.setSpacing(8)
         self._builtin_mcp_checks = {}
+        self._builtin_mcp_test_buttons = {}
         entries = [
             ('codegraph-mcp', 'code_analysis_enable', 'enable_code_analysis', '代码知识图谱（开发阶段，默认关闭）', '按项目手动启用；符号、调用链、继承和变更影响；在上下文图谱页查看覆盖和验证'),
             ('hypium', 'hypium_enable', 'enable_hypium', '鸿蒙设备测试', '需要本机 hypium / hdc；按用例操作和截图验收'),
+            ('harmony_docs', 'harmony_docs_enable', 'enable_harmony_docs', '鸿蒙接口与资料', '查询已安装 SDK 声明和版本；按需检索/读取官方资料，不接入 CodeGenie 私有账号'),
             ('user', 'user_tool_enable', 'enable_user_tool', '非阻塞确认', '登记待确认卡片，用户稍后处理'),
             ('worknode', 'ask_user_enable', 'enable_ask_user', '交互提问', '向用户提问并等待答复'),
             ('ai_actions', 'actions_enable', 'enable_actions', '宿主动作', '有已注册动作时挂载'),
@@ -736,17 +726,22 @@ class AIConfigDialog(QDialog):
             text = QLabel(f'{title}  ·  {name}\n{description}')
             text.setWordWrap(True)
             row.addWidget(text, 1)
+            test = QPushButton('MCP测试')
+            test.setAutoDefault(False)
+            test.clicked.connect(lambda _=False, name=name, field=field: self._open_mcp_tester(name, builtin_field=field))
+            self._builtin_mcp_test_buttons[name] = test
+            row.addWidget(test)
             hb.addLayout(row)
             self._hook_dirty(check)
-        info = QLabel('所有内建服务均按需公开工具定义，无需在下方自定义服务器表中添加。')
+        info = QLabel('所有内建服务均按需公开工具定义，无需重复添加。')
         info.setWordWrap(True)
         hb.addWidget(info)
-        lay.addWidget(hypium_box)
+        lay.addWidget(CollapsibleSection(f'内建 MCP · {len(entries)} 项',hypium_box))
         lay.addSpacing(8)
 
         # 内建 MCP 工具提示词：每个 MCP 一个可折叠编辑框（默认值来自软件配置文件，
         # 编辑即按项目覆写 settings.yaml 的 mcp_prompts——默认提示词不写死在代码里）
-        prompt_box = QGroupBox("MCP 工具提示词（每个 MCP 一段，可折叠编辑）")
+        prompt_box = QGroupBox()
         pb = QVBoxLayout(prompt_box)
         pinfo = QLabel(
             "内建 MCP 按需加载：完整工具描述和使用注意事项在查询具体工具时返回，"
@@ -763,136 +758,79 @@ class AIConfigDialog(QDialog):
             self.mcp_prompt_boxes[name] = box
             pb.addWidget(box)
             self._hook_dirty(box.edit)
-        lay.addWidget(prompt_box)
+        lay.addWidget(CollapsibleSection('内建 MCP 使用说明与提示词',prompt_box))
         lay.addSpacing(8)
 
-        lay.addWidget(QLabel("用户自定义 MCP 服务器："))
-        self.mcp_table = QTableWidget(0, 6)
-        self.mcp_table.setHorizontalHeaderLabels(["名称", "类型(stdio/http/sse)", "command/url", "env(K=V;… 或 JSON)", "args (JSON 数组)", "headers (JSON 对象)"])
-        self.mcp_table.horizontalHeader().setStretchLastSection(True)
-        lay.addWidget(self.mcp_table, 1)
-        bar = QHBoxLayout()
-        for label, slot in [("添加", self._mcp_add), ("导入 JSON", self._mcp_import), ("删除选中", self._mcp_remove), ("测试连接", self._mcp_test)]:
-            b = QPushButton(label)
-            b.clicked.connect(slot)
-            bar.addWidget(b)
-        bar.addStretch()
-        lay.addLayout(bar)
-        self.mcp_test_finished.connect(self._mcp_test_done)
-        self.mcp_test_status = QLabel('测试连接会启动所选服务并读取工具列表；首次 npx 启动可能需要下载包。')
-        self.mcp_test_status.setWordWrap(True)
-        lay.addWidget(self.mcp_test_status)
-        self.mcp_table.itemChanged.connect(lambda *_: self._mark_dirty())
+        lay.addStretch()
         self._hook_dirty(self.hypium_enable)
         self._hook_dirty(self.user_tool_enable)
         self._hook_dirty(self.code_analysis_enable)
         self._pages["MCP"] = w
 
+    def _open_mcp_tester(self, name, *, builtin_field='', external_row=None):
+        from copy import deepcopy
+        try:
+            config = self._services.snapshot()
+            ai_config = deepcopy(config)
+            if builtin_field:
+                config.mcp_servers = []
+            else:
+                config.mcp_servers = self._mcp_collect(rows=[external_row])
+                if not config.mcp_servers:
+                    raise ValueError('请先填写此 MCP 的名称和连接配置')
+                from core.ai_module.external_mcp import normalize_servers
+                normalize_servers(config.mcp_servers)
+                name = config.mcp_servers[0]['name']
+            config.env_vars = self._env_collect()
+            config.disallowed_tools = [line.strip() for line in self.perm_deny.toPlainText().splitlines() if line.strip()]
+            for field in self._builtin_mcp_checks:
+                # Testing a disabled built-in is independent of enabling it for AI.
+                setattr(config,field,field == builtin_field)
+            config.mcp_prompts = {name:box.text() for name,box in self.mcp_prompt_boxes.items() if box.is_customized()}
+            if self._mcp_test_factory is None:
+                from ui.mcp_test_dialog import McpTestDialog
+                factory = McpTestDialog
+            else:
+                factory = self._mcp_test_factory
+            dialog = factory(self._project_dir,config,self,selected=name,ai_config=ai_config,
+                             ai_provider=self._services.provider)
+        except (ValueError,TypeError) as exc:
+            QMessageBox.warning(self,'MCP 测试配置错误',str(exc))
+            return
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
+
     def _mcp_add(self) -> None:
-        r = self.mcp_table.rowCount()
-        self.mcp_table.insertRow(r)
-        for c in range(6):
-            item = QTableWidgetItem("")
-            if c == 1:
-                item.setText("stdio")
-            self.mcp_table.setItem(r, c, item)
-        self.mcp_table.setCurrentCell(r, 0)
-        self._mark_dirty()
+        self.mcp_servers_panel.add()
 
     def _mcp_remove(self) -> None:
-        row = self.mcp_table.currentRow()
-        if row >= 0:
-            self.mcp_table.removeRow(row)
-            self._mark_dirty()
-
-    def _mcp_test(self) -> None:
-        row = self.mcp_table.currentRow()
-        if row < 0 or not self.mcp_table.item(row, 2):
-            QMessageBox.information(self, "测试连接", "请先选中要测试的行")
-            return
-        if getattr(self, '_mcp_testing', False):
-            return
-        try:
-            entries = self._mcp_collect()
-            name = self.mcp_table.item(row, 0).text().strip()
-            entry = next(e for e in entries if e['name'] == name)
-            from core.ai_module.external_mcp import normalize_servers
-            normalize_servers([entry])
-        except (ValueError, StopIteration, AttributeError) as exc:
-            QMessageBox.warning(self, 'MCP 配置错误', str(exc) or '请填写服务名称')
-            return
-        import asyncio
-        import threading
-        from core.ai_module.external_mcp import probe_server
-        self._mcp_testing = True
-        self.mcp_test_status.setText('正在启动服务并进行 MCP 握手，最长约 60 秒…')
-        def worker():
-            try:
-                names = asyncio.run(probe_server(entry, self._project_dir))
-                ok, message = True, f'握手成功，发现 {len(names)} 个工具：\n' + '\n'.join(names)
-            except Exception as exc:
-                ok, message = False, f'握手失败（{type(exc).__name__}），请检查命令、运行环境、网络和认证配置。'
-            try:
-                self.mcp_test_finished.emit(ok, message)
-            except RuntimeError:
-                pass  # Dialog has already been destroyed.
-        threading.Thread(target=worker, daemon=True).start()
-
-    def _mcp_test_done(self, ok, message):
-        self._mcp_testing = False
-        self.mcp_test_status.setText('连接成功，已取得工具列表。' if ok else '连接失败，请检查配置及运行环境。')
-        QMessageBox.information(self, 'MCP 测试连接', message)
+        self.mcp_servers_panel.remove()
 
     def _mcp_import(self):
-        text, accepted = QInputDialog.getMultiLineText(self, '导入 MCP JSON', '粘贴 servers 或 mcpServers 配置（仅导入，不启动服务）：')
-        if not accepted:
-            return
-        try:
-            from core.ai_module.external_mcp import import_servers
-            imported = import_servers(text)
-            current = self._mcp_collect()
-            names = {e['name'] for e in current}
-            duplicate = names.intersection(e['name'] for e in imported)
-            if duplicate:
-                raise ValueError('已有同名服务，请先删除或改名：' + ', '.join(sorted(duplicate)))
-            self._fill_mcp(current + imported)
-            self._mark_dirty()
-        except (ValueError, TypeError) as exc:
-            QMessageBox.warning(self, '导入失败', str(exc))
+        self.mcp_servers_panel.add(QApplication.clipboard().text())
 
-    def _mcp_collect(self) -> list[dict]:
-        out = []
-        for r in range(self.mcp_table.rowCount()):
-            def _cell(i: int) -> str:
-                it = self.mcp_table.item(r, i)
-                return it.text().strip() if it else ""
-            name, mtype, target, env = _cell(0), _cell(1), _cell(2), _cell(3)
-            if not name:
-                continue
-            entry: dict = {"name": name, "type": mtype or "stdio"}
-            if mtype in ("sdk", "http", "sse"):
-                entry["url"] = target
-            else:
-                entry["command"] = target
-            if env:
-                entry["env"] = json.loads(env) if env.startswith('{') else dict(kv.split("=", 1) for kv in env.split(";") if "=" in kv)
-            if _cell(4):
-                entry['args'] = json.loads(_cell(4))
-            if _cell(5):
-                entry['headers'] = json.loads(_cell(5))
-            out.append(entry)
-        return out
+    def _mcp_collect(self, rows=None) -> list[dict]:
+        return self.mcp_servers_panel.servers(rows,enabled_only=rows is None)
 
     # ——— 模型 ———
     def _build_model_page(self) -> None:
         w = QWidget()
         lay = QVBoxLayout(w)
         form = QFormLayout()
-        self.model_edit = QLineEdit()
+        from ui.components.ai_config_services import ConfigModelChoice
+        self.model_edit = ConfigModelChoice()
         self.fallback_edit = QLineEdit()
         form.addRow("model:", self.model_edit)
         form.addRow("fallback_model:", self.fallback_edit)
         lay.addLayout(form)
+        self.model_refresh_btn = QPushButton('刷新模型列表')
+        self.model_refresh_btn.clicked.connect(lambda: self._services.refresh_models(force=True))
+        lay.addWidget(self.model_refresh_btn)
+        self.model_status = QLabel()
+        self.model_status.setWordWrap(True)
+        lay.addWidget(self.model_status)
         lay.addWidget(QLabel("各梯度模型（可独立覆盖，留空用默认）:"))
         grid = QGridLayout()
         self.tier_edits: dict[str, QLineEdit] = {}
@@ -903,6 +841,7 @@ class AIConfigDialog(QDialog):
             grid.addWidget(ed, i, 1)
         lay.addLayout(grid)
         sync_btn = QPushButton("从环境变量同步")
+        self.model_sync_btn = sync_btn
         sync_btn.clicked.connect(self._on_sync_model_env)
         lay.addWidget(sync_btn)
 
@@ -937,6 +876,8 @@ class AIConfigDialog(QDialog):
         env 块（认证网关常把模型名放在 settings.json 而非进程环境，SDK 子进程
         读得到，但本对话框在宿主进程里，需主动合并两者）。
         """
+        if self._services.provider != 'claude':
+            return
         import os as _os
         from core.ai_module.options_builder import _user_settings_env
         src: dict[str, str] = dict(_os.environ)
@@ -990,6 +931,7 @@ class AIConfigDialog(QDialog):
         self.env_table.setCellWidget(r, 0, key)
         self.env_table.setCellWidget(r, 1, val)
         key.textChanged.connect(self._mark_dirty)
+        key.textChanged.connect(lambda: self._apply_env_echo(val))
         val.textChanged.connect(self._mark_dirty)
         val.textChanged.connect(lambda: self._apply_env_echo(val))
         self._mark_dirty()
@@ -1041,6 +983,7 @@ class AIConfigDialog(QDialog):
         w = QWidget()
         form = QFormLayout(w)
         handoff = QGroupBox('自动压缩与交接')
+        self.handoff_group = handoff
         handoff_form = QFormLayout(handoff)
         self.auto_handoff_tokens = QSpinBox()
         self.auto_handoff_tokens.setObjectName('autoHandoffTokens')
@@ -1125,15 +1068,18 @@ class AIConfigDialog(QDialog):
         self._loading = True
         try:
             self._load_pages_inner()
+            self._services.loaded()
         finally:
             self._loading = False
 
     def _load_pages_inner(self, page=None) -> None:
-        cfg = self._config
+        if page in (None, '扩展工具'):
+            self._extensions.load(self._config)
+        cfg = self._services.current_config(self._config)
         if page in (None, '概览'):
             self.ov_session.setText(ai_config.read_project_session_id(self._project_dir) or '(无)')
             self.ov_resume.setText('是' if self.ov_session.text() != '(无)' else '否')
-            self.ov_preset.setText(cfg.system_prompt_preset)
+            self.ov_preset.setText(cfg.system_prompt_preset or '(服务默认)')
         if page in (None, '工具'):
             self.tool_search.clear()
             self._fill_checklist(self.tool_allowed, _tool_catalog(cfg), cfg.allowed_tools)
@@ -1147,17 +1093,20 @@ class AIConfigDialog(QDialog):
         if page in (None, '技能'):
             self._fill_skills(cfg.skills or [], cfg.skill_descriptions or {})
             self.skill_context_mode.setCurrentIndex(max(0, self.skill_context_mode.findData(cfg.skill_context_mode)))
+            self._refresh_archify_status()
         if page in (None, '项目规格'):
             self.spec_text.setPlainText(cfg.project_spec)
             self.spec_count.setText(f'{len(cfg.project_spec)} 字符')
         if page in (None, '预定义工作流'):
+            self.workflow_list.clear_source_drafts()
             self.predefined_text.setPlainText(cfg.predefined_tasks)
+            self.workflow_list.refresh()
         if page in (None, '附加目录'):
             self.add_dirs_list.clear()
             from config.settings import load_settings
             settings = load_settings()
             disabled = set(cfg.default_dirs_disabled or [])
-            for attr, label in (('knowledge_path', '知识库'), ('skill_path', '技能库'), ('lesson_path', '经验库')):
+            for attr, label in (('knowledge_path', '知识库'), ('skill_path', '技能库')):
                 path = getattr(settings, attr, '')
                 if path and os.path.isdir(path):
                     item = QListWidgetItem(f'{label} · {path}')
@@ -1173,7 +1122,7 @@ class AIConfigDialog(QDialog):
                 self.add_dirs_list.addItem(item)
             self.add_dirs_note_edit.setText(cfg.add_dirs_note or '')
         if page in (None, '提示词'):
-            self.prompt_preset.setCurrentText(cfg.system_prompt_preset)
+            self.prompt_preset.setCurrentText(cfg.system_prompt_preset or '')
             self.prompt_append.setPlainText(cfg.system_prompt_append)
             self._render_preset_preview()
             self.prompt_count.setText(f'{len(cfg.system_prompt_append)} 字符')
@@ -1220,6 +1169,30 @@ class AIConfigDialog(QDialog):
             item.setCheckState(Qt.CheckState.Checked if t in cset else Qt.CheckState.Unchecked)
             lw.addItem(item)
         self._hook_dirty(lw)
+
+    def _refresh_archify_status(self) -> None:
+        """后台检测 archify 就绪态，回填「技能」页状态行（只提示，绝不自动安装）。
+
+        首查含 node 子进程，勿在 UI 线程直调；``archify_status`` 自带模块级
+        缓存，重复打开对话框时后台秒回。worker 引用挂 self 防 GC（_ping 样板）。
+        """
+        from core.integrations.archify import archify_status
+        from utils.async_worker import run_cpu
+        self._archify_worker = run_cpu(
+            archify_status, self._on_archify_status, self._on_archify_status_error
+        )
+
+    def _on_archify_status(self, status) -> None:
+        """三态回填：✅就绪（Node 版本）/ ⚠️已装但 Node 缺或过旧 / ℹ️未装（附安装命令）。"""
+        if not isinstance(status, dict):
+            self._archify_label.setText("archify 状态未知（检测异常，不影响其它功能）")
+            return
+        prefix = "✅" if status.get("ok") else ("⚠️" if status.get("installed") else "ℹ️")
+        text = str(status.get("message") or "").strip()
+        self._archify_label.setText(f"{prefix} {text}" if text else "archify 状态未知")
+
+    def _on_archify_status_error(self, _err) -> None:
+        self._archify_label.setText("archify 状态检测失败（可选技能，不影响其它功能）")
 
     def _fill_skills(self, checked: list[str], descriptions: dict[str, str] | None = None) -> None:
         self.skill_list.clear()
@@ -1289,20 +1262,10 @@ class AIConfigDialog(QDialog):
         self._hook_dirty(self.skill_list)
 
     def _fill_mcp(self, servers: list[dict]) -> None:
+        from core.ai_module.mcp_catalog import load_catalog, merged_catalog
         servers = [entry for entry in servers if entry.get('name') not in ('codegraph-mcp', 'code_analysis')]
-        self.mcp_table.setRowCount(0)
-        for entry in servers or []:
-            r = self.mcp_table.rowCount()
-            self.mcp_table.insertRow(r)
-            mtype = entry.get("type", "stdio")
-            target = entry.get("url") if mtype in ("sdk", "http", "sse") else entry.get("command")
-            env = entry.get("env") or {}
-            env_str = json.dumps(env, ensure_ascii=False) if env else ''
-            for c, val in enumerate([entry.get("name", ""), mtype, target or "", env_str,
-                                     json.dumps(entry['args'], ensure_ascii=False) if 'args' in entry else '',
-                                     json.dumps(entry['headers'], ensure_ascii=False) if 'headers' in entry else '']):
-                item = QTableWidgetItem(str(val))
-                self.mcp_table.setItem(r, c, item)
+        self._mcp_catalog_base = load_catalog()
+        self.mcp_servers_panel.set_servers(merged_catalog(servers),enabled={entry['name'] for entry in servers})
 
     def _fill_env(self, env_vars: list[dict]) -> None:
         self.env_table.setRowCount(0)
@@ -1316,7 +1279,7 @@ class AIConfigDialog(QDialog):
             self._apply_env_echo(v)
 
     def _collect_all(self) -> AIProjectConfig:
-        cfg = self._config
+        cfg = deepcopy(self._config)
         # 工具 —— 从权威勾选集收集（搜索过滤只是显示，不改变该集合）
         cfg.allowed_tools = [t for t in _tool_catalog(self._config) if t in self._tool_checked]
         # 权限
@@ -1336,7 +1299,7 @@ class AIConfigDialog(QDialog):
         }
         # 项目规格
         cfg.project_spec = self.spec_text.toPlainText()
-        cfg.predefined_tasks = self.predefined_text.toPlainText()
+        cfg.predefined_tasks = self.workflow_list.document_source()
         # 附加目录：默认目录未勾选 → default_dirs_disabled；用户目录仅勾选时入 add_dirs
         user_dirs: list[str] = []
         visible_defaults = {
@@ -1396,7 +1359,8 @@ class AIConfigDialog(QDialog):
         # 高级
         cfg.enable_session_store = self.enable_store.isChecked()
         cfg.session_store_flush = self.store_flush.currentText()
-        return cfg
+        self._extensions.collect(cfg)
+        return self._services.collect(cfg)
 
     # ============================================================
     # 动作
@@ -1404,12 +1368,16 @@ class AIConfigDialog(QDialog):
 
     def _validate(self, cfg: AIProjectConfig) -> str | None:
         from core.project.predefined_tasks import definitions
+        from core.project.workflow_source import validate_source
         try:
-            definitions(cfg.predefined_tasks)
+            for raw in definitions(cfg.predefined_tasks).values():
+                validate_source(raw)
         except ValueError as exc:
             return str(exc)
-        if not cfg.model.strip():
-            return "model 不能为空"
+        try:
+            self._services.validate(cfg)
+        except (ValueError, NotImplementedError) as error:
+            return str(error)
         if cfg.max_budget_usd is not None and cfg.max_budget_usd < 0:
             return "max_budget_usd 不能为负数"
         try:
@@ -1422,28 +1390,42 @@ class AIConfigDialog(QDialog):
                 return "环境变量存在空 key"
         return None
 
-    def _on_apply(self) -> None:
+    def _save_changes(self, *, notify=False) -> bool:
         try:
             cfg = self._collect_all()
         except ValueError as exc:
             QMessageBox.warning(self, '配置格式错误', str(exc))
-            return
+            return False
         err = self._validate(cfg)
         if err:
             QMessageBox.warning(self, "校验失败", err)
-            return
+            return False
         try:
-            path = ai_config.save_config(self._project_dir, cfg)
+            from core.ai_module.mcp_catalog import edit_catalog
+            with edit_catalog(self.mcp_servers_panel.servers(), self._mcp_catalog_base) as catalog:
+                enabled = {entry['name'] for entry in cfg.mcp_servers}
+                cfg.mcp_servers = [entry for entry in catalog if entry['name'] in enabled]
+                path = ai_config.save_config(self._project_dir, cfg)
         except Exception as e:  # noqa: BLE001
             QMessageBox.critical(self, "保存失败", str(e))
-            return
+            return False
+        cfg.selected_mcp_servers = [entry['name'] for entry in cfg.mcp_servers]
         self._config = cfg
+        self._mcp_catalog_base = catalog
+        self.mcp_servers_panel.set_servers(catalog,enabled={entry['name'] for entry in cfg.mcp_servers})
         self._baseline = ai_config.to_dict(cfg)
-        self._dirty = False
-        self._update_dirty_label()
-        QMessageBox.information(self, "已保存", f"配置已写入:\n{path}")
+        self.workflow_list.accept_source(cfg.predefined_tasks)
+        self._changes.checkpoint()
+        if notify:
+            QMessageBox.information(self, "已保存", f"配置已写入:\n{path}")
+        return True
+
+    def _on_apply(self) -> None:
+        self._save_changes(notify=True)
 
     def _on_restart_session(self) -> None:
+        if not self._confirm_config_changes('重启项目会话'):
+            return
         self.restart_session_requested.emit()
         self.accept()
 
@@ -1465,6 +1447,8 @@ class AIConfigDialog(QDialog):
             QMessageBox.critical(self, "导出失败", str(e))
 
     def _on_preset_load(self) -> None:
+        if self._services.provider != 'claude':
+            return
         name = self.preset_combo.currentText()
         self._reload_config(ai_config.apply_preset(name, self._config))
 
@@ -1512,7 +1496,6 @@ class AIConfigDialog(QDialog):
 
     def _reload_config(self, cfg: AIProjectConfig) -> None:
         self._config = cfg
-        self._baseline = ai_config.to_dict(cfg)
         self._load_pages()
         self._mark_dirty()
 
@@ -1532,15 +1515,18 @@ class AIConfigDialog(QDialog):
     def _ping(self) -> None:
         if self._ping_closed or self._ping_busy:
             return
-        from copy import deepcopy
         from utils.async_worker import run_cpu
-        config = deepcopy(self._config)
+        try:
+            config = self._services.current_config(self._services.snapshot())
+        except ValueError:
+            self._set_status('gray', '配置尚未填写完整', '完成配置后可重新检测')
+            return
+        provider = self._services.provider
         self._ping_busy = True
 
         def probe():
-            endpoint = ai_config.resolve_endpoint(config)
-            result = ai_config.ping_endpoint(endpoint, timeout=3.0) if endpoint else (False, 0, '')
-            return config, endpoint, result
+            from core.ai_module.service_status import probe_connection
+            return config, provider, probe_connection(config, provider, self._project_dir)
 
         self._ping_worker = run_cpu(probe, self._on_ping_result, self._on_ping_error)
 
@@ -1548,23 +1534,15 @@ class AIConfigDialog(QDialog):
         self._ping_busy = False
         if self._ping_closed:
             return
-        config, endpoint, status = result
-        if config != self._config:
+        config, provider, status = result
+        try:
+            current = self._services.current_config(self._services.snapshot())
+        except ValueError:
+            return
+        if provider != self._services.provider or config != current:
             QTimer.singleShot(0, self._ping)
             return
-        self._endpoint = endpoint
-        if not self._endpoint:
-            self._set_status("gray", "未配置 ANTHROPIC_BASE_URL", "在环境变量页配置 ANTHROPIC_BASE_URL 后即可监测")
-            return
-        ok, ms, detail = status
-        if not ok:
-            self._set_status("red", "不可达", f"{self._endpoint}\n{detail}")
-        elif ms < 300:
-            self._set_status("green", f"正常 ({int(ms)}ms)", f"{self._endpoint}\n{detail}")
-        elif ms < 1000:
-            self._set_status("yellow", f"延迟高 ({int(ms)}ms)", f"{self._endpoint}\n{detail}")
-        else:
-            self._set_status("yellow", f"延迟高 ({int(ms)}ms)", f"{self._endpoint}\n{detail}")
+        self._set_status(*status)
 
     def _on_ping_error(self, error: str) -> None:
         self._ping_busy = False
@@ -1572,8 +1550,11 @@ class AIConfigDialog(QDialog):
             self._set_status("red", "检测失败", error)
 
     def done(self, result: int) -> None:
+        if not self._confirm_config_changes('关闭配置窗口'):
+            return
         self._ping_closed = True
         self._timer.stop()
+        self._changes.timer.stop()
         super().done(result)
 
     def _set_status(self, color: str, text: str, tooltip: str) -> None:
@@ -1588,30 +1569,25 @@ class AIConfigDialog(QDialog):
 
     def _hook_dirty(self, ctrl) -> None:
         """把任意控件的可编辑信号接到脏标记。"""
-        s = getattr(ctrl, "editingFinished", None)
-        if s is not None:
-            s.connect(self._mark_dirty)
-        s = getattr(ctrl, "textChanged", None)
-        if s is not None:
-            s.connect(self._mark_dirty)
-        s = getattr(ctrl, "currentTextChanged", None)
-        if s is not None:
-            s.connect(self._mark_dirty)
-        s = getattr(ctrl, "toggled", None)
-        if s is not None:
-            s.connect(self._mark_dirty)
-        s = getattr(ctrl, "itemChanged", None)
-        if s is not None:
-            s.connect(self._mark_dirty)
-        s = getattr(ctrl, "cellChanged", None)
-        if s is not None:
-            s.connect(self._mark_dirty)
+        if getattr(ctrl, '_ai_config_dirty_hooked', False):
+            return
+        ctrl._ai_config_dirty_hooked = True
+        for name in ('editingFinished', 'textChanged', 'currentTextChanged', 'toggled',
+                     'itemChanged', 'cellChanged', 'valueChanged'):
+            signal = getattr(ctrl, name, None)
+            if signal is not None:
+                signal.connect(self._mark_dirty)
 
     def _mark_dirty(self, *a) -> None:
-        if self._loading:
-            return
-        self._dirty = True
-        self._update_dirty_label()
+        self._changes.changed()
+
+    def _confirm_config_changes(self, action) -> bool:
+        return self._changes.confirm(action)
 
     def _update_dirty_label(self) -> None:
         self.dirty_label.setVisible(self._dirty)
+
+
+def close_ai_config_dialogs(parent):
+    """A cancelled configuration close must stop application shutdown as well."""
+    return all(dialog.close() for dialog in parent.findChildren(AIConfigDialog) if dialog.isVisible())

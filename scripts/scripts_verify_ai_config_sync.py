@@ -53,6 +53,9 @@ class SyncTests(unittest.TestCase):
         ping = patch.object(AIConfigDialog, '_ping')
         ping.start()
         self.addCleanup(ping.stop)
+        guard = patch.object(AIConfigDialog, '_confirm_config_changes', return_value=True)
+        guard.start()  # Page-copy assertions; save decisions have dedicated Qt tests.
+        self.addCleanup(guard.stop)
 
     def dialog(self):
         dialog = AIConfigDialog(str(self.child))
@@ -92,11 +95,10 @@ class SyncTests(unittest.TestCase):
 
     def test_other_page_invalid_mcp_draft_does_not_block_model_sync(self):
         dialog = self.dialog()
-        dialog._mcp_add()
-        dialog.mcp_table.item(0, 4).setText('[')
+        dialog.mcp_servers_panel.set_servers([dict(name='unfinished',command='python',args='[')],notify=True)
         dialog._sync_parent_page('模型')
         self.assertEqual(dialog.model_edit.text(), 'parent-model')
-        self.assertEqual(dialog.mcp_table.item(0, 4).text(), '[')
+        self.assertEqual(dialog._mcp_collect()[0]['args'], '[')
 
     def test_nearest_parent_and_latest_saved_values_are_read_each_time(self):
         intermediate = self.child.parent

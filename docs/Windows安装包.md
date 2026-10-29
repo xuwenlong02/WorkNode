@@ -1,0 +1,53 @@
+# Windows 安装包
+
+WorkNode 提供 Windows 10/11 x64 在线安装包。程序源码和离线界面资源随包提供，Python、Qt 和 Python 依赖在安装时下载。目标电脑不需要预装 Python，也不需要 Node.js 来构建界面。
+
+## 生成安装包
+
+在当前开发环境双击仓库根目录的 `Build-WorkNode.cmd`，或运行：
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 scripts/build_installer.py
+```
+
+输出位于 `dist/WorkNode-Setup-0.1.0-windows-x64.exe`，旁边的 JSON 记录安装包 SHA256、大小、发布标识和构建目录。版本号可指定：
+
+```powershell
+.\Build-WorkNode.cmd --version 0.1.1
+```
+
+首次构建会下载校验后的 NSIS 编译器和 uv，存入 `.worknode/packaging/downloads`，不全局安装。项目子模块必须已初始化；编辑器前端资源修改后，先在 `ui/flowchart_editor_web` 执行 `npm ci`、`npm run build`。
+
+依赖以 `requirements.txt` 为来源，优先采用当前开发环境已安装的版本，生成包含 SHA256 的 Windows/Python 专用锁定文件。安装时只使用预编译 wheel，避免在目标电脑上要求 C/C++ 编译工具。后续构建复用相同环境的锁定结果；需要重新解析时添加 `--refresh-locks`。
+
+## 在其他电脑安装
+
+1. 复制并运行生成的 EXE；不需要复制源码、虚拟环境或本机设置。
+2. 保留必选的主程序与运行环境。需要向量检索时，再勾选体积较大的“本地知识库 / 向量检索”。
+3. 安装程序下载专用 Python 和依赖，完成后检查模块导入和界面资源，创建桌面及开始菜单快捷方式。
+4. 启动后配置工作区和自己的 AI 账号。Git、GitCode/AI 服务认证、Node.js/npm、WSL、HDC/ADB、DevEco/Flutter 等外部开发工具仍按所用功能配置。
+
+默认安装目录为 `%LOCALAPPDATA%\Programs\WorkNode`，按当前用户安装，不要求管理员权限。专用 Python 不修改系统 Python 或 PATH。启动器仅为本次进程添加虚拟环境路径。
+
+主程序依赖安装失败时不会创建可用快捷方式；网络恢复后重新运行安装包即可修复。安装日志位于安装目录的 `install-logs`。可直接重试安装运行环境：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\WorkNode\installer\install-runtime.ps1" -InstallDirectory "$env:LOCALAPPDATA\Programs\WorkNode"
+```
+
+依赖默认使用阿里云 HTTPS PyPI 镜像。构建时可通过 `--index-url https://pypi.org/simple/` 更换镜像；安装脚本也支持 `-IndexUrl` 和 `-PythonMirror`。uv 与 Python 默认仍从各自上游发布地址下载，安装电脑需要能访问这些地址。下载失败会停止安装，不跳过校验或伪报成功。
+
+## 配置、升级与卸载
+
+安装版的应用配置、全局 MCP、预定义工作流、技能草稿、缓存和日志保存在 `%LOCALAPPDATA%\WorkNode`，与安装文件分离；项目文件及项目自己的 `.worknode` 保持在项目目录中。开发版未设置 `WORKNODE_DATA_DIR` 时，继续使用仓库原有路径。
+
+升级前先关闭 WorkNode，再运行新安装包，选择原安装目录。升级与修复不会复制打包电脑的 `settings.json`、项目列表、会话、账号、个人技能库、`externals` 或证书私钥。自建技能和 lesson 可在新电脑设置中选择相应目录。
+
+卸载会校验安装目录标记，仅删除程序及专用运行环境；用户配置和项目保留。未提供代码签名证书时，生成的安装包为未签名版本。
+
+## 构建实现
+
+- 安装器：[NSIS](https://nsis.sourceforge.io/)，使用上游编译器和标准安装向导。
+- Python 与依赖：[uv](https://docs.astral.sh/uv/guides/install-python/)，在应用目录创建专用环境。
+- 构建入口：`scripts/build_installer.py`；发布清单和版本：`tools/packaging/release.json`。
+- 发布目录采用白名单收集；构建工具、安装依赖均进行 SHA256 校验；用户数据路径由 `config/runtime_paths.py` 管理。

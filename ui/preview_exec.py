@@ -33,6 +33,9 @@ from typing import Callable
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from core.terminal_output import strip_terminal_output as strip_output
+from core.diagnostics.problems import ProblemMatcher
+from core.execution.events import publish
+from core.execution.output import ControlFilter
 
 # ──────────────────────────── 常量 ────────────────────────────
 
@@ -177,6 +180,7 @@ class _ExecJob:
     terminal_key: str
     command: str
     script_path: str = field(default="")   # 超长命令的临时脚本（worker 填，收尾删）
+    raw_log_path: str = ""
 
 
 def _default_spawn(argv: list[str], cwd: str):
@@ -215,6 +219,9 @@ class PreviewCommandRunner(QObject):
         self._lock = threading.Lock()
         self._seq = 0
         self._log_seq = 0
+        self._closed = False
+        if parent is not None:
+            parent.destroyed.connect(self.shutdown)
 
     # ---- 配置 / 查询 ----
 
@@ -254,6 +261,8 @@ class PreviewCommandRunner(QObject):
         except ValueError:
             return ""
         with self._lock:
+            if self._closed:
+                return ""
             self._seq += 1
             job = _ExecJob(
                 job_id=f"exec-{self._seq:04d}-{uuid.uuid4().hex[:6]}",
@@ -286,6 +295,18 @@ class PreviewCommandRunner(QObject):
 
     # ---- 工作线程 ----
 
+    def shutdown(self):
+        """Do not start queued commands after the owning preview is destroyed."""
+        with self._lock:
+            self._closed = True
+            queued, self._queue = self._queue, []
+        self.stop_current()
+        for job in queued:
+            try:
+                self.job_finished.emit(job.job_id, _STOPPED_EXIT, "")
+            except RuntimeError:
+                pass
+
     def _worker(self, job: _ExecJob) -> None:
         """单作业线程主体：spawn → 读循环 → 收尾（发信号 + 起下一条）。
 
@@ -294,6 +315,10 @@ class PreviewCommandRunner(QObject):
         """
         code = _UNKNOWN_EXIT
         output = ""
+        publish(self._cwd, dict(kind="task_started", run_id=job.job_id, task_id=job.job_id,
+                               label=f"围栏 · {job.terminal_key}", log_path="",
+                               cancel=lambda: self.stop_current() if self.current_job_id() == job.job_id else False,
+                               shutdown=self.shutdown))
         try:
             try:
                 if len(job.command) > _INLINE_CMD_LIMIT:
@@ -303,6 +328,9 @@ class PreviewCommandRunner(QObject):
                 proc = self._spawn_safely(argv)
                 with self._lock:
                     self._current_proc = proc
+                    stopped_before_spawn = self._stop_flag or self._closed
+                if stopped_before_spawn:
+                    proc.close(force=True)
                 output, code = self._read_all(job, proc)
             except Exception as e:  # noqa: BLE001 - spawn/读循环任何异常都收敛成失败作业
                 output = f"[错误] 命令启动失败: {e}"
@@ -318,9 +346,16 @@ class PreviewCommandRunner(QObject):
                     pass
             # 落盘（best-effort；无项目目录 / 写失败 → 路径空）
             path = self._write_log(job, output, code) or "" if self._cwd else ""
+            publish(self._cwd, dict(kind="output", run_id=job.job_id, task_id=job.job_id, tail=output[-131072:]))
+            publish(self._cwd, dict(kind="task_finished", run_id=job.job_id, task_id=job.job_id,
+                                   exit_code=code, log_path=job.raw_log_path or path))
+            publish(self._cwd, dict(kind="finished", run_id=job.job_id, exit_code=code,
+                                   state="cancelled" if code == _STOPPED_EXIT else "succeeded" if code == 0 else "failed"))
             try:
                 self.job_output.emit(job.job_id, output)
                 self.job_finished.emit(job.job_id, code, path)
+            except RuntimeError:
+                pass  # owning preview/QObject was destroyed during process exit
             finally:
                 self._advance_queue()
 
@@ -333,6 +368,18 @@ class PreviewCommandRunner(QObject):
     def _read_all(self, job: _ExecJob, proc) -> tuple[str, int]:
         """读循环：读到 EOF/异常为止，返回 (累计输出, 退出码)。"""
         chunks: list[str] = []
+        matcher = ProblemMatcher(self._cwd or os.getcwd(), f"围栏 · {job.terminal_key}")
+        controls = ControlFilter()
+        retained = 0
+        raw_log = None
+        if self._cwd:
+            try:
+                directory = os.path.join(self._cwd, ".worknode", "output")
+                os.makedirs(directory, exist_ok=True)
+                job.raw_log_path = os.path.join(directory, f"{job.job_id}.raw.log")
+                raw_log = open(job.raw_log_path, "w", encoding="utf-8", newline="")
+            except OSError:
+                job.raw_log_path = ""
         last_emit = 0.0
         while True:
             try:
@@ -341,11 +388,37 @@ class PreviewCommandRunner(QObject):
                 break
             if not data:
                 continue
-            chunks.append(data)
+            if raw_log is not None:
+                try:
+                    raw_log.write(data)
+                except OSError:
+                    raw_log.close()
+                    raw_log = None
+                    job.raw_log_path = ""
+            cleaned = controls.feed(data)
+            if cleaned:
+                chunks.append(cleaned)
+            retained += len(cleaned)
+            while retained > 131072 and chunks:
+                excess = retained - 131072
+                if len(chunks[0]) <= excess:
+                    retained -= len(chunks.pop(0))
+                else:
+                    chunks[0] = chunks[0][excess:]
+                    retained -= excess
+            problems = matcher.feed(data)
+            if problems:
+                publish(self._cwd, dict(kind="problems", run_id=job.job_id, task_id=job.job_id, problems=problems))
             now = time.monotonic()
             if now - last_emit >= _EMIT_INTERVAL:
                 last_emit = now
                 self.job_output.emit(job.job_id, strip_output("".join(chunks)))
+                publish(self._cwd, dict(kind="output", run_id=job.job_id, task_id=job.job_id, tail=strip_output("".join(chunks))))
+        if raw_log is not None:
+            raw_log.close()
+        problems = matcher.feed("", final=True)
+        if problems:
+            publish(self._cwd, dict(kind="problems", run_id=job.job_id, task_id=job.job_id, problems=problems))
         with self._lock:
             stopped = self._stop_flag
             self._stop_flag = False
@@ -369,6 +442,8 @@ class PreviewCommandRunner(QObject):
             self._log_seq += 1
             seq = self._log_seq
         ts = time.strftime("%Y%m%d_%H%M%S")
+        if job.raw_log_path:
+            output = f"完整原始输出（含终端控制符）: {job.raw_log_path}\n\n" + output
         return write_exec_log(
             self._cwd, exec_log_filename(seq, job.terminal_key, ts),
             job.terminal_key, job.command, output, code,

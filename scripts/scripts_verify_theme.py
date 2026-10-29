@@ -83,6 +83,9 @@ for sel in (
     "QProgressBar#projectCardBar", "QProgressBar#projectCardBar::chunk",
     # 项目 Tab 任务/代码切换条（「代码开发」合并进「开始工作」后的新组件）
     "QWidget#workViewBar", "QPushButton#workViewPill", "QPushButton#workViewPill:checked",
+    # 工作产出三页入口卡片（docEntryCard 系列，objectName 主题化）
+    "QWidget#docEntryCard", "QWidget#docEntryCard:hover",
+    "QLabel#docEntryCardIcon", "QLabel#docEntryCardTitle", "QLabel#docEntryCardDesc",
 ):
     assert sel in qss_light, f"light QSS 缺选中器 {sel}"
     assert sel in qss_dark, f"dark QSS 缺选中器 {sel}"
@@ -135,6 +138,8 @@ class FakeApp:
 
     def setPalette(self, p):
         self.palette = p
+        active = theme.THEMES[theme.current_theme_name(self)]
+        assert p.color(QPalette.ColorRole.Window).name() == active.window_bg
 
     def setStyleSheet(self, q):
         self.stylesheet = q
@@ -165,8 +170,9 @@ assert settings.theme == "dark", f"load_settings 应读到 theme=dark, got {sett
 settings.theme = "light"
 cs.save_settings(settings)
 assert cs.load_settings().theme == "light", "theme 读写往返失败"
-# current_theme_name 读 settings.json（已被上面写成 light）
-assert theme.current_theme_name(app) == "light", theme.current_theme_name(app)
+# 已应用主题优先于磁盘配置；未应用时仍从配置读取。
+assert theme.current_theme_name(app) == "dark", theme.current_theme_name(app)
+assert theme.current_theme_name(FakeApp()) == "light"
 
 
 # ── 6. 关键控件已去框架级硬编码 ──
@@ -190,6 +196,23 @@ _hex_hits = _re.findall(r"#[0-9A-Fa-f]{3,8}\b", src_card)
 assert not _hex_hits, f"project_card 出现硬编码色值: {_hex_hits}"
 # 图标渐变来自 theme.project_icon_stylesheet（卡片只挂内联样式，不带色值）
 assert "project_icon_stylesheet" in src_card, "卡片图标未走 theme 渐变助手"
+# doc_entry_card（工作产出入口卡片）：配色全走 objectName + 主题 QSS，零十六进制色值
+src_doc_card = _src("ui/components/doc_entry_card.py")
+for obj in ("docEntryCard", "docEntryCardIcon", "docEntryCardTitle", "docEntryCardDesc"):
+    assert f'"{obj}"' in src_doc_card, f"doc_entry_card 缺 objectName {obj}"
+_hex_doc = _re.findall(r"#[0-9A-Fa-f]{3,8}\b", src_doc_card)
+assert not _hex_doc, f"doc_entry_card 出现硬编码色值: {_hex_doc}"
+# 工作产出包拆分后的新文件：面板/文档页/产物页/执行器零框架硬编码色；
+# pr_table 的状态四色是功能钉色（_PRTableModel._STATE_COLORS，对齐 AI 绿/会话紫
+# 的「功能色不随主题」惯例），只断言钉色未被改动
+for _wp in ("panel.py", "doc_page.py", "artifacts_page.py", "ai_runner.py",
+            "prompts.py", "pr_loader.py", "../archify_viewer.py"):
+    _src_wp = _src(f"ui/work_products/{_wp}")
+    _hex_wp = _re.findall(r"#[0-9A-Fa-f]{3,8}\b", _src_wp)
+    assert not _hex_wp, f"work_products 新文件出现硬编码色值: {_wp}: {_hex_wp}"
+src_pr_table = _src("ui/work_products/pr_table.py")
+for _c in ("#27ae60", "#8e44ad", "#e74c3c", "#7f8c8d"):
+    assert _c in src_pr_table, f"pr_table 钉色 {_c} 被改动"
 # start_work：banner 走 objectName，不再硬编码 #ebf5ff 背景
 src_start = _src("ui/start_work.py")
 assert "setObjectName(\"startBanner\")" in src_start

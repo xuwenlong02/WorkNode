@@ -1,7 +1,7 @@
 """AI 输出阶段的持久化标记；分析与开发可以反复交替。"""
 import re
 
-PHASE_TITLES = {"analysis": "思考与分析", "development": "开发修改", "summary": "总结"}
+PHASE_TITLES = {"analysis": "思考与分析", "development": "", "summary": "总结"}
 PHASE_RE = re.compile(r'(?:<p>\s*)?<!-- AI_PHASE:(analysis|development|summary|plain) -->(?:\s*</p>)?\s*')
 
 
@@ -29,7 +29,8 @@ def phase_for_change(record):
 def phase_open(phase):
     if phase == "analysis":
         return '<details class="ai-phase ai-phase-analysis"><summary>思考与分析</summary><div class="ai-phase-body">'
-    return f'<section class="ai-phase ai-phase-{phase}"><h3>{PHASE_TITLES[phase]}</h3><div class="ai-phase-body">'
+    heading = f'<h3>{PHASE_TITLES[phase]}</h3>' if PHASE_TITLES[phase] else ''
+    return f'<section class="ai-phase ai-phase-{phase}">{heading}<div class="ai-phase-body">'
 
 
 def wrap_output_phases(html):

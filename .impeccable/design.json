@@ -1,0 +1,238 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-18T12:00:00+08:00",
+  "extensions": {
+    "colorMeta": {
+      "indigo-ink": {
+        "displayName": "靛墨 Indigo Ink",
+        "role": "唯一主动作色（主按钮、选中态、进度条填充、聚焦描边）",
+        "canonical": "#4f46e5",
+        "tonalRamp": ["#1e1b4b", "#312e81", "#3730a3", "#4338ca", "#4f46e5", "#818cf8", "#c7d2fe", "#eef2ff"]
+      },
+      "indigo-mist-deep": {
+        "displayName": "靛雾深 Indigo Mist Deep",
+        "role": "选中态工作底色（菜单选中、筛选胶囊选中、信息徽章底）",
+        "canonical": "#e0e7ff"
+      },
+      "mist-white": {
+        "displayName": "雾白 Mist White",
+        "role": "窗口底色",
+        "canonical": "#f5f6fa",
+        "tonalRamp": ["#cbd5e1", "#d8dee6", "#e2e8f0", "#eef1f6", "#f5f6fa", "#f8f9fa", "#fcfcfd", "#ffffff"]
+      },
+      "graphite": {
+        "displayName": "石墨 Graphite",
+        "role": "正文文字 + 左导航底色（一色双职：既是墨也是板）",
+        "canonical": "#2c3e50",
+        "tonalRamp": ["#111827", "#1f2937", "#2c3e50", "#47607a", "#64748b", "#94a3b8", "#cbd5e1", "#f1f5f9"]
+      },
+      "hover-mist": {
+        "displayName": "悬浮雾 Hover Mist",
+        "role": "全局悬浮态通用底色",
+        "canonical": "#e2e8f0"
+      },
+      "signal-green": {
+        "displayName": "信号绿 Signal Green",
+        "role": "AI 运行中（功能色，不随主题）",
+        "canonical": "#10a37f",
+        "tonalRamp": ["#052e16", "#14532d", "#15803d", "#16a34a", "#22c55e", "#4ade80", "#bbf7d0", "#dcfce7"]
+      },
+      "session-purple": {
+        "displayName": "会话紫 Session Purple",
+        "role": "会话管理（功能色，不随主题）",
+        "canonical": "#6c5ce7",
+        "tonalRamp": ["#2e1065", "#4c1d95", "#5b21b6", "#6c5ce7", "#8b5cf6", "#a78bfa", "#c4b5fd", "#ede9fe"]
+      },
+      "stop-red": {
+        "displayName": "停止红 Stop Red",
+        "role": "危险与停止（功能色，不随主题；红只属于错误、危险与停止）",
+        "canonical": "#c0392b",
+        "tonalRamp": ["#450a0a", "#7f1d1d", "#b91c1c", "#c0392b", "#dc2626", "#f87171", "#fecaca", "#fee2e2"]
+      }
+    },
+    "typographyMeta": {
+      "headline": "内容面文档 h1 与大数值指标（20px/700/1.45）",
+      "title": "页面标题（18px/600）",
+      "card-title": "项目卡标题、横幅强调行（16px/700；横幅 15px）",
+      "body": "内容面正文，全产品的阅读主体（14px/400/1.6）",
+      "label": "卡片统计行与说明文字（12px，muted 灰）",
+      "tab-label": "页签与切换胶囊文字（13px/700）",
+      "badge-label": "状态徽章（11px/700）",
+      "mono": "代码块、路径、终端输出（Consolas 栈 13px）；外壳无显式 QFont，跟随系统默认"
+    },
+    "shadows": [
+      {
+        "name": "project-card",
+        "value": "0 2px 20px rgba(0,0,0,0.12)",
+        "usage": "首页项目卡矩阵的轻投影（QGraphicsDropShadowEffect blur 20 / offset (0,2) / alpha 30）；暗色主题下近不可见，层次交由卡片描边承担"
+      },
+      {
+        "name": "pill-hover",
+        "value": "0 1px 4px rgba(26,127,55,0.22)",
+        "usage": "执行胶囊 hover 贴地微投影（色相随终端身份色变）；全应用仅有的第二处也是最后一处阴影"
+      }
+    ],
+    "motion": [
+      {
+        "name": "state-color",
+        "value": ".15s ease",
+        "usage": "按钮/胶囊的 background、border、box-shadow 状态过渡（markdown_preview exec-btn）"
+      },
+      {
+        "name": "press-feedback",
+        "value": ".05s ease + translateY(1px)",
+        "usage": "按下回弹：active 时下压 1px、微投影清零（exec-btn :active）"
+      },
+      {
+        "name": "flow-pulse",
+        "value": "1.8s ease-out infinite",
+        "usage": "流水线「正在进行」节点圆的脉冲光圈（@keyframes flowPulse）——图上唯一的常驻动画：脉冲 = 有活正在干"
+      },
+      {
+        "name": "first-reveal",
+        "value": "1.6s",
+        "usage": "内容面首渲染遮罩的 CSS 兜底揭开动画（wb-auto-reveal，JS fonts.ready 揭开的主路径失效时兜底）"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "ref": "button-primary",
+      "refersTo": "#primaryBtn in ui/theme.py build_qss",
+      "html": "<button class=\"ds-btn-primary\">开始执行</button>",
+      "css": ".ds-btn-primary { background: #4f46e5; color: #ffffff; border: none; border-radius: 4px; padding: 8px 18px; font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer; transition: background-color .15s ease, transform .05s ease; } .ds-btn-primary:hover { background: #4338ca; } .ds-btn-primary:active { background: #3730a3; transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "ref": "button",
+      "refersTo": "QPushButton in ui/theme.py build_qss",
+      "variantOf": "button-primary",
+      "html": "<button class=\"ds-btn\">刷新</button> <button class=\"ds-btn\">取消</button>",
+      "css": ".ds-btn { background: #ffffff; color: #2c3e50; border: 1px solid #bdc3c7; border-radius: 4px; padding: 6px 14px; font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif; font-size: 13px; cursor: pointer; transition: background-color .15s ease; } .ds-btn:hover { background: #e2e8f0; } .ds-btn:active { background: #eef1f6; } .ds-btn:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "ref": "input",
+      "refersTo": "QLineEdit / QComboBox editable in ui/theme.py build_qss",
+      "html": "<input class=\"ds-input\" placeholder=\"搜索项目…\" />",
+      "css": ".ds-input { background: #ffffff; color: #2c3e50; border: 1px solid #bdc3c7; border-radius: 4px; padding: 4px 8px; font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif; font-size: 13px; } .ds-input::placeholder { color: #95a5a6; } .ds-input:hover { border-color: #4f46e5; } .ds-input:focus { border-color: #4f46e5; outline: none; }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "badge",
+      "ref": "badge-ok",
+      "refersTo": "#projectCardBadge[st=…] five states in ui/theme.py",
+      "html": "<span class=\"ds-badge ds-badge-ok\">运行中</span> <span class=\"ds-badge ds-badge-warn\">阻塞</span> <span class=\"ds-badge ds-badge-err\">报错</span> <span class=\"ds-badge ds-badge-info\">进行中</span> <span class=\"ds-badge ds-badge-idle\">空闲</span>",
+      "css": ".ds-badge { display: inline-block; border-radius: 8px; padding: 1px 8px; font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif; font-size: 11px; font-weight: 700; } .ds-badge-ok { background: #dcfce7; color: #15803d; } .ds-badge-warn { background: #fef3c7; color: #b45309; } .ds-badge-err { background: #fee2e2; color: #b91c1c; } .ds-badge-info { background: #e0e7ff; color: #4338ca; } .ds-badge-idle { background: #f3f4f6; color: #6b7280; }"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "ref": "chip-filter",
+      "refersTo": "#filterPill in ui/theme.py build_qss",
+      "html": "<button class=\"ds-chip\">全部</button> <button class=\"ds-chip\" aria-pressed=\"true\">进行中</button> <button class=\"ds-chip\">报错</button>",
+      "css": ".ds-chip { background: #ffffff; color: #2c3e50; border: 1px solid #bdc3c7; border-radius: 9px; padding: 3px 12px; font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif; font-size: 12px; cursor: pointer; transition: background-color .15s ease; } .ds-chip:hover { background: #e2e8f0; } .ds-chip[aria-pressed=\"true\"] { background: #e0e7ff; color: #4f46e5; border-color: #4f46e5; font-weight: 700; } .ds-chip:focus-visible { outline: 2px solid #4f46e5; outline-offset: 1px; }"
+    },
+    {
+      "name": "Project Card",
+      "kind": "card",
+      "ref": "card-project",
+      "refersTo": "#projectCard in ui/theme.py + ui/components/project_card.py",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-icon\">W</div><div class=\"ds-card-body\"><div class=\"ds-card-head\"><span class=\"ds-card-title\">WorkNode</span><span class=\"ds-badge ds-badge-ok\">运行中</span></div><div class=\"ds-card-time\">最近更新 3 分钟前</div><div class=\"ds-card-bar\"><i style=\"width:62%\"></i></div><div class=\"ds-card-stats\">12.4k tokens · 8 会话 · 23 次运行</div></div></div>",
+      "css": ".ds-card { display: flex; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; width: 340px; transition: border-color .15s ease; } .ds-card:hover { border-color: #4f46e5; } .ds-card-icon { width: 52px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #6366f1, #4338ca); color: #ffffff; font-size: 20px; font-weight: 700; } .ds-card-body { flex: 1; padding: 10px 12px; min-width: 0; } .ds-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .ds-card-title { font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif; font-size: 16px; font-weight: 700; color: #2c3e50; } .ds-card-time { font-size: 11px; color: #7f8c8d; margin-top: 2px; } .ds-card-bar { height: 6px; border-radius: 3px; background: #eef1f6; margin: 8px 0 6px; overflow: hidden; } .ds-card-bar i { display: block; height: 100%; border-radius: 3px; background: #4f46e5; } .ds-card-stats { font-size: 12px; color: #7f8c8d; } .ds-badge { display: inline-block; border-radius: 8px; padding: 1px 8px; font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif; font-size: 11px; font-weight: 700; } .ds-badge-ok { background: #dcfce7; color: #15803d; }"
+    },
+    {
+      "name": "Start Banner",
+      "kind": "banner",
+      "ref": "banner",
+      "refersTo": "#startBanner in ui/theme.py build_qss",
+      "html": "<div class=\"ds-banner\"><p class=\"ds-banner-title\">开始工作</p><p>当前项目：WorkNode · 选中步骤：# 3 适配补全</p></div>",
+      "css": ".ds-banner { background: #eef2ff; border: 1px solid #c7d2fe; border-left: 4px solid #4f46e5; border-radius: 8px; padding: 12px 16px; } .ds-banner-title { margin: 0 0 4px; color: #4f46e5; font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif; font-size: 15px; font-weight: 700; } .ds-banner p { margin: 0; color: #2c3e50; font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif; font-size: 13px; }"
+    },
+    {
+      "name": "Exec Pill",
+      "kind": "pill",
+      "ref": "exec-btn",
+      "refersTo": ".exec-btn.exec-btn-gitbash in ui/markdown_preview.py template CSS (lines 1674-1703)",
+      "html": "<button class=\"ds-pill-exec\">▶ 执行</button>",
+      "css": ".ds-pill-exec { background: #eaf6ec; color: #1a7f37; border: 1px solid rgba(26,127,55,.45); border-radius: 999px; padding: 2px 12px; font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif; font-size: 12px; cursor: pointer; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .05s ease; } .ds-pill-exec:hover { background: #d9f0de; border-color: #1a7f37; color: #146729; box-shadow: 0 1px 4px rgba(26,127,55,.22); } .ds-pill-exec:active { transform: translateY(1px); box-shadow: none; } .ds-pill-exec:focus-visible { outline: 2px solid #1a7f37; outline-offset: 1px; }"
+    },
+    {
+      "name": "Nav Sidebar",
+      "kind": "nav",
+      "ref": "nav-item-selected",
+      "refersTo": "#leftNav / QListWidget#leftNav in ui/theme.py build_qss",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item is-active\" href=\"#\">🛠 开始工作</a><a class=\"ds-nav-item\" href=\"#\">📦 工作产出</a><a class=\"ds-nav-item\" href=\"#\">📚 库管理</a><a class=\"ds-nav-item\" href=\"#\">🧩 SKILL管理</a></nav>",
+      "css": ".ds-nav { background: #2c3e50; padding: 8px; display: flex; flex-direction: column; gap: 2px; width: 180px; border-radius: 8px; } .ds-nav-item { display: block; color: #ecf0f1; padding: 12px; border-radius: 4px; text-decoration: none; font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif; font-size: 13px; transition: background-color .15s ease; } .ds-nav-item:hover { background: #34495e; } .ds-nav-item.is-active { background: #4f46e5; color: #ffffff; } .ds-nav-item:focus-visible { outline: 2px solid #818cf8; outline-offset: -2px; }"
+    },
+    {
+      "name": "Run Group Card",
+      "kind": "card",
+      "ref": "ai-run-group",
+      "refersTo": ".ai-run-group[data-color] in ui/markdown_preview.py + core/ai_module/ai_run_group.py RUN_COLORS",
+      "html": "<details class=\"ds-run-group\" open><summary><span class=\"ds-run-prefix\">🅰</span> 修复登录 Bug<span class=\"ds-run-status\">执行中</span></summary><div class=\"ds-run-body\">…AI 输出行…</div></details>",
+      "css": ".ds-run-group { border: 1px solid rgba(31,111,235,.33); border-radius: 8px; font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif; } .ds-run-group > summary { padding: 8px 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #2c3e50; } .ds-run-prefix { color: #1f6feb; font-weight: 700; } .ds-run-status { color: #1f6feb; font-size: 12px; margin-left: auto; } .ds-run-body { padding: 8px 12px; border-top: 1px solid rgba(31,111,235,.33); color: #2c3e50; font-size: 13px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "匠人工作台——工具就位、进度可见、随时可停",
+    "overview": [
+      "WorkNode 的气质是**匠人工作台**：一张收拾停当的台面——工具各就各位（左导航、Dock、胶囊切换），进行中的活计看得见进度（真进度条、流水线节点圆、run 分组卡），任何时刻都能安全叫停（停止按钮、类 PR 审阅卡、非阻塞确认卡）。视觉为此服务：沉稳克制、低饱和中性底，靛墨只在关键处落笔。",
+      "产品由两层表面构成：Qt/QSS 外壳（令牌系统在 `ui/theme.py`）与 QWebEngineView 内容面（HTML 模板）。外壳是台面，内容面是台上的工件——外壳保持安静，让 markdown、代码与 AI 输出永远是最醒目的一层。",
+      "明暗主题是同一张工作台的两种照明：白天（雾白 + 石墨 + 靛墨）与**夜班车间**（夜蓝底 + 亮靛，见 Colors 一节的映射表）。语义系统不变，只换光照——工具还是那些工具，活还是那件活。"
+    ],
+    "keyCharacteristics": [
+      "静控件、彩状态：控件静息态一律中性色，彩色只出现在状态与身份上",
+      "平嵌细线：结构由 1px 边线承载，全应用只有两处阴影",
+      "一支靛墨：唯一的主动作色，稀有是它的分量",
+      "双层表面：QSS 外壳安静退后，HTML 内容面承载体量",
+      "功能色不随主题：AI 绿、会话紫、停止红、终端强调色是「设备的颜色」，白天黑夜都一样"
+    ],
+    "rules": [
+      {
+        "name": "The 静控件彩状态 Rule",
+        "body": "控件静息态一律中性色；彩色只出现在状态（运行中、报错、阻塞）与身份（终端类型、项目、run 分组）上，绝不作装饰。想加一处颜色时，先问它是不是一个状态。",
+        "section": "Colors"
+      },
+      {
+        "name": "The One Indigo Rule",
+        "body": "靛墨是唯一主动作色，一屏之内大面积出现不超过一次。它的稀有正是它的分量——用多了，按钮就不再意味着「开始」。",
+        "section": "Colors"
+      },
+      {
+        "name": "The 工具退后 Rule",
+        "body": "界面文字尺寸带窄（11–20px），层级靠字重与灰阶完成；内容面（markdown 正文）永远比外壳醒目。需要更强层级时先加字重，再考虑加号。",
+        "section": "Typography"
+      },
+      {
+        "name": "The 平嵌细线 Rule",
+        "body": "结构由 1px 边线承载（控件描边铅线、卡片描边雾线），不用阴影表达层级。全应用只有两处阴影；想加第三处时，先回来撤销这个决定。",
+        "section": "Elevation & Depth"
+      },
+      {
+        "name": "The 胶囊即动作 Rule",
+        "body": "999px 全胶囊只保留给可执行动作——执行命令、本地执行、执行流程、停止；状态徽章（8px）与筛选胶囊（9px）用半胶囊。看到全胶囊，就应该可以点它跑起来。",
+        "section": "Shapes"
+      }
+    ],
+    "dos": [
+      "Do 用 1px 边线 + 中性底表达层级——结构靠铅线与雾线，不靠阴影",
+      "Do 把彩色留给状态与身份：运行中绿、报错红、进行中蓝、终端强调色、run 分组色、项目渐变",
+      "Do 保持功能色不随主题——AI 绿 #10a37f、会话紫 #6c5ce7、停止红 #c0392b 白天黑夜都一样",
+      "Do 暗色主题按「夜班车间」换表面：同语义、第二套照明（窗口 #1a1b26 / 面板 #24283b / 主动作 #6366f1）",
+      "Do 徽章一律软底同系深字，五种状态五对色，不加新对"
+    ],
+    "donts": [
+      "Don't 给控件加新的投影——全应用只有项目卡投影与胶囊悬停微投影两处",
+      "Don't 用靛墨作大面积背景或装饰；一屏之内主动作色大面积出现不超过一次",
+      "Don't 用红色作装饰或强调——红只属于错误、危险与停止（执行胶囊选绿色正是为了避开它）",
+      "Don't 拉大字号做层级——先加字重、再用灰阶；尺寸带守住 11–20px",
+      "Don't 把全胶囊（999px）用在不可执行的东西上——胶囊即动作",
+      "Don't 引入字体栈之外的外壳字体；内容面等宽永远走 Consolas 栈"
+    ]
+  }
+}

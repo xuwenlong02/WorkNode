@@ -4,8 +4,9 @@ import json
 import os
 
 from models.data_models import AppSettings
+from config.runtime_paths import data_root
 
-SETTINGS_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "settings.json")
+SETTINGS_FILE = str(data_root() / 'settings.json')
 
 
 def load_settings() -> AppSettings:
@@ -47,5 +48,6 @@ def save_settings(settings: AppSettings) -> None:
         "env_vars": settings.env_vars,
         "theme": settings.theme,
     }
+    os.makedirs(os.path.dirname(os.path.abspath(SETTINGS_FILE)), exist_ok=True)
     with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)

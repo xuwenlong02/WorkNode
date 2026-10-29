@@ -4,20 +4,59 @@ from PyQt6.QtGui import QAction
 from PyQt6.QtWidgets import QLabel, QStyle, QWidgetAction
 
 
-def plugin_context_actions(menu, info, *, children=(), row=-1):
+def copy_plugin_content(raw):
+    """Shared clipboard action for both the rendered icon and native menu."""
+    from PyQt6.QtWidgets import QApplication
+    from core.md_plugins.editing import plugin_body
+    try:
+        content = plugin_body(raw)
+    except ValueError:
+        return False
+    QApplication.clipboard().setText(content)
+    return True
+
+
+def plugin_context_actions(menu, info, *, children=(), row=-1, editable=True, paste_enabled=False, paste_inside=False):
     """Every plugin gets common actions before its own editing/container tools."""
     from core.md_plugins.plugin import get
     from core.md_plugins.templates import template_for
 
     actions = {}
-    for key, label in (('copy', '复制插件源码'), ('delete', '删除当前插件')):
+    actions['copy'] = menu.addAction('复制插件源码')
+    actions['copy'].setData('copy')
+    actions['copy_content'] = menu.addAction('复制内容')
+    actions['copy_content'].setData('copy_content')
+    if not editable:
+        return actions
+    for key, label in (('paste_before', '在此插件前粘贴'), ('paste_after', '在此插件后粘贴')):
         actions[key] = menu.addAction(label)
         actions[key].setData(key)
+        actions[key].setEnabled(paste_enabled)
+        if not paste_enabled:
+            actions[key].setToolTip('请复制完整的围栏插件源码；嵌套类型需符合目标容器要求')
+    if get(info) and get(info).container:
+        actions['paste_inside'] = menu.addAction('粘贴到插件内部')
+        actions['paste_inside'].setEnabled(paste_inside)
+        actions['paste_inside'].setToolTip('将剪贴板中的插件加入当前容器；任务列表会粘贴到所选任务正文中')
+    actions['delete'] = menu.addAction('删除当前插件')
     actions['delete'].setIcon(menu.style().standardIcon(QStyle.StandardPixmap.SP_TrashIcon))
     menu.addSeparator()
     for key, label in (('settings', '插件设置'), ('edit', '修改插件内容')):
+        if key == 'edit' and info in ('flowchart', 'flowchart_ai'):
+            label = '可视化编辑流程'
+        elif key == 'edit' and info == 'loop':
+            label = '可视化编排循环'
         actions[key] = menu.addAction(label)
         actions[key].setData(key)
+    from core.md_plugins.content_parameters import content_parameter_names
+    if 'prompt' in content_parameter_names(info):
+        actions['prompt'] = menu.addAction('设置提示词')
+        actions['prompt'].setData('prompt')
+        actions['prompt'].setToolTip('编辑当前循环的每项提示词，或当前引用的私有目标')
+    if info in ('flowchart', 'flowchart_ai', 'loop'):
+        actions['content'] = menu.addAction('修改插件内容')
+        actions['content'].setData('content')
+    actions['settings'].setToolTip('设置插件参数；循环可设置队列元素、容器类型和并发数')
 
     plugin = get(info)
     if plugin and plugin.name == 'tasklist':
@@ -46,7 +85,7 @@ def add_plugin_menu_item(menu, template):
     label = QLabel(description, menu)
     label.setObjectName('mutedText')
     label.setTextFormat(Qt.TextFormat.PlainText)
-    label.setContentsMargins(24, 0, 24, 6)
+    label.setContentsMargins(36, 0, 16, 6)
     note = QWidgetAction(menu)
     note.setText(description)
     note.setProperty('pluginMenuDescription', True)

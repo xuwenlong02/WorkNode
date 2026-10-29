@@ -4,13 +4,12 @@
 （此前在 md_plugins 注册表与 ``flowchart_ai._EXEC_FENCE_RE`` 各有一份拷贝，
 本地执行按钮是第三个消费方——再造一份拷贝必漂移）。
 
-判界规则与 ``task_list._FenceState`` / ``md_plugins.process._PLUGIN_FENCE_RE``
-同源：**裸的、等长的、同种**反引号行才算关闭——外层 4 反引号载体里嵌套的
-3 反引号块（tasklist 任务正文里的 exec 围栏）不会被误切。
+判界规则由共享扫描器统一处理：容器中的围栏按层配对，命令正文保持字面内容。
 """
 
 from __future__ import annotations
 
+from .fences import iter_fences
 import re
 
 # 别名（围栏 info string）→ 终端类型（preview_exec.compose_argv 的取值）。
@@ -30,16 +29,6 @@ EXEC_TERMINAL_ALIASES: dict[str, str] = {
 # `OUT: 路径` 行（预期产物标注，不当作命令执行）——与 builtins._exec_internal
 # 既有语义一致：只剥「带内容」的 OUT: 行，剥后把 3+ 连续空行压成一个。
 _OUT_LINE_RE = re.compile(r"^[ \t]*OUT:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
-
-# 围栏开行：````` ```lang `````（反引号一串 + 可选 info 单 token + 可选 ``{...}``
-# 参数区——新语法 `` ```wsl { output: "p" } `` 与渲染插件同一形态，不认参数区
-# 会漏提取命令、本地执行按钮消失）；波浪号围栏不是插件系统的载体
-# （process._PLUGIN_FENCE_RE 只认反引号），这里保持一致。
-_FENCE_OPEN_SCAN_RE = re.compile(
-    r"^[ \t]*(?P<mark>`{3,})[ \t]*(?P<info>[A-Za-z0-9_]+)?"
-    r"(?P<args>[^\r\n]*)$"
-)
-
 
 def strip_out_lines(code: str) -> str:
     """剥掉命令文本里的 ``OUT: 路径`` 行（直发 shell 会语法报错）。
@@ -63,30 +52,18 @@ def extract_exec_fences(md: str) -> list[tuple[str, str]]:
       tasklist 载体里的 ```gitbash 属于该任务的本地执行按钮，不属于外层文档）。
     - 未闭合围栏取到文件末尾（与 ``task_list.extract_tasklist_fences`` 一致）。
     """
-    lines = md.splitlines()
     out: list[tuple[str, str]] = []
-    i = 0
-    n = len(lines)
-    while i < n:
-        m = _FENCE_OPEN_SCAN_RE.match(lines[i])
-        if m is None:
-            i += 1
+    for block in iter_fences(md):
+        if not block['mark'].startswith('`'):
             continue
-        mark = m.group("mark")
-        info = m.group("info") or ""
-        j = i + 1
-        while j < n and lines[j].strip() != mark:
-            j += 1
-        terminal = EXEC_TERMINAL_ALIASES.get(info, "")
+        terminal = EXEC_TERMINAL_ALIASES.get(block['info'], "")
         if terminal:
             from .params import parse_info_rest
             try:
-                parse_info_rest(m.group('args'))
+                parse_info_rest(block['args'])
             except ValueError:
-                i = j + 1
                 continue
-            code = "\n".join(lines[i + 1:j])
+            code = "\n".join(block['body'].splitlines())
             if code.strip() and not _OUT_LINE_RE.search(code):
                 out.append((terminal, code))
-        i = j + 1
     return out

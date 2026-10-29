@@ -56,6 +56,8 @@ class MarkdownPreview(QWidget):
     # (流水线名, 任务标题, 节点 id, 状态名) / (流水线名, 任务标题) —— 状态跟随调用处
     flow_toggle_requested = pyqtSignal(str, str, str, str)
     flow_run_requested = pyqtSignal(str, str)
+    # ↻ 重新执行（真实现 ui/markdown_preview.py / schedule_editor 同名信号）
+    flow_restart_requested = pyqtSignal(str, str)
     # 循环语句插件（core/md_plugins/loop*）的动作请求 (loop_key, action)
     loop_action_requested = pyqtSignal(str, str)
     task_run_requested = pyqtSignal(str)
@@ -68,6 +70,9 @@ class MarkdownPreview(QWidget):
         super().__init__()
 
     def clear(self):
+        pass
+
+    def set_execution_scope(self, scope):
         pass
 
     def enable_inline_edit(self):
@@ -789,7 +794,7 @@ ok("on_usage=" in dispatch_body, "run_ai 传了 on_usage 回调（用量落盘�
 ok("self._record_usage(" in dispatch_body, "on_usage 指向 _record_usage")
 rec_body = func_src(src, "_record_usage")
 ok("ai_usage.append_usage(" in rec_body, "_record_usage 追加到 usage.jsonl")
-ok("ai_config.compute_cost(" in rec_body,
+ok("usage_cost(" in rec_body,
    "落盘前按项目单价重算费用（与「用量统计」同口径）")
 ok("try" in rec_body and "except" in rec_body, "写盘失败不影响 run（有兜底）")
 

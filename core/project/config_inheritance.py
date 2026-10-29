@@ -98,6 +98,9 @@ def inherit_parent_config(project_dir: str, parent_dir: str | None = None) -> Pa
         raise ValueError('父项目不可用：' + str(parent))
     source = _read(parent / '.worknode/settings.yaml')
     source.pop(_META, None)
+    # Available connections are global; activating one is a project decision.
+    source['mcp_servers'] = []
+    source['selected_mcp_servers'] = []
     source = merge_config(to_dict(default_config()), source)
     destination = Path(project_dir) / '.worknode/settings.yaml'
     local = _read(destination)

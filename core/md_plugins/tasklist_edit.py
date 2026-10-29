@@ -1,7 +1,7 @@
 """Edit a single tasklist source block by row, not by potentially duplicate title."""
 import re
 
-from core.markdown.fences import FenceState as _FenceState
+from core.md_plugins.fences import FenceState as _FenceState
 from core.md_plugins.task_list import (
     STATUS_AI_DONE, extract_tasklist_fences, match_task_item, parse_task_sections,
     parse_tasklist_fences, replace_task_mark, split_task_sections,

@@ -41,12 +41,13 @@ class MarkdownPlugin:
     aliases: tuple[str, ...] = ()
     css: str = ""
     js: str = ""
-    # Optional pure execution-plan compiler and instance renderer. Containers
+    # Optional pure execution-plan compiler. Containers
     # dispatch through these capabilities, never through plugin-name switches.
     compile: Optional[Callable] = None
-    render_instance: Optional[Callable] = None
     # Discovery can descend into any registered container without name switches.
     container: bool = False
+    # Content-bearing plugins can nest code fences without compiling children.
+    nested_fences: bool = False
 
 
 @dataclass

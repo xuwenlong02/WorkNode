@@ -6,7 +6,7 @@
     html = md_lib.markdown(prose, ...)               # 剩余标准 markdown 照常渲染
     html = restore_plugin_tokens(html, tokens)       # token 替换回插件 HTML
 
-性能约束（勿回退）：extract / restore 均**单次正则扫描**，不逐项 .replace()——
+性能约束（勿回退）：extract / restore 均单次扫描，不逐项 .replace()——
 大文档（实测 ai_out.md 可达 1.7MB）+ 大量插件围栏时逐项替换是 O(K·N) 平方级，
 会把 UI 线程冻结几十秒（对齐 _restore_code_blocks 的已修复问题）。
 
@@ -15,7 +15,6 @@
 """
 
 import re
-import base64
 from dataclasses import replace
 from html import escape
 
@@ -23,30 +22,10 @@ import markdown as md_lib
 
 from .params import parse_info_rest
 from .plugin import PluginContext, get
+from .fences import iter_plugin_fences, validate_nested_fences
+from .presentation import render_plugin_body, wrap_plugin_html
 
-# 匹配围栏：```info [参数区或裸参数] \n content ```。info 只允许 [A-Za-z0-9_]，匹配注册
-# 插件才处理；info 之后、换行之前的剩余部分由 params.parse_info_rest 统一切分：
-# `{key: value}` 参数区 → ctx.args（dict），裸参数会报错。
-# 支持变长反引号（外层 >=3，闭合与开口同长），让「外层围栏内嵌套另一个围栏」能正确
-# 切分：外层用更多反引号（如 `` ````` ``），内层用更少（ ```
-# ），外层 body 完整包含内层，不提前截断。
-# **开行与闭行都锚定行首（MULTILINE `^[ \t]*`），闭行必须是「裸的、等长的、整行只有
-# 反引号」（`(?![^\r\n])` = 行尾即止）**——与 _FenceState / task_list 扫描器同一条规则。
-# 此前闭行不锚定行首，正文里**行中出现** ``` （如 `cd x // 见```备注` 的注释）会被
-# 当成闭合、把围栏从中间截断（用户报过「// 也导致被截断」）；开行同理，行中的
-# `` ```word `` 不再被误当插件开行。闭合候选后跟反引号/其他字符时同样拒绝——更长
-# 反引号串（5 个）不会被拆成 4+1 误判闭合。
-# 非贪婪（[\s\S]*?），但遇到嵌套内层围栏（数量少于外层）时仍完整归属外层 body。
-# args **排除换行**：参数永远不可能吞掉嵌套围栏的边界。`\r?\n` 让 CRLF 文档
-# 也能提取（旧写法 `[ \t]*\n` 匹配不了 `\r\n`）。
-_PLUGIN_FENCE_RE = re.compile(
-    r"^[ \t]*(?P<mark>`{3,})(?P<info>[A-Za-z0-9_-]+)(?P<args>[^\r\n]*)\r?\n"
-    r"(?P<body>[\s\S]*?)"
-    r"^[ \t]*(?P=mark)[ \t]*(?![^\r\n])",
-    re.MULTILINE,
-)
-
-_DEFAULT_EXTENSIONS = ["extra", "tables", "fenced_code", "toc", "sane_lists"]
+_DEFAULT_EXTENSIONS = ["extra", "tables", "fenced_code", "toc", "sane_lists", "nl2br"]
 
 
 def extract_plugin_fences(
@@ -69,7 +48,7 @@ def extract_plugin_fences(
     """
     tokens: list[tuple[str, str]] = []
 
-    def _repl(m: re.Match) -> str:
+    def _repl(m) -> str:
         info = m.group("info")
         plugin = get(info)
         if plugin is None:
@@ -83,10 +62,12 @@ def extract_plugin_fences(
         try:
             if ctx.render_depth >= 16:
                 raise ValueError('插件渲染嵌套超过 16 层')
+            validate_nested_fences(m)
             args, raw = parse_info_rest(m.group("args"))
             child = replace(ctx, args=args, raw_args=raw, render_depth=ctx.render_depth+1,
-                            instance_path=ctx.instance_path+(str(m.start()),) if ctx.instance_path else ())
-            html = plugin.render(content, child)
+                            instance_path=ctx.instance_path+(str(m.start()),) if ctx.instance_path else (),
+                            instance_plan={}, instance_states={})
+            html = render_plugin_body(plugin, content, child)
         except ValueError as exc:
             html = ('<div class="plugin-syntax-error" role="alert" '
                     'style="color:#dc2626;border:1px solid #dc2626;padding:12px;border-radius:6px">'
@@ -94,17 +75,19 @@ def extract_plugin_fences(
                     f'<p>{escape(str(exc))}</p><pre>{escape(m.group(0))}</pre></div>')
         if not html:
             return ""  # 插件渲染为空（无内容）则不占位
-        source = base64.b64encode(m.group(0).encode('utf-8')).decode('ascii')
-        container = 'true' if plugin.container else 'false'
-        html = f'<div data-wb-plugin-source="{source}" data-wb-plugin-container="{container}">{html}</div>'
+        html = wrap_plugin_html(m.group(0), html, container=plugin.container)
         token = f"<!-- MDPLUGIN_{len(tokens)} -->"
         tokens.append((token, html))
         if token_spans is not None:
             token_spans.append((m.start(), m.end()))
         return token
 
-    prose = _PLUGIN_FENCE_RE.sub(_repl, md)
-    return prose, tokens
+    parts, cursor = [], 0
+    for match in iter_plugin_fences(md):
+        parts.extend((md[cursor:match.start()], _repl(match)))
+        cursor = match.end()
+    parts.append(md[cursor:])
+    return ''.join(parts), tokens
 
 
 def restore_plugin_tokens(html: str, tokens: list[tuple[str, str]]) -> str:

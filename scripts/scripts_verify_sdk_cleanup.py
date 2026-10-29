@@ -2,6 +2,8 @@
 import asyncio
 import sys
 import unittest
+import tempfile
+from claude_agent_sdk import ClaudeAgentOptions
 from pathlib import Path
 from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -10,6 +12,11 @@ from core.ai_module.config import ClaudeConfig
 
 
 class CleanupTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.options = ClaudeAgentOptions(cwd=folder.name)
+
     def sdk(self, events, *, wait=False):
         class SDK:
             async def __aenter__(self):
@@ -31,29 +38,29 @@ class CleanupTests(unittest.TestCase):
     def test_final_result_closes_stream_before_disconnect(self):
         events = []
         client = ClaudeAIClient()
-        with patch('core.ai_module.client.ClaudeSDKClient', return_value=self.sdk(events)), \
-             patch('core.ai_module.client.handle_result_message'):
-            asyncio.run(client._run_query('test', None, Mock(), Mock()))
+        with patch('core.ai_module.claude.client.ClaudeSDKClient', return_value=self.sdk(events)), \
+             patch('core.ai_module.claude.client.handle_result_message'):
+            asyncio.run(client._run_query.__wrapped__(client, 'test', self.options, Mock(), Mock()))
         self.assertEqual(events, ['stream closed', 'disconnect'])
 
     def test_idle_timeout_closes_stream_before_disconnect(self):
         events = []
         client = ClaudeAIClient()
         client._STREAM_IDLE_GRACE = .01
-        with patch('core.ai_module.client.ClaudeSDKClient', return_value=self.sdk(events, wait=True)):
-            asyncio.run(client._run_query('test', None, Mock(), Mock()))
+        with patch('core.ai_module.claude.client.ClaudeSDKClient', return_value=self.sdk(events, wait=True)):
+            asyncio.run(client._run_query.__wrapped__(client, 'test', self.options, Mock(), Mock()))
         self.assertEqual(events, ['stream closed', 'disconnect'])
 
     def test_cancel_waiting_stream_closes_before_disconnect(self):
         events = []
         client = ClaudeAIClient()
         async def run():
-            task = asyncio.create_task(client._run_query('test', None, Mock(), Mock()))
+            task = asyncio.create_task(client._run_query.__wrapped__(client, 'test', self.options, Mock(), Mock()))
             await asyncio.sleep(.01)
             task.cancel()
             with self.assertRaises(asyncio.CancelledError):
                 await task
-        with patch('core.ai_module.client.ClaudeSDKClient', return_value=self.sdk(events, wait=True)):
+        with patch('core.ai_module.claude.client.ClaudeSDKClient', return_value=self.sdk(events, wait=True)):
             asyncio.run(run())
         self.assertEqual(events, ['stream closed', 'disconnect'])
 

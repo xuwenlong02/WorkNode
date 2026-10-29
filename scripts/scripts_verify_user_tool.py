@@ -218,7 +218,7 @@ def test_wiring_sources() -> None:
     eq("ClaudeConfig.enable_user_tool 默认 True", c.enable_user_tool, True)
     check("ClaudeConfig.mcp_prompts 默认 None", c.mcp_prompts is None)
 
-    client_src = _read(os.path.join(_ROOT, "core", "ai_module", "client.py"))
+    client_src = _read(os.path.join(_ROOT, "core", "ai_module", "claude", "client.py"))
     check("client 注册 gated on enable_user_tool + on_ask_user",
           "if config.enable_user_tool and config.on_ask_user:" in client_src)
     check("client 从 mcp_prompts 取 user 作工具描述",

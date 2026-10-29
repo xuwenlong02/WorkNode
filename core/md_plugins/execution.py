@@ -1,9 +1,9 @@
 """Registry-driven composition and isolated document instances (no Qt)."""
 
 from dataclasses import replace
-from html import escape
 import re
-from .plugin import get, PluginContext
+from .fences import fence_end, match_plugin_fence, validate_nested_fences
+from .plugin import get
 from .params import parse_info_rest
 
 
@@ -93,7 +93,7 @@ def compile_document(text, ctx):
 
     def flush():
         nonlocal title
-        content = "\n".join(prose).strip()
+        content = task_prose("\n".join(prose))
         if content:
             name = title or "任务"
             parts.append(
@@ -112,7 +112,7 @@ def compile_document(text, ctx):
     # Each ### section is a separate task. Only its non-plugin prose is shared
     # with the plugins it contains; sibling plugin bodies remain private.
     from .prompt_context import task_prose
-    from core.markdown.fences import FenceState
+    from core.md_plugins.fences import FenceState
     fence = FenceState()
     starts = [0]
     for index, line in enumerate(lines):
@@ -128,13 +128,12 @@ def compile_document(text, ctx):
     while i < len(lines):
         marker = re.match(r"^\s*(`{3,}|~{3,})(.*)$", lines[i])
         if marker:
-            end = i + 1
-            while end < len(lines) and lines[end].strip() != marker[1]:
-                end += 1
+            end = fence_end(lines, i)
             if end == len(lines):
                 raise ValueError("未闭合代码围栏")
             head = re.match(r"([\w-]+)(.*)", marker[2].strip())
             if head and get(head[1]) and marker[1].startswith("`"):
+                validate_nested_fences(match_plugin_fence('\n'.join(lines[i:end + 1])))
                 flush()
                 args, _ = parse_info_rest(head[2])
                 plan = compile_plugin(head[1], "\n".join(lines[i + 1 : end]), args, ctx)
@@ -160,66 +159,6 @@ def compile_document(text, ctx):
 
 
 def render_plan(plan, ctx):
-    from .process import render_markdown
-    from .loop import substitute
-
-    if len(ctx.instance_path) > 32:
-        raise ValueError("插件渲染嵌套超过 32 层")
-    labels = {
-        "pending": "未开始",
-        "running": "执行中",
-        "done": "已完成",
-        "confirmed": "人工确认完成",
-        "manual_running": "进行中（人工）",
-        "blocked": "阻塞",
-        "failed": "失败",
-        "interrupted": "中断待重试",
-    }
-
-    def resolve(value):
-        if isinstance(value, str):
-            return substitute(
-                value,
-                ctx.variables.get("item", ""),
-                ctx.variables.get("index", 1),
-                ctx.variables.get("total", 1),
-            )
-        if isinstance(value, dict):
-            return {k: resolve(v) for k, v in value.items()}
-        if isinstance(value, list):
-            return [resolve(v) for v in value]
-        return value
-
-    parts = []
-    for index, view in enumerate(plan.get("views", [])):
-        path = ctx.instance_path + (str(index),)
-        states = {
-            local: ctx.instance_states.get(global_id, "pending")
-            for local, global_id in view["bindings"].items()
-        }
-        child = replace(
-            ctx,
-            args=resolve(view["args"]),
-            instance_path=path,
-            instance_states=states,
-            instance_plan=view,
-        )
-        body = resolve(view["body"])
-        plugin = get(view["plugin"]) if view["plugin"] else None
-        if plugin:
-            render = plugin.render_instance or plugin.render
-            html = render(body, child)
-        else:
-            html = render_markdown(body, child)
-            if view.get("children"):
-                html += render_plan({"views": view["children"]}, child)
-        badges = " ".join(
-            f'<span data-instance-state="{escape(s,quote=True)}">{escape(n)}：{escape(labels.get(s,s))}</span>'
-            for n, s in states.items()
-        )
-        if not plugin or not plugin.render_instance:
-            html = f'<fieldset disabled style="border:0;padding:0;margin:0">{html}</fieldset>'
-        parts.append(
-            f'<section data-plugin-instance="{escape("/".join(path),quote=True)}"><div>{badges}</div>{html}</section>'
-        )
-    return "".join(parts)
+    # Compatibility entry point; compilation and presentation stay separate.
+    from .instance_render import render_plan as render
+    return render(plan, ctx)

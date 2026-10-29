@@ -9,7 +9,7 @@
 ------------------
 ``ClaudeAIClient.run()`` 开头是 ``if self.is_running(): self.stop()`` —— 同一
 ``client_key``（= workspace.key）上并发起 run 会**杀掉前一个**。故必须等前一个
-``on_finished`` 才起下一个（本执行器全程用同一个 client_key，节点间共享会话）。
+``on_finished`` 才起下一个。当前实现每次 run 使用独立 client key，节点间共享会话。
 
 退出码不可信（关键）
 --------------------
@@ -17,6 +17,11 @@
 （``core/ai_module/client.py`` 的 ``_emit_error`` 是 ``on_finished(1 if text else 0)``）。
 故 ``_on_node_finished`` **先查 ``_stop_requested``，再看退出码**——否则用户中途一按
 「停止」就会把没跑完的节点写回 ``[🤖]`` 并继续跑下一个（虚假进度）。
+退出码为 0 也必须校验当前执行 ID 的 pipeline_result。**验收未通过不再中止**
+（用户拍板「验收不通过最后汇报就行了」）：run 失败、缺少声明或验收项未通过都
+记入 ``failures`` 清单、节点状态保持「正在进行」（不写回 AI完成），**跳过并继续
+后续节点**，计划跑完后统一汇报。只有验收通过才写回 AI完成、保存结论并启动下一
+节点；结构性守卫（停止、指纹过期、预检不过、写回失败、看门狗）仍然立即中断。
 
 会话过长自愈
 ------------
@@ -24,7 +29,7 @@
 ``core/ai_module/constants.is_prompt_too_long``）：回调返回 True 表示已把该流水线
 的会话重置（节点结论仍在盘上），执行器**以新会话重跑同一节点**（index 不推进）。
 **同一节点只自动重置一次**（``_session_reset_nodes``）——新会话再失败说明是节点
-提示词本身过长，重跑无用，照常中断。
+提示词本身过长，重跑无用，记为失败并继续后续节点（最后统一汇报）。
 
 
 看门狗默认关闭
@@ -38,11 +43,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Callable, Optional
+from uuid import uuid4
 
 from PyQt6.QtCore import QObject, QTimer
 
 from core.md_plugins.flowchart_ai import FlowChart, FlowNode, chart_label, node_skip_reason
 from core.md_plugins.task_list import STATUS_AI_DONE, STATUS_IN_PROGRESS
+from core.ai_module.execution_completion import (
+    completion_instruction, execution_conclusion, parse_execution_completion,
+)
 
 # ———— 执行阶段 ————
 IDLE = "idle"        # 未启动
@@ -93,7 +102,10 @@ class PipelineRunner(QObject):
         compose: ``(plan) -> user_prompt``，组该节点的提示词（调用方调
             ``core.md_plugins.flowchart_ai.render_pipeline_for_node``，带 goal/前序结论）
         launch: ``(plan, prompt, on_finished) -> None``，真正起一次 AI run；
-            ``on_finished`` 会在主线程被调一次（退出码 + 错误文本，空串 = 无错误）
+            ``on_finished(code, error_text, result_text)`` 在主线程交回调用状态和最终答复。
+            code=0 仍须通过本次节点的 pipeline_result 验收；验收未通过**不中止**——
+            记入 ``failures``、跳过该节点，计划跑完后统一汇报（见 ``finished``）。
+        node_completed: ``(node_id, conclusion)``，仅在验收通过且状态写回成功后调用。
         write_back: ``(node_id, status) -> bool``，写回状态；**返回 False = 文本没变**
             （调用块不存在，即调用处的 ```flow_status``` 清单被删/改名），
             执行器据此中断而非假装成功
@@ -102,7 +114,10 @@ class PipelineRunner(QObject):
             返回 False 则**不烧一次 run** 直接中断
         log: ``(text) -> None``
         progress: ``(done, total, node_id) -> None``
-        finished: ``(reason, ok) -> None``，**恰好调用一次**
+        finished: ``(reason, ok) -> None``，**恰好调用一次**。``ok=False`` 兼表两种
+            收场：① 被守卫/用户打断（``runner.completed_all`` 为 False）；② 计划内
+            节点已全部尝试、但有节点未通过验收（``completed_all`` 为 True 且
+            ``runner.failures`` 非空——宿主据此显示 ⚠️ 汇总而非 ⛔ 中断）。
         session_reset: ``(node_id, error_text) -> bool``，节点失败时的会话自愈回调：
             返回 True = 宿主已重置该流水线的会话（如 400 会话过长，节点结论保留），
             执行器以新会话**重跑同一节点**；同一节点只自愈一次。None = 不自愈。
@@ -114,7 +129,7 @@ class PipelineRunner(QObject):
         chart: FlowChart,
         *,
         compose: Callable[[NodePlan], str],
-        launch: Callable[[NodePlan, str, Callable[[int, str], None]], None],
+        launch: Callable[[NodePlan, str, Callable[..., None]], None],
         write_back: Callable[[str, str], bool],
         read_fingerprint: Callable[[], str],
         check_prompt: Optional[Callable[[str], tuple[bool, str]]] = None,
@@ -122,6 +137,7 @@ class PipelineRunner(QObject):
         progress: Optional[Callable[[int, int, str], None]] = None,
         finished: Optional[Callable[[str, bool], None]] = None,
         session_reset: Optional[Callable[[str, str], bool]] = None,
+        node_completed: Optional[Callable[[str, str], None]] = None,
         node_timeout_ms: int = 0,
         parent: Optional[QObject] = None,
     ):
@@ -136,21 +152,26 @@ class PipelineRunner(QObject):
         self._progress_cb = progress
         self._finished_cb = finished
         self._session_reset_cb = session_reset
+        self._node_completed_cb = node_completed
         self._node_timeout_ms = max(0, int(node_timeout_ms or 0))
 
         self.plans: list[NodePlan] = []
         self.skips: list[str] = []
         self.phase = IDLE
-        self.index = 0            # 已完成的节点数
+        self.index = 0            # 已处理（完成或跳过）的节点数
         self._awaiting = False    # 已 launch、等 on_finished
         self._stop_requested = False
         self._current_id = ""     # 在飞节点的 id（日志/停止提示用）
         self._start_fingerprint = ""
         self._watchdog: Optional[QTimer] = None
+        # 验收未通过的节点（node_id, 原因）——不中止，计划跑完后统一汇报
+        self._failures: list[tuple[str, str]] = []
+        self._ran_to_end = False  # 计划内节点是否已全部尝试（区别于守卫/用户中断）
         # 每次 launch 自增的代号：回调按代号认领，**上一个节点的迟到回调不会被
         # 当成当前节点的完成**（只按 phase/_awaiting 判断挡不住——下一个节点已经
         # 在飞时 phase 又是 WAITING，迟到的 code 0 会被误认成它的成功）
         self._generation = 0
+        self._receipt_id = ''
         # 已按「会话过长」自愈重跑过的节点 id（同节点只自愈一次，防死循环——
         # 新会话再失败说明节点提示词本身过长，重跑无用）
         self._session_reset_nodes: set[str] = set()
@@ -182,9 +203,31 @@ class PipelineRunner(QObject):
     def label(self) -> str:
         return chart_label(self.chart)
 
+    @property
+    def failures(self) -> list[tuple[str, str]]:
+        """未通过验收的节点清单 ``[(node_id, 原因)]``（执行中已逐条 ⚠️ 记过日志）。
+
+        副本——调用方拿到的是快照，不会随执行继续变化。
+        """
+        return list(self._failures)
+
+    @property
+    def completed_all(self) -> bool:
+        """计划里的节点是否已**全部尝试**（含失败跳过）——区别于守卫/用户打断。
+
+        宿主据此区分 ⚠️「跑完了但有节点没通过」与 ⛔「中断了」。
+        """
+        return self._ran_to_end
+
     def start(self) -> None:
         """开始执行（幂等：已在跑/已结束时忽略）。"""
         if self.phase != IDLE:
+            return
+        from core.md_plugins.flowchart_graph import validated_node_order
+        try:
+            validated_node_order(self.chart)
+        except ValueError as exc:
+            self._halt(str(exc))
             return
         self.plans, self.skips = build_node_plan(self.chart)
         total = len(self.plans)
@@ -229,6 +272,12 @@ class PipelineRunner(QObject):
         if self._log_cb is not None:
             self._log_cb(text)
 
+    def _plan_is_current(self) -> bool:
+        if self._read_fingerprint() == self._start_fingerprint:
+            return True
+        self._halt("流水线内容或技能规则已变更，计划已过期，执行中止（可重新点「▶ 执行流程」）")
+        return False
+
     def _launch_current(self) -> None:
         """启动当前节点（守卫顺序勿改：先停止，再指纹，再预检）。
 
@@ -240,8 +289,7 @@ class PipelineRunner(QObject):
             return
         if self.index >= len(self.plans):
             return
-        if self._read_fingerprint() != self._start_fingerprint:
-            self._halt("流水线内容已变更，计划已过期，执行中止（可重新点「▶ 执行流程」）")
+        if not self._plan_is_current():
             return
         plan = self.plans[self.index]
         # 先写「正在进行」再组提示词：块上立刻可见进度，且 AI 收到的「完整流程」
@@ -250,6 +298,8 @@ class PipelineRunner(QObject):
         if not self._write_back(plan.id, STATUS_IN_PROGRESS):
             self._log(f"ℹ 节点「{plan.id}」状态已是「正在进行」，无需改写")
         prompt = self._compose(plan)
+        self._receipt_id = uuid4().hex
+        prompt += '\n\n' + completion_instruction('pipeline_result', self._receipt_id)
         if self._check_prompt is not None:
             ok, message = self._check_prompt(prompt)
             if not ok:
@@ -270,7 +320,7 @@ class PipelineRunner(QObject):
         gen = self._generation
         self._launch(
             plan, prompt,
-            lambda code, err, _g=gen: self._on_node_finished(code, err, _g),
+            lambda code, err='', result='', _g=gen: self._on_node_finished(code, err, _g, result),
         )
 
     def _arm_watchdog(self) -> None:
@@ -289,12 +339,13 @@ class PipelineRunner(QObject):
             self._watchdog.deleteLater()
             self._watchdog = None
 
-    def _on_node_finished(self, code: int, error_text: str = "", generation: int = 0) -> None:
+    def _on_node_finished(self, code: int, error_text: str = "", generation: int = 0,
+                          result: str = "") -> None:
         """节点结束（AI run 的 on_finished：退出码 + 错误文本）。
 
         迟到/重复的回调直接忽略。错误文本用于两处：① 交给 ``session_reset``
-        自愈回调（400 会话过长 → 重置会话重跑本节点）；② 不自愈时拼进中断
-        原因——用户在 ⛔ 行与预览块上直接看到真实报错，不再只有「退出码 1」。
+        自愈回调（400 会话过长 → 重置会话重跑本节点）；② 不自愈时拼进 ⚠️ 失败
+        日志——用户当场看到真实报错，不再只有「退出码 1」，计划跑完统一汇报。
         """
         if self.phase != WAITING or not self._awaiting or generation != self._generation:
             return
@@ -305,7 +356,7 @@ class PipelineRunner(QObject):
         if self._stop_requested:
             self._halt("用户已停止")
             return
-        if code != 0:
+        if code != 0 or error_text:
             # 会话过长自愈：宿主判定错误文本并重置会话（结论保留）→ 同一节点
             # 以新会话重跑（index 未推进）。同节点只自愈一次；停止请求抑制自愈。
             if (
@@ -318,21 +369,66 @@ class PipelineRunner(QObject):
                 self.phase = RUNNING
                 QTimer.singleShot(0, self._launch_current)
                 return
-            # 不写回：节点保留原状态，用户能一眼看出断在哪
+            # 不写回：节点保留「正在进行」，重跑 ▶ 时会从该节点续跑；记入失败
+            # 清单、跳过并继续后续节点（验收不通过最后统一汇报，不停流水线）
             excerpt = (error_text or "").strip().replace("\n", " ")[:160]
             detail = f"：{excerpt}" if excerpt else ""
-            self._halt(f"节点「{node_id}」失败（退出码 {code}）{detail}")
+            self._log(f"⚠️ 节点「{node_id}」失败（退出码 {code}）{detail}；跳过，继续执行后续节点")
+            self._skip_current_node(f"失败（退出码 {code}）{detail}")
+            return
+        if not self._plan_is_current():
+            return
+        try:
+            acceptance = parse_execution_completion(result, 'pipeline_result', self._receipt_id)
+        except ValueError as exc:
+            why = " ".join(str(exc).split())[:160]
+            self._log(f"⚠️ 节点「{node_id}」未通过验收：{why}；跳过，继续执行后续节点")
+            self._skip_current_node(f"未通过验收：{why}")
             return
         # 写回是文档级的：清单块在哪个步骤，状态就写进哪份文本——用户中途切了
         # 步骤也不受影响（编辑区/预览不动，另一步骤的盘上文本已更新）
         if not self._write_back(node_id, STATUS_AI_DONE):
             self._halt(f"节点「{node_id}」状态写回失败（节点可能已被删除或改名）")
             return
+        if self._node_completed_cb is not None:
+            try:
+                self._node_completed_cb(node_id,
+                    execution_conclusion(result, 'pipeline_result') or acceptance['summary'])
+            except Exception as exc:
+                self._halt(f'节点「{node_id}」结论处理失败：{exc}')
+                return
         self._log(f"✅ 节点「{node_id}」完成")
         self.index += 1
         self._current_id = ""
         if self.index >= len(self.plans):
-            self._finish(f"流水线「{self.label}」全部节点已完成", True)
+            self._complete_plan()
+            return
+        self.phase = RUNNING
+        QTimer.singleShot(0, self._launch_current)
+
+    def _complete_plan(self) -> None:
+        """计划内节点全部尝试完毕：全通过 → ✅；有失败节点 → ⚠️ 统一汇报。"""
+        self._ran_to_end = True
+        if self._failures:
+            names = "、".join(n for n, _ in self._failures)
+            self._finish(
+                f"流水线「{self.label}」已执行完毕：{len(self._failures)} 个节点未通过验收（{names}）",
+                False, partial=True)
+            return
+        self._finish(f"流水线「{self.label}」全部节点已完成", True)
+
+    def _skip_current_node(self, why: str) -> None:
+        """记一笔失败并推进到下一个节点（验收未通过**不中止**，最后统一汇报）。
+
+        节点状态保持「正在进行」（不写回 AI完成、不存结论）——重跑 ▶ 时
+        ``build_node_plan`` 只跳过已完成节点，失败的节点会被重新执行。
+        """
+        node_id = self._current_id
+        self._failures.append((node_id, why))
+        self.index += 1
+        self._current_id = ""
+        if self.index >= len(self.plans):
+            self._complete_plan()
             return
         self.phase = RUNNING
         QTimer.singleShot(0, self._launch_current)
@@ -342,12 +438,14 @@ class PipelineRunner(QObject):
             return
         self._awaiting = False
         self._disarm_watchdog()
-        self._log("⛔ " + reason)
         self._finish(reason, False)
 
-    def _finish(self, reason: str, ok: bool) -> None:
+    def _finish(self, reason: str, ok: bool, partial: bool = False) -> None:
         if self.phase in (HALTED, DONE):
             return
         self.phase = DONE if ok else HALTED
+        # partial = 计划已全部跑完、但有节点未通过验收（⚠️）；非 partial 的
+        # ok=False 才是真中断（⛔）
+        self._log(("✅ " if ok else ("⚠️ " if partial else "⛔ ")) + reason)
         if self._finished_cb is not None:
             self._finished_cb(reason, ok)

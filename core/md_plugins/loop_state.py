@@ -5,8 +5,18 @@ import json
 
 
 def plan_fingerprint(spec, plan, skill_source=''):
-    payload = {'definition': spec.__dict__, 'plan': plan, 'skill_source': skill_source}
+    payload = {'definition': spec.definition, 'plan': plan, 'skill_source': skill_source}
     return sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def _definition(value, *, ignore=()):
+    """An absent call id is the legacy inline-loop identity, never a wildcard."""
+    if not isinstance(value, dict):
+        return value
+    result = {k: v for k, v in value.items() if k not in ignore}
+    if not result.get('instance_id'):
+        result.pop('instance_id', None)
+    return result
 
 
 def history_paths(root, spec):
@@ -18,8 +28,7 @@ def history_paths(root, spec):
         for path in base.glob('*/*.json'):
             try:
                 definition = json.loads(path.read_text(encoding='utf-8')).get('definition', {})
-                if definition and all(json.dumps(definition.get(k), sort_keys=True) == json.dumps(v, sort_keys=True)
-                                      for k, v in spec.__dict__.items() if k not in ('execution', 'concurrency')):
+                if definition and json.dumps(_definition(definition, ignore=('execution', 'concurrency')), sort_keys=True) == json.dumps(_definition(spec.definition, ignore=('execution', 'concurrency')), sort_keys=True):
                     paths.append(path)
             except (OSError, ValueError, AttributeError):
                 continue
@@ -45,7 +54,7 @@ def restore_rows(data, spec, plan, fingerprint, skill_source=''):
             and canonical(plan['steps'][:len(old_steps)]) == canonical(old_steps)
             and canonical(sorted((a,b) for a,b in plan['edges'] if b in old_ids)) == canonical(sorted(old_plan.get('edges', [])))
             and canonical({k:v for k,v in plan.get('executors', {}).items() if k in old_ids}) == canonical(old_plan.get('executors', {}))
-            and all(canonical(data['definition'].get(k)) == canonical(v) for k,v in spec.__dict__.items() if k not in ('execution', 'concurrency')))
+            and canonical(_definition(data['definition'], ignore=('execution', 'concurrency'))) == canonical(_definition(spec.definition, ignore=('execution', 'concurrency'))))
         if appended:
             old_spec = LoopSpec(**data['definition'])
             # Validate the original checkpoint before allowing a prefix upgrade.
@@ -58,7 +67,7 @@ def restore_rows(data, spec, plan, fingerprint, skill_source=''):
                             for k, default in [('steps', []), ('edges', []), ('executors', {})]))
     if data['fingerprint'] != fingerprint and not (legacy_views or appended):
         raise ValueError('容器、提示词或流程/技能定义已变化，不能沿用旧进度；请重新执行全部')
-    if not appended and (canonical(data.get('definition')) != canonical(spec.__dict__) or (canonical(old_plan) != canonical(plan) and not legacy_views)):
+    if not appended and (canonical(_definition(data.get('definition'))) != canonical(spec.definition) or (canonical(old_plan) != canonical(plan) and not legacy_views)):
         raise ValueError('记录中的定义快照不一致，不能恢复')
     rows = data.get('rows')
     steps = plan['steps']

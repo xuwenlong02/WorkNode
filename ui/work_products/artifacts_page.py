@@ -1,0 +1,146 @@
+"""开发产物页：四标签（产物文档 / PR 记录 / PR 检视 / 运行产出）。
+
+- 产物文档 = ``DocPageWidget("artifacts")``（完整文档页：清单/就地编辑/AI 生成）；
+- PR 记录 = ``PRTableView``（表格 + 复制族，自 pr_table.py）；
+- PR 检视 = ``PRReviewPanel`` 原样嵌入（``set_project``/``clear`` 接口不变）；
+- 运行产出 = ``MarkdownPreview`` 喂 ``extract_outputs_from_schedule``（原右半区）。
+
+PR 抓取链由 ``PrLoader`` 承载：``set_project`` → ``loader.start`` →
+``prs_ready`` → 表格 + 检视面板（dict 装配 = 原 ``_update_pr_review_panel``）。
+"""
+
+import os
+
+from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtWidgets import QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget
+
+from core.project.schedule_parser import extract_outputs_from_schedule
+from ui.pr_review_panel import PRReviewPanel
+from ui.markdown_preview import MarkdownPreview
+from ui.document_links import bind_preview_links
+from ui.work_products.doc_page import DocPageWidget
+from ui.work_products.pr_loader import PrLoader
+from ui.work_products.pr_table import PRTableView
+
+
+class ArtifactsPage(QWidget):
+    """开发产物四标签页"""
+
+    log_signal = pyqtSignal(str)
+    status_changed = pyqtSignal(str)
+    vertical_view_requested = pyqtSignal(object)
+    directories_changed = pyqtSignal(str)
+
+    def refresh_files(self):
+        self.doc_page.refresh_files()
+
+    def __init__(self, main_window=None, ai_runner=None, parent=None):
+        super().__init__(parent)
+        self._project_name = ""
+        self._project_dir = ""
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(4)
+
+        self.tabs = QTabWidget()
+        self.btn_vertical = QPushButton('纵向全屏')
+        self.btn_vertical.setToolTip('保持横向布局，Esc 或悬浮按钮还原')
+        self.btn_vertical.clicked.connect(lambda:self.vertical_view_requested.emit(self))
+        self.tabs.setCornerWidget(self.btn_vertical)
+
+        # Tab 1: 产物文档（透传 main_window/ai_runner 给 DocPageWidget）
+        self.doc_page = DocPageWidget("artifacts", main_window=main_window,
+                                      ai_runner=ai_runner)
+        self.doc_page.btn_vertical.hide()
+        self.doc_page.log_signal.connect(self.log_signal.emit)
+        self.doc_page.status_changed.connect(self.status_changed.emit)
+        self.doc_page.directories_changed.connect(self.directories_changed.emit)
+        self.tabs.addTab(self.doc_page, "📄 产物文档")
+
+        # Tab 2: PR 记录
+        self.pr_table = PRTableView()
+        self.pr_table.log_signal.connect(self.log_signal.emit)
+        self.tabs.addTab(self.pr_table, "📋 PR 记录")
+
+        # Tab 3: PR 检视
+        self.pr_review_panel = PRReviewPanel()
+        self.pr_review_panel.log_signal.connect(self.log_signal.emit)
+        self.tabs.addTab(self.pr_review_panel, "🔍 PR 检视")
+
+        # Tab 4: 运行产出（原右半区：@OUTPUT 概览）
+        output_wrap = QWidget()
+        output_layout = QVBoxLayout(output_wrap)
+        output_layout.setContentsMargins(0, 0, 0, 0)
+        output_layout.setSpacing(4)
+        output_layout.addWidget(QLabel("项目产出概览"))
+        self.output_preview = MarkdownPreview()
+        bind_preview_links(self.output_preview, self.tabs)
+        self.output_preview.set_project_path("")
+        output_layout.addWidget(self.output_preview, 1)
+        self.tabs.addTab(output_wrap, "🚀 运行产出")
+
+        layout.addWidget(self.tabs, 1)
+
+        # PR 抓取链
+        self._loader = PrLoader(self)
+        self._loader.log_signal.connect(self.log_signal.emit)
+        self._loader.status_changed.connect(self.status_changed.emit)
+        self._loader.prs_ready.connect(self._on_prs_ready)
+
+    # ------------------------------------------------------------------
+    # hub 广播接口
+    # ------------------------------------------------------------------
+    def set_project(self, project_dir: str, project_name: str) -> None:
+        """项目切换：PR 抓取 + 运行产出 + 产物文档，三路刷新"""
+        self._project_dir = project_dir or ""
+        self._project_name = project_name or ""
+        self.pr_review_panel.set_project_path(self._project_dir)
+        self.output_preview.set_project_path(self._project_dir)
+
+        schedule_path = os.path.join(project_dir, ".worknode", "schedule.md") if project_dir else ""
+        self.doc_page.set_project(self._project_dir, project_name)
+        if schedule_path:
+            self._loader.start(project_name, schedule_path)
+            self._load_outputs(project_name, schedule_path)
+
+    # ------------------------------------------------------------------
+    # PR 数据落位
+    # ------------------------------------------------------------------
+    def _on_prs_ready(self, prs: list) -> None:
+        """PrLoader 数据更新：表格 + 检视面板"""
+        self.pr_table.set_prs(prs)
+        if prs:
+            # 原 _update_pr_review_panel 的 dict 装配
+            pr_list = [
+                {
+                    "number": pr.number,
+                    "title": pr.title or pr.raw_line,
+                    "url": pr.url,
+                    "owner": pr.owner,
+                    "repo": pr.repo,
+                }
+                for pr in prs
+            ]
+            self.pr_review_panel.set_project(self._project_name, pr_list)
+        else:
+            self.pr_review_panel.clear()
+
+    # ------------------------------------------------------------------
+    # 运行产出（原 _load_outputs 整段搬移）
+    # ------------------------------------------------------------------
+    def _load_outputs(self, project_name: str, schedule_path: str) -> None:
+        """加载项目产出概览到 MarkdownPreview"""
+        try:
+            # 设置项目路径为项目根目录（.worknode 的父目录），
+            # 让 @OUTPUT 中的相对路径能正确解析
+            self.output_preview.set_project_path(os.path.dirname(os.path.dirname(schedule_path)))
+
+            outputs_md = extract_outputs_from_schedule(schedule_path)
+            if outputs_md:
+                self.output_preview.set_markdown(outputs_md)
+            else:
+                self.output_preview.set_markdown(f"*项目 '{project_name}' 暂无产出记录*")
+        except Exception as e:
+            self.log_signal.emit(f"加载产出概览失败: {e}\n")
+            self.output_preview.set_markdown(f"*加载产出概览失败: {e}*")

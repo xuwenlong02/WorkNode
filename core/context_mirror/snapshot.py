@@ -41,7 +41,7 @@ _ESTIMATE_COLOR = "#8A8A9A"   # 估算段统一灰色
 _SECTION_NOTES: list[tuple[str, str]] = [
     ("继承自上一会话的结论", ".worknode/inherited_context.md"),
     ("项目信息", "项目目录元数据"),
-    ("知识库（优先查询）", "settings.json 的 knowledge/skill/lesson 路径"),
+    ("知识库（优先查询）", "settings.json 的 knowledge/skill 路径"),
     ("项目规格", "<项目>/.worknode/context.json 或每项目 AI 配置"),
     ("上下文清单", "<项目>/.worknode/context.json 或自动推导"),
     ("行为约束", "内置固定内容"),

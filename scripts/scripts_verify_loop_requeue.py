@@ -44,11 +44,12 @@ class RequeueTests(unittest.TestCase):
         raw = '````loop {name: demo, concurrency: 1}\n' + body(('a', 'b', 'c')) + '\n````'
         old = find_loops(raw)[0]
         for text in (raw, raw.replace('\n', '\r\n')):
-            changed, new = change_concurrency(text, old.key, 3)
-            self.assertEqual(find_loops(changed)[0].concurrency, 3)
-            self.assertEqual(new.items, old.items)
-            self.assertEqual(changed.splitlines()[1:], text.splitlines()[1:])
-        for invalid in (0, -1, 4):
+            for limit in (1, 3, 10):
+                changed, new = change_concurrency(text, old.key, limit)
+                self.assertEqual(find_loops(changed)[0].concurrency, limit)
+                self.assertEqual(new.items, old.items)
+                self.assertEqual(changed.splitlines()[1:], text.splitlines()[1:])
+        for invalid in (0, -1, 11):
             with self.assertRaises(ValueError):
                 change_concurrency(raw, old.key, invalid)
         runner, calls, pump = self.make_runner(concurrency=1)

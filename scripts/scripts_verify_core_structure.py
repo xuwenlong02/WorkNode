@@ -14,6 +14,8 @@ _TOP_LEVEL = {
     'ai_path_context.py',     # AI 提示词路径上下文
     'analysis_owner.py',      # 分析记录归属键
     'output_phases.py',       # 输出相位标记（AI_PHASE 注释行）
+    'terminal_output.py',     # 既有 PTY 文本清理（新增执行领域代码放 execution 包）
+    'session_results.py',     # 既有会话回执格式
     'skill_authoring.py',     # 技能新建/生成草稿
     'skill_diff.py',
     'skill_external_tools.py',

@@ -51,12 +51,14 @@ def flow_request_identity(panel, name, task_title):
 
 
 def loop_request_identity(panel, key):
-    from core.md_plugins.loop import find_loops, execution_plan
+    from core.md_plugins.loop import find_loops, loop_for_key, execution_plan
     from core.md_plugins.prompt_context import enclosing_task_prose
     from core.project.predefined_tasks import project_definition_document
     source = panel.editor.document_text()
-    matches = [spec for spec in find_loops(source) if spec.key == key]
-    if len(matches) != 1:
+    document = project_definition_document(source, panel._project.local_path)
+    try:
+        spec = loop_for_key(source, key, document)
+    except ValueError:
         return None
-    return (matches[0], execution_plan(matches[0], project_definition_document(source, panel._project.local_path)),
-            enclosing_task_prose(source, lambda text: any(s.key == key for s in find_loops(text))))
+    return (spec, execution_plan(spec, document),
+            enclosing_task_prose(source, lambda text: any(s.key == key for s in find_loops(text, document))))

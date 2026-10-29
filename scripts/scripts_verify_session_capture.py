@@ -1,6 +1,6 @@
 """验证：session_id 捕获 — SystemMessage subtype="init" + data.session_id → on_session_id。
 
-不连接真实 SDK：mock core.ai_module.client.ClaudeSDKClient 为假客户端，
+不连接真实 SDK：mock core.ai_module.claude.client.ClaudeSDKClient 为假客户端，
 只验证 _run_query 的分支逻辑。
 """
 import asyncio
@@ -9,7 +9,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import core.ai_module.client as client_mod
+import core.ai_module.claude.client as client_mod
+import tempfile
+from claude_agent_sdk import ClaudeAgentOptions
 
 
 class SystemMessage:
@@ -77,13 +79,13 @@ async def run_once(messages):
     client_mod.ClaudeSDKClient = _FakeFactory
     try:
         client = client_mod.ClaudeAIClient()  # 多项目并行后不再有模块级 _client
-        await client._run_query(
-            "hello",
-            {"fake": True},
-            emit_output=lambda t, s="": outputs.append((s, t)),
-            emit_error=lambda t: errors.append(t),
-            on_session_id=lambda sid: captured.append(sid),
-        )
+        with tempfile.TemporaryDirectory() as directory:
+            await client._run_query(
+                "hello", ClaudeAgentOptions(cwd=directory),
+                emit_output=lambda t, s="": outputs.append((s, t)),
+                emit_error=lambda t: errors.append(t),
+                on_session_id=lambda sid: captured.append(sid),
+            )
     finally:
         client_mod.ClaudeSDKClient = orig
     return captured, errors, outputs

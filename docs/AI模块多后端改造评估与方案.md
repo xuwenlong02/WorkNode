@@ -2,6 +2,8 @@
 
 评估日期：2026-09-28。状态：设计评估，尚未开发。
 
+2026-10-20 补充：本文保留原评估时点。当前源码已具备 provider 中立入口、Claude 与 ChatGPT/Codex 适配器，不能将下文“改造成多后端”的建议视为尚未开始。新增 OpenCode 的当前架构核实与实施边界见 [OpenCode 接入方案](OpenCode接入方案.md)。
+
 ## 1. 结论与工作量
 
 可以将 `core/ai_module` 改造成通用编码 agent 接入层，保留现有调用接口、回调和输出格式，在内部切换 Claude、Codex 或自定义 agent。建议保留 Claude 为默认后端，逐步提取共享运行逻辑，再接入 Codex。

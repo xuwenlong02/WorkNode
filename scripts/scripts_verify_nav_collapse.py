@@ -92,10 +92,10 @@ def main() -> int:
     check("1a objectName navSidebar / menu_list = leftNav",
           sb.objectName() == "navSidebar"
           and sb.menu_list.objectName() == "leftNav")
-    check("1b 5 项且顺序 = PAGE_ORDER（行号 ↔ stacked 页序；「代码开发」已合并进项目 Tab，勿回退加回导航）",
-          sb.menu_list.count() == 5
+    check("1b 7 项且顺序 = PAGE_ORDER（含设备管理和开发助手）",
+          sb.menu_list.count() == 7
           and [sb.menu_list.item(i).data(Qt.ItemDataRole.UserRole)
-               for i in range(5)] == PAGE_ORDER)
+               for i in range(len(PAGE_ORDER))] == PAGE_ORDER)
     check("1c 提案定值常量",
           NAV_COLLAPSED_WIDTH == 56 and NAV_RETRACT_MS == 300
           and NAV_EXPANDED_MIN == 120 and NAV_EXPANDED_MAX == 300
@@ -104,10 +104,10 @@ def main() -> int:
           sb.is_collapsed() is False and sb.is_temp_expanded() is False
           and sb.is_effectively_expanded() and sb.desired_width() == 180)
     check("1e 初始文本 = 全名、tooltip 空",
-          all(sb.menu_list.item(i).text() == NAV_ITEMS[i][1] for i in range(5))
-          and all(sb.menu_list.item(i).toolTip() == "" for i in range(5)))
+          all(sb.menu_list.item(i).text() == NAV_ITEMS[i][1] for i in range(len(PAGE_ORDER)))
+          and all(sb.menu_list.item(i).toolTip() == "" for i in range(len(PAGE_ORDER))))
     check("1f emoji 与工具栏同套", [e for _k, _n, e in NAV_ITEMS]
-          == ["🚀", "📦", "📚", "🧩", "⚙️"])
+          == ["🚀", "📦", "📚", "🧩", "📱", "🛠️", "⚙️"])
     check("1g 折叠按钮初态 ◀ 收起 + NoFocus（点击不抢列表选中）",
           sb._fold_btn.text() == "◀ 收起"
           and sb._fold_btn.focusPolicy() == Qt.FocusPolicy.NoFocus)
@@ -120,9 +120,9 @@ def main() -> int:
     check("2a toggle → 折叠 + collapsed_changed(True)",
           sb.is_collapsed() and c_sig == [True] and h_sig == [])
     check("2b 折叠态 item 文本 = emoji、tooltip = 全名",
-          all(sb.menu_list.item(i).text() == NAV_ITEMS[i][2] for i in range(5))
+          all(sb.menu_list.item(i).text() == NAV_ITEMS[i][2] for i in range(len(PAGE_ORDER)))
           and all(sb.menu_list.item(i).toolTip() == NAV_ITEMS[i][1]
-                  for i in range(5)))
+                  for i in range(len(PAGE_ORDER))))
     check("2c 折叠态宽度约束 56/56（fixedWidth）",
           sb.minimumWidth() == 56 and sb.maximumWidth() == 56)
     check("2d navCollapsed 动态属性 True（QSS 属性选择器的依据）",
@@ -135,8 +135,8 @@ def main() -> int:
     sb.toggle()
     check("2g 再 toggle 全还原（文本/tooltip/约束/按钮/属性）",
           c_sig == [True, False]
-          and all(sb.menu_list.item(i).text() == NAV_ITEMS[i][1] for i in range(5))
-          and all(sb.menu_list.item(i).toolTip() == "" for i in range(5))
+          and all(sb.menu_list.item(i).text() == NAV_ITEMS[i][1] for i in range(len(PAGE_ORDER)))
+          and all(sb.menu_list.item(i).toolTip() == "" for i in range(len(PAGE_ORDER)))
           and sb.minimumWidth() == 120 and sb.maximumWidth() == 300
           and sb._fold_btn.text() == "◀ 收起"
           and sb.menu_list.property("navCollapsed") is False
@@ -464,9 +464,9 @@ def main() -> int:
     check("10e _save_layout 落导航偏好（_save_nav_prefs）",
           "_save_nav_prefs" in _func_body(src, "_save_layout"))
     check("10f _load_layout 在回退分支前恢复导航偏好（blob 焐熟 56 的纠正时序）",
-          "_restore_nav_prefs" in _func_body(src, "_load_layout")
-          and _func_body(src, "_load_layout").index("_restore_nav_prefs")
-          < _func_body(src, "_load_layout").index("if not restored"))
+          "_restore_nav_prefs" in _func_body(src, "_restore_dock_layout")
+          and _func_body(src, "_restore_dock_layout").index("_restore_nav_prefs")
+          < _func_body(src, "_restore_dock_layout").index("if not restored"))
     check("10g 导航 Dock 标题栏常隐（56px 放不下、悬停展开不闪）",
           "self.dock_nav.setTitleBarWidget(QWidget())" in src)
     check("10h 导航真容器（NavSidebar + menu_list 别名，勿回退为裸 QListWidget）",

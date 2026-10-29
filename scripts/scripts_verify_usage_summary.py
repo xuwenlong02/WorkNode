@@ -9,6 +9,7 @@
      main_window._handle_ai_usage 不再渲染整表（无 usage.items() 循环 + 无 表格分隔行），
      且渲染四项指标。
 """
+import inspect
 import os
 import sys
 
@@ -16,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core.ai_module.message_handler import build_usage_summary
 from core.ai_module.ai_config import AIProjectConfig, compute_cost
+from core.ai_module.pricing import usage_cost
 
 PASSED = 0
 FAILED = 0
@@ -106,7 +108,7 @@ def main() -> int:
 
     # 5. 源码断言
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    src_mh = open(os.path.join(repo_root, "core", "ai_module", "message_handler.py"), encoding="utf-8").read()
+    src_mh = inspect.getsource(sys.modules[build_usage_summary.__module__])
     check("message_handler 用 build_usage_summary 上报精简字段",
           "summary = build_usage_summary(message)" in src_mh
           and "emit_usage(summary)" in src_mh
@@ -123,11 +125,23 @@ def main() -> int:
           f"cost={'- 费用:' in src_mw}")
     check("缓存命中率按 缓存读 / (读+新鲜+写) 计算",
           "cr / denom * 100" in src_mw and "denom = inp + cr + cc" in src_mw)
-    check("main_window 费用优先用配置单价自算并标注来源",
-          "ai_config.compute_cost(usage, cfg, fallback=None)" in src_mw
-          and 'cost_basis = "配置单价计算"' in src_mw
-          and 'cost_basis = "网关注"' in src_mw
-          and 'cfg = getattr(ctx.panel, "_ai_cfg", None) if ctx.panel else None' in src_mw)
+    check("main_window 使用统一费用策略和运行时配置快照",
+          "usage_cost(usage, getattr(rs, 'usage_config', None) or cfg)" in src_mw)
+    check("Claude 费用优先使用配置单价并标注来源",
+          usage_cost({**usage, 'cost_usd': 99}, c) == (expected, '配置单价计算'))
+    profile = AIProjectConfig(price_input_per_m=99, service_profiles={
+        'opencode': {'model': 'local/model', 'price_input_per_m': 2}})
+    native_usage = {'provider': 'opencode', 'model': 'local/model',
+                    'input_tokens': 1_000_000, 'cost_usd': 9}
+    check("OpenCode 使用自己的服务单价",
+          usage_cost(native_usage, profile) == (2, '配置单价计算'))
+    check("多模型费用保持后端估算，避免套用单模型单价",
+          usage_cost({**native_usage, 'model_usage': {'a': {}, 'b': {}}}, profile)
+          == (9, 'OpenCode 估算'))
+    check("已计算费用不受后续配置变动影响",
+          usage_cost({**native_usage, 'cost_resolved': True,
+                      'cost_usd': 2, 'cost_basis': '配置单价计算'}, AIProjectConfig())
+          == (2, '配置单价计算'))
     src_cfg = open(os.path.join(repo_root, "core", "ai_module", "ai_config.py"), encoding="utf-8").read()
     check("ai_config 支持配置单价字段",
           all(f in src_cfg for f in ["price_input_per_m", "price_output_per_m",

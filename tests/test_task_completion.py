@@ -8,6 +8,7 @@ from core.ai_module.task_completion import (
 )
 from core.ai_module.task_prompt import render_tasks_for_ai, tasks_for_ai
 from core.md_plugins.tasklist_edit import task_change_reason, write_task_ai_result
+from core.md_plugins.task_list import parse_tasklist_fences
 
 
 class TaskCompletionTests(unittest.TestCase):
@@ -38,10 +39,11 @@ class TaskCompletionTests(unittest.TestCase):
         updated = self.source
         for task, conclusion in report.completed:
             updated = write_task_ai_result(updated, task, conclusion)
-        tasks = tasks_for_ai(updated)
+        tasks = parse_tasklist_fences(updated)
         self.assertEqual([task.status for task in tasks], ['ai_done', 'ai_done'])
         self.assertIn('已调整标题和结果显示。', tasks[0].body)
         self.assertIn('已清空候选列表、计数与选中候选对。', tasks[1].body)
+        self.assertFalse(tasks_for_ai(updated))  # Completed tasks are no longer sent.
 
     def test_new_prompt_requests_one_self_contained_receipt_per_task(self):
         self.assertEqual(self.instructions.count('<!-- WB_TASK_RESULT\n'), 2)

@@ -1,0 +1,1 @@
+{"nodes":[{"id":1,"callFrame":{"functionName":"(root)","url":"","lineNumber":-1}},{"id":2,"callFrame":{"functionName":"render","url":"src/main.ts","lineNumber":8}}],"samples":[2,2,1],"timeDeltas":[100,200,50],"startTime":1000,"endTime":1350}

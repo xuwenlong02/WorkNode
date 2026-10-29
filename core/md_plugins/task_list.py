@@ -54,9 +54,10 @@
 
 from __future__ import annotations
 
+from .fences import fence_end
 import re
 from dataclasses import dataclass
-from core.markdown.fences import FenceState as _FenceState
+from core.md_plugins.fences import FenceState as _FenceState
 
 # 状态常量
 STATUS_PENDING = "pending"
@@ -266,8 +267,8 @@ def _scan_flowref_fences(lines: list[str]) -> list[tuple[int, int, str, str, str
 
     嵌套感知（`_FenceState` 同款规则）：非容器围栏内部不识别——任务卡片里
     嵌套的 exec 围栏正文不会被误判；**tasklist 容器例外**：正文递归扫描
-    （载体正文里的 flowref 是真引用）。flowref 恒用 3 反引号，
-    载体（tasklist）装载它时升到 ≥4，故等长裸行即闭合；未闭合退到正文
+    （载体正文里的 flowref 是真引用）。内层反引号数量可小于或等于载体，
+    由共享扫描器按层寻找闭合行；未闭合退到正文
     末尾（与 `extract_tasklist_fences` 一致）。**私有提示词** = opener 与
     closer 之间的围栏正文（strip 后为空记 ""）——执行时作为该调用处的
     「本次目标」，只归这个站点（见 `flowref_site_prompts`）。
@@ -288,10 +289,7 @@ def _scan_flowref_fences(lines: list[str]) -> list[tuple[int, int, str, str, str
             cm = _FLOWREF_CONTAINER_OPEN_RE.match(line)
             if cm is not None:
                 # tasklist 容器：找闭合行，正文递归；行号按容器内偏移回填
-                mark = cm.group("mark")
-                j = i + 1
-                while j < n and lines[j].strip() != mark:
-                    j += 1
+                j = fence_end(lines, i)
                 inner = _scan_flowref_fences(lines[i + 1: j])
                 hits.extend(
                     (s + i + 1, e + i + 1, nm, tk, ct) for s, e, nm, tk, ct in inner
@@ -301,10 +299,7 @@ def _scan_flowref_fences(lines: list[str]) -> list[tuple[int, int, str, str, str
             state.update(line)
             i += 1
             continue
-        mark = m.group("mark")
-        j = i + 1
-        while j < n and lines[j].strip() != mark:
-            j += 1
+        j = fence_end(lines, i)
         end = min(j, n - 1)
         try:
             params, raw = parse_info_rest(m.group("args"))
@@ -441,10 +436,7 @@ def document_flow_sites(text: str) -> list[tuple[str, str, str, int, int]]:
             fm = _FENCE_OPEN_RE.match(lines[idx])
             if fm is not None:
                 # 跳到等长裸闭合行之后（未闭合退到区间外，与既有围栏约定一致）
-                mark = fm.group(1)
-                j = idx + 1
-                while j < n and lines[j].strip() != mark:
-                    j += 1
+                j = fence_end(lines, idx)
                 if idx in ref_open:
                     # flowref 开行本身是引用**站点**：整段跳过（防清单行污染
                     # 追踪）的同时要把「当前任务」留给它——否则 tasklist 载体
@@ -486,19 +478,13 @@ def document_flow_sites(text: str) -> list[tuple[str, str, str, int, int]]:
                 continue
             cm = _FLOWREF_CONTAINER_OPEN_RE.match(line)
             if cm is not None:
-                mark = cm.group("mark")
-                j = i + 1
-                while j < m and seg[j].strip() != mark:
-                    j += 1
+                j = fence_end(seg, i)
                 _scan_atflow(seg[i + 1: j], off + i + 1)
                 i = j + 1
                 continue
             fm = _FENCE_OPEN_RE.match(line)
             if fm is not None:
-                mark = fm.group(1)
-                j = i + 1
-                while j < m and seg[j].strip() != mark:
-                    j += 1
+                j = fence_end(seg, i)
                 i = j + 1
                 continue
             i += 1
@@ -563,19 +549,13 @@ def task_item_titles(text: str) -> dict[int, str]:
             if cm is not None:
                 # tasklist 载体：正文里的任务条目是真任务，递归（嵌套的
                 # 非容器围栏由下面的跳过分支处理）
-                mark = cm.group("mark")
-                j = idx + 1
-                while j < n and lines[j].strip() != mark:
-                    j += 1
+                j = fence_end(lines, idx)
                 _walk(idx + 1, min(j, stop))
                 idx = j + 1
                 continue
             fm = _TOLERANT_FENCE_OPEN_RE.match(line)
             if fm is not None:
-                mark = fm.group("mark")
-                j = idx + 1
-                while j < n and lines[j].strip() != mark:
-                    j += 1
+                j = fence_end(lines, idx)
                 idx = j + 1
                 continue
             hit = match_task_item(line)
@@ -707,22 +687,23 @@ def extract_tasklist_fences(text: str) -> list[tuple[int, int]]:
     文件末尾）。正文区间为 [opener + 1, closer)，供 parse 与 strip 共用。普通
     ```python``` 等围栏不受影响（info string 不是 tasklist）。
 
-    **关闭判据是「裸的、等长的同种反引号行」**（与 ``_FenceState`` / ``_PLUGIN_FENCE_RE`` /
-    ``flowchart_ai._find_fences`` 同一条规则），故 4 反引号载体里嵌套的 3 反引号块
-    （`flow_status` 状态清单）不会被误当关闭行、把载体提前截断。
+    由共享扫描器按层配对，内层反引号数量可小于或等于载体；内层闭合不会
+    提前截断载体，代码块里的任务标记也不会泄漏为真实任务。
     """
     lines = text.splitlines()
     spans: list[tuple[int, int]] = []
+    fence = _FenceState()
     i = 0
     n = len(lines)
     while i < n:
+        if fence.in_fence:
+            fence.update(lines[i])
+            i += 1
+            continue
         m = _TASKLIST_FENCE_OPEN_RE.match(lines[i])
         if m is not None:
-            mark = m.group("mark")
             opener = i
-            i += 1
-            while i < n and lines[i].strip() != mark:
-                i += 1
+            i = fence_end(lines, opener)
             if i < n:
                 spans.append((opener, i))  # i = 关闭围栏行
                 i += 1
@@ -730,6 +711,7 @@ def extract_tasklist_fences(text: str) -> list[tuple[int, int]]:
                 spans.append((opener, n - 1))  # 未闭合：到文件末尾
                 break
         else:
+            fence.update(lines[i])
             i += 1
     return spans
 

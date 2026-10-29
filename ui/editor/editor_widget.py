@@ -5,12 +5,14 @@
 """
 
 import os
+import json
 
 from PyQt6.QtWidgets import QWidget, QVBoxLayout
 from PyQt6.QtCore import QEvent, pyqtSignal, Qt
 
 # 导入 qtmonaco
 from qtmonaco import Monaco
+from core.documents.working_copy import document_uri
 
 
 class EditorWidget(QWidget):
@@ -45,11 +47,16 @@ class EditorWidget(QWidget):
 
         # 连接信号
         self._monaco.text_changed.connect(self._on_text_changed)
+        self._monaco.initialized.connect(self._install_menu_icons)
 
         # Monaco 是 QWebEngineView：接受 ShortcutOverride 后宿主的 QShortcut
         # 收不到 Ctrl+S（qtmonaco 页面内也无保存绑定），须在控件层拦截——
         # MarkdownPreview 同款 eventFilter 模式，见 eventFilter
         self._monaco.installEventFilter(self)
+
+    def _install_menu_icons(self):
+        from ui.components.menu_icons import monaco_menu_icons_script
+        self._monaco.page().runJavaScript(monaco_menu_icons_script())
 
     def eventFilter(self, obj, event) -> bool:
         """拦截 Monaco（QWebEngineView）上的 Ctrl+S → 发 save_requested 交宿主保存。"""
@@ -71,13 +78,39 @@ class EditorWidget(QWidget):
             language = self._detect_language(path)
 
         # 设置编辑器内容
-        self._monaco.set_text(content, language=language)
+        self._monaco.set_text(content, language=language, uri=document_uri(path))
 
 
     def reload_file(self, path: str, content: str) -> None:
         """重新加载文件内容（AI 修改后热刷新）"""
         if self._current_file == path:
-            self._monaco.set_text(content)
+            self._monaco.set_text(content, language=self._detect_language(path), uri=document_uri(path))
+
+    def go_to(self, line: int, column: int = 1):
+        self._monaco.set_cursor(max(1, line), max(1, column), move_to_position="center")
+        self._monaco.setFocus()
+
+    def show_diff(self, original: str, modified: str, path: str):
+        self._monaco.open_diffs(original, modified, language=self._detect_language(path))
+        self._monaco.set_readonly(True)
+
+    def editor_action(self, action: str):
+        if action not in {"actions.find", "editor.action.startFindReplaceAction", "editor.action.formatDocument"}:
+            raise ValueError("Unsupported editor action")
+        self._monaco.page().runJavaScript(
+            "if(window.qtmonaco) window.qtmonaco.editor.getAction(" + json.dumps(action) + ").run();")
+
+    def set_word_wrap(self, enabled: bool):
+        self._monaco._connector.send("update_editor_options", {"wordWrap": "on" if enabled else "off"})
+
+    def set_problems(self, problems):
+        markers = [{"startLineNumber": p.line, "startColumn": p.column,
+                    "endLineNumber": p.line, "endColumn": p.column + 1,
+                    "message": p.message, "severity": 8 if p.severity == "error" else 4}
+                   for p in problems]
+        self._monaco.page().runJavaScript("if(window.qtmonaco){const q=window.qtmonaco;"
+            "if(q.editor.getModel())q.monaco.editor.setModelMarkers(q.editor.getModel(),'worknode-python',"
+            + json.dumps(markers, ensure_ascii=True) + ");}")
 
     def get_content(self) -> str:
         """获取当前编辑器内容"""

@@ -19,6 +19,9 @@ app = QApplication.instance() or QApplication(sys.argv)
 
 
 class Preview(QWidget):
+    def set_project_path(self, path):
+        self._project_path = path
+
     def set_markdown(self, text, **kwargs):
         self.text = text
 
