@@ -3741,7 +3741,7 @@ class MarkdownPreview(QWidget):
                 parts.append('<div class="ask-user-title">' + _html.escape(str(question.get('header') or '人工处理')) + '</div>')
                 parts.append(_ask_md_html(str(question.get('question') or '')))
                 parts.append(f"<p>{len(question.get('work_items', []))} 项检查 / 填写事项</p>")
-            parts.append('<p>' + _html.escape(status) + '</p>')
+            parts.append('<div class="ask-status-note">' + _html.escape(status) + '</div>')
             parts.append('<button class="pending-btn" onclick="wbHumanTask(this)">打开人工处理面板</button>')
             parts.append('<button class="pending-btn" onclick="wbCardAnalysis(this)">查看AI分析</button>')
             if not answered:
@@ -3971,9 +3971,24 @@ class MarkdownPreview(QWidget):
         )
         self.web.page().runJavaScript(js)
 
+    def _update_ask_card_html(self, question_id: str, update: Callable[[str], str]) -> None:
+        """Keep card mutations in the replay source, including during page loading."""
+        marker = f'id="ask-{_html.escape(question_id, quote=True)}"'
+        for index, (kind, html) in enumerate(self._append_log):
+            if kind != 'html' or marker not in html:
+                continue
+            updated = update(html)
+            if updated:
+                self._append_log[index] = ('html', updated)
+            else:
+                self._append_log.pop(index)
+            if not self._page_ready:
+                self._needs_render = True
+            break
+
     def mark_ask_user_state(self, question_id: str, note: str,
                             *, lock_process: bool = False) -> None:
-        """把提问卡片就地标记为已决/更新状态注记，不整页重渲。
+        """同步回放记录并就地标记已决/更新状态注记，不整页重渲。
 
         已决卡片的注记文本**就地更新**（answered → consumed 两段状态都用它翻，
         此前二次调用早退、文字永远停在第一次的「已确认」上）。非阻塞卡片上
@@ -3981,6 +3996,21 @@ class MarkdownPreview(QWidget):
         状态），不能只靠卡内 JS 的 ``onAskSubmit``）；``lock_process=True``
         则反过来置灰（答复已提交给 AI 后再点没有意义）。
         """
+        def update(html):
+            if 'answered' not in html.split('"', 2)[1].split():
+                html = html.replace('class="ask-user-block', 'class="ask-user-block answered', 1)
+            html = re.sub(r'<div class="ask-(?:status|answered)-note">.*?</div>', '', html, flags=re.S)
+            process_class = 'class="pending-btn pending-process"'
+            html = html.replace('class="pending-btn pending-process disabled" disabled', process_class)
+            html = html.replace('class="pending-btn pending-process disabled"', process_class)
+            if lock_process:
+                html = html.replace(process_class, 'class="pending-btn pending-process disabled" disabled')
+            return html.removesuffix('</div>') + f'<div class="ask-answered-note">{_html.escape(note)}</div></div>'
+
+        # DOM-only updates are lost when a later append reloads the page.
+        self._update_ask_card_html(question_id, update)
+        if not self._page_ready:
+            return
         id_json = json.dumps(f"ask-{question_id}")
         note_json = json.dumps(note)
         toggle = "add" if lock_process else "remove"
@@ -3988,27 +4018,28 @@ class MarkdownPreview(QWidget):
             "(function(){"
             f"var b=document.getElementById({id_json});"
             "if(!b)return;"
-            "if(!b.classList.contains('answered')){"
             "b.classList.add('answered');"
-            "var d=document.createElement('div');d.className='ask-answered-note';"
-            "b.appendChild(d);}"
             # 渲染期带下来的 .ask-status-note 被 answered-note 取代，撤下防两行并排
             "var s=b.querySelector('.ask-status-note');"
             "if(s)s.parentNode.removeChild(s);"
             "var n=b.querySelector('.ask-answered-note');"
-            f"if(n)n.textContent={note_json};"
+            "if(!n){n=document.createElement('div');n.className='ask-answered-note';b.appendChild(n);}"
+            f"n.textContent={note_json};"
             f"var p=b.querySelector('.pending-process');"
-            f"if(p)p.classList.{toggle}('disabled');"
+            f"if(p){{p.classList.{toggle}('disabled');p.disabled={json.dumps(lock_process)};}}"
             "})();"
         )
         self.web.page().runJavaScript(js)
 
     def remove_ask_card(self, question_id: str) -> None:
-        """从页面里移除一张提问卡片（非阻塞卡片被删除时用），不整页重渲。
+        """从页面及回放记录移除一张提问卡片，不整页重渲。
 
         与 ``mark_ask_user_state`` 的区别：那个是就地锁定，这个是整块拿掉。
         仅用于待确认窗口（那页卡片少、不会被流式输出打散），避免重渲打回滚动位置。
         """
+        self._update_ask_card_html(question_id, lambda html: '')
+        if not self._page_ready:
+            return
         id_json = json.dumps(f"ask-{question_id}")
         js = (
             "(function(){"
