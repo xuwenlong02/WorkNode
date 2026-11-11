@@ -13,8 +13,8 @@
   弹出不强制抢焦点，用户点击时才聚焦。
 - **懒实例化由宿主负责**：MainWindow 只在真正要弹时才构造本窗口；即便 import 本模块也
   不触发 WebEngine（构造 `MarkdownPreview()` 才动 WebEngine）。
-- **多卡堆叠**：`show_ask_user`/`show_permission` 只追加渲染，多个请求各占一块；宿主用
-  `_notif_pending` 跟踪未决 id，作答/关闭后清空并隐藏本窗口。
+- **多卡堆叠**：多个请求各占一块；宿主跟踪未决 id 和类型，处理后同步置灰，
+  全部处理完则隐藏，下批请求到来前清空旧内容。手动关闭仅隐藏，保留未回答请求。
 
 安全：仅运行期实例化（Bash 沙箱不可 new WebEngine，verify 只做源码断言）。
 """
@@ -121,6 +121,17 @@ class CardNotificationWindow(QWidget):
         self._title_label.setText("🔐 权限请求")
         self._preview.append_permission(request_id, payload)
         self._show()
+
+    def mark_resolved(self, kind: str, card_id: str, note: str) -> None:
+        """Sync answers and expired requests from either the popup or the main output."""
+        if kind == 'perm':
+            self._preview.mark_permission_state(card_id, note)
+        else:
+            self._preview.mark_ask_user_state(card_id, note, lock_process=True)
+
+    def clear(self) -> None:
+        """Start a new notification batch without replaying resolved requests."""
+        self._preview.clear()
 
     # ———— 定位 ————
     def _show(self) -> None:

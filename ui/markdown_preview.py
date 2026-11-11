@@ -2856,6 +2856,12 @@ class MarkdownPreview(QWidget):
             opacity: 0.5;
             pointer-events: none;
         }
+        .permission-block.answered .perm-btn {
+            background: #f3f4f6;
+            border-color: #d0d7de;
+            color: #57606a;
+            cursor: not-allowed;
+        }
         .perm-note {
             padding: 6px 12px;
             font-size: 12px;
@@ -3957,23 +3963,12 @@ class MarkdownPreview(QWidget):
         return "".join(parts)
 
     def mark_permission_state(self, request_id: str, note: str) -> None:
-        """把未响应的权限卡片就地标记为已决（运行结束/停止后的回收），不整页重渲。"""
-        id_json = json.dumps(f"perm-{request_id}")
-        note_json = json.dumps(note)
-        js = (
-            "(function(){"
-            f"var b=document.getElementById({id_json});"
-            "if(!b||b.classList.contains('answered'))return;"
-            "b.classList.add('answered');"
-            "var n=document.createElement('div');n.className='perm-note';"
-            f"n.textContent={note_json};"
-            "b.appendChild(n);})();"
-        )
-        self.web.page().runJavaScript(js)
+        """同步权限卡片的已决状态，重绘后仍不可重复作答。"""
+        self._mark_card_state(f'perm-{request_id}', note, 'perm-note')
 
-    def _update_ask_card_html(self, question_id: str, update: Callable[[str], str]) -> None:
+    def _update_card_html(self, card_id: str, update: Callable[[str], str]) -> None:
         """Keep card mutations in the replay source, including during page loading."""
-        marker = f'id="ask-{_html.escape(question_id, quote=True)}"'
+        marker = f'id="{_html.escape(card_id, quote=True)}"'
         for index, (kind, html) in enumerate(self._append_log):
             if kind != 'html' or marker not in html:
                 continue
@@ -3996,34 +3991,45 @@ class MarkdownPreview(QWidget):
         状态），不能只靠卡内 JS 的 ``onAskSubmit``）；``lock_process=True``
         则反过来置灰（答复已提交给 AI 后再点没有意义）。
         """
+        self._mark_card_state(f'ask-{question_id}', note, 'ask-answered-note', lock_process=lock_process)
+
+    def _mark_card_state(self, card_id: str, note: str, note_class: str,
+                         *, lock_process: bool = False) -> None:
+        """Questions and permissions share one replay-safe resolved-state update."""
         def update(html):
-            if 'answered' not in html.split('"', 2)[1].split():
-                html = html.replace('class="ask-user-block', 'class="ask-user-block answered', 1)
-            html = re.sub(r'<div class="ask-(?:status|answered)-note">.*?</div>', '', html, flags=re.S)
+            classes = html.split('"', 2)[1]
+            if 'answered' not in classes.split():
+                html = html.replace(f'class="{classes}"', f'class="{classes} answered"', 1)
+            html = re.sub(r'<div class="(?:ask-status-note|' + re.escape(note_class) + r')">.*?</div>',
+                          '', html, flags=re.S)
+            html = re.sub(r'(<(?:button|input)\b[^>]*\bclass="(?:ask-submit|perm-btn [^"]+|perm-always-check)"'
+                          r'[^>]*?)(?: disabled)?(>)', r'\1 disabled\2', html)
             process_class = 'class="pending-btn pending-process"'
             html = html.replace('class="pending-btn pending-process disabled" disabled', process_class)
             html = html.replace('class="pending-btn pending-process disabled"', process_class)
             if lock_process:
                 html = html.replace(process_class, 'class="pending-btn pending-process disabled" disabled')
-            return html.removesuffix('</div>') + f'<div class="ask-answered-note">{_html.escape(note)}</div></div>'
+            return html.removesuffix('</div>') + f'<div class="{note_class}">{_html.escape(note)}</div></div>'
 
         # DOM-only updates are lost when a later append reloads the page.
-        self._update_ask_card_html(question_id, update)
+        self._update_card_html(card_id, update)
         if not self._page_ready:
             return
-        id_json = json.dumps(f"ask-{question_id}")
+        id_json = json.dumps(card_id)
         note_json = json.dumps(note)
+        note_class_json = json.dumps(note_class)
         toggle = "add" if lock_process else "remove"
         js = (
             "(function(){"
             f"var b=document.getElementById({id_json});"
             "if(!b)return;"
             "b.classList.add('answered');"
+            "b.querySelectorAll('.ask-submit,.perm-btn,.perm-always-check').forEach(function(el){el.disabled=true;});"
             # 渲染期带下来的 .ask-status-note 被 answered-note 取代，撤下防两行并排
             "var s=b.querySelector('.ask-status-note');"
             "if(s)s.parentNode.removeChild(s);"
-            "var n=b.querySelector('.ask-answered-note');"
-            "if(!n){n=document.createElement('div');n.className='ask-answered-note';b.appendChild(n);}"
+            f"var n=b.querySelector({json.dumps('.' + note_class)});"
+            f"if(!n){{n=document.createElement('div');n.className={note_class_json};b.appendChild(n);}}"
             f"n.textContent={note_json};"
             f"var p=b.querySelector('.pending-process');"
             f"if(p){{p.classList.{toggle}('disabled');p.disabled={json.dumps(lock_process)};}}"
@@ -4037,7 +4043,7 @@ class MarkdownPreview(QWidget):
         与 ``mark_ask_user_state`` 的区别：那个是就地锁定，这个是整块拿掉。
         仅用于待确认窗口（那页卡片少、不会被流式输出打散），避免重渲打回滚动位置。
         """
-        self._update_ask_card_html(question_id, lambda html: '')
+        self._update_card_html(f'ask-{question_id}', lambda html: '')
         if not self._page_ready:
             return
         id_json = json.dumps(f"ask-{question_id}")

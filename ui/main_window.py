@@ -196,8 +196,8 @@ class MainWindow(QMainWindow):
         self._toast: DesktopToast | None = None
         # 可交互卡片通知（内嵌 MarkdownPreview，可直接在通知上作答）：懒建
         self._card_notif: CardNotificationWindow | None = None
-        # 已弹进通知卡、尚未作答复的 card_id 集合（作答/关闭后清空并隐藏通知窗）
-        self._notif_pending: set[str] = set()
+        # 通知中未决 card_id → 类型；用于同步主窗口与通知里的卡片状态。
+        self._notif_pending: dict[str, str] = {}
         # 非阻塞 AskUserQuestion 卡片：专用窗口（懒建，全局单窗口按项目分组）。
         # 这些卡片**不渲染进 AI 输出面板**——面板是流式追加的，后续消息会把卡片
         # 冲走，用户再也找不到（见 ui/pending_questions_window.py 的模块说明）。
@@ -2981,7 +2981,7 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
             self._pending_permission_meta.pop(request_id, None)
-            self._pop_notif_pending(request_id)
+            self._pop_notif_pending(request_id, "⚠️ 未响应（运行已结束）")
         # 提问卡同款回收：运行结束未作答的也标记 + 清通知待决
         for qid, meta in list(self._pending_ask_meta.items()):
             meta_ctx, meta_run_id, meta_target = meta
@@ -2992,7 +2992,7 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
             self._pending_ask_meta.pop(qid, None)
-            self._pop_notif_pending(qid)
+            self._pop_notif_pending(qid, "⚠️ 未响应（运行已结束）")
         # 非阻塞卡片**不能**这样回收：「未响应」正是它的设计态，它活在专用窗口里，
         # 由用户决定何时处理（新卡片到达也不弹窗，只动工具栏角标）。
         self._refresh_pending_badge()
@@ -3160,29 +3160,40 @@ class MainWindow(QMainWindow):
     def _show_card_notif(self, kind: str, card_id: str, payload: dict, title: str) -> None:
         """界面隐藏时把 AI 提问/权限卡渲染进**可交互**通知窗（与面板同一渲染器）。
 
-        kind: "ask" | "perm"。卡片 id 全局唯一，进 ``_notif_pending``；作答后由
-        ``_on_ask_user_answered``/``_on_permission_answered`` 从集合移除并隐藏通知窗。
+        kind: "ask" | "perm"。卡片 id 全局唯一，登记类型到 ``_notif_pending``；
+        作答后同步通知副本的状态，全部处理完则隐藏，下批请求到来时清空旧内容。
         构造失败/渲染异常时降级为纯文本 toast（仍提示，不阻塞）。
         """
         try:
             if self._card_notif is None:
                 self._card_notif = CardNotificationWindow()
                 self._card_notif.connect_answers(self._on_ask_user_answered, self._on_permission_answered)
+            if not self._notif_pending:
+                self._card_notif.clear()
+            if card_id in self._notif_pending:
+                return
             if kind == "perm":
                 self._card_notif.show_permission(card_id, payload)
             else:
                 self._card_notif.show_ask_user(card_id, payload)
-            self._notif_pending.add(card_id)
+            self._notif_pending[card_id] = kind
         except Exception:  # noqa: BLE001 - WebEngine 异常不阻塞主流程
             self._card_notif = None
+            self._notif_pending.clear()
             text = (self._permission_toast_text(payload) if kind == "perm"
                     else self._ask_user_toast_text(payload))
             self._notify_card(title, text)
 
-    def _pop_notif_pending(self, card_id: str) -> None:
-        """作答后从通知待决集合移除；全部处理完则隐藏通知窗。"""
-        self._notif_pending.discard(card_id)
-        if not self._notif_pending and self._card_notif is not None:
+    def _pop_notif_pending(self, card_id: str, note: str = "✅ 已处理") -> None:
+        """同步通知副本的已决状态；全部处理完则隐藏通知窗。"""
+        kind = self._notif_pending.pop(card_id, None)
+        if kind is None or self._card_notif is None:
+            return
+        try:
+            self._card_notif.mark_resolved(kind, card_id, note)
+        except Exception:  # noqa: BLE001
+            pass
+        if not self._notif_pending:
             try:
                 self._card_notif.hide()
             except Exception:  # noqa: BLE001
@@ -3774,22 +3785,22 @@ class MainWindow(QMainWindow):
 
         # 留痕到该请求所属 workspace 的 AI 输出（含 ai_out.md 持久化），
         # 方便回看哪些命令被批准过
+        always_note = "（本次运行内全部允许）" if always else ""
+        state = f"✅ 已允许{always_note}" if allow else "❌ 已拒绝"
         meta = self._pending_permission_meta.pop(request_id, None)
         if meta is not None:
             meta_ctx, meta_run_id, target, tool_name = meta
             if self._ws_alive(meta_ctx):
-                always_note = "（本次运行内全部允许）" if always else ""
-                state = f"✅ 已允许{always_note}" if allow else "❌ 已拒绝"
                 # 留痕落到该请求所属的 run 分组里（run 已结束时 display_target 回退
                 # 到 AI 输出页，仍会持久化到 ai_out.md）
                 self._display_ai(
                     meta_ctx, f"\n> 🔐 权限请求 [{tool_name}] {state}\n", meta_run_id
                 )
         # 通知卡收尾：隐藏通知窗 + 标记隐藏面板里的那张为已决（面板作答时是 no-op）
-        self._pop_notif_pending(request_id)
+        self._pop_notif_pending(request_id, state)
         if meta is not None:
             try:
-                target.mark_permission_state(request_id, "✅ 已在通知中处理")
+                target.mark_permission_state(request_id, state)
             except Exception:  # noqa: BLE001
                 pass
 
