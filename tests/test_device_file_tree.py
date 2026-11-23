@@ -147,16 +147,24 @@ class DeviceFileTreeTests(unittest.TestCase):
         self.complete()
         self.assertEqual(self.panel.tree.nodes, {})
 
-    def test_context_menus_match_deveco_single_and_multi_selection(self):
+    def test_context_menus_share_local_layout_and_keep_device_operations(self):
+        from ui.components.local_path_menu import build_path_menu
         folder, file = entry(self.folder, 'directory'), entry(self.text)
-        self.assertEqual(self.menu_titles([folder]), ['新建', '上传…', '保存为…', '删除…', '同步', '复制地址', '收藏'])
-        self.assertEqual(self.menu_titles([file]), ['打开', '用…打开', '内部预览', '保存为…', '删除…', '同步', '复制地址', '收藏'])
-        self.assertEqual(self.menu_titles([folder, file]), ['保存为…', '删除…'])
+        for item, extras in ((folder, ['上传…', '保存为…', '收藏']), (file, ['打开', '内部预览', '保存为…', '收藏'])):
+            reference = build_path_menu(Mock(), item.path, parent=self.panel, is_dir=item.kind == 'directory')
+            self.addCleanup(reference.deleteLater)
+            expected = [a.text() for a in reference.actions() if not a.isSeparator()]
+            self.assertEqual(self.menu_titles([item]), expected + extras)
+        multi = self.panel.actions.menu([folder, file])
+        self.addCleanup(multi.deleteLater)
+        next(a for a in multi.actions() if a.objectName() == 'copy_path').trigger()
+        self.assertEqual(self.app.clipboard().text(), folder.path + '\n' + file.path)
+        self.assertFalse(next(a for a in multi.actions() if a.objectName() == 'rename').isEnabled())
         self.panel.favorite(self.text)
         self.assertEqual(self.menu_titles([file])[-1], '取消收藏')
         menu = self.panel.actions.menu([entry('/', 'directory')])
         self.addCleanup(menu.deleteLater)
-        self.assertFalse(next(a for a in menu.actions() if a.text() == '删除…').isEnabled())
+        self.assertFalse(next(a for a in menu.actions() if a.objectName() == 'delete').isEnabled())
 
     def test_navigation_rows_allow_upload_without_enabling_destructive_actions(self):
         self.panel.files.list.return_value = None
@@ -174,7 +182,9 @@ class DeviceFileTreeTests(unittest.TestCase):
         menu = self.panel.actions.menu([root.data(0, Qt.ItemDataRole.UserRole)])
         self.addCleanup(menu.deleteLater)
         enabled = [a.text() for a in menu.actions() if a.isEnabled() and not a.isSeparator()]
-        self.assertEqual(enabled, ['上传…', '同步', '复制地址', '收藏'])
+        self.assertIn('上传…', enabled)
+        for name in ('new_file', 'new_directory', 'delete', 'cut', 'paste', 'rename'):
+            self.assertFalse(next(a for a in menu.actions() if a.objectName() == name).isEnabled())
         upload = next(a for a in menu.actions() if a.text() == '上传…')
         self.panel.files.list.reset_mock()
         self.panel.files.upload.return_value = self.base + '/new.txt'
@@ -194,7 +204,7 @@ class DeviceFileTreeTests(unittest.TestCase):
     def test_menu_operation_is_invalidated_after_device_switch(self):
         menu = self.panel.actions.menu([entry(self.folder, 'directory')])
         self.addCleanup(menu.deleteLater)
-        action = menu.actions()[0].menu().actions()[0]
+        action = next(a for a in menu.actions() if a.objectName() == 'new_file')
         self.panel.set_device(DeviceRef('android', 'other'))
         with patch('ui.components.device_file_actions.QInputDialog.getText') as dialog:
             action.trigger()
@@ -462,7 +472,7 @@ class DeviceFileTreeTests(unittest.TestCase):
         self.panel.files.download.side_effect = lambda device, source, path: Path(path).write_bytes(b'fixture')
         menu = self.panel.actions.menu([entry(self.text)])
         self.addCleanup(menu.deleteLater)
-        action = next(a for a in menu.actions() if a.text() == '用…打开')
+        action = next(a for a in menu.actions() if a.objectName() == 'open_with')
         self.assertTrue(action.isEnabled())
         for accepted in (True, False):
             with self.subTest(accepted=accepted), patch('ui.components.device_file_actions.open_local_file', return_value=accepted) as opened:
@@ -706,7 +716,7 @@ class DeviceFileTreeTests(unittest.TestCase):
         states = {a.text(): a.isEnabled() for a in menu.actions()}
         self.assertTrue(states['打开'])
         self.assertTrue(states['保存为…'])
-        self.assertFalse(states['删除…'])
+        self.assertFalse(next(a for a in menu.actions() if a.objectName() == 'delete').isEnabled())
 
     def test_read_only_photo_menu_opens_its_separate_import_root(self):
         photo = DeviceFile('Photo', '/storage/media/100/local/files/Photo', 'directory', None, None, read_only=True)

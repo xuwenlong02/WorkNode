@@ -6,6 +6,7 @@ from pathlib import Path
 from PyQt6.QtWidgets import QDialog, QVBoxLayout, QLabel, QPushButton
 from ui.markdown_preview import MarkdownPreview
 from ui.document_links import bind_preview_links
+from core.ai_module.ai_output import append_output_file
 
 _managers = {}
 
@@ -55,18 +56,18 @@ class SourceAnalysis:
             view = self.factory()
             bind_preview_links(view)
             view.set_project_path(self.root)
-            view._source_analysis_path = str(self.folder / (identity + '.md'))
+            view._ai_output_path = str(self.folder / (identity + '.md'))
             view._source_analysis_dialog = dialog
             view._source_analysis_runs = {}
             try:
-                text = Path(view._source_analysis_path).read_text(encoding='utf-8')
+                text = Path(view._ai_output_path).read_text(encoding='utf-8')
             except OSError:
                 text = ''
                 parts = json.loads(owner)
                 if parts[0] == 'card':
                     from ui.pending_card_analysis import analysis_markdown
                     text = analysis_markdown(self.root, parts[1])
-                    Path(view._source_analysis_path).write_text(text + '\n\n', encoding='utf-8')
+                    Path(view._ai_output_path).write_text(text + '\n\n', encoding='utf-8')
             view.set_markdown(text)
             layout.addWidget(view, 1)
             stop = QPushButton('停止此处正在进行的分析')
@@ -107,8 +108,7 @@ class SourceAnalysis:
     def append(self, owner, text):
         target = self.target(owner)
         marker = target.set_active_run('') if hasattr(target, 'set_active_run') else ''
-        with open(target._source_analysis_path, 'a', encoding='utf-8') as stream:
-            stream.write(marker + text)
+        append_output_file(target._ai_output_path, marker + text)
         target.append_markdown(text)
 
     def show(self, owner):

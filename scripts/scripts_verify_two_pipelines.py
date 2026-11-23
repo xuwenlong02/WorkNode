@@ -355,7 +355,7 @@ class _FakeEditor:
         )
         return changed
 
-    def set_task_ai_result(self, title, conclusion, step_title=""):
+    def set_task_ai_result(self, title, conclusion, step_title="", *, expected_task=None, on_rejected=None):
         return self.set_task_status(title, 'ai_done', step_title)
 
     def reset_flow_state(self, chart, task_title=""):
@@ -1347,6 +1347,38 @@ try:
         check('运行期间技能变更：停止陈旧计划，不再启动下一节点',
               changed_rules.pipe_of(T1) is None and len(changed_rules.dispatched) == 1
               and '技能规则已变更' in changed_rules.ai_output_signal.text())
+
+    # A valid blocked receipt must halt only its invocation, including through
+    # the real host callbacks, persisted flow_status and analysis button state.
+    from tests.pipeline_completion_stub import accepted_pipeline_result
+    blocked_panel = _PanelStub(DOC, os.path.join(TMP, 'blocked'))
+    blocked_panel._on_flow_run_requested(NAME, T1)
+    pump()
+    blocked_run = blocked_panel.pipe_of(T1)
+    blocked_dispatch = blocked_panel.dispatched[0]
+    blocked_panel._on_flow_run_requested(NAME, T2)
+    pump()
+    other_run = blocked_panel.pipe_of(T2)
+    blocked_panel.result_cbs[0](accepted_pipeline_result(blocked_dispatch[1], status='blocked',
+        summary='要求的发布任务无法完成', remaining=['缺少 Git 元数据']))
+    blocked_dispatch[4](1, '调用同时报错')  # retain the explicit receipt in this stub
+    pump()
+    check('blocked：宿主立即结束当前流水线，不再启动后续节点',
+          blocked_panel.pipe_of(T1) is None and len(blocked_panel.dispatched) == 2
+          and blocked_run.runner.phase == pr_mod.HALTED and not blocked_run.runner.completed_all)
+    check('blocked：当前节点状态落盘为阻塞，任务不谎报 AI完成',
+          fa.find_flow_state_status(blocked_panel.editor.editor_text, NAME, '黑盒测试', T1, exact=True) == 'blocked'
+          and blocked_panel.mark(T1) == 'in_progress')
+    check('blocked：原因和停止反馈进入分析窗口',
+          '流水线已停止' in blocked_panel.ai_output_signal.text()
+          and '缺少 Git 元数据' in blocked_panel.ai_output_signal.text())
+    check('blocked：其它调用处的流水线继续运行，互不停止',
+          blocked_panel.pipe_of(T2) is other_run and other_run.runner.is_active)
+    blocked_panel._on_flow_run_requested(NAME, T1)
+    pump()
+    check('blocked：解决后点击执行，仍从阻塞节点续跑',
+          blocked_panel.dispatched[-1][0].endswith(' · 黑盒测试')
+          and blocked_panel.pipe_of(T1) is not blocked_run)
 finally:
     _FakeClientRegistry.restore()
     shutil.rmtree(TMP, ignore_errors=True)

@@ -1,0 +1,538 @@
+{
+  "date": "2026-10-17",
+  "scope": "Installed DevEco CodeGenie and Android Studio Gemini; no IDE/runtime/cloud execution",
+  "rea_parents": {
+    "codechat": "ev_df9cf00da006f288c90a47ba110c9ca55b008942f5cb5a24973f6d11ce4b1fc2",
+    "infrastructure": "ev_74a26507e0846cdcd22abb761a50141a1ba7fa346366942acf1ce0653e63adbb",
+    "gemini": "ev_fe8c8d6ed7e367f7e9f8c0f5db0b5373a21013078e1d90d72f2ecd6784cafd77",
+    "codegenie_frontend": "ev_b9cb6f392b8335647d977ad0b629dbf742d9e2d3cf0ffde2c8db7c3650781b56"
+  },
+  "claims": [
+    {
+      "id": "CG-01",
+      "state": "static-observed",
+      "finding": "CodeGenie 的 JCEF 消息按 handler/key 反射分派，Agent 接口有初始化、对话、工具回调、取消和逐文件 Diff。",
+      "references": [
+        {
+          "path": "decompiled/codechat/com/huawei/codegenie/chat/cefrouter/MessageDispatcher.java",
+          "line": 47,
+          "needle": "public static void dispatch(",
+          "method": "dispatch"
+        },
+        {
+          "path": "decompiled/codechat/com/huawei/codegenie/chat/cefrouter/handler/AgentHandler.java",
+          "line": 293,
+          "needle": "@RequestMapping(value=\"agentChat.chat\")",
+          "method": "executeChat"
+        },
+        {
+          "path": "decompiled/codechat/com/huawei/codegenie/chat/cefrouter/handler/AgentHandler.java",
+          "line": 378,
+          "needle": "@RequestMapping(value=\"agentChat.invokeTool\")",
+          "method": "invokeTool"
+        },
+        {
+          "path": "decompiled/codechat/com/huawei/codegenie/chat/cefrouter/handler/AgentHandler.java",
+          "line": 559,
+          "needle": "@RequestMapping(value=\"agentChat.rejectSingleDiff\")",
+          "method": "rejectSingleDiff"
+        }
+      ]
+    },
+    {
+      "id": "CG-02",
+      "state": "static-observed",
+      "finding": "AgentChatRequest 带项目、agent/model/type、chatId、用户文本、图片、选中文件、知识库、cursorContext、thinking 和编译修复上下文。",
+      "references": [
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/model/dto/AgentChatRequest.java",
+          "line": 21,
+          "needle": "private Project project;",
+          "method": "DTO fields"
+        }
+      ]
+    },
+    {
+      "id": "CG-03",
+      "state": "static-observed",
+      "finding": "AgentChatService 按 agent/model/project-location 区分代理，按 chatId 保存上下文；每轮新建 sessionId，取消后抑制过期 completion。",
+      "references": [
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/AgentChatService.java",
+          "line": 78,
+          "needle": "public String initAgent(",
+          "method": "initAgent"
+        },
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/AgentChatService.java",
+          "line": 209,
+          "needle": "private boolean abnormalCompletionForAskEnhancement(",
+          "method": "abnormalCompletionForAskEnhancement"
+        }
+      ]
+    },
+    {
+      "id": "CG-04",
+      "state": "static-observed",
+      "finding": "AgentExecutor 执行模型请求、工具结果追加和后续请求循环；默认 maxOperationSteps=100，部分限流/超时重试上限 3，继续需用户确认。",
+      "references": [
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agentic/executor/AgentExecutor.java",
+          "line": 172,
+          "needle": "this.maxOperationSteps = 100;",
+          "method": "constructor"
+        },
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agentic/executor/AgentExecutor.java",
+          "line": 330,
+          "needle": "private void coreTask(",
+          "method": "coreTask"
+        },
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agentic/executor/AgentExecutor.java",
+          "line": 748,
+          "needle": "private Optional<List<ChatMessage>> handleToolExecution(",
+          "method": "handleToolExecution"
+        }
+      ]
+    },
+    {
+      "id": "CG-05",
+      "state": "static-observed",
+      "finding": "CodeGenie 对 OpenAI、华为内置、Gemini、Anthropic、Ollama、RAG 有实际协议工厂分支；OpenAI 客户端使用配置的 baseUrl/model/apiKey 构造 LangChain4j 模型。",
+      "references": [
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/LLMService.java",
+          "line": 134,
+          "needle": "private BaseLLMClient createLLMClient(",
+          "method": "createLLMClient"
+        },
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/clients/base/OpenAIClient.java",
+          "line": 69,
+          "needle": "public StreamingChatModel generateStreamingChatModel(",
+          "method": "generateStreamingChatModel"
+        },
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/clients/base/OllamaClient.java",
+          "line": 28,
+          "needle": "public ChatModel generateChatModel(",
+          "method": "generateChatModel"
+        }
+      ]
+    },
+    {
+      "id": "CG-06",
+      "state": "static-observed",
+      "finding": "华为内置模型客户端使用 TokenManager accessToken、发行包 URL 配置，以及 Chat-Id/Session-Id/lang 头；本地包不能证明服务端算法和账户权限。",
+      "references": [
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/clients/base/InnerClient.java",
+          "line": 62,
+          "needle": "public StreamingChatModel generateStreamingChatModel(",
+          "method": "generateStreamingChatModel"
+        },
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/clients/base/InnerClient.java",
+          "line": 82,
+          "needle": "private String getAccessToken()",
+          "method": "getAccessToken"
+        }
+      ]
+    },
+    {
+      "id": "CG-07",
+      "state": "static-observed",
+      "finding": "工具通过 SUBMITTED/FINISHED/CANCELLED/SUCCESS 等事件回传，confirmExecute 明确区分允许和拒绝；白名单/自动模式按 chatId 和工具保存。",
+      "references": [
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/processor/ToolCallbackProcessor.java",
+          "line": 115,
+          "needle": "public boolean onCallToolPendingEvent(",
+          "method": "onCallToolPendingEvent"
+        },
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/processor/ToolCallbackProcessor.java",
+          "line": 257,
+          "needle": "private boolean isNeedAuthorize(",
+          "method": "isNeedAuthorize"
+        },
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/processor/ToolCallbackProcessor.java",
+          "line": 62,
+          "needle": "private final ConcurrentHashMap<String, List<String>> whiteCommandMap",
+          "method": "state fields"
+        }
+      ]
+    },
+    {
+      "id": "CG-08",
+      "state": "static-observed",
+      "finding": "MCP 连接器具备 stdio、SSE 和 Streamable HTTP 的实际构造路径；工具执行等待 300 秒，可取消 Future。",
+      "references": [
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/mcp/McpServerConnector.java",
+          "line": 112,
+          "needle": "private static CompletableFuture<McpClient> createStreamableHttpTransportFuture(",
+          "method": "createStreamableHttpTransportFuture"
+        },
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/mcp/McpServerConnector.java",
+          "line": 187,
+          "needle": "public static McpClient buildStdioClient(",
+          "method": "buildStdioClient"
+        },
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/processor/ToolExecuteProcessor.java",
+          "line": 74,
+          "needle": "this.task.get(300L, TimeUnit.SECONDS)",
+          "method": "invokeTool"
+        }
+      ]
+    },
+    {
+      "id": "CG-09",
+      "state": "static-observed",
+      "finding": "EditFileTool 的参数是 file_path/old_string/new_string/replace_all；修改 IntelliJ Document 后保存，并与 Diff 缓存联动。Diff 支持逐文件/全部接受或回退。",
+      "references": [
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/tools/builtin/toolset/EditFileTool.java",
+          "line": 77,
+          "needle": "public BuiltInToolInfo getDescription()",
+          "method": "getDescription"
+        },
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/tools/builtin/toolset/EditFileTool.java",
+          "line": 104,
+          "needle": "public BuiltinToolResponse editFile(",
+          "method": "editFile"
+        },
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/tools/builtin/diff/BuiltinDiffManager.java",
+          "line": 186,
+          "needle": "public void rejectSingleDiff(",
+          "method": "rejectSingleDiff"
+        }
+      ]
+    },
+    {
+      "id": "CG-10",
+      "state": "static-observed",
+      "finding": "CodeGenie TerminalTool 复用 IDE TerminalWidget，通过窗口文本提取输出，最多 200 行；不能把它解释为已可靠分离 stdout/stderr/exit code 的独立进程协议。",
+      "references": [
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/tools/builtin/toolset/TerminalTool.java",
+          "line": 140,
+          "needle": "public BuiltinToolResponse executeCommand(",
+          "method": "executeCommand"
+        },
+        {
+          "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/tools/builtin/toolset/TerminalTool.java",
+          "line": 222,
+          "needle": "private String runCommand(",
+          "method": "runCommand"
+        }
+      ]
+    },
+    {
+      "id": "CG-11",
+      "state": "static-observed",
+      "finding": "CodeGenie 语义索引依赖 JNI SemanticSearchManager；Java 包装配置 VESO-25M ONNX、768 维、SQLite index.db 与 LanceDB 路径。JNI 内部的遍历/过滤实现本轮未恢复。",
+      "references": [
+        {
+          "path": "decompiled/codechat/com/huawei/codegenie/chat/semantic/SemanticIndexService.java",
+          "line": 93,
+          "needle": "public static void startWhileStartup(",
+          "method": "startWhileStartup"
+        },
+        {
+          "path": "decompiled/qaagent/com/huawei/bitfun/qaagent/search/SemanticSearchManager.java",
+          "line": 58,
+          "needle": "public SemanticSearchManager(String projectPath)",
+          "method": "constructor"
+        },
+        {
+          "path": "decompiled/qaagent/com/huawei/bitfun/qaagent/search/SemanticSearchManager.java",
+          "line": 104,
+          "needle": "private native void nativeIndex(",
+          "method": "native boundary"
+        }
+      ]
+    },
+    {
+      "id": "CG-12",
+      "state": "static-observed",
+      "finding": "CodeGenie 补全与代理对话分路：光标前后文构造 FIM 提示，WebSocket 调用，支持分组/全部采纳和取消；发行包中该请求默认 stream=false。",
+      "references": [
+        {
+          "path": "decompiled/codegenie-completion/com/huawei/codegenie/continuation/InnerQwen7bProvider.java",
+          "line": 257,
+          "needle": "private static final String FIM_TEMPLATE",
+          "method": "PromptBuilder"
+        },
+        {
+          "path": "decompiled/codegenie-completion/com/huawei/codegenie/continuation/InnerQwen7bProvider.java",
+          "line": 346,
+          "needle": "private Boolean stream = false;",
+          "method": "FlowEditorRequest"
+        },
+        {
+          "path": "decompiled/codegenie-completion/com/huawei/codegenie/continuation/CodeContinuerManager.java",
+          "line": 159,
+          "needle": "public boolean acceptCode(",
+          "method": "acceptCode"
+        }
+      ]
+    },
+    {
+      "id": "CG-13",
+      "state": "static-observed",
+      "finding": "CodeGenie 页面生成把文本/图片请求、第三方模型服务、临时预览工程、编译任务和生成文件保存分别管理。",
+      "references": [
+        {
+          "path": "decompiled/codegenie-page/com/huawei/codegenie/harmony/page/core/HarmonyPageManagerImpl.java",
+          "line": 327,
+          "needle": "public void request(",
+          "method": "request"
+        },
+        {
+          "path": "decompiled/codegenie-page/com/huawei/codegenie/harmony/page/core/HarmonyPageManagerImpl.java",
+          "line": 243,
+          "needle": "private final Path previewRootProjectPath",
+          "method": "preview state"
+        }
+      ]
+    },
+    {
+      "id": "AS-01",
+      "state": "static-observed",
+      "finding": "Android Studio 插件同时打包旧 LlmAgent 与 v2 Conversation/Trajectory/ToolsProvider；本轮不把它们混称为一个已运行的默认路径。",
+      "references": [
+        {
+          "path": "decompiled/gemini/com/google/aiplugin/agents/LlmAgent.java",
+          "line": 138,
+          "needle": "public Object run(",
+          "method": "run"
+        },
+        {
+          "path": "decompiled/gemini/com/google/studiobot/agentsdk/conversations/BaseConversationImpl.java",
+          "line": 193,
+          "needle": "private final void initializeToolProcessor()",
+          "method": "initializeToolProcessor"
+        },
+        {
+          "path": "decompiled/gemini/com/google/studiobot/agentsdk/harness/ToolCallProcessorImpl.java",
+          "line": 150,
+          "needle": "public Object handleToolCall(",
+          "method": "handleToolCall"
+        }
+      ]
+    },
+    {
+      "id": "AS-02",
+      "state": "static-observed",
+      "finding": "Gemini 设备工具注册列表包含 list/connect/logcat/screenshot/ADB input/pull/wait，多项逐项检查 StudioFlags；清单存在不能证明默认启用。",
+      "references": [
+        {
+          "path": "decompiled/gemini/com/android/studio/ml/device/DeviceToolsProvider.java",
+          "line": 40,
+          "needle": "public DeviceToolsProvider()",
+          "method": "constructor"
+        },
+        {
+          "path": "resources/gemini/META-INF/aiplugin-android.xml",
+          "line": 50,
+          "needle": "DeviceToolsProvider",
+          "method": "extension registration"
+        }
+      ]
+    },
+    {
+      "id": "AS-03",
+      "state": "static-observed",
+      "finding": "Gemini 有可执行的 ReplaceFileContentTool -> ReplacementChunkHandler 路由；写前对比 AgentDocumentTracker checksum，写 IntelliJ Document 后保存和更新 checksum。",
+      "references": [
+        {
+          "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/ReplaceFileContentTool.java",
+          "line": 83,
+          "needle": "public ToolHandler createHandler(",
+          "method": "createHandler"
+        },
+        {
+          "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/ReplacementChunkHandler.java",
+          "line": 223,
+          "needle": "currentChecksum = AgentDocumentTracker.Companion.calculateChecksum",
+          "method": "run"
+        },
+        {
+          "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/ReplacementChunkHandler.java",
+          "line": 482,
+          "needle": "LegacyDiffInfoKt.applyDiffToDocument",
+          "method": "write action"
+        }
+      ]
+    },
+    {
+      "id": "AS-04",
+      "state": "static-observed",
+      "finding": "Gemini AiExcludeServiceImpl 区分项目/VCS 范围、.aiexclude、.gitignore，并有缓存失效监听；行内补全实际调用其排除状态检查。",
+      "references": [
+        {
+          "path": "decompiled/gemini/com/google/studiobot/agentsdk/permissions/ExcludeFileName.java",
+          "line": 22,
+          "needle": "ExcludeFileName AIEXCLUDE",
+          "method": "enum"
+        },
+        {
+          "path": "decompiled/gemini/com/android/studio/ml/api/AiExcludeServiceImpl.java",
+          "line": 312,
+          "needle": "private static final AiExcludeService.ExclusionStatus getExclusionStatus$lambda$0(",
+          "method": "exclusion predicate"
+        },
+        {
+          "path": "decompiled/gemini/com/android/studio/ml/completion/SmlInlineCompletionProvider.java",
+          "line": 438,
+          "needle": "aiExcludeService.getExclusionStatus",
+          "method": "shouldRequestCompletion"
+        }
+      ]
+    },
+    {
+      "id": "AS-05",
+      "state": "static-observed",
+      "finding": "Gemini 包中 RAG 索引和 BM25/Lucene 查询是本地可定位实现；索引输入过滤二进制和超限文件，索引/上下文共享还受其他设置约束。",
+      "references": [
+        {
+          "path": "decompiled/gemini/com/google/aiplugin/rag/internal/RagInputFilter.java",
+          "line": 100,
+          "needle": "public ThreeState acceptFileType(",
+          "method": "acceptFileType"
+        },
+        {
+          "path": "decompiled/gemini/com/google/aiplugin/rag/internal/RagInputFilter.java",
+          "line": 105,
+          "needle": "public boolean slowPathIfFileTypeHintUnsure(",
+          "method": "slowPathIfFileTypeHintUnsure"
+        },
+        {
+          "path": "decompiled/gemini/com/google/aiplugin/rag/bm25/Bm25SearchToolV1.java",
+          "line": 171,
+          "needle": "public class Bm25SearchToolV1",
+          "method": "BM25 tool"
+        }
+      ]
+    },
+    {
+      "id": "AS-06",
+      "state": "static-observed",
+      "finding": "Gemini 权限持久化包含 files/tools/urls/commands 作用域，UserRequestHandlerImpl 用 trajectoryId+stepId 等待显式结果；未读用户实际设置。",
+      "references": [
+        {
+          "path": "decompiled/gemini/com/google/studiobot/agentsdk/permissions/PermissionPersistenceImpl.java",
+          "line": 72,
+          "needle": "public static final String FILES_KEY",
+          "method": "permission scopes"
+        },
+        {
+          "path": "decompiled/gemini/com/google/studiobot/agentsdk/conversations/UserRequestHandlerImpl.java",
+          "line": 77,
+          "needle": "UserRequestKey key = new UserRequestKey",
+          "method": "addNewRequest"
+        }
+      ]
+    },
+    {
+      "id": "AS-07",
+      "state": "static-observed",
+      "finding": "Gemini shell DTO 明确 command/description/directory/shell/interactive/timeoutMillis；tool 描述声明 PTY 合并 stdout/stderr，区别于 DevEco 的 UI 文本抓取。",
+      "references": [
+        {
+          "path": "decompiled/gemini/com/google/aiplugin/agents/tools/execute/RunShellCommandArgs.java",
+          "line": 42,
+          "needle": "private final String command;",
+          "method": "DTO fields"
+        },
+        {
+          "path": "decompiled/gemini/com/google/aiplugin/agents/tools/execute/RunShellCommandTool.java",
+          "line": 190,
+          "needle": "public ToolResult getToolResult()",
+          "method": "getToolResult"
+        }
+      ]
+    },
+    {
+      "id": "AS-08",
+      "state": "static-observed",
+      "finding": "Gemini 第三方后端有注册和客户端工厂代码；local 后端包含 Ollama/LM Studio/OpenAI-compatible/Gemma 组件，具体本机可用模型和 feature flags 未运行确认。",
+      "references": [
+        {
+          "path": "resources/gemini/META-INF/third-party-backends.xml",
+          "line": 19,
+          "needle": "AnthropicChatModelProvider",
+          "method": "registration"
+        },
+        {
+          "path": "decompiled/gemini/com/android/studio/ml/backends/openai/OpenAiChatModelProvider.java",
+          "line": 134,
+          "needle": "public static final String PROVIDER_CLASS",
+          "method": "provider"
+        },
+        {
+          "path": "resources/gemini/META-INF/local-backends.xml",
+          "line": 24,
+          "needle": "LocalChatModelProvider",
+          "method": "registration"
+        }
+      ]
+    },
+    {
+      "id": "AS-09",
+      "state": "static-observed",
+      "finding": "Gemini Compose 截图到代码与 Screenshot Test 是独立 agent/prompt 组合；设备操作、Gradle 构建、Compose 预览由专用工具提供，不是模型本身完成。",
+      "references": [
+        {
+          "path": "decompiled/gemini/com/android/studio/ml/designer/compose/preview/agents/ScreenshotToCodeAgent.java",
+          "line": 68,
+          "needle": "getDisplayText$aiplugin_android()",
+          "method": "getDisplayText"
+        },
+        {
+          "path": "decompiled/gemini/com/android/studio/ml/designer/compose/preview/agents/GenerateScreenshotTestAgent.java",
+          "line": 53,
+          "needle": "public final class GenerateScreenshotTestAgent",
+          "method": "agent"
+        },
+        {
+          "path": "resources/gemini/META-INF/aiplugin-android-gradle.xml",
+          "line": 35,
+          "needle": "GradleToolsProviderV2",
+          "method": "tools registration"
+        }
+      ]
+    },
+    {
+      "id": "WN-01",
+      "state": "inferred-design",
+      "finding": "WorkNode 应沿用现有 SDK 工具循环、run/session、权限桥、修改回滚与 external codegraph-mcp，只增加设备/性能产物引用和工具适配。",
+      "references": []
+    },
+    {
+      "id": "U-01",
+      "state": "unknown",
+      "finding": "华为/Google 云模型权重、服务端检索/调度、账户配额和正式开放 API 不在本地发行包；未执行或仿冒其私有认证。",
+      "references": []
+    },
+    {
+      "id": "U-02",
+      "state": "unknown",
+      "finding": "本轮没有登录、打开 IDE UI、连接设备或请求云模型，故模型可用性、默认开关和运行时行为未实测。",
+      "references": []
+    },
+    {
+      "id": "U-03",
+      "state": "unknown",
+      "finding": "CodeGenie 本地语义索引 JNI 的完整过滤与增量规则，以及 Gemini v2 全部 coroutine 路径尚未完全还原；CFR 伪源码有结构化失败处，重点分支用 javap 交叉核对。",
+      "references": []
+    }
+  ]
+}

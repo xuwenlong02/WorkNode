@@ -1,0 +1,32 @@
+{
+  "status": "passed",
+  "nativeWidgetsOnly": true,
+  "deviceOperations": false,
+  "virtualWidthFactor": 1.3,
+  "virtualFontPixels": 11,
+  "rotationAndOddWidths": true,
+  "hiddenBeforeStreaming": true,
+  "boundTextOnly": true,
+  "wrappedInputs": true,
+  "wrappedLongUrls": true,
+  "preservedOriginalText": true,
+  "data": "Generated devices and input field; real Qt header, picker and mapped outline, not hardware evidence",
+  "sizes": {
+    "mirror-text-light": [
+      1200,
+      820
+    ],
+    "mirror-text-narrow-light": [
+      900,
+      820
+    ],
+    "mirror-text-dark": [
+      1200,
+      820
+    ],
+    "mirror-text-narrow-dark": [
+      900,
+      820
+    ]
+  }
+}

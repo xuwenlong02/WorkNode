@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,9 +27,41 @@ class PhaseTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([sys.argv[0]])
+        view_patch = patch('ui.components.diagram_web_view.DiagramWebView', _FakeWeb)
+        view_patch.start()
+        cls.addClassCleanup(view_patch.stop)
         mdp.QWebEngineView, mdp.QWebChannel = _FakeWeb, _FakeChannel
         # 真 PreviewLinkPage 是 QWebEnginePage，offscreen 构造即原生中止
         preview_link_page.PreviewLinkPage = _FakeLinkPage
+
+    def test_run_snapshot_report_stays_before_summary_in_live_and_saved_history(self):
+        from core.ai_module.project_context import build_project_context
+        from core.ai_module.run_snapshots import RunSnapshots
+        from core.ai_module.ai_output import read_session_output
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/'main.py'
+            path.write_text('before\n', encoding='utf-8')
+            snapshots = RunSnapshots(build_project_context(folder, {}, ''))
+            snapshots.start()
+            path.write_text('after\n', encoding='utf-8')
+            report = snapshots.finish()
+            win, ctx = TestToolDiffSuppression()._make_win()
+            preview = mdp.MarkdownPreview()
+            ctx.output_target = preview
+            run = ctx.begin_run(output_widget=preview, session_id='fixture')
+            ctx.ai_out_project_dir = folder
+            ctx.ai_output = SimpleNamespace(owns=lambda target: True)
+            win._maybe_raise_ai_dock = lambda *_: None
+            win._handle_ai_output(ctx, run.run_id, report, 'code_changes')
+            win._handle_ai_output(ctx, run.run_id, 'AI 最终总结', 'success')
+            self.assertEqual(run.code_changes_report, report)
+            self.assertEqual(run.result_parts, ['AI 最终总结'])
+            for html in (wrap_output_phases(preview._replay_append_log()),
+                         wrap_output_phases(preview._markdown_to_html(read_session_output(folder, 'fixture')))):
+                self.assertLess(html.index('本次代码修改'), html.index('AI 最终总结'))
+                self.assertIn('<summary class="chg-file-head">', html)
+                self.assertIn('color:#1a7f37', html)
+                self.assertNotIn('[code_changes]', html)
 
     def test_alternating_and_parallel(self):
         text = (build_run_marker('run001', 'A', 0) + phase_marker('analysis') + '<p>A1</p>'

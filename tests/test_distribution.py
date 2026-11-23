@@ -54,7 +54,7 @@ class PayloadTests(unittest.TestCase):
         self.temp=tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)/'source'
-        for name in ('main.py','README.md','LICENSE','config/__init__.py','config/mcp_prompt_defaults.yaml',
+        for name in ('main.py','mirror_main.py','README.md','LICENSE','config/__init__.py','config/mcp_prompt_defaults.yaml',
                      'core/ai_module/__init__.py','ui/flowchart_assets/editor.js',
                      'ui/flowchart_assets/third-party.licenses','ui/markdown_assets/flow_routing.js',
                      'ui/markdown_assets/flow-routing.wasm'):
@@ -70,13 +70,17 @@ class PayloadTests(unittest.TestCase):
         secrets=('settings.json','project_dirs.json','config/settings.json','config/terminal_profiles.json',
                  '.worknode/settings.yaml','externals/lessons/key2/private.p12','core/secret.key',
                  'core/secret.pem','core/.env','core/.claude/config.json','ui/node_modules/example/index.js',
-                 'ui/flowchart_editor_web/src/main.jsx','docs/validation/evidence.md')
+                 'ui/flowchart_editor_web/src/main.jsx','docs/validation/evidence.md',
+                 'externals/plugins/file-editors/onlyoffice/settings.json','externals/plugins/file-editors/onlyoffice/.env')
         for name in secrets:self.file(name,'do not distribute')
         self.file('docs/使用帮助.md')
         self.file('core/specifications/templates/lean.json')
         self.file('core/ai_module/LICENSE','upstream license')
         self.file('docs/examples/sample.md')
         self.file('docs/development-workbench.html')
+        self.file('externals/plugins/file-editors/onlyoffice/plugin.json')
+        self.file('externals/plugins/file-editors/onlyoffice/__init__.py')
+        self.file('externals/plugins/file-editors/onlyoffice/compose.yaml')
         rows={path.as_posix() for path in inventory(self.root)}
         self.assertFalse(rows.intersection(secrets))
         self.assertIn('docs/使用帮助.md',rows)
@@ -84,6 +88,8 @@ class PayloadTests(unittest.TestCase):
         self.assertIn('core/ai_module/LICENSE',rows)
         self.assertIn('docs/examples/sample.md',rows)
         self.assertIn('docs/development-workbench.html',rows)
+        self.assertIn('externals/plugins/file-editors/onlyoffice/plugin.json',rows)
+        self.assertIn('externals/plugins/file-editors/onlyoffice/compose.yaml',rows)
 
     def test_stage_hashes_exact_current_source_and_resources(self):
         self.file('core/example.py','current uncommitted change')
@@ -92,6 +98,19 @@ class PayloadTests(unittest.TestCase):
         row=next(item for item in rows if item['path']=='core/example.py')
         self.assertEqual(row['sha256'],hashlib.sha256(b'current uncommitted change').hexdigest())
         self.assertEqual((destination/'core/example.py').read_text(), 'current uncommitted change')
+
+    def test_migrated_plugin_and_mcp_resources_include_native_host_without_other_external_libraries(self):
+        packages = ('externals/plugins/file-editors/onlyoffice-desktop/plugin.json',
+                    'externals/plugins/file-editors/onlyoffice-desktop/bin/win-x64/worknode-office-host.exe',
+                    'externals/mcp/deveco/manifest.json',
+                    'externals/mcp/deveco/worknode_deveco/__init__.py')
+        private = ('externals/plugins/personal/notes.md', 'externals/skills/personal/SKILL.md',
+                   'externals/lessons/private.md')
+        for name in (*packages, *private):
+            self.file(name)
+        rows = {path.as_posix() for path in inventory(self.root)}
+        self.assertTrue(set(packages).issubset(rows))
+        self.assertFalse(rows.intersection(private))
 
     def test_missing_submodule_or_built_assets_fails_before_packaging(self):
         (self.root/'core/ai_module/__init__.py').unlink()

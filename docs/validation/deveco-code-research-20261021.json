@@ -1,0 +1,106 @@
+{
+  "observed_date": "2026-10-21",
+  "upstream": {
+    "repository": "https://gitcode.com/openharmony-sig/deveco-code.git",
+    "branch": "develop",
+    "commit": "abc2d62370d46e7102828eb9e1f1783f0dd7474f",
+    "source_package_version": "1.17.9",
+    "npm_latest_observed": "0.2.4",
+    "npm_metadata_url": "https://registry.npmjs.org/@deveco%2fdeveco-code/latest",
+    "npm_release_equivalent_to_source_commit": null
+  },
+  "scope": {
+    "source_inspection": true,
+    "npm_archive_inspection": true,
+    "runtime_protocol_test": false,
+    "model_call": false,
+    "hardware_test": false,
+    "dependency_installation": false,
+    "project_runtime_changes": false
+  },
+  "static_contract_comparison": {
+    "upstream_schema": "packages/sdk/openapi.json",
+    "upstream_sha256": "310a3cf4021ddbf5cf7f4218c3090596f20f3ac815a4c84c212a378985054a73",
+    "upstream_openapi": "3.1.0",
+    "upstream_path_count": 151,
+    "worknode_opencode_baseline": "1.18.18",
+    "baseline_schema_sha256": "946e219f81ebf7f3bbe858d616388e8c50e5465d5a4b9b78f2d279e9adff0af9",
+    "request_bodies": [
+      {
+        "method": "POST",
+        "path": "/session",
+        "request_body_identical": true
+      },
+      {
+        "method": "POST",
+        "path": "/session/{sessionID}/prompt_async",
+        "request_body_identical": true
+      },
+      {
+        "method": "POST",
+        "path": "/permission/{requestID}/reply",
+        "request_body_identical": true
+      },
+      {
+        "method": "POST",
+        "path": "/question/{requestID}/reply",
+        "request_body_identical": true
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "request_body_identical": true
+      }
+    ],
+    "identical_named_schemas": [
+      "McpRemoteConfig",
+      "PermissionRuleset",
+      "QuestionAnswer",
+      "EventMessagePartDelta",
+      "EventMessagePartUpdated",
+      "EventMessageUpdated",
+      "EventPermissionAsked",
+      "EventQuestionAsked",
+      "AssistantMessage"
+    ],
+    "events_only_deveco": [
+      "#/components/schemas/EventSessionNextInterruptRequested",
+      "#/components/schemas/EventSessionNextPromptPromoted"
+    ],
+    "events_only_opencode": [
+      "#/components/schemas/EventIntegrationConnectionUpdated",
+      "#/components/schemas/EventSessionNextRevertCleared",
+      "#/components/schemas/EventSessionNextRevertCommitted",
+      "#/components/schemas/EventSessionNextRevertStaged"
+    ],
+    "config_only_opencode": [
+      "subagent_depth"
+    ]
+  },
+  "packages": [
+    {
+      "package": "@deveco/deveco-cli",
+      "version": "1.3.4",
+      "tarball": "https://registry.npmjs.org/@deveco/deveco-cli/-/deveco-cli-1.3.4.tgz",
+      "sha256": "0842c9de64f22c8d31dea959ce874c267652f507a312dce66439640ff4c10220",
+      "registry_integrity_verified": true,
+      "bytes": 1189,
+      "method": "Read explicit archive members; no installation or execution."
+    },
+    {
+      "package": "@deveco/deveco-cli-common",
+      "version": "1.3.4",
+      "tarball": "https://registry.npmjs.org/@deveco/deveco-cli-common/-/deveco-cli-common-1.3.4.tgz",
+      "sha256": "0536d5a52f5938e11f9ff22f768873edb88fd87d0496b25a70f802d732455066",
+      "registry_integrity_verified": true,
+      "bytes": 47706887,
+      "method": "Read explicit archive members; no installation or execution."
+    }
+  ],
+  "limitations": [
+    "Committed generated OpenAPI can lag source and released binaries.",
+    "Matching schemas do not prove matching runtime semantics or compatibility with published 0.2.4.",
+    "CLI MCP tool inventory was checked in the package README, not by a live tools/list call.",
+    "Language server preparation may run ohpm install and hvigor sync; not guaranteed read-only."
+  ]
+}

@@ -1,0 +1,1879 @@
+{
+  "target": "26.0.0.851",
+  "build": "261.23567.138.36.2600851",
+  "install_path": "D:\\ProgramData\\DevEco Studio",
+  "artifacts": [
+    {
+      "label": "hos-project",
+      "path": "D:\\ProgramData\\DevEco Studio\\plugins\\harmony\\lib\\hos-project-mgmt-26.0.0.851.jar",
+      "sha256": "3a29aa17aa32ee3fc91422e82918b3837ade1de8c236299f22042a161235df7d",
+      "bytes": 4132864,
+      "selected_prefix": "com/huawei/deveco/projectmgmt/hos/signature/",
+      "selected_class_count": 117,
+      "selected_classes": [
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/AclConfigChangeHandler.class",
+          "bytes": 20178,
+          "sha256": "28f5e188f3e8d5b88f0bc88981a5282aabd09c24377273fabe4bbbcfa5da36e0"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/AclPermissionHandler.class",
+          "bytes": 6858,
+          "sha256": "3308d4c1c8ea9a98c100b9c778303ef5a7303a7d321d86991d1c6f27d920a3dd"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/ApplyAclPermissionHandler$CommonUrlInfo.class",
+          "bytes": 1662,
+          "sha256": "216bb077a48dfc34e8ea2458d90d258b340663bb37dc05f793b98c05a4c815dc"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/ApplyAclPermissionHandler$PermissionData.class",
+          "bytes": 2257,
+          "sha256": "c21646a72a39fc7a9d7d042b334c83916bdaff5f974ca88aa138c88ad220e045"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/ApplyAclPermissionHandler$PermissionInfo.class",
+          "bytes": 1903,
+          "sha256": "4a8a2171eeb228f969c71e89cf073add22438e87ef1d793d22c48a7de61ec4fa"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/ApplyAclPermissionHandler$PermissionLanguages.class",
+          "bytes": 2276,
+          "sha256": "124d787222abd7d611e1cf753ac4f3ef19533334e10249f51c2f7a9aa48ee262"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/ApplyAclPermissionHandler.class",
+          "bytes": 26278,
+          "sha256": "810dac96b75d56239457438de2c3fb0518e2b51e5754de806cbbb2844a47e16a"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/ApplyPermissionHelpHandler.class",
+          "bytes": 1758,
+          "sha256": "65bb9753826ad5e8e87f97ed0e0e06441cedc74002920b2b7c652bc73d06122c"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/ChooseDirHandler.class",
+          "bytes": 5732,
+          "sha256": "36e14293791aa3ec08f9591beb0fe202d98d7bd78fc829975f6fdd058edd610f"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/FetchAclPermissionDetailsHandler.class",
+          "bytes": 36101,
+          "sha256": "075db1850eb01f59a2718a160e44aacf506127bf8b398e777abba16f0fca8c10"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/HosAutoSigningService.class",
+          "bytes": 18002,
+          "sha256": "d7d87f96f0e3bcdbdd2c6960d970d06032a447e93c9961e25faaf39bdd763435"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/ImportMaterialHandler$ImportData.class",
+          "bytes": 2473,
+          "sha256": "bc5687f1c4f85e295cce5dd7a308a7ba1229961104f5828672ba7619012f12b8"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/ImportMaterialHandler.class",
+          "bytes": 13201,
+          "sha256": "e5d2a3c9a105b6228f1aae67da8b48de18d6599c8ff39ff0151dcfb4585e2070"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/LoadAgcProjectInfoHandler$AgcProjectInfo.class",
+          "bytes": 1058,
+          "sha256": "946a56c2926381495186bb7dacd5c3753ca00fd814b4eaf00d592ef09e6fb31c"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/LoadAgcProjectInfoHandler.class",
+          "bytes": 12795,
+          "sha256": "82551cfa7f701eb3bce4da73b1f956899358222c5b78a8e431524e11a95e88c4"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/LoadBundleTypeAndNameHandler.class",
+          "bytes": 4422,
+          "sha256": "be349c20ba8d90fafc0bf7ba802385471c954e9915d6d8f4e303e2262f4cf8b6"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/LoadPackageContentHandler.class",
+          "bytes": 3070,
+          "sha256": "5cbb1721bc78be843c316699abb4aeb64571bf85b95d07df5cfca713deb6cf7b"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/NoApprovalRequiredHandler.class",
+          "bytes": 6379,
+          "sha256": "88b364aa6d274eba8a29a9aebe098864d707f1a8f412ad282b3db432a2cc0ba6"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/QueryServiceApplyingStatusHandler.class",
+          "bytes": 4562,
+          "sha256": "bc4adef1c024d5ad9bba595b004f5f63bfb15b46b72899a2a252d8ecb523d5d1"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/RegisterAppIdHandler$NewAppParam.class",
+          "bytes": 1674,
+          "sha256": "9e016f06313376852525360e71b3da1b31c550f4ac16265ee70993f577f12237"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/RegisterAppIdHandler.class",
+          "bytes": 16014,
+          "sha256": "37da8d1ca830782a1bf24708cd0984599c0b3a415f2e64ebedf77732369ef89e"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/SignConfigCefHandler$CheckOpenCapabilitiesHandler.class",
+          "bytes": 10000,
+          "sha256": "1ebc83243a6936631b0441d2b86d357e23b352ffce5a45343d27bb69289b0c72"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/SignConfigCefHandler$CheckSignHandler.class",
+          "bytes": 1879,
+          "sha256": "0e9344afe82da8f5fc6892592afb16e03737905a6f57d5da1d864f860e21d64e"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/SignConfigCefHandler$ChooseCapabilityFileHandler.class",
+          "bytes": 5387,
+          "sha256": "49f3a1a268ce92bb9f20caa166412e48b7d2b5a8bb40250d865ca452dbafd8df"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/SignConfigCefHandler$DownloadSampleAttachmentHandler.class",
+          "bytes": 13632,
+          "sha256": "3e05f7bd1ed0486d20280d5bc91fbb329f1628a4b5aaddd0098dc8feffdd9767"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/SignConfigCefHandler$HosHelpHandler.class",
+          "bytes": 6866,
+          "sha256": "a13a2a45e5671562d6ff4ba9e7a516494486b56978f4a895dd4f449b3c33de4d"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/SignConfigCefHandler$HosLoadSignConfigHandler.class",
+          "bytes": 6217,
+          "sha256": "6e2dd39abd7474cec3971e62a8033ba7d4b5ece8f3e19e498942b28da361c07d"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/SignConfigCefHandler$HosLoadSignTeamsHandler.class",
+          "bytes": 5465,
+          "sha256": "9413e7714e696c037c031b45cfa295520389dd873b3c45085b5f3911b779db6c"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/SignConfigCefHandler$SignInHandler.class",
+          "bytes": 1946,
+          "sha256": "ec71ec3c89a5768ec3efdf90c5ff3ebe4c0302bcdb24ba561044a26ca9e5aaab"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/SignConfigCefHandler$SubmitCapabilityApplyHandler.class",
+          "bytes": 21567,
+          "sha256": "1958d0ecd822eabee8857715287e0938c11801453e3d498d3c3473632eb30927"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/SignConfigCefHandler.class",
+          "bytes": 10687,
+          "sha256": "a494c6c2c9a9c2dd7d87d51a5ae0febeb524405492070c907d5ce70fe353410b"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/SignManager.class",
+          "bytes": 2830,
+          "sha256": "8fc379cdd1ed8ffb51916c9fa1bab06c14892ffde4ea5db1488ef362738986f5"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/SigningAddAppIdHelpHandler.class",
+          "bytes": 2390,
+          "sha256": "e9ae8f7b2fba58c8819936ec954c0a7ac04a3a0a349748df1cd379efb8a588bf"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/AclApplyTraceData.class",
+          "bytes": 1324,
+          "sha256": "55ed28d3a29da98cd1c41d886bc50d5d09e284bfb68235df9c3da8dc800987e8"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/AddAppIdException.class",
+          "bytes": 1177,
+          "sha256": "2e822031b38a94d7c4460f1b59805d27501b70264c7bf5201ab55bd45c1e9362"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/AddAppIdTraceCode.class",
+          "bytes": 2128,
+          "sha256": "98ffd2fb24cb993cba9d63fd6e985d40702aa147e6da80110513b870beb747ab"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/ApplyParams.class",
+          "bytes": 1628,
+          "sha256": "6bbc0080405adfa8e2ea5ba1b5c5b8af6fd66964ba240703322d49b4b64a5e04"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/ApplySubmitParams.class",
+          "bytes": 1919,
+          "sha256": "af4d866a94704e7e237182d832b84447ae172adf58220310c643638c0211680f"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/AutoSignParam.class",
+          "bytes": 4838,
+          "sha256": "22c69af7068184529f7ba9c8d81769aa7268a1cf292c99307e87615e9f77e9d8"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/CapabilityApplyTraceData.class",
+          "bytes": 1558,
+          "sha256": "51df9d5917959a411dce8c422bfcb89fe76728898e06d9650e11a5fe1045d7b4"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/CapabilityInfo.class",
+          "bytes": 1095,
+          "sha256": "636232dd0c9e17bec6accdb18569b84572313684f9bd21e2f5564f5dfe60b171"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/CapabilityService$Language.class",
+          "bytes": 1611,
+          "sha256": "41562d147f12d8baf1b1f06420d4a08c4ced9657127aa3afc910ddc371c25088"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/CapabilityService$Ret.class",
+          "bytes": 1007,
+          "sha256": "d1f56fda8e65dba775f73a5e9b6cd7bbdecb18e44179f803866d30dec74dd82a"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/CapabilityService$Service.class",
+          "bytes": 3242,
+          "sha256": "a17b6262868534103cef45a998cb6db6851c24305cbe990bfd15abe8f4fa4875"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/CapabilityService$SubService.class",
+          "bytes": 5643,
+          "sha256": "edbcce0bcadf663d359970dc314cd3ee0467d20060d45e84ce0c6e452bf542c8"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/CapabilityService.class",
+          "bytes": 1709,
+          "sha256": "e2f3fedc4f0c4a6dd9ffcbc2d61702db67c28cb25c805e9244e557332d10282f"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/CapabilitySubmitResult.class",
+          "bytes": 1542,
+          "sha256": "481ef3d904ad482c42374598bfd1d23d83a629b063150baab2f3844cab5f816f"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/DisplayAclDetail$AclPermissionAbility.class",
+          "bytes": 1238,
+          "sha256": "294177009a90b43bedb950011f6a1f09f782640b19c2d44fc4d5184bf442a9a2"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/DisplayAclDetail$AclPermissionReason.class",
+          "bytes": 1492,
+          "sha256": "61c1707957518de6da21fe1b06d0c75126f40a0775a352a36db8962ae1184e89"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/DisplayAclDetail$LocalAclConfig.class",
+          "bytes": 2684,
+          "sha256": "140ec68f8e03318a81ec5fc2830c3b293fc1f3530359151282ad3a7cd85be658"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/DisplayAclDetail.class",
+          "bytes": 4302,
+          "sha256": "94efc74052bb91333fbb6f994179fec7e6a50e4446d9dc680821fd24894ee494"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/NewAppIdErrorResponse.class",
+          "bytes": 2315,
+          "sha256": "11be2c5ef1c727ad2b633969ea49605e903d54ab44c5f934156104c83ded5749"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/RemoteAclDetail$AclCloudInfo.class",
+          "bytes": 2447,
+          "sha256": "296cb86bf950263771865d703484896cc7b983ac26cf631f6a77f0caa422db14"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/RemoteAclDetail.class",
+          "bytes": 2693,
+          "sha256": "820cc1fef932d7eea9a360bf68ae87a3687d768f8da5a41a85568e49118bde22"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/RemoteAclScene$AclScene.class",
+          "bytes": 1087,
+          "sha256": "b1217f57981fe270d1bfc890136de62d17e05ceb33422a25866d90d9560ec87e"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/RemoteAclScene.class",
+          "bytes": 1619,
+          "sha256": "c5fdffd90df94968a880728dafe20dba277dac0db716c42de73aa58ed573246f"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/bean/SignatureCodeInfo.class",
+          "bytes": 10904,
+          "sha256": "3588aa933c4ac10571180785dc5741fb7f911689ff8180cce7ef447b887811c7"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/util/FileUploadUtil.class",
+          "bytes": 15251,
+          "sha256": "a2e4e5bcfe512f6099158051d87422bcc924e593eb9d0795bea3b22994217ad4"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/jcefsign/util/StringJsonParserUtil.class",
+          "bytes": 3777,
+          "sha256": "f38c9eb14f77efa3a24e864c222bbaae1d0e7a9061a3667f6ea7858b52b6f84f"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/manualsign/CreateCerValidator.class",
+          "bytes": 7504,
+          "sha256": "442264bedb5d7afe89de1c7f0dcc3c61375763f18bde739eca19098d845fbbab"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/manualsign/CreateCertificateManager.class",
+          "bytes": 20370,
+          "sha256": "5a7658de6fda4505511a940bc68d36a7bd07676668168e491b4d09db99b924d9"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/constants/CommonConstants.class",
+          "bytes": 2195,
+          "sha256": "9666facad603254ccf8bbe1d1867b1a7aaa4bb360ee87c9f484d50ce82228d7a"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/AclPermissionResp.class",
+          "bytes": 1315,
+          "sha256": "4b698acae4b1f036a19391a3b8a696bdc098e48c8a1a32fefb3ce9eca6d621f5"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/AgreementContentResult.class",
+          "bytes": 1048,
+          "sha256": "0915a917a8b2a88745c02060e7cebdfed6bbe4dfa15f3f964090981dfce2bcf6"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/AppBriefInfo.class",
+          "bytes": 3451,
+          "sha256": "750da9237329fd733dce24044b4e0c08ba33b0c7447141a82286638479c5ae6f"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/DeviceInfo.class",
+          "bytes": 1462,
+          "sha256": "44a1c1b5ac46fc2a1aeec920a9bf74f4eedbcb043ab283bb01d8e9712de9a613"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/DeviceProjectUploadRequest.class",
+          "bytes": 2494,
+          "sha256": "eeb2dfec7950d258948eb1218226e415d6fc4b989a9712daa6a64d460b4565cd"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/DownloadUrlInfo.class",
+          "bytes": 833,
+          "sha256": "147b520af0f991f1e95c134cca7f0ac4e074e08d27a0477a5db076e85f627579"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/DownloadUrlList.class",
+          "bytes": 881,
+          "sha256": "2fe83d62fcd6d470e501f8b1c176567ed4d70f77116c95b15c541449e0d1ceed"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/ExtAttribute.class",
+          "bytes": 952,
+          "sha256": "0115009d446a2e2fa8309bd17bd72640be426cdf1a06d7f271e4193141c96518"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/GetDeviceListRsp.class",
+          "bytes": 866,
+          "sha256": "21e786f50245db164bf23c8cebab30d1ece4bdfd1269831d308f196c5bff5c26"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/HarmonyCertInfo.class",
+          "bytes": 1939,
+          "sha256": "4525277e5209b96cecbe612942686ff62c1370e5ec132fe0b62693212f9edf4e"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/HarmonyCertListResp.class",
+          "bytes": 893,
+          "sha256": "a128b65353d769d327cc2a8299bbf2e160a0bd666153adcf4bef0b92f24903c2"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/Permission.class",
+          "bytes": 821,
+          "sha256": "4d3b58c65ba37e1a04d264dacaa209f9435b30109001e9ee12764d6aec8713b6"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/ProvisionInfo.class",
+          "bytes": 2603,
+          "sha256": "0d168a9125a93c34325062fbaaf3289911965f8cad862653e67913d802e12a7d"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/ProvisionInfoList.class",
+          "bytes": 875,
+          "sha256": "a033e55c108f4206684b2e93b59d1055cc660d4b6418d91feb4fa01a7ceb864c"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/ProvisionInfoListResponse.class",
+          "bytes": 1127,
+          "sha256": "626865821c970bea4c902ca59d88982e5b5b2e1411ea9b754ebf4543bc5e18eb"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/QueryAppBriefInfoListRsp.class",
+          "bytes": 1017,
+          "sha256": "8136139710f845accdb1369a0775f56c30de4a0943f21862c11758ffd933626c"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/QueryDeviceRspDto.class",
+          "bytes": 1586,
+          "sha256": "9f1a67a2cc0da645a77b9fbf6ef8f76a170a8d0d1b58846b9925220ba929d8ad"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/QueryUserTeamResp.class",
+          "bytes": 779,
+          "sha256": "59a964daf60f7a57e317c7450b95d3bfa5b4edcbb96fb7c63f3da8641614b16f"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/ResultInfo.class",
+          "bytes": 4122,
+          "sha256": "7c737dc8fd69c88f58e7360da013bdd0a3a1d1d7f5f2f2e3c31000aaf247b87e"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/RspRetDto.class",
+          "bytes": 808,
+          "sha256": "fe613ff382f16f0807cd1964d5dcec704b95fb93a69257e7fee2cd081e6f2931"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/SigningConfigItem.class",
+          "bytes": 2180,
+          "sha256": "ae2bd8bb41586cc5c6ea87baedf598867ed734442b2fb26522a600af41a1627e"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/model/UserTeamInfo.class",
+          "bytes": 1576,
+          "sha256": "ddf311896aab5a3a3ad0a23b9d96d5959ef675ac2fe8cf8f20aac783abdd202a"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/resources/SignatureMgmtBundle.class",
+          "bytes": 1578,
+          "sha256": "246a3642fb9974e39837f799a2e303cbddbe425e2cce966f309ae8c895a776c0"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/service/AutoSigningConfigsService.class",
+          "bytes": 59000,
+          "sha256": "905efee30a6bef7f9afed5817b108029739fa503a6ba5769a98b3e91984ebdf8"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/service/AutoSigningHandleService.class",
+          "bytes": 35971,
+          "sha256": "faf0d89067ec4127c7a3c558a4b6f751154689b967001fa3941cf890fcef95b3"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/service/DeveloperAgreementService.class",
+          "bytes": 5939,
+          "sha256": "6a96bd53ea969b7ddbe65cf4399f3879e8499dc668d0a7007a121d6df4a3c45a"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/service/HttpClientHelp.class",
+          "bytes": 3575,
+          "sha256": "fbd8865bcdf7ddd381a76e46324cdd5c6b5d060fd92de33bb6270b5b1e4a5d03"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/service/HttpDeleteEntity.class",
+          "bytes": 774,
+          "sha256": "39f1a9d6a6be0e2640c0bc87d46732a94394364e7788a0282db88f6d878240af"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/service/RequestAdapter$RequestAdapterHolder.class",
+          "bytes": 743,
+          "sha256": "8a2f17f3662b98724f4c91f0dfccc9dea70d1f650c46269c85aeacdc34bd499a"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/service/RequestAdapter.class",
+          "bytes": 10109,
+          "sha256": "361ec063002f2882a682213d19081a41c327caff805d7943d75aa0faad574e49"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/AgcAgreementUtil$1.class",
+          "bytes": 1112,
+          "sha256": "35f79d244816028cde00b11b34baa0301df36705bee7c00952412e48118b05d1"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/AgcAgreementUtil$AbstractDialogWrapper.class",
+          "bytes": 1145,
+          "sha256": "200df38f25ac21523059451af92d83b194157a8c7da49af5c239418d447a6fd4"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/AgcAgreementUtil$MyEndUserAgreementTextDialog$1.class",
+          "bytes": 1667,
+          "sha256": "646cf725f7ceafed985b18a35ca284e5252cff2f0e92f641997e633719626d8f"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/AgcAgreementUtil$MyEndUserAgreementTextDialog.class",
+          "bytes": 2214,
+          "sha256": "ee2de3e6502e1a928ee0f4718e230b09bd0a846a0285fb95ad0a7c9c76091f47"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/AgcAgreementUtil.class",
+          "bytes": 9579,
+          "sha256": "f1c2335c6a5ef1f15d4f5fea6694cfc7b12f9807e665c0b0fb11cb7e15063836"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/AgcPermissionUtil.class",
+          "bytes": 9053,
+          "sha256": "bf8f4c0965c4f33c3d07ffeca3806b35b1823f077988e4c4173241c1861836f8"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/AutoGenerateKeyCSRUtil.class",
+          "bytes": 7024,
+          "sha256": "dc59b782da7d3ef3dd3672de253cf1bfc8db3d3b68ce69f2f272f3cdc35365db"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/CommonUtil.class",
+          "bytes": 22011,
+          "sha256": "b1ba477d7aa9a033780268a4ec78be06f9667645d5bfa476be79b40789e269de"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/DeviceInfoUploadUtil.class",
+          "bytes": 14445,
+          "sha256": "e5e1d92276e6b3e2fc392514fabc32451f1b1f65761cc5f7b689838955068264"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/GrsAddress$GrsServiceKey.class",
+          "bytes": 2249,
+          "sha256": "d62bfd3b246807c66d21c77c4df018cb2dfa5ba16553c24daedf8cf8bc06f443"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/GrsAddress$GrsServiceName.class",
+          "bytes": 1956,
+          "sha256": "a1c5e57877f16ed93a01067b41e46929ddb521d0cefd1ca8871b69c3a4c10696"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/GrsAddress.class",
+          "bytes": 4973,
+          "sha256": "fba44f5b24333698a7b9fa087ed277f0e86dea683687de5308a363e2069d7dfa"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/JsonUtil.class",
+          "bytes": 3315,
+          "sha256": "66fcbfcc9b07770aba346e39d94e170635faf195b291296ade29c1f2f0db873b"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/LocalStoreUtil.class",
+          "bytes": 3097,
+          "sha256": "bad88722cf8ccafa241185f97ea6b7dd9c1e2d01c5a171b3f900340654183ef3"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/ProjectBundleType.class",
+          "bytes": 2113,
+          "sha256": "eadb73fe3102e0e0faa80275c0d56354b7795a15ddc6b5f24f0135b4a3674f9c"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/sign/utils/SigningConfigsUtil.class",
+          "bytes": 12625,
+          "sha256": "f2dbd97b452f110ff8e30096a9d5310cb902b4607f8b0476dffea40c09f4a6a0"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/upload/UploadProductHandler.class",
+          "bytes": 8860,
+          "sha256": "e9753c56270f1e7a1a19d9dd6e829ef388dcfddafef75a305a3834d71041b90c"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/util/CapabilityUtil$1.class",
+          "bytes": 876,
+          "sha256": "10f82a0003547943c8f4b2c42d0208051d28ef14f8186e4a272bee8fee622da3"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/util/CapabilityUtil$JsonParseResult.class",
+          "bytes": 1194,
+          "sha256": "621f8021c26f408e09583f5e3352d918c1212afd67e0ae059802ef0a713e2374"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/util/CapabilityUtil.class",
+          "bytes": 46851,
+          "sha256": "2606184ba82da696daaf06ad058dc826659009abab3884774a5f39625567239e"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/util/ConvertUtil.class",
+          "bytes": 3198,
+          "sha256": "780cdc8086c8307e723b0140c32ad6db62cdaf7f8ec34ac665aa43656a2b6088"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/util/PermissionUtil$1.class",
+          "bytes": 2157,
+          "sha256": "ff8ef69ef1fbe2e09d67bd25f9f6a22312be09ceac2f0706bc7a317e26048fa2"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/util/PermissionUtil$2.class",
+          "bytes": 3001,
+          "sha256": "57a687ddab7e38b8973e1f4f126cb7629c6a4b6ebbf939830f62b50e364368e2"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/util/PermissionUtil.class",
+          "bytes": 30679,
+          "sha256": "b1673c779bb8d3c379520aaefec58b8560b545b67e991e04589b2b63e3e97ae0"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/hos/signature/util/StoreConstants.class",
+          "bytes": 824,
+          "sha256": "13666228374a78a2d515ff52a3fef9d57b392fd722908a73b1689208bd14056a"
+        }
+      ]
+    },
+    {
+      "label": "ohos-project",
+      "path": "D:\\ProgramData\\DevEco Studio\\plugins\\openharmony\\lib\\project-mgmt-26.0.0.851.jar",
+      "sha256": "dbb930865c0779a39009fdb1b14c7dd1463e8b0b1834e57a644349509187ca7d",
+      "bytes": 2847269,
+      "selected_prefix": "com/huawei/deveco/projectmgmt/ohos/signature/",
+      "selected_class_count": 44,
+      "selected_classes": [
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/common/CommonCode.class",
+          "bytes": 635,
+          "sha256": "b14a278d93a63d7e4f9ba0344e5b8464a657a5713714109741c01e951d087b84"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/common/CommonConstants.class",
+          "bytes": 1020,
+          "sha256": "b05985721e4eecc64f51f1565bf703da215df88feff236cb8505707852fd12a7"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/common/ConfigConstant.class",
+          "bytes": 1775,
+          "sha256": "f34f3fa638193db851c61020c18f213307712305b355095280e7f41f12ec8679"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/common/OhosSignatureMgmtBundle.class",
+          "bytes": 2165,
+          "sha256": "b0eb89871fa3b9966d7571d51300f0351e33fef6c63c19b573389c7e387d7b57"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/common/ParseProfileFileException.class",
+          "bytes": 471,
+          "sha256": "15663304acd3d23fa3a2e0d67f22433be3bed1ea140b818552aef7e9d5b886e4"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/common/SignCefConstant.class",
+          "bytes": 683,
+          "sha256": "2b460764cbfd0e05c0fc6a1d850aae2a3e5539901c837ecf2b18c0009521c374"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/common/SignConfigManager.class",
+          "bytes": 3491,
+          "sha256": "55b9c2c2b93dd8bee26f80eb6f615a4563622db502929b9f03b5cc0e660f28ea"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/common/SignException.class",
+          "bytes": 5674,
+          "sha256": "dd662f3e89a1d034b6286e51bf786dfada18b16091a6f912111cd015a3af18ff"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/model/AclList.class",
+          "bytes": 929,
+          "sha256": "027b98d15b9bc9bbf2b665795d712737634c4539706bf5db4d6885536ce73634"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/model/AclPermissionInfo.class",
+          "bytes": 1799,
+          "sha256": "6d533c12fbbbf72b141f8b44137d9729550b0bf0dddbfad1faf5b6dcaaf7f365"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/model/BundleInfo.class",
+          "bytes": 1941,
+          "sha256": "5ce70bf00ca664dc91677f61c165b76cf2aa20e049eac7178db6b9bbc76f4f43"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/model/DebugProvision.class",
+          "bytes": 3568,
+          "sha256": "be3c87e5f1a4c7877c59907d79401624f2fe6ccf5be49c8de7827db5fc28a12e"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/model/ProfileInfo$AclsInfo.class",
+          "bytes": 1200,
+          "sha256": "f50d7944eddc1f5122e75d92690b00ac464aec47bf624a841f9713a53176e869"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/model/ProfileInfo$BundleNameInfo.class",
+          "bytes": 1197,
+          "sha256": "07214e6d60b11eae4dc43edd8db2dcde25e65995784b42fe4b14ca481e992f7c"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/model/ProfileInfo$Capability.class",
+          "bytes": 1047,
+          "sha256": "b185314efe161f6109b1560f1e3c1731bae2012942d481d041efac79018fc9c1"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/model/ProfileInfo$DateInfo.class",
+          "bytes": 1281,
+          "sha256": "c240ac88fb32ee83be29354251877e55a61486054f258b3c5bb2db0cd513916e"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/model/ProfileInfo$KitsInfo.class",
+          "bytes": 1471,
+          "sha256": "bfc573e39eaf4f801a6cc32d37a97938c3a3781127ba69429bf86efe8c414473"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/model/ProfileInfo.class",
+          "bytes": 4244,
+          "sha256": "f4fd52987a9bcb0c0cf89d8f097d7da6a06921aaf91f19ce097fdd10e9b9b50c"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/model/RestrictedPermission.class",
+          "bytes": 1002,
+          "sha256": "d6fe0e8fa011acc32647198d00cbc6da7038bc73cc1a68c6ef657299d79ccfba"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/model/SigningConfigItem.class",
+          "bytes": 3146,
+          "sha256": "3c2ec3598c570b15560cb113046794fc8732227b86e379bf49becb8f7f52bf5f"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/model/SigningConfigsReq.class",
+          "bytes": 1637,
+          "sha256": "36932e63e784feed2f967f0fcc55134d5374c5648744cbf695662eea6c20ae71"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/model/Validity.class",
+          "bytes": 901,
+          "sha256": "2fb69234844b353fb719e3a08838c83550c7d80caa5127861bce88067232cb64"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/model/VerificationResult.class",
+          "bytes": 1187,
+          "sha256": "7159e497910cd3026d8c2bf54687ab4bc192d5e6f125f371ec42b063a1d22732"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/service/SignConfigCefHandler$HvigorFileContainSigningConfigHandler.class",
+          "bytes": 3430,
+          "sha256": "f6623114d38a5dab24ffea9912f5a761d8296602bfc1990ae3195c697a348eb3"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/service/SignConfigCefHandler$LoadSignConfigDataHandler.class",
+          "bytes": 4043,
+          "sha256": "065a794597b8cf0eeaea71f8f0b4d810108495abf20139becbc9be28876427f6"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/service/SignConfigCefHandler$ObtainCerFingerprintHandler.class",
+          "bytes": 2233,
+          "sha256": "e5c56e1f7458e7effe423f030b2f3b23360e5991ec2eaae5b3a52470b6283a73"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/service/SignConfigCefHandler$SignHelpHandler.class",
+          "bytes": 2628,
+          "sha256": "579a7f6d19151361a1bbaa2a4bb89476b7bcae676c9c74ea9172671bef371c9d"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/service/SignConfigCefHandler.class",
+          "bytes": 1646,
+          "sha256": "c72d6fb80941a6b1d4d984b32ae71f82fedb38b8164f532e1a51d49f4fcc1409"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/service/SignConfigService$CertP12MatchParams.class",
+          "bytes": 3331,
+          "sha256": "e782f86b71fc1602feab36f4ce8c85d2b79ca7dba0adb433dd70134193371efb"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/service/SignConfigService$P12PasswordMatchParams.class",
+          "bytes": 3361,
+          "sha256": "4934c170c7c829bafa30d5ba0e19933bf53252181cede97885d4ebc21146715e"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/service/SignConfigService$SignConfigVerifyFailureResult$FailureType.class",
+          "bytes": 2258,
+          "sha256": "e0a40d1a8f584c5bddfafdec74af526b25811777cba8cfcb6f6cf3c287fb1f48"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/service/SignConfigService$SignConfigVerifyFailureResult.class",
+          "bytes": 3096,
+          "sha256": "d1e84b63823814ebf644cf3ff193dc51c9559aa0b2056635c8938c6be279e96a"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/service/SignConfigService.class",
+          "bytes": 39589,
+          "sha256": "223f1379b6d55c47f6223ab8a9b18a35d5994c97ab0671787b06646a1f0f18db"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/utils/AclPermissionConfig$1.class",
+          "bytes": 788,
+          "sha256": "7dc98db8c347731db910300e814b3acd89106f273070401707abfd546b632fa3"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/utils/AclPermissionConfig.class",
+          "bytes": 15144,
+          "sha256": "9128706803e8587d0833361d044a8ceb852c7b350acc93931f17bfe9c6271b3c"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/utils/AutoSignPathUtil$1.class",
+          "bytes": 2308,
+          "sha256": "e199a6b40b87600f8fe21fa57d280b651ad84316eabd2840530ea2925c4554e9"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/utils/AutoSignPathUtil.class",
+          "bytes": 15952,
+          "sha256": "dd0074e78a5eff18e8bbba6643715c280b7fdb565efe29072ddaa5586f91af5a"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/utils/DebugSignConfigFuncUtil.class",
+          "bytes": 18955,
+          "sha256": "306e11f2d0225fba7673fa94eefaac466fdd523b6d35c01b75cc381ffa213cff"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/utils/DebugSignPathUtil.class",
+          "bytes": 3826,
+          "sha256": "79aee41cfc1b62b3a22ea805ebd1aeb02979ec0081a9daa337ec10de6c4b6e92"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/utils/ParseProfileUtil.class",
+          "bytes": 38341,
+          "sha256": "5cd9f7858e8f33fa66a4694175e87018adb119973ee1c1c62dfebbc4c4482ec6"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/utils/SignConfigFuncUtil.class",
+          "bytes": 33058,
+          "sha256": "08419f3c1a6426a7ad4fbc630c705668cef51fde1e61c15a092343c23bb236f6"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/utils/SignFilePermissionUtil.class",
+          "bytes": 4756,
+          "sha256": "b7bf51d852e5f70ddebe64ebfc610044e428c8b12738e527be4eb74c453b144b"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/utils/SignTraceUtil.class",
+          "bytes": 3486,
+          "sha256": "fc974e8b2f255a5cff75afc4f45c41e9c0bc0a0450cd55ddbab976f9c015a78a"
+        },
+        {
+          "path": "com/huawei/deveco/projectmgmt/ohos/signature/utils/SigningConfigsReqConvertUtil.class",
+          "bytes": 4055,
+          "sha256": "e9c430213290204254c35083faff99efc20e71aa3954bce31efc07a765161871"
+        }
+      ]
+    },
+    {
+      "label": "certificate-mgmt",
+      "path": "D:\\ProgramData\\DevEco Studio\\plugins\\openharmony\\lib\\ohos-certificate-mgmt-26.0.0.851.jar",
+      "sha256": "a8553a983c27e1d857247b211abbb9f22374405bd06183c2b792d830cc607b51",
+      "bytes": 92915,
+      "selected_prefix": "com/huawei/deveco/certificate/",
+      "selected_class_count": 35,
+      "selected_classes": [
+        {
+          "path": "com/huawei/deveco/certificate/actions/GenerateKeyCSRAction.class",
+          "bytes": 2215,
+          "sha256": "dd0c20d91812bda32763e3aa0ae078dfbe7b79daead666e4c682cf6e59533abd"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/common/CertificateBundle.class",
+          "bytes": 1532,
+          "sha256": "737c7b83adf1e16cc5c22de10524281d7eb65f526429f64911120a3b90a96741"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/common/CertificateIcons.class",
+          "bytes": 1207,
+          "sha256": "1617cfe7c1e6183e9e0f38766c1e62b2a3299f9ff71edd98e1a94b822d8bf0ed"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/CertificatePathHelper.class",
+          "bytes": 4520,
+          "sha256": "0e62ddab5fc78a54371900e2ffb3f01ac4620aef279bba652d5f821a503a054c"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/CertificateRequestFileConfig$1.class",
+          "bytes": 1408,
+          "sha256": "80d38dc208d295e9994e3db6e2ba36865cfe441c003d038d6531268ae1890124"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/CertificateRequestFileConfig$2.class",
+          "bytes": 1403,
+          "sha256": "689cb71a45ebb169b4b34cd43183894dba75b29fde52868f8fe3aef798119888"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/CertificateRequestFileConfig$3.class",
+          "bytes": 1974,
+          "sha256": "8a7d16fff037fa66af582039518f6aef8cc7ef4d5d1c22f4717e793c6f66236c"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/CertificateRequestFileConfig.class",
+          "bytes": 20582,
+          "sha256": "486b67e72c5287311b7bea5df4cb08891347f08875fb00f79525eaba55eb3b84"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/ChooseExistingPanel.class",
+          "bytes": 9208,
+          "sha256": "86aa7e2993a77b4936458be9ad60fcdab8a42444a1ca892c884664c36cf70fbf"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/CommonConfigPanel$1.class",
+          "bytes": 1482,
+          "sha256": "ef6dc2a5469723340687b33d360f9becdad941e09ed22ec88494ec3e786246e2"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/CommonConfigPanel$2.class",
+          "bytes": 1154,
+          "sha256": "0b4a526b0e65e940ec2d6e8b4934a3a5ec27247dddaa72e745bd58381394be7c"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/CommonConfigPanel.class",
+          "bytes": 21542,
+          "sha256": "71253e065113f95ad7520b6cc0dcd0d9d524f6fa797abd2fa8f27f8e999edb55"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/DirectoryChooserDialogSelfImpl$1.class",
+          "bytes": 1218,
+          "sha256": "a6eb94a39988512cb3248947767cbb41ea74f919387191d7a2b9bcc21bc3721b"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/DirectoryChooserDialogSelfImpl.class",
+          "bytes": 2607,
+          "sha256": "d8dfdf9398c91fbef91193c3f8e6fb68b6ab4eeccea01e0c81d2048f7f5bac0a"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/GenerateKeyConfigPanel$1.class",
+          "bytes": 1364,
+          "sha256": "f041e74f64dff9939385ef6f021f9335f6c60abb31dda11338ef7f2066e11b21"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/GenerateKeyConfigPanel$2.class",
+          "bytes": 1372,
+          "sha256": "2689ed853102eadb1a9bf2262cf78060724b908babe735939d80c4b1881096bc"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/GenerateKeyConfigPanel$3.class",
+          "bytes": 2927,
+          "sha256": "c990c59f5bf487729d739428c2ca85c0b404f112f4d23b8408f158154653fcfa"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/GenerateKeyConfigPanel$4.class",
+          "bytes": 1368,
+          "sha256": "f9f27f0d01a86eacacaea3875a7be475bb4aa8d136d7a05409bb10cfd9ddb7f2"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/GenerateKeyConfigPanel$5.class",
+          "bytes": 1077,
+          "sha256": "8ab22765b4bc059652a1deb7e394fcc5370b38c5394cf5b17716e60d07866f36"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/GenerateKeyConfigPanel.class",
+          "bytes": 25732,
+          "sha256": "d36e7115a9a866adbf418f8b228cb2001045fdb7661f3e6de59e03b8cc42dac9"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/component/SaveDirListener.class",
+          "bytes": 4581,
+          "sha256": "552dfb2b00b8d4d2733478bf8d1583099fe947baaf3853cea188a47f636fd59f"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/constant/FileConstants.class",
+          "bytes": 451,
+          "sha256": "ad69d3ff0c91784a0a5bad7ad7736836d9f9f22ce9d22c9b6534b2d2d482d011"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/constant/KeytoolConstant.class",
+          "bytes": 1956,
+          "sha256": "29a7f867b15d5fbfdcdd6d23a0f18ca07b36ac2ba645e53244340ef033a68a36"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/constant/StringConstants$FullWidthCharHolder.class",
+          "bytes": 758,
+          "sha256": "a3a10de4a33d2595281ed7cff5d6d46c00f855d202cd94cd334261ac487dee4e"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/constant/StringConstants.class",
+          "bytes": 716,
+          "sha256": "36ef2c9331301696ace4b6e25e617c2028a0d8d051831776b55a646c44904b7d"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/exception/CertificateException.class",
+          "bytes": 678,
+          "sha256": "3c9eb32d6c40ffe212715ac513cf715a5b5a795911f959879a648c2e49fe8d9a"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/manager/CertificateManager.class",
+          "bytes": 12232,
+          "sha256": "d67e13f18f46404d335582d844c3a7e40a00eb17a52dc8a3e0fcd01a84abfe55"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/manager/CmdListener.class",
+          "bytes": 173,
+          "sha256": "38385e18045e28898c93e71ab5341f02f0484341042a9877945a5f0c18ed8a9a"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/util/CryptUtil.class",
+          "bytes": 3526,
+          "sha256": "d5ecd5c26f72b24269062fd81c4a64a632b2c3185b33a62ecd6aa7e82ffe73cf"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/util/FilePermissionUtil.class",
+          "bytes": 4675,
+          "sha256": "3a847bc7098e564a3edc17b7e764ae42674db05a4456ef0a8ad78fa2b66c08c8"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/util/KeyCSRFileUtil.class",
+          "bytes": 4069,
+          "sha256": "6a36c25aa6924b931a7878e590dc5f7cfa364786e4b19c82bc994086b10fec70"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/util/PasswordUtil.class",
+          "bytes": 1937,
+          "sha256": "a92fb2ab62d0f939a66d72fc1ebcf09513157eee97e3101ac4a64af65b144592"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/util/SecureFileUtil.class",
+          "bytes": 4906,
+          "sha256": "0cb4418a335c495912305c6564058d5ec87aea77b69e69daf1a797cbdfd913a7"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/util/StringNormalizer.class",
+          "bytes": 1473,
+          "sha256": "6dc6aea926337b1e05802d139bc9e994fd69519fc948cf064f133a65c42505ee"
+        },
+        {
+          "path": "com/huawei/deveco/certificate/util/TraceUtils.class",
+          "bytes": 1496,
+          "sha256": "cb8241401ff8af6ffe1f508b4c5b6c6a3d92f70b6ee40d9a9c07679ef94610dd"
+        }
+      ]
+    },
+    {
+      "label": "hap-sign-tool",
+      "path": "D:\\ProgramData\\DevEco Studio\\sdk\\default\\openharmony\\toolchains\\lib\\hap-sign-tool.jar",
+      "sha256": "a434b6747e6c5d0b14e73837a46b39f4816ab25b42d1833d6f767bf867cf616d",
+      "bytes": 12660750,
+      "selected_prefix": "com/ohos/hapsigntool/",
+      "selected_class_count": 162,
+      "selected_classes": [
+        {
+          "path": "com/ohos/hapsigntool/HapSignTool.class",
+          "bytes": 15926,
+          "sha256": "f52a78e6709192c1a4c20dc05a207ccb82a0a7993c508d2de4828e00d66e4fc8"
+        },
+        {
+          "path": "com/ohos/hapsigntool/entity/ParamConstants$ProfileSignFlag.class",
+          "bytes": 1530,
+          "sha256": "b757d7d902a7cde5eb28b39afe7abc3663730c52452cd9a0b3565e0e626d22e7"
+        },
+        {
+          "path": "com/ohos/hapsigntool/entity/Pair.class",
+          "bytes": 2116,
+          "sha256": "220149456f5063568932c8005b541ea93c4a80fa149cd94da37338fd788567b0"
+        },
+        {
+          "path": "com/ohos/hapsigntool/entity/ParamConstants$PermissionSigningFlag.class",
+          "bytes": 1533,
+          "sha256": "f5f3841dbc635de0f851238220b26ba1ae8504305db3c47bf68b516aec9d5f34"
+        },
+        {
+          "path": "com/ohos/hapsigntool/entity/ParamConstants.class",
+          "bytes": 3482,
+          "sha256": "47a5b2633ffc0dd6ba775a491dd5f52341e2d1630670b5c57e5d57f302f22346"
+        },
+        {
+          "path": "com/ohos/hapsigntool/entity/SignatureAlgorithm.class",
+          "bytes": 4487,
+          "sha256": "327c07e17a14f4ed0d1620454ec31d330dea22ca7a012e38dd22b99c57a5f69d"
+        },
+        {
+          "path": "com/ohos/hapsigntool/entity/Options.class",
+          "bytes": 5799,
+          "sha256": "0df41253d59cfeeddd4440dcac4e97c31b98bafb0375c7d417a151494888a8f9"
+        },
+        {
+          "path": "com/ohos/hapsigntool/entity/ContentDigestAlgorithm.class",
+          "bytes": 1607,
+          "sha256": "6f90c16cff540f62b00b9247754e73e060df1bd79f8c429080afd160628c42b6"
+        },
+        {
+          "path": "com/ohos/hapsigntool/entity/ParamConstants$SignCodeFlag.class",
+          "bytes": 1517,
+          "sha256": "799f5a1baa6eb1d2ae4938be89d84a21292a0394e7952de73551d12a04b3b3ae"
+        },
+        {
+          "path": "com/ohos/hapsigntool/api/SignToolServiceImpl.class",
+          "bytes": 12294,
+          "sha256": "776ac2d8dd700fd8680cb3ff0af23cf1faf897e15fcbe39099e0494a3b32c33f"
+        },
+        {
+          "path": "com/ohos/hapsigntool/api/ServiceApi.class",
+          "bytes": 435,
+          "sha256": "563d9cbe1975366f203d5303e1e8e0c71a00b25a4d4839b73e1906dbcfc4e94d"
+        },
+        {
+          "path": "com/ohos/hapsigntool/api/CertTools.class",
+          "bytes": 6187,
+          "sha256": "cd3e0c83cb29a23a4643322b1035c3e24d722b08fe97ca794e01819c9b2ed949"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/ParamException.class",
+          "bytes": 761,
+          "sha256": "fdf53f310a9ba6daf85ea1bb8c9b2fe691b531fe228ceacc15e63febad816ad5"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/ERROR.class",
+          "bytes": 2387,
+          "sha256": "ab7a8288a172db390af7817a437480ab45d79bde3517332aa49b6c6bad470d8c"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/ProfileException.class",
+          "bytes": 568,
+          "sha256": "456ebd74b8851ad2b79bc018d3fce004e6b3ca2cd14f332a540177a94a1385f1"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/MissingParamsException.class",
+          "bytes": 586,
+          "sha256": "4bbd2554705fdb6dd9801e2dfce80f3a11596b9ec5571f1de191baee56bc7be5"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/ZipException.class",
+          "bytes": 597,
+          "sha256": "f32e6f826bf4cf9063fef7d1aa00ee676002dc35c1ef83c92b8126875a7bc574"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/CustomException.class",
+          "bytes": 1092,
+          "sha256": "79af26246774242bd8c26bee66437474ab2a7979ef2c5dbd7a8cd1afa98c9319"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/ErrorMsg.class",
+          "bytes": 3344,
+          "sha256": "9bb293f8c36769185cd4ba2b7fbad086ab62bd48cfaff2085ff605f63fe28078"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/SignToolErrMsg.class",
+          "bytes": 8819,
+          "sha256": "921b006f20ebb2fae34560fb7f124954e05795c2dd4a45ce26dea794d5f5ad45"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/HapFormatException.class",
+          "bytes": 982,
+          "sha256": "1d2e4796fcbb681e26e4f33901cedad36613b321b4d1fa0531c289edef9b44b4"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/VerifyCertificateChainException.class",
+          "bytes": 613,
+          "sha256": "9ac968d72afeadbfbe03ff01f41e8384b7026b73e794aa0b854d9b6fbeff6019"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/ErrorMsg$MoreInfo.class",
+          "bytes": 451,
+          "sha256": "c4356426c1f63ffdb266dc073ba4370530c901cb0a22a925afe9695f76b6e509"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/SignatureException.class",
+          "bytes": 1412,
+          "sha256": "d4e3da5f8b6d816ffce940a99b5cc00318e0bac3bcd1b1fe56bdeaa88a63711c"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/LogConfigException.class",
+          "bytes": 400,
+          "sha256": "6b3119f4d81f879f18eaf1f4f7bc204bbb46a2847b3bf8ccbe9b31310ad703a8"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/SignatureNotFoundException.class",
+          "bytes": 662,
+          "sha256": "5c27c5c6c167be88f290269202e589da3c2440f9ae0b14456d132f5b41be47e5"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/VerifyException.class",
+          "bytes": 391,
+          "sha256": "b5f77edabc5c2468ef7511ab75a23183c1a8031e09730eaeb0140a15e0252c69"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/InvalidParamsException.class",
+          "bytes": 586,
+          "sha256": "f2f88bc16d58a82e34245da835441700cbffd9972b4b4cd85ca4c312ff3cfc50"
+        },
+        {
+          "path": "com/ohos/hapsigntool/error/ErrorMsg$Builder.class",
+          "bytes": 1894,
+          "sha256": "10bd6bc497e6ba0948873a452efe769a266fed783dca3003091298f29da9226b"
+        },
+        {
+          "path": "com/ohos/hapsigntool/cert/CertLevel.class",
+          "bytes": 1087,
+          "sha256": "180b7298d0290779d6ed028cc7c20984ddd536b65c1f73517c56bd4ad62c56ec"
+        },
+        {
+          "path": "com/ohos/hapsigntool/cert/CertBuilder.class",
+          "bytes": 9182,
+          "sha256": "f8a91c920155cbdc3cd3e76c549f15a9a5ca66b6ea7d4c95096b3ef80e78cd07"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/HapInfoSegment.class",
+          "bytes": 3520,
+          "sha256": "388405f956a6348bf083d17139df0156a864e895cb53525afcd11c864aa53979"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/FsVerityInfoSegment.class",
+          "bytes": 3384,
+          "sha256": "b43aa992baedc21ebb7005fb4a61ffff8607741251f431a237548a2c0797a6f4"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/CodeSignBlockHeader$Builder.class",
+          "bytes": 2605,
+          "sha256": "3c5cb456c59afdaa7c9009c15bceb5d7c5aec5f6ee26b3da2a91079549046499"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/CodeSignBlockHeader$1.class",
+          "bytes": 299,
+          "sha256": "4d41d0f818b5758a02b984b8aea6ab97240b837cfca2ff73d08a8bd9ce05ebf7"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/Extension.class",
+          "bytes": 1607,
+          "sha256": "98a387b0556424361ad683819a554140336e863b5437d41deb61baa6d43035e5"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/SignedFilePos.class",
+          "bytes": 2339,
+          "sha256": "04002309241b8c7d64e1bf5ffb9faf525dcb819973ba0b8df42306905c6014a3"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/NativeLibInfoSegment$Builder.class",
+          "bytes": 3746,
+          "sha256": "4e82cb7b456899ccbf02831087823ed8242b19d71cefe8a8510cbabb9fa64445"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/SignInfo.class",
+          "bytes": 9632,
+          "sha256": "c7d3d1e304d9d4dbf45d3fbd810451741802f076bd1a881b2310b20d6501baba"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/SignInfo$SignInfoBuilder.class",
+          "bytes": 3854,
+          "sha256": "87288ff91266eb7e462d94ca98a7611ed05f0e83b950e190b5cd01a71b3edb6e"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/ElfSignBlock.class",
+          "bytes": 4200,
+          "sha256": "2483d38cf91338d2ab754950bfd2e74be7e09db3fc6ca91e366f61cb59992732"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/MerkleTreeExtension.class",
+          "bytes": 3097,
+          "sha256": "f78f7ddca8df86d0d1e624db78d9c3f4c16767065a158fde003bc329ef3a0c9f"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/SegmentHeader.class",
+          "bytes": 3134,
+          "sha256": "8e46444e1818f2e2d530be6950c2dd99d347344918b5d60284f47f7d26dd81c6"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/PageInfoExtension.class",
+          "bytes": 5135,
+          "sha256": "cbad2e920bddeba21d8aea4821f2c46c712ccfd9f2277519b99d68029dd9cfd1"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/CodeSignBlockHeader.class",
+          "bytes": 5189,
+          "sha256": "a69770feaab4773577832d14f0a09ffe58232ac38ef02f4cc5ad3711133d53d8"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/SignInfo$1.class",
+          "bytes": 266,
+          "sha256": "be87f2dc53116a311634efc0607924eafae98af3018d91e9833726be36230776"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/NativeLibInfoSegment$1.class",
+          "bytes": 302,
+          "sha256": "b05bf34da5126a6e814551118fc2bc59a96364998fb84b605d5a8f4c1baa076c"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/CodeSignBlock.class",
+          "bytes": 7794,
+          "sha256": "a7a6268210b2a8236a70e0cfbdba5766e950df86476109b6ccab683df4bdc88e"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/datastructure/NativeLibInfoSegment.class",
+          "bytes": 9191,
+          "sha256": "b022f50234881ac349b41b53958d223d951fce1e2a1b299e258dd705fabffd86"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/fsverity/MerkleTreeBuilder.class",
+          "bytes": 10720,
+          "sha256": "4924e876c451016f2c5922f6de7c98156ad8d508189826d5ef1f0215362d3f72"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/fsverity/MerkleTree.class",
+          "bytes": 644,
+          "sha256": "456c93bf7056a2df08f836053cc39fca769dff3053fbf2627f81d9783585b1a6"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/fsverity/FsVerityDigest.class",
+          "bytes": 1240,
+          "sha256": "18d2dbff40bda682d77e785fda21e60f421ce6b599e554d1af787e5c6b40fe9f"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/fsverity/FsVerityDescriptor$1.class",
+          "bytes": 286,
+          "sha256": "c42f415b89166ca762a2d0bb38fdc733ae064680343a08a2728c1fd60528a1ad"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/fsverity/FsVerityDescriptorWithSign.class",
+          "bytes": 2022,
+          "sha256": "b9f3889e607623bb19c2ed5f32c5f1315c6132196721b6281158a64c1201ac73"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/fsverity/FsVerityHashAlgorithm.class",
+          "bytes": 1749,
+          "sha256": "01b16a872eb058e448d1a449e542d68df088d18833644c785f136938947a8288"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/fsverity/FsVerityDescriptor$Builder.class",
+          "bytes": 3701,
+          "sha256": "f7c5ccbae5cf3291eb7cdaaf67c44b3d191ac0de189699ec399f96e5d7f15ed0"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/fsverity/FsVerityGenerator.class",
+          "bytes": 6079,
+          "sha256": "76cd1f19ca5614188a7e38cf8b093124772f59f2520d692ea6403de1a49df471"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/fsverity/FsVerityDescriptor.class",
+          "bytes": 6924,
+          "sha256": "1a0a6e3763478261d648f6f4d685737e5f8fa591f48c812ac5fdb38e72dd3376"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/sign/BcSignedDataGenerator.class",
+          "bytes": 14511,
+          "sha256": "b5ef989eb0c61eb83a6836a1606dcd7ae4fa05e1060054b0204db7ec086792dd"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/sign/VerifyCodeSignature.class",
+          "bytes": 19444,
+          "sha256": "aa3fa9fdd9d6d1f2de3764e77b87d514ba6f76fbb8b66693d3494a62b02b43e0"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/sign/SignedDataGenerator.class",
+          "bytes": 664,
+          "sha256": "d14fd46af54e1ab4acce3be9393cfaa394d3825e59f6486d98905655bef94fd7"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/sign/PageInfoGenerator$ExcSegment.class",
+          "bytes": 1067,
+          "sha256": "e34618a9c37a19a0e03dd0ce088b4d73703d49a11ec11687510599f72fe83b6c"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/sign/PageInfoGenerator.class",
+          "bytes": 7979,
+          "sha256": "c5cf1713388bf3b4400dc1dff46636112e8e4dfaa54ae6066a041901e0ec5b60"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/sign/CodeSigning.class",
+          "bytes": 25338,
+          "sha256": "cf9adc549c72a744b8451abe20ebb040270baecb802a31a056782074199300cd"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/utils/CmsUtils.class",
+          "bytes": 4559,
+          "sha256": "72759471c1e12f3f9a976cd5fe82fd7d3c4765b3ed98c732027e2006de9aa43e"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/utils/NumberUtils.class",
+          "bytes": 476,
+          "sha256": "215a7012758bbba511c2c99710c58a260c6bfd1850e84a451da9d1a2f00f95d0"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/utils/DigestUtils.class",
+          "bytes": 802,
+          "sha256": "d503c65bc22cf977638a3cef0112d0ffc5e1852e1cd68ca5314b384d3ca34f05"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/utils/HapUtils.class",
+          "bytes": 11661,
+          "sha256": "06dcabf66b9acb1951650d87d0e2a18e92d2703b9a18fc0e54fc7d7c42f0cea2"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/exception/PageInfoException.class",
+          "bytes": 667,
+          "sha256": "da34515f3caa6b33ee2575416c62e71d21a4aec5400bf7a6706e32d6a3d282bd"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/exception/CodeSignException.class",
+          "bytes": 667,
+          "sha256": "28df0c913fbcb0a868b3d251de066c1987c6f7d5a4f4521ea4eebde62e2c7e07"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/exception/CodeSignErrMsg.class",
+          "bytes": 5199,
+          "sha256": "d510d2b1722947febbd00d708341602aaeb3a43c9eb2a11c624e7770593bfd74"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/exception/ElfFormatException.class",
+          "bytes": 606,
+          "sha256": "3d5bd4bcc00c2aadb3b87ee0b22c685da1704f1c3d9851e61aadec99933f1a2d"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/exception/FsVerityDigestException.class",
+          "bytes": 685,
+          "sha256": "90eaeea73f91c25bcc8c760e7f15c953773ef8090c0bde9f03cda505910333d1"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/exception/VerifyCodeSignException.class",
+          "bytes": 685,
+          "sha256": "f35e91e17c201e42aac004256775957dd1541b9cc3aa4108795df2bfaca6f036"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/elf/ElfDefine.class",
+          "bytes": 501,
+          "sha256": "8bdff326cca2c527cb561545f00d23c287c6e028d7e94d4605c502cca205df96"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/elf/ElfHeader.class",
+          "bytes": 3334,
+          "sha256": "b60ec8695d1f514f4292c697af39c760ab08132049246de45bae1217ea77551b"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/elf/ElfFile.class",
+          "bytes": 3001,
+          "sha256": "3bab80a6c8c897e8a4b7c16af61688fa2549259e730f0616479a39e4c7204fe4"
+        },
+        {
+          "path": "com/ohos/hapsigntool/codesigning/elf/ElfProgramHeader.class",
+          "bytes": 2492,
+          "sha256": "9b4ea3dac37b073e493b860cb95dcf84b08dd6fcf2dfcd0615e817d65c7ad279"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/entity/SignContentHash.class",
+          "bytes": 699,
+          "sha256": "6fbdcc7b39a0409843ea71ff7981d7af5a986ff59229365140d6f74a83a9d3e9"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/entity/SignatureBlockTypes.class",
+          "bytes": 821,
+          "sha256": "03bb502355aab1a678c5611dbd4dc291bca5d104fd75d15fc94928a61de2cba8"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/entity/PermissionDigestItem.class",
+          "bytes": 1194,
+          "sha256": "5ac8b028f6bbf1884b363fb8e8fdd8d7aedfc30c136e5a091e2b011f85291877"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/entity/ElfBlockData.class",
+          "bytes": 786,
+          "sha256": "56282425ef2841112b2f4f2916977e7b45cb6368a28967ef834fd4b06a2e65bf"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/entity/SignContentInfo.class",
+          "bytes": 2275,
+          "sha256": "f9cf5d2c825d88bac833ee37c50226bfb622ba77ed39073c14f1391529557e70"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/entity/SignatureBlockTags.class",
+          "bytes": 1105,
+          "sha256": "27c5dc088a7ca03639642a6da5f4632bf7395dd8950db409e9f0e0f7455de2f9"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/entity/SignHead.class",
+          "bytes": 2167,
+          "sha256": "a32266069b2db5d42d58a1d0ccc40380025e171f94f356c9ce2c480e7139a47a"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/entity/SignBlockData.class",
+          "bytes": 1969,
+          "sha256": "bb2bc1ecefc12f11487722e781a5b9d545adbb2e1bc8c0cd3f3fa19c8b41cd21"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/entity/PermissionSignBlock.class",
+          "bytes": 2186,
+          "sha256": "9784f0ce5bdd32ec23c2feaf68232bc2c4b67e610123e28bea159152d039da5a"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/entity/SigningBlock.class",
+          "bytes": 944,
+          "sha256": "ae14be0636ea20cf55895bbc88bf06888ddbe20d52cf0dbc36f0779f8fb48321"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/entity/BlockHead.class",
+          "bytes": 1395,
+          "sha256": "cd8945a5ff94908575f634371a27f9a841417b8efc018c721102d903cff6d81a"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/config/SignerConfig.class",
+          "bytes": 4042,
+          "sha256": "194f508541597d15a9cf2c41adfcf7e9888b5f22732f2cd03e5015b6dd37711f"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/provider/LocalJKSSignProvider.class",
+          "bytes": 5097,
+          "sha256": "1ec0cd60d751870bc134b956ee4a25ba501b0cdefe3189e5ff3bf13b2933ed3b"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/provider/RemoteSignProvider.class",
+          "bytes": 1030,
+          "sha256": "9b3394a55783cd6634b6f886e4e675232c75f4004987e0ea4ce5198ded1dfbe6"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/provider/SignProvider.class",
+          "bytes": 39134,
+          "sha256": "f18cc831cefd2f3fb27452e028b41ba4abf3380c7aef7206d79f0d41249848a3"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/sign/Pkcs7Generator.class",
+          "bytes": 605,
+          "sha256": "5d4f7ce49dd7c1e73f9340403e51d596a3a59753a468b09637fa836064ac094e"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/sign/BcPkcs7Generator.class",
+          "bytes": 14507,
+          "sha256": "3a6d94b571f1de3ff33ed20911d00ff2722977e8cfb99c6e789b53fde65284d6"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/sign/SignBin.class",
+          "bytes": 8401,
+          "sha256": "072810cdb5708f3e300c220a7cd029ffdcb2f36b66fb6f55777b702535377018"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/sign/SignHap.class",
+          "bytes": 12125,
+          "sha256": "e2c90bf485c3872bf174d1990e1c15c2bdbfc3b1d537beac5acbb6e7994498ce"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/sign/SignElf.class",
+          "bytes": 11439,
+          "sha256": "1e5cb99b7abe90f89b3e7084947bfdd865f47e90a0232037d7e6c6c95078651e"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/sign/SignHap$PermissionSignContent.class",
+          "bytes": 1033,
+          "sha256": "64c26ac35acd1a9c6acb5441e82f98bfaaa89e5c68cdfa5d0b1e082ffd6df903"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/utils/HapUtils$HapSignBlockInfo.class",
+          "bytes": 905,
+          "sha256": "37e735aeee92b2f2f191df5a23dbe3053a2931d0120f65c68bdf9915cd3686b3"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/utils/HapUtils.class",
+          "bytes": 25153,
+          "sha256": "9b5d31faf9bb63bf9640e3e091246c6297fc4b44a7ec38dff0acaacce2d009bb"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/verify/VerifyResult.class",
+          "bytes": 5860,
+          "sha256": "822ca1f611abf12ae407a9afd8174973c0f99b9b66ed03fb34ed20950796ddda"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/verify/VerifyAndParseProvision.class",
+          "bytes": 4091,
+          "sha256": "06f907d7934d4293d932e74da8bf8deb968bdae3b6bf82bf6bebdc95c4ed6bda"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/verify/X509CertificateSelector.class",
+          "bytes": 1331,
+          "sha256": "55ddf2871cb457cedb0db5357ca440def89f163297da54d724208460246b14af"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/verify/VerifyHap$PermissionVerifyInfo.class",
+          "bytes": 1973,
+          "sha256": "7104b3787e3f7120fab302323120cdc4ad0e740917d18b1b99ad5de8eae0cab3"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/verify/VerifyHap$1.class",
+          "bytes": 239,
+          "sha256": "7c66d3f486f56629267c89160d3d0cb8ffb6c96f4e6161844f1ca3371fa1d146"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/verify/VerifyUtils.class",
+          "bytes": 5911,
+          "sha256": "4684587dbb7bd64f6da26d53fbe159db83fa2d6fe273cd966df5635388f70d78"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/verify/VerifyHap.class",
+          "bytes": 33624,
+          "sha256": "ae38735297f2d6d10208ccbae3166e16914689004efd9ed2c074b64fd2ebc06e"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/verify/HapVerify.class",
+          "bytes": 26060,
+          "sha256": "c25f58f6c711b8534625daa42aaba0aa1d2660b1359da98ad467acd3d5cd08df"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/verify/HapVerify$VerifyHapException.class",
+          "bytes": 694,
+          "sha256": "a377eae429f699ec5cc4bd8192ecfcf5af57782303f83f733cab8d703a7c7c5d"
+        },
+        {
+          "path": "com/ohos/hapsigntool/hap/verify/VerifyElf.class",
+          "bytes": 12286,
+          "sha256": "2b6612f753c4880f7ab0fccbffe96e19e1dfa2ebd58d667908b542f79fd355f7"
+        },
+        {
+          "path": "com/ohos/hapsigntool/signer/ISigner.class",
+          "bytes": 656,
+          "sha256": "a86f046170a924b632e6ba674b6f2d82ed1fddcad3a85f5ce88f44df26c684fe"
+        },
+        {
+          "path": "com/ohos/hapsigntool/signer/RemoteSigner.class",
+          "bytes": 1331,
+          "sha256": "3776b1400c00ed80086fdb12d220fdcfa2237ebb710206254c97b9f47acea635"
+        },
+        {
+          "path": "com/ohos/hapsigntool/signer/SignerFactory.class",
+          "bytes": 8738,
+          "sha256": "801a3fdf197b5fc343408d64347fd8e6a21a66aa86d43510cfc72e4bebbbe84e"
+        },
+        {
+          "path": "com/ohos/hapsigntool/signer/LocalSigner.class",
+          "bytes": 3086,
+          "sha256": "8a51fb1d5cb51da035486fb6c644f0555582c156cbdadb1a2005de496482c66b"
+        },
+        {
+          "path": "com/ohos/hapsigntool/adapter/LocalizationAdapter.class",
+          "bytes": 9509,
+          "sha256": "2f8010165c3c5394a6a6983914468ee3ea470b49b5eac61337187214f2c3d629"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/EscapeCharacter.class",
+          "bytes": 1545,
+          "sha256": "830f01caf7b4ac8757d7ba7520d1f36a19cb6eeb5376ae8bad8dbb4341e1e6e4"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/ValidateUtils.class",
+          "bytes": 910,
+          "sha256": "f4f580ad0401178e514034953fdc1c214e3611eeed85cdde0e576cc776b4f69c"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/CertChainUtils.class",
+          "bytes": 7007,
+          "sha256": "786ca10af3713cd9e89b8b65af8f076c2b49f45bf5fae4cee3ef9822dc4979c4"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/CertificateUtils.class",
+          "bytes": 4046,
+          "sha256": "1034c1496274feaeb9122b7d48a17402a8f360fd92991c441b5203d85718a121"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/ParamProcessUtil.class",
+          "bytes": 3037,
+          "sha256": "21fd4a1d0dff53a95d307744fe285bbf8b734b8a69dd7a6451e5df5deb646faa"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/HashUtils$HashAlgs.class",
+          "bytes": 762,
+          "sha256": "f70f3f1a25edbd68327788c6330a8b4fe143ae479ed36d19fa538a8a80f3ed27"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/StringUtils.class",
+          "bytes": 918,
+          "sha256": "ea60cc0a60d6a69b75c9d3c479adab9d064377e3e1817972d027f71eb9b12c0b"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/ByteArrayUtils.class",
+          "bytes": 1575,
+          "sha256": "4aceac3203a272094f02b561d47ee36ac2d3a75de7f8385e39be155c659cb3a5"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/LogFormatter.class",
+          "bytes": 1234,
+          "sha256": "4028a0260e7c119bb767c0d753db892a0165ee818dd23c230308c772ec9f4308"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/CertUtils.class",
+          "bytes": 9550,
+          "sha256": "655b252d5479237009917d00a2027f752a0b807ba661318c7044df78b73a92cf"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/DigestUtils.class",
+          "bytes": 4101,
+          "sha256": "ce41511217e26e82b6d5192ba834a69e07400441ef8d8ebd6393f2c1c502fa9e"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/KeyStoreHelper.class",
+          "bytes": 11499,
+          "sha256": "a8671c9e841fe94ac02c33dab06701319135615a19abd0181f765fe2f285760e"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/LogUtils.class",
+          "bytes": 13296,
+          "sha256": "53bf8e6798e4c9ae9ea693dc221cd9812a6252613000f535c2a0585c4926d7c4"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/HashUtils.class",
+          "bytes": 4174,
+          "sha256": "28546ee28f8367ce805dde6b652e33d5b16a3a362d7cac09f4742a625df74dc5"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/EnterPassword$1.class",
+          "bytes": 1871,
+          "sha256": "7afe7b06950c45a08544afdb81a25798a0531fa99c37955e699a7d6fd0977fc5"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/KeyPairTools.class",
+          "bytes": 4663,
+          "sha256": "ee64909f331b814028d1e4bdacab9e81c9f47bbfb3840f3d7f36f013d2f0be98"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/FileUtils.class",
+          "bytes": 13070,
+          "sha256": "f7922ad07cb3b3c0555631318ff95e37efc661398e814701416df7eea694145f"
+        },
+        {
+          "path": "com/ohos/hapsigntool/utils/EnterPassword.class",
+          "bytes": 5204,
+          "sha256": "5f073068ff354018cb749c21f236b19b2b84b05c54bdb1bbeda43cb56fe9c522"
+        },
+        {
+          "path": "com/ohos/hapsigntool/profile/IProvisionVerifier.class",
+          "bytes": 370,
+          "sha256": "6919211a0a6d4e154415e537bed2af7533dc54a08da7f8d7720b2aa722620694"
+        },
+        {
+          "path": "com/ohos/hapsigntool/profile/model/Validity.class",
+          "bytes": 914,
+          "sha256": "b4e7bc1b44b5f213285e2f84670c62e6173b30e87fe98bba1aac444452ca0314"
+        },
+        {
+          "path": "com/ohos/hapsigntool/profile/model/BundleInfo.class",
+          "bytes": 2749,
+          "sha256": "3fdb4a5c7b659e270bdb5f2b32a97c5345fc524766bf65694f31431df7c9649c"
+        },
+        {
+          "path": "com/ohos/hapsigntool/profile/model/Acls.class",
+          "bytes": 888,
+          "sha256": "a0db0e1685a3ebb689c287039c10ebbef0fe5e187d768d60763b13274f353b53"
+        },
+        {
+          "path": "com/ohos/hapsigntool/profile/model/DebugInfo.class",
+          "bytes": 2412,
+          "sha256": "34539410ccebc68d008168a34992e65a39b918f142bfb1abd020ba99491b5715"
+        },
+        {
+          "path": "com/ohos/hapsigntool/profile/model/Permissions.class",
+          "bytes": 1270,
+          "sha256": "f3a4826f780641b0699939ded8f15663537d89d34d77d1dab316fa6b82b30621"
+        },
+        {
+          "path": "com/ohos/hapsigntool/profile/model/Provision.class",
+          "bytes": 7903,
+          "sha256": "2e5230146edebb6b96a5bc1658dc61db4d9e2a28e0907db8f6be148c59290536"
+        },
+        {
+          "path": "com/ohos/hapsigntool/profile/model/VerificationResult.class",
+          "bytes": 1146,
+          "sha256": "42dd626a1b3cee54859647c7e07a00ae5ef45c85dba0ba64887135357ba1a3e4"
+        },
+        {
+          "path": "com/ohos/hapsigntool/profile/ProfileSignTool.class",
+          "bytes": 10323,
+          "sha256": "76cb3a927dba6ed175f42b81e4d4c9ca7a90af7d7e85e1aa4097ce2b0bf646c8"
+        },
+        {
+          "path": "com/ohos/hapsigntool/profile/VerifyHelper.class",
+          "bytes": 9897,
+          "sha256": "b02c738717ddfc17545ba317a47944486c2f5e202dd217309c7b0d7a417c9c49"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/ZipDataOutput.class",
+          "bytes": 251,
+          "sha256": "ade9f7ab74b840956db5217702ab7179a4a4dd9d4408f12f8d70e1fb76d06705"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/ZipUtils.class",
+          "bytes": 8638,
+          "sha256": "3c4081f72bf87bbc08ea2133dc07b21903c495473c1aecef46709686676ac989"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/ByteBufferZipDataInput.class",
+          "bytes": 3091,
+          "sha256": "da5bfebaa5d99c4909150eac121d52ec97ea5d28d972075fac70c9dafff17489"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/Zip.class",
+          "bytes": 13344,
+          "sha256": "fba69278888659a86596f134954ad1570c5ec9d29d89efd00591dc471c76dbe8"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/EntryType.class",
+          "bytes": 1091,
+          "sha256": "469e4fe8ca932fb1aefd542236918a1e256a36e7b71554a48570e6524de13cc0"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/ZipEntry.class",
+          "bytes": 3783,
+          "sha256": "c066597006d3b79f32cde878398cfa8a984b152d53f6ca723b4dbf6f63fc3e0e"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/CentralDirectory.class",
+          "bytes": 6970,
+          "sha256": "45922c4dd96b21bf8b214ad7ac4b361fa0a65ff3297c3fc6ce2636878c29d40a"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/ZipEntryHeader.class",
+          "bytes": 5534,
+          "sha256": "3195c7c0d411d53b754a8cd00f56c51c87823dc9421e230198e77325aac5e858"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/ZipEntry$Builder.class",
+          "bytes": 4770,
+          "sha256": "24841df08d579b6bc856e0ccfadedf7a9341f9adb9448ea184ef5d23e0a43666"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/DataDescriptor.class",
+          "bytes": 2309,
+          "sha256": "8278e0dce616c47af1cf260e1b22d96379d26a6d8ddd586fd804910217f3f2b7"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/RandomAccessFileZipDataInput.class",
+          "bytes": 4460,
+          "sha256": "d11e488ef373db7bdfb071a5d704d0a354bab524960320d3705cfb2b5b14e4d8"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/ZipEntryData.class",
+          "bytes": 4842,
+          "sha256": "a2c4bda0f33c370ce882a50d052092d5f52153536c25c63ff05e6f62ebe92c6e"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/RandomAccessFileZipDataOutput.class",
+          "bytes": 2404,
+          "sha256": "32945e9c7d483ca3b809c5a3e53eeecb308708c4bb82032ad0883d255388ab5c"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/ZipFileInfo.class",
+          "bytes": 1115,
+          "sha256": "9a5ba492ee21149905bccddd1280cc78b5ecaed4934c05eb72163ab5d52130d4"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/EndOfCentralDirectory.class",
+          "bytes": 4329,
+          "sha256": "d8906b5083744d9c543b363a2ea31f710ae8f2be4be1bdc18416c97db3268775"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/MessageDigestZipDataOutput.class",
+          "bytes": 1274,
+          "sha256": "d761f1a5daa2b80cf33f09511fda05f650a104398daca62e7489dab212e8bd80"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/ZipDataInput.class",
+          "bytes": 438,
+          "sha256": "d197f7cdb545708e42113765c978f93b09a6683451f6e47fc21a95df1ed9ba8c"
+        },
+        {
+          "path": "com/ohos/hapsigntool/zip/UnsignedDecimalUtil.class",
+          "bytes": 1316,
+          "sha256": "1d6a0b336991bb50e3988aa4ab6fe7320a0b31a519b23d75efab7599d5d7c71d"
+        }
+      ]
+    }
+  ],
+  "tools": {
+    "cfr": {
+      "version": "0.152",
+      "source": "https://www.benf.org/other/cfr/",
+      "sha256": "f686e8f3ded377d7bc87d216a90e9e9512df4156e75b06c655a16648ae8765b2"
+    },
+    "javap": {
+      "jdk": "21.0.12.1+1",
+      "mode": "WSL read-only bytecode disassembly"
+    }
+  },
+  "runtime_observed": false,
+  "credentials_collected": false,
+  "decompilation": {
+    "hos_command": [
+      "java",
+      "-Xmx768m",
+      "-jar",
+      "cfr-0.152.jar",
+      "D:\\ProgramData\\DevEco Studio\\plugins\\harmony\\lib\\hos-project-mgmt-26.0.0.851.jar",
+      "--jarfilter",
+      ".*signature.*",
+      "--outputdir",
+      "decompiled/hos",
+      "--silent",
+      "true"
+    ],
+    "hos_java_files": 108,
+    "warnings": [
+      "External IntelliJ/Huawei dependencies are not loaded by CFR; those declarations are unresolved.",
+      "AutoSigningConfigsService.processConnectRequest has a CFR loose-catch warning; core request construction was independently cross-checked with javap."
+    ]
+  },
+  "rea_bundle": {
+    "path": "rea-bundle.json.gz",
+    "bytes": 7977341,
+    "sha256": "d42217b9e0a8774aa89cfdaf6f6c66ed31456344723614dfcba8d7c81e0192cc",
+    "uncompressed_bytes": 31095313,
+    "uncompressed_sha256": "e8f584a0442f05e265540983a09482ccfa8e1869dd4d283c812db8d7a6859aa6",
+    "records": 13,
+    "open_unknowns": 1
+  }
+}

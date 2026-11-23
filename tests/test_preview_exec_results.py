@@ -80,6 +80,60 @@ class ExecutionResultTests(unittest.TestCase):
         self.assertEqual([p[5] for p in self.results.replay(SCOPE, blocks)], [0, 1])
         self.assertEqual(len(self.results.replay(other, blocks)), 1)
 
+    def test_tagged_lessons_share_one_parent_output_and_rerenders_keep_only_the_latest(self):
+        blocks = [dict(BLOCKS[0], tag='检查', lesson_owner='lesson-first'),
+                  dict(terminal='powershell', code='Write-Output second', tag='编译', lesson_owner='lesson-second'),
+                  dict(terminal='powershell', code='Write-Output untagged', lesson_owner='lesson-first')]
+        self.run_command(blocks=blocks)
+        self.results.output('job-1', 'old output')
+        self.results.finish('job-1', 0, 'old.log')
+        result_id = self.results.replay(SCOPE, blocks)[0][0]
+        self.run_command(blocks=blocks, index=1, command=blocks[1]['code'])
+        payload = self.results.replay(SCOPE, blocks)
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0][0], result_id)
+        self.assertEqual(payload[0][3:6], ['', '', 1])
+        self.results.output('job-2', 'new output')
+        self.results.finish('job-2', 2, 'new.log')
+        rerendered = [dict(block, lesson_owner='fresh-' + block['lesson_owner']) for block in blocks]
+        latest = self.results.replay(SCOPE, rerendered)
+        self.assertEqual(latest[0][1:4], ['exec-err', '❌ exit 2', 'new output'])
+        self.assertEqual(len(latest), 1)
+        self.assertNotIn('old output', str(latest))
+        self.run_command(blocks=blocks, index=2, command=blocks[2]['code'])
+        self.assertEqual(len(self.results.replay(SCOPE, blocks)), 2)  # Untagged commands stay separate.
+        self.run_command(scope=('other-page',), blocks=blocks)
+        self.assertEqual(len(self.results.replay(('other-page',), blocks)), 1)
+        self.assertEqual(len(self.results.replay(SCOPE, blocks)), 2)
+        self.assertTrue(self.results.delete(result_id, SCOPE))
+        self.assertEqual(len(self.results.replay(SCOPE, blocks)), 1)
+
+    def test_replaced_lesson_jobs_keep_callbacks_but_cannot_overwrite_latest_output(self):
+        blocks = [dict(BLOCKS[0], tag='检查', lesson_owner='lesson'),
+                  dict(terminal='powershell', code='Write-Output second', tag='编译', lesson_owner='lesson')]
+        first, second = Mock(), Mock()
+        self.run_command(blocks=blocks, callback=first)
+        self.results.output('job-1', 'earlier')
+        self.run_command(blocks=blocks, index=1, command=blocks[1]['code'], callback=second)
+        self.assertEqual(len(self.runner.calls), 2)
+        self.run_command(blocks=blocks)
+        self.assertEqual(self.results.replay(SCOPE, blocks)[0][3], 'earlier')
+        self.run_command(blocks=blocks, index=1, command=blocks[1]['code'])
+        self.assertEqual(len(self.runner.calls), 2)  # Re-selecting a hidden live job also reuses it.
+        self.changed.reset_mock()
+        self.results.output('job-1', 'late output')
+        self.results.finish('job-1', 0, 'first.log')
+        first.assert_called_once_with(0, 'first.log')
+        self.changed.assert_not_called()
+        self.assertEqual(self.results.replay(SCOPE, blocks)[0][3], '')
+        self.results.output('job-2', 'latest')
+        self.run_command(blocks=blocks, index=1, command=blocks[1]['code'])
+        self.assertEqual(len(self.runner.calls), 2)  # Repeat clicks still share the active process.
+        self.assertEqual(self.results.replay(SCOPE, blocks)[0][3], 'latest')
+        self.results.finish('job-2', 0, 'second.log')
+        second.assert_called_once_with(0, 'second.log')
+        self.assertEqual(self.results.replay(SCOPE, blocks)[0][3], 'latest')
+
     def test_delete_is_permanent_for_replay_and_does_not_affect_a_running_command(self):
         self.run_command()
         result_id = self.results.replay(SCOPE, BLOCKS)[0][0]

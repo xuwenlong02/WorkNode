@@ -1,0 +1,62 @@
+[
+  {
+    "path": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+    "size": 13851923,
+    "sha256": "38ff945d48bdca7b2ede1b037b03f1554722e3a660baf4ee978f349c171345c7"
+  },
+  {
+    "path": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+    "size": 2539757,
+    "sha256": "4a81f9196385eae5a6ea10565e7a97f0969ed9f41e65693219dad483044e48d9"
+  },
+  {
+    "path": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/smartprofiler-26.0.0.851.jar",
+    "size": 137445,
+    "sha256": "3ebd9bf8f70fd3e1bc717ff082e4a6fc5f7c59a30f179013213957bcd535b84b"
+  },
+  {
+    "path": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+    "size": 5042986,
+    "sha256": "e18cc92c1eddbaa3d289cb071a199d9f3194f301cabc8cca633f43fbc2cd9936"
+  },
+  {
+    "path": "D:/ProgramData/Android Studio/plugins/android/lib/android.jar",
+    "size": 68075264,
+    "sha256": "76bb57a7ffcfe5fecf055c1d2ffd16e24821369da08162d32b9ec2ced3708856"
+  },
+  {
+    "path": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/hos-graphics-profiler-26.0.0.851.jar",
+    "size": 188783,
+    "sha256": "a03dc4f7899aba69182e0da81536f6d2c45d5177b8d8680e3cbeb720342a42cf"
+  },
+  {
+    "path": "D:/ProgramData/DevEco Studio/tools/profiler/dic_server/trace_streamer.exe",
+    "size": 17809072,
+    "sha256": "aaf0ccc8ea28bd0c2342104692ed7cadfc8e8141544f4503fdff70414a1d35e3"
+  },
+  {
+    "path": "D:/ProgramData/Android Studio/plugins/android/lib/transport_java_proto.jar",
+    "size": 3664392,
+    "sha256": "6f51e46cb610781c1bd1b5b0459006c65ce22d0389268cd126980de5fded29db"
+  },
+  {
+    "path": "D:/ProgramData/Android Studio/plugins/android/lib/sdk-tools.jar",
+    "size": 50059711,
+    "sha256": "02a6faea56a0a49e51dce4a4c325def1296869c2f4394e93dc93ecdedec96420"
+  },
+  {
+    "path": "D:/ProgramData/Android Studio/plugins/android/resources/trace_processor_daemon/trace_processor_daemon.exe",
+    "size": 19855512,
+    "sha256": "2c9581634de6b0eade247c0df44f0884328d6c1973eaace41ed061e0b8142010"
+  },
+  {
+    "path": "D:/ProgramData/Android Studio/plugins/android/resources/trace_processor_server/trace-processor.exe",
+    "size": 19587736,
+    "sha256": "7aeb274a4e5b1266a18372866194240c708067bb29489b3669ce5c9e0f4c9f3b"
+  },
+  {
+    "path": "E:/tools/rea-linux/downloads/cfr-0.152.jar",
+    "size": 2162315,
+    "sha256": "f686e8f3ded377d7bc87d216a90e9e9512df4156e75b06c655a16648ae8765b2"
+  }
+]

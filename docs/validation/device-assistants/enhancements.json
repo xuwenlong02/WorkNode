@@ -1,0 +1,57 @@
+{
+  "date": "2026-10-17",
+  "implemented": [
+    "live Windows machine/user environment and nested PATH expansion",
+    "left white preview, right device controls and feature/command/file tabs",
+    "PNG screenshots",
+    "Harmony MP4 recording of mirror frames through Qt Multimedia",
+    "Android native screenrecord with owned PID and MP4 finalization",
+    "bounded explicit remote commands with device exit code and cancellation",
+    "hex-safe file names, directory navigation, upload/download/mkdir/delete",
+    "wait for video/client cleanup before application exit"
+  ],
+  "regressions": {
+    "device_files_commands": 11,
+    "device_management_core_and_ui": 20,
+    "system_tool_discovery": 4,
+    "application_navigation_and_lifecycle": 6,
+    "passed": 41
+  },
+  "real_codec": {
+    "status": "passed",
+    "source": "generated RGB fixture including orientation change; not device pixels",
+    "container": "MP4",
+    "codec": "H264 Encoder MFT",
+    "accepted_frames": 20,
+    "width": 320,
+    "height": 240,
+    "decoded_frames": 20,
+    "bytes": 6965,
+    "audio": false
+  },
+  "harmony_device_files": {
+    "status": "passed",
+    "scope": "only uniquely named WorkNode scratch directory",
+    "filename_with_spaces_quotes_and_semicolon": true,
+    "upload": true,
+    "download_bytes_equal": true,
+    "list": true,
+    "mkdir": true,
+    "delete_owned_file": true,
+    "scratch_directory_removed": true
+  },
+  "harmony_device_command": {
+    "status": "passed",
+    "command": "known printf then exit 7",
+    "device_exit_code": 7,
+    "expected_output": true,
+    "remaining_leases": 0
+  },
+  "harmony_full_recording": {
+    "status": "occupied",
+    "existing_session_preserved": true,
+    "device_pixels_recorded": false
+  },
+  "android_hardware": "not connected; native recording not hardware verified",
+  "native_ui": "light/dark snapshots refreshed in this directory; white preview and controls placement checked"
+}

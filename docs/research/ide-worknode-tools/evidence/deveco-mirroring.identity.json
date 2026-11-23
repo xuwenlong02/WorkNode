@@ -1,0 +1,8 @@
+{
+  "source": "deveco-mirroring.json",
+  "sourceBytes": 225084,
+  "sourceSha256": "8ae687726584783c0dca1833d23b5ae372b974993e282a2c4268c37002da1304",
+  "compressed": "deveco-mirroring.json.gz",
+  "compressedBytes": 49969,
+  "compressedSha256": "20934987cc7234d6dce80a1a8d340a1c9ad6ad7de12aafe936b1c7855ffb263c"
+}

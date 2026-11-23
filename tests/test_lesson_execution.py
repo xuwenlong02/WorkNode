@@ -1,5 +1,6 @@
 """Lesson parameters must reach the commands registered for execution."""
 from pathlib import Path
+import re
 import tempfile
 import unittest
 
@@ -9,11 +10,103 @@ from core.md_plugins.lesson import expand_lesson_template, lesson_description, l
 
 
 class LessonExecutionTests(unittest.TestCase):
+    def test_tagged_shortcuts_use_registered_commands_and_keep_occurrences_separate(self):
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, 'quick.md').write_text(
+                '```powershell { tag: "更新依赖" }\nWrite-Output "{{project}}"\n```\n\n'
+                '```powershell\nWrite-Output hidden\n```\n\n'
+                '```gitbash { tag: "编译 <&>" }\necho build\n```', encoding='utf-8')
+            ctx = PluginContext(project_path='E:/base', lesson_path=root)
+            html = render_markdown('```powershell\nWrite-Output unrelated\n```\n\n'
+                '```lesson { name: quick, param: "E:/first app" }\n```\n\n'
+                '```lesson { name: quick, param: "E:/second app" }\n```', ctx)
+            headers = re.findall(r'<span class="lesson-title">.*?</summary>', html, re.S)
+            self.assertEqual(len(headers), 2)
+            self.assertEqual([re.findall(r'data-command-index="(\d+)"', header) for header in headers],
+                             [['1', '3'], ['4', '6']])
+            self.assertTrue(all('编译 &lt;&amp;&gt;' in header for header in headers))
+            self.assertTrue(all('event.preventDefault()' in header for header in headers))
+            self.assertNotIn('<details open', html)
+            self.assertEqual(ctx.code_blocks[1]['code'], 'Write-Output "E:/first app"')
+            self.assertEqual(ctx.code_blocks[4]['code'], 'Write-Output "E:/second app"')
+            self.assertNotEqual(ctx.code_blocks[1]['lesson_owner'], ctx.code_blocks[4]['lesson_owner'])
+
+    def test_nested_lessons_own_their_own_shortcuts(self):
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, 'outer.md').write_text(
+                '```powershell { tag: "外层命令" }\nWrite-Output outer\n```\n\n'
+                '```lesson { name: inner }\n```', encoding='utf-8')
+            Path(root, 'inner.md').write_text('```wsl { tag: "内层命令" }\necho inner\n```', encoding='utf-8')
+            html, _ = self.render_lesson(root, name='outer')
+            headers = re.findall(r'<span class="lesson-title">.*?</summary>', html, re.S)
+            self.assertEqual(len(headers), 2)
+            self.assertIn('外层命令', headers[0])
+            self.assertNotIn('内层命令', headers[0])
+            self.assertIn('内层命令', headers[1])
+            self.assertNotIn('外层命令', headers[1])
+
+    def test_invalid_tag_does_not_register_an_executable_command(self):
+        for value in ('true', '["a", "b"]', '""'):
+            with self.subTest(value=value):
+                ctx = PluginContext()
+                html = render_markdown('```powershell { tag: '+value+' }\nWrite-Output no\n```', ctx)
+                self.assertIn('plugin-syntax-error', html)
+                self.assertEqual(ctx.code_blocks, [])
     def test_template_variables_are_ordered_deduplicated_and_skip_automatic_directory(self):
         content = ('{{lesson_dir}} {package_name} {{project}} {{device-id}} {package_name}\n'
                    'Write-Output "{{project}}"; @{name="demo"}; { x: 1 }; {$value}; {{not a key}}')
         self.assertEqual(lesson_variables(content), ('package_name', 'project', 'device-id'))
         self.assertEqual(lesson_variables('No variables here. {lesson_dir}'), ())
+        # ${NAME}（shell 风格）也是模板变量：交付件类 lesson 的命令正文用它。
+        self.assertEqual(lesson_variables('git clone "${PROJECT_DIR}/${PROJECT_NAME}"'),
+                         ('PROJECT_DIR', 'PROJECT_NAME'))
+
+    def test_shell_style_variable_substitutes_whole_token_without_dollar_leftover(self):
+        # 只匹配 {NAME} 会留下悬空 "$"：替换出的 "$openharmony_tpc_samples\ohos_rive"
+        # 在 bash 双引号里又被 shell 当变量展开成空串——路径识别错乱的根源。
+        source = 'git clone "${PROJECT_DIR}/${PROJECT_NAME}" "${PROJECT_DIR}/${PROJECT_NAME}_clean"'
+        result = expand_lesson_template(
+            source, lesson_file='example.md',
+            parameters={'PROJECT_DIR': 'openharmony_tpc_samples\\ohos_rive',
+                        'PROJECT_NAME': 'ohos_rive'})
+        self.assertEqual(result,
+                         'git clone "openharmony_tpc_samples/ohos_rive/ohos_rive" '
+                         '"openharmony_tpc_samples/ohos_rive/ohos_rive_clean"')
+        self.assertNotIn('${', result)
+
+    def test_unknown_shell_style_variable_stays_intact(self):
+        # 不是模板变量的 ${NAME}（未提供参数）必须原样保留——那是合法的 shell 语法。
+        source = 'echo "${HOME}" "$USER" {not-a-var}'
+        self.assertEqual(expand_lesson_template(source, lesson_file='example.md'), source)
+
+    def test_host_supplied_values_keep_native_separators(self):
+        # \→/ 归一只作用于用户填写的参数；宿主注入的 project 默认值（含反斜杠的
+        # 绝对路径）保持逐字原样。
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            (directory / 'example.md').write_text("```powershell\n{{project}}\n```", encoding='utf-8')
+            ctx = PluginContext(project_path=str(directory), lesson_path=str(directory))
+            html = render_markdown(f"```{format_fence_info('lesson', dict(name='example'))}\n```", ctx)
+            self.assertNotIn('plugin-syntax-error', html)
+            self.assertEqual(ctx.code_blocks[0]['code'], str(directory))
+
+    def test_deliverable_lesson_shell_variables_reach_wsl_command(self):
+        # 复现用户场景：交付件.md 里 PROJECT_DIR 填 Windows 相对路径（反斜杠），
+        # 展开后 wsl 命令里必须是完整 posix 路径、不带悬空 $。
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            (directory / 'deliverable.md').write_text(
+                '```wsl\ngit clone "${PROJECT_DIR}/${PROJECT_NAME}" "${PROJECT_DIR}/${PROJECT_NAME}_clean"\n```',
+                encoding='utf-8')
+            html, commands = self.render_lesson(
+                directory, name='deliverable',
+                PROJECT_DIR='openharmony_tpc_samples\\ohos_rive', PROJECT_NAME='ohos_rive')
+            self.assertIn('onExecClicked', html)
+            self.assertEqual(len(commands), 1)
+            self.assertEqual(commands[0]['terminal'], 'wsl')
+            self.assertEqual(commands[0]['code'],
+                             'git clone "openharmony_tpc_samples/ohos_rive/ohos_rive" '
+                             '"openharmony_tpc_samples/ohos_rive/ohos_rive_clean"')
 
     def test_build_mode_defaults_and_rejects_invalid_values(self):
         source = 'mode={{build_mode}}'
@@ -23,6 +116,40 @@ class LessonExecutionTests(unittest.TestCase):
                 self.assertEqual(result, 'mode=' + expected)
         with self.assertRaisesRegex(ValueError, 'debug 或 release'):
             expand_lesson_template(source, lesson_file='example.md', parameters={'build_mode': 'invalid'})
+
+    def test_device_variable_defaults_to_empty_and_strips(self):
+        # 2026-11-23 多设备支持：device 缺省空串（启动器对空 -Device 不转发，
+        # 单设备行为不变），不留 {{device}} 悬空占位
+        source = 'dev={{device}}'
+        for supplied, expected in ((None, ''), ('', ''), ('  10.20.199.131:42099  ', '10.20.199.131:42099')):
+            with self.subTest(supplied=supplied):
+                result = expand_lesson_template(source, lesson_file='example.md', parameters={'device': supplied})
+                self.assertEqual(result, 'dev=' + expected)
+
+    def test_both_real_lessons_pass_device_to_device_touching_commands(self):
+        directory = Path(__file__).resolve().parents[1] / 'externals/lessons'
+        # 触设备的围栏（tag 或注释行定位）：deveco = 安装/云端全流程/云端签名；
+        # flutter = 云端签名/安装/真机运行/集成测试
+        expected = {
+            'deveco-cli-build-sign-install': 3,
+            'flutter_test': 4,
+        }
+        for name, count in expected.items():
+            if not (directory / (name + '.md')).is_file():
+                self.skipTest('Optional external lesson library is not installed')
+            for device in (None, '10.20.199.131:42099'):
+                with self.subTest(name=name, device=device):
+                    params = {} if device is None else dict(device=device)
+                    _, commands = self.render_lesson(directory, name=name, **params)
+                    device_commands = [c for c in commands if '$device = @' in c['code']]
+                    self.assertEqual(len(device_commands), count,
+                                     (name, [c.get('command', '')[:60] for c in commands]))
+                    for command in device_commands:
+                        self.assertIn('-Device $device', command['code'])
+                        self.assertNotIn('{{device}}', command['code'])
+                        self.assertIn("$device = @'\n" + (device or '') + "\n'@", command['code'])
+                    for command in commands:
+                        self.assertNotIn('{{device}}', command['code'])
 
     def test_both_real_lessons_pass_build_mode_to_every_independent_command(self):
         directory = Path(__file__).resolve().parents[1] / 'externals/lessons'
@@ -128,7 +255,7 @@ class LessonExecutionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             directory = Path(root)
             (directory / 'example.md').write_text(
-                "```powershell\n{{project}}\n{{lesson_dir}}\n{{extra}}\n```", encoding='utf-8'
+                "```powershell { tag: \"常用命令\" }\n{{project}}\n{{lesson_dir}}\n{{extra}}\n```", encoding='utf-8'
             )
             preview = SimpleNamespace(
                 _LESSON_RE=MarkdownPreview._LESSON_RE, _project_path='D:/current project',
@@ -144,6 +271,7 @@ class LessonExecutionTests(unittest.TestCase):
                 )
             self.assertEqual(len(preview._code_blocks), 3)
             self.assertEqual(html.count('class="exec-btn '), 3)
+            self.assertEqual(html.count('class="lesson-command"'), 3)
             self.assertIn("onExecClicked(2,", html)
             self.assertEqual([block['code'].splitlines()[0] for block in preview._code_blocks],
                              ['E:/first', 'E:/second', 'E:/first'])

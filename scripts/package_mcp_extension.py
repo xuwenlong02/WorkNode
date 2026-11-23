@@ -2,17 +2,20 @@
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from config.settings import mcp_directory
 
 
 def package(name, destination=None):
-    root = ROOT / 'external/mcp'
+    root = mcp_directory()
     directory = (root / name).resolve()
     if directory.parent != root.resolve() or not directory.is_dir():
-        raise ValueError('插件必须位于 external/mcp 的直接子目录')
+        raise ValueError('插件必须位于全局设置的 MCP 包目录的直接子目录')
     manifest = json.loads((directory / 'manifest.json').read_text('utf-8'))
     if not re.fullmatch(r'[a-z][a-z0-9_]*', manifest.get('id', '')) or not re.fullmatch(r'[0-9][\w.-]*', manifest.get('version', '')):
         raise ValueError('插件 ID 或版本不能用于分发包文件名')

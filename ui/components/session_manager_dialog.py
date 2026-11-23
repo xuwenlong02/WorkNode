@@ -296,13 +296,8 @@ class SessionManagerDialog(QDialog):
                 self.session_list.setCurrentItem(item)
 
     def _native_config(self):
-        from core.ai_module import ai_config, AIConfig
-        from core.ai_module.service_profiles import config_for_service
-        cfg = config_for_service(ai_config.load_config(self.project_path), self.provider)
-        return AIConfig(provider=self.provider, cwd=self.project_path, model=cfg.model or None,
-            env_vars=cfg.env_vars, opencode_options=cfg.opencode_options,
-            provider_options=cfg.provider_options, extensions=cfg.extensions,
-            codex_cli_path=cfg.codex_cli_path, codex_request_timeout=cfg.codex_request_timeout)
+        from core.ai_module.session_services import native_config
+        return native_config(self.project_path, self.provider)
 
     def _read_native(self, session_id, on_loaded):
         from utils.async_worker import run_cpu
@@ -414,7 +409,13 @@ class SessionManagerDialog(QDialog):
             self.messages_preview.set_markdown('该会话已清空，下次使用将从空白上下文开始。' if state=='cleared' else '该会话已删除。')
             return
         self.messages_preview.set_markdown("正在加载消息...")
-        if provider_family(self.provider) == 'opencode' and session_id not in self._native_cache:
+        from core.ai_module.shared_conversations import shared_messages
+        try:
+            shared = shared_messages(self.project_path, session_id, self.provider)
+        except (OSError, ValueError) as error:
+            self.messages_preview.set_markdown('加载共享消息失败：'+str(error))
+            return
+        if shared is None and provider_family(self.provider) == 'opencode' and session_id not in self._native_cache:
             self._message_generation += 1
             generation = self._message_generation
 
@@ -427,15 +428,17 @@ class SessionManagerDialog(QDialog):
 
             self._read_native(session_id, loaded)
 
-        if not _HAS_SDK and self.provider == 'claude':
+        if shared is None and not _HAS_SDK and self.provider == 'claude':
             self.messages_preview.set_markdown("SDK 不可用，无法加载消息")
             return
 
         # 优先从 SessionStore 镜像读取（本地被清理后仍能恢复内容）
         messages = None
-        store = self._make_store() if self.provider == 'claude' else None
+        store = self._make_store() if shared is None and self.provider == 'claude' else None
         try:
-            if self.provider != 'claude':
+            if shared is not None:
+                messages = shared
+            elif self.provider != 'claude':
                 from core.ai_module.local_transcripts import messages as local_messages
                 messages = self._native_cache.get(session_id) if session_id in self._native_cache else local_messages(self.project_path, session_id, self.provider, 100)
             elif store is not None and get_session_messages_from_store is not None:

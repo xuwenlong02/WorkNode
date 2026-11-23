@@ -15,21 +15,23 @@ from ui.components.directory_multi_select import DirectoryMultiSelectDialog
 
 
 class DocumentDirectoriesDialog(QDialog):
-    def __init__(self, project_dir, parent=None):
+    def __init__(self, project_dir, parent=None, *, scope='documents'):
         super().__init__(parent)
         self.project_dir = project_dir
+        self.scope = scope
         load_error = ''
         try:
-            self.selection = read_directory_selection(project_dir)
+            self.selection = read_directory_selection(project_dir, scope=scope)
         except ValueError as exc:
             # Keep revision checks while allowing users to replace a damaged config.
-            self.selection = DirectorySelection(default_document_directories(project_dir),
-                                                revision=read_revision(str(selection_path(project_dir)))[1])
+            self.selection = DirectorySelection(default_document_directories(project_dir, scope=scope),
+                                                revision=read_revision(str(selection_path(project_dir, scope=scope)))[1])
             load_error = str(exc) + '。可重新选择目录并应用。'
-        self.setWindowTitle('工作产出 · 文档目录')
+        self.setWindowTitle('工作产出 · ' + ('模板文件目录' if scope == 'templates' else '文档目录'))
         self.resize(740, 480)
         layout = QVBoxLayout(self)
-        hint = QLabel('默认加入当前项目根目录，只加载所选目录当前层的 .md 文件。\n支持多个目录，不自动遍历子目录；.worknode 和 .claude 下的目录不加载。')
+        hint = QLabel('默认加入 .worknode/files/generate，只加载所选目录当前层的文件。\n支持多个目录，不自动遍历子目录；可选择 .worknode 下的生成目录。' if scope == 'templates' else
+                      '默认加入当前项目根目录，只加载所选目录当前层的 .md 文件。\n支持多个目录，不自动遍历子目录；.worknode 和 .claude 下的目录不加载。')
         hint.setWordWrap(True)
         layout.addWidget(hint)
         self.list = QListWidget()
@@ -90,13 +92,14 @@ class DocumentDirectoriesDialog(QDialog):
             self._append(path)
 
     def add_directories(self, directories):
-        paths = normalise_directories(self.project_dir, self.directories() + list(directories))
+        paths = normalise_directories(self.project_dir, self.directories() + list(directories), scope=self.scope)
         self.list.clear()
         for path in paths:
             self._append(path)
 
     def add(self):
-        dialog = DirectoryMultiSelectDialog(self.project_dir, self, within_project=False)
+        options = {'show_hidden': True} if self.scope == 'templates' else {}
+        dialog = DirectoryMultiSelectDialog(self.project_dir, self, within_project=False, **options)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             try:
                 self.add_directories(dialog.paths())
@@ -110,7 +113,7 @@ class DocumentDirectoriesDialog(QDialog):
 
     def save(self):
         try:
-            self.selection = save_directory_selection(self.project_dir, self.directories(), expected=self.selection.revision)
+            self.selection = save_directory_selection(self.project_dir, self.directories(), expected=self.selection.revision, scope=self.scope)
         except (OSError, ValueError) as exc:
             self.error.setText('目录未保存：' + str(exc) + '。当前选择仍保留。')
             return
@@ -120,14 +123,16 @@ class DocumentDirectoriesDialog(QDialog):
 class DocumentDirectoriesPicker(QWidget):
     changed = pyqtSignal(str)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, scope='documents'):
         super().__init__(parent)
         self.project_dir = ''
+        self.scope = scope
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
         self.button = QPushButton('选择目录…')
-        self.button.setToolTip('添加或移除文档目录，支持多选；仅加载所选目录当前层的 Markdown')
+        self.button.setToolTip('添加或移除目录，支持多选；仅加载所选目录当前层的文件' if scope == 'templates' else
+                               '添加或移除文档目录，支持多选；仅加载所选目录当前层的 Markdown')
         self.button.clicked.connect(self.choose)
         layout.addWidget(self.button)
         self.summary = QLabel('未选择目录')
@@ -141,7 +146,7 @@ class DocumentDirectoriesPicker(QWidget):
 
     def refresh(self):
         try:
-            directories = read_directory_selection(self.project_dir).directories
+            directories = read_directory_selection(self.project_dir, scope=self.scope).directories
         except (OSError, ValueError) as exc:
             self.summary.setText('目录配置有误')
             self.summary.setToolTip(str(exc))
@@ -155,7 +160,7 @@ class DocumentDirectoriesPicker(QWidget):
         if not self.project_dir:
             return
         try:
-            dialog = DocumentDirectoriesDialog(self.project_dir, self)
+            dialog = DocumentDirectoriesDialog(self.project_dir, self, scope=self.scope)
         except (OSError, ValueError) as exc:
             self.summary.setText('目录配置无法读取')
             self.summary.setToolTip(str(exc))

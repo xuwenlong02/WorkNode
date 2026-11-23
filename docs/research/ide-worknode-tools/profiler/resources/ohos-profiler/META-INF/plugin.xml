@@ -1,0 +1,42 @@
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+  <version>26.0.0.851</version>
+  <!--插件基本信息-->
+  <id>com.huawei.deveco.insight</id>
+  <name>Profiler</name>
+  <vendor email="harmonysupport@huawei.com" url="https://developer.harmonyos.com/">Huawei</vendor>
+  <description><![CDATA[DevEco Profiler is a performance optimization tool.<br>]]></description>
+  <!--依赖的插件-->
+  <depends>com.intellij.modules.platform</depends>
+  <depends>com.huawei.ohos</depends>
+  <depends>com.huawei.harmony</depends>
+  <!--i18n资源-->
+  <resource-bundle>message.en</resource-bundle>
+  <resource-bundle>message.zh</resource-bundle>
+  <!--定义扩展点-->
+  <extensionPoints>
+    <extensionPoint name="insightRequestHandlerExt" interface="com.huawei.deveco.insight.ohos.resourcehandler.InsightRequestHandlerExt" />
+    <extensionPoint name="CangjieExtPoint" interface="com.huawei.deveco.insight.ohos.utils.CangjieExtPoint" />
+    <extensionPoint name="DispatchExtPoint" interface="com.huawei.deveco.insight.ohos.resourcehandler.DispatchExtPoint" />
+    <extensionPoint name="CangjieExtension" interface="com.huawei.deveco.insight.ohos.utils.CangjieExtension" />
+  </extensionPoints>
+  <idea-version since-build="243" />
+  <!--实现intellij底座拓展点，Insight主体-->
+  <extensions defaultExtensionNs="com.intellij">
+    <postStartupActivity implementation="com.huawei.deveco.insight.ohos.ProfilerStartupActivity" />
+    <toolWindow id="Profiler" factoryClass="com.huawei.deveco.insight.ohos.InsightWindowFactory" anchor="bottom" />
+    <applicationService serviceImplementation="com.huawei.deveco.insight.ohos.ability.persistence.InsightCfgPreferences" />
+    <notificationGroup id="Profiler" displayType="BALLOON" />
+  </extensions>
+  <actions>
+    <action id="Profiler.Import" text="Import File to Profiler" class="com.huawei.deveco.insight.ohos.action.ImportAction" />
+    <action id="Profiler.TraceJump" text="Query Trace And Jump To Profile" class="com.huawei.deveco.insight.ohos.action.TraceJumpAction" />
+    <action id="Profiler.TraceRangeJump" text="Jump To Profile And Select Trace Range" class="com.huawei.deveco.insight.ohos.action.TraceRangeJumpAction" />
+    <action id="Profiler.CallStackJump" text="Query CallStack And Jump To Profile" class="com.huawei.deveco.insight.ohos.action.CallStackJumpAction" />
+    <action id="profilerShowNodeDetail" class="com.huawei.deveco.insight.ohos.action.ShowNodeMemoryDetailAction" text="Show Node Detail" description="Show node detail from Layout Inspector" />
+    <group id="ViewDebugging" text="View Debugging" popup="true" class="com.huawei.deveco.insight.ohos.viewingdebugsettings.actiongroups.ViewingDebugSettingsGroup">
+      <add-to-group relative-to-action="IDE.Huawei.RunHuaweiHvdManager" anchor="after" group-id="ToolsMenu" />
+    </group>
+  </actions>
+  <xi:include href="/META-INF/smartprofiler.xml" xpointer="xpointer(/idea-plugin/*)" />
+  <xi:include href="/META-INF/graphicsprofiler.xml" xpointer="xpointer(/idea-plugin/*)" />
+</idea-plugin>

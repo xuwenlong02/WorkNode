@@ -90,7 +90,11 @@ class Tests(unittest.TestCase):
             (parent / '.worknode').mkdir(parents=True)
             child.mkdir()
             inherit_parent_config(str(child))
-            self.assertEqual(load_config(str(child)), default_config())
+            expected = default_config()
+            # Connections are global; a newly inherited workspace starts unselected.
+            expected.mcp_servers = []
+            expected.selected_mcp_servers = []
+            self.assertEqual(load_config(str(child)), expected)
 
     def test_no_ancestor_preserves_existing_configuration(self):
         with tempfile.TemporaryDirectory() as tmp:

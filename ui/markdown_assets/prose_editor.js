@@ -1,6 +1,6 @@
 // Rendered prose input, focus and save acknowledgements.
 function wbBeginProseEdit(el, raw, event) {
-    if (document.querySelector('.wb-editing')) return;
+    if (!wbInlineEditingAllowed() || document.querySelector('.wb-editing')) return;
     var idx = el.dataset.wbEdit;
     var gap = el.hasAttribute('data-wb-prose-gap');
     var model = wbProseModel(el, raw);

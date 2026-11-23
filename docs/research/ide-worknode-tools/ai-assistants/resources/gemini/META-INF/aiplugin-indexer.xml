@@ -1,0 +1,94 @@
+<!--
+  ~ Copyright (C) 2025 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<idea-plugin>
+  <depends>com.intellij.java</depends>
+  <depends>org.jetbrains.kotlin</depends>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <applicationInitializedListener id="Startup.LuceneFlagsInitializer"
+                                    implementation="com.google.aiplugin.rag.bm25.LuceneFlagsInitializer$Listener"/>
+
+    <applicationService serviceInterface="com.google.aiplugin.rag.internal.RagIndexerProvider"
+                        serviceImplementation="com.google.aiplugin.rag.internal.RagIndexerProviderImpl"/>
+
+    <applicationService serviceInterface="com.google.aiplugin.rag.processing.FileProcessor"
+                        serviceImplementation="com.google.aiplugin.rag.processing.DefaultFileProcessor"/>
+
+    <applicationService serviceInterface="com.google.aiplugin.rag.processing.RagReranker"
+                        serviceImplementation="com.google.aiplugin.rag.processing.Bm25Reranker"/>
+
+    <fileBasedIndex implementation="com.google.aiplugin.rag.internal.IndexableFilesCrawler"/>
+    <fileBasedIndex implementation="com.google.aiplugin.rag.bm25.LucindexBm25IndexExtension"/>
+    <filePropertyPusher implementation="com.google.aiplugin.rag.internal.FilesInProjectDirectoryPropertyPusher"/>
+    <notificationGroup
+      id="RAG Index Status"
+      displayType="BALLOON"
+      isLogByDefault="true"/>
+
+    <!-- File listener to unindex embeddings and BM25 on file/directory deletion events -->
+    <vfs.asyncListener implementation="com.google.aiplugin.rag.internal.IndexableFilesCleaner"/>
+
+    <!-- Lucene-based index storage -->
+    <fileBasedIndexLayout
+      id="LuceneIndexLayout"
+      priority="100"
+      presentableNameKey="index.lucene.layout.presentable.name"
+      bundleName="messages.RagIndexer"
+      providerClass="com.google.aiplugin.rag.lucene.LuceneIndexLayoutProvider"
+      version="0"/>
+
+    <!-- RAG index metrics listener -->
+    <projectIndexingActivityHistoryListener implementation="com.google.aiplugin.rag.internal.RagIntellijIndexMetricsReporter"/>
+  </extensions>
+
+  <extensions defaultExtensionNs="com.google.aiplugin">
+    <agentToolsProvider implementation="com.google.aiplugin.rag.RagToolsProvider"/>
+  </extensions>
+
+  <extensions defaultExtensionNs="com.google.studiobot.agentsdk">
+    <toolsProvider implementation="com.google.aiplugin.rag.NewRagToolsProvider" />
+  </extensions>
+
+  <actions resource-bundle="messages.RagIndexer">
+    <!-- Internal debug actions for RAG Indexer. Grouped to ensure they appear in the internal menu. -->
+    <group id="sml.studiobot.rag.internal.group" text="RAG Internal Actions" popup="true" internal="true">
+      <!-- Request full rebuild of RAG index -->
+      <action
+        class="com.google.aiplugin.rag.internal.RebuildIndexAction"
+        id="com.google.aiplugin.rag.internal.RebuildIndexAction"
+      />
+
+      <!-- Manually support re-indexing crawler index (if deleted/corrupted/etc.) -->
+      <action
+        class="com.google.aiplugin.rag.internal.IndexNowAction"
+        id="com.google.aiplugin.rag.internal.IndexNowAction"
+      />
+
+      <!-- Show status of index -->
+      <action
+        class="com.google.aiplugin.rag.internal.IndexStatusAction"
+        id="com.google.aiplugin.rag.internal.IndexStatusAction"
+      />
+
+      <!-- Show code-map of the current focused file -->
+      <action
+        class="com.google.aiplugin.rag.codemap.CodeMapAction"
+        id="com.google.aiplugin.rag.codemap.CodeMapAction"
+      />
+      <add-to-group group-id="sml.studiobot.internal.group" />
+    </group>
+  </actions>
+</idea-plugin>

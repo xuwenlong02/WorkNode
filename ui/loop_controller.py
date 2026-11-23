@@ -255,14 +255,10 @@ class LoopController(QObject):
             def launch(row, node, prompt, on_result, on_finished):
                 if panel._project is not owner or not panel._main_window:
                     raise ValueError('项目已切换或关闭，停止循环')
-                cwd = root
                 value = row['item']
-                candidate = Path(value).expanduser()
-                if not candidate.is_absolute():
-                    candidate = root / candidate
-                if '://' not in value and candidate.is_dir():
-                    cwd = candidate.resolve()
-                elif '://' not in value and (Path(value).is_absolute() or value.startswith(('./', '../'))):
+                from core.md_plugins.loop import item_directory
+                cwd, candidate = item_directory(root, value)
+                if '://' not in value and not candidate.is_dir() and (Path(value).is_absolute() or value.startswith(('./', '../'))):
                     raise ValueError(f'仓库目录不存在：{value}')
                 if row.get('cwd') and Path(row['cwd']).resolve() != cwd:
                     raise ValueError('仓库工作目录与上次运行不一致，不能恢复旧会话')
@@ -366,7 +362,8 @@ class LoopController(QObject):
             save()
             if state['saving_error']:
                 return
-            panel.ai_assistant.add_run(run_token)
+            panel.ai_assistant.add_run(run_token, scope=settings['options'].get('_assistant_scope'),
+                                       stop=lambda: runner.stop())
             runner.start()
             self.feedback(key, f'已启动：{1 if retry_index is not None else len(spec.items)} 项，{len(steps)} 个节点，并发 {spec.concurrency}')
             if retry_index is None:

@@ -1,0 +1,7 @@
+# Shared mirroring UI/backends and the optional device terminal; no AI runtime.
+PyQt6>=6.8.0
+PyQt6-WebEngine>=6.8.0
+av>=17.1,<18
+filelock>=3.13
+qrcode[pil]>=8.2,<9
+pywinpty>=2.0.0; platform_system == "Windows"

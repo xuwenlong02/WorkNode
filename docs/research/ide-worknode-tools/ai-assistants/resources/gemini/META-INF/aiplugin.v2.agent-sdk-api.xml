@@ -1,0 +1,6 @@
+<idea-plugin>
+  <extensionPoints>
+    <extensionPoint qualifiedName="com.google.studiobot.agentsdk.linkSymbolProvider"
+                    interface="com.google.studiobot.agentsdk.symbol.LinkSymbolProvider" dynamic="true"/>
+  </extensionPoints>
+</idea-plugin>

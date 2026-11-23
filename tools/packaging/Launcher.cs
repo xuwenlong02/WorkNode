@@ -2,10 +2,23 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Windows.Forms;
+using System.Text;
 
 internal static class Launcher {
+    private static string Quote(string value) {
+        var result = new StringBuilder("\"");
+        int slashes = 0;
+        foreach (char c in value) {
+            if (c == '\\') { slashes++; continue; }
+            result.Append('\\', c == '"' ? slashes * 2 + 1 : slashes);
+            result.Append(c);
+            slashes = 0;
+        }
+        result.Append('\\', slashes * 2);
+        return result.Append('"').ToString();
+    }
     [STAThread]
-    private static int Main() {
+    private static int Main(string[] args) {
         try {
             string root = AppDomain.CurrentDomain.BaseDirectory;
             string python = Path.Combine(root, "runtime", "Scripts", "pythonw.exe");
@@ -16,6 +29,7 @@ internal static class Launcher {
                 throw new Exception("运行环境尚未安装完整，请重新运行 WorkNode 安装程序进行修复。");
             var start = new ProcessStartInfo(python);
             start.Arguments = "-X utf8 \"" + Path.Combine(root, "installer", "launch.py") + "\"";
+            foreach (string arg in args) start.Arguments += " " + Quote(arg);
             start.WorkingDirectory = Path.Combine(root, "app");
             start.UseShellExecute = false;
             start.CreateNoWindow = true;

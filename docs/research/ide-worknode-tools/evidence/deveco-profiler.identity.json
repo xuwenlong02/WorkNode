@@ -1,0 +1,8 @@
+{
+  "source": "deveco-profiler.json",
+  "sourceBytes": 4712875,
+  "sourceSha256": "88d3148026722bc399ce54e0de0095886791eb6ebff87a71e2e868dd1a56fe07",
+  "compressed": "deveco-profiler.json.gz",
+  "compressedBytes": 1077546,
+  "compressedSha256": "a1f1b234fbe547a6a77705ea2682851152e05a483ea66e4cf46625db54ac8287"
+}

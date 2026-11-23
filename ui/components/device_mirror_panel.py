@@ -2,12 +2,14 @@
 from datetime import datetime
 from dataclasses import replace
 from pathlib import Path
+import tempfile
 import threading
 
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QImage
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QSplitter, QComboBox,
     QPushButton, QLabel, QPlainTextEdit, QFileDialog, QGroupBox,
-    QGridLayout, QTabWidget, QSizePolicy)
+    QGridLayout, QTabWidget, QSizePolicy, QToolButton)
 
 from core.devices import get_device_service
 from utils.async_worker import run_cpu
@@ -22,6 +24,7 @@ from ui.components.menu_icons import menu_icon
 from ui.components.device_picker import DevicePicker
 from ui.components.device_presence import DevicePresence, reconcile_devices, presence_notice
 from ui.components.device_status import DeviceStatusLabel
+from ui.components.screenshot_dialog import ScreenshotDialog
 
 
 class _DeviceEvents(QObject):
@@ -136,7 +139,7 @@ class DeviceMirrorPanel(QWidget):
         controls_layout = QVBoxLayout(self.controls_panel)
         controls_layout.setContentsMargins(0, 0, 0, 0)
         row = QGridLayout()
-        connect = QPushButton('连接网络设备…')
+        connect = QPushButton('连接 / 配对设备…')
         connect.clicked.connect(self.connect_device)
         row.addWidget(connect, 0, 0)
         self.disconnect_button = QPushButton('断开网络设备')
@@ -156,6 +159,9 @@ class DeviceMirrorPanel(QWidget):
         grid = QGridLayout()
         self.mirror_button = QPushButton('启动投屏')
         self.mirror_button.clicked.connect(self.toggle_mirror)
+        # 独立投屏窗口的工具栏同步副本（mirror_button 永远留在侧栏——被工具栏
+        # 抢走会在「更多操作」网格里留一个空位，2026-11-21 用户报的空白洞）
+        self.mirror_button_extra = None
         self.home = QPushButton('主页')
         self.back = QPushButton('返回')
         self.home.clicked.connect(lambda: self._input('key', {'key': 'home'}))
@@ -169,6 +175,10 @@ class DeviceMirrorPanel(QWidget):
         for index, button in enumerate((self.mirror_button, self.record_button, self.capture_button,
                                         self.install_button, self.home, self.back)):
             grid.addWidget(button, index // 2, index % 2)
+        self.hover_button = QToolButton()
+        self.hover_button.setObjectName('deviceHoverMode')
+        self.hover_button.setDefaultAction(self.canvas.device_hover_action)
+        grid.addWidget(self.hover_button, 3, 0, 1, 2)
         functions_layout.addLayout(grid)
         self.record_status = QLabel('录屏保存无声 MP4；投屏中录制设备画面，Android 也可独立录屏。')
         self.record_status.setWordWrap(True)
@@ -187,8 +197,8 @@ class DeviceMirrorPanel(QWidget):
         self.action_tabs.addTab(self.terminal, '终端')
         controls_layout.addWidget(self.action_tabs, 1)
         self.splitter.addWidget(self.controls_panel)
-        self.splitter.setStretchFactor(0, 4)
-        self.splitter.setStretchFactor(1, 2)
+        self.splitter.setStretchFactor(0, 1)
+        self.splitter.setStretchFactor(1, 0)
         self.splitter.setSizes([840, 340])
         layout.addWidget(self.splitter, 1)
         self.status = DeviceStatusLabel('点击刷新，发现已通过 USB / HDC / ADB 连接并授权的本机设备。')
@@ -380,8 +390,13 @@ class DeviceMirrorPanel(QWidget):
         usable = bool(device and device.state == 'device')
         busy = bool(self._session)
         state = getattr(self._session, 'state', 'starting') if busy else ''
-        self.mirror_button.setText('正在停止…' if state == 'stopping' else ('停止投屏' if busy else '启动投屏'))
-        self.mirror_button.setEnabled((usable or busy) and state != 'stopping')
+        text = '正在停止…' if state == 'stopping' else ('停止投屏' if busy else '启动投屏')
+        enabled = (usable or busy) and state != 'stopping'
+        self.mirror_button.setText(text)
+        self.mirror_button.setEnabled(enabled)
+        if self.mirror_button_extra is not None:
+            self.mirror_button_extra.setText(text)
+            self.mirror_button_extra.setEnabled(enabled)
         for button in (self.read_info, self.install_button, self.capture_button):
             button.setEnabled(usable and not self._jobs)
         embedded = bool(busy and getattr(self._session, 'mode', '') == 'embedded' and state == 'streaming')
@@ -596,7 +611,6 @@ class DeviceMirrorPanel(QWidget):
                     self.canvas.set_frame(frame)
                 if (identity == self._record_session_id and self._recording is not None
                         and hasattr(self._recording, 'update_frame')):
-                    from PyQt6.QtGui import QImage
                     image = QImage(frame.rgb, frame.width, frame.height, frame.stride, QImage.Format.Format_RGB888).copy()
                     self._recording.update_frame(image)
                 self._update_actions()
@@ -617,20 +631,30 @@ class DeviceMirrorPanel(QWidget):
         if not device:
             return
         initial = Path(self._workspace or str(Path.home())) / ('device-' + datetime.now().strftime('%Y%m%d-%H%M%S') + '.png')
-        path, _ = QFileDialog.getSaveFileName(self, '保存设备截图', str(initial), 'PNG (*.png)')
-        if not path:
-            return
         session = self._session
+        owner = self._workspace or 'device-manager'
         def capture():
-            if session and session.device.key == device.key:
-                session.screenshot(path)
-                return path
-            lease = self.service.acquire(device, self._workspace or 'device-manager', 'screenshot')
-            try:
-                return self.service.screenshot(device, path)
-            finally:
-                self.service.release(lease)
-        self._job(capture, lambda result: self.status.setText('截图已保存：' + str(result)))
+            with tempfile.TemporaryDirectory(prefix='worknode-screenshot-') as temporary:
+                path = str(Path(temporary) / 'screenshot.png')
+                if session and session.device.key == device.key:
+                    session.screenshot(path)
+                else:
+                    lease = self.service.acquire(device, owner, 'screenshot')
+                    try:
+                        self.service.screenshot(device, path)
+                    finally:
+                        self.service.release(lease)
+                image = QImage(path)
+                if image.isNull():
+                    raise ValueError('设备未返回有效截图')
+                return image
+        def show(image):
+            dialog = ScreenshotDialog(image, device.name or device.serial, initial, self)
+            dialog.saved.connect(lambda path: self.status.setText('截图已保存：' + path))
+            dialog.show()
+            self.status.setText('截图已就绪，可在预览窗口保存或复制。')
+        self.status.setText('正在截取设备画面…')
+        self._job(capture, show)
 
     def start_recording(self):
         device = self.current_device()

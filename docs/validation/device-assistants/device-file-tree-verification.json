@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "nativeWidgetsOnly": true,
+  "webEngineCreated": false,
+  "data": "Generated device/directory fixtures; not hardware UI evidence",
+  "screenshots": [
+    "device-file-tree-light.png",
+    "device-file-menu-light.png",
+    "device-upload-progress-light.png",
+    "device-file-tree-dark.png",
+    "device-file-menu-dark.png",
+    "device-upload-progress-dark.png"
+  ]
+}

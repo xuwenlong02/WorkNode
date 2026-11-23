@@ -93,7 +93,8 @@ def compile_ref(content, ctx):
 
 
 def compile_tasks(content, ctx):
-    from .task_list import parse_tasklist_content, STATUS_AI_DONE, STATUS_DONE
+    from .task_status import AI_TASK_STATUSES, STATUS_AI_DONE, STATUS_DONE
+    from .task_list import parse_tasklist_content
 
     _, tasks = parse_tasklist_content(content, str(ctx.args.get("name", "")))
     plans = []
@@ -114,7 +115,7 @@ def compile_tasks(content, ctx):
                     ]
                 )
             )
-        else:
+        elif task.status in AI_TASK_STATUSES:
             plan = (
                 compile_document(task.body, ctx)
                 if task.body.strip()

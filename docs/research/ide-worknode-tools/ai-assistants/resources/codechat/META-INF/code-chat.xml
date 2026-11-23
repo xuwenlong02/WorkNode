@@ -1,0 +1,181 @@
+<!--
+  ~ Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+  -->
+
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+    <depends>com.huawei.deveco.hvigor</depends>
+    <depends>com.huawei.harmony</depends>
+    <extensions defaultExtensionNs="com.intellij">
+        <postStartupActivity implementation="com.huawei.codegenie.chat.activity.ChatStartupActivity"/>
+
+        <projectService serviceImplementation="com.huawei.codegenie.chat.ui.PopupUiManager"/>
+        <projectService serviceImplementation="com.huawei.codegenie.chat.service.IntelligentServiceManager"/>
+        <projectService serviceInterface="com.huawei.codegenie.chat.ut.BatchUtManager"
+                        serviceImplementation="com.huawei.codegenie.chat.ut.BatchUtManagerImpl"/>
+        <projectService serviceInterface="com.huawei.codegenie.chat.harmony.ask.ChatManager"
+                        serviceImplementation="com.huawei.codegenie.chat.harmony.ask.MergeChatManagerImpl"/>
+        <projectService serviceInterface="com.huawei.codegenie.chat.harmony.completion.CompleteManager"
+                        serviceImplementation="com.huawei.codegenie.chat.harmony.completion.CompleteManagerImpl"/>
+        <projectService serviceImplementation="com.huawei.codegenie.chat.codebase.CodebaseService"/>
+        <projectService serviceImplementation="com.huawei.codegenie.chat.codebase.chat.CodebaseChatManager"/>
+        <projectService serviceImplementation="com.huawei.codegenie.chat.semantic.SemanticIndexService"/>
+        <postStartupActivity implementation="com.huawei.codegenie.chat.semantic.SemanticIndexStartupActivity"/>
+
+        <applicationService
+                serviceImplementation="com.huawei.codegenie.chat.jcefseries.browser.ComplainInterfaceCefBrowserPanel"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.chat.util.ChatHistoryPersistentState"/>
+        <applicationService serviceInterface="com.huawei.codegenie.chat.components.ChatMessageService"
+                            serviceImplementation="com.huawei.codegenie.chat.components.ChatMessageServiceImpl"/>
+        <statusBarWidgetFactory implementation="com.huawei.codegenie.chat.statusbar.StatusWidgetFactory"
+                                id="com.huawei.codegenie.codeelf.widget" order="first"/>
+        <projectConfigurable groupId="com.huawei.codegenie.codeelf"
+                             provider="com.huawei.codegenie.chat.settings.configurable.GeneralConfigProvider"
+                             bundle="messages.I18nBundle" key="plugin.setting.display.name"
+                             id="CodeGenie.CodeElf.Plugin" order="first"/>
+        <projectService serviceImplementation="com.huawei.codegenie.chat.inline.InlineChatService"/>
+        <projectService serviceImplementation="com.huawei.codegenie.chat.upgrade.ManualUpgradeTipService"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.chat.upgrade.PollUpgradeService"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.chat.upgrade.UpgradeTipService"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.chat.upgrade.PluginUpgradeService"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.chat.service.FontService"/>
+        <actionPromoter implementation="com.huawei.codegenie.inlineedit.action.InlineEditActionPromoter"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.chat.promotioncard.PromotionCardService"/>
+        <editorNotificationProvider implementation="com.huawei.codegenie.chat.inline.compilefix.CompileFixDiffNotificationProvider"/>
+    </extensions>
+
+    <projectListeners>
+        <listener class="com.huawei.codegenie.chat.compilefix.CompileFixEditorManagerListener"
+                  topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
+        <listener class="com.huawei.codegenie.inlinechat.listener.EditorManagerListener"
+                  topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
+    </projectListeners>
+
+    <applicationListeners>
+        <listener class="com.huawei.codegenie.chat.listener.CustomVmOptionsListener"
+                  topic="com.intellij.ide.AppLifecycleListener"/>
+        <listener class="com.huawei.codegenie.chat.listener.ThemeChangedListener"
+                  topic="com.intellij.openapi.editor.colors.EditorColorsListener"/>
+        <listener class="com.huawei.codegenie.chat.listener.ProjectStateListener"
+                  topic="com.intellij.openapi.project.ProjectManagerListener"/>
+    </applicationListeners>
+
+    <actions>
+        <!--右键菜单组-->
+        <group id="com.huawei.codegenie.intellij.right.menu" text="CodeGenie" icon="/icons/logo-menu.svg" popup="true"
+               compact="false"
+               class="com.huawei.codegenie.chat.action.CommonMenuAction">
+            <add-to-group group-id="EditorPopupMenu" anchor="first"/>
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="first"/>
+            <separator/>
+            <group id="com.huawei.codegenie.intellij.right.menu.chat"/>
+        </group>
+
+        <action id="codegenie.toolwindow.chat" class="com.huawei.codegenie.chat.action.ShowChatWindowAction">
+            <keyboard-shortcut first-keystroke="alt U" keymap="$default"/>
+        </action>
+        <action id="codegenie.chat.inline.edit" class="com.huawei.codegenie.inlineedit.action.InlineEditAction"
+                popup="true">
+            <add-to-group group-id="com.huawei.codegenie.intellij.right.menu.chat"/>
+            <keyboard-shortcut first-keystroke="alt I" keymap="$default"/>
+            <keyboard-shortcut first-keystroke="meta I" keymap="Mac OS X 10.5+" replace-all="true"/>
+        </action>
+        <action id="codegenie.chat.inline.abort" class="com.huawei.codegenie.chat.action.inlinechat.InlineChatAbortAction"/>
+        <action id="codegenie.chat.inline.question" class="com.huawei.codegenie.chat.action.inlinechat.InlineChatQuestionAction"/>
+        <action id="codegenie.code.chat.explaincode" class="com.huawei.codegenie.chat.action.ExplainCodeAction">
+            <add-to-group group-id="com.huawei.codegenie.intellij.right.menu.chat"/>
+        </action>
+        <action id="codegenie.code.chat.generateut" class="com.huawei.codegenie.chat.action.ut.GenerateUTAction">
+            <add-to-group group-id="com.huawei.codegenie.intellij.right.menu.chat"/>
+        </action>
+
+        <!--右键菜单组/意图注解组-->
+        <group id="codegenie.code.chat.insightintent.menu" popup="true" compact="false"
+               class="com.huawei.codegenie.chat.action.insightintent.InsightIntentAction">
+            <add-to-group group-id="com.huawei.codegenie.intellij.right.menu.chat" anchor="after"
+                          relative-to-action="GenerateUTAction"/>
+            <separator/>
+            <group id="codegenie.code.chat.insightintent.menu.right"/>
+        </group>
+        <action id="codegenie.code.chat.linkinsightintent"
+                class="com.huawei.codegenie.chat.action.insightintent.InsightIntentLinkGenerateAction">
+            <add-to-group group-id="codegenie.code.chat.insightintent.menu.right"/>
+        </action>
+        <action id="codegenie.code.chat.pageinsightintent"
+                class="com.huawei.codegenie.chat.action.insightintent.InsightIntentPageGenerationAction">
+            <add-to-group group-id="codegenie.code.chat.insightintent.menu.right"/>
+        </action>
+        <action id="codegenie.code.chat.functioninsightintent"
+                class="com.huawei.codegenie.chat.action.insightintent.InsightIntentFunctionGenerationAction">
+            <add-to-group group-id="codegenie.code.chat.insightintent.menu.right"/>
+        </action>
+        <action id="codegenie.code.chat.forminsightintent"
+                class="com.huawei.codegenie.chat.action.insightintent.InsightIntentFormGenerationAction">
+            <add-to-group group-id="codegenie.code.chat.insightintent.menu.right"/>
+        </action>
+        <action id="codegenie.code.chat.entryinsightintent"
+                class="com.huawei.codegenie.chat.action.insightintent.InsightIntentEntryGenerationAction">
+            <add-to-group group-id="codegenie.code.chat.insightintent.menu.right"/>
+        </action>
+
+        <!--新建小艺插件-->
+        <action id="codegenie.intent.plugin" class="com.huawei.codegenie.chat.action.insightintent.AddIntentPluginAction">
+            <add-to-group group-id="com.huawei.codegenie.intellij.right.menu.chat" anchor="after"
+                          relative-to-action="InsightIntentAction"/>
+        </action>
+
+        <!--自定义Prompt按钮组-->
+        <group id="codegenie.code.chat.customprompt.menu" popup="false"
+               class="com.huawei.codegenie.chat.customprompt.action.CustomPromptActionGroup">
+            <add-to-group group-id="com.huawei.codegenie.intellij.right.menu.chat"
+                          relative-to-action="AddIntentPluginAction"
+                          anchor="after"/>
+        </group>
+
+        <action id="codegenie.prompt.config.create" class="com.huawei.codegenie.chat.action.toolbar.OpenPromptConfigAction">
+            <add-to-group group-id="com.huawei.codegenie.intellij.right.menu.chat" anchor="after"
+                          relative-to-action="CustomPromptActionGroup"/>
+        </action>
+
+        <!--更新CodeGenie对话框上选择的知识库-->
+        <action id="codegenie.code.chat.knowledgeUpdate" class="com.huawei.codegenie.chat.action.toolbar.KnowledgeUpdateAction">
+        </action>
+
+        <!--New Page 中页面生成入口-->
+        <action id="Hos.NewUIPageAction" class="com.huawei.codegenie.chat.action.page.NewUIPageAction">
+        </action>
+
+        <!-- AppAnalyzer自动修复 -->
+        <action id="CodeGenie.AiFix" text="AppAnalyzer Ai Fix"
+                class="com.huawei.codegenie.chat.customprompt.action.AppAnalyzerAiFixAction">
+        </action>
+    </actions>
+
+    <xi:include href="/META-INF/code-chat-extension.xml" xpointer="xpointer(/idea-plugin/*)"/>
+
+    <!--    万能卡片-->
+    <extensions defaultExtensionNs="com.intellij">
+        <projectService serviceImplementation="com.huawei.codegenie.chat.service.ServiceWidgetService"/>
+        <projectService serviceImplementation="com.huawei.deveco.intelligent.domain.buildfailed.utils.AiFixService"/>
+        <projectService serviceInterface="com.huawei.deveco.aiwidgetservice.card.MetaServiceCardManager"
+                        serviceImplementation="com.huawei.deveco.aiwidgetservice.card.MetaServiceCardManagerImpl"/>
+        <projectService
+                serviceInterface="com.huawei.deveco.intelligent.domain.buildfailed.serviceinterface.IntelligentService"
+                serviceImplementation="com.huawei.codegenie.chat.service.IntelligentServiceImpl"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.huawei.deveco.hvigor">
+        <filterFactory implementation="com.huawei.codegenie.chat.listener.FilterFactor"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.huawei.harmony">
+        <appAnalyzerIntelligentService implementation="com.huawei.codegenie.chat.service.AppAnalyzerServiceImpl"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.huawei.harmony">
+        <apiChangeIntelligentService implementation="com.huawei.codegenie.chat.service.ApiChangeIntelligentServiceImpl"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <editorTabTitleProvider  implementation="com.huawei.codegenie.chat.rule.provider.RuleEditorTabTitleProvider"/>
+    </extensions>
+</idea-plugin>

@@ -1,0 +1,777 @@
+[
+  {
+    "path": "analysis.md",
+    "sha256": "31badad0dae8253f0a8974c4ca1d721a146ddc210c78397d2c10d16469f610f4",
+    "size": 6081
+  },
+  {
+    "path": "artifact-identity.json",
+    "sha256": "8afddb80840da9ccc586d77fa513268a551a77de43ad6cc92d373d3d2e1b5d38",
+    "size": 11732
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/BuildGradleUtil.java",
+    "sha256": "f57f31d79c2a57da417c7455e5b4663002ab2bd2db796b42794a9e2149106f2a",
+    "size": 905
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/CommonConstants.java",
+    "sha256": "465437348d929c1b9f271c74b6c695a03278bba03ac541ca6758ae936a005240",
+    "size": 1243
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ConfigJson.java",
+    "sha256": "88bbbcb4938e84a5bd1da0af6dcc8f7f38a527cc4d5df9ff3ee199576d62624e",
+    "size": 23566
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ConfigJsonManager.java",
+    "sha256": "8c4486e7f4c222af08513343a0d83966d4ae7c8692ed8a949068dc42b8345085",
+    "size": 9025
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/HarmonyCommonBundle.java",
+    "sha256": "a2b3e532fc3c9964a1c9b72bc35f17572c842b717769892d0ebbeb7b7623cd8b",
+    "size": 895
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/HarmonyProjectDetector.java",
+    "sha256": "929dad63837fa3f50fbdb89befecfaf02d5915c2582e6d03dce41b10189aa2fc",
+    "size": 4897
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ModuleUtil.java",
+    "sha256": "a116c9c0925cb3208c2f1a2e34ef0ca64cd8c4451721916d1dda48f448add11c",
+    "size": 9380
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/PathManipulate.java",
+    "sha256": "964a92c728e5bcfb075986f3243f687c7b834a1b5084a5f29226548f1b65f6f0",
+    "size": 1984
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ProjectUtil.java",
+    "sha256": "10cb3e7caae9fa7c3c40dd997e30a2b9b5cf6d58c82dd1af729bc947699d414c",
+    "size": 3840
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/setting/DevEcoSettingsApi.java",
+    "sha256": "25cb7368bb0b6df11bb3bf44f1c0f901989d73bdc53de10474bfd9d0ff23b418",
+    "size": 817
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/StringNormalizer.java",
+    "sha256": "a756993e3eb7b5b1b8dba4a4e75e3eb892ced1675bd1ac5d251e6ef3cd18bfb6",
+    "size": 505
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/binding/Bindings.java",
+    "sha256": "d668e3c79c896e6f32d8a918c7d20b72f94ed57477d5252927b23ce84bcf59a3",
+    "size": 4537
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/binding/BooleanObserveValue.java",
+    "sha256": "81f46652a2d0acfe706b55bf29507dc9a727005fff7b5a0353bf10acae188270",
+    "size": 1481
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/binding/CheckBoxObservable.java",
+    "sha256": "428f0eb46255d1717a6396711e7a9bfb4b15481d57e53eb0f333f77e3552ab9c",
+    "size": 823
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/binding/ComBoxObservable.java",
+    "sha256": "2874659abb3153631caadecef2b3c20a6d81b7d685dae92ac60d23898e840cd2",
+    "size": 1343
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/binding/ObservableObject.java",
+    "sha256": "7765291bd85680ba32f90f45a39eb13a32a7441d2dec2c5c7fd7288f542f7506",
+    "size": 353
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/binding/ObservableUiComponent.java",
+    "sha256": "b27902aa37e501aabd54d4b1f11fd75fee24aa5c719918551886a3e6973263ee",
+    "size": 812
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/binding/ObservableValue.java",
+    "sha256": "2c4fac32808c2e60a18ff3397e5346b91e4e256488b3d8d21435e4b8a8a0d95b",
+    "size": 1925
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/binding/ObserveChangeListener.java",
+    "sha256": "d52cdd4fbc5774c7c4f7ebdedc71db0cd09d4b0c11a161db760f170d747a45ec",
+    "size": 148
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/binding/ObserveUpdateListener.java",
+    "sha256": "e52e4b871ca9fafd6f90d53b26b42968631affa8b50f95d6c22212773a8ba9bd",
+    "size": 165
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/binding/SelectObservable.java",
+    "sha256": "feb23ee960c5e3d93fd8f9ddfe46fa8e365fbc21ed7e7bb779f15587c50155b1",
+    "size": 807
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/binding/StringObserveValue.java",
+    "sha256": "4920e9858200515bb40ad98953687c9518b947fae493586a3c9b2a23bc898cec",
+    "size": 675
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/binding/TextObservable.java",
+    "sha256": "923d1cd0cb15f2aa5cc61c133a7fc29145f0063e1e7005fbbd794881bc4d178a",
+    "size": 1503
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/validate/Severity.java",
+    "sha256": "c8dea82f112d55aad0a72b09bd53ca7cec88adff17c3d925839cb073d0c650d7",
+    "size": 146
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/validate/Validate.java",
+    "sha256": "3e32d99d571fa9ed54dfe3f93eff1869be84dcebf7f8c47bb33e9670ff227230",
+    "size": 217
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/validate/ValidateFunction.java",
+    "sha256": "17ee988e4e2f88eb8b2cd1b5c82ad236185edb9f9940399a9a431dfb2d6b48cd",
+    "size": 217
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/validate/ValidateResult.java",
+    "sha256": "94ffa6fd296bb83a4075cf51759063187fe02462d0d4b94b7ba3d0085ab98613",
+    "size": 1081
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/validate/Validator.java",
+    "sha256": "3a1af572e81583a86827e84a379cd715e8daf0d2400259c4e0e1341573e5eb33",
+    "size": 3816
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/validate/ValidatorPanel.java",
+    "sha256": "70a1440e6e0de01206f98978081a9aa50e83f647dc1209c8876b96960a70b89a",
+    "size": 6277
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/wizard/DecorateLayout.java",
+    "sha256": "18810dd0e0bb22f456cff56909e49e187acc6ca6f972edb8678adb1e1fc3620a",
+    "size": 382
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/wizard/HeaderDecorateLayout.java",
+    "sha256": "83b0f2c285c18c314523a95192a0ce154041d04abfc294cc8833c2cc871ee6e6",
+    "size": 7688
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/wizard/ModelWizardDialog.java",
+    "sha256": "c8ee3f2026506e722083dc6d051f471319d4b7c224bd496301b9fd5e1b725692",
+    "size": 19715
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/wizard/TitleHeaderProperty.java",
+    "sha256": "40e1488293f4e43166379c18438c762b221f820f854a886d5221f572fcf5010a",
+    "size": 1888
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/wizard/WizardDialogBuilder.java",
+    "sha256": "9d3abd3f7e8fb32ec447bd3373f7715270f0862a843fc097e804fc72803e3e0b",
+    "size": 5567
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/wizard/WizardModel.java",
+    "sha256": "3a3b0694b8dc0cd51432f55cb790d96e1b5e2923000cf3387409753ce1d7e3b9",
+    "size": 17100
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/wizard/WizardModelBuilder.java",
+    "sha256": "72aec1a8d2f4d60dfdb0b756bb74263e79e7681fad05502c403922748c48c9e3",
+    "size": 1050
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/wizard/WizardModelStep.java",
+    "sha256": "768b83f0d8e951a7de49d37a813a3bf7c84ada6c50956cc459c351d15409e6e2",
+    "size": 6016
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/com/huawei/common/ui/wizard/WizardOptionDataModel.java",
+    "sha256": "ecb668463f6dc98729d8d53998e03d359200db07f4138d3c9d68f3abd0eec91e",
+    "size": 308
+  },
+  {
+    "path": "decompiled/harmony-common-26.0.0.851/summary.txt",
+    "sha256": "6c123a3ac99ef1e3f25a3328b824e822e4d45b093c46a556e832da5d862de0d1",
+    "size": 117
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/bean/LoginAccount.java",
+    "sha256": "44a66242755b2bf950df86e69461a941f6446170c3ecd33216188d62c89445fe",
+    "size": 3392
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/country/constants/CountryRegionConstants.java",
+    "sha256": "d9912beede6b3dbcbc1d43cbc45caef025daa82b943cdd9078e4bbf299498202",
+    "size": 247
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/country/manager/CountryRegionManager.java",
+    "sha256": "ab8f233b4b0dd82bd8309a29f360e2a818fa0fb24bbe5551c3f35a1db7674b91",
+    "size": 728
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/country/setting/CountryCodeListener.java",
+    "sha256": "5d3c8bd487ea9eb5815625c4fa9ab3ff3c6fc8191f5ca03a3612495270078255",
+    "size": 587
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/country/setting/CountryRegionSetting.java",
+    "sha256": "240b4d43ffd1f3208657923a7f77fd657e4d6615482502d497e6264a7b8065d8",
+    "size": 10130
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/AbstractGrs.java",
+    "sha256": "c15a3c6fc664e0973aed754467fd05fc68a09449c54d9785e487523b47b90fc1",
+    "size": 10134
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/api/config/GrsConfig.java",
+    "sha256": "1482ec55dde651a1c8f13cc8ba96f7dcf46a3573750df9c1ebe43204f463f78a",
+    "size": 233
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/api/config/SslTrustStrategy.java",
+    "sha256": "7769a17face7ad0e3818791f7694648f6cb6afd0e201eba776e831412f07b2aa",
+    "size": 313
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/api/GrsService.java",
+    "sha256": "1302b2d02ed263c3fe6889f14023c963744e399d7a0a724acf90bdefcb429cde",
+    "size": 379
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/api/proxy/AccountCredentials.java",
+    "sha256": "dfa46fe98a5114867a3b96a1642cb940576c427faaf63c752f36f650c3ffb5f2",
+    "size": 637
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/api/proxy/CommonProxy.java",
+    "sha256": "baa367a15877da76a23097ce1d785f3d84445035694ddb7ee1d8c64be056d7a4",
+    "size": 253
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/api/proxy/ProxyInfo.java",
+    "sha256": "5e3c11044e5bb06de32b3dbe77f849d39f766e6a3d639ece70698f0e310611a6",
+    "size": 363
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/api/proxy/SimpleProxy.java",
+    "sha256": "38d09184b5f58bfa276b17b8964dc87a90041a8a42d87c8ffc443df97b5668c5",
+    "size": 562
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/api/proxy/SimpleProxyInfo.java",
+    "sha256": "5b613731c3856e907f34553dd19cc368df41ddb39e4f0a24dd58f4881ecfd5b6",
+    "size": 935
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/AsyncGrs.java",
+    "sha256": "e79af7d7bbbae5ad6ad0241cd26c32d5e7f10c1f815e5a456889ec707cc10c78",
+    "size": 1428
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/BasicGrsServiceImpl.java",
+    "sha256": "75aa37099c2b372d88dca0eb0d6eecca4b4802d6084429c6a4d79b8b50ce9f7c",
+    "size": 875
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/GrsBean.java",
+    "sha256": "4051f55370e21b2bf89666d9ff91ae95bbe4cbcd4d902a12213e90988f244ab3",
+    "size": 1786
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/GrsProperties.java",
+    "sha256": "e14ee3f08405ab37157538cb3ac5f28f836de411c5b2acee5f49411c217d37f7",
+    "size": 2643
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/GrsServiceImpl.java",
+    "sha256": "141c8b8ca6f136969aa9f66f9d36840d425d48bdb11da9c7e127ab060107b798",
+    "size": 1299
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/GrsTask.java",
+    "sha256": "709cfa005824f26e1c1c31c0da4aaec87a9cdd67118b5cd6474db7ce017ad62b",
+    "size": 6283
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/IdeaGrsFactory.java",
+    "sha256": "546accc763a8913ceff536a720eaf7656788e1b85eb879d543a5219f5a87e8d5",
+    "size": 1310
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/impl/config/EmptyGrsConfig.java",
+    "sha256": "8687cd0b297a5a6ae1510014858920c5d2e3d1d46e5609760efc9721c06391cd",
+    "size": 450
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/impl/config/EmptySslTrustStrategy.java",
+    "sha256": "402d60573af9006fa1130990e51b067c8631a42f9b82852b752c7f1d921da6bd",
+    "size": 451
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/net/CommonNetClient.java",
+    "sha256": "8137459d8798840ab3263005a437fd9bf7603d43f71ea2252f593a10da67515c",
+    "size": 13489
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/net/GrsHttpClient.java",
+    "sha256": "e9d54f298a817088affb7f02351b7d216ae4ff679467dd577e3ab41dc8513904",
+    "size": 7884
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/net/HttpResult.java",
+    "sha256": "7ceac81c2b745e6b6907c7218ecd54c2c942a9f1016905bb62ebd2b9028326a2",
+    "size": 719
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/net/IdeaNetClient.java",
+    "sha256": "fb15e3b1545b19baa5c902fbc4dcdab39773b68151c56dde14c684a5d9df8ce2",
+    "size": 4685
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/net/NetClient.java",
+    "sha256": "edb8b53422e7c7d15ff75c09eee0303fd842f29f1dcb19d08e0b2db383e40ab5",
+    "size": 321
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/net/TrustStoreMaterial.java",
+    "sha256": "4d73f99d403990b7c0b9ecfc8e862f061df34be8b03f67024466ce7c7ae052ae",
+    "size": 4080
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/SimpleGrsFactory.java",
+    "sha256": "038749866317c3b396066f528809e1f5751dd8ac86cb0ba1f65446a1505678ff",
+    "size": 1698
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/SyncGrs.java",
+    "sha256": "140a8c95f96239bbb88e0cfb28c8ee2687f6a6a55ade7d9ef3c57fabcfe3fcaf",
+    "size": 2484
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/SyncGrsServiceImpl.java",
+    "sha256": "0e99bd8003599f235ba9d162e551f6b3af73932f1ee9e710b6efbb36a26b15b7",
+    "size": 1167
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/util/AesGcmUtil.java",
+    "sha256": "31329651a7012b9935a2745ae1223cb1493b1b8574a788ec2d88d227e7b3876e",
+    "size": 3737
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/util/CountryUtil.java",
+    "sha256": "fd7c2ad9f9524a3e919ee3c1eadf174243106c744c008c14d4d82a173e27ce87",
+    "size": 653
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/util/CryptoException.java",
+    "sha256": "90dee8a2a0bf1af3ddd88fa42532a8309ed48e2d97e17d330dff93d4efb0848f",
+    "size": 372
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/util/DRBG.java",
+    "sha256": "7791dd9dbbe5bc936e00966a55ec2e53aeb68e8e1227d52b2949a8aaa2c88764",
+    "size": 641
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/util/EncryptUtil.java",
+    "sha256": "cc285a07c8adafb9b78e44b5a018b9c8b36db77fa3bee8cc0b68f6b440282e43",
+    "size": 840
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/util/HexUtil.java",
+    "sha256": "7b6f812f5611bba7f982f98dc04ecfce9756f8001cffa4682322118faec109e6",
+    "size": 1974
+  },
+  {
+    "path": "decompiled/hwlib-auth/com/huawei/deveco/common/grs/util/StringUtil.java",
+    "sha256": "4943872bed79cb6f899ab7bbf98a6d7c59c6dd37a3bba9ee8f9af04a8baef872",
+    "size": 432
+  },
+  {
+    "path": "decompiled/hwlib-auth/summary.txt",
+    "sha256": "07e4de8890dbab34713f05a1e8a68cb3d05dea31c7836fb67e5e98236ba9b28d",
+    "size": 331
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/action/UserCenterAction.java",
+    "sha256": "cf89de9e2c5a25a77a7f8bdde4ff85c3e912ade6714e2c9264aa9a7d9527ed94",
+    "size": 5693
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/aisdk/adapter/HandMouseAdapter.java",
+    "sha256": "3e3198c0efb6a404a6452671bdc4e017e4c27ad38e248018a3ccde8e7ba5d918",
+    "size": 770
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/aisdk/base/utils/StyleUtils.java",
+    "sha256": "9ae34e83808c4eca57d4ba90636666dac772583a898a300691b6b0300a676366",
+    "size": 998
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/ChangeUiComponent.java",
+    "sha256": "0ac3a1aba5488185b43528bdfaf45e7e5b248a8ce8f3da9d8d2b3c91f1da2769",
+    "size": 1181
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/CommonProperties.java",
+    "sha256": "32256e1fa6257f4cc60b5ef2bd5ae53421204492a0fb82a49e480ea70a322eca",
+    "size": 660
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/Constants.java",
+    "sha256": "0cabd1b992039a2754fdf02da97e4b5dc73adf1a81e9df6f278cc1018ece29be",
+    "size": 846
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/DevEcoOutput.java",
+    "sha256": "38ae623c63df5eb9de45efcb2f6cd13b8d539cabaeb67626404373f4d00f8e92",
+    "size": 4198
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/extension/AutoLoginListener.java",
+    "sha256": "103e92d80ab9fee27204eb4c042e6ab3bf12e9056aa52e7625d81ab7111a1b41",
+    "size": 1625
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/extension/LoginActivity.java",
+    "sha256": "a09a345b968bb90e29b52b59fbce3e8e3917c3aee715b4e12af9307db5c6cbfd",
+    "size": 447
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/extension/LogoutActivity.java",
+    "sha256": "d7893750d390d8420c769a0c51a8da6d5605555ea01df86da0eeefc3335fe5f0",
+    "size": 451
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/http/DefaultX509HostnameVerifier.java",
+    "sha256": "efe527ba4eeb515196493428eebc4e3158bdf32054b820718ecc43fda3030b7f",
+    "size": 12611
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/http/HttpClient.java",
+    "sha256": "26008956a5dc3a14762170e376fc8b13a24bb958cb79bc693458c01ea3e97214",
+    "size": 15768
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/http/HttpHelpDeveco.java",
+    "sha256": "b505cbb1691343d012e259405a43ee921bb5728f5c3d53208fc44d190d0c999d",
+    "size": 2279
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/IdeProperties.java",
+    "sha256": "a9e98dabd0e8aedf8e6c1ea7f47373aa974470981068f04e3efe76865c2702fb",
+    "size": 4594
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/LoginList.java",
+    "sha256": "2df022a9492f64b938b7e7e29749f9ec9484e5858da49f36faa0051a2caa2c17",
+    "size": 1100
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/LoginObserver.java",
+    "sha256": "232f807b12f23b585541985f4f7bd1f9b96746c8c58adbd3380be19e2b8d6bab",
+    "size": 155
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/LogoutObserver.java",
+    "sha256": "e1af08e07c0ecdf32617e6e8f82e01ac57a68cdf7b3854f423b2e629b0e9fe98",
+    "size": 138
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/LogSubject.java",
+    "sha256": "2c1049f524121fd581dc9ca85bcb49be613d7e490a26140e84f3db4182f14ded",
+    "size": 5780
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/model/AgreementInfo.java",
+    "sha256": "ac03ddaec4f2e62d85b079afc0d2e71c3ba345bb3b3edb8d2bb84d6fff3107a3",
+    "size": 827
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/model/TeamItem.java",
+    "sha256": "7deda8f3c2a4e281aee386a6041426f596e2b3b609918c0d2e6143b3afa4c34a",
+    "size": 507
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/model/TraceDetailData.java",
+    "sha256": "207224c22d7d6704f8d969c54e2efd2b1fdfb5d68a0833bed5f78ae80a25b2d5",
+    "size": 1207
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/model/UserSignatureStatus.java",
+    "sha256": "f0e6c383d349d4d3d9d99738e1ee311bcd87d513dd2794aeb2697dda825fb51e",
+    "size": 1621
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/resource/I18nBundle.java",
+    "sha256": "6e20638ed6d14e9a274ce48b58e01952817ee6861efcdaf0129d718ff14fcfae",
+    "size": 1291
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/resource/IdePropertiesBase.java",
+    "sha256": "c733bfbd75fc19f057fc8f45b6f62d2e2b186422e32304dfaefea3ebb3019aeb",
+    "size": 549
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/resource/ResourceBundleUtils.java",
+    "sha256": "ce6c0e4a5ffd990ff7b8fc931f1ecb4f19057aaf4e2fef32e0f9964bc4af6c64",
+    "size": 996
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/service/CancellableServerReceiver.java",
+    "sha256": "7e826948429d50dfc6969c420320fa13ab71e86f106e17dc511b61c0e392f885",
+    "size": 10469
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/service/ChangeTeamTopic.java",
+    "sha256": "cfc3a09d5200e8ea24149a4bf4f8920ef5b8eb51d6422377a566c44ac4f4b1c2",
+    "size": 391
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/service/HiAiLogin.java",
+    "sha256": "908375af6644c3843d381e4e2fc354cf70d2aa6081b981acbb9ecb52df55654b",
+    "size": 143
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/service/HiAiLoginService.java",
+    "sha256": "cf47352b37517c6c3f6bb757b172737be52cb5d725c088437037bebdcd5cba9a",
+    "size": 19906
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/service/HiAiLogOut.java",
+    "sha256": "4cfdc5d67ff00fa5a501adb34e6fa8eb48f1d666f57b95d6aadfcdd9dde6421d",
+    "size": 145
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/service/RealNameAuthService.java",
+    "sha256": "c913725bb8b9f77499c3c17772821d6d3f7c3d7a5449ed289b653449a6a4d296",
+    "size": 1047
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/service/RefreshTokenService.java",
+    "sha256": "8fd0477e4def11e60696e5678db9671a3550c8ef133f54db8106739402ef276d",
+    "size": 3268
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/task/LogoutTask.java",
+    "sha256": "c7e17cb302bea5aaab3149d9625f10cf895f1c3b7ade92c32a67873683d66433",
+    "size": 3349
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/thread/DefaultThreadPool.java",
+    "sha256": "f326cba5cb3325c7a23f715c6980201a2ec9727c013b73123f882a88f1d97510",
+    "size": 879
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/ui/LoggedPanel.java",
+    "sha256": "aec7418dc2c761794a6eaefd1f17b1c94edd16e45f4df1c5d15032a1063c6839",
+    "size": 14023
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/ui/LoginCancelDialog.java",
+    "sha256": "92d773f1645d8b0a18b2afe8c2db709db3b69bbc0538fd3972008ad78656150f",
+    "size": 3724
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/ui/LoginPanel.java",
+    "sha256": "eaa76051df3c569cc861e7bc524597e5dcfb79eb515682f724f6ce5fa18e6507",
+    "size": 6644
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/ui/LogoutDialog.java",
+    "sha256": "7ed5d93f04e2a1e04f5816eec41c48ad18f5ea6c966f898a0f3a4cf917ea9483",
+    "size": 5347
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/ui/RealNameAuthDialog.java",
+    "sha256": "ad76e3fc300e26a45d50e7cbd87ac660915c06826aae689ed821801a389b2c6a",
+    "size": 7313
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/util/BaseCommonUtils.java",
+    "sha256": "9ab80bda0b73c0df13d6644576e9078c181769506670e29550cdad0da1d79d88",
+    "size": 3520
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/util/CommonUtils.java",
+    "sha256": "cecc1d7bc698f1c2c4ac25477e214523f00af60ec46ceb884c9ddcd0da4afa17",
+    "size": 18798
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/util/GrsAddress.java",
+    "sha256": "3b6ec6739b583bdeeb3109c257301494beee206d068c7d1e2c36240fc1da931f",
+    "size": 5382
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/util/hikeyutils/TimeUtil.java",
+    "sha256": "b19ffd665859e98f94bb35395f3545aa2d478c504ee8406ed5cfbb2d33c237ce",
+    "size": 661
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/util/Icons.java",
+    "sha256": "987353b1b24161222b7390a117be294a5355392bbc1e9dfd2db5940f31bd7980",
+    "size": 3566
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/util/ImageUtils.java",
+    "sha256": "5ac0d19c02ffd5b08cfd504548403cf5ee415e47d67b818300a2959c40dd87a7",
+    "size": 1692
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/util/jwtcertified/JwtCertifiedService.java",
+    "sha256": "6486c904494339f9d9f1f8bc8c787d64748c7f060dd4010b3d7106ea0f5e5ac5",
+    "size": 1400
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/util/TeamUtils.java",
+    "sha256": "771555312c7e429f00c4da2d8e88c3682c598112b6192e9232b97fb4d79de9e7",
+    "size": 3523
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/util/TmsUtils.java",
+    "sha256": "e4065b3131116482c20b080f7e2084e46317deb833a4cb63c37b652d64c38b78",
+    "size": 15924
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/util/TokenStorageUtil.java",
+    "sha256": "2ba2b7cb9c2b397988abe8d20e09de973d687edd482be022cecd100fc9c16f10",
+    "size": 2063
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/util/TokenUtils.java",
+    "sha256": "057bd0fe9c1c5810221910f80da9c85c0075d78d97c1ad74bdbc2f2b54724039",
+    "size": 756
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/util/TraceUploadUtil.java",
+    "sha256": "9fdbe2169593b4e2edc5c1f4124dc96196d1e173beffb91a7ffc2ab3a04f20db",
+    "size": 4023
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/util/UpdateType.java",
+    "sha256": "3158d3737e42024bc185c0ca352c0fea455e533522f09aec1de5f99fd1a3c5c4",
+    "size": 309
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/util/VersionUtil.java",
+    "sha256": "de233a4af11a8a6ce172787ae1515d6bdec547d1b36698f8a4ff4b191d985cb6",
+    "size": 2175
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/view/CloudTokenExpired.java",
+    "sha256": "de1fdc1b236cdb4ce81ca9beb73ae7af17da3a6013103bbb9e7ccf74f35c14dc",
+    "size": 6662
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/web/HttpHeader.java",
+    "sha256": "30fb24b9e6d6aaeba28f4594fbbd6811b3d3e44701e9810ede88acfb2f1f62d1",
+    "size": 644
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/web/HttpRequestListener.java",
+    "sha256": "167dcb4e2126e32e6e8376d3e487982b6843662ad60c6d334fb292d5404667cb",
+    "size": 245
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/com/huawei/deveco/hos/login/web/StatusCode.java",
+    "sha256": "7d9402cdf6356f48b2ff03673f6f2712c61d168a2262f5978e395a4f48904702",
+    "size": 416
+  },
+  {
+    "path": "decompiled/login-26.0.0.851/summary.txt",
+    "sha256": "f071faba0b4921d4795a0d1bf9666e89027b8dbd0bfc1a5c96d09c14f3b29f2a",
+    "size": 108
+  },
+  {
+    "path": "hwlib-artifact-identity.json",
+    "sha256": "e88bfd9d86eb3577222c55e6d150c5237a411a4ac00a5513aea4f642152333d5",
+    "size": 3104
+  },
+  {
+    "path": "hwlib-auth-selected.jar",
+    "sha256": "83ebb026e490e2bfdb4b482b9e3519f56fddf88e0eea194e658e22010ab6b1f0",
+    "size": 63914
+  },
+  {
+    "path": "live-grs-check.json",
+    "sha256": "05d12ff365d474e981e05cdd98b2a858b960e21ff9ff53e46336880c91ad96f2",
+    "size": 230
+  },
+  {
+    "path": "live-grs-direct-check.json",
+    "sha256": "73e84b7dad0cbf2213e06016b263e789d612218bcd0d1d85c195b44b7668a111",
+    "size": 343
+  },
+  {
+    "path": "resources/grs.properties",
+    "sha256": "e956dff4d53021a6655df7c794fac55c9e49adf476b6a01f816bb37a9dfa0c77",
+    "size": 267
+  },
+  {
+    "path": "resources/harmony-common-26.0.0.851/messages/HarmonyCommonBundle.properties",
+    "sha256": "4dbb79f598861a3e59fb64c8447dc00c3c9f29eb4f38c7afbb10898306d2cf08",
+    "size": 183
+  },
+  {
+    "path": "resources/harmony-common-26.0.0.851/messages/HarmonyCommonBundle_zh_CN.properties",
+    "sha256": "d377073d365f29e4215fba54724fead81b2b226e452fd6fdc965a0d3a4c0e63f",
+    "size": 23
+  },
+  {
+    "path": "resources/harmony-common-26.0.0.851/messages/HarmonyCommonOptions.properties",
+    "sha256": "563b32c4ad1eda4ae523766b0ddbef7643ee0b0c2270bce325c72cbef4ecebbf",
+    "size": 262
+  },
+  {
+    "path": "resources/harmony-common-26.0.0.851/META-INF/harmony-common.xml",
+    "sha256": "8f9d0dfc0b929265c879dc4f1b8a8a24afd76a65060a2b0e9b0190e68756490c",
+    "size": 506
+  },
+  {
+    "path": "resources/login-26.0.0.851/IdeSystem.properties",
+    "sha256": "8e5a7790f317c07f979fa910b8bbe542d904695a03a0708da04381ffd3e48d90",
+    "size": 1159
+  },
+  {
+    "path": "resources/login-26.0.0.851/messages/I18nBundle.properties",
+    "sha256": "20bf99b5a49a7aaf77bb80db749aa1ad63f7a4d35ef5d3ecd4f93184f3a88b30",
+    "size": 1825
+  },
+  {
+    "path": "resources/login-26.0.0.851/messages/I18nBundle_en.properties",
+    "sha256": "20bf99b5a49a7aaf77bb80db749aa1ad63f7a4d35ef5d3ecd4f93184f3a88b30",
+    "size": 1825
+  },
+  {
+    "path": "resources/login-26.0.0.851/messages/I18nBundle_zh.properties",
+    "sha256": "4e6bf428f0bf28c32c9b42404dc92b7ace69bda90f24c52e2afcecd85b4f1310",
+    "size": 2546
+  },
+  {
+    "path": "resources/login-26.0.0.851/messages/OhosActionsBundle.properties",
+    "sha256": "000d8ba5cc903021a83683846dbb8f1f59f3c8a01789fc472e63afe6882a656d",
+    "size": 209
+  },
+  {
+    "path": "resources/login-26.0.0.851/META-INF/hos-login.xml",
+    "sha256": "074da86bc1ed3ed85b0067b77eb0dd8dc70c1d10ae643c08ae507b6f7e51e6dd",
+    "size": 1222
+  },
+  {
+    "path": "test_auth.py",
+    "sha256": "96519c032dc75f529a276e3daf027618d63ecfe24d1e7d7314c998160c108e12",
+    "size": 8626
+  }
+]

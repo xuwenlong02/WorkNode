@@ -41,7 +41,7 @@ class RenderedPreview(QWidget):
         view = preview_module.MarkdownPreview.__new__(preview_module.MarkdownPreview)
         view._inline_edit = self.inline
         view._edit_sources,view._code_blocks = [],[]
-        view._lesson_cache,view._lesson_counter = {},0
+        view._lesson_cache = {}
         view._action_placeholders,view._project_path = {},self.project_path
         with patch.object(preview_module,'load_settings',return_value=SimpleNamespace(lesson_path='')):
             self.html = view._markdown_to_html(text)

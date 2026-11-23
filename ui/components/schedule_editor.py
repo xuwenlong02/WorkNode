@@ -119,6 +119,7 @@ class ScheduleEditor(QWidget):
     # 本地执行任务「▶ 本地执行」(任务标题)：宿主直接跑任务正文里的命令围栏、
     # 不经 AI（执行编排在面板层，编辑器只转发）
     task_run_requested = pyqtSignal(str)
+    task_followup_requested = pyqtSignal(str)
     # 视图模式变化（True = 源码 / False = 渲染）。源码/渲染已合并为单页（默认
     # 渲染），切换由宿主的「源码/渲染切换」按钮驱动（放「会话管理」左侧），
     # 编辑器内部切页（如插入插件模板前切到源码页）也经它同步按钮文案。
@@ -195,6 +196,7 @@ class ScheduleEditor(QWidget):
         self.detail_preview.loop_action_requested.connect(self.loop_action_requested)
         # 本地执行任务「▶ 本地执行」→ 同样转发给面板（执行编排在面板层）
         self.detail_preview.task_run_requested.connect(self.task_run_requested)
+        self.detail_preview.task_followup_requested.connect(self.task_followup_requested)
         # Typora 式就地编辑：预览页双击渲染块直接改源码（见 _on_preview_edit_committed）
         self.detail_preview.enable_inline_edit()
         self.detail_preview.edit_block_drafted.connect(self._on_preview_edit_drafted)

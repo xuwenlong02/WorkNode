@@ -55,6 +55,7 @@ class RunState:
     target: Optional[MarkdownPreview] = None
     # 本轮 AI 输出收集（subtype="success" 的文本，最终结果用）
     result_parts: list[str] = field(default_factory=list)
+    code_changes_report: str = ''
     on_result: Optional[Callable[[str], None]] = None
     output_observer: Optional[Callable[[str, str], None]] = None
     on_usage: Optional[Callable[[dict], None]] = None

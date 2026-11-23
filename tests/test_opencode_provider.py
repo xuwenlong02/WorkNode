@@ -23,7 +23,7 @@ from core.ai_module.opencode.usage import UsageLedger
 
 
 @contextmanager
-def fake_model_api(scenario=(), planning_reply=None):
+def fake_model_api(scenario=(), planning_reply=None, gate=None):
     requests = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -33,6 +33,9 @@ def fake_model_api(scenario=(), planning_reply=None):
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
             requests.append(body)
+            if gate and body.get('stream') and not gate[0].is_set():
+                gate[0].set()
+                gate[1].wait(30)
             usage = {'prompt_tokens': 120, 'completion_tokens': 20,
                      'prompt_tokens_details': {'cached_tokens': 20}, 'completion_tokens_details': {'reasoning_tokens': 5}}
             base = {'id': 'chatcmpl-fixture-' + str(len(requests)), 'created': int(time.time()), 'model': 'fixture-model'}
@@ -285,6 +288,127 @@ server.serve_forever()
 
 @unittest.skipUnless(os.environ.get('WORKNODE_OPENCODE_INTEGRATION') == '1', 'Native CLI integration is opt-in')
 class NativeOpenCodeTests(unittest.TestCase):
+    def test_appended_prompt_reaches_the_busy_native_session_without_aborting_current_work(self):
+        from core.ai_module.client import append_ai_prompt, run_client_key
+        started, release, delivered = threading.Event(), threading.Event(), threading.Event()
+        with tempfile.TemporaryDirectory(prefix='worknode-opencode-queue-') as folder, fake_model_api(gate=(started, release)) as (url, requests):
+            sessions, errors, codes, outputs = [], [], [], []
+            done = threading.Event()
+            def bound(sid):
+                sessions.append(sid)
+            def output(text, kind):
+                outputs.append((kind, text))
+                if kind == 'system:append_sent':
+                    delivered.set()
+            key = run_client_key(folder, 'queued')
+            try:
+                run_ai('initial native requirement', fixture_config(folder, url), client_key=key,
+                    on_session_id=bound, on_error=errors.append,
+                    on_output=output,
+                    on_finished=lambda code: (codes.append(code), done.set()))
+                self.assertTrue(started.wait(30), errors)
+                try:
+                    self.assertTrue(append_ai_prompt(key, 'queued follow-up requirement'))
+                    self.assertTrue(delivered.wait(15), outputs)
+                    self.assertFalse(done.is_set())
+                finally:
+                    release.set()
+                self.assertTrue(done.wait(45), errors)
+                self.assertEqual(codes, [0], errors)
+                self.assertFalse(any(errors))
+                self.assertEqual(len(sessions), 1)
+                self.assertEqual(len([kind for kind, _ in outputs if kind == 'success']), 1)
+                prompts = [row for row in requests if row.get('stream')]
+                self.assertGreaterEqual(len(prompts), 2)
+                self.assertIn('queued follow-up requirement', json.dumps(prompts[-1], ensure_ascii=False))
+                self.assertEqual(json.dumps(prompts[-1]['messages'], ensure_ascii=False).count('queued follow-up requirement'), 1)
+                self.assertIn('initial native requirement', json.dumps(prompts[-1], ensure_ascii=False))
+            finally:
+                remove_client(key)
+
+    def test_focus_directories_do_not_block_native_writes_elsewhere(self):
+        from pathlib import Path
+        from core.bridge.permission import resolve_any as answer_permission
+        from core.ai_module.ai_config import AIProjectConfig, save_config
+        with tempfile.TemporaryDirectory(prefix='worknode-focus-native-') as folder:
+            root = Path(folder)/'project'
+            (root/'src').mkdir(parents=True)
+            external = Path(folder)/'dependency'
+            external.mkdir()
+            targets = [root/'src/inside.py', root/'outside.py', external/'helper.py']
+            save_config(str(root), AIProjectConfig(project_context={'code_roots': ['src']}))
+            scenario = [('write', {'filePath': str(path), 'content': 'fixture = True\n'}) for path in targets]
+            errors, codes, permissions, outputs = [], [], [], []
+            done = threading.Event()
+            def permit(qid, payload):
+                permissions.append(payload)
+                answer_permission(qid, {'allow': True})
+            with fake_model_api(scenario) as (url, requests):
+                try:
+                    run_ai('Write the requested dependency fixtures outside the focus directory.',
+                        fixture_config(str(root), url, permission_mode='bypassPermissions',
+                            on_permission_request=permit),
+                        client_key=folder, on_error=errors.append,
+                        on_output=lambda text, kind: outputs.append((kind, text)),
+                        on_finished=lambda code: (codes.append(code), done.set()))
+                    self.assertTrue(done.wait(45), errors)
+                    self.assertEqual(codes, [0], errors)
+                    self.assertFalse(any(errors))
+                    self.assertEqual(permissions, [])
+                    for path in targets:
+                        self.assertEqual(path.read_text(encoding='utf-8'), 'fixture = True\n')
+                    kinds = [kind for kind, _ in outputs]
+                    self.assertIn('success', kinds)
+                    self.assertNotIn('code_changes', kinds)
+                    self.assertFalse((root/'.worknode/ai_work/code_snapshots').exists())
+                    self.assertIn('代码关注目录', json.dumps(requests, ensure_ascii=False))
+                finally:
+                    remove_client(folder)
+
+    def test_chatgpt_opencode_and_back_share_history_through_real_adapters(self):
+        import sys
+        from pathlib import Path
+        from core.ai_module.local_transcripts import append_message
+        from core.ai_module.session_providers import record_session_provider
+        from tests.test_ai_providers import fixture_config as codex_config, FIXTURE
+        with tempfile.TemporaryDirectory(prefix='worknode-shared-native-') as folder, fake_model_api() as (url, requests):
+            sid = 'codex-source'
+            record_session_provider(folder, sid, 'chatgpt')
+            append_message(folder, sid, 'user', 'Shared requirement: keep ABI unchanged.', 'chatgpt')
+            append_message(folder, sid, 'assistant', 'The implementation is done; verification remains.', 'chatgpt')
+            errors, sessions, exits = [], [], []
+            done = threading.Event()
+            try:
+                run_ai('Continue verification', fixture_config(folder, url, session_id=sid, resume=True),
+                       client_key=folder, on_session_id=sessions.append, on_error=errors.append,
+                       on_finished=lambda code: (exits.append(code), done.set()))
+                self.assertTrue(done.wait(45), errors)
+                self.assertEqual(exits, [0], errors)
+                self.assertEqual(errors, [''])
+                self.assertTrue(sessions[-1].startswith('ses_'))
+                self.assertIn('keep ABI unchanged', json.dumps(requests, ensure_ascii=False))
+                remove_client(folder)
+                done.clear()
+                errors.clear()
+                exits.clear()
+                with patch('core.ai_module.chatgpt.client.codex_command', return_value=[sys.executable, '-X', 'utf8', str(FIXTURE)]):
+                    run_ai('Finish verification', codex_config(folder, session_id=sessions[-1], resume=True),
+                           client_key=folder, on_error=errors.append,
+                           on_finished=lambda code: (exits.append(code), done.set()))
+                    self.assertTrue(done.wait(10), errors)
+                self.assertEqual(exits, [0], errors)
+                rows = [json.loads(line) for line in (Path(folder)/'rpc.jsonl').read_text(encoding='utf-8').splitlines()]
+                methods = [row.get('method') for row in rows]
+                self.assertIn('thread/start', methods)
+                self.assertNotIn('thread/resume', methods)
+                turn = next(row for row in rows if row.get('method') == 'turn/start')
+                prompt = turn['params']['input'][0]['text']
+                self.assertIn('keep ABI unchanged', prompt)
+                self.assertIn('Hello from fixture.', prompt)
+                self.assertTrue(prompt.endswith('Finish verification'))
+            finally:
+                remove_client(folder)
+
     def test_rejected_permission_finishes_without_a_success_result(self):
         scenario = [('bash', {'command': 'echo fixture', 'description': 'Print fixture'})]
         with tempfile.TemporaryDirectory(prefix='worknode-opencode-reject-') as folder, fake_model_api(scenario) as (url, _):

@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 
-def enable_native_diagnostics(root, logger):
+def enable_native_diagnostics(root, logger, name='native-fault'):
     """Keep native traces, including handled Windows first-chance exceptions.
 
     CPython's Windows vectored handler labels these as "fatal" before later
@@ -13,7 +13,7 @@ def enable_native_diagnostics(root, logger):
     that the application exited. Never swallow or resume a native exception.
     """
     import faulthandler
-    path = Path(root) / '.worknode/logs/native-fault.log'
+    path = Path(root) / ('.worknode/logs/' + name + '.log')
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         stream = path.open('a', encoding='utf-8')
@@ -33,15 +33,15 @@ def enable_native_diagnostics(root, logger):
     return path
 
 
-def start_diagnostics(root):
+def start_diagnostics(root, name='startup'):
     directory = Path(root) / '.worknode/logs'
-    logger = logging.getLogger('worknode.startup')
+    logger = logging.getLogger('worknode.' + name)
     logger.setLevel(logging.INFO)
     logger.propagate = False
     if not logger.handlers:
         try:
             directory.mkdir(parents=True, exist_ok=True)
-            handler = RotatingFileHandler(directory / 'startup.log', maxBytes=262144,
+            handler = RotatingFileHandler(directory / (name+'.log'), maxBytes=262144,
                                           backupCount=2, encoding='utf-8')
         except OSError:
             handler = logging.StreamHandler()

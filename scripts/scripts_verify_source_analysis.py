@@ -132,7 +132,7 @@ class AnalysisTests(unittest.TestCase):
         def assigns(node, name):
             return isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets)
         start = next(i for i, n in enumerate(fn.body) if assigns(n, 'source_owner'))
-        end = next(i for i, n in enumerate(fn.body) if assigns(n, 'reported_tasks'))
+        end = next(i for i, n in enumerate(fn.body) if assigns(n, 'completion_report'))
         panel = SimpleNamespace(ai_output_signal=SimpleNamespace(emit=Mock()), _analysis_log=Mock())
         namespace = dict(self=panel, functools=functools, analysis_owner='', holds_session=True,
                          session_sink=None, receipts={'one': SimpleNamespace(title='First'),
@@ -189,7 +189,7 @@ class AnalysisTests(unittest.TestCase):
             host._begin_run_group(ctx, rs)
             host._display_ai(ctx, 'Analysis body', 'r1')
             host._end_run_group(ctx, view, rs, 'r1', 'done')
-            saved = Path(view._source_analysis_path).read_text(encoding='utf-8')
+            saved = Path(view._ai_output_path).read_text(encoding='utf-8')
             self.assertIn('Analysis body', saved)
             self.assertIn(build_run_marker('r1', 'Node', 0), saved)
             self.assertIn(build_run_end_marker('done'), saved)

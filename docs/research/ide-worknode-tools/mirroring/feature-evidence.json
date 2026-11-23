@@ -1,0 +1,362 @@
+{
+  "status_vocabulary": [
+    "observed",
+    "inferred",
+    "unknown"
+  ],
+  "observation_scope": "shipped bytecode/resources, never device runtime",
+  "features": [
+    {
+      "id": "harmony.discovery",
+      "status": "observed",
+      "claim": "Every-second HDC connector discovery; UI filters emulator/wearable/non-Harmony devices",
+      "sources": [
+        {
+          "source": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/service/device/DeviceMonitor.java",
+          "line": 53,
+          "anchor": "private static void startDeviceListener",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "deveco-ui",
+          "rea_parent_inventory_id": "ev_b2ebea374d1cd1f6374e657294211948ebf4b4dae644a946e29c6ee0b899650e"
+        },
+        {
+          "source": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/service/device/DeviceMonitor.java",
+          "line": 89,
+          "anchor": "private void updateDeviceComboBox",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "deveco-ui",
+          "rea_parent_inventory_id": "ev_b2ebea374d1cd1f6374e657294211948ebf4b4dae644a946e29c6ee0b899650e"
+        }
+      ]
+    },
+    {
+      "id": "harmony.video_start",
+      "status": "observed",
+      "claim": "HDC push/version-resource selection, uitest extension daemon, TCP or localabstract fport, plaintext gRPC H264 stream",
+      "sources": [
+        {
+          "source": "decompiled/hosScrcpy/com/huawei/hosscrcpy/api/HosRemoteDevice.java",
+          "line": 141,
+          "anchor": "public void startCaptureScreen",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "hosScrcpy",
+          "rea_parent_inventory_id": "ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33"
+        },
+        {
+          "source": "decompiled/hosScrcpy/com/huawei/hosscrcpy/api/HosRemoteDevice.java",
+          "line": 316,
+          "anchor": "private void a(ScreenCapCallback",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "hosScrcpy",
+          "rea_parent_inventory_id": "ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33"
+        },
+        {
+          "source": "decompiled/hosScrcpy/com/huawei/hosscrcpy/api/HosRemoteDevice.java",
+          "line": 425,
+          "anchor": "private void a(boolean bl)",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "hosScrcpy",
+          "rea_parent_inventory_id": "ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33"
+        },
+        {
+          "source": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/common/util/DecodeUtil.java",
+          "line": 69,
+          "anchor": "public void decLoop",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "deveco-ui",
+          "rea_parent_inventory_id": "ev_b2ebea374d1cd1f6374e657294211948ebf4b4dae644a946e29c6ee0b899650e"
+        }
+      ]
+    },
+    {
+      "id": "harmony.video_schema",
+      "status": "observed",
+      "claim": "Descriptor provides onStart/onEnd/onRequestIDRFrame and payload map bytes; reconstructed proto saved",
+      "sources": [
+        {
+          "source": "decompiled/hosScrcpy/com/huawei/hosscrcpy/protocol/Scrcpy.java",
+          "line": 97,
+          "anchor": "String[] stringArray = new String[]",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "hosScrcpy",
+          "rea_parent_inventory_id": "ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33"
+        },
+        {
+          "source": "decompiled/hosScrcpy/com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc.java",
+          "line": 83,
+          "anchor": "fullMethodName=\"ScrcpyService/onStart\"",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "hosScrcpy",
+          "rea_parent_inventory_id": "ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33"
+        }
+      ]
+    },
+    {
+      "id": "harmony.control",
+      "status": "observed",
+      "claim": "Separate uitest JSON gestures/rotation sockets and uinput keyboard; framed capture/layout messages have head+4+4+payload+tail",
+      "sources": [
+        {
+          "source": "decompiled/hosScrcpy/com/huawei/hosscrcpy/api/b.java",
+          "line": 539,
+          "anchor": "private void m()",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "hosScrcpy",
+          "rea_parent_inventory_id": "ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33"
+        },
+        {
+          "source": "decompiled/hosScrcpy/com/huawei/hosscrcpy/api/b.java",
+          "line": 886,
+          "anchor": "private void d(String string, int n2, int n3)",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "hosScrcpy",
+          "rea_parent_inventory_id": "ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33"
+        },
+        {
+          "source": "decompiled/hosScrcpy/com/huawei/hosscrcpy/api/b.java",
+          "line": 932,
+          "anchor": "private String d(String string)",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "hosScrcpy",
+          "rea_parent_inventory_id": "ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33"
+        },
+        {
+          "source": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/controller/DeviceController.java",
+          "line": 123,
+          "anchor": "public void keyPressed",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "deveco-ui",
+          "rea_parent_inventory_id": "ev_b2ebea374d1cd1f6374e657294211948ebf4b4dae644a946e29c6ee0b899650e"
+        }
+      ]
+    },
+    {
+      "id": "harmony.cleanup",
+      "status": "observed",
+      "claim": "Stops matching daemon, removes forwarding and closes uitest sockets; other sessions can conflict",
+      "sources": [
+        {
+          "source": "decompiled/hosScrcpy/com/huawei/hosscrcpy/api/HosRemoteDevice.java",
+          "line": 475,
+          "anchor": "public void stopCaptureScreen(boolean",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "hosScrcpy",
+          "rea_parent_inventory_id": "ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33"
+        },
+        {
+          "source": "decompiled/hosScrcpy/com/huawei/hosscrcpy/api/b.java",
+          "line": 607,
+          "anchor": "public final void c()",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "hosScrcpy",
+          "rea_parent_inventory_id": "ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33"
+        },
+        {
+          "source": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/service/video/VideoStreamConnectService.java",
+          "line": 84,
+          "anchor": "private boolean isRunning",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "deveco-ui",
+          "rea_parent_inventory_id": "ev_b2ebea374d1cd1f6374e657294211948ebf4b4dae644a946e29c6ee0b899650e"
+        }
+      ]
+    },
+    {
+      "id": "android.discovery",
+      "status": "observed",
+      "claim": "DeviceProvisioner connected-state flow, API>=26/Wear>=30/ABI and emulator conditions",
+      "sources": [
+        {
+          "source": "decompiled/android-studio/com/android/tools/idea/streaming/core/StreamingToolWindowManagerKt.java",
+          "line": 411,
+          "anchor": "private static final Object isMirrorable",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "android-studio",
+          "rea_parent_inventory_id": "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128"
+        }
+      ]
+    },
+    {
+      "id": "android.agent_start",
+      "status": "observed",
+      "claim": "Push DEX JAR + ABI-native library; bind loopback random port, ADB reverse abstract socket, app_process Main with flags",
+      "sources": [
+        {
+          "source": "decompiled/android-studio/com/android/tools/idea/streaming/device/DeviceClient.java",
+          "line": 944,
+          "anchor": "private final Object pushAgent",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "android-studio",
+          "rea_parent_inventory_id": "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128"
+        },
+        {
+          "source": "decompiled/android-studio/com/android/tools/idea/streaming/device/DeviceClient.java",
+          "line": 1220,
+          "anchor": "private final void startAgent(Connection",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "android-studio",
+          "rea_parent_inventory_id": "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128"
+        }
+      ],
+      "bytecode_evidence": "evidence/Android-startAgentAndConnect.javap.txt",
+      "limitation": "CFR failed to structure startAgentAndConnect; startup ordering/forwarding backed by javap"
+    },
+    {
+      "id": "android.channels_video",
+      "status": "observed",
+      "claim": "One-byte V/A/C channel markers; video codec header20 bytes then LE packet header44 bytes; packet<=16MiB",
+      "sources": [
+        {
+          "source": "decompiled/android-studio/com/android/tools/idea/streaming/device/DeviceClient.java",
+          "line": 595,
+          "anchor": "if (var13_19 == 86)",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "android-studio",
+          "rea_parent_inventory_id": "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128"
+        },
+        {
+          "source": "decompiled/android-studio/com/android/tools/idea/streaming/device/VideoDecoder.java",
+          "line": 326,
+          "anchor": "header = ByteBuffer.allocate(20)",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "android-studio",
+          "rea_parent_inventory_id": "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128"
+        },
+        {
+          "source": "decompiled/android-studio/com/android/tools/idea/streaming/device/VideoDecoder.java",
+          "line": 1315,
+          "anchor": "public final VideoPacketHeader deserialize",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "android-studio",
+          "rea_parent_inventory_id": "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128"
+        }
+      ]
+    },
+    {
+      "id": "android.control",
+      "status": "observed",
+      "claim": "Type+fields Base128 varints, no ZigZag; String encoded as UTF16 unit count+1 and varint chars; floatsLE",
+      "sources": [
+        {
+          "source": "decompiled/android-studio/com/android/tools/idea/streaming/device/ControlMessage.java",
+          "line": 79,
+          "anchor": "public void serialize",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "android-studio",
+          "rea_parent_inventory_id": "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128"
+        },
+        {
+          "source": "decompiled/android-studio/com/android/tools/idea/streaming/device/MotionEventMessage.java",
+          "line": 106,
+          "anchor": "public void serialize",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "android-studio",
+          "rea_parent_inventory_id": "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128"
+        },
+        {
+          "source": "decompiled/android-base-common/com/android/utils/Base128OutputStream.java",
+          "line": 72,
+          "anchor": "public final void writeString",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "android-base-common",
+          "rea_parent_inventory_id": null
+        }
+      ]
+    },
+    {
+      "id": "android.clipboard",
+      "status": "observed",
+      "claim": "Start/stop synchronization, max length and duplicate filtering, UTF8 byte payload, notification listener",
+      "sources": [
+        {
+          "source": "decompiled/android-studio/com/android/tools/idea/streaming/device/DeviceClipboardSynchronizer.java",
+          "line": 71,
+          "anchor": "public void setDeviceClipboard",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "android-studio",
+          "rea_parent_inventory_id": "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128"
+        },
+        {
+          "source": "decompiled/android-studio/com/android/tools/idea/streaming/device/StartClipboardSyncMessage.java",
+          "line": 53,
+          "anchor": "public void serialize",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "android-studio",
+          "rea_parent_inventory_id": "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128"
+        }
+      ]
+    },
+    {
+      "id": "android.cleanup",
+      "status": "observed",
+      "claim": "Reverse mapping close removes only mapping, DisposableCloser closes channels, shell agent job cancellation observed in host code",
+      "sources": [
+        {
+          "source": "decompiled/android-studio/com/android/tools/idea/streaming/device/DeviceClient.java",
+          "line": 2117,
+          "anchor": "reverseKillForward",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "android-studio",
+          "rea_parent_inventory_id": "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128"
+        },
+        {
+          "source": "decompiled/android-studio/com/android/tools/idea/streaming/device/DeviceController.java",
+          "line": 1055,
+          "anchor": "public void dispose()",
+          "evidence_type": "CFR 0.152 decompilation of shipped JVM bytecode",
+          "artifact_key": "android-studio",
+          "rea_parent_inventory_id": "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128"
+        }
+      ]
+    },
+    {
+      "id": "worknode.integration",
+      "status": "inferred",
+      "claim": "Native Qt Dock + global per-device session leases + platform backends + shared bounded decoder are feasible architecture",
+      "source_repository_anchors": [
+        "ui/main_window.py:_create_dock",
+        "ui/project_workspace.py:ProjectWorkspace",
+        "ui/components/developer_console.py:DeveloperConsole",
+        "core/execution/tasks.py:TaskRun",
+        "core/ai_module/mcp/hypium_tool/devices.py:list_devices",
+        "core/ai_module/mcp/hypium_tool/server.py"
+      ],
+      "implementation_status": "proposal_only"
+    },
+    {
+      "id": "device.native_internals",
+      "status": "unknown",
+      "claim": "Exact device-side capture/encoder JNI implementations and system API dependencies not decompiled",
+      "boundary": "Android DEX JAR and platform-native .so members identified/hashed only"
+    },
+    {
+      "id": "runtime.compatibility",
+      "status": "unknown",
+      "claim": "Real-device frames, input, Chinese IME, reconnect, simultaneous Hypium ownership, performance and cleanup not tested",
+      "boundary": "No devices operated in this investigation"
+    },
+    {
+      "id": "harmony.clipboard",
+      "status": "unknown",
+      "claim": "No equivalent clipboard synchronization found in selected UI/HosRemoteDevice API sources",
+      "boundary": "Bounded text/method search in decompiled/deveco-ui and hosScrcpy/api; not entire product"
+    }
+  ],
+  "external_primary_references": [
+    {
+      "url": "https://github.com/Genymobile/scrcpy/blob/master/doc/develop.md",
+      "role": "Alternative backend design only; not evidence of installed Studio protocol",
+      "accessed": "2026-10-17"
+    },
+    {
+      "url": "https://github.com/Genymobile/scrcpy/blob/master/LICENSE",
+      "role": "Alternative upstream project license",
+      "accessed": "2026-10-17"
+    },
+    {
+      "url": "https://android.googlesource.com/platform/tools/adt/idea/+/refs/heads/mirror-goog-studio-main/streaming/screen-sharing-agent/app/src/main/",
+      "role": "Available upstream source location; branch not asserted identical to installed binary",
+      "accessed": "2026-10-17"
+    }
+  ]
+}

@@ -17,7 +17,13 @@ from .editor_widget import EditorWidget
 from .file_tree_widget import FileTreeWidget
 from ui.markdown_preview import MarkdownPreview
 from ui.document_links import bind_preview_links, set_preview_document
+from core.documents.editable_documents import is_editable_document
 from core.documents.working_copy import WorkingCopy, SaveConflict, document_uri, read_revision
+from ui.file_editors.host import FileEditorHost
+# 右下角悬浮显示按钮与铺满/纵向全屏：与工作产出页共用同一套控件（勿另写平行实现）
+from ui.work_products.display import ProductsDisplay
+from ui.work_products.display_controls import DisplayControls
+from ui.work_products.vertical_reader import VerticalReader
 
 
 def _detect_line_ending(content: str) -> str:
@@ -68,7 +74,7 @@ class EditorPanel(QWidget):
     document_changed = pyqtSignal(str, int)  # canonical URI, working-copy version
     diagnostics_ready = pyqtSignal(str, object)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, document_editor_factory=FileEditorHost):
         super().__init__(parent)
         self._current_project_path: str = ""
         self._open_files: dict[str, EditorWidget] = {}  # path -> EditorWidget
@@ -79,7 +85,21 @@ class EditorPanel(QWidget):
         self._wrap_enabled = False
         # 预览控件工厂（测试注入点：离屏验证用 Fake 桩防 WebEngine）
         self._preview_factory = MarkdownPreview
+        # 「📎 文档」共享编辑器（FileEditorHost）：Office/PDF 等二进制文档的宿主，
+        # 惰性创建（首次打开时）；document_editor_factory 是测试注入点
+        self._document_editor_factory = document_editor_factory
+        self._document_host = None
         self._init_ui()
+        # 右下角悬浮显示按钮（铺满/纵向全屏）——与工作产出页同一套实现，
+        # 行为与图标完全一致；须在 _init_ui 之后建（依赖 display/vertical_reader
+        # 钩子方法与 tab_widget）
+        self.vertical_reader = VerticalReader(self)
+        self.display = ProductsDisplay(self)
+        # 编辑视图默认不铺满（勿删）：ProductsDisplay 出厂 fill=True——工作产出页
+        # 有意「默认铺满」；但 💻 代码视图与任务视图共享输出 Dock（AI 输出/Log/
+        # 终端按页面门控常驻），首次显示就自动隐藏它们是错的。铺满只由用户点按钮。
+        self.display.set_fill(False)
+        self.display_controls = DisplayControls(self)
         self._disk_timer = QTimer(self)
         self._disk_timer.setInterval(2500)
         self._disk_timer.timeout.connect(self._poll_external_changes)
@@ -130,6 +150,8 @@ class EditorPanel(QWidget):
         toolbar.addWidget(tools)
 
         layout.addWidget(toolbar)
+        # 纵向全屏（VerticalReader）要收起的竖向 chrome 引用
+        self._toolbar = toolbar
 
         # ===== 主区域：分割器（左侧文件树 + 右侧编辑器） =====
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -155,6 +177,9 @@ class EditorPanel(QWidget):
         self.tab_widget.setMovable(True)
         self.tab_widget.tabCloseRequested.connect(self._on_tab_close)
         self.tab_widget.currentChanged.connect(self._on_tab_changed)
+        # 预览内本地 Office/PDF 链接 → 本面板共享文档编辑器打开；其余返回 False
+        # 落回默认链接页。须在 bind_preview_links 之前挂（接收器绑定时读取一次）。
+        self.tab_widget.local_file_link_handler = self._open_linked_file
         from .tab_menu import EditorTabMenu
         self._tab_menu = EditorTabMenu(self)
         editor_area = QWidget()
@@ -173,13 +198,17 @@ class EditorPanel(QWidget):
         self.session_actions_layout.addStretch(1)
         editor_layout.addLayout(self.session_actions_layout)
         splitter.addWidget(editor_area)
+        # 纵向全屏引用：编辑区布局与主分割器（收 chrome / 保列宽）
+        self._editor_area_layout = editor_layout
 
         # 设置分割比例
         splitter.setSizes([300, 700])
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
+        self._main_splitter = splitter
 
         layout.addWidget(splitter, 1)
+        self._content_layout = layout
 
         # Ctrl+S 保存（焦点在面板内任意位置触发：文件树/工具栏等普通控件走
         # QShortcut；Monaco 是 QWebEngineView、会吃掉 ShortcutOverride，由
@@ -204,11 +233,19 @@ class EditorPanel(QWidget):
         """设置项目路径（项目根目录，作为文件树「回到根目录」的目标）"""
         self._current_project_path = path
         self.file_tree.set_root_path(path, reset_original=True)
+        if self._document_host is not None:
+            self._document_host.set_root_path(path)
 
     def open_file(self, path: str) -> None:
         """打开文件"""
         path = os.path.realpath(path) if path else path
         if not path or not os.path.isfile(path):
+            return
+
+        # Office/PDF 等二进制文档 → 「📎 文档」共享编辑器（FileEditorHost），
+        # 不进 Monaco 文本编辑链
+        if is_editable_document(path):
+            self._open_document_file(path)
             return
 
         # 如果文件已经打开，切换到对应标签页
@@ -295,8 +332,104 @@ class EditorPanel(QWidget):
         self.tab_widget.setCurrentIndex(index)
         self.file_label.setText(path)
 
+    # ---------- Office/PDF 共享文档编辑器 ----------
+
+    def _open_document_file(self, path: str) -> None:
+        """Office/PDF 文档：懒建共享编辑器（FileEditorHost）打开并切到「📎 文档」。"""
+        host = self._ensure_document_host()
+        host.open_file(path)
+        self.tab_widget.setCurrentWidget(host)
+        self.file_label.setText(path)
+        self.file_opened.emit(path)
+
+    def _ensure_document_host(self):
+        """惰性创建「📎 文档」共享编辑器标签（Office/PDF 首次打开时建，摘标签不销毁）。"""
+        if self._document_host is None:
+            self._document_host = self._document_editor_factory()
+            self._document_host.set_root_path(self._current_project_path)
+            # 内层活动文件变化 → 外层标签页在台前时同步顶部文件标签
+            self._document_host.active_file_changed.connect(self._on_document_active_changed)
+            # 宿主菜单里的改名/删除 → 刷新文件树（树自身不知道这些操作）
+            self._document_host.file_actions.renamed.connect(lambda _old, _new: self.file_tree.refresh())
+            self._document_host.file_actions.deleted.connect(lambda _path: self.file_tree.refresh())
+        if self._tab_index_of(self._document_host) < 0:
+            self.tab_widget.addTab(self._document_host, '📎 文档')
+        return self._document_host
+
+    def _on_document_active_changed(self, path: str) -> None:
+        host = self._document_host
+        if host is not None and self.tab_widget.currentWidget() is host:
+            self.file_label.setText(path or '📎 文档')
+
+    def _open_linked_file(self, target):
+        """预览内本地链接分流：Office/PDF 进共享文档编辑器；其余返回 False 落回默认链接页。"""
+        path = target.toLocalFile() if target.isLocalFile() else ''
+        if path and is_editable_document(path):
+            self._open_document_file(os.path.realpath(path))
+            return None
+        return False
+
+    # ---------- 右下角显示按钮（铺满/纵向全屏，与工作产出页同一套控件） ----------
+
+    def _display_target(self):
+        """悬浮按钮锚定目标：当前编辑器标签页（📎 文档宿主含在内）。"""
+        widget = self.tab_widget.currentWidget()
+        return widget if widget is not None else self.tab_widget
+
+    def _layout_cards(self):
+        """ProductsDisplay 钩子：编辑面板无卡片网格，铺满切换无需重排。"""
+
+    def restore_file_view(self):
+        """退出纵向全屏（ProductsDisplay 面板 Hide 时也走这里）。"""
+        self.vertical_reader.restore()
+
+    def _toggle_vertical(self, enabled):
+        if enabled:
+            self._expand_file_view()
+        else:
+            self.restore_file_view()
+
+    def _expand_file_view(self):
+        """纵向全屏：收起工具栏/大纲/动作条等竖向 chrome。
+
+        与工作产出页 ``_expand_file_view`` 同一取向——只收竖向装饰（文件树是
+        横向列、分割器列宽保留），文件标签栏保留（工作区仍要切换文件，这是
+        编辑视图与文档阅读视图的唯一刻意差异）。
+        """
+        actions = self.session_actions_layout
+        hide = [self._toolbar, self.outline_tree]
+        hide += [actions.itemAt(i).widget() for i in range(actions.count())
+                 if actions.itemAt(i).widget() is not None]
+        self.vertical_reader.enter(
+            self, self.tab_widget,
+            hide=hide,
+            layouts=[self._content_layout, self._editor_area_layout, actions],
+            splitters=[self._main_splitter],
+        )
+
+    def shutdown_display(self):
+        """退出前还原铺满/纵向全屏（对齐 WorkProductsPanel.shutdown 的显示部分）。
+
+        必须在主窗口 ``_save_layout`` 之前调——铺满态 saveState 会把被隐藏的
+        Dock 存进布局，下次启动 Dock 全消失。先摘事件过滤器：restore 过程中
+        Dock 复位会给面板补发 ShowToParent，不摘的话轮询/铺满会被重新唤醒。"""
+        controls = self.__dict__.get('display_controls')
+        if controls is not None:
+            self.removeEventFilter(controls)
+            controls.poll_timer.stop()
+            controls.dismiss()
+        if self.__dict__.get('vertical_reader') is not None:
+            self.restore_file_view()
+        if self.__dict__.get('display') is not None:
+            self.removeEventFilter(self.display)
+            self.display.restore()
+
     def save_current_file(self) -> None:
         """保存当前文件"""
+        host = self._document_host
+        if host is not None and self.tab_widget.currentWidget() is host:
+            host.save()
+            return
         current_editor = self._get_current_editor()
         if not current_editor:
             return
@@ -569,6 +702,9 @@ class EditorPanel(QWidget):
         self.open_file(copy_path)
 
     def confirm_close(self, paths=None) -> bool:
+        host = self._document_host
+        if paths is None and host is not None and not host.confirm_close():
+            return False
         for path in list(self._open_files) if paths is None else paths:
             document = self.documents.get(path)
             editor = self._open_files.get(path)
@@ -603,6 +739,42 @@ class EditorPanel(QWidget):
 
     # ---------- 内部方法 ----------
 
+    def _build_tab_context_menu(self, widget):
+        from PyQt6.QtWidgets import QApplication
+        host = self._document_host
+        if host is not None and widget is host:
+            # 文档宿主标签用自己的菜单（保存/重载按 FileEditorHost 语义，含只读 PDF 置灰）
+            path = host.current_path
+            if not path:
+                menu = QMenu(self)
+                menu.addAction('（未打开文档）').setEnabled(False)
+                return menu
+            return host.build_file_menu(path, parent=self, widget=host.tab_widget.currentWidget())
+        path = self._tab_path(widget)
+        def save():
+            if self._tab_index_of(widget) >= 0 and path in self._open_files:
+                self.save_file(path)
+        if path and path not in self._providers:
+            menu = self.file_tree.build_file_menu(path, parent=self, save=save,
+                                                  reload=lambda: self._reload_tab(widget))
+            for action in menu.actions():
+                if action.objectName() == 'reload_file':
+                    action.setText('🔄 重新加载')
+                elif action.objectName() == 'save_file':
+                    action.setEnabled(path in self._open_files)
+            return menu
+        # Unsupported provider operations stay disabled in the same menu layout.
+        from ui.components.file_menu import build_file_menu
+        menu = build_file_menu(parent=self, is_dir=False, previewable=path.lower().endswith('.md'), callbacks={
+            'save': save if path in self._open_files else None,
+            'copy_path': (lambda: QApplication.clipboard().setText(path)) if path else None,
+            'reload': (lambda: self._reload_tab(widget)) if path or callable(getattr(widget, 'reload', None)) else None,
+        })
+        for action in menu.actions():
+            if action.objectName() == 'reload_file':
+                action.setText('🔄 重新加载')
+        return menu
+
     def _get_current_editor(self) -> EditorWidget | None:
         """获取当前编辑器"""
         index = self.tab_widget.currentIndex()
@@ -631,6 +803,9 @@ class EditorPanel(QWidget):
     def _tab_path(self, widget) -> str:
         if isinstance(widget, EditorWidget):
             return widget.get_current_file()
+        host = self._document_host
+        if host is not None and widget is host:
+            return host.current_path
         path = next((p for p, preview in self._preview_tabs.items() if preview is widget), "")
         if path:
             return path
@@ -697,6 +872,10 @@ class EditorPanel(QWidget):
     def _reload_tab(self, widget) -> None:
         if self._tab_index_of(widget) < 0:
             return
+        host = self._document_host
+        if host is not None and widget is host:
+            host.reload()  # 内部自带「放弃未保存修改」确认
+            return
         path = self._tab_path(widget)
         if widget in self._open_files.values() or widget in self._preview_tabs.values():
             self._request_reload_file(path)
@@ -723,9 +902,16 @@ class EditorPanel(QWidget):
         paths = [widget.get_current_file() for widget in widgets if isinstance(widget, EditorWidget)]
         if not self.confirm_close(paths):
             return False
+        if self._document_host is not None and self._document_host in widgets \
+                and not self._document_host.confirm_close():
+            return False
         for widget in widgets:
             index = self._tab_index_of(widget)
             if index < 0:
+                continue
+            if widget is self._document_host:
+                # 共享文档编辑器：摘标签不销毁（再次打开 Office/PDF 复用同一实例）
+                self.tab_widget.removeTab(index)
                 continue
             path = self._tab_path(widget)
             if isinstance(widget, EditorWidget):
@@ -743,6 +929,8 @@ class EditorPanel(QWidget):
     def _on_file_renamed(self, old_path: str, new_path: str) -> None:
         """文件树或标签改名后，保存、预览编辑继续使用新路径，保留缓冲区内容。"""
         from .markdown_editing import bind_markdown_editing
+        if self._document_host is not None:
+            self._document_host.path_renamed(old_path, new_path)
         for path in list(self._open_files.keys() | self._preview_tabs.keys()):
             if path in self._providers:
                 continue
@@ -789,6 +977,10 @@ class EditorPanel(QWidget):
             self.file_label.setText(current_editor.get_current_file())
             return
         widget = self.tab_widget.widget(self.tab_widget.currentIndex())
+        host = self._document_host
+        if host is not None and widget is host:
+            self.file_label.setText(host.current_path or '📎 文档')
+            return
         path = next((p for p, w in self._preview_tabs.items() if w is widget), "")
         self.file_label.setText(path or "未选择文件")
 

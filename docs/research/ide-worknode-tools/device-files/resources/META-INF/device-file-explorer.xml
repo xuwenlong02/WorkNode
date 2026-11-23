@@ -1,0 +1,13 @@
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow factoryClass="com.huawei.deveco.debugger.explorer.DeviceFileExplorerToolWindowFactory"
+                    anchor="right"
+                    secondary="true"
+                    id="Device File Browser"
+                    icon="com.huawei.deveco.debugger.explorer.Icons.DEVICE_EXPLORER"
+                    doNotActivateOnStart="true"/>
+        <webHelpProvider implementation="com.huawei.deveco.debugger.explorer.ui.FileExplorerWebHelpProvider"/>
+    </extensions>
+</idea-plugin>

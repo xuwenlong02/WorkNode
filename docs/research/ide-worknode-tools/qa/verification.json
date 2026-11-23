@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "counts": {
+    "archives": 11,
+    "artifacts": 10,
+    "applicationFiles": 26,
+    "sourceAnchors": 112,
+    "originalClasses": 866,
+    "recoveredFiles": 419,
+    "markdownLinks": 118
+  },
+  "errors": [],
+  "scope": "Static evidence integrity and report links; no device/runtime verification."
+}

@@ -34,6 +34,17 @@ function wbExecResult(resultId, stateClass, statusText, output, pathText, anchor
     var codeEl = typeof anchorIndex === 'number' && document.getElementById('code-' + anchorIndex);
     var anchor = codeEl && codeEl.closest('.collapsible-code-block');
     if (typeof anchorIndex === 'number' && !anchor) return;
+    // An expanded lesson keeps results beside the code block inside its body;
+    // only folded lesson bodies (tag shortcut buttons in the summary) hoist the
+    // result outside so it stays visible. Placement re-runs on every output
+    // tick, so toggling the lesson mid-run self-corrects on the next tick.
+    var lesson = anchor && anchor.closest('.lesson-block');
+    while (lesson) {
+        var details = lesson.querySelector(':scope > details');
+        if (details && details.open) break;
+        anchor = lesson;
+        lesson = lesson.parentElement && lesson.parentElement.closest('.lesson-block');
+    }
     if (anchor && anchor.parentNode) {
         if (anchor.nextSibling !== block) anchor.parentNode.insertBefore(block, anchor.nextSibling);
     } else if (!block.parentNode) {
@@ -42,7 +53,8 @@ function wbExecResult(resultId, stateClass, statusText, output, pathText, anchor
     }
     block.setAttribute('data-job-id', jobId || '');
     block.className = 'exec-result ' + stateClass;
-    block.querySelector('.exec-status').textContent = statusText;
+    var tag = codeEl && codeEl.getAttribute('data-command-tag');
+    block.querySelector('.exec-status').textContent = statusText + (tag ? ' · ' + tag : '');
     block.querySelector('.exec-stop-btn').style.display = jobId ? '' : 'none';
     var deleteBtn = block.querySelector('.exec-delete-btn');
     deleteBtn.disabled = !!jobId;

@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "name": "worknode-import-verify-1190e1cf73d14d8c91c49bc15cc76c22.png",
+  "serial": "10.20.199.131:33449",
+  "ownedAssetRemoved": true,
+  "fixture": "Generated 1x1 PNG, no personal media read",
+  "uploadRoot": "/mnt/data/100/media_fuse/Photo",
+  "assignedPath": "/mnt/data/100/media_fuse/Photo/worknode-import-verify-1190e1cf73d14d8c91c49bc15cc76c22.png",
+  "bytesEqual": true,
+  "bytes": 70,
+  "fuseAliasReadable": true,
+  "mediaLibraryConfirmed": true,
+  "mediaServiceDownloadBytesEqual": true,
+  "sameNameProtected": true,
+  "explicitOverwriteBytesEqual": true
+}

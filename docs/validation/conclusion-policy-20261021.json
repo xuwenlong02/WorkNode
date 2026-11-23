@@ -1,0 +1,20 @@
+{
+  "change": "Question-focused final answers and independent task conclusions",
+  "passed": {
+    "task_completion_privacy_policy_profiler_tests": 43,
+    "preview_result_tests": 7,
+    "provider_instruction_paths": [
+      "claude",
+      "chatgpt",
+      "opencode",
+      "deveco"
+    ],
+    "instruction_injection_idempotent": true
+  },
+  "existing_failures": {
+    "flow_render": "1 HTML-shape assertion; 507 pass. Reproduced with this turn's flow prompt edit reverted in memory.",
+    "lesson_render": "4 resource-count assertion failures (6 vs 4 and 13 vs 12). Reproduced with the old execution policy."
+  },
+  "live_model_evaluation": false,
+  "historical_conclusions_rewritten": false
+}

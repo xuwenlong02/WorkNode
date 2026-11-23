@@ -1,0 +1,27 @@
+{
+  "date": "2026-10-17",
+  "change": "功能卡片首页、独立功能标签页、合并状态按钮、多个投屏会话切换预览",
+  "status": "passed",
+  "tests": {
+    "test_device_management_ui.py": 12,
+    "test_device_comparison.py": 15,
+    "test_device_operations_ui.py": 2,
+    "test_profiler_ui.py": 5,
+    "test_development_pages.py": 6
+  },
+  "total": 40,
+  "coreStructure": "passed",
+  "nativeWidgetsOnly": true,
+  "deviceTouchPerformed": false,
+  "hardwareValidation": "not performed for this UI change",
+  "checks": [
+    "首页不创建功能工具、不发现设备",
+    "卡片进入独立标签，返回首页保留页面与会话",
+    "多设备投屏只显示选中设备，停止只影响该设备",
+    "切换预览时录屏继续使用原设备的画面",
+    "投屏、录屏、命令按钮随状态切换，收尾阶段禁用重复点击",
+    "返回首页、切换功能或离开设备管理时暂停多设备同步",
+    "项目关闭、后台发现取消与应用退出等待原有收尾逻辑",
+    "明暗主题卡片首页、投屏页、对比页、Profiler 与返回导航已渲染检查"
+  ]
+}

@@ -1,0 +1,65 @@
+[
+  {
+    "name": "UnsgnedDebugProfileTemplate.json",
+    "type": "debug",
+    "uuid": "fe686e1b-3770-4824-a938-961b140a7c98",
+    "validity": {
+      "not-before": 1610519532,
+      "not-after": 1705127532
+    },
+    "validity_utc": {
+      "not-before": "2021-01-13T06:32:12+00:00",
+      "not-after": "2024-01-13T06:32:12+00:00"
+    },
+    "bundle_info_fields": [
+      "developer-id",
+      "development-certificate",
+      "bundle-name",
+      "apl",
+      "app-feature"
+    ],
+    "debug_info_fields": [
+      "device-ids",
+      "device-id-type"
+    ],
+    "acls": {
+      "allowed-acls": [
+        ""
+      ]
+    },
+    "permissions": {
+      "restricted-permissions": [
+        ""
+      ]
+    }
+  },
+  {
+    "name": "UnsgnedReleasedProfileTemplate.json",
+    "type": "release",
+    "uuid": "5027b99e-5f9e-465d-9508-a9e0134ffe18",
+    "validity": {
+      "not-before": 1594865258,
+      "not-after": 1689473258
+    },
+    "validity_utc": {
+      "not-before": "2020-07-16T02:07:38+00:00",
+      "not-after": "2023-07-16T02:07:38+00:00"
+    },
+    "bundle_info_fields": [
+      "developer-id",
+      "distribution-certificate",
+      "bundle-name",
+      "apl",
+      "app-feature"
+    ],
+    "debug_info_fields": [],
+    "acls": {
+      "allowed-acls": [
+        ""
+      ]
+    },
+    "permissions": {
+      "restricted-permissions": []
+    }
+  }
+]

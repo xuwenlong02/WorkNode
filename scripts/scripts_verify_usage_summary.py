@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
 """AI 用量展示简化验证脚本。
 
-用户反馈：每次 AI 获取结果后不应把 SDK 原始 usage 一股脑用表格显示那么多信息，
-只需 模型 / 输入输出 token 用量 / 缓存命中率 / 费用 四项。本验证覆盖：
+用户反馈（两轮）：先去掉 SDK 原始 usage 整表；再压缩行数——轮数合并一行
+（SDK 轮数 · 工具调用次数）、token 消耗一行（输入 · 输出），去掉
+「（非用户交互次数）」「（网关注）」括注。本验证覆盖：
 
   1. build_usage_summary：model_usage 完整路径 / usage 回退 / 空 / 多模型合并
   2. 源码断言：message_handler 用 build_usage_summary 上报精简字段；
      main_window._handle_ai_usage 不再渲染整表（无 usage.items() 循环 + 无 表格分隔行），
-     且渲染四项指标。
+     且按紧凑格式渲染（模型 / 轮数一行 / token 一行 / 缓存命中率 / 费用，无两句括注）。
 """
 import inspect
 import os
@@ -117,12 +118,17 @@ def main() -> int:
     src_mw = open(os.path.join(repo_root, "ui", "main_window.py"), encoding="utf-8").read()
     check("main_window 不再渲染整表（无 usage.items() 循环）",
           "for key, value in usage.items()" not in src_mw and "|---|---|" not in src_mw)
-    check("main_window 渲染四项指标",
-          all(t in src_mw for t in ["- 模型:", "- 输入 tokens:", "- 输出 tokens:",
+    check("main_window 紧凑渲染：模型 / 轮数一行 / token 一行 / 缓存命中率 / 费用",
+          all(t in src_mw for t in ["- 模型:", '" · ".join(round_parts)',
+                                    "token 消耗: 输入", " · 输出 `",
                                     "- 缓存命中率:", "- 费用:"]),
-          f"model={'- 模型:' in src_mw}, in={'- 输入 tokens:' in src_mw}, "
-          f"out={'- 输出 tokens:' in src_mw}, hit={'- 缓存命中率:' in src_mw}, "
+          f"tokens={'token 消耗: 输入' in src_mw}, hit={'- 缓存命中率:' in src_mw}, "
           f"cost={'- 费用:' in src_mw}")
+    check("轮数与工具调用次数合并一行（round_parts 组装）",
+          'round_parts.append(f"{round_label}: `{num_turns}`")' in src_mw
+          and 'round_parts.append(f"工具调用次数: `{usage[\'tool_calls\']}`")' in src_mw)
+    check("两句括注已删（非用户交互次数 / 费用口径括注）",
+          "（非用户交互次数）" not in src_mw and "{cost_basis}）" not in src_mw)
     check("缓存命中率按 缓存读 / (读+新鲜+写) 计算",
           "cr / denom * 100" in src_mw and "denom = inp + cr + cc" in src_mw)
     check("main_window 使用统一费用策略和运行时配置快照",

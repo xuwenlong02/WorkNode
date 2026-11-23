@@ -1,0 +1,72 @@
+[
+  {
+    "theme": "light",
+    "id": "phone-car",
+    "icons": 2
+  },
+  {
+    "theme": "light",
+    "id": "network",
+    "icons": 4
+  },
+  {
+    "theme": "light",
+    "id": "data-flow",
+    "icons": 0
+  },
+  {
+    "theme": "light",
+    "id": "layers",
+    "icons": 0
+  },
+  {
+    "theme": "light",
+    "id": "modules",
+    "icons": 0
+  },
+  {
+    "theme": "light",
+    "id": "deployment",
+    "icons": 4
+  },
+  {
+    "theme": "light",
+    "id": "sequence",
+    "icons": 0
+  },
+  {
+    "theme": "dark",
+    "id": "phone-car",
+    "icons": 2
+  },
+  {
+    "theme": "dark",
+    "id": "network",
+    "icons": 4
+  },
+  {
+    "theme": "dark",
+    "id": "data-flow",
+    "icons": 0
+  },
+  {
+    "theme": "dark",
+    "id": "layers",
+    "icons": 0
+  },
+  {
+    "theme": "dark",
+    "id": "modules",
+    "icons": 0
+  },
+  {
+    "theme": "dark",
+    "id": "deployment",
+    "icons": 4
+  },
+  {
+    "theme": "dark",
+    "id": "sequence",
+    "icons": 0
+  }
+]

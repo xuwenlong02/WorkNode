@@ -62,11 +62,26 @@ def atomic_write(path: str, data: bytes, expected: str) -> str:
             os.chmod(tmp, mode)
         if read_revision(path)[1] != expected:
             raise SaveConflict(f"File changed during save: {path}")
-        os.replace(tmp, path)
+        _replace_with_retry(tmp, path)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
     return revision(data)
+
+
+def _replace_with_retry(tmp: str, path: str, *, attempts: int = 3, delay: float = 0.25) -> None:
+    """``os.replace`` 带有界重试：Windows 上目标被杀毒/索引器/同步盘**瞬时**占用时
+    报 WinError 5（拒绝访问），短退避重试即可自愈；长持锁（如 Word 打开中）重试
+    耗尽后照常上抛，由调用方提示用户关闭占用方。"""
+    import time
+    for attempt in range(attempts):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(delay)
 
 
 @dataclass

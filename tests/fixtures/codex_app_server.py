@@ -21,12 +21,12 @@ def event(method, params):
     send({'method': method, 'params': params})
 
 
-def finish(status='completed'):
+def finish(status='completed', error='fixture failure'):
     event('thread/tokenUsage/updated', {'threadId': 'codex-fixture', 'turnId': 'turn-1',
         'tokenUsage': {'total': {'inputTokens': 1120, 'cachedInputTokens': 220, 'outputTokens': 35},
                       'last': {'inputTokens': 120, 'cachedInputTokens': 20, 'outputTokens': 15}}})
     event('turn/completed', {'threadId': 'codex-fixture', 'turn': {'id': 'turn-1', 'status': status,
-        **({'error': {'message': 'fixture failure'}} if status == 'failed' else {})}})
+        **({'error': {'message': error}} if status == 'failed' else {})}})
 
 
 for line in sys.stdin:
@@ -66,15 +66,37 @@ for line in sys.stdin:
             continue
         sid = params['threadId']
         path = Path.cwd() / ('native-' + sid + '.jsonl')
-        if not path.exists():
+        compressed = path.with_suffix('.jsonl.zst')
+        if not path.exists() and not compressed.exists():
+            sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+            from core.ai_module.project_context import build_project_context
+            context = build_project_context(Path.cwd())
             rows = [{'type': 'session_meta', 'payload': {'dynamic_tools': json.loads(os.environ.get('WORKNODE_CODEX_OLD_TOOLS', '[]'))}},
+                    {'type': 'response_item', 'payload': {'type': 'message', 'role': 'developer',
+                        'content': [{'type': 'input_text', 'text': context['text']}]}},
                     {'type': 'response_item', 'payload': {'type': 'message', 'role': 'user',
                         'content': [{'type': 'input_text', 'text': 'Keep the previous requirement.'}]}},
                     {'type': 'response_item', 'payload': {'type': 'message', 'role': 'assistant',
                         'content': [{'type': 'output_text', 'text': 'Previous analysis, still needs verification.'}]}}]
-            path.write_text('\n'.join(json.dumps(row) for row in rows), encoding='utf-8')
+            text = '\n'.join(json.dumps(row) for row in rows)
+            if MODE == 'compressed':
+                try:
+                    from compression import zstd
+                except ImportError:
+                    from backports import zstd
+                compressed.write_bytes(zstd.compress(text.encode('utf-8')))
+            else:
+                path.write_text(text, encoding='utf-8')
         send({'id': message['id'], 'result': {'thread': {'id': sid, 'cwd': os.getcwd(), 'path': str(path)}}})
     elif method in ('thread/start', 'thread/resume', 'thread/fork'):
+        if MODE == 'paginated' and method != 'thread/start' and params.get('path'):
+            sid = params['threadId']
+            current = Path(os.environ['WORKNODE_CODEX_FIXTURE_SOURCE_CWD']) / ('native-' + sid + '.jsonl')
+            if Path(params['path']).resolve() != current.resolve():
+                send({'id': message['id'], 'error': {'code': -32600, 'message':
+                    f'cannot resume paginated thread {sid} with stale path: requested {params["path"]}, '
+                    f'current {current}; omit path and resume by thread id'}})
+                continue
         IS_PLANNING = '尚未获得开发授权' in params.get('developerInstructions', '')
         if method == 'thread/start':
             DYNAMIC_TOOLS = params.get('dynamicTools') or []
@@ -86,7 +108,8 @@ for line in sys.stdin:
         if MODE == 'resume-fail' and method != 'thread/start':
             send({'id': message['id'], 'error': {'code': -32602, 'message': 'thread not found'}})
         else:
-            send({'id': message['id'], 'result': {'thread': {'id': 'codex-fixture'}, 'model': 'fixture-model'}})
+            send({'id': message['id'], 'result': {'thread': {'id': 'codex-fixture',
+                'cwd': params.get('cwd', os.getcwd())}, 'model': 'fixture-model'}})
     elif method == 'thread/compact/start':
         send({'id': message['id'], 'result': {}})
         event('item/completed', {'threadId': 'codex-fixture', 'item': {'id': 'compact-1', 'type': 'contextCompaction'}})
@@ -97,11 +120,14 @@ for line in sys.stdin:
             continue
         if MODE == 'eof':
             break
-        if MODE == 'wait':
+        if MODE in ('wait', 'steer'):
             event('item/started', {'threadId': 'codex-fixture', 'item': {'id': 'waiting', 'type': 'reasoning'}})
             continue
         if MODE == 'failure':
             finish('failed')
+            continue
+        if MODE == 'workspace-routing-failure':
+            finish('failed', 'workspace routing discovery failed')
             continue
         if MODE == 'tool':
             send({'id': 'tool-describe', 'method': 'item/tool/call', 'params': {'threadId': 'codex-fixture',
@@ -130,6 +156,14 @@ for line in sys.stdin:
         event('item/agentMessage/delta', {'threadId': 'codex-fixture', 'itemId': 'reply', 'delta': '你好'})
         event('item/agentMessage/delta', {'threadId': 'codex-fixture', 'itemId': 'reply', 'delta': ' Codex'})
         event('item/completed', {'threadId': 'codex-fixture', 'item': {'id': 'reply', 'type': 'agentMessage', 'phase': 'final_answer', 'text': '你好 Codex'}})
+        finish()
+    elif method == 'turn/steer':
+        if MODE != 'steer':
+            send({'id': message['id'], 'error': {'code': -32600, 'message': 'no active turn to steer'}})
+            continue
+        send({'id': message['id'], 'result': {'turnId': 'turn-1'}})
+        text = '已收到：' + params['input'][0]['text']
+        event('item/completed', {'threadId': 'codex-fixture', 'item': {'id': 'reply', 'type': 'agentMessage', 'phase': 'final_answer', 'text': text}})
         finish()
     elif method == 'turn/interrupt':
         send({'id': message['id'], 'result': {}})

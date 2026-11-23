@@ -406,6 +406,8 @@ SCENARIOS: dict[str, tuple[PluginScenario, ...]] = {
                 "- `param` 替换文件内的 {{project}}，省略时使用当前项目目录\n"
                 "- {{lesson_dir}} 自动填入经验文件目录，方便调用配套脚本\n"
                 "- 内部 powershell/gitbash/wsl 围栏显示执行按钮，点击时执行已替换参数的命令\n"
+                "- 给内部命令设置 tag（如 `powershell { tag: \"编译\" }`），折叠时也能从 lesson 标题栏执行\n"
+                "- 命令输出显示在 lesson 下方，不藏进折叠文档\n"
                 "- 渲染成折叠块显示文件内容；帮助示例没配真实经验目录 → 渲染成"
                 "⚠️ 占位提示（真机上加载文件内容）\n"
             ),

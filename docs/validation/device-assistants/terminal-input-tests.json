@@ -1,0 +1,33 @@
+{
+  "date": "2026-10-17",
+  "status": "passed",
+  "tests": 127,
+  "modules": {
+    "test_hdc_shell": 4,
+    "test_device_terminal": 3,
+    "test_device_terminal_ui": 2,
+    "test_device_controls": 5,
+    "test_mirror_keyboard_ui": 5,
+    "test_device_mirroring": 18,
+    "test_android_mirroring": 7,
+    "test_device_comparison": 16,
+    "test_device_management": 13,
+    "test_device_management_ui": 12,
+    "test_device_files_commands": 11,
+    "test_development_pages": 6,
+    "test_terminal_sessions": 18,
+    "test_device_operations_ui": 2,
+    "test_profiler_ui": 5
+  },
+  "coreDependencyCheck": "passed",
+  "harmonyBridgeCompileAndDependencyProbe": "passed",
+  "webEngineInstancesCreatedInTests": 0,
+  "realDeviceTerminal": "terminal-harmony.json",
+  "uiEvidence": "mirror-input-ui.json",
+  "limitations": [
+    "No Android hardware available",
+    "No real phone application text or touch input performed",
+    "Hover and text device protocols checked with fixtures; hardware UI integration pending",
+    "Existing external uitest session retained"
+  ]
+}

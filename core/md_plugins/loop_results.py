@@ -2,7 +2,7 @@
 from html import escape
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
-import markdown
+from core.markdown.rendering import markdown_to_html
 
 
 class SafeResults(HTMLParser):
@@ -48,11 +48,11 @@ def render_conclusions(row):
             records.setdefault(node, change['completion'])
     for record in records.values():
         parts.append('<h3>'+escape(record['node'])+'</h3>')
-        parts.append(markdown.markdown(task_conclusion(record['result']), extensions=['fenced_code', 'tables', 'sane_lists']))
+        parts.append(markdown_to_html(task_conclusion(record['result']), extensions=['fenced_code', 'tables', 'sane_lists']))
     if row.get('error'):
         parts.append('<p>'+escape(row['error'])+'</p>')
         if row.get('last_attempt'):
-            parts.append('<h3>未通过验收的答复</h3>'+markdown.markdown(task_conclusion(row['last_attempt']['result']), extensions=['fenced_code','tables']))
+            parts.append('<h3>未通过验收的答复</h3>'+markdown_to_html(task_conclusion(row['last_attempt']['result']), extensions=['fenced_code','tables']))
     sanitizer = SafeResults()
     sanitizer.feed(''.join(parts))
     return ''.join(sanitizer.parts)

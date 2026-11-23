@@ -2,6 +2,7 @@
 import os
 from dataclasses import dataclass
 
+from core.documents.editable_documents import is_editable_document, scan_editable_documents
 from core.documents.markdown_files import first_heading, scan_markdown_files
 from .product_document_sources import is_excluded_document_path, normalise_directories, read_directory_selection
 
@@ -36,7 +37,8 @@ def list_product_documents(project_dir: str, kind: str, *, directories=None) -> 
     generated_root = os.path.normcase(os.path.abspath(product_documents_dir(project_dir, kind))) + os.sep
     files = {}
     for directory in directories:
-        for entry in scan_markdown_files(directory):
+        # 产物文档清单 = Markdown + Office/PDF（工作产出页共用同一编辑体验）
+        for entry in [*scan_markdown_files(directory), *scan_editable_documents(directory)]:
             if is_excluded_document_path(entry.path):
                 continue
             files.setdefault(os.path.normcase(os.path.realpath(entry.path)), entry)
@@ -48,6 +50,7 @@ def list_product_documents(project_dir: str, kind: str, *, directories=None) -> 
             return path  # A selected directory can be on another drive.
     entries = [ProductDocument(entry.path, display_path(entry.path), entry.modified_at,
                 os.path.normcase(entry.path).startswith(generated_root)
-                or os.path.normcase(entry.path) in generated_paths, first_heading(entry.path))
+                or os.path.normcase(entry.path) in generated_paths,
+                '' if is_editable_document(entry.path) else first_heading(entry.path))
                for entry in files.values()]
     return sorted(entries, key=lambda entry: (entry.modified_at, entry.name, entry.path), reverse=True)

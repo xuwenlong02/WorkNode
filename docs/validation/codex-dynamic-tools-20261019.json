@@ -1,0 +1,31 @@
+{
+  "date": "2026-10-19",
+  "scope": "修复 Codex dynamic tool name is reserved: mcp__worknode__describe",
+  "root_cause": "直接将 Claude/MCP 的 mcp__ 名称注册为 Codex 动态工具，本机 app-server 在 thread/start 拒绝此保留前缀",
+  "architecture": [
+    "新增 chatgpt/tool_names.py，分离公共 MCP 标识与 Codex 传输名称；名称稳定、去冲突且不超过 64 个字符",
+    "注册和调用使用统一双向映射；拒绝规则及懒加载内部权限继续使用原标识",
+    "模型指令补充入口映射，事件输出恢复公共 MCP 名称"
+  ],
+  "suite": {
+    "command": ".venv\\Scripts\\python.exe -X utf8 -m unittest tests.test_codex_dynamic_tools tests.test_ai_config_services tests.test_ai_provider_ui tests.test_ai_model_catalog tests.test_codex_executable tests.test_ai_providers tests.test_mcp_testing tests.test_mcp_testing_ui tests.test_harmony_docs tests.test_task_prompt_privacy",
+    "passed": 126,
+    "failed": 0
+  },
+  "regressions": [
+    "离线协议服务拒绝保留名称和非法字符/超长名称，工具回调从实际注册定义中取名称",
+    "用户问答、用户确认、宿主动作、鸿蒙文档及外部 MCP 工具注册和调用映射",
+    "长服务名、相似名称、注册顺序变化、重复工具及未知工具处理",
+    "原始 MCP 拒绝规则无法通过别名绕过；界面工具输出契约保留"
+  ],
+  "native_validation": {
+    "before": "本机 thread/start 拒绝 mcp__worknode__describe，错误与用户报告一致",
+    "after": "启用用户问答、确认卡片和鸿蒙文档后，6 个实际宿主工具定义通过本机 thread/start",
+    "live_inference_requests": 1,
+    "live_result": "实际 Codex run_ai 调用宿主 describe 和 call 两次，动作执行一次，模型返回仅由宿主生成的随机校验值，退出码 0，无错误",
+    "live_details": ".worknode/reviews/codex-dynamic-tools-20261019/live-action.json",
+    "verification_script": ".worknode/tmp/verify_codex_mcp_live.py"
+  },
+  "packaging": "ai_module wheel 构建成功，名称适配及调用文件与源码一致",
+  "reference": "https://learn.chatgpt.com/docs/app-server#dynamic-tool-calls-experimental"
+}

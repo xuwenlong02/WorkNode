@@ -484,6 +484,13 @@ def main() -> int:
           and "_on_direct_command_finished" not in mw)
     check("4g ai_output_tabs: relay 不再含 execute_command",
           "execute_command" not in read_src("ui/components/ai_output_tabs.py"))
+    check("4h exec_results.js: 展开的 lesson 结果留在块内（折叠才外移）",
+          # wbExecResult 的 lesson 外移循环必须先查 <details> 的 open 态：
+          # 展开的 lesson 里执行（含点代码块自身 ▶）结果落在块旁 lesson 体内；
+          # 只有折叠态（summary 里 tag 快捷按钮触发）才外移到 lesson 外。
+          # 外移判定每次输出 tick 重跑，运行中展开/折叠会自动纠正位置。
+          ":scope > details" in exec_js and "details.open" in exec_js
+          and "if (details && details.open) break;" in exec_js)
 
     print(f"\n=== preview_exec: {PASSED} passed, {FAILED} failed ===")
     return 1 if FAILED else 0

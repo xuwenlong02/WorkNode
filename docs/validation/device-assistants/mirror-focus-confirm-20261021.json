@@ -1,0 +1,45 @@
+{
+  "date": "2026-10-21",
+  "status": "offline_verified",
+  "device_operations": false,
+  "real_device_focus_verified": false,
+  "interaction": {
+    "live_screen_click_triggers_bounded_focus_read": true,
+    "maximum_focus_reads_per_click": 3,
+    "periodic_sync_enabled": false,
+    "focused_editor_and_its_logical_labels_only": true,
+    "manual_sync_preserved": true,
+    "confirmation_button_inside_editor": true,
+    "confirmation_button_does_not_cover_text": true,
+    "confirmation_does_not_steal_focus": true,
+    "ime_composition_blocks_confirmation": true,
+    "old_current_focus_checkbox_removed": true,
+    "whole_field_write_rechecks_identity_value_and_focus": true,
+    "no_coordinate_refocus_on_confirmation": true,
+    "changed_focus_rejects_write_and_keeps_draft": true,
+    "enter_shift_enter_and_escape_preserved": true,
+    "width_factor": 1.3,
+    "font_pixels": 11
+  },
+  "ai_configuration": {
+    "extension_tools_navigation_page": true,
+    "extension_group_removed_from_mcp_page": true,
+    "dynamic_package_discovery_and_saved_settings_preserved": true
+  },
+  "checks": {
+    "virtual_input_controls_editing_hypium_keyboard_and_backpressure_tests": 102,
+    "device_mirroring_and_android_tests": 27,
+    "extension_ui_service_configuration_and_package_tests": 28,
+    "ai_configuration_dialog_script": "passed",
+    "manual_sync_qt_event_loop_script": "passed",
+    "virtual_input_layout_light_dark_and_wrapping_script": "passed",
+    "focus_to_confirmation_qt_widget_walkthrough": "passed",
+    "changed_input_modules_ruff_F_E9": "passed",
+    "changed_modules_compile": "passed"
+  },
+  "screenshots": [
+    ".worknode/output/mirror-focus-confirm/virtual-input-confirm.png",
+    ".worknode/output/mirror-focus-confirm/extension-tools-page.png"
+  ],
+  "limitation": "设备必须提供可确认的输入焦点；无法确认时不盲目回传。本次未进行真机输入、设备 SDK 构建或模型调用。"
+}

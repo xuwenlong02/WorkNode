@@ -1,0 +1,20 @@
+<!--
+  ~ Copyright (c) Huawei Technologies Co., Ltd. 2020-2022. All rights reserved.
+  -->
+
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationService serviceImplementation="com.huawei.codegenie.localcore.extension.ExtensionService"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.localcore.extension.ExtensionPointService"/>
+        <projectService serviceImplementation="com.huawei.codegenie.localcore.cache.CacheService"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.codecore.service.OhCppReflectService"/>
+        <applicationService
+                serviceImplementation="com.huawei.codegenie.codecpp.spirit.language.OhCppLanguageSupport"/>
+    </extensions>
+    <extensionPoints>
+        <extensionPoint name="codemateExtensionPoint" interface="com.huawei.codegenie.localcore.extension.IExtensionPoint" />
+    </extensionPoints>
+    <applicationListeners>
+        <listener class="com.huawei.codegenie.localcore.extension.MyExtensionPointListener" topic="com.intellij.openapi.extensions.ExtensionPointListener" />
+    </applicationListeners>
+</idea-plugin>

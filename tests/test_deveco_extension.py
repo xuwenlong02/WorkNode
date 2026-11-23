@@ -22,7 +22,7 @@ def config(project, **overrides):
                       enable_harmony_docs=False, extensions={'deveco': {'enabled': True, 'agent': {'enabled': True}}},
                       provider_options={'cli_path': str(ROOT/'tests/fixtures/deveco_server.py')},
                       model='fixture/model', permission_mode='plan')
-    contract = ROOT/'external/mcp/deveco/worknode_deveco/contracts/deveco-0.2.4.json'
+    contract = ROOT/'externals/mcp/deveco/worknode_deveco/contracts/deveco-0.2.4.json'
     result.env_vars = [{'key': 'WORKNODE_DEVECO_CONTRACT', 'value': str(contract)}]
     for name, value in overrides.items():
         setattr(result, name, value)
@@ -49,17 +49,15 @@ assert 'claude_agent_sdk' not in sys.modules
         from core.ai_module.session_services import messages
         from core.ai_module.pricing import usage_cost
         from core.ai_module.ai_config import default_config
+        self.addCleanup(refresh_providers)
         with tempfile.TemporaryDirectory() as folder, patch('core.ai_module.extensions.package_directory', return_value=Path(folder)/'absent'):
             refresh_providers()
-            try:
-                self.assertNotIn('deveco', SPECS)
-                record_session_provider(folder, 'ses_old', 'deveco')
-                append_message(folder, 'ses_old', 'assistant', 'saved result', 'deveco')
-                rows = messages(folder, 'ses_old')
-                self.assertEqual(rows[0].message['content'][0]['text'], 'saved result')
-                self.assertEqual(usage_cost({'provider': 'deveco', 'cost_usd': .12}, default_config())[0], .12)
-            finally:
-                refresh_providers()
+            self.assertNotIn('deveco', SPECS)
+            record_session_provider(folder, 'ses_old', 'deveco')
+            append_message(folder, 'ses_old', 'assistant', 'saved result', 'deveco')
+            rows = messages(folder, 'ses_old')
+            self.assertEqual(rows[0].message['content'][0]['text'], 'saved result')
+            self.assertEqual(usage_cost({'provider': 'deveco', 'cost_usd': .12}, default_config())[0], .12)
 
 
 @unittest.skipUnless(INSTALLED, 'Install the optional adapter to exercise its contracts')
@@ -153,9 +151,15 @@ class DevEcoTests(unittest.TestCase):
             verify({'paths': {}}, '0.2.4')
 
     def test_native_scope_refuses_active_mirror_and_releases_own_lease(self):
-        from core.devices import DeviceRef, get_device_service
+        from core.devices import DeviceRef, DeviceService
+        from core.devices.leases import DeviceLeaseRegistry
         from worknode_deveco.provider.runtime import device_scope
-        service = get_device_service()
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        service = DeviceService(lease_registry=DeviceLeaseRegistry(temporary.name))
+        service_patch = patch('core.devices.get_device_service', return_value=service)
+        service_patch.start()
+        self.addCleanup(service_patch.stop)
         mirror = service.acquire(DeviceRef('harmony', 'fixture-device'), 'fixture-mirror', '设备投屏')
         async def check():
             with self.assertRaisesRegex(RuntimeError, '正由'):

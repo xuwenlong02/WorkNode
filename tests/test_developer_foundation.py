@@ -65,6 +65,35 @@ class FoundationTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(), b"before")
         self.assertEqual(list(self.root.glob(".worknode-save-*")), [])
 
+    def test_transient_permission_lock_recovers_within_retries(self):
+        # Windows 真机：杀毒/索引器/同步盘瞬时占用目标 → replace 报 WinError 5，
+        # 短退避重试应自愈（真机事故：docx 保存报「拒绝访问」）。
+        path = self.root / "locked.txt"
+        path.write_bytes(b"before")
+        real_replace = os.replace
+        calls = []
+        def flaky(src, dst):
+            calls.append(dst)
+            if len(calls) < 3:
+                raise PermissionError("transient")
+            real_replace(src, dst)
+        with patch("core.documents.working_copy.os.replace", side_effect=flaky), \
+             patch("time.sleep"):
+            atomic_write(str(path), b"after", revision(b"before"))
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(path.read_bytes(), b"after")
+
+    def test_persistent_permission_lock_raises_after_bounded_retries(self):
+        path = self.root / "held.txt"
+        path.write_bytes(b"before")
+        with patch("core.documents.working_copy.os.replace", side_effect=PermissionError("held")) as replace, \
+             patch("time.sleep") as sleep:
+            with self.assertRaises(PermissionError):
+                atomic_write(str(path), b"after", revision(b"before"))
+        self.assertEqual(replace.call_count, 3, "有界重试后照常上抛（长持锁让用户处理）")
+        self.assertEqual(sleep.call_count, 2)
+        self.assertEqual(path.read_bytes(), b"before")
+
     def test_new_edit_during_async_save_remains_dirty(self):
         doc = WorkingCopy.from_bytes("worknode-remote://a/work/a.py", b"old")
         doc.edit("snapshot")

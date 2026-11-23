@@ -8,7 +8,6 @@ __pycache__/
 dist/
 build/
 
-.worknode
 # Virtual environments
 .venv/
 venv/
@@ -32,15 +31,18 @@ config/settings.json
 config/terminal_profiles.json
 /project_dirs.json
 
-# 运行产物不入库（hypium 截图/报告 + 按需从 aliyun 动态下载的 tree-sitter grammar）。
-# 注意：不整体忽略 .worknode/ —— 其下 skills/*.md 是用户主动放置、要入库的技能文件。
-.worknode/tree_sitter_grammars/
-.worknode/hypium_shots/
-.worknode/hypium_reports/
-.worknode/hypium_runs/
+# 运行产物与会话工作区不入库：.worknode 下整体忽略（含 hypium 截图/报告、
+# 动态下载的 tree-sitter grammar、打包缓存等），唯独 skills/ 是用户主动
+# 放置、要入库的技能文件——勿改成 `.worknode` 整目录形式（那会连 skills 一起吞掉）。
+.worknode/*
+!.worknode/skills/
+.worknode/skills/*
+!.worknode/skills/*.md
 
+# Global packages and personal libraries are maintained in the externals repository.
 externals
 *.txt
+!requirements-mirror.txt
 
 # impeccable-ignore-start
 # Ephemeral output, runtime state, and per-dev overrides.

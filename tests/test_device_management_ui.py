@@ -3,15 +3,18 @@ import os
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from types import SimpleNamespace
 from contextlib import nullcontext
+from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
 from PyQt6.QtCore import QPointF, Qt
-from PyQt6.QtWidgets import QApplication, QComboBox
+from PyQt6.QtGui import QColor, QImage
+from PyQt6.QtWidgets import QApplication, QComboBox, QLabel
 from core.devices import DeviceRef
 from ui.device_manager import DeviceManagerPanel
 from ui.components.device_mirror_panel import DeviceMirrorPanel
 from ui.components.mirror_canvas import MirrorCanvas
+from ui.components.screenshot_dialog import ScreenshotDialog
 from core.devices.mirroring import Frame
 
 
@@ -57,6 +60,50 @@ class DevicePageTests(unittest.TestCase):
         self.panel.devices.setCurrentIndex(1)
         self.assertFalse(self.panel.mirror_button.isEnabled())
         self.assertIn('unauthorized', self.panel.details.toPlainText())
+
+    def test_capture_previews_session_image_before_saving_and_cleans_temporary_file(self):
+        self.refresh()
+        paths = []
+        def screenshot(path):
+            paths.append(Path(path))
+            image = QImage(120, 240, QImage.Format.Format_RGB32)
+            image.fill(QColor('green'))
+            self.assertTrue(image.save(path, 'PNG'))
+        session = Mock(device=self.device)
+        session.screenshot.side_effect = screenshot
+        self.panel._session = session
+        self.panel.capture()
+        session.screenshot.assert_not_called()
+        fn, success, _ = self.jobs.pop(0)
+        result = fn()
+        self.assertFalse(paths[0].parent.exists())
+        self.panel.devices.setCurrentIndex(1)  # Late results keep their original device.
+        success(result)
+        dialog, = self.panel.findChildren(ScreenshotDialog)
+        self.addCleanup(dialog.close)
+        self.assertEqual(dialog.image.size(), result.size())
+        self.assertEqual(dialog.image.pixelColor(0, 0), QColor('green'))
+        self.assertIn(self.device.serial, dialog.findChildren(QLabel)[0].text())
+        self.assertIn('预览窗口', self.panel.status.text())
+        self.service.acquire.assert_not_called()
+        self.service.screenshot.assert_not_called()
+
+    def test_capture_invalid_device_image_releases_lease_without_opening_preview(self):
+        self.refresh()
+        paths = []
+        def screenshot(device, path):
+            paths.append(Path(path))
+            Path(path).write_bytes(b'invalid png')
+        self.service.screenshot.side_effect = screenshot
+        self.panel.capture()
+        fn, _, failure = self.jobs.pop(0)
+        with self.assertRaisesRegex(ValueError, '有效截图'):
+            fn()
+        failure('设备未返回有效截图')
+        self.service.release.assert_called_once_with(self.service.acquire.return_value)
+        self.assertFalse(paths[0].parent.exists())
+        self.assertEqual(self.panel.findChildren(ScreenshotDialog), [])
+        self.assertIn('有效截图', self.panel.status.text())
 
     def test_refresh_keeps_device_chosen_while_discovery_runs_and_updates_dropdown_labels(self):
         second = DeviceRef('android', 'second', '测试手机')
@@ -301,6 +348,52 @@ class DevicePageTests(unittest.TestCase):
         panel.bind(None)
         self.assertTrue(panel.phone.isHidden())
         self.assertFalse(panel.views.paired)
+
+    def test_hiding_virtual_device_enlarges_and_centers_live_preview(self):
+        panel = self.panel.input_panel
+        session = self._ready_session(self.device,0)
+        session.inspect_controls = Mock()
+        session.latest_frame = Frame(360,720,1080,b'\0'*(1080*720))
+        self.panel.canvas.set_frame(session.latest_frame)
+        panel.bind(session)
+        self.panel.resize(1080,800)
+        self.panel.show()
+        self.addCleanup(self.panel.hide)
+        self.app.processEvents()
+        before = self.panel.canvas.image_rect()
+        panel.phone_button.click()
+        self.app.processEvents()
+        canvas = self.panel.canvas
+        after = canvas.image_rect()
+        self.assertTrue(panel.phone.isHidden())
+        self.assertFalse(panel.views.paired)
+        self.assertFalse(panel.phone_button.isHidden())
+        self.assertEqual(panel.phone_button.text(),'显示虚拟设备')
+        self.assertEqual(canvas.geometry(),panel.views.rect())
+        self.assertGreater(after.width()*after.height(),before.width()*before.height())
+        self.assertAlmostEqual(after.center().x(),canvas.width()/2)
+        self.assertAlmostEqual(after.center().y(),canvas.height()/2)
+        self.assertAlmostEqual(after.width()/after.height(),.5)
+        self.assertEqual(canvas.device_point(after.center()),(180,360))
+        session.send_input.assert_not_called()
+        session.inspect_controls.assert_not_called()
+
+    def test_virtual_device_stays_hidden_across_session_rebind_and_can_be_restored(self):
+        panel = self.panel.input_panel
+        session = self._ready_session(self.device,0)
+        session.inspect_controls = Mock()
+        panel.bind(session)
+        panel.phone_button.click()
+        panel.bind(None)
+        self.assertTrue(panel.toolbar.isHidden())
+        panel.bind(session)
+        self.assertTrue(panel.phone.isHidden())
+        self.assertFalse(panel.toolbar.isHidden())
+        panel.phone_button.click()
+        self.assertFalse(panel.phone.isHidden())
+        self.assertTrue(panel.views.paired)
+        self.assertFalse(panel.refresh_button.isHidden())
+        self.assertEqual(panel.phone_button.text(),'隐藏虚拟设备')
 
     def test_terminal_context_tracks_selection_without_starting_webengine(self):
         self.refresh()

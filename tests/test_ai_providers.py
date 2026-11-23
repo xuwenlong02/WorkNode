@@ -108,6 +108,23 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(exits, [1])
             self.assertIn('initialize', errors[0])
 
+    def test_workspace_routing_failure_distinguishes_remote_workspace_and_keeps_session(self):
+        with tempfile.TemporaryDirectory() as folder:
+            outputs, errors, exits, sessions, _ = self.run_fixture(folder, 'workspace-routing-failure')
+            self.assertEqual(exits, [1])
+            self.assertEqual(sessions, ['codex-fixture'])
+            self.assertEqual(len(errors), 1)
+            self.assertIn('账号工作区路由查询失败', errors[0])
+            self.assertIn('网络/代理', errors[0])
+            self.assertIn('与本地项目目录配置无关', errors[0])
+            self.assertNotIn('重新登录', errors[0])
+            self.assertIn('workspace routing discovery failed', errors[0])
+            self.assertFalse(any(kind == 'success' for _, kind in outputs))
+            methods = [item.get('method') for item in self.trace(folder)]
+            self.assertEqual(methods.count('turn/start'), 1)
+            self.assertNotIn('thread/delete', methods)
+            self.assertNotIn('account/logout', methods)
+
     def test_resume_fork_and_clear_keep_session_semantics(self):
         for extra, method in [({'resume': True, 'session_id': 'source'}, 'thread/resume'),
                               ({'fork_session': True, 'session_id': 'source'}, 'thread/fork'),
@@ -127,6 +144,54 @@ class ProviderTests(unittest.TestCase):
             self.assertIn('thread/resume', methods)
             self.assertLess(methods.index('thread/compact/start'), methods.index('turn/start'))
 
+    def test_adding_current_project_scope_replaces_stale_native_contract_before_starting_turn(self):
+        from core.ai_module.ai_config import AIProjectConfig, save_config
+        from core.ai_module.project_context import build_project_context
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/'delivery').mkdir()
+            config = AIProjectConfig(project_context={'code_roots': ['delivery']})
+            save_config(folder, config)
+            previous = build_project_context(root)
+            rows = [{'type': 'session_meta', 'payload': {'dynamic_tools': []}},
+                    {'type': 'response_item', 'payload': {'type': 'message', 'role': 'developer',
+                        'content': [{'type': 'input_text', 'text': previous['text']}]}},
+                    {'type': 'response_item', 'payload': {'type': 'message', 'role': 'user',
+                        'content': [{'type': 'input_text', 'text': 'Keep the previous release requirements.'}]}}]
+            native = root/'native-source.jsonl'
+            native.write_text('\n'.join(json.dumps(row) for row in rows), encoding='utf-8')
+            original = native.read_bytes()
+            config.project_context['code_roots'].append('.')
+            save_config(folder, config)
+            current = build_project_context(root)
+            outputs, errors, exits, _, _ = self.run_fixture(folder, resume=True, session_id='source')
+            self.assertEqual(errors, [''])
+            self.assertEqual(exits, [0])
+            trace = self.trace(folder)
+            self.assertNotIn('thread/resume', [item.get('method') for item in trace])
+            request = next(item for item in trace if item.get('method') == 'thread/start')
+            self.assertIn(current['text'], request['params']['developerInstructions'])
+            self.assertIn(str(root), current['code_roots'])
+            turn = next(item for item in trace if item.get('method') == 'turn/start')
+            self.assertIn('Keep the previous release requirements.', turn['params']['input'][0]['text'])
+            self.assertTrue(any('项目约束已变化' in text for text, _ in outputs))
+            self.assertEqual(native.read_bytes(), original)
+
+    def test_compressed_native_history_resumes_and_forks_through_the_offline_adapter(self):
+        for operation, method in [('resume', 'thread/resume'), ('fork_session', 'thread/fork')]:
+            with self.subTest(operation=operation), tempfile.TemporaryDirectory() as folder:
+                _, errors, exits, sessions, _ = self.run_fixture(
+                    folder, 'compressed', session_id='source', **{operation: True})
+                self.assertEqual(errors, [''])
+                self.assertEqual(exits, [0])
+                self.assertEqual(sessions, ['codex-fixture'])
+                methods = [item.get('method') for item in self.trace(folder)]
+                self.assertIn(method, methods)
+                self.assertNotIn('thread/start', methods)
+                self.assertEqual(methods.count('turn/start'), 1)
+                self.assertFalse((Path(folder) / 'native-source.jsonl').exists())
+                self.assertTrue((Path(folder) / 'native-source.jsonl.zst').is_file())
+
     def test_api_key_is_per_project_and_not_exposed_in_output_or_trace(self):
         with tempfile.TemporaryDirectory() as folder:
             config = fixture_config(folder)
@@ -145,18 +210,14 @@ class ProviderTests(unittest.TestCase):
             self.assertIn('account/login/start', [item.get('method') for item in self.trace(folder)])
             self.assertNotIn('offline-secret-key', str(outputs) + str(errors) + str(self.trace(folder)))
 
-    def test_custom_and_cross_provider_resume_fail_without_loading_a_backend(self):
-        from core.ai_module.session_providers import record_session_provider
-        for provider, owner in [('custom', ''), ('chatgpt', 'claude')]:
-            with tempfile.TemporaryDirectory() as folder:
-                if owner:
-                    record_session_provider(folder, 'source', owner)
-                errors, exits = [], []
-                run_ai('request', AIConfig(provider=provider, cwd=folder, resume=bool(owner), session_id='source'),
-                    on_error=errors.append, on_finished=exits.append, client_key=folder)
-                self.assertEqual(exits, [1])
-                self.assertTrue(errors[0])
-                self.assertFalse(is_ai_running(folder))
+    def test_custom_provider_fails_without_loading_a_backend(self):
+        with tempfile.TemporaryDirectory() as folder:
+            errors, exits = [], []
+            run_ai('request', AIConfig(provider='custom', cwd=folder),
+                on_error=errors.append, on_finished=exits.append, client_key=folder)
+            self.assertEqual(exits, [1])
+            self.assertTrue(errors[0])
+            self.assertFalse(is_ai_running(folder))
 
     def test_dynamic_action_tools_use_the_existing_registry(self):
         from core.ai_module.actions import get_action_registry
@@ -206,7 +267,7 @@ class ProviderTests(unittest.TestCase):
                        on_error=errors.append, on_finished=lambda _: done.set())
                 deadline = time.monotonic() + 5
                 while time.monotonic() < deadline:
-                    if (Path(folder) / 'rpc.jsonl').exists() and 'turn/start' in (Path(folder) / 'rpc.jsonl').read_text():
+                    if (Path(folder) / 'rpc.jsonl').exists() and 'turn/start' in (Path(folder) / 'rpc.jsonl').read_text(encoding='utf-8'):
                         break
                     time.sleep(.01)
                 started = time.monotonic()
@@ -229,7 +290,7 @@ class ProviderTests(unittest.TestCase):
                     deadline = time.monotonic() + 5
                     while time.monotonic() < deadline:
                         if all((Path(folder) / f'trace-{i}.jsonl').exists() and
-                               'turn/start' in (Path(folder) / f'trace-{i}.jsonl').read_text() for i in range(2)):
+                               'turn/start' in (Path(folder) / f'trace-{i}.jsonl').read_text(encoding='utf-8') for i in range(2)):
                             break
                         time.sleep(.01)
                     self.assertTrue(all(is_ai_running(key) for key in keys))

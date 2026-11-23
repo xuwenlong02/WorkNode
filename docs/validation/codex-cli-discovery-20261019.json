@@ -1,0 +1,25 @@
+{
+  "date": "2026-10-19",
+  "scope": "GUI 启动环境缺少 Codex PATH 时自动定位 CLI",
+  "cause": "此前只检查显式路径和父进程 PATH；本机 Codex 位于 VS Code 扩展目录，GUI 进程未继承 IDE 添加的 PATH",
+  "changes": [
+    "将 CLI 定位从 JSON-RPC 传输拆为 chatgpt/executable.py，任务执行和模型目录共用",
+    "使用子进程实际环境解析 CODEX_CLI_PATH、PATH 和 COMSPEC",
+    "增加用户安装目录及 VS Code、Insiders、Cursor 扩展查找；按数字版本及系统架构选择，跳过已移除扩展",
+    "保留显式路径优先级、无效配置错误提示以及旧 transport.codex_command 导入兼容"
+  ],
+  "suite": {
+    "command": ".venv\\Scripts\\python.exe -X utf8 -m unittest tests.test_codex_executable tests.test_ai_model_catalog tests.test_ai_provider_ui tests.test_ai_providers tests.test_mcp_testing tests.test_mcp_testing_ui tests.test_harmony_docs tests.test_task_prompt_privacy",
+    "passed": 100,
+    "failed": 0,
+    "discovery_tests": 14
+  },
+  "packaging": "ai_module wheel 构建成功，新定位模块及两处调用文件均与源码一致",
+  "integration": {
+    "offline": "不替换命令查找函数，PATH 为空时通过用户 npm shim 启动真实离线 JSON-RPC 子进程，模型列表和任务均成功",
+    "local_cli": "清空 PATH 和 CLI 路径覆盖后，自动找到 openai.chatgpt-26.1007.21434-win32-x64 扩展的 codex.exe",
+    "existing_login": true,
+    "visible_models": 7,
+    "live_inference_requests": 0
+  }
+}

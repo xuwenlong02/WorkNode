@@ -1,7 +1,7 @@
 """One local-file menu for trees, lists, tabs, and directory pickers."""
 import os
 
-from PyQt6.QtWidgets import QMenu
+from .file_menu import build_file_menu
 
 PREVIEW_SUFFIXES = {'.md'}
 
@@ -11,55 +11,34 @@ def is_previewable(path):
 
 
 def build_path_menu(actions, path, *, parent, is_dir=None, save=None, reload=None,
-                    preview=None, up=None, root=None, set_base=None):
+                    preview=None, up=None, root=None, set_base=None, delete=None):
     is_dir = os.path.isdir(path) if is_dir is None else is_dir
-    menu = QMenu(parent)
-
-    def add(text, callback=None, name='', enabled=True):
-        action = menu.addAction(text)
-        action.setObjectName(name)
-        action.setEnabled(bool(callback) and enabled)
-        if callback:
-            action.triggered.connect(callback)
-        return action
-
-    add('💾 保存', save, 'save_file' if not is_dir else 'save_directory')
-    add('🔄 刷新', reload, 'reload_file' if not is_dir else 'reload_directory')
-    menu.addSeparator()
-    if is_dir:
-        add('🗂 设置基目录', (lambda: set_base(path)) if set_base else None)
-        menu.addSeparator()
-    add('⬆️ 回到上一级', up[1] if up else None, enabled=up[0]() if up else False)
-    add('🏠 回到根目录', root[1] if root else None, enabled=root[0]() if root else False)
-    menu.addSeparator()
-    if is_dir:
-        add('📄 新建文件', lambda: actions._create_new_file(path))
-        add('📁 新建文件夹', lambda: actions._create_new_folder(path))
-    else:
-        if is_previewable(path):
-            add('👁 打开预览', (lambda: preview(path)) if preview else None)
-        add('🔧 用...打开', lambda: actions._open_with(path))
-    add(' 在资源管理器打开', lambda: actions._open_in_explorer(path))
-    menu.addSeparator()
-    add('✂️ 剪切', lambda: actions._cut_item(path))
-    add('📋 复制', lambda: actions._copy_item(path))
-    if is_dir:
-        add(' 粘贴', lambda: actions._paste_item(path))
-    menu.addSeparator()
-    add(' 复制路径', lambda: actions._copy_path(path))
-    add(' 复制相对路径', lambda: actions._copy_relative_path(path))
-    menu.addSeparator()
-    add('✏️ 重命名', lambda: actions._rename_item(path))
-    add('🗑️ 删除', lambda: actions._delete_item(path))
-    return menu
+    return build_file_menu(parent=parent, is_dir=is_dir, previewable=is_previewable(path), callbacks={
+        'save': save, 'reload': reload,
+        'set_base': (lambda: set_base(path)) if set_base else None,
+        'up': up[1] if up and up[0]() else None,
+        'root': root[1] if root and root[0]() else None,
+        'new_file': lambda: actions._create_new_file(path),
+        'new_directory': lambda: actions._create_new_folder(path),
+        'preview': (lambda: preview(path)) if preview else None,
+        'open_with': lambda: actions._open_with(path),
+        'explorer': lambda: actions._open_in_explorer(path),
+        'cut': lambda: actions._cut_item(path), 'copy': lambda: actions._copy_item(path),
+        'paste': lambda: actions._paste_item(path),
+        'copy_path': lambda: actions._copy_path(path),
+        'copy_relative_path': lambda: actions._copy_relative_path(path),
+        'rename': lambda: actions._rename_item(path),
+        'delete': (lambda: delete(path)) if delete else lambda: actions._delete_item(path),
+    })
 
 
 def bind_path_menu(view, path_at, *, root_path=lambda: '', changed=None, renamed=None,
-                   deleted=None, preview=None, reload=None, save=None, can_save=None):
+                   deleted=None, preview=None, reload=None, save=None, can_save=None,
+                   up=None, root=None, set_base=None, delete=None, actions=None, reload_path=None):
     """Bind local paths only. Remote/device paths require their own provider."""
     from PyQt6.QtCore import Qt
     from .local_path_actions import LocalPathActions
-    actions = LocalPathActions(view, root_path=root_path)
+    actions = actions if actions is not None else LocalPathActions(view, root_path=root_path)
     for signal, callback in ((actions.changed, changed), (actions.renamed, renamed), (actions.deleted, deleted)):
         if callback:
             signal.connect(callback)
@@ -68,8 +47,10 @@ def bind_path_menu(view, path_at, *, root_path=lambda: '', changed=None, renamed
         path = path_at(position)
         if not path:
             return
-        menu = build_path_menu(actions, path, parent=view, reload=reload, preview=preview,
-                               save=(lambda: save(path)) if save else None)
+        menu = build_path_menu(actions, path, parent=view,
+                               reload=(lambda: reload_path(path)) if reload_path else reload, preview=preview,
+                               save=(lambda: save(path)) if save else None, up=up, root=root,
+                               set_base=set_base, delete=delete)
         if can_save is not None:
             for action in menu.actions():
                 if action.objectName() == 'save_file':

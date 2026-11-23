@@ -41,6 +41,21 @@ class PluginSettingsTests(unittest.TestCase):
                 self.assertEqual(dialog.updated_source(), template.fence)
                 self.assertEqual(dialog.tabs.currentIndex(), 0)
 
+    def test_command_tag_is_saved_and_removed_without_changing_the_command(self):
+        from ui.components.plugin_insert_dialog import build_fence
+        for terminal in ('powershell', 'gitbash', 'wsl'):
+            with self.subTest(terminal=terminal):
+                source, _ = build_fence(terminal, {'command': 'echo hello', 'tag': '编译主包'})
+                dialog = self.dialog(source)
+                self.assertEqual(dialog.inputs['tag'].text(), '编译主包')
+                self.assertEqual(dialog.updated_source(), source)
+                dialog.inputs['tag'].setText('更新依赖')
+                updated = dialog.updated_source()
+                self.assertIn('tag: 更新依赖', updated)
+                self.assertEqual(plugin_body(updated), 'echo hello')
+                dialog.inputs['tag'].clear()
+                self.assertNotIn('tag:', dialog.updated_source())
+
     def test_lesson_project_setting_reaches_rendered_executable_command(self):
         raw = '```lesson { name: flutter_test, param: "E:/old" }\n```'
         dialog = self.dialog(raw)

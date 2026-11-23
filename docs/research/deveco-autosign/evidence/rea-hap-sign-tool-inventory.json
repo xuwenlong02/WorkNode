@@ -1,0 +1,116 @@
+{
+  "evidence_id": "ev_003084066099047bb2ed1cb816e45c31723ad0ad63850ad3cab34238576209fe",
+  "subject": {
+    "name": "hap-sign-tool.jar",
+    "digest": {
+      "sha256": "a434b6747e6c5d0b14e73837a46b39f4816ab25b42d1833d6f767bf867cf616d"
+    },
+    "local_path": "D:/ProgramData/DevEco Studio/sdk/default/openharmony/toolchains/lib/hap-sign-tool.jar",
+    "format": "zip",
+    "architecture": null
+  },
+  "provider": {
+    "id": "rea-analysis-view",
+    "name": "REA analysis view projection",
+    "version": "1"
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.analysis-view",
+  "operation": "inspect_analysis_view",
+  "parameters": {
+    "parent_evidence_id": "ev_b7867696971ddd087fda260e364822e94117cdc9c45b60a4f5a17e871c63d759",
+    "view": {
+      "kind": "summary"
+    }
+  },
+  "raw_result": null,
+  "normalized_result": {
+    "kind": "summary",
+    "view": {
+      "kind": "summary"
+    },
+    "parent_evidence_id": "ev_b7867696971ddd087fda260e364822e94117cdc9c45b60a4f5a17e871c63d759",
+    "parent_operation": "inspect_artifact",
+    "parent_digest": "b7867696971ddd087fda260e364822e94117cdc9c45b60a4f5a17e871c63d759",
+    "view_digest": "eae6a60b4a00a799a7b8d68ec666ed7d9f75a2e918de51bbb1dc7dfa2c6a43e0",
+    "artifact": {
+      "path": "D:/ProgramData/DevEco Studio/sdk/default/openharmony/toolchains/lib/hap-sign-tool.jar",
+      "sha256": "a434b6747e6c5d0b14e73837a46b39f4816ab25b42d1833d6f767bf867cf616d"
+    },
+    "coverage": {
+      "status": "complete-within-view",
+      "examined": 29556,
+      "total": 29556,
+      "next_offset": null,
+      "exhausted": true
+    },
+    "limitations": [
+      "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+      "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+    ],
+    "unknowns": [
+      "Inventory does not establish application runtime behavior or complete format-specific analysis."
+    ],
+    "summary": {
+      "manifest": {
+        "manifest_id": "agm_8d65f465e7b4564f855c047c23e19bb8cf9473fbc027b0ee19d0930b606b5837",
+        "root_artifact_id": "art_8a9d01b323c6d4d8f870b7957a115bfb1e53509a9782c755c587d3ff93efb6e9",
+        "root_sha256": "a434b6747e6c5d0b14e73837a46b39f4816ab25b42d1833d6f767bf867cf616d",
+        "root_format": "zip",
+        "graph_sha256": "f2aeea9102f26f6b6fcbf028a5f1e4871728e02897c36fbe1f3c4bcbb15d0759",
+        "node_count": 9851,
+        "occurrence_count": 9853,
+        "edge_count": 9852
+      },
+      "available_counts": {
+        "nodes": 9851,
+        "occurrences": 9853,
+        "edges": 9852,
+        "integrity_contradictions": 0
+      },
+      "observed_entry_kind_counts": {
+        "file": 9273,
+        "directory": 580,
+        "symlink": 0,
+        "slice": 0
+      },
+      "source_complete": true,
+      "inventory_evidence_ids": [
+        "ev_8ca550e8cea940a047c8c6da5820a0d5e8a1f8264f623836a66dc673a7ccbc2a"
+      ],
+      "inspection": {
+        "coverage": {
+          "status": "complete-within-substeps",
+          "substeps_completed": 1,
+          "observations_retained": 1,
+          "observations_omitted": 0,
+          "hypotheses_retained": 0,
+          "hypotheses_omitted": 0,
+          "unexplored_branches_retained": 0,
+          "unexplored_branches_omitted": 0,
+          "next_probes_retained": 0,
+          "next_probes_omitted": 0
+        },
+        "unexplored_branches": []
+      },
+      "limitation_count": 2
+    }
+  },
+  "confidence": "derived",
+  "authority": "shipped-artifact",
+  "environment": null,
+  "limitations": [
+    "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+    "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+  ],
+  "relationship_coverage": null,
+  "locations": [
+    {
+      "kind": "artifact-path",
+      "path": "D:/ProgramData/DevEco Studio/sdk/default/openharmony/toolchains/lib/hap-sign-tool.jar"
+    }
+  ],
+  "evidence_links": [
+    "ev_b7867696971ddd087fda260e364822e94117cdc9c45b60a4f5a17e871c63d759"
+  ]
+}

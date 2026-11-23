@@ -30,6 +30,7 @@ class ParameterField:
 
 
 _OUTPUT = ParameterField('output', '输出文件路径', '可留空；路径相对项目目录')
+_TAG = ParameterField('tag', '常用命令标签', '可留空；在 lesson 标题栏显示快捷执行按钮')
 _NAME = ParameterField('name', '流水线名称', required=True)
 _TASK = ParameterField('task', '归属任务标题', '留空时自动判断所属任务')
 _PATH = ParameterField('path', '文件路径', '例如 .worknode/output/report.md', required=True)
@@ -38,12 +39,15 @@ _LESSON_PROJECT = ParameterField(
     'param', '项目目录（替换 {{project}}）', '留空使用当前项目；也可填相对目录，例如 example_auto',
 )
 _LESSON_BUILD_MODE = ParameterField('build_mode', '编译模式', '默认（' + DEFAULT_BUILD_MODE + '）', choices=BUILD_MODES)
-_LESSON_FIELDS = {field.key: field for field in (_LESSON_PROJECT, _LESSON_BUILD_MODE)}
+_LESSON_DEVICE = ParameterField(
+    'device', '目标设备',
+    '默认（自动选择唯一设备）；安装/签名为 HDC 连接标识，运行/集成测试为 flutter devices 的设备 ID')
+_LESSON_FIELDS = {field.key: field for field in (_LESSON_PROJECT, _LESSON_BUILD_MODE, _LESSON_DEVICE)}
 _CONTAINER_LABELS = (('queue', '队列 · 先进先出'), ('stack', '栈 · 后进先出'), ('list', '列表 · 按序遍历'))
 PARAMETER_FIELDS = {
-    'gitbash': (_OUTPUT,),
-    'wsl': (_OUTPUT,),
-    'powershell': (_OUTPUT,),
+    'gitbash': (_TAG, _OUTPUT),
+    'wsl': (_TAG, _OUTPUT),
+    'powershell': (_TAG, _OUTPUT),
     'tasklist': (ParameterField('name', '任务列表标题'),),
     'flowchart': (
         ParameterField('name', '流水线名称'),

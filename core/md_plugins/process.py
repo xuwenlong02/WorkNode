@@ -3,7 +3,7 @@
 工作流程（与 MarkdownPreview._markdown_to_html 一致的三段式，但只针对围栏插件）：
 
     prose, tokens = extract_plugin_fences(md, ctx)   # 把插件围栏替换成 HTML 注释 token
-    html = md_lib.markdown(prose, ...)               # 剩余标准 markdown 照常渲染
+    html = markdown_to_html(prose, ...)              # 剩余标准 markdown 照常渲染
     html = restore_plugin_tokens(html, tokens)       # token 替换回插件 HTML
 
 性能约束（勿回退）：extract / restore 均单次扫描，不逐项 .replace()——
@@ -18,7 +18,7 @@ import re
 from dataclasses import replace
 from html import escape
 
-import markdown as md_lib
+from core.markdown.rendering import markdown_to_html
 
 from .params import parse_info_rest
 from .plugin import PluginContext, get
@@ -112,5 +112,5 @@ def restore_plugin_tokens(html: str, tokens: list[tuple[str, str]]) -> str:
 def render_markdown(md: str, ctx: PluginContext, extensions: list[str] | None = None) -> str:
     """端到端：提取插件围栏 → 标准 markdown → 还原插件 HTML。"""
     prose, tokens = extract_plugin_fences(md, replace(ctx, document=ctx.document or md))
-    html = md_lib.markdown(prose, extensions=extensions or _DEFAULT_EXTENSIONS)
+    html = markdown_to_html(prose, extensions=extensions or _DEFAULT_EXTENSIONS)
     return restore_plugin_tokens(html, tokens)

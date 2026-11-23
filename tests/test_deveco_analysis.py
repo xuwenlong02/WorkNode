@@ -27,7 +27,7 @@ class AnalysisTests(unittest.IsolatedAsyncioTestCase):
         cfg.extensions = {'deveco': {'enabled': True, 'tools': {'enabled': True}, 'agent': {'enabled': False}}}
         cfg.service_profiles['deveco'] = {'model': 'fixture/model',
             'provider_options': {'cli_path': str(ROOT / 'tests/fixtures/deveco_server.py')},
-            'env_vars': [{'key': 'WORKNODE_DEVECO_CONTRACT', 'value': str(ROOT / 'external/mcp/deveco/worknode_deveco/contracts/deveco-0.2.4.json')},
+            'env_vars': [{'key': 'WORKNODE_DEVECO_CONTRACT', 'value': str(ROOT / 'externals/mcp/deveco/worknode_deveco/contracts/deveco-0.2.4.json')},
                          {'key': 'WORKNODE_DEVECO_TRACE', 'value': str(self.root / 'deveco-rpc.jsonl')},
                          {'key': 'WORKNODE_DEVECO_PID', 'value': str(self.root / 'pid.txt')}]}
         self.saved = cfg

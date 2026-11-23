@@ -10,6 +10,7 @@ from core.devices.file_navigation import APPLICATION_BASES
 from core.devices.media_import import PHOTO_IMPORT_ROOT
 from core.devices.media_files import is_media_path
 from ui.components.device_file_preview import DeviceFilePreview, fetch_copy
+from ui.components.file_menu import build_file_menu
 from utils.system_file_open import open_local_file
 
 
@@ -21,29 +22,46 @@ class DeviceFileActions(QObject):
 
     def menu(self, entries, parent=None):
         panel = self.panel
-        menu = QMenu(parent or panel)
-        menu.setToolTipsVisible(True)
         if not entries or not panel.device:
-            return menu
+            return QMenu(parent or panel)
         context = panel.context()
-        def action(title, callback, enabled=True):
-            item = menu.addAction(title)
-            item.setEnabled(enabled and not panel.busy)
-            item.triggered.connect(lambda _=False: callback() if context == panel.context() else None)
-            return item
+        def guarded(callback, enabled=True):
+            if not enabled or panel.busy:
+                return None
+            return lambda: callback() if context == panel.context() and not panel.busy else None
+
         regular = all(entry.kind != 'link' for entry in entries)
         actual = not any(entry.virtual for entry in entries)
         writable = actual and all(not entry.read_only for entry in entries)
         can_delete = writable and all(entry.path != '/' for entry in entries)
+        single = entries[0] if len(entries) == 1 else None
+        is_dir = all(entry.kind == 'directory' for entry in entries)
+        base = panel.tree.root_path or panel.path.text() or '/'
+        menu = build_file_menu(parent=parent or panel, is_dir=is_dir,
+            previewable=bool(single and posixpath.splitext(single.path)[1].lower() == '.md'), callbacks={
+                'reload': guarded(lambda: panel.synchronize(single) if single else panel.refresh()),
+                'set_base': guarded(lambda: panel.navigate(single.path), bool(single)),
+                'up': guarded(panel.up, base != '/'),
+                'root': guarded(lambda: panel.navigate('/'), base != '/'),
+                'new_file': guarded(lambda: self.new(single), bool(single and writable)),
+                'new_directory': guarded(lambda: self.new(single, True), bool(single and writable)),
+                'preview': guarded(lambda: self.preview(single), bool(single and regular)),
+                'open_with': guarded(lambda: self.open(single, choose_app=True), bool(single and regular)),
+                'copy_path': guarded(lambda: QApplication.clipboard().setText('\n'.join(e.path for e in entries))),
+                'copy_relative_path': guarded(lambda: QApplication.clipboard().setText('\n'.join(posixpath.relpath(e.path, base) for e in entries))),
+                'delete': guarded(lambda: self.delete(entries), can_delete),
+            })
+        menu.addSeparator()
+        def action(title, callback, enabled=True):
+            item = menu.addAction(title)
+            operation = guarded(callback, enabled)
+            item.setEnabled(operation is not None)
+            if operation:
+                item.triggered.connect(lambda _=False: operation())
+            return item
         if len(entries) == 1:
             entry = entries[0]
             if entry.kind == 'directory':
-                new = menu.addMenu('新建')
-                new.setEnabled(not panel.busy and writable)
-                for title, directory in [('文件…', False), ('目录…', True)]:
-                    item = new.addAction(title)
-                    item.triggered.connect(lambda _=False, directory=directory: self.new(entry, directory) if context == panel.context() else None)
-                menu.addSeparator()
                 reason = panel.upload_block_reason(entry)
                 upload = action('上传…', lambda: self.upload(entry), not reason)
                 upload.setToolTip(reason or ('导入图片或视频到相册；同名文件覆盖前确认' if entry.path == PHOTO_IMPORT_ROOT
@@ -51,16 +69,12 @@ class DeviceFileActions(QObject):
             else:
                 opened = action('打开', lambda: self.open(entry), regular)
                 opened.setToolTip('下载本地副本后，使用系统按后缀名关联的应用打开')
-                choose = action('用…打开', lambda: self.open(entry, choose_app=True), regular)
-                choose.setToolTip('选择本次打开文件使用的 Windows 应用')
-                action('内部预览', lambda: self.preview(entry), regular)
+                if posixpath.splitext(entry.path)[1].lower() != '.md':
+                    action('内部预览', lambda: self.preview(entry), regular)
         action('保存为…', lambda: self.save(entries), regular and actual)
-        action('删除…', lambda: self.delete(entries), can_delete)
         if len(entries) == 1:
             entry = entries[0]
             menu.addSeparator()
-            action('同步', lambda: panel.synchronize(entry))
-            action('复制地址', lambda: QApplication.clipboard().setText(entry.path))
             favorite = entry.path in panel.locations.read(panel.device, panel.bundle)['favorites']
             action('取消收藏' if favorite else '收藏', lambda: panel.favorite(entry.path))
             if panel.device.platform == 'harmony' and not panel.bundle and is_media_path(entry.path):

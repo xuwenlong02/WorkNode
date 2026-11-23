@@ -14,9 +14,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, pyqtSignal, QProcess, QTimer
 
 from models.data_models import Project, WorkStep, WorkStatus
-from core.project.project_manager import (
-    load_project, clone_project_repo,
-)
+from core.project.project_manager import load_project
 from core.project.predefined_tasks import project_definition_document
 from config.settings import load_settings
 
@@ -28,7 +26,8 @@ from ui.pipeline_rules import pipeline_rules_revision, pipeline_skill_names
 from utils.helpers import to_posix_path
 from core.md_plugins.task_list import (
     STATUS_AI_DONE, STATUS_DONE, STATUS_IN_PROGRESS, find_task_for_flow,
-    parse_task_sections, parse_tasklist_fences, strip_flow_ref, strip_task_sections,
+    parse_task_sections, parse_tasklist_fences, status_label, strip_flow_ref,
+    strip_task_sections,
 )
 from core.ai_module.task_prompt import render_tasks_for_ai, tasks_for_ai
 from core.md_plugins.prompt_context import filter_plugin_content, task_prose
@@ -91,6 +90,9 @@ _PENDING_PROCESS_PROMPT = (
     "请从安装程序开始重新搭建环境（重新安装并启动被测应用），"
     "不要假设环境还保持提问时的原样。"
 )
+# 任务回填失败的红色标记（AI 输出预览渲染原生 HTML；用户拍板 2026-11-20：
+# 回填成功不打扰（任务清单状态可见），只报失败且标红）
+_TASK_FAIL_RED = '<span style="color:#e53935">{}</span>'
 # 待确认卡片恢复会话的历史压缩阈值（store 转录字节量，见
 # core.ai_module.session_store.session_history_bytes）：超过则以本地摘要续接**新会话**
 # （compact），不再 resume——重放超长历史会触发 400 max-length。
@@ -205,6 +207,41 @@ class LocalTaskRun:
     exec_context: tuple | None = None  # 输出固定归属启动时的文档/步骤
 
 
+def release_hypium_for_mirror(parent, manager=None) -> bool:
+    """投屏前让出本进程 hypium 会话占用的设备；返回 False 拦截本次投屏。
+
+    - 未占用：直接放行（多数场景零打扰）。
+    - AI 运行正在使用（run 活跃）：不打断运行，提示先停止或等待。
+    - 空闲占用（run 已结束但连接遗留，如上次测试未断开）：询问后断开
+      hypium 连接（恢复休眠 + 关驱动 + 释放租约）再放行。
+    """
+    from core.ai_module.mcp.hypium_tool import get_driver_manager
+    manager = manager or get_driver_manager()
+    try:
+        occupied = manager.lease_held
+    except Exception:  # noqa: BLE001 - 门禁失败不拦投屏
+        return True
+    if not occupied:
+        return True
+    if manager.run_active:
+        QMessageBox.information(
+            parent, '设备投屏',
+            'AI 运行正在通过 hypium 使用该设备。\n\n请先停止 AI 运行或等它结束后再投屏。')
+        return False
+    answer = QMessageBox.question(
+        parent, '设备投屏',
+        '上一次 AI 测试的 hypium 连接仍占用着该设备（会话已结束）。\n\n断开 hypium 连接并打开投屏？',
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        QMessageBox.StandardButton.No)
+    if answer != QMessageBox.StandardButton.Yes:
+        return False
+    try:
+        manager.close()  # 恢复休眠 + 关驱动 + 释放租约（幂等）
+    except Exception:  # noqa: BLE001 - close 内部已逐项兜底，释放有 stale 清理兜底
+        pass
+    return True
+
+
 class StartWorkPanel(QWidget):
     """开始工作界面（一个项目一个实例）— 组合 WorkTreeWidget、ScheduleEditor、AIAssistant
 
@@ -283,15 +320,14 @@ class StartWorkPanel(QWidget):
 
         top_layout.addStretch()
 
-        self.specifications_btn = QPushButton('规格开发 / 导入需求')
-        self.specifications_btn.setToolTip('导入 Markdown 或 Word 需求，整理规格、设计、任务并验证交付')
-        self.specifications_btn.clicked.connect(self._open_specifications)
-        top_layout.addWidget(self.specifications_btn)
-
         self.update_repo_btn = QPushButton("🔄 扫描项目")
-        self.update_repo_btn.setToolTip("执行 /init 扫描项目代码并更新 CLAUDE.md")
-        self.update_repo_btn.clicked.connect(self._update_project_repo)
+        self.update_repo_btn.setToolTip("使用 Spec Kit 扫描当前项目，生成默认项目配置；保留用户修改")
+        self.update_repo_btn.clicked.connect(self.scan_project)
         top_layout.addWidget(self.update_repo_btn)
+        self.device_mirror_btn = QPushButton('📱 设备投屏')
+        self.device_mirror_btn.setToolTip('在独立进程打开悬浮投屏窗口，可自由切换和操作其他界面')
+        self.device_mirror_btn.clicked.connect(self.open_device_mirror)
+        top_layout.addWidget(self.device_mirror_btn)
 
         # 每项目 AI 配置入口：编辑 <项目>/.worknode/settings.yaml
         self.ai_config_btn = QPushButton("⚙️ AI 配置")
@@ -340,6 +376,7 @@ class StartWorkPanel(QWidget):
         # 本地执行任务（`- ()`）的「▶ 本地执行」：宿主直接串行跑正文里的
         # exec 围栏（gitbash/powershell/wsl），整条任务不经 AI
         self.editor.task_run_requested.connect(self._on_task_run_requested)
+        self.editor.task_followup_requested.connect(self._on_task_followup_requested)
         # AI 协助按钮嵌入编辑器按钮栏
         self.ai_assistant = AIAssistant()
         self.ai_assistant.set_scope(self._ai_step_scope())
@@ -421,16 +458,6 @@ class StartWorkPanel(QWidget):
         workspace 后调用）；AI 调用/终端路由据此限定到本项目。"""
         self._workspace = workspace
         self.ai_assistant.set_client_key(workspace.key if workspace else None)
-
-    def _open_specifications(self):
-        if not self._require_project():
-            return
-        from ui.specification_controller import open_specification_workspace
-        from core.specifications.store import step_key
-        step = self.editor.current_step
-        return open_specification_workspace(self._project.local_path,self._main_window,self,
-            workspace_key=self._workspace.key if self._workspace else None,
-            step_binding=step_key(step) if step is not None else '')
 
     # ============================================================
     # 步骤选择 / 保存
@@ -572,6 +599,9 @@ class StartWorkPanel(QWidget):
     def _on_tree_create_subproject(self, step: WorkStep) -> None:
         if not self._project or not self._main_window or not self.editor.save_if_modified():
             return
+        if getattr(self, '_subproject_creation_pending', False):
+            self.log_signal.emit('正在复制子项目任务和会话，请等待完成。\n')
+            return
         from ui.components.create_subproject_dialog import CreateSubprojectDialog
         from core.project.subproject import create_subproject, task_snapshot
         current = self.editor.current_step
@@ -590,12 +620,31 @@ class StartWorkPanel(QWidget):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
-            child = create_subproject(self._project.local_path, dialog.directory(), document,
-                                      current.source_path, on_log=self.log_signal.emit)
-            self._main_window.open_project_dir(child.local_path)
-            self.log_signal.emit(f'已创建子项目：{child.local_path}，任务内容已复制。\n')
-        except Exception as error:
+            target = dialog.directory()
+        except (OSError, ValueError) as error:
             QMessageBox.warning(self, '创建子项目失败', str(error))
+            return
+        source, task_path = self._project.local_path, current.source_path
+        window = self._main_window
+        self._subproject_creation_pending = True
+        self.log_signal.emit('正在复制当前任务、工作流记录及关联 AI 会话…\n')
+        def finished(child):
+            from PyQt6 import sip
+            if isinstance(self, QWidget) and sip.isdeleted(self):
+                return
+            self._subproject_creation_pending = False
+            self._subproject_creation_worker = None
+            window.open_project_dir(child.local_path)
+            self.log_signal.emit(f'已创建子项目：{child.local_path}，任务及关联 AI 会话已独立复制。\n')
+        def failed(error):
+            from PyQt6 import sip
+            if isinstance(self, QWidget) and sip.isdeleted(self):
+                return
+            self._subproject_creation_pending = False
+            self._subproject_creation_worker = None
+            QMessageBox.warning(self, '创建子项目失败', str(error))
+        self._subproject_creation_worker = run_cpu(
+            lambda: create_subproject(source, target, document, task_path, on_log=self.log_signal.emit), finished, failed)
 
     def _fill_predefined_menu(self, menu) -> None:
         from core.project.predefined_tasks import project_definitions
@@ -1292,6 +1341,7 @@ class StartWorkPanel(QWidget):
         session_sink=None,
         on_finished=None,
         analysis_owner: str = '',
+        followup_receipts=None,
     ) -> None:
         """执行 AI 协助：构建提示词并调用 main_window.run_ai
 
@@ -1320,9 +1370,11 @@ class StartWorkPanel(QWidget):
         ``session_sink`` / ``on_finished``：透传 ``_dispatch_ai_run``（卡片链
         默认按 session_resume_id 自动挂 sink；显式传入者覆盖——压缩续接时
         resume id 为空但仍要把兄弟卡片改指新会话）。
-        """
-        print(f"[DEBUG] StartWorkPanel._run_ai_with_prompt: {user_input[:50]}...")
 
+        ``followup_receipts``：(receipts, instructions) 二元组——任务「💬 追问」
+        run 的回执协议（单任务、不做资格过滤，ai_done 的任务正是追问主对象）。
+        提供 I时**整体替换**标准 ``completion_request`` 的回执集；None = 走标准协议。
+        """
         # 解析命令
         clean_prompt, extra_args = self._parse_ai_command(user_input)
 
@@ -1418,9 +1470,12 @@ class StartWorkPanel(QWidget):
         )
 
         from core.ai_module.task_completion import completion_request, parse_completion_result
-        receipts, completion_prompt = completion_request(
-            editor_text if use_task_list and not is_no_step_cmd else "", full_prompt
-        )
+        if followup_receipts is not None:
+            receipts, completion_prompt = followup_receipts
+        else:
+            receipts, completion_prompt = completion_request(
+                editor_text if use_task_list and not is_no_step_cmd else "", full_prompt
+            )
         full_prompt += completion_prompt
         origin_project = self._project
         origin_step = step.title if step else ""
@@ -1457,10 +1512,12 @@ class StartWorkPanel(QWidget):
                       or getattr(self.editor, '_schedule_path', '') != origin_path):
                     reason = '项目或任务文件已切换'
                 if reason:
-                    emit(f'[任务回填] {reason}，未回填任务状态。\n')
+                    emit(_TASK_FAIL_RED.format(f'[任务回填] {reason}，未回填任务状态。') + '\n')
                     return
                 for notice in completion_report.notices:
-                    emit(f'[任务回填] {notice}\n')
+                    emit(_TASK_FAIL_RED.format(f'⛔ [任务回填] {notice}') + '\n')
+                backfilled = 0
+                failures = []
                 for task, conclusion in completion_report.completed:
                     rejected = []
                     try:
@@ -1472,10 +1529,15 @@ class StartWorkPanel(QWidget):
                         changed = False
                         rejected.append(f'写入失败：{exc}')
                     if changed:
-                        emit(f'📋 任务「{task.title}」→ AI完成，结论已回填\n')
+                        backfilled += 1
                     else:
                         detail = rejected[-1] if rejected else '任务未能写入，请检查目标任务列表'
-                        emit(f'[任务回填] 任务「{task.title}」未回填：{detail}。\n')
+                        failures.append(f'⛔ [任务回填] 任务「{task.title}」未回填：{detail}。')
+                for line in failures:
+                    emit(_TASK_FAIL_RED.format(line) + '\n')
+                if backfilled:
+                    # 成功回填只报一行汇总（状态在任务清单可见），失败才逐条红字
+                    emit(f'✅ 已回填 {backfilled} 个任务（AI完成）\n')
             finally:
                 if on_finished is not None:
                     on_finished(code, error_text)
@@ -1778,20 +1840,14 @@ class StartWorkPanel(QWidget):
         # 会话续接：用项目的 session_id，首次用 --session-id 指定，后续用 --resume 延续。
         # 若设置了分叉源，则 resume 该源会话并 fork 出新 id（继承其历史，老会话不变）
         from core.ai_module.main_sessions import main_session, remember_main_session
-        from core.ai_module.session_providers import session_provider
         current_session_id = self._project.session_id if self._project else ''
         project_session_id = main_session(project_dir, current_session_id, provider)
-        if current_session_id and current_session_id != project_session_id:
-            self.ai_output_signal.emit(f'🤖 切换到 {provider}，使用该服务的独立会话；原会话保留。\n')
         if session_sink is not None:
             # —— 流水线独立会话（@FLOW 哈希文件夹，core/flow_run_store）——
             # resume 自己文件夹里的会话 id（没有 = 新建），**永不碰项目主线**：
             # 不 resume/fork project.session_id、不写回指针、不消费
             # _force_new_session/_fork_source_session_id（一次性标志归主线）。
             # 会话说明行由 _on_flow_run_requested 起跑时一次性给出，逐节点不再刷。
-            if session_resume_id and (session_provider(project_dir, session_resume_id) or 'claude') != provider:
-                self.ai_output_signal.emit('🤖 该任务的旧会话属于另一 AI 服务，本次新建独立会话。\n')
-                session_resume_id = ''
             resume = bool(session_resume_id)
             fork_session = False
             session_id_for_run = session_resume_id or None
@@ -2028,7 +2084,11 @@ class StartWorkPanel(QWidget):
             on_finished = analysis_finished
         run_id = main_window.run_ai(
             user_prompt=user_prompt,
+            assistant=getattr(self, 'ai_assistant', None),
+            assistant_scope=run_options.get('_assistant_scope', ('source', analysis_owner) if analysis_owner else
+                                            getattr(getattr(self, 'ai_assistant', None), '_current_scope', None)),
             system_prompt=system_prompt,
+            project_root=project_dir,
             cwd=cwd_override or project_dir,
             add_dirs=add_dirs,
             on_result=on_result,
@@ -2363,7 +2423,7 @@ class StartWorkPanel(QWidget):
             emit(f"📋 任务「{pr.task_title}」→ 正在进行\n")
         # 整条流水线只在起跑/结束时切一次运行态（节点间不来回切）
         self.ai_assistant.add_run(
-            pr.pid, scope=('source', pr.analysis_owner),
+            pr.pid, scope=pr.run_options.get('_assistant_scope', ('source', pr.analysis_owner)),
             stop=lambda: self.stop_pipeline(pid=pr.pid),
         )
         self.editor.detail_preview.update_flow_pipeline_state(
@@ -2688,9 +2748,9 @@ class StartWorkPanel(QWidget):
             )
 
     def _on_pipeline_finished(self, pr: PipelineRun, reason: str, ok: bool) -> None:
-        # ok=False 有两种收场（用户拍板「验收不通过最后汇报就行了」）：① 计划已
+        # ok=False 有两种收场：① 非阻塞失败后，计划已
         # 全部尝试、但有节点未通过验收（completed_all ∧ failures → ⚠️ warn 态，
-        # 失败节点仍「正在进行」、可再点 ▶ 续跑）；② 被守卫/用户打断（⛔ halted）。
+        # 失败节点仍「正在进行」、可再点 ▶ 续跑）；② 阻塞或被守卫/用户打断（⛔ halted）。
         runner = pr.runner
         failures = runner.failures if runner is not None else []
         partial = bool(failures) and runner is not None and runner.completed_all
@@ -2719,12 +2779,16 @@ class StartWorkPanel(QWidget):
         # 人工验证了。
         if ok and pr.task_title:
             conclusion = (pr.final_result or reason).strip()
+            rejected = []
             if self.editor.set_task_ai_result(
-                pr.task_title, conclusion, step_title=pr.origin_step
+                pr.task_title, conclusion, step_title=pr.origin_step,
+                on_rejected=rejected.append,
             ):
+                pass  # 回填成功不打扰（✅ 完成横幅已有、任务清单状态可见，2026-11-20 拍板）
+            else:
+                detail = rejected[-1] if rejected else '任务未能写入，请检查目标任务列表'
                 self._pipeline_log(pr,
-                    f"📋 任务「{pr.task_title}」→ AI完成，结论已回填\n"
-                )
+                    _TASK_FAIL_RED.format(f'⛔ [任务回填] 任务「{pr.task_title}」未回填：{detail}。') + '\n')
         self.ai_assistant.remove_run(pr.pid)
         self._pipelines.pop(pr.pid, None)
 
@@ -2779,7 +2843,17 @@ class StartWorkPanel(QWidget):
 
     def scan_project(self) -> None:
         """🔄 扫描项目（与面板内按钮同一实现）。"""
-        self._update_project_repo()
+        self._scan_project_defaults()
+
+    def open_device_mirror(self) -> None:
+        from ui.mirror_process import launch_mirror
+        if not release_hypium_for_mirror(self):
+            return
+        project = self._project.local_path if self._project else ''
+        try:
+            launch_mirror(project)
+        except OSError as error:
+            QMessageBox.warning(self, '无法打开设备投屏', str(error))
 
     def open_ai_config(self, initial_page: str = "") -> None:
         """⚙️ AI 配置（initial_page 可直达导航页，如「技能」）。"""
@@ -3742,7 +3816,7 @@ class StartWorkPanel(QWidget):
             prompt_parts.append("（未配置知识库）")
 
         # 2.5 项目规格（规格要求与约束）：来自每项目 AI 配置「项目规格」，用于规范本项目。
-        # 上下文清单可编辑/覆盖：curated.project_spec 非 None 时用它（空串=不带规格）。
+        # 此处为任务背景/补充规格；共用执行层仍独立注入磁盘上的完整项目固定约束。
         if curated and curated.project_spec is not None:
             spec = curated.project_spec
         else:
@@ -3986,45 +4060,104 @@ class StartWorkPanel(QWidget):
         return "\n".join(result)
 
     # ============================================================
-    # 项目更新 / 终端同步
+    # 项目扫描 / 终端同步
     # ============================================================
 
-    def _update_project_repo(self) -> None:
-        if not self._project:
+    def _scan_project_defaults(self) -> None:
+        if not self._project or not self._project.local_path:
             QMessageBox.information(self, "提示", "请先选择一个项目")
             return
-        if not self._project.url:
-            QMessageBox.information(self, "提示", "该项目没有配置 Git URL，无法更新")
+        from core.specifications.project_defaults import scan_revision, save_defaults
+        from ui.components.project_defaults_dialog import ProjectDefaultsDialog
+        import yaml
+        project_dir = self._project.local_path
+        try:
+            expected = scan_revision(project_dir)
+        except (OSError, ValueError, yaml.YAMLError) as error:
+            QMessageBox.warning(self, '无法扫描项目', str(error))
             return
-
-        self.log_signal.emit(f"开始扫描项目 '{self._project.name}' ...\n")
-        ok = clone_project_repo(
-            self._project.local_path, self._project.url
-        )
-        if ok:
-            self.log_signal.emit(f"项目 '{self._project.name}' 扫描完成\n")
-
-            def on_log(msg: str) -> None:
-                self.ai_output_signal.emit(f"[Claude 初始化] {msg}\n")
-
-            self._project = load_project(
-                self._project.local_path, on_log=on_log
-            )
-            if self._project:
-                self._ai_session_started = bool(self._project.session_id)
-                self.work_tree.build(
-                    self._project.name, self._project.root_step
-                )
-        else:
-            self.log_signal.emit(
-                f"项目 '{self._project.name}' 扫描失败，请查看日志\n"
-            )
-            QMessageBox.warning(
-                self, "提示",
-                "项目更新失败，请检查 Git URL 和网络连接",
-            )
+        self.log_signal.emit('开始只读扫描项目，使用 Spec Kit 生成默认项目配置…\n')
+        provider = self.ai_assistant.get_run_options().get('provider', 'claude')
+        dialog = ProjectDefaultsDialog(project_dir, ai_config.load_config(project_dir), self, provider=provider)
+        try:
+            if not dialog.exec():
+                self.log_signal.emit('已取消扫描，项目配置未修改。\n')
+                return
+            config, updated, preserved = save_defaults(project_dir, dialog.generated, expected)
+            self.log_signal.emit(f'项目扫描完成：生成 {len(updated)} 项默认配置，保留 {len(preserved)} 项用户配置。\n')
+            if self._project and self._project.local_path == project_dir:
+                self._ai_cfg = config
+                self._sync_ai_window_choices()
+                self._open_ai_config('项目配置')
+        except (OSError, ValueError, yaml.YAMLError) as error:
+            QMessageBox.warning(self, '扫描结果未保存', str(error))
+        finally:
+            dialog.deleteLater()
 
     # ---- 本地执行任务（`- ()`）：宿主直接跑正文里的 exec 围栏，整条不经 AI ----
+
+    def _on_task_followup_requested(self, title: str) -> None:
+        """任务卡「💬 追问」（2026-11-21）：对一个任务继续提问，AI 处理后自动回填结论+更新状态。
+
+        链路：卡片按钮 → task_followup_requested → 这里 → 问用户追问内容（对话框里
+        可见上一轮 AI 回复）→ 置「进行中」→ 以**追问回执协议**发起 run（单任务、
+        不做资格过滤——ai_done 的任务正是追问的主对象）；AI 的 WB_TASK_RESULT
+        回执走既有 ``task_result``/``task_finished`` 链自动写回。
+        """
+        from PyQt6.QtWidgets import QInputDialog
+        if not self._require_project():
+            return
+        if self._any_run_alive():
+            self.ai_output_signal.emit(
+                "⏳ 本项目 AI 或流水线正在运行，请等它跑完后再追问\n")
+            return
+        try:
+            text = self.editor.editor_text
+            matches = [t for t in parse_task_sections(text) + parse_tasklist_fences(text)
+                       if t.title == title]
+        except Exception:  # noqa: BLE001
+            matches = []
+        if len(matches) != 1:
+            self.ai_output_signal.emit(
+                f"[追问] 未找到（或存在多个同名）标题为「{title}」的任务，请刷新后重试\n")
+            return
+        task = matches[0]
+        if task.local:
+            self.ai_output_signal.emit("[追问] 本地执行任务不适用追问（它不经 AI）\n")
+            return
+        from core.md_plugins.tasklist_edit import split_task_conclusion
+        plain_body, conclusion, _block = split_task_conclusion(task.body)
+        previous = (conclusion or '').strip()
+        question, accepted = QInputDialog.getMultiLineText(
+            self, f'追问「{title}」',
+            ('上一轮 AI 回复：\n' + (previous[:400] + ('…' if len(previous) > 400 else '')
+                                    if previous else '（尚无回复）'))
+            + '\n\n请输入追问内容：', '')
+        question = question.strip()
+        if not accepted or not question:
+            return
+        # 置进行中（可见性）→ 重取最新任务快照作回执期望值（状态变了，旧快照会被
+        # 陈旧守卫拒绝）；run 期间用户再改任务 → 守卫拒绝并红字说明，宁可不写也不错写
+        if task.status not in (STATUS_IN_PROGRESS,):
+            self.editor.set_task_status(title, STATUS_IN_PROGRESS)
+        text = self.editor.editor_text
+        task = next(t for t in parse_task_sections(text) + parse_tasklist_fences(text)
+                    if t.title == title)
+        from core.ai_module.task_completion import followup_request
+        receipts, completion_prompt = followup_request(task)
+        prompt = (
+            f"💬 追问任务「{title}」\n\n"
+            "这是对既有任务的追问：结合任务原文、上一轮 AI 回复和下面的追问内容继续处理，"
+            "最终答复末尾按回执协议输出该任务的 WB_TASK_RESULT（conclusion 写合并了本次"
+            "追问结果的最新结论，将整体替换旧结论）。\n\n"
+            f"【任务原文】\n### {task.title}\n@STATUS {status_label(task.status)}\n"
+            + (f"{plain_body.rstrip()}\n" if plain_body.strip() else '')
+            + (f"\n【上一轮 AI 回复】\n{previous}\n" if previous else '')
+            + f"\n【追问内容】\n{question}\n"
+        )
+        self.ai_output_signal.emit(f"💬 已发起对「{title}」的追问…\n")
+        self._run_ai_with_prompt(prompt, no_step_required=True,
+                                 followup_receipts=(receipts, completion_prompt))
 
     def _on_task_run_requested(self, title: str) -> None:
         """预览里本地任务卡片的「▶ 本地执行」按钮。

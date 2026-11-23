@@ -1,0 +1,15 @@
+{
+  "target": "/mnt/e/WorkBuddy/df_auction_r",
+  "sha256": "b31eafd5068b450929133365f071fc2d0dedc7a8a5b80f9c81da44ce4008290c",
+  "size": 12202759,
+  "producer": "GNU binutils through WSL (supplementary evidence; not REA)",
+  "execution": false,
+  "defined_function_symbols": 8728,
+  "distinct_function_addresses": 7374,
+  "compilation_units": 66,
+  "auction_function_symbols": 1166,
+  "limitations": [
+    "Assembly and symbol inventories are not decompiled pseudocode.",
+    "DWARF source paths do not imply original source file contents are embedded."
+  ]
+}

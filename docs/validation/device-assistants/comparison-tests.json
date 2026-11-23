@@ -1,0 +1,21 @@
+{
+  "date": "2026-10-17",
+  "status": "passed",
+  "tests": {
+    "test_android_mirroring.py": 7,
+    "test_device_mirroring.py": 17,
+    "test_device_comparison.py": 14,
+    "test_device_management*.py": 21,
+    "test_development_pages.py": 6
+  },
+  "total": 65,
+  "coreStructure": "passed",
+  "compile": "passed",
+  "pyav": "17.1.0",
+  "actualCodecAndTcp": true,
+  "androidAdbAndProcessInTests": "simulated",
+  "hardwareDiscovery": {"harmony": 1, "android": 0},
+  "deviceTouchPerformed": false,
+  "mixedPlatformHardwareValidation": "not performed: no Android device available",
+  "semanticSelectorWorkflow": "not implemented; documented extension"
+}

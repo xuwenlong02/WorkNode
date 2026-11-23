@@ -120,7 +120,7 @@ class ImportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/'old.doc'
             path.write_bytes(b'fixture')
-            with patch('core.documents.importing.shutil.which',return_value=None),patch.object(Path,'is_file',return_value=False):
+            with patch('core.documents.office.shutil.which',return_value=None),patch.object(Path,'is_file',return_value=False):
                 with self.assertRaisesRegex(ValueError,'另存为 .docx'):
                     read_import(path)
 

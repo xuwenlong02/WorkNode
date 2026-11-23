@@ -57,7 +57,7 @@ class FakeSignal:
     def __init__(self):
         self._slots = []
 
-    def connect(self, slot):
+    def connect(self, slot, *args):
         self._slots.append(slot)
 
 
@@ -81,6 +81,7 @@ class FakeWeb(QWidget):
         self.loadStarted = FakeSignal()
         self.loadFinished = FakeSignal()
         self.renderProcessTerminated = FakeSignal()
+        self.examples_requested = FakeSignal()
         self.loaded_html: list[str] = []
 
     def page(self):
@@ -122,6 +123,8 @@ class FakeChannel:
 
 mdp.QWebEngineView = FakeWeb
 mdp.QWebChannel = FakeChannel
+import ui.components.diagram_web_view as _diagram_view
+_diagram_view.DiagramWebView = FakeWeb
 
 # _init_ui 里 from ui.preview_link_page import PreviewLinkPage 是**真 QWebEnginePage**，
 # 不在 mdp 桩覆盖面内——不换掉的话 offscreen 下构造即原生中止（exit 127）。
@@ -146,6 +149,9 @@ def last_js(md) -> str:
 
 
 def loaded(md) -> str:
+    if md.web.loaded_html and md.web.loaded_html[-1].startswith('URL:'):
+        with open(md._temp_html_path, encoding='utf-8') as stream:
+            return stream.read()
     return md.web.loaded_html[-1] if md.web.loaded_html else ""
 
 

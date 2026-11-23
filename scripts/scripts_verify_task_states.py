@@ -4,7 +4,7 @@
 1. 状态解析（规范字符 + 别名 + 本地执行 `- ()`）与 status_mark 写回规范字符
 2. `<!-- /tasks -->` / `<!-- /任务列表 -->` 结束标记：其后的内容不再被吞进任务章节
 3. toggle_task_status_in_text 全状态写回
-4. render_tasks_for_ai 只发送待处理 AI 任务（AI完成/已完成/本地执行均不投递）
+4. render_tasks_for_ai 只发送待处理 AI 任务（阻塞/AI完成/已完成/本地执行均不投递）
 5. _build_task_list_html 状态下拉框（直选目标状态，非循环点击）与统计行
 6. 页面模板注入的 TASK_STATUS_ORDER/LABELS 与 core.STATUS_ALL 一致
 7. update_task_item_status 就地更新 DOM（不整页重渲，保持滚动位置）
@@ -272,11 +272,11 @@ out = render_tasks_for_ai(tl.parse_task_sections(md_ai))
 assert "**尚未解决**" in out and "未解决任务" in out, out
 assert "**正在进行中**" in out and "进行中任务" in out, out
 assert "AI完成任务" not in out, out
-assert "**阻塞中**" in out and "阻塞任务" in out, out
+assert "阻塞任务" not in out, out
 assert "已解决任务" not in out, out
 # @STATUS 行带新标签
-assert "@STATUS 进行中" in out and "@STATUS AI完成" not in out and "@STATUS 阻塞" in out, out
-print("[OK] render_tasks_for_ai 只发送未开始/进行中/阻塞的 AI 任务")
+assert "@STATUS 进行中" in out and "@STATUS AI完成" not in out and "@STATUS 阻塞" not in out, out
+print("[OK] render_tasks_for_ai 只发送未解决/进行中的 AI 任务")
 
 # ── 5. _build_task_list_html 状态下拉框 ──
 pv = build_preview()

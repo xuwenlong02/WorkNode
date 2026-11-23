@@ -1,8 +1,8 @@
-"""工作产出 hub：项目选择 + 三类文档入口。
+"""工作产出 hub：项目选择、文档、代码地图和模板文件入口。
 
 - 顶栏：项目 combo（选择项目）+ 🔄 刷新 + 状态行（``#mutedText`` 主题化）；
-- 首页：三张 ``DocEntryCard``，文件列表留在各文档子页内；
-- 三页 slot：每页「← 返回」+ 标题 + 懒构造的子页（``_ensure_page`` 首入才建，
+- 首页：多行 ``DocEntryCard``，文件列表留在各文档子页内；
+- 子页 slot：每页「← 返回」+ 标题 + 懒构造的子页（``_ensure_page`` 首入才建，
   控制构造期 WebEngine 数）；
 - ``set_workspace`` 跟随开始工作的当前项目，手选项目作为后备；
 - ``_apply_project_selection`` 对已构造子页广播 ``set_project``，
@@ -12,12 +12,14 @@
 import os
 from collections import Counter
 
-from PyQt6.QtCore import QSignalBlocker, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QSignalBlocker, Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QComboBox,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -31,13 +33,20 @@ from ui.work_products.ai_runner import ProductsAIRunner
 from ui.work_products.artifacts_page import ArtifactsPage
 from ui.work_products.doc_page import DocPageWidget
 from ui.work_products.vertical_reader import VerticalReader
+from ui.work_products.display import ProductsDisplay
+from ui.work_products.display_controls import DisplayControls
+from ui.work_products.review_workspace import ReviewWorkspace
 
 # 页定义: (kind, 图标, 标题, 描述)
 PAGE_DEFS = [
     ("requirements", "📋", "需求概要设计", "需求规格 · 用户故事 · 业务流程图"),
     ("design", "📐", "开发设计文档", "模块划分 · 接口契约 · 时序与数据模型"),
     ("artifacts", "📦", "开发产物", "变更清单 · PR 记录 · 运行产出"),
+    ("code_map", "🗺️", "代码理解", "AI 分层架构 · 按粒度缩放 · 数据走向"),
+    ("templates", "📑", "按模板生成文件", "Word · PPT · Excel · CSV · Markdown"),
+    ("animation", "🎬", "动画讲解", "指定功能点 · 手绘配音视频 · Token 消耗 · 直接播放"),
 ]
+DOCUMENT_KINDS = ('requirements', 'design', 'artifacts')
 
 
 def _project_key(path):
@@ -62,6 +71,9 @@ class WorkProductsPanel(QWidget):
         self.ai_runner = ProductsAIRunner(main_window)
         self.vertical_reader = VerticalReader(self)
         self._setup_ui()
+        self.display = ProductsDisplay(self)
+        self.display_controls = DisplayControls(self)
+        self.ai_runner.reviews_changed.connect(self._reviews_changed)
 
     # ------------------------------------------------------------------
     # UI 组装
@@ -93,14 +105,21 @@ class WorkProductsPanel(QWidget):
         refresh_btn.clicked.connect(self._load_projects)
         top_layout.addWidget(refresh_btn)
 
+        self.btn_review = QPushButton('评审模式')
+        self.btn_review.setCheckable(True)
+        self.btn_review.setToolTip('所有工作产出页面共用文件评审、AI 结论与人工验收')
+        self.btn_review.toggled.connect(self._toggle_review)
+        top_layout.addWidget(self.btn_review)
+
         self.status_label = QLabel("请选择项目")
         self.status_label.setObjectName("mutedText")
-        top_layout.addWidget(self.status_label)
+        self.status_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        top_layout.addWidget(self.status_label, 1)
 
         top_layout.addStretch()
         main_layout.addWidget(self.project_header)
 
-        # 页栈：卡片页 + 三页 slot
+        # 页栈：卡片页 + 懒加载的功能页
         self.stack = QStackedWidget()
         self.stack.addWidget(self._build_cards_page())
 
@@ -110,15 +129,24 @@ class WorkProductsPanel(QWidget):
             self._page_indices[kind] = self.stack.addWidget(slot)
             self._page_bodies[kind] = body
 
+        self.review_workspace = ReviewWorkspace()
+        self.review_workspace.changed.connect(self._reviews_changed)
+        self.review_workspace.analyze_requested.connect(self._start_review_task)
+        self.review_workspace.exit_requested.connect(lambda: self.btn_review.setChecked(False))
+        self.review_workspace.setFixedWidth(360)
+        self.review_workspace.hide()
         main_layout.addWidget(self.stack, 1)
 
         # 滚动包装（与拆分前一致的整页滚动）
-        outer = QVBoxLayout(self)
+        outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(wrap_scroll(content))
+        self.scroll = wrap_scroll(content)
+        self.scroll.viewport().installEventFilter(self)
+        outer.addWidget(self.scroll, 1)
+        outer.addWidget(self.review_workspace)
 
     def _build_cards_page(self) -> QWidget:
-        """卡片入口页：标题 + 提示 + 三卡片一行"""
+        """卡片入口页：随可用宽度排列，铺满模式等宽伸展。"""
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(24, 16, 24, 24)
@@ -132,16 +160,69 @@ class WorkProductsPanel(QWidget):
         hint.setObjectName("mutedText")
         layout.addWidget(hint)
 
-        row = QHBoxLayout()
-        row.setSpacing(12)
-        for kind, icon, card_title, desc in PAGE_DEFS:
+        self.cards_page = page
+        self.cards_grid = QGridLayout()
+        self.cards_grid.setSpacing(12)
+        self.cards = []
+        self._cards_layout_key = None
+        for index, (kind, icon, card_title, desc) in enumerate(PAGE_DEFS):
             card = DocEntryCard(icon, card_title, desc)
             card.clicked.connect(lambda k=kind: self._enter_page(k))
-            row.addWidget(card)
-        row.addStretch(1)
-        layout.addLayout(row)
+            self.cards.append(card)
+            self.cards_grid.addWidget(card, index//3, index%3)
+        layout.addLayout(self.cards_grid)
         layout.addStretch(1)
         return page
+
+    def _layout_cards(self):
+        if not hasattr(self, 'scroll'):
+            return
+        fill = self.display.fill if hasattr(self, 'display') else True
+        margins = self.cards_page.layout().contentsMargins()
+        outer = self._content.layout().contentsMargins()
+        width = self.scroll.viewport().width() - margins.left() - margins.right() - outer.left() - outer.right()
+        spacing = self.cards_grid.spacing()
+        columns = max(1, min(3, (width + spacing) // (DocEntryCard.CARD_WIDTH + spacing)))
+        key = columns, fill
+        if key == self._cards_layout_key:
+            return
+        self._cards_layout_key = key
+        while self.cards_grid.count():
+            self.cards_grid.takeAt(0)
+        for column in range(4):
+            self.cards_grid.setColumnStretch(column, 1 if fill and column < columns else 0)
+        if not fill:
+            self.cards_grid.setColumnStretch(columns, 1)
+        for index, card in enumerate(self.cards):
+            card.set_fill_width(fill)
+            alignment = Qt.AlignmentFlag(0) if fill else Qt.AlignmentFlag.AlignLeft
+            self.cards_grid.addWidget(card, index // columns, index % columns, alignment)
+
+    def eventFilter(self, watched, event):
+        if hasattr(self, 'scroll') and watched is self.scroll.viewport() and event.type() == QEvent.Type.Resize:
+            self._layout_cards()
+        return super().eventFilter(watched, event)
+
+    def _toggle_vertical(self, enabled):
+        if enabled:
+            self._expand_file_view(self._current_viewer())
+        else:
+            self.restore_file_view()
+
+    def _current_viewer(self):
+        return self._pages.get(next((kind for kind, index in self._page_indices.items()
+                                    if index == self.stack.currentIndex()), ''))
+
+    def _display_target(self):
+        viewer = self._current_viewer()
+        if viewer is None:
+            return self.stack.currentWidget()
+        if isinstance(viewer, ArtifactsPage):
+            viewer = viewer.tabs.currentWidget()
+        if isinstance(viewer, DocPageWidget):
+            return viewer.tabs.currentWidget()
+        tabs = getattr(viewer, 'tabs', None)
+        return tabs.currentWidget() if tabs is not None else viewer
 
     def _build_page_slot(self, title: str):
         """子页 slot：返回按钮行 + 懒构造子页容器"""
@@ -177,6 +258,8 @@ class WorkProductsPanel(QWidget):
         """返回卡片入口页"""
         self.restore_file_view()
         self.stack.setCurrentIndex(0)
+        self.scroll.verticalScrollBar().setValue(0)
+        self._sync_review_target()
 
     def _enter_page(self, kind: str) -> None:
         """进入指定子页（懒构造）"""
@@ -184,6 +267,8 @@ class WorkProductsPanel(QWidget):
         existing = kind in self._pages
         page = self._ensure_page(kind)
         self.stack.setCurrentIndex(self._page_indices[kind])
+        self.scroll.verticalScrollBar().setValue(0)
+        self._sync_review_target()
         if existing and (refresh := getattr(page, 'refresh_files', None)):
             refresh()
 
@@ -192,7 +277,17 @@ class WorkProductsPanel(QWidget):
         if kind in self._pages:
             return self._pages[kind]
 
-        if kind == "artifacts":
+        if kind == 'animation':
+            from .animation_page import AnimationPage
+            page = AnimationPage(main_window=self._main_window)
+            page.check_environment()
+        elif kind == 'code_map':
+            from .code_map_page import CodeMapPage
+            page = CodeMapPage(main_window=self._main_window, ai_runner=self.ai_runner)
+        elif kind == 'templates':
+            from .template_page import TemplateFilesPage
+            page = TemplateFilesPage(main_window=self._main_window, ai_runner=self.ai_runner)
+        elif kind == "artifacts":
             page: QWidget = ArtifactsPage(main_window=self._main_window,
                                           ai_runner=self.ai_runner)
         else:
@@ -212,20 +307,122 @@ class WorkProductsPanel(QWidget):
 
         self._page_bodies[kind].layout().addWidget(page, 1)
         self._pages[kind] = page
-        request = getattr(page,'vertical_view_requested',None)
-        if request is not None:
-            request.connect(self._expand_file_view)
-
+        document_page = page.doc_page if isinstance(page, ArtifactsPage) else page
+        review = getattr(document_page, 'review', None)
+        if review is not None:
+            review.bar.hide()
+            review.mode.setChecked(self.btn_review.isChecked())
+            review.changed.connect(self._reviews_changed)
+            review.document_changed.connect(lambda path, owner=page: self._review_target_changed(owner, path))
+        editor = getattr(page, 'editor', None)
+        if editor is not None:
+            editor.active_file_changed.connect(lambda path, owner=page: self._review_target_changed(owner, path))
+        signal = getattr(page, 'review_file_changed', None)
+        if signal is not None:
+            signal.connect(lambda path, owner=page: self._review_target_changed(owner, path))
+        if tabs := getattr(page, 'tabs', None):
+            tabs.currentChanged.connect(lambda _index: self._sync_review_target())
         # 已选项目时用当前上下文补喂
         if self._current_project_dir or self._current_project:
             page.set_project(self._current_project_dir, self._current_project)
         return page
+
+    def _toggle_review(self, enabled):
+        self.btn_review.setText('退出评审' if enabled else '评审模式')
+        self.review_workspace.setVisible(enabled)
+        for root in self._pages.values():
+            page = root.doc_page if isinstance(root, ArtifactsPage) else root
+            if review := getattr(page, 'review', None):
+                review.mode.setChecked(enabled)
+        if enabled:
+            self.review_workspace.refresh()
+            self._sync_review_target()
+        self._layout_cards()
+
+    def _review_target_changed(self, owner, path):
+        if owner is self._current_viewer():
+            previous = self.review_workspace.current_file
+            self._sync_review_target()
+            if previous != self.review_workspace.current_file and self.btn_review.isChecked():
+                self.review_workspace.refresh()
+
+    def _sync_review_target(self):
+        page = self._current_viewer()
+        if isinstance(page, ArtifactsPage):
+            page = page.tabs.currentWidget()
+        tabs = getattr(page, 'tabs', None)
+        output = getattr(tabs.currentWidget(), '_ai_output_path', '') if tabs is not None else ''
+        if output:
+            path = output
+        elif review := getattr(page, 'review', None):
+            path = review.path
+        elif editor := getattr(page, 'editor', None):
+            path = getattr(editor, 'current_path', '')
+        elif getter := getattr(page, 'review_file', None):
+            path = getter()
+        else:
+            path = ''
+        self.review_workspace.set_current_file(path)
+
+    def _reviews_changed(self, project):
+        if project != self._current_project_dir:
+            return
+        if self.btn_review.isChecked():
+            self.review_workspace.refresh()
+        for root in self._pages.values():
+            page = root.doc_page if isinstance(root, ArtifactsPage) else root
+            if review := getattr(page, 'review', None):
+                review.load(review.project, review.path, review.source)
+
+    def _start_review_task(self):
+        from core.documents.review_tasks import pending_reviews
+        from ui.work_products.ai_requests import run_file_edit
+        project = self._current_project_dir
+        if not project:
+            return
+        page = self._current_viewer()
+        if page is None:
+            self._enter_page('requirements')
+            page = self._current_viewer()
+        if isinstance(page, ArtifactsPage):
+            page = page.doc_page
+        def confirmed(instruction, permission, options):
+            if self._current_project_dir != project:
+                return
+            try:
+                batch = pending_reviews(project)
+                if not batch:
+                    raise ValueError('没有未解决或进行中的评审；等待人工验收和阻塞项不会重复提交')
+                def refreshed():
+                    if isinstance(page, DocPageWidget):
+                        page.refresh_files(keep=page._current_file)
+                    elif hasattr(page, '_files_modified'):
+                        page._files_modified()
+                    else:
+                        page.refresh_files()
+                run_file_edit(page, instruction, permission, options, files=tuple(batch), review_batch=batch,
+                              on_finished=refreshed)
+            except (OSError, ValueError) as error:
+                self.status_label.setText(str(error))
+        page.ai_assistant.request_execution('文件评审 · 仅分析未解决项', confirmed)
 
     def _refresh_directory_pages(self, project_dir, origin):
         if project_dir == self._current_project_dir:
             for page in self._pages.values():
                 if page is not origin and (refresh := getattr(page, 'refresh_files', None)):
                     refresh()
+
+    def confirm_close(self):
+        return all(page.confirm_close() for page in self._pages.values() if hasattr(page, 'confirm_close'))
+
+    def shutdown(self):
+        self.display_controls.poll_timer.stop()
+        self.display_controls.dismiss()
+        self.restore_file_view()
+        self.display.restore()
+        for page in self._pages.values():
+            if hasattr(page, 'shutdown'):
+                page.shutdown()
 
     def restore_file_view(self):
         self.vertical_reader.restore()
@@ -235,9 +432,15 @@ class WorkProductsPanel(QWidget):
             return [tabs.tabBar()]+[widget for corner in (Qt.Corner.TopLeftCorner,Qt.Corner.TopRightCorner)
                 if (widget:=tabs.cornerWidget(corner)) is not None]
         slot = self.stack.currentWidget()
-        hide = [self.project_header,slot.header]
-        layouts = [self._content.layout(),slot.layout(),viewer.layout()]
+        hide = [self.project_header]
+        if header := getattr(slot, 'header', None):
+            hide.append(header)
+        layouts = [self._content.layout(),slot.layout()]
         splitters = []
+        if viewer is None:
+            self.vertical_reader.enter(slot,self.stack,hide=hide,layouts=layouts)
+            return
+        layouts.append(viewer.layout())
         root = next((page for page in self._pages.values() if page is viewer or page.isAncestorOf(viewer)),viewer)
         if root is not viewer:
             hide += tab_chrome(root.tabs)
@@ -246,7 +449,7 @@ class WorkProductsPanel(QWidget):
             target = viewer.tabs
             hide += [viewer.header,viewer.review.bar,viewer.count_label,viewer.directory_picker,*tab_chrome(target)]
             splitters.append(viewer.splitter)
-        else:
+        elif isinstance(viewer, ArtifactsPage):
             target = viewer.tabs
             hide += tab_chrome(target)
             if target.currentWidget() is viewer.doc_page:
@@ -254,6 +457,15 @@ class WorkProductsPanel(QWidget):
                 hide += [doc.header,doc.review.bar,doc.count_label,doc.directory_picker,*tab_chrome(doc.tabs)]
                 layouts.append(doc.layout())
                 splitters.append(doc.splitter)
+        else:
+            target = viewer.tabs
+            hide += tab_chrome(target)
+            if header := getattr(viewer, 'header', None):
+                hide.append(header)
+            hide += [getattr(viewer, name) for name in ('status', 'scope', 'breadcrumbs')
+                     if isinstance(getattr(viewer, name, None), QWidget)]
+            if splitter := getattr(viewer, 'splitter', None):
+                splitters.append(splitter)
         self.vertical_reader.enter(root,target,hide=hide,layouts=layouts,splitters=splitters)
 
     # ------------------------------------------------------------------
@@ -338,5 +550,7 @@ class WorkProductsPanel(QWidget):
         project_name = os.path.basename(project_dir) or project_dir
         self._current_project = project_name
         self._current_project_dir = project_dir
+        self.review_workspace.set_project(project_dir)
         for page in self._pages.values():
             page.set_project(project_dir, project_name)
+        self._sync_review_target()

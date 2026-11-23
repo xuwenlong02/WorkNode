@@ -1,0 +1,28 @@
+<!-- Plugin Configuration File. Read more: https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html -->
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+    <!-- 引入login包需要引入harmony插件   -->
+    <depends>com.huawei.harmony</depends>
+
+    <extensionPoints>
+    </extensionPoints>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <projectService serviceInterface="com.huawei.codegenie.harmony.page.jcef.ArkJcefManager"
+                        serviceImplementation="com.huawei.codegenie.harmony.page.jcef.ArkJcefManagerImpl" />
+        <projectService serviceInterface="com.huawei.codegenie.harmony.page.core.HarmonyPageManager"
+                        serviceImplementation="com.huawei.codegenie.harmony.page.core.HarmonyPageManagerImpl" />
+        <projectService serviceImplementation="com.huawei.codegenie.harmony.page.preview.PreviewService"/>
+        <projectService serviceImplementation="com.huawei.codegenie.harmony.page.preview.previewertab.PreviewerVirtualFileService"/>
+        <projectService serviceImplementation="com.huawei.codegenie.harmony.page.preview.HvigorConnection"/>
+        <projectService serviceImplementation="com.huawei.codegenie.harmony.page.core.HarmonyPageService"/>
+        <projectService serviceImplementation="com.huawei.codegenie.harmony.page.core.HarmonyPageSDKService"/>
+        <postStartupActivity implementation="com.huawei.codegenie.harmony.page.activity.InitLoggerActivity"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType name="Previewer" implementationClass="com.huawei.codegenie.harmony.page.preview.previewertab.PreviewerFileType"
+                  fieldName="INSTANCE" language="Previewer" extensions="" />
+        <fileEditorProvider
+                implementation="com.huawei.codegenie.harmony.page.preview.previewertab.PreviewerTabEditorProvider"/>
+    </extensions>
+</idea-plugin>

@@ -14,7 +14,8 @@ class CreateSubprojectDialog(QDialog):
         scope = '整份任务计划' if whole_project else '当前任务及全部下级任务'
         hint = QLabel(f'来源项目：{parent_dir}\n复制范围：{scope}（{task_title}）\n'
                       '创建两个一级任务：1. 了解项目、2. 开始工作。\n'
-                      '仅将任务正文（不含当前任务标题）放入“1. 了解项目”，继承来源项目的 AI 配置并独立打开。')
+                      '任务正文（不含当前任务标题）放入“1. 了解项目”，同时复制工作流进度、节点结论、循环记录和关联 AI 会话的完整历史。\n'
+                      '会话创建独立副本，继承来源项目的 AI 配置；复制完成后独立打开。')
         hint.setTextFormat(Qt.TextFormat.PlainText)
         hint.setWordWrap(True)
         layout.addWidget(hint)

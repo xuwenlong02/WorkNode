@@ -60,7 +60,7 @@ class PluginContext:
         code_blocks: 跨 render 共享的可执行代码登记表（exec 插件按序 append），
             WorkNode 传其 MarkdownPreview._code_blocks 活引用，保证执行按钮
             索引与 _on_execute_clicked 对齐。
-        state: 每次 render_markdown 共享的文档级可变状态（如 lesson 唯一 id 计数器）。
+        state: 每次 render_markdown 共享的文档级计数与状态。
         args: 围栏 info string 的**参数区**（``{key: value}``）经框架解析成的 dict：
             ```` ```flow_status { name: "X", task: "T" } ```` → ``{"name": "X", "task": "T"}``。
             每个围栏使用独立的子上下文；嵌套渲染不会覆盖父级参数。
@@ -75,7 +75,7 @@ class PluginContext:
     project_path: str = ""
     lesson_path: str = ""
     code_blocks: Optional[list] = field(default_factory=list)
-    # 每次 render_markdown 共享的文档级可变状态（如 lesson 唯一 id 计数器）
+    # 每次 render_markdown 共享的文档级计数与状态
     state: dict = field(default_factory=dict)
     # 围栏 info string 参数区解析结果（见类文档的 transient 约定）
     args: dict = field(default_factory=dict)
@@ -89,6 +89,8 @@ class PluginContext:
     reference_stack: tuple[str, ...] = ()
     instance_plan: dict = field(default_factory=dict)
     render_depth: int = 0
+    # Innermost lesson owns its tagged command shortcuts; nested lessons stay separate.
+    lesson_owner: str = ""
 
 
 # ———— 注册表 ————

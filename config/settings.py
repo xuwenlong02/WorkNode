@@ -2,9 +2,10 @@
 
 import json
 import os
+from pathlib import Path
 
 from models.data_models import AppSettings
-from config.runtime_paths import data_root
+from config.runtime_paths import APP_ROOT, data_root
 
 SETTINGS_FILE = str(data_root() / 'settings.json')
 
@@ -25,6 +26,8 @@ def load_settings() -> AppSettings:
             skill_path=data.get("skill_path", ""),
             knowledge_path=data.get("knowledge_path", ""),
             lesson_path=data.get("lesson_path", ""),
+            plugin_path=data.get("plugin_path", ""),
+            mcp_path=data.get("mcp_path", ""),
             pr_review_prompt=data.get("pr_review_prompt", AppSettings().pr_review_prompt),
             env_vars=data.get("env_vars", []),
             theme=data.get("theme", "light"),
@@ -44,6 +47,8 @@ def save_settings(settings: AppSettings) -> None:
         "skill_path": settings.skill_path,
         "knowledge_path": settings.knowledge_path,
         "lesson_path": settings.lesson_path,
+        "plugin_path": settings.plugin_path,
+        "mcp_path": settings.mcp_path,
         "pr_review_prompt": settings.pr_review_prompt,
         "env_vars": settings.env_vars,
         "theme": settings.theme,
@@ -51,3 +56,21 @@ def save_settings(settings: AppSettings) -> None:
     os.makedirs(os.path.dirname(os.path.abspath(SETTINGS_FILE)), exist_ok=True)
     with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
+
+
+def _package_path(value, default):
+    path = Path(os.path.expandvars(value)).expanduser() if value else Path('externals') / default
+    return (path if path.is_absolute() else APP_ROOT / path).resolve()
+
+
+def plugins_directory():
+    return _package_path(load_settings().plugin_path, 'plugins')
+
+
+def mcp_directory():
+    return _package_path(load_settings().mcp_path, 'mcp')
+
+
+# The host supplies its global configuration; the AI module remains standalone.
+from core.ai_module.extensions import set_package_directory_resolver
+set_package_directory_resolver(mcp_directory)

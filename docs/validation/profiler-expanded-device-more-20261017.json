@@ -1,0 +1,60 @@
+[
+  {
+    "mode": "memory",
+    "status": "ready",
+    "error": "",
+    "warnings": [],
+    "format": "process_samples",
+    "tracks": [
+      "rss_bytes",
+      "pss_bytes",
+      "private_dirty_bytes",
+      "native_heap_bytes",
+      "ark_heap_pss_bytes",
+      "cpu_percent",
+      "threads"
+    ],
+    "heap_statistics": null,
+    "diagnostics": {
+      "findings": [],
+      "limitations": [
+        "当前记录未提供可解析的 ThreadSanitizer 数据竞争诊断；调度 Trace 无法证明有或没有数据竞争。",
+        "当前记录未提供泄漏检测器或内存错误报告；内存曲线只用于寻找候选，不能确诊泄漏。"
+      ]
+    },
+    "size": 1144
+  },
+  {
+    "mode": "heap_snapshot",
+    "status": "failed",
+    "error": "未取得唯一 ArkTS 主线程堆快照；请确认 debug 签名、运行进程和 hidumper 权限。",
+    "warnings": [],
+    "format": null,
+    "tracks": [],
+    "heap_statistics": null,
+    "diagnostics": null,
+    "size": null,
+    "collector": "legacy hidumper probe before Ark WebSocket integration",
+    "superseded_by": "profiler-expanded-ark-20261017.json"
+  },
+  {
+    "mode": "race_log",
+    "status": "ready",
+    "error": "",
+    "warnings": [
+      "竞态检测需要应用启用 ThreadSanitizer 等插桩；普通日志无报告不代表不存在竞态或泄漏"
+    ],
+    "format": "diagnostic_report",
+    "tracks": [],
+    "heap_statistics": null,
+    "diagnostics": {
+      "findings": [],
+      "limitations": [
+        "当前记录未提供可解析的 ThreadSanitizer 数据竞争诊断；调度 Trace 无法证明有或没有数据竞争。",
+        "当前记录未提供泄漏检测器或内存错误报告；内存曲线只用于寻找候选，不能确诊泄漏。",
+        "记录中未发现可支持的时间线或数值采样表；保留原始记录，可通过只读 SQL 查看实际结构。"
+      ]
+    },
+    "size": 88
+  }
+]

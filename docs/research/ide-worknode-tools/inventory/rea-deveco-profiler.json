@@ -1,0 +1,124 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"evidence_id\":\"ev_f152b619a7dc7efa4c92c7dd8c41df2166b8743dff121c6719908c285d1ca85e\",\"subject\":{\"name\":\"ohos-profiler-26.0.0.851.jar\",\"digest\":{\"sha256\":\"38ff945d48bdca7b2ede1b037b03f1554722e3a660baf4ee978f349c171345c7\"},\"local_path\":\"D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar\",\"format\":\"zip\",\"architecture\":null},\"provider\":{\"id\":\"rea-analysis-view\",\"name\":\"REA analysis view projection\",\"version\":\"1\"},\"analysis_profile\":null,\"predicate_type\":\"rea.analysis-view\",\"operation\":\"inspect_analysis_view\",\"parameters\":{\"parent_evidence_id\":\"ev_830484b76a439181ea1777ee56456208bcd0a273556e3802381f2cea3dea161d\",\"view\":{\"kind\":\"summary\"}},\"raw_result\":null,\"normalized_result\":{\"kind\":\"summary\",\"view\":{\"kind\":\"summary\"},\"parent_evidence_id\":\"ev_830484b76a439181ea1777ee56456208bcd0a273556e3802381f2cea3dea161d\",\"parent_operation\":\"inspect_artifact\",\"parent_digest\":\"830484b76a439181ea1777ee56456208bcd0a273556e3802381f2cea3dea161d\",\"view_digest\":\"7e3a44b1fcd42ae8a11a443c4f681e38b2276012ba4d6f959e8cbf250c227c6a\",\"artifact\":{\"path\":\"D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar\",\"sha256\":\"38ff945d48bdca7b2ede1b037b03f1554722e3a660baf4ee978f349c171345c7\"},\"coverage\":{\"status\":\"complete-within-view\",\"examined\":5984,\"total\":5984,\"next_offset\":null,\"exhausted\":true},\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"unknowns\":[\"Inventory does not establish application runtime behavior or complete format-specific analysis.\"],\"summary\":{\"manifest\":{\"manifest_id\":\"agm_00c5a55d4a04614c123bb64b4575fbe4437f884a4fd9587c833994a5b3af35bd\",\"root_artifact_id\":\"art_6c5a07d6719a63a2c4e295032faf10d3191397e95c34164848237f76b12a07d3\",\"root_sha256\":\"38ff945d48bdca7b2ede1b037b03f1554722e3a660baf4ee978f349c171345c7\",\"root_format\":\"zip\",\"graph_sha256\":\"0d08bfccbc817baf954ecb36100ec0c13b087267cab8f2b3442cadc9a6e0bbae\",\"node_count\":1993,\"occurrence_count\":1996,\"edge_count\":1995},\"available_counts\":{\"nodes\":1993,\"occurrences\":1996,\"edges\":1995,\"integrity_contradictions\":0},\"observed_entry_kind_counts\":{\"file\":1810,\"directory\":186,\"symlink\":0,\"slice\":0},\"source_complete\":true,\"inventory_evidence_ids\":[\"ev_7a205b06bc6b7b75779c3069377ea3b2bdc35f50eb430ff06798a2a1515beee7\"],\"inspection\":{\"coverage\":{\"status\":\"complete-within-substeps\",\"substeps_completed\":1,\"observations_retained\":1,\"observations_omitted\":0,\"hypotheses_retained\":0,\"hypotheses_omitted\":0,\"unexplored_branches_retained\":0,\"unexplored_branches_omitted\":0,\"next_probes_retained\":0,\"next_probes_omitted\":0},\"unexplored_branches\":[]},\"limitation_count\":2}},\"confidence\":\"derived\",\"authority\":\"shipped-artifact\",\"environment\":null,\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"relationship_coverage\":null,\"locations\":[{\"kind\":\"artifact-path\",\"path\":\"D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar\"}],\"evidence_links\":[\"ev_830484b76a439181ea1777ee56456208bcd0a273556e3802381f2cea3dea161d\"]}"
+    }
+  ],
+  "structuredContent": {
+    "evidence_id": "ev_f152b619a7dc7efa4c92c7dd8c41df2166b8743dff121c6719908c285d1ca85e",
+    "subject": {
+      "name": "ohos-profiler-26.0.0.851.jar",
+      "digest": {
+        "sha256": "38ff945d48bdca7b2ede1b037b03f1554722e3a660baf4ee978f349c171345c7"
+      },
+      "local_path": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "format": "zip",
+      "architecture": null
+    },
+    "provider": {
+      "id": "rea-analysis-view",
+      "name": "REA analysis view projection",
+      "version": "1"
+    },
+    "analysis_profile": null,
+    "predicate_type": "rea.analysis-view",
+    "operation": "inspect_analysis_view",
+    "parameters": {
+      "parent_evidence_id": "ev_830484b76a439181ea1777ee56456208bcd0a273556e3802381f2cea3dea161d",
+      "view": {
+        "kind": "summary"
+      }
+    },
+    "raw_result": null,
+    "normalized_result": {
+      "kind": "summary",
+      "view": {
+        "kind": "summary"
+      },
+      "parent_evidence_id": "ev_830484b76a439181ea1777ee56456208bcd0a273556e3802381f2cea3dea161d",
+      "parent_operation": "inspect_artifact",
+      "parent_digest": "830484b76a439181ea1777ee56456208bcd0a273556e3802381f2cea3dea161d",
+      "view_digest": "7e3a44b1fcd42ae8a11a443c4f681e38b2276012ba4d6f959e8cbf250c227c6a",
+      "artifact": {
+        "path": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+        "sha256": "38ff945d48bdca7b2ede1b037b03f1554722e3a660baf4ee978f349c171345c7"
+      },
+      "coverage": {
+        "status": "complete-within-view",
+        "examined": 5984,
+        "total": 5984,
+        "next_offset": null,
+        "exhausted": true
+      },
+      "limitations": [
+        "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+        "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+      ],
+      "unknowns": [
+        "Inventory does not establish application runtime behavior or complete format-specific analysis."
+      ],
+      "summary": {
+        "manifest": {
+          "manifest_id": "agm_00c5a55d4a04614c123bb64b4575fbe4437f884a4fd9587c833994a5b3af35bd",
+          "root_artifact_id": "art_6c5a07d6719a63a2c4e295032faf10d3191397e95c34164848237f76b12a07d3",
+          "root_sha256": "38ff945d48bdca7b2ede1b037b03f1554722e3a660baf4ee978f349c171345c7",
+          "root_format": "zip",
+          "graph_sha256": "0d08bfccbc817baf954ecb36100ec0c13b087267cab8f2b3442cadc9a6e0bbae",
+          "node_count": 1993,
+          "occurrence_count": 1996,
+          "edge_count": 1995
+        },
+        "available_counts": {
+          "nodes": 1993,
+          "occurrences": 1996,
+          "edges": 1995,
+          "integrity_contradictions": 0
+        },
+        "observed_entry_kind_counts": {
+          "file": 1810,
+          "directory": 186,
+          "symlink": 0,
+          "slice": 0
+        },
+        "source_complete": true,
+        "inventory_evidence_ids": [
+          "ev_7a205b06bc6b7b75779c3069377ea3b2bdc35f50eb430ff06798a2a1515beee7"
+        ],
+        "inspection": {
+          "coverage": {
+            "status": "complete-within-substeps",
+            "substeps_completed": 1,
+            "observations_retained": 1,
+            "observations_omitted": 0,
+            "hypotheses_retained": 0,
+            "hypotheses_omitted": 0,
+            "unexplored_branches_retained": 0,
+            "unexplored_branches_omitted": 0,
+            "next_probes_retained": 0,
+            "next_probes_omitted": 0
+          },
+          "unexplored_branches": []
+        },
+        "limitation_count": 2
+      }
+    },
+    "confidence": "derived",
+    "authority": "shipped-artifact",
+    "environment": null,
+    "limitations": [
+      "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+      "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+    ],
+    "relationship_coverage": null,
+    "locations": [
+      {
+        "kind": "artifact-path",
+        "path": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar"
+      }
+    ],
+    "evidence_links": [
+      "ev_830484b76a439181ea1777ee56456208bcd0a273556e3802381f2cea3dea161d"
+    ]
+  }
+}

@@ -22,7 +22,7 @@ import os
 import re
 import urllib.parse
 
-import markdown as md_lib
+from core.markdown.rendering import markdown_to_html
 from core.md_plugins.exec_fences import (
     EXEC_TERMINAL_ALIASES,
     extract_exec_fences,
@@ -67,7 +67,7 @@ _MD_EXTENSIONS = ["extra", "tables", "fenced_code", "toc", "sane_lists", "nl2br"
 
 def md_to_html(text: str) -> str:
     """用统一扩展集把 markdown 转 HTML（插件正文 / 任务正文 / LESSON 内容共用）。"""
-    return md_lib.markdown(text, extensions=_MD_EXTENSIONS)
+    return markdown_to_html(text, extensions=_MD_EXTENSIONS)
 
 
 def _esc(s: str, quote: bool = True) -> str:
@@ -87,6 +87,7 @@ def build_exec_html(
     index: int,
     first_line: str,
     out_html: str = "",
+    tag: str = "",
 ) -> str:
     """exec 可执行代码块 HTML（与旧 _add_execute_buttons 输出一致）。"""
     # 类 = 基类 ``exec-btn``（形状/字重/动效，见模板 CSS）+ 终端强调色修饰类；
@@ -108,7 +109,7 @@ def build_exec_html(
         f'<span class="exec-label">{_esc(display_lang)} — {_esc(first_line)}</span>\n'
         f'</div>\n'
         f'</summary>\n'
-        f'<pre><code id="code-{index}" class="language-{_esc(lang)}" '
+        f'<pre><code id="code-{index}" class="language-{_esc(lang)}" data-command-tag="{_esc(tag)}" '
         f'contenteditable="plaintext-only" spellcheck="false">{_esc(code)}</code></pre>\n'
         f'</details>\n'
         f'</div>\n'
@@ -116,13 +117,22 @@ def build_exec_html(
     )
 
 
-def build_lesson_html(name: str, content_html: str, block_id: str) -> str:
+def build_lesson_html(name: str, content_html: str, block_id: str, commands=()) -> str:
     """LESSON 可折叠块 HTML（保留 @LESSON 标签）。"""
+    buttons = ''.join(
+        f'<button type="button" class="lesson-command" data-command-index="{index}" '
+        f'title="{_esc(block["terminal"] + ": " + block["code"])}" '
+        f'onclick="event.stopPropagation(); event.preventDefault(); '
+        f'onExecClicked({index}, \'{block["terminal"]}\')">'
+        f'<span aria-hidden="true">▶</span> {_esc(block["tag"])}</button>'
+        for index, block in commands)
+    shortcuts = f'<span class="lesson-commands">{buttons}</span>\n' if buttons else ''
     return (
         f'\n<div class="lesson-block">\n'
         f'  <details id="{_esc(block_id)}">\n'
         f'    <summary>\n'
         f'      <span class="lesson-title">📚 @LESSON {_esc(name)}</span>\n'
+        f'      {shortcuts}'
         f'      <span class="lesson-toggle">▶ 点击展开</span>\n'
         f'    </summary>\n'
         f'    <div class="lesson-content" id="content_{_esc(block_id)}">\n'
@@ -131,6 +141,18 @@ def build_lesson_html(name: str, content_html: str, block_id: str) -> str:
         f'  </details>\n'
         f'</div>\n'
     )
+
+
+def render_lesson_content(name: str, content: str, ctx: PluginContext) -> str:
+    """One renderer for fence and legacy references, including shortcut ownership."""
+    from dataclasses import replace
+    from uuid import uuid4
+    block_id = 'lesson_' + uuid4().hex
+    start = len(ctx.code_blocks)
+    content_html = render_markdown(content, replace(ctx, lesson_owner=block_id))
+    commands = [(index, block) for index, block in enumerate(ctx.code_blocks[start:], start)
+                if block.get('lesson_owner') == block_id and block.get('tag')]
+    return build_lesson_html(name, content_html, block_id, commands)
 
 
 def build_output_html(filepath: str, project_path: str = "", title: str = "") -> str:
@@ -294,6 +316,21 @@ def build_flow_run_button(name: str, task_title: str = "", *, can_run: bool = Tr
     )
 
 
+def build_task_followup_button(title: str) -> str:
+    """任务卡「💬 追问」按钮：对此任务继续提问，AI 处理后自动回填结论+更新状态。
+
+    纯 icon 呈现（对齐 exec/本地执行/流程按钮家族）；点击经宿主桥
+    ``onTaskFollowupClick`` → ``task_followup_requested(str)`` → 面板发起追问 run。
+    """
+    return (
+        f'<button type="button" class="task-followup-btn" '
+        f'data-task-title="{_esc(title, quote=True)}" '
+        f'onclick="event.stopPropagation(); onTaskFollowupClick(this)" '
+        f'title="💬 追问：对此任务继续提问，AI 处理后自动更新回复和状态">'
+        f'💬</button>'
+    )
+
+
 def build_local_run_button(task_title: str) -> str:
     """本地执行任务卡片的「▶ 本地执行」按钮（宿主串行跑任务正文里的 exec 围栏）。
 
@@ -318,7 +355,7 @@ def build_tasklist_html(tasks, heading_text: str = "", ctx: PluginContext | None
         tasks: core.md_plugins.task_list.TaskEntry 列表。
         heading_text: 标题文字（围栏首行 / 章节 #### 标题），空则回退「📋 任务列表」。
         ctx: 渲染上下文；提供时任务正文用 render_markdown 递归渲染嵌套插件围栏，
-            缺省（复用旧 @/章节调用）回落纯 md_lib.markdown，避免破坏旧路径。
+            缺省（复用旧 @/章节调用）回落标准 markdown_to_html，避免破坏旧路径。
     """
     if not tasks and not allow_empty:
         return ""
@@ -362,8 +399,13 @@ def build_tasklist_html(tasks, heading_text: str = "", ctx: PluginContext | None
         local_btn = (
             build_local_run_button(t.title) if (t.local and extract_exec_fences(body_md)) else ""
         )
+        # 💬 追问：AI 任务都可追问（含已有回复的 ai_done——一个任务往往要
+        # 多轮才能完成；2026-11-21 用户诉求）；已完成/本地执行任务不挂
+        follow_btn = (
+            "" if (t.local or t.status == STATUS_DONE) else build_task_followup_button(t.title)
+        )
         if ctx and ctx.instance_path:
-            run_btn = local_btn = ''
+            run_btn = local_btn = follow_btn = ''
         readonly_attr = ' disabled title="实例状态由执行器维护"' if ctx and ctx.instance_path else ''
         rows.append(
             f'<div class="task-item task-status-{t.status}" '
@@ -372,7 +414,7 @@ def build_tasklist_html(tasks, heading_text: str = "", ctx: PluginContext | None
             f'<select class="task-toggle" data-title="{title}" '
             f'aria-label="任务状态" onchange="onTaskStatusChange(this)"{readonly_attr}>{options}</select>'
             f'<span class="task-item-title">{title} {local_badge}</span>'
-            f'<span class="task-item-actions">{run_btn}{local_btn}</span>'
+            f'<span class="task-item-actions">{run_btn}{local_btn}{follow_btn}</span>'
             f"</div>"
             f'<details class="task-item-body"{open_attr}>'
             f"<summary>正文</summary>"
@@ -800,13 +842,21 @@ def _exec_internal(content: str, ctx: PluginContext, terminal_type: str, lang: s
     out_paths = _coerce_path_list(ctx.args.get("output"))
     if re.search(r"^[ \t]*OUT:", code, re.MULTILINE):
         raise ValueError('不支持正文 OUT: 旧写法，请使用 { output: "文件路径" }')
+    tag = ctx.args.get('tag')
+    if tag is not None and (not isinstance(tag, str) or not tag.strip()):
+        raise ValueError('命令 tag 必须是非空名称字符串')
     index = len(ctx.code_blocks or [])
-    ctx.code_blocks.append({"code": code, "lang": lang, "terminal": terminal_type})
+    block = {"code": code, "lang": lang, "terminal": terminal_type}
+    if tag is not None:
+        block['tag'] = tag.strip()
+    if ctx.lesson_owner:
+        block['lesson_owner'] = ctx.lesson_owner
+    ctx.code_blocks.append(block)
     first_line = code.strip().split("\n")[0][:50] if code.strip() else ""
     if len(first_line) >= 50:
         first_line += "..."
     out_html = "".join(build_output_html(p, ctx.project_path) for p in out_paths)
-    return build_exec_html(code, lang, terminal_type, index, first_line, out_html)
+    return build_exec_html(code, lang, terminal_type, index, first_line, out_html, tag=tag.strip() if tag else '')
 
 
 def _coerce_path_list(value) -> list[str]:
@@ -927,11 +977,7 @@ def render_lesson(content: str, ctx: PluginContext) -> str:
     )
     # 用 render_markdown（而非纯 md_lib）：LESSON 内容里若嵌套插件围栏（```action 等）
     # 也能递归渲染，而非退化为普通代码块。
-    content_html = render_markdown(content_md, ctx)
-    counter = ctx.state.setdefault("lesson_counter", 0) + 1
-    ctx.state["lesson_counter"] = counter
-    block_id = f"lesson_fence_{counter}"
-    return build_lesson_html(name_part, content_html, block_id)
+    return render_lesson_content(name_part, content_md, ctx)
 
 
 def _output_internal(

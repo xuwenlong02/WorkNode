@@ -1,0 +1,30 @@
+[
+  {
+    "theme": "light",
+    "plugin": "loop",
+    "saved": true,
+    "execution_preserved": true,
+    "prompt_entry_focused": true
+  },
+  {
+    "theme": "light",
+    "plugin": "loopref",
+    "saved": true,
+    "execution_preserved": true,
+    "prompt_entry_focused": true
+  },
+  {
+    "theme": "dark",
+    "plugin": "loop",
+    "saved": true,
+    "execution_preserved": true,
+    "prompt_entry_focused": true
+  },
+  {
+    "theme": "dark",
+    "plugin": "loopref",
+    "saved": true,
+    "execution_preserved": true,
+    "prompt_entry_focused": true
+  }
+]

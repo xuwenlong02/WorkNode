@@ -17,11 +17,11 @@
 （``core/ai_module/client.py`` 的 ``_emit_error`` 是 ``on_finished(1 if text else 0)``）。
 故 ``_on_node_finished`` **先查 ``_stop_requested``，再看退出码**——否则用户中途一按
 「停止」就会把没跑完的节点写回 ``[🤖]`` 并继续跑下一个（虚假进度）。
-退出码为 0 也必须校验当前执行 ID 的 pipeline_result。**验收未通过不再中止**
-（用户拍板「验收不通过最后汇报就行了」）：run 失败、缺少声明或验收项未通过都
-记入 ``failures`` 清单、节点状态保持「正在进行」（不写回 AI完成），**跳过并继续
-后续节点**，计划跑完后统一汇报。只有验收通过才写回 AI完成、保存结论并启动下一
-节点；结构性守卫（停止、指纹过期、预检不过、写回失败、看门狗）仍然立即中断。
+退出码为 0 也必须校验当前执行 ID 的 pipeline_result。必需工作未完成或明确报告
+blocked 时，写回「阻塞」并立即停止，任何后续节点都不启动。AI 追加的可选验证
+不作为完成门槛。其它 run 失败、无效声明或 failed 回执记入 ``failures``，保持
+「正在进行」、跳过并在计划结束时汇报。只有验收通过才写回 AI完成、保存结论；
+结构性守卫（停止、指纹过期、预检不过、写回失败、看门狗）仍然立即中断。
 
 会话过长自愈
 ------------
@@ -48,9 +48,9 @@ from uuid import uuid4
 from PyQt6.QtCore import QObject, QTimer
 
 from core.md_plugins.flowchart_ai import FlowChart, FlowNode, chart_label, node_skip_reason
-from core.md_plugins.task_list import STATUS_AI_DONE, STATUS_IN_PROGRESS
+from core.md_plugins.task_list import STATUS_AI_DONE, STATUS_IN_PROGRESS, STATUS_BLOCKED
 from core.ai_module.execution_completion import (
-    completion_instruction, execution_conclusion, parse_execution_completion,
+    ExecutionNotCompleted, completion_instruction, execution_conclusion, parse_execution_completion,
 )
 
 # ———— 执行阶段 ————
@@ -103,8 +103,8 @@ class PipelineRunner(QObject):
             ``core.md_plugins.flowchart_ai.render_pipeline_for_node``，带 goal/前序结论）
         launch: ``(plan, prompt, on_finished) -> None``，真正起一次 AI run；
             ``on_finished(code, error_text, result_text)`` 在主线程交回调用状态和最终答复。
-            code=0 仍须通过本次节点的 pipeline_result 验收；验收未通过**不中止**——
-            记入 ``failures``、跳过该节点，计划跑完后统一汇报（见 ``finished``）。
+            code=0 仍须通过本次节点的 pipeline_result 验收；blocked 立即停止。
+            其它失败记入 ``failures``、跳过该节点，计划跑完后统一汇报。
         node_completed: ``(node_id, conclusion)``，仅在验收通过且状态写回成功后调用。
         write_back: ``(node_id, status) -> bool``，写回状态；**返回 False = 文本没变**
             （调用块不存在，即调用处的 ```flow_status``` 清单被删/改名），
@@ -164,7 +164,7 @@ class PipelineRunner(QObject):
         self._current_id = ""     # 在飞节点的 id（日志/停止提示用）
         self._start_fingerprint = ""
         self._watchdog: Optional[QTimer] = None
-        # 验收未通过的节点（node_id, 原因）——不中止，计划跑完后统一汇报
+        # 验收未通过的节点（node_id, 原因）；blocked 不推进计划。
         self._failures: list[tuple[str, str]] = []
         self._ran_to_end = False  # 计划内节点是否已全部尝试（区别于守卫/用户中断）
         # 每次 launch 自增的代号：回调按代号认领，**上一个节点的迟到回调不会被
@@ -356,6 +356,27 @@ class PipelineRunner(QObject):
         if self._stop_requested:
             self._halt("用户已停止")
             return
+        if not self._plan_is_current():
+            return
+        # A current blocked receipt is authoritative even if the transport also
+        # reports an error; it must never fall through to skip-and-continue.
+        from core.ai_module.project_context import BLOCKED_PREFIX
+        if BLOCKED_PREFIX in (error_text or ''):
+            self._failures.append((node_id, error_text))
+            self._write_back(node_id, STATUS_BLOCKED)
+            self._halt(f'节点「{node_id}」受项目约束阻塞，流水线已停止：{error_text}')
+            return
+        acceptance_error = None
+        try:
+            acceptance = parse_execution_completion(result, 'pipeline_result', self._receipt_id)
+        except ValueError as exc:
+            if isinstance(exc, ExecutionNotCompleted) and exc.status == STATUS_BLOCKED:
+                self._failures.append((node_id, str(exc)))
+                saved = self._write_back(node_id, STATUS_BLOCKED)
+                detail = '' if saved else '；阻塞状态未能写回，请检查任务文档'
+                self._halt(f'节点「{node_id}」阻塞，流水线已停止：{exc}{detail}')
+                return
+            acceptance_error = exc
         if code != 0 or error_text:
             # 会话过长自愈：宿主判定错误文本并重置会话（结论保留）→ 同一节点
             # 以新会话重跑（index 未推进）。同节点只自愈一次；停止请求抑制自愈。
@@ -370,18 +391,14 @@ class PipelineRunner(QObject):
                 QTimer.singleShot(0, self._launch_current)
                 return
             # 不写回：节点保留「正在进行」，重跑 ▶ 时会从该节点续跑；记入失败
-            # 清单、跳过并继续后续节点（验收不通过最后统一汇报，不停流水线）
+            # 清单、跳过并继续后续节点；明确的 blocked 已在上方中止。
             excerpt = (error_text or "").strip().replace("\n", " ")[:160]
             detail = f"：{excerpt}" if excerpt else ""
             self._log(f"⚠️ 节点「{node_id}」失败（退出码 {code}）{detail}；跳过，继续执行后续节点")
             self._skip_current_node(f"失败（退出码 {code}）{detail}")
             return
-        if not self._plan_is_current():
-            return
-        try:
-            acceptance = parse_execution_completion(result, 'pipeline_result', self._receipt_id)
-        except ValueError as exc:
-            why = " ".join(str(exc).split())[:160]
+        if acceptance_error is not None:
+            why = " ".join(str(acceptance_error).split())[:160]
             self._log(f"⚠️ 节点「{node_id}」未通过验收：{why}；跳过，继续执行后续节点")
             self._skip_current_node(f"未通过验收：{why}")
             return
@@ -418,7 +435,7 @@ class PipelineRunner(QObject):
         self._finish(f"流水线「{self.label}」全部节点已完成", True)
 
     def _skip_current_node(self, why: str) -> None:
-        """记一笔失败并推进到下一个节点（验收未通过**不中止**，最后统一汇报）。
+        """记录非阻塞失败并推进；blocked 在调用方直接中止，不能走此分支。
 
         节点状态保持「正在进行」（不写回 AI完成、不存结论）——重跑 ▶ 时
         ``build_node_plan`` 只跳过已完成节点，失败的节点会被重新执行。

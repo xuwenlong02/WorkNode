@@ -1,0 +1,25 @@
+{
+  "name": "worknode-import-verify-921e8d71e4054c5caad3591cb0e8a919.png",
+  "checks": {
+    "logical-file-ls": "-rw-rw---- 1 user_data_rw user_data_rw 68 2026-10-17 14:36 IMG_1792219105_123.png",
+    "fuse-file-stat": "68",
+    "/mnt/data/100/media_fuse/Photo": {
+      "count": 9,
+      "kinds": [
+        "directory"
+      ],
+      "ownMatches": []
+    },
+    "/storage/media/100/local/files/Photo": {
+      "count": 16,
+      "kinds": [
+        "directory"
+      ],
+      "ownMatches": []
+    }
+  },
+  "transfer": "FileTransfer finish, Size:68, File count = 1, time:134ms rate:0.51kB/s",
+  "logical": "/storage/media/100/local/files/Photo/11/IMG_1792219105_123.png",
+  "error": "设备端命令失败（1）：",
+  "removed": true
+}

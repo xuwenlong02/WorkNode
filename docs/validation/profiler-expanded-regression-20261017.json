@@ -1,0 +1,196 @@
+{
+  "date": "2026-10-17",
+  "total_tests": 390,
+  "failed_modules": 0,
+  "modules": [
+    {
+      "module": "tests.test_android_mirroring",
+      "code": 0,
+      "tests": 7
+    },
+    {
+      "module": "tests.test_ark_heap_capture",
+      "code": 0,
+      "tests": 11,
+      "method": "isolated final check after forward ownership regression"
+    },
+    {
+      "module": "tests.test_developer_foundation",
+      "code": 0,
+      "tests": 15
+    },
+    {
+      "module": "tests.test_developer_ui",
+      "code": 0,
+      "tests": 9
+    },
+    {
+      "module": "tests.test_development_pages",
+      "code": 0,
+      "tests": 6
+    },
+    {
+      "module": "tests.test_device_comparison",
+      "code": 0,
+      "tests": 16
+    },
+    {
+      "module": "tests.test_device_controls",
+      "code": 0,
+      "tests": 7
+    },
+    {
+      "module": "tests.test_device_file_access",
+      "code": 0,
+      "tests": 11
+    },
+    {
+      "module": "tests.test_device_file_channels",
+      "code": 0,
+      "tests": 13
+    },
+    {
+      "module": "tests.test_device_file_tree",
+      "code": 0,
+      "tests": 42
+    },
+    {
+      "module": "tests.test_device_files_commands",
+      "code": 0,
+      "tests": 14
+    },
+    {
+      "module": "tests.test_device_management",
+      "code": 0,
+      "tests": 13
+    },
+    {
+      "module": "tests.test_device_management_ui",
+      "code": 0,
+      "tests": 14
+    },
+    {
+      "module": "tests.test_device_mirroring",
+      "code": 0,
+      "tests": 18
+    },
+    {
+      "module": "tests.test_device_operations_ui",
+      "code": 0,
+      "tests": 2
+    },
+    {
+      "module": "tests.test_device_terminal",
+      "code": 0,
+      "tests": 3
+    },
+    {
+      "module": "tests.test_device_terminal_ui",
+      "code": 0,
+      "tests": 2
+    },
+    {
+      "module": "tests.test_device_tools",
+      "code": 0,
+      "tests": 4
+    },
+    {
+      "module": "tests.test_harmony_docs",
+      "code": 0,
+      "tests": 17
+    },
+    {
+      "module": "tests.test_harmony_docs_ui",
+      "code": 0,
+      "tests": 1
+    },
+    {
+      "module": "tests.test_harmony_native_profile",
+      "code": 0,
+      "tests": 3,
+      "method": "combined profiler suite"
+    },
+    {
+      "module": "tests.test_hdc_shell",
+      "code": 0,
+      "tests": 4
+    },
+    {
+      "module": "tests.test_heap_snapshot",
+      "code": 0,
+      "tests": 22,
+      "method": "combined profiler suite"
+    },
+    {
+      "module": "tests.test_media_import",
+      "code": 0,
+      "tests": 10
+    },
+    {
+      "module": "tests.test_mirror_keyboard_ui",
+      "code": 0,
+      "tests": 12
+    },
+    {
+      "module": "tests.test_profiler_ai_report",
+      "code": 0,
+      "tests": 9,
+      "method": "combined profiler suite"
+    },
+    {
+      "module": "tests.test_profiler_ai_ui",
+      "code": 0,
+      "tests": 11,
+      "method": "combined profiler suite"
+    },
+    {
+      "module": "tests.test_profiler_analysis_ui",
+      "code": 0,
+      "tests": 5,
+      "method": "combined profiler suite"
+    },
+    {
+      "module": "tests.test_profiler_expanded",
+      "code": 0,
+      "tests": 13,
+      "method": "combined profiler suite"
+    },
+    {
+      "module": "tests.test_profiler_targets_ui",
+      "code": 0,
+      "tests": 10,
+      "method": "combined profiler suite"
+    },
+    {
+      "module": "tests.test_profiler_ui",
+      "code": 0,
+      "tests": 6,
+      "method": "combined profiler suite"
+    },
+    {
+      "module": "tests.test_profiling",
+      "code": 0,
+      "tests": 25,
+      "method": "combined profiler suite"
+    },
+    {
+      "module": "tests.test_profiling_diagnostics",
+      "code": 0,
+      "tests": 20,
+      "method": "combined profiler suite"
+    },
+    {
+      "module": "tests.test_sandbox_lifecycle",
+      "code": 0,
+      "tests": 8
+    },
+    {
+      "module": "tests.test_system_file_open",
+      "code": 0,
+      "tests": 7
+    }
+  ],
+  "notes": [
+    "Profiler suite ran together in one native Qt process. Other device/developer regression modules ran in isolated processes. No live model request, Android device, or WebEngine instance used in these tests."
+  ]
+}

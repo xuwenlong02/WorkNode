@@ -304,12 +304,12 @@ QLabel#workflowCount {
     background-color: @@TAB_BG@@; color: @@TEXT_MUTED@@;
     border-radius: 7px; padding: 3px 8px; font-size: 11px;
 }
-QToolButton#workflowMode {
+QToolButton#workflowMode, QToolButton#deviceHoverMode {
     background-color: transparent; color: @@TEXT_MUTED@@;
     border: none; border-radius: 5px; padding: 6px 10px;
 }
-QToolButton#workflowMode:hover { background-color: @@TAB_HOVER_BG@@; }
-QToolButton#workflowMode:checked { background-color: @@BADGE_INFO_BG@@; color: @@BADGE_INFO_TEXT@@; font-weight: 600; }
+QToolButton#workflowMode:hover, QToolButton#deviceHoverMode:hover { background-color: @@TAB_HOVER_BG@@; }
+QToolButton#workflowMode:checked, QToolButton#deviceHoverMode:checked { background-color: @@BADGE_INFO_BG@@; color: @@BADGE_INFO_TEXT@@; font-weight: 600; }
 QFrame#workflowSidebar, QFrame#workflowPreviewCard, QFrame#workflowEmpty {
     background-color: @@PANEL_BG@@; border: 1px solid @@BORDER@@; border-radius: 8px;
 }
@@ -380,6 +380,7 @@ QProgressBar#deviceUploadProgress::chunk { background-color: @@ACCENT@@; border-
 QPlainTextEdit#deviceConnectionStatus { padding: 10px; border-radius: 6px; background-color: @@TAB_BG@@; }
 QPlainTextEdit#deviceConnectionStatus[state="busy"] { background-color: @@BADGE_INFO_BG@@; color: @@BADGE_INFO_TEXT@@; }
 QPlainTextEdit#deviceConnectionStatus[state="success"] { background-color: @@BADGE_OK_BG@@; color: @@BADGE_OK_TEXT@@; }
+QPlainTextEdit#deviceConnectionStatus[state="warning"] { background-color: @@BADGE_WARN_BG@@; color: @@BADGE_WARN_TEXT@@; }
 QPlainTextEdit#deviceConnectionStatus[state="error"] { background-color: @@BADGE_ERR_BG@@; color: @@BADGE_ERR_TEXT@@; }
 
 /* ---- 输入控件 ---- */

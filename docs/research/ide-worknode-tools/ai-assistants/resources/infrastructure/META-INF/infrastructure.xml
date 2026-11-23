@@ -1,0 +1,20 @@
+<!--
+  ~ Copyright (c) Huawei Technologies Co., Ltd. 2020-2025. All rights reserved.
+  -->
+
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationService
+                serviceImplementation="com.huawei.codegenie.infrastructure.rule.process.RuleFilePersistentState"/>
+        <applicationService
+                serviceImplementation="com.huawei.codegenie.infrastructure.skills.persistent.GlobalSkillPersistentState"/>
+        <projectService
+                serviceImplementation="com.huawei.codegenie.infrastructure.skills.persistent.ProjectSkillPersistentState"/>
+        <projectService serviceImplementation="com.huawei.codegenie.infrastructure.codebase.chat.CodeBaseChatManager"/>
+        <projectService serviceInterface="com.huawei.codegenie.infrastructure.commands.service.CommandService"
+                        serviceImplementation="com.huawei.codegenie.infrastructure.commands.service.impl.CommandServiceImpl"/>
+        <applicationService
+                serviceImplementation="com.huawei.codegenie.infrastructure.commands.persistent.impl.GlobalCommandEnableStateService"/>
+        <projectService serviceImplementation="com.huawei.codegenie.infrastructure.commands.persistent.impl.ProjectCommandEnableStateService"/>
+    </extensions>
+</idea-plugin>

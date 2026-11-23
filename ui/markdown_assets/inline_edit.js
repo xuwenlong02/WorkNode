@@ -3,6 +3,19 @@
         var __wbEditBackup = {};
         var __wbEditRaw = {};
         var __wbEditRevision = 0;
+        function wbInlineEditingAllowed() {
+            return !document.body.classList.contains('wb-review-mode');
+        }
+        function wbFinishInlineEditing() {
+            wbEndProseSelection(false);
+            var active = document.activeElement;
+            if (active && active.closest('.wb-editing')) active.blur();
+            Object.keys(__wbEditBackup).forEach(function(idx) {
+                var el = wbEditEl(idx);
+                if (el) delete el._wbProseNext;  // Review mode must not reopen a saved caret.
+                wbCommitEdit(idx);
+            });
+        }
         function wbSaveCurrentEdit() {
             var active = document.activeElement;
             if (!active || !active.closest('.wb-editing')) return false;
@@ -90,6 +103,7 @@
             if (ta) ta.focus();
         }
         function wbBeginEdit(idx, raw) {
+            if (!wbInlineEditingAllowed()) return;
             var el = wbEditEl(idx);
             if (!el || __wbEditBackup[idx]) return;  // 不存在 / 已在编辑
             if (el.matches('[data-wb-prose], [data-wb-prose-heading], [data-wb-prose-gap]')) {
@@ -180,7 +194,7 @@
             });
         }
         function wbOpenProse(el, ev) {
-            if (!el) return;
+            if (!el || !wbInlineEditingAllowed()) return;
             var active = document.querySelector('.wb-editing');
             if (active) {
                 if (active === el || !active._wbProse) return;

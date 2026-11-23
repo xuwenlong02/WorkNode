@@ -1,0 +1,83 @@
+<!--
+  ~ Copyright (C) 2024 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<idea-plugin>
+  <depends>com.intellij.modules.platform</depends>
+  <depends>org.jetbrains.kotlin</depends>
+  <depends>com.intellij.java</depends>
+  <depends>com.intellij.modules.lang</depends>
+
+  <!-- This is temporary mechanism to mark certain plugins as K2-compatible. See IntelliJ commit cf213fb139 for details. -->
+  <extensions defaultExtensionNs="org.jetbrains.kotlin">
+    <!--suppress PluginXmlValidity -->
+    <supportsKotlinPluginMode supportsK2="true"/>
+  </extensions>
+
+  <extensionPoints>
+    <extensionPoint qualifiedName="com.android.sml.testScenarioPromptBuilder" interface="com.android.studio.ml.bot.testscenariogeneration.TestScenarioPromptBuilder"/>
+  </extensionPoints>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <projectService serviceImplementation="com.android.studio.ml.bot.testgeneration.TestGenerationManager"/>
+  </extensions>
+
+  <extensions defaultExtensionNs="com.android.sml">
+    <codeParser id="KotlinParser" implementation="com.android.studio.ml.bot.parse.KotlinParser"/>
+    <codeParser id="JavaParser" implementation="com.android.studio.ml.bot.parse.JavaParser"/>
+    <insertionProcessor id="KotlinInsertionProcessor" implementation="com.android.studio.ml.bot.action.KotlinInsertionProcessor"/>
+    <insertionProcessor id="JavaInsertionProcessor" implementation="com.android.studio.ml.bot.action.JavaInsertionProcessor"/>
+    <scratchFileHandler id="KotlinScratchFileHandler" implementation="com.android.studio.ml.bot.action.KotlinScratchFileHandler" />
+    <highlightingProvider id="KotlinHighlightingProvider" implementation="com.android.studio.ml.bot.ui.compose.timeline.messages.KotlinHighlighterProvider" />
+    <codeSelectionExtractor id="JvmCodeSelectionExtractor" implementation="com.android.studio.ml.bot.action.JvmCodeSelectionExtractor" />
+    <jvmCodeMerger id="JvmCodeMergerImpl" implementation="com.android.studio.ml.bot.action.JvmCodeMergerImpl" />
+    <referenceDefinitionFinderProvider id="JvmReferenceDefinitionFinderProvider" implementation="com.android.studio.ml.bot.action.JvmReferenceDefinitionFinderProvider" />
+    <testScenarioPromptBuilder id="BaseScenarioPromptBuilder" implementation="com.android.studio.ml.bot.testscenariogeneration.BaseScenarioPromptBuilder" />
+    <elementDocumentationInserter id="JavaElementDocumentationInserter" implementation="com.android.studio.ml.bot.action.JavaElementDocumentationInserter" />
+    <elementDocumentationInserter id="KotlinElementDocumentationInserter" implementation="com.android.studio.ml.bot.action.KotlinElementDocumentationInserter" />
+    <elementTypeNameProvider id="JavaElementTypeNameProvider" implementation="com.android.studio.ml.bot.psi.JavaElementTypeNameProvider" />
+    <elementTypeNameProvider id="KotlinElementTypeNameProvider" implementation="com.android.studio.ml.bot.psi.KotlinElementTypeNameProvider" />
+    <declarationSummarizer id="KotlinDeclarationSummarizer" implementation="com.google.aiplugin.agents.tools.search.KotlinDeclarationSummarizer"/>
+    <fileAnalyzer id="PsiFileAnalysisProvider" implementation="com.android.studio.ml.bot.psi.KotlinAnalysisProvider" />
+  </extensions>
+
+  <extensions defaultExtensionNs="com.google.aiplugin">
+    <qualifiedNameSearchStrategy implementation="com.google.aiplugin.agents.tools.search.KotlinDeclarationSearchStrategy" />
+  </extensions>
+
+  <extensions defaultExtensionNs="com.google.studiobot.agentsdk">
+    <linkSymbolProvider id="JvmLanguageSymbolLookup" implementation="com.android.studio.ml.bot.psi.JvmLanguageSymbolProvider" />
+  </extensions>
+
+  <actions resource-bundle="messages.SmlBundle">
+    <group id="sml.GenerateUnitTests.EditorGroup">
+      <add-to-group group-id="aiplugin.gemini.editor.group" anchor="after" relative-to-action="sml.studiobot.ask.android.group"/>
+      <action
+          id="sml.GenerateUnitTests"
+          class="com.android.studio.ml.bot.testgeneration.GenerateUnitTestsAction"
+          icon="StudioIcons.StudioBot.GENERIC_AI_ACTION"/>
+      <separator/>
+    </group>
+
+    <group id="sml.GenerateUnitTests.GenerateGroup">
+      <add-to-group group-id="GenerateGroup" anchor="after" relative-to-action="Android.Designer.ScreenshotToCodeAction"/>
+      <separator/>
+      <action
+          id="sml.GenerateUnitTests.GenerateMenu"
+          class="com.android.studio.ml.bot.testgeneration.GenerateUnitTestsAction"
+          icon="StudioIcons.StudioBot.GENERIC_AI_ACTION"/>
+      <separator/>
+    </group>
+  </actions>
+</idea-plugin>

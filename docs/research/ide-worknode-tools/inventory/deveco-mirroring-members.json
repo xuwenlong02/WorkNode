@@ -1,0 +1,362 @@
+[
+  {
+    "name": "META-INF/MANIFEST.MF",
+    "bytes": 428,
+    "crc32": "ce7bdb97"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/common/configuration/ConnectionState.class",
+    "bytes": 1461,
+    "crc32": "3cea2cf7"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/common/configuration/Constants.class",
+    "bytes": 2789,
+    "crc32": "e0752970"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/common/configuration/Icons.class",
+    "bytes": 1719,
+    "crc32": "f0d29571"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/common/configuration/VideoDisplayMode.class",
+    "bytes": 1406,
+    "crc32": "735fb56a"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/common/model/DeviceComboBoxItem.class",
+    "bytes": 212,
+    "crc32": "502174b4"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/common/model/DeviceComboBoxLabel.class",
+    "bytes": 1976,
+    "crc32": "955595d4"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/common/model/DeviceInfo.class",
+    "bytes": 3304,
+    "crc32": "32873b5c"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/common/util/DecodeUtil$ParseResult.class",
+    "bytes": 608,
+    "crc32": "b1e32ddd"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/common/util/DecodeUtil.class",
+    "bytes": 10059,
+    "crc32": "53f2bb64"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/common/util/KeyCodeMapBundle.class",
+    "bytes": 2097,
+    "crc32": "67483e90"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/common/util/NotifyUtil.class",
+    "bytes": 5584,
+    "crc32": "8043f369"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/common/util/ScreenMirroringBundle.class",
+    "bytes": 2054,
+    "crc32": "e40a8515"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/common/util/TraceHelp.class",
+    "bytes": 4068,
+    "crc32": "24f3527a"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/controller/DeviceController$1.class",
+    "bytes": 3690,
+    "crc32": "1b23bce0"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/controller/DeviceController.class",
+    "bytes": 10476,
+    "crc32": "d24965ee"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/controller/FileTransferController$1.class",
+    "bytes": 1332,
+    "crc32": "344ecf31"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/controller/FileTransferController.class",
+    "bytes": 7675,
+    "crc32": "bda2b587"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/controller/VideoController$1.class",
+    "bytes": 1196,
+    "crc32": "95d99a4f"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/controller/VideoController$2.class",
+    "bytes": 956,
+    "crc32": "4917f67e"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/controller/VideoController$3.class",
+    "bytes": 1159,
+    "crc32": "2cfd4d02"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/controller/VideoController.class",
+    "bytes": 8062,
+    "crc32": "c2d10098"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/service/device/DeviceManagerService$InstanceHolder.class",
+    "bytes": 723,
+    "crc32": "89af89e9"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/service/device/DeviceManagerService.class",
+    "bytes": 6396,
+    "crc32": "1d9c8e9d"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/service/device/DeviceMonitor$1.class",
+    "bytes": 728,
+    "crc32": "fe7bc5ec"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/service/device/DeviceMonitor.class",
+    "bytes": 9330,
+    "crc32": "aa57812c"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/service/task/BackgroundTask.class",
+    "bytes": 893,
+    "crc32": "e4fe4e42"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/service/task/BackgroundTaskManager$1.class",
+    "bytes": 3265,
+    "crc32": "4dea44c6"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/service/task/BackgroundTaskManager$QueuedTask.class",
+    "bytes": 2234,
+    "crc32": "5222ef7e"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/service/task/BackgroundTaskManager.class",
+    "bytes": 3067,
+    "crc32": "65dbfd9f"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/service/task/FileUploadTask$1.class",
+    "bytes": 1309,
+    "crc32": "6539da7e"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/service/task/FileUploadTask$2.class",
+    "bytes": 2785,
+    "crc32": "2c3188bd"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/service/task/FileUploadTask.class",
+    "bytes": 9754,
+    "crc32": "e0b370c7"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/service/task/TaskHandle.class",
+    "bytes": 868,
+    "crc32": "80d67abb"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/service/video/VideoStreamConnectService.class",
+    "bytes": 7483,
+    "crc32": "9c2190e1"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/service/video/VideoTransform$1.class",
+    "bytes": 1003,
+    "crc32": "f4efdb05"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/service/video/VideoTransform.class",
+    "bytes": 4008,
+    "crc32": "eb71b3e6"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/ui/component/DeviceComboBoxCellRender.class",
+    "bytes": 5985,
+    "crc32": "a81519c9"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/ui/component/DeviceComboBoxModel.class",
+    "bytes": 2786,
+    "crc32": "0e990c91"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/ui/component/FunctionButton.class",
+    "bytes": 2563,
+    "crc32": "72e38ee4"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/ui/component/RunButton$1.class",
+    "bytes": 1038,
+    "crc32": "f5da6a82"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/ui/component/RunButton.class",
+    "bytes": 6231,
+    "crc32": "e257dad7"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/ui/component/VideoPanel.class",
+    "bytes": 7710,
+    "crc32": "276167b2"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/ui/main/ScreenMirroringPanel$1.class",
+    "bytes": 1145,
+    "crc32": "67ef5ae6"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/ui/main/ScreenMirroringPanel$2.class",
+    "bytes": 4359,
+    "crc32": "4435f784"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/ui/main/ScreenMirroringPanel$3.class",
+    "bytes": 2550,
+    "crc32": "4297e086"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/ui/main/ScreenMirroringPanel.class",
+    "bytes": 11835,
+    "crc32": "27f2740a"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/ui/window/BaseWindow.class",
+    "bytes": 864,
+    "crc32": "8aa4cd30"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/ui/window/ScreenMirroringWindow.class",
+    "bytes": 1920,
+    "crc32": "5e39897f"
+  },
+  {
+    "name": "com/huawei/deveco/screenmirroring/ui/window/ScreenMirroringWindowFactory.class",
+    "bytes": 5535,
+    "crc32": "aca0f553"
+  },
+  {
+    "name": "META-INF/plugin.xml",
+    "bytes": 795,
+    "crc32": "a19a6d53"
+  },
+  {
+    "name": "icons/go_back.svg",
+    "bytes": 439,
+    "crc32": "6b76a6c0"
+  },
+  {
+    "name": "icons/go_back_dark.svg",
+    "bytes": 455,
+    "crc32": "988c3517"
+  },
+  {
+    "name": "icons/go_home.svg",
+    "bytes": 1532,
+    "crc32": "7ff9eed3"
+  },
+  {
+    "name": "icons/go_home_dark.svg",
+    "bytes": 1538,
+    "crc32": "fc267ac3"
+  },
+  {
+    "name": "icons/mouse.svg",
+    "bytes": 998,
+    "crc32": "35ca38e9"
+  },
+  {
+    "name": "icons/mouse_dark.svg",
+    "bytes": 1397,
+    "crc32": "e7bf633e"
+  },
+  {
+    "name": "icons/open_recent_app.svg",
+    "bytes": 860,
+    "crc32": "ad50cfd0"
+  },
+  {
+    "name": "icons/open_recent_app_dark.svg",
+    "bytes": 924,
+    "crc32": "f10ec193"
+  },
+  {
+    "name": "icons/power.svg",
+    "bytes": 966,
+    "crc32": "dc855641"
+  },
+  {
+    "name": "icons/power_dark.svg",
+    "bytes": 966,
+    "crc32": "d4243af9"
+  },
+  {
+    "name": "icons/refresh.svg",
+    "bytes": 1021,
+    "crc32": "200af512"
+  },
+  {
+    "name": "icons/refresh_dark.svg",
+    "bytes": 1085,
+    "crc32": "369878c5"
+  },
+  {
+    "name": "icons/screen_mirroring.svg",
+    "bytes": 5789,
+    "crc32": "4a3da127"
+  },
+  {
+    "name": "icons/screen_mirroring_dark.svg",
+    "bytes": 5790,
+    "crc32": "5a4bc09c"
+  },
+  {
+    "name": "icons/screen_mirroring_newUI.svg",
+    "bytes": 5601,
+    "crc32": "6081fbe6"
+  },
+  {
+    "name": "icons/screen_mirroring_newUI_dark.svg",
+    "bytes": 5895,
+    "crc32": "a589e49c"
+  },
+  {
+    "name": "icons/touch.svg",
+    "bytes": 8269,
+    "crc32": "b05f2481"
+  },
+  {
+    "name": "icons/touch_dark.svg",
+    "bytes": 8667,
+    "crc32": "e0db532b"
+  },
+  {
+    "name": "keycode/KeyCodeMapBundle.properties",
+    "bytes": 17793,
+    "crc32": "c53526f9"
+  },
+  {
+    "name": "messages/ScreenMirroringBundle.properties",
+    "bytes": 1304,
+    "crc32": "1d63102f"
+  },
+  {
+    "name": "messages/ScreenMirroringBundle_zh.properties",
+    "bytes": 1171,
+    "crc32": "bb8057c5"
+  }
+]

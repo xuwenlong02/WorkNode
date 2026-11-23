@@ -1,0 +1,22 @@
+[
+  {
+    "path": "D:\\ProgramData\\DevEco Studio\\sdk\\default\\openharmony\\toolchains\\lib\\UnsgnedDebugProfileTemplate.json",
+    "sha256": "e7793d8501b56137b625e66ae8ff832adbbaf95b6e7c8440282c9423d174d16f",
+    "size": 1721
+  },
+  {
+    "path": "D:\\ProgramData\\DevEco Studio\\sdk\\default\\openharmony\\toolchains\\lib\\UnsgnedReleasedProfileTemplate.json",
+    "sha256": "5ee5a8ee4cde5586b9ec20dc0405d1ee71a7c7d95cbfdb18926e30418619e343",
+    "size": 1493
+  },
+  {
+    "path": "D:\\ProgramData\\DevEco Studio\\sdk\\default\\openharmony\\toolchains\\lib\\OpenHarmonyProfileDebug.pem",
+    "sha256": "a7232bdad96a24bf8c5ac3460cd8163b4af605e38ce8a14d9381572ce1ea0344",
+    "size": 2564
+  },
+  {
+    "path": "D:\\ProgramData\\DevEco Studio\\sdk\\default\\openharmony\\toolchains\\lib\\OpenHarmonyProfileRelease.pem",
+    "sha256": "515f0bd8173fabb8bf8f146cd61207baa0e2d6ab8693ae7623df7ee6f16af70e",
+    "size": 2568
+  }
+]

@@ -1,5 +1,6 @@
 """Validate a clean installation without loading saved projects or launching AI/device tasks."""
 import importlib
+import json
 from pathlib import Path
 import sys
 
@@ -8,13 +9,20 @@ sys.path.insert(0, str(ROOT))
 
 
 def main():
-    for name in ('PyQt6.QtWebEngineWidgets','qtmonaco','av','winpty','mammoth','markdown_it','PIL.Image',
-                 'tree_sitter_python','core.ai_module','ui.main_window'):
+    manifest = json.loads(Path(__file__).with_name('release.json').read_text(encoding='utf-8-sig'))
+    mirror = manifest.get('app') == 'mirror'
+    modules = ('PyQt6.QtWebEngineWidgets','av','winpty','PIL.Image','qrcode','filelock','ui.mirror_window',
+               'ui.components.device_terminal_widget') if mirror else (
+               'PyQt6.QtWebEngineWidgets','qtmonaco','av','winpty','mammoth','markdown_it','PIL.Image','qrcode',
+               'tree_sitter_python','core.ai_module','ui.main_window')
+    for name in modules:
         importlib.import_module(name)
         print('OK: '+name, flush=True)
-    for name in ('assets/icon.ico','ui/flowchart_assets/index.html','ui/flowchart_assets/editor.js',
+    resources = ('assets/icon.ico','ui/terminal/xterm.html','tools/device_bridge/HarmonyMirrorBridge.java') if mirror else (
+                 'assets/icon.ico','ui/flowchart_assets/index.html','ui/flowchart_assets/editor.js',
                  'ui/flowchart_assets/editor.wasm','ui/markdown_assets/flow_routing.js','ui/markdown_assets/flow-routing.wasm',
-                 'ui/markdown_assets/mermaid.min.js','ui/terminal/xterm.html'):
+                 'ui/markdown_assets/mermaid.min.js','ui/terminal/xterm.html')
+    for name in resources:
         if not (ROOT/name).is_file():
             raise RuntimeError('Missing resource: '+name)
     print('WorkNode runtime check passed', flush=True)

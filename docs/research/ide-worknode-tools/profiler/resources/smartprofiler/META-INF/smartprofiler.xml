@@ -1,0 +1,34 @@
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+  <extensions defaultExtensionNs="com.intellij">
+    <projectService serviceInterface="com.huawei.smartprofiler.service.BaseService"
+      serviceImplementation="com.huawei.smartprofiler.service.impl.BaseServiceImpl"/>
+    <projectService serviceInterface="com.huawei.smartprofiler.service.CallStackService"
+      serviceImplementation="com.huawei.smartprofiler.service.impl.CallStackServiceImpl"/>
+    <projectService serviceInterface="com.huawei.smartprofiler.service.DeviceService"
+      serviceImplementation="com.huawei.smartprofiler.service.impl.DeviceServiceImpl"/>
+    <projectService serviceInterface="com.huawei.smartprofiler.service.FrameService"
+      serviceImplementation="com.huawei.smartprofiler.service.impl.FrameServiceImpl"/>
+    <projectService serviceInterface="com.huawei.smartprofiler.service.LaunchService"
+      serviceImplementation="com.huawei.smartprofiler.service.impl.LaunchServiceImpl"/>
+    <projectService serviceInterface="com.huawei.smartprofiler.service.AllocationService"
+      serviceImplementation="com.huawei.smartprofiler.service.impl.AllocationServiceImpl"/>
+    <projectService serviceInterface="com.huawei.smartprofiler.service.SnapshotService"
+      serviceImplementation="com.huawei.smartprofiler.service.impl.SnapshotServiceImpl"/>
+    <postStartupActivity implementation="com.huawei.smartprofiler.handler.PrivacyAgreeActivity"/>
+  </extensions>
+
+  <extensions defaultExtensionNs="com.huawei.deveco.insight">
+    <insightRequestHandlerExt implementation="com.huawei.smartprofiler.cef.SmartProfilerRequestHandler"/>
+  </extensions>
+
+  <extensionPoints>
+    <extensionPoint qualifiedName="com.huawei.deveco.insight.smartprofilerChatExt"
+      interface="com.huawei.smartprofiler.cef.SmartProfilerChatExt"/>
+    <extensionPoint qualifiedName="com.huawei.deveco.insight.smartprofilerInnerChatExt"
+      interface="com.huawei.smartprofiler.cef.SmartProfilerInnerChatExt" />
+    <extensionPoint qualifiedName="com.huawei.deveco.insight.tokenHandlerExt"
+      interface="com.huawei.smartprofiler.handler.TokenHandlerExt"/>
+    <extensionPoint qualifiedName="com.huawei.deveco.insight.customInfoHandlerExt"
+      interface="com.huawei.smartprofiler.handler.CustomInfoHandlerExt"/>
+  </extensionPoints>
+</idea-plugin>

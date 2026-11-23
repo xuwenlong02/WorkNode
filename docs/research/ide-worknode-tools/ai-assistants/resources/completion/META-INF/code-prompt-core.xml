@@ -1,0 +1,69 @@
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+    <resource-bundle>i18n.codespirit</resource-bundle>
+    <depends>org.jetbrains.plugins.terminal</depends>
+    <projectListeners>
+        <listener
+                class="com.huawei.codegenie.continuation.listener.AutoContinuationEditorChangeListener"
+                topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
+    </projectListeners>
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="huawei.codegenie.codespiritToolWindow"
+                    doNotActivateOnStart="true"
+                    anchor="right"
+                    secondary="false"
+                    canCloseContents="false"
+                    factoryClass="com.huawei.codegenie.spirit.toolwindow.PromptToolWindowFactory"/>
+
+        <toolWindow id="huawei.codegenie.codeAgent"
+                    doNotActivateOnStart="true"
+                    anchor="right"
+                    secondary="false"
+                    canCloseContents="false"
+                    factoryClass="com.huawei.codegenie.spirit.toolwindow.CodeAgentToolWindowFactory"/>
+
+        <postStartupActivity implementation="com.huawei.codegenie.spirit.activity.PromptStartupActivity"/>
+        <actionPromoter implementation="com.huawei.codegenie.continuation.accept.AcceptActionPromoter" />
+
+        <!-- editor -->
+        <editorFactoryListener implementation="com.huawei.codegenie.inlineedit.listener.InlineChatSelectionPopupListener"/>
+        <projectConfigurable groupId="com.huawei.codegenie.codeelf"
+                             provider="com.huawei.codegenie.continuation.setting.CodeContinuationConfigProvider"
+                             bundle="messages.I18nBundle" key="code.continuation.configurable.display.name"
+                             id="codegenie.internal.code.generation"/>
+
+        <completion.contributor id="com.huawei.code.editor.continuation"
+                                language="any"
+                                implementationClass="com.huawei.codegenie.continuation.listener.CodeContinuationContributor"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.huawei">
+        <postLogoutSuccess
+                implementation="com.huawei.codegenie.continuation.listener.LoginAndLogoutListener$LoginAndLogoutListenerEx"/>
+        <postLoginSuccess
+                implementation="com.huawei.codegenie.continuation.listener.LoginAndLogoutListener$LoginAndLogoutListenerEx"/>
+    </extensions>
+    <actions>
+        <action id="codegenie.chat.inline.close" class="com.huawei.codegenie.inlineedit.action.InlineEditCloseAction">
+            <keyboard-shortcut keymap="$default" first-keystroke="ESCAPE"/>
+        </action>
+        <action id="codegenie.chat.inline.accept"
+                class="com.huawei.codegenie.inlineedit.action.InlineEditAcceptAllAction">
+            <keyboard-shortcut first-keystroke="alt ENTER" keymap="$default"/>
+        </action>
+        <action id="codegenie.chat.inline.furtherEdit"
+                class="com.huawei.codegenie.inlineedit.action.InlineEditFurtherEditAction">
+            <keyboard-shortcut first-keystroke="ctrl k" keymap="$default"/>
+        </action>
+        <action id="codegenie.chat.inline.changeAccept"
+                class="com.huawei.codegenie.inlineedit.action.InlineEditDiffAcceptAction">
+            <keyboard-shortcut first-keystroke="ctrl shift y" keymap="$default"/>
+        </action>
+        <action id="codegenie.chat.inline.changeDecline"
+                class="com.huawei.codegenie.inlineedit.action.InlineEditDiffDeclineAction">
+            <keyboard-shortcut first-keystroke="ctrl shift n" keymap="$default"/>
+        </action>
+    </actions>
+
+    <xi:include href="/META-INF/flow-editor-build.xml" xpointer="xpointer(/idea-plugin/*)"/>
+
+</idea-plugin>

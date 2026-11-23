@@ -7,13 +7,14 @@ import threading
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QSplitter, QScrollArea, QGroupBox, QLabel, QPushButton, QTreeWidget,
-    QTreeWidgetItem, QCheckBox, QComboBox, QFileDialog)
+    QTreeWidgetItem, QCheckBox, QComboBox, QFileDialog, QToolButton)
 
 from core.devices.comparison import ComparisonInput
 from ui.components.mirror_canvas import MirrorCanvas
 from ui.components.mirror_interaction import MirrorInteraction
 from ui.components.device_presence import DevicePresence, reconcile_devices, presence_notice
 from ui.components.device_status import DeviceStatusLabel
+from ui.components.comparison_recording import ComparisonRecording
 
 
 class _Events(QObject):
@@ -39,6 +40,9 @@ class DeviceComparePage(QWidget):
         self._frames = {}
         self._lock = threading.Lock()
         self._closed = False
+        self.script_dialog = None
+        self._script_running = False
+        self.recording = ComparisonRecording(self._recording_snapshot, self)
         self.events = _Events(self)
         self.events.changed.connect(self._event)
         self._unsubscribe = manager.subscribe(self._receive)
@@ -103,6 +107,21 @@ class DeviceComparePage(QWidget):
         stop.clicked.connect(self.stop_owned)
         actions.addWidget(stop)
         controls.addLayout(actions)
+        tools = QHBoxLayout()
+        self.record_button = QPushButton('合并录屏…')
+        self.record_button.setToolTip('将本页所有设备的原始画面等高并排，去掉夹缝，录成一个无声 MP4')
+        self.record_button.clicked.connect(self.toggle_recording)
+        tools.addWidget(self.record_button)
+        self.script_button = QPushButton('AI 操作脚本…')
+        self.script_button.clicked.connect(self.open_script)
+        tools.addWidget(self.script_button)
+        controls.addLayout(tools)
+        self.record_state = QLabel('录屏仅包含设备画面，按添加顺序从左到右排列。')
+        self.record_state.setTextFormat(Qt.TextFormat.PlainText)
+        self.record_state.setWordWrap(True)
+        controls.addWidget(self.record_state)
+        self.recording.status.connect(self.record_state.setText)
+        self.recording.finished.connect(self._recording_finished)
         self.status = DeviceStatusLabel('同步已关闭；每个画面可单独操作。已有投屏只在同一项目中复用。')
         self.status.changed.connect(self.status_changed)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
@@ -126,6 +145,8 @@ class DeviceComparePage(QWidget):
         owner = str(path or 'device-manager')
         if owner == self.owner:
             return
+        self._stop_script()
+        self.recording.stop('项目已切换，录屏已结束')
         self.operations.close_owner(self.owner)
         self.refresh.setEnabled(True)
         for key in tuple(self.tiles):
@@ -141,6 +162,7 @@ class DeviceComparePage(QWidget):
     def on_leave(self):
         self.presence.stop()
         self._pause()
+        self._stop_script()
         for interaction in self._interactions.values():
             interaction.pause()
 
@@ -201,6 +223,9 @@ class DeviceComparePage(QWidget):
             self.status.setText('\n'.join(errors))
 
     def add_device(self, device):
+        if self._script_running:
+            self.status.setText('请先停止脚本，再调整设备。')
+            return
         if self._closed or device.state != 'device':
             raise RuntimeError('设备未连接或未授权')
         if device.key in self.tiles:
@@ -238,6 +263,10 @@ class DeviceComparePage(QWidget):
         target.toggled.connect(lambda checked, key=device.key: self._target_changed(key, checked))
         self.router.targets.add(device.key)
         row.addWidget(target)
+        hover = QToolButton()
+        hover.setObjectName('deviceHoverMode')
+        hover.setDefaultAction(canvas.device_hover_action)
+        row.addWidget(hover)
         remove = QPushButton('移除')
         remove.clicked.connect(lambda _=False, key=device.key: self.remove_device(key))
         row.addWidget(remove)
@@ -289,7 +318,7 @@ class DeviceComparePage(QWidget):
             self.router.pause()
 
     def _input(self, key, kind, payload):
-        if self._closed or key not in self.tiles:
+        if self._closed or self._script_running or key not in self.tiles:
             return
         image = self.tiles[key][1].image
         errors = self.router.dispatch(key, kind, payload, (image.width(), image.height()))
@@ -327,6 +356,8 @@ class DeviceComparePage(QWidget):
         tile[2].setText(event.message or event.state)
         if event.kind == 'error' or event.state in ('stopping', 'failed', 'stopped'):
             self._pause()
+            self._stop_script()
+            self.recording.stop('设备发生错误或断开，录屏已结束')
             if event.state in ('failed', 'stopped'):
                 tile[1].clear(event.message or '投屏已结束，请移除后重新添加')
             self.status.setText(event.device_key + '：' + (event.message or event.state))
@@ -348,6 +379,8 @@ class DeviceComparePage(QWidget):
 
     def remove_device(self, key):
         self._pause()
+        self._stop_script()
+        self.recording.stop('设备已移除，录屏已结束')
         interaction = self._interactions.pop(key,None)
         if interaction:
             interaction.shutdown()
@@ -390,24 +423,102 @@ class DeviceComparePage(QWidget):
         except Exception as exc:
             self.status.setText(str(exc))
 
+    def _recording_snapshot(self):
+        entries = []
+        for key, (_, canvas, _, _) in self.tiles.items():
+            session = self.router.sessions[key]
+            size = self.router._size(session)
+            if canvas.image.isNull() or size != (canvas.image.width(), canvas.image.height()):
+                raise ValueError('请等待所有设备画面更新后录屏')
+            entries.append(((key, session.id), canvas.image))
+        return entries
+
+    def toggle_recording(self):
+        if self.recording.active:
+            self.recording.stop()
+            self.record_button.setEnabled(False)
+            return
+        try:
+            from ui.components.comparison_recording import composition_sizes
+            composition_sizes([image for _, image in self._recording_snapshot()])
+            filename = 'comparison-' + datetime.now().strftime('%Y%m%d-%H%M%S') + '.mp4'
+            folder = Path(self.owner) if Path(self.owner).is_dir() else Path.home()
+            path, _ = QFileDialog.getSaveFileName(self, '保存合并录屏', str(folder/filename), 'MP4 视频 (*.mp4)')
+            if not path:
+                return
+            if not path.lower().endswith('.mp4'):
+                path += '.mp4'
+            self.recording.start(path)
+            self.record_button.setText('停止录屏')
+        except Exception as exc:
+            self.record_state.setText('录屏未启动：' + str(exc))
+
+    def _recording_finished(self, path, error):
+        self.record_button.setText('合并录屏…')
+        self.record_button.setEnabled(True)
+        self.record_state.setText(('录屏失败：' + error) if error else
+            ((self.recording.reason + '；' if self.recording.reason else '') + '已保存：' + path))
+
+    def open_script(self):
+        if self.script_dialog:
+            self.script_dialog.raise_()
+            self.script_dialog.activateWindow()
+            return
+        keys = (self.router.targets | {self.router.master}) & self.router.sessions.keys()
+        sessions = {key: value for key, value in self.router.sessions.items() if key in keys}
+        try:
+            if not sessions:
+                raise ValueError('请添加设备并勾选执行目标')
+            for session in sessions.values():
+                self.router._size(session)
+            if not Path(self.owner).is_dir():
+                raise ValueError('请先选择当前项目，以使用项目 AI 配置和保存脚本')
+            from ui.components.device_script_dialog import DeviceScriptDialog
+            dialog = self.script_dialog = DeviceScriptDialog(self.owner, sessions, self)
+            dialog.busy_changed.connect(self._script_busy)
+            def finished():
+                self.script_dialog = None
+                dialog.deleteLater()
+            dialog.finished.connect(finished)
+            self._pause()
+            dialog.open()
+        except Exception as exc:
+            self.status.setText(str(exc))
+
+    def _script_busy(self, busy):
+        self._script_running = busy
+        self._pause()
+        self.wall.setEnabled(not busy)
+        self.master.setEnabled(not busy)
+        self.sync.setEnabled(not busy)
+        for interaction in self._interactions.values():
+            interaction.pause()
+
+    def _stop_script(self):
+        return self.script_dialog.shutdown() if self.script_dialog else True
+
     def stop_owned(self):
         self._pause()
+        self._stop_script()
+        self.recording.stop()
         for session in self.router.sessions.values():
             if session.id in self._owned:
                 session.stop()
 
     def shutdown(self):
+        script_done = self._stop_script()
+        self.recording.stop()
         interactions = [item.shutdown() for item in (*self._interactions.values(),*self._retired_interactions)]
         presence_done = self.presence.shutdown()
         if self._closed:
-            return self.operations.shutdown() and all(interactions) and presence_done
+            return self.operations.shutdown() and all(interactions) and presence_done and script_done and not self.recording.active
         self.stop_owned()
         self._closed = True
         self.timer.stop()
         self._unsubscribe()
         with self._lock:
             self._frames.clear()
-        return self.operations.shutdown() and all(interactions) and presence_done
+        return self.operations.shutdown() and all(interactions) and presence_done and script_done and not self.recording.active
 
     def closeEvent(self, event):
         self.shutdown()

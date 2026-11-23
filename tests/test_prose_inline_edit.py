@@ -51,6 +51,17 @@ class VisibleMarkup(HTMLParser):
 
 
 class ProseInlineEditTests(unittest.TestCase):
+    def test_fresh_start_work_panel_opens_and_refreshes_editable_task_bodies(self):
+        """Use the real widget constructor so fixtures cannot invent retired fields."""
+        import sys
+        fixture = Path(__file__).with_name('fixtures') / 'start_work_preview.py'
+        result = subprocess.run([sys.executable, '-X', 'utf8', str(fixture)],
+            cwd=fixture.parents[2], capture_output=True, text=True, encoding='utf-8',
+            env={**os.environ, 'QT_QPA_PLATFORM': 'offscreen', 'QT_OPENGL': 'software',
+                 'QTWEBENGINE_CHROMIUM_FLAGS': '--disable-gpu --disable-gpu-compositing'}, timeout=45)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('PASS: real project task preview', result.stdout)
+
     def test_joined_prose_uses_exact_ranges_and_cannot_cross_plugins(self):
         from core.markdown.prose_join import plan_prose_join
         for eol in ('\n', '\r\n'):
@@ -122,7 +133,6 @@ class ProseInlineEditTests(unittest.TestCase):
         view._edit_sources = []
         view._code_blocks = []
         view._lesson_cache = {}
-        view._lesson_counter = 0
         view._action_placeholders = {}
         view._project_path = ''
         with patch.object(preview_module, 'load_settings', return_value=SimpleNamespace(lesson_path='')):

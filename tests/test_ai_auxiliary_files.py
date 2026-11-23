@@ -47,6 +47,7 @@ class AuxiliaryFilesTests(unittest.TestCase):
     def test_all_providers_receive_project_specific_policy_in_both_sdd_phases(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / 'project with spaces'
+            root.mkdir()
             config = fixture_config(str(root), system_prompt='base', system_prompt_append='extra')
             original = replace(config)
             for provider in ('claude', 'chatgpt', 'opencode'):
@@ -66,7 +67,7 @@ class AuxiliaryFilesTests(unittest.TestCase):
                         self.assertIn('无法创建或写入', text)
                         self.assertEqual(with_execution_policy(text, root), text)
             self.assertEqual(config, original)
-            self.assertFalse(root.exists(), 'Constructing instructions must not create files')
+            self.assertEqual(list(root.iterdir()), [], 'Constructing instructions must not create files')
 
     def test_child_processes_use_local_temp_without_changing_host_environment(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -174,6 +175,8 @@ class AuxiliaryFilesTests(unittest.TestCase):
     def test_parallel_async_prompt_contexts_do_not_leak_between_projects(self):
         with tempfile.TemporaryDirectory() as folder:
             projects = [Path(folder) / name for name in ('one', 'two')]
+            for project in projects:
+                project.mkdir()
 
             async def build(project):
                 config = fixture_config(str(project))

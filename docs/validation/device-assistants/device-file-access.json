@@ -1,0 +1,100 @@
+{
+  "status": "passed",
+  "serial": "10.20.199.131:33449",
+  "readOnlyDeviceOperations": true,
+  "hdc": {
+    "path": "D:\\ProgramData\\DevEco Studio\\sdk\\default\\openharmony\\toolchains\\hdc.exe",
+    "sha256": "0f0bf56db98bde235285c47a1a3777aa27a47e37fefd852084ff7272ab270fed",
+    "version": "Ver: 3.2.0f"
+  },
+  "identity": "uid=2000(shell) gid=2000(shell) groups=2000(shell),1006(file_manager),1007(log),1097(netsys_socket),3009(readproc) context=u:r:sh:s0",
+  "paths": [
+    {
+      "path": "/data",
+      "directLs": {
+        "status": "denied",
+        "error": "设备端命令失败（1）：ls: /data: Permission denied"
+      },
+      "navigation": true,
+      "entries": 3,
+      "truncated": false,
+      "seconds": 0.26,
+      "navigationChildren": [
+        {
+          "path": "/data/app",
+          "navigationOnly": true
+        },
+        {
+          "path": "/data/local",
+          "navigationOnly": true
+        },
+        {
+          "path": "/data/log",
+          "navigationOnly": true
+        }
+      ]
+    },
+    {
+      "path": "/data/local",
+      "directLs": {
+        "status": "denied",
+        "error": "设备端命令失败（1）：ls: /data/local: Permission denied"
+      },
+      "navigation": true,
+      "entries": 1,
+      "truncated": false,
+      "seconds": 0.231,
+      "navigationChildren": [
+        {
+          "path": "/data/local/tmp",
+          "navigationOnly": false
+        }
+      ]
+    },
+    {
+      "path": "/data/local/tmp",
+      "directLs": {
+        "status": "readable",
+        "lines": 993
+      },
+      "navigation": false,
+      "entries": 500,
+      "truncated": true,
+      "seconds": 0.482
+    },
+    {
+      "path": "/",
+      "directLs": {
+        "status": "denied",
+        "error": "设备端命令失败（1）：ls: /: Permission denied"
+      },
+      "navigation": true,
+      "entries": 4,
+      "truncated": false,
+      "seconds": 0.227,
+      "navigationChildren": [
+        {
+          "path": "/data",
+          "navigationOnly": true
+        },
+        {
+          "path": "/mnt",
+          "navigationOnly": true
+        },
+        {
+          "path": "/storage",
+          "navigationOnly": true
+        },
+        {
+          "path": "/system",
+          "navigationOnly": true
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    "device-file-data-navigation-light.png",
+    "device-file-data-navigation-dark.png"
+  ],
+  "screenshotsScope": "Real /data navigation responses; /data/local/tmp is not expanded in screenshots. No private file names are retained."
+}

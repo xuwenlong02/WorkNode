@@ -20,6 +20,22 @@ WorkNode 提供 Windows 10/11 x64 在线安装包。程序源码和离线界面�
 
 依赖以 `requirements.txt` 为来源，优先采用当前开发环境已安装的版本，生成包含 SHA256 的 Windows/Python 专用锁定文件。安装时只使用预编译 wheel，避免在目标电脑上要求 C/C++ 编译工具。后续构建复用相同环境的锁定结果；需要重新解析时添加 `--refresh-locks`。
 
+## 独立设备投屏安装包
+
+在“开始工作”顶部点击「设备投屏」，会打开独立进程的悬浮窗口；切换页面或关闭主程序均不关闭它。默认采用紧凑布局，支持取消置顶；点击「更多操作」展开截屏、录屏、设备详情和设备终端。再次点击入口会唤起已有窗口。已有投屏或终端运行时保留原项目归属，不随其他项目切换而转移会话。
+
+源码可直接运行 `python mirror_main.py`，也可使用 `--project "项目目录"` 指定产出目录。投屏组件、配对、输入控制、录屏和设备后端与主程序共用。
+
+双击 `Build-WorkNodeMirror.cmd`，或运行：
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 scripts/build_installer.py --app mirror
+```
+
+生成 `dist/WorkNodeMirror-Setup-0.1.0-windows-x64.exe`。它可单独安装到 `%LOCALAPPDATA%\Programs\WorkNodeMirror`，不依赖主程序，也不安装 AI、文档编辑器或知识库依赖；运行依赖来自 `requirements-mirror.txt`，安装时下载。设备工具路径与主程序共用。Android 需要 ADB/scrcpy；HarmonyOS 仍需要本机 DevEco/JDK 和 HDC，可在「更多操作 → 自动发现工具」配置。
+
+设备占用通过操作系统文件锁在各进程间协调。同一设备已有其他 WorkNode 进程、Hypium 或 DevEco 会话时不接管、不终止它；关闭独立窗口只清理该窗口拥有的操作、投屏和录屏，等待录屏保存后退出。
+
 ## 在其他电脑安装
 
 1. 复制并运行生成的 EXE；不需要复制源码、虚拟环境或本机设置。
@@ -41,7 +57,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\
 
 安装版的应用配置、全局 MCP、预定义工作流、技能草稿、缓存和日志保存在 `%LOCALAPPDATA%\WorkNode`，与安装文件分离；项目文件及项目自己的 `.worknode` 保持在项目目录中。开发版未设置 `WORKNODE_DATA_DIR` 时，继续使用仓库原有路径。
 
-升级前先关闭 WorkNode，再运行新安装包，选择原安装目录。升级与修复不会复制打包电脑的 `settings.json`、项目列表、会话、账号、个人技能库、`externals` 或证书私钥。自建技能和 lesson 可在新电脑设置中选择相应目录。
+升级前先关闭 WorkNode，再运行新安装包，选择原安装目录。升级与修复不会复制打包电脑的 `settings.json`、项目列表、会话、账号、个人技能库或证书私钥。`externals` 仅打包随应用提供的 `plugins/file-editors` 与 `mcp`，其余个人目录不进入发布包。自建技能和 lesson 可在新电脑设置中选择相应目录；插件包与 MCP 包也可在全局设置中选择其他目录。
 
 卸载会校验安装目录标记，仅删除程序及专用运行环境；用户配置和项目保留。未提供代码签名证书时，生成的安装包为未签名版本。
 

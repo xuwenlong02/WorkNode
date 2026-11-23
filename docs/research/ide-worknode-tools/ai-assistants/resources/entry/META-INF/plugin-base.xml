@@ -1,0 +1,31 @@
+<!--
+  ~ Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+  -->
+
+<idea-plugin require-restart="true"
+             xmlns:xi="http://www.w3.org/2001/XInclude">
+    <depends>com.intellij.modules.lang</depends>
+    <depends optional="true">com.huawei.harmony</depends>
+    <depends optional="true">JavaScript</depends>
+    <depends optional="true">com.intellij.modules.ultimate</depends>
+    <depends optional="true">org.intellij.groovy</depends>
+    <depends optional="true">Git4Idea</depends>
+    <depends optional="true">com.intellij.copyright</depends>
+    <depends optional="true">com.intellij.modules.platform</depends>
+    <depends optional="true">org.jetbrains.idea.maven</depends>
+    <depends optional="true">org.jetbrains.kotlin</depends>
+    <depends optional="true">org.jetbrains.plugins.go</depends>
+    <depends optional="true">com.intellij.modules.goland</depends>
+    <depends optional="true">com.intellij.json</depends>
+    <depends>com.huawei.deveco.insight</depends>
+
+    <xi:include href="/META-INF/common.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/code-prompt-core.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/code-chat.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/local-core.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/harmony-page.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/infrastructure.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/rag-core.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/smartprofiler-chat.xml" xpointer="xpointer(/idea-plugin/*)" />
+
+</idea-plugin>

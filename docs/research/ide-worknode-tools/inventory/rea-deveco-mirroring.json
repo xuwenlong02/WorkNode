@@ -1,0 +1,124 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"evidence_id\":\"ev_fc9cf42e6dd116731695b760293f04c86809a0595b6ea56340d6489dc0237165\",\"subject\":{\"name\":\"screen-mirroring-26.0.0.851.jar\",\"digest\":{\"sha256\":\"7dab65dd9931e85b215d72ab89b6b2760b1f3191797c8dbc6f94b068ffd4a1ab\"},\"local_path\":\"D:/ProgramData/DevEco Studio/plugins/screen-mirroring/lib/screen-mirroring-26.0.0.851.jar\",\"format\":\"zip\",\"architecture\":null},\"provider\":{\"id\":\"rea-analysis-view\",\"name\":\"REA analysis view projection\",\"version\":\"1\"},\"analysis_profile\":null,\"predicate_type\":\"rea.analysis-view\",\"operation\":\"inspect_analysis_view\",\"parameters\":{\"parent_evidence_id\":\"ev_b2ebea374d1cd1f6374e657294211948ebf4b4dae644a946e29c6ee0b899650e\",\"view\":{\"kind\":\"summary\"}},\"raw_result\":null,\"normalized_result\":{\"kind\":\"summary\",\"view\":{\"kind\":\"summary\"},\"parent_evidence_id\":\"ev_b2ebea374d1cd1f6374e657294211948ebf4b4dae644a946e29c6ee0b899650e\",\"parent_operation\":\"inspect_artifact\",\"parent_digest\":\"b2ebea374d1cd1f6374e657294211948ebf4b4dae644a946e29c6ee0b899650e\",\"view_digest\":\"66a81d485ec2be7389c9850df5c504e400b531cc5a736875200dbad17fa1229a\",\"artifact\":{\"path\":\"D:/ProgramData/DevEco Studio/plugins/screen-mirroring/lib/screen-mirroring-26.0.0.851.jar\",\"sha256\":\"7dab65dd9931e85b215d72ab89b6b2760b1f3191797c8dbc6f94b068ffd4a1ab\"},\"coverage\":{\"status\":\"complete-within-view\",\"examined\":281,\"total\":281,\"next_offset\":null,\"exhausted\":true},\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"unknowns\":[\"Inventory does not establish application runtime behavior or complete format-specific analysis.\"],\"summary\":{\"manifest\":{\"manifest_id\":\"agm_8fdc7b2ad4765ce2b22690b3162fd4311a43908604a322ad4abe9f27e840c350\",\"root_artifact_id\":\"art_6e8f611e3b98cc1a72ab6c9d9be952100c05b4a1d3fb116d6e14beec3a97364c\",\"root_sha256\":\"7dab65dd9931e85b215d72ab89b6b2760b1f3191797c8dbc6f94b068ffd4a1ab\",\"root_format\":\"zip\",\"graph_sha256\":\"063f6192f5b2db618656904942dac47a43a02dadcd4569fe3e95552126f7323a\",\"node_count\":94,\"occurrence_count\":94,\"edge_count\":93},\"available_counts\":{\"nodes\":94,\"occurrences\":94,\"edges\":93,\"integrity_contradictions\":0},\"observed_entry_kind_counts\":{\"file\":73,\"directory\":21,\"symlink\":0,\"slice\":0},\"source_complete\":true,\"inventory_evidence_ids\":[\"ev_1a1cfd31ad5c54e56c39c0514678e9c417bcdabdef3e83d3e9730115ce4c0634\"],\"inspection\":{\"coverage\":{\"status\":\"complete-within-substeps\",\"substeps_completed\":1,\"observations_retained\":1,\"observations_omitted\":0,\"hypotheses_retained\":0,\"hypotheses_omitted\":0,\"unexplored_branches_retained\":0,\"unexplored_branches_omitted\":0,\"next_probes_retained\":0,\"next_probes_omitted\":0},\"unexplored_branches\":[]},\"limitation_count\":2}},\"confidence\":\"derived\",\"authority\":\"shipped-artifact\",\"environment\":null,\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"relationship_coverage\":null,\"locations\":[{\"kind\":\"artifact-path\",\"path\":\"D:/ProgramData/DevEco Studio/plugins/screen-mirroring/lib/screen-mirroring-26.0.0.851.jar\"}],\"evidence_links\":[\"ev_b2ebea374d1cd1f6374e657294211948ebf4b4dae644a946e29c6ee0b899650e\"]}"
+    }
+  ],
+  "structuredContent": {
+    "evidence_id": "ev_fc9cf42e6dd116731695b760293f04c86809a0595b6ea56340d6489dc0237165",
+    "subject": {
+      "name": "screen-mirroring-26.0.0.851.jar",
+      "digest": {
+        "sha256": "7dab65dd9931e85b215d72ab89b6b2760b1f3191797c8dbc6f94b068ffd4a1ab"
+      },
+      "local_path": "D:/ProgramData/DevEco Studio/plugins/screen-mirroring/lib/screen-mirroring-26.0.0.851.jar",
+      "format": "zip",
+      "architecture": null
+    },
+    "provider": {
+      "id": "rea-analysis-view",
+      "name": "REA analysis view projection",
+      "version": "1"
+    },
+    "analysis_profile": null,
+    "predicate_type": "rea.analysis-view",
+    "operation": "inspect_analysis_view",
+    "parameters": {
+      "parent_evidence_id": "ev_b2ebea374d1cd1f6374e657294211948ebf4b4dae644a946e29c6ee0b899650e",
+      "view": {
+        "kind": "summary"
+      }
+    },
+    "raw_result": null,
+    "normalized_result": {
+      "kind": "summary",
+      "view": {
+        "kind": "summary"
+      },
+      "parent_evidence_id": "ev_b2ebea374d1cd1f6374e657294211948ebf4b4dae644a946e29c6ee0b899650e",
+      "parent_operation": "inspect_artifact",
+      "parent_digest": "b2ebea374d1cd1f6374e657294211948ebf4b4dae644a946e29c6ee0b899650e",
+      "view_digest": "66a81d485ec2be7389c9850df5c504e400b531cc5a736875200dbad17fa1229a",
+      "artifact": {
+        "path": "D:/ProgramData/DevEco Studio/plugins/screen-mirroring/lib/screen-mirroring-26.0.0.851.jar",
+        "sha256": "7dab65dd9931e85b215d72ab89b6b2760b1f3191797c8dbc6f94b068ffd4a1ab"
+      },
+      "coverage": {
+        "status": "complete-within-view",
+        "examined": 281,
+        "total": 281,
+        "next_offset": null,
+        "exhausted": true
+      },
+      "limitations": [
+        "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+        "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+      ],
+      "unknowns": [
+        "Inventory does not establish application runtime behavior or complete format-specific analysis."
+      ],
+      "summary": {
+        "manifest": {
+          "manifest_id": "agm_8fdc7b2ad4765ce2b22690b3162fd4311a43908604a322ad4abe9f27e840c350",
+          "root_artifact_id": "art_6e8f611e3b98cc1a72ab6c9d9be952100c05b4a1d3fb116d6e14beec3a97364c",
+          "root_sha256": "7dab65dd9931e85b215d72ab89b6b2760b1f3191797c8dbc6f94b068ffd4a1ab",
+          "root_format": "zip",
+          "graph_sha256": "063f6192f5b2db618656904942dac47a43a02dadcd4569fe3e95552126f7323a",
+          "node_count": 94,
+          "occurrence_count": 94,
+          "edge_count": 93
+        },
+        "available_counts": {
+          "nodes": 94,
+          "occurrences": 94,
+          "edges": 93,
+          "integrity_contradictions": 0
+        },
+        "observed_entry_kind_counts": {
+          "file": 73,
+          "directory": 21,
+          "symlink": 0,
+          "slice": 0
+        },
+        "source_complete": true,
+        "inventory_evidence_ids": [
+          "ev_1a1cfd31ad5c54e56c39c0514678e9c417bcdabdef3e83d3e9730115ce4c0634"
+        ],
+        "inspection": {
+          "coverage": {
+            "status": "complete-within-substeps",
+            "substeps_completed": 1,
+            "observations_retained": 1,
+            "observations_omitted": 0,
+            "hypotheses_retained": 0,
+            "hypotheses_omitted": 0,
+            "unexplored_branches_retained": 0,
+            "unexplored_branches_omitted": 0,
+            "next_probes_retained": 0,
+            "next_probes_omitted": 0
+          },
+          "unexplored_branches": []
+        },
+        "limitation_count": 2
+      }
+    },
+    "confidence": "derived",
+    "authority": "shipped-artifact",
+    "environment": null,
+    "limitations": [
+      "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+      "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+    ],
+    "relationship_coverage": null,
+    "locations": [
+      {
+        "kind": "artifact-path",
+        "path": "D:/ProgramData/DevEco Studio/plugins/screen-mirroring/lib/screen-mirroring-26.0.0.851.jar"
+      }
+    ],
+    "evidence_links": [
+      "ev_b2ebea374d1cd1f6374e657294211948ebf4b4dae644a946e29c6ee0b899650e"
+    ]
+  }
+}

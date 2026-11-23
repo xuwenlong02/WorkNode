@@ -1,0 +1,16 @@
+{
+  "command": [
+    "D:/ProgramData/DevEco Studio/jbr/bin/java.exe",
+    "-jar",
+    "E:/tools/rea-linux/downloads/cfr-0.152.jar",
+    "E:\\WorkBuddy\\docs\\research\\deveco-autosign\\profile-format\\project-mgmt-26.0.0.851-selected.jar",
+    "--extraclasspath",
+    "D:\\ProgramData\\DevEco Studio\\plugins\\openharmony\\lib\\project-mgmt-26.0.0.851.jar",
+    "--outputdir",
+    "E:\\WorkBuddy\\docs\\research\\deveco-autosign\\profile-format\\ide-decompiled\\project-mgmt-26.0.0.851",
+    "--silent",
+    "true"
+  ],
+  "exit_code": 0,
+  "stderr": ""
+}

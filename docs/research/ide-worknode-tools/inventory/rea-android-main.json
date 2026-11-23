@@ -1,0 +1,126 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"evidence_id\":\"ev_a40c901c0866edf5571647390aac6c3e3ec71cd75c9b95d1c308e647519813fa\",\"subject\":{\"name\":\"android.jar\",\"digest\":{\"sha256\":\"76bb57a7ffcfe5fecf055c1d2ffd16e24821369da08162d32b9ec2ced3708856\"},\"local_path\":\"D:/ProgramData/Android Studio/plugins/android/lib/android.jar\",\"format\":\"zip\",\"architecture\":null},\"provider\":{\"id\":\"rea-analysis-view\",\"name\":\"REA analysis view projection\",\"version\":\"1\"},\"analysis_profile\":null,\"predicate_type\":\"rea.analysis-view\",\"operation\":\"inspect_analysis_view\",\"parameters\":{\"parent_evidence_id\":\"ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128\",\"view\":{\"kind\":\"summary\"}},\"raw_result\":null,\"normalized_result\":{\"kind\":\"summary\",\"view\":{\"kind\":\"summary\"},\"parent_evidence_id\":\"ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128\",\"parent_operation\":\"inspect_artifact\",\"parent_digest\":\"d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128\",\"view_digest\":\"7696c462872a128ef61814e398baa17ad6183d8aa86a9a7f0848d8ad447c4449\",\"artifact\":{\"path\":\"D:/ProgramData/Android Studio/plugins/android/lib/android.jar\",\"sha256\":\"76bb57a7ffcfe5fecf055c1d2ffd16e24821369da08162d32b9ec2ced3708856\"},\"coverage\":{\"status\":\"complete-within-view\",\"examined\":130423,\"total\":130423,\"next_offset\":null,\"exhausted\":true},\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"Logical archive names collide under English (en-US) Unicode case folding; a case-insensitive destination cannot store both spellings. This comparison is not a filesystem observation.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"unknowns\":[\"Inventory does not establish application runtime behavior or complete format-specific analysis.\"],\"summary\":{\"manifest\":{\"manifest_id\":\"agm_09c163a9b3881ada35acc878447fc454539709e8593f8a8bebea64658a5b3f3a\",\"root_artifact_id\":\"art_c871bd26b3335a199c0f4e635178566c12d5bdc7e2c7f84989e6104cf8a7bf0d\",\"root_sha256\":\"76bb57a7ffcfe5fecf055c1d2ffd16e24821369da08162d32b9ec2ced3708856\",\"root_format\":\"zip\",\"graph_sha256\":\"15938a295e71bf309856a82ab923ef26f6da9ca98a1023b34a3fdd0b6db02d40\",\"node_count\":41460,\"occurrence_count\":44482,\"edge_count\":44481},\"available_counts\":{\"nodes\":41460,\"occurrences\":44482,\"edges\":44481,\"integrity_contradictions\":0},\"observed_entry_kind_counts\":{\"file\":32979,\"directory\":11503,\"symlink\":0,\"slice\":0},\"source_complete\":true,\"inventory_evidence_ids\":[\"ev_f42617be868930540d7861c013a61b0e379f3ce135de2dcae51af25644e291e3\"],\"inspection\":{\"coverage\":{\"status\":\"complete-within-substeps\",\"substeps_completed\":1,\"observations_retained\":1,\"observations_omitted\":0,\"hypotheses_retained\":0,\"hypotheses_omitted\":0,\"unexplored_branches_retained\":0,\"unexplored_branches_omitted\":0,\"next_probes_retained\":0,\"next_probes_omitted\":0},\"unexplored_branches\":[]},\"limitation_count\":3}},\"confidence\":\"derived\",\"authority\":\"shipped-artifact\",\"environment\":null,\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"Logical archive names collide under English (en-US) Unicode case folding; a case-insensitive destination cannot store both spellings. This comparison is not a filesystem observation.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"relationship_coverage\":null,\"locations\":[{\"kind\":\"artifact-path\",\"path\":\"D:/ProgramData/Android Studio/plugins/android/lib/android.jar\"}],\"evidence_links\":[\"ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128\"]}"
+    }
+  ],
+  "structuredContent": {
+    "evidence_id": "ev_a40c901c0866edf5571647390aac6c3e3ec71cd75c9b95d1c308e647519813fa",
+    "subject": {
+      "name": "android.jar",
+      "digest": {
+        "sha256": "76bb57a7ffcfe5fecf055c1d2ffd16e24821369da08162d32b9ec2ced3708856"
+      },
+      "local_path": "D:/ProgramData/Android Studio/plugins/android/lib/android.jar",
+      "format": "zip",
+      "architecture": null
+    },
+    "provider": {
+      "id": "rea-analysis-view",
+      "name": "REA analysis view projection",
+      "version": "1"
+    },
+    "analysis_profile": null,
+    "predicate_type": "rea.analysis-view",
+    "operation": "inspect_analysis_view",
+    "parameters": {
+      "parent_evidence_id": "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128",
+      "view": {
+        "kind": "summary"
+      }
+    },
+    "raw_result": null,
+    "normalized_result": {
+      "kind": "summary",
+      "view": {
+        "kind": "summary"
+      },
+      "parent_evidence_id": "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128",
+      "parent_operation": "inspect_artifact",
+      "parent_digest": "d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128",
+      "view_digest": "7696c462872a128ef61814e398baa17ad6183d8aa86a9a7f0848d8ad447c4449",
+      "artifact": {
+        "path": "D:/ProgramData/Android Studio/plugins/android/lib/android.jar",
+        "sha256": "76bb57a7ffcfe5fecf055c1d2ffd16e24821369da08162d32b9ec2ced3708856"
+      },
+      "coverage": {
+        "status": "complete-within-view",
+        "examined": 130423,
+        "total": 130423,
+        "next_offset": null,
+        "exhausted": true
+      },
+      "limitations": [
+        "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+        "Logical archive names collide under English (en-US) Unicode case folding; a case-insensitive destination cannot store both spellings. This comparison is not a filesystem observation.",
+        "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+      ],
+      "unknowns": [
+        "Inventory does not establish application runtime behavior or complete format-specific analysis."
+      ],
+      "summary": {
+        "manifest": {
+          "manifest_id": "agm_09c163a9b3881ada35acc878447fc454539709e8593f8a8bebea64658a5b3f3a",
+          "root_artifact_id": "art_c871bd26b3335a199c0f4e635178566c12d5bdc7e2c7f84989e6104cf8a7bf0d",
+          "root_sha256": "76bb57a7ffcfe5fecf055c1d2ffd16e24821369da08162d32b9ec2ced3708856",
+          "root_format": "zip",
+          "graph_sha256": "15938a295e71bf309856a82ab923ef26f6da9ca98a1023b34a3fdd0b6db02d40",
+          "node_count": 41460,
+          "occurrence_count": 44482,
+          "edge_count": 44481
+        },
+        "available_counts": {
+          "nodes": 41460,
+          "occurrences": 44482,
+          "edges": 44481,
+          "integrity_contradictions": 0
+        },
+        "observed_entry_kind_counts": {
+          "file": 32979,
+          "directory": 11503,
+          "symlink": 0,
+          "slice": 0
+        },
+        "source_complete": true,
+        "inventory_evidence_ids": [
+          "ev_f42617be868930540d7861c013a61b0e379f3ce135de2dcae51af25644e291e3"
+        ],
+        "inspection": {
+          "coverage": {
+            "status": "complete-within-substeps",
+            "substeps_completed": 1,
+            "observations_retained": 1,
+            "observations_omitted": 0,
+            "hypotheses_retained": 0,
+            "hypotheses_omitted": 0,
+            "unexplored_branches_retained": 0,
+            "unexplored_branches_omitted": 0,
+            "next_probes_retained": 0,
+            "next_probes_omitted": 0
+          },
+          "unexplored_branches": []
+        },
+        "limitation_count": 3
+      }
+    },
+    "confidence": "derived",
+    "authority": "shipped-artifact",
+    "environment": null,
+    "limitations": [
+      "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+      "Logical archive names collide under English (en-US) Unicode case folding; a case-insensitive destination cannot store both spellings. This comparison is not a filesystem observation.",
+      "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+    ],
+    "relationship_coverage": null,
+    "locations": [
+      {
+        "kind": "artifact-path",
+        "path": "D:/ProgramData/Android Studio/plugins/android/lib/android.jar"
+      }
+    ],
+    "evidence_links": [
+      "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128"
+    ]
+  }
+}

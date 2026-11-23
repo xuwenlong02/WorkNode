@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' qrc:; style-src 'self'; img-src 'self' data:; connect-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="map.css"><title>代码理解地图</title></head>
+<body><div id="map" aria-label="代码理解地图"></div><div id="empty">先由 AI 理解代码分层、职责边界和数据走向。</div>
+<div id="legend"><strong id="grain">代码粒度：架构</strong><br>架构 → 子系统 / 模块 → 文件 → 类 / 结构体 → 方法<br>有向道路：数据走向 · 虚线：AI 推断<br>放大按需理解，已有位置保持固定</div>
+<div id="tooltip" role="status"></div>
+<script src="cytoscape.min.js"></script><script src="d3-hierarchy.min.js"></script><script src="qrc:///qtwebchannel/qwebchannel.js"></script><script src="map.js"></script></body></html>

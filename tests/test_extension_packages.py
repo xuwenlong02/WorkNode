@@ -32,10 +32,11 @@ class PackageDiscoveryTests(unittest.TestCase):
         from scripts.package_mcp_extension import package
         with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as restored:
             root = Path(folder)
-            source, _ = make_package(root/'external/mcp')
+            source, _ = make_package(root/'configured-mcp')
             (source/'__pycache__').mkdir()
             (source/'__pycache__/ignored.pyc').write_bytes(b'ignored')
-            with patch('scripts.package_mcp_extension.ROOT', root):
+            with patch('scripts.package_mcp_extension.ROOT', root), \
+                    patch('scripts.package_mcp_extension.mcp_directory', return_value=root/'configured-mcp'):
                 archive = package('sample')
             with zipfile.ZipFile(archive) as bundle:
                 self.assertIn('sample/manifest.json', bundle.namelist())
@@ -72,6 +73,20 @@ class PackageDiscoveryTests(unittest.TestCase):
             (directory / value['python_package'] / 'setup.py').write_text('import sys,json; print(json.dumps(sys.argv[1:]))', 'utf-8')
             result = subprocess.run([sys.executable, str(script), 'sample', '--project', cwd, 'login'],
                 cwd=cwd, env={**os.environ, 'WORKNODE_MCP_EXTENSIONS_DIR': folder},
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout), ['--project', cwd, 'login'])
+
+    def test_setup_explicit_host_directory_overrides_an_unrelated_environment_path(self):
+        script = Path(__file__).resolve().parents[1] / 'core/ai_module/extension_setup.py'
+        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as cwd:
+            directory, value = make_package(folder)
+            value['provider'] = {'label': 'Fixture', 'module': value['python_package'] + '.provider',
+                'client_class': 'Client', 'setup_module': value['python_package'] + '.setup'}
+            (directory / 'manifest.json').write_text(json.dumps(value), 'utf-8')
+            (directory / value['python_package'] / 'setup.py').write_text('import sys,json; print(json.dumps(sys.argv[1:]))', 'utf-8')
+            result = subprocess.run([sys.executable, str(script), 'sample', '--packages', folder, '--project', cwd, 'login'],
+                cwd=cwd, env={**os.environ, 'WORKNODE_MCP_EXTENSIONS_DIR': str(Path(cwd)/'not-installed')},
                 capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(result.stdout), ['--project', cwd, 'login'])

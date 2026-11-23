@@ -164,8 +164,11 @@ class PreviewLinkReceiver(QObject):
         if target.isEmpty() or not target.isValid() or target.scheme() not in ('', 'file', 'http', 'https'):
             return None
         if target.isLocalFile() and self.local_file_handler is not None:
-            self.local_file_handler(target)
-            return None
+            # 返回 False = 处理器明确不接（如文档页只认 Office/PDF），落回默认链接页；
+            # None/True = 已消费（AIOutputTabs 的信号 emit 等既有处理器都返回 None）。
+            handled = self.local_file_handler(target)
+            if handled is not False:
+                return None
         tabs, window = self.tabs, None
         if tabs is None:
             owner = self.preview.window()

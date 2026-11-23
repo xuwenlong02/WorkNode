@@ -1,0 +1,85 @@
+{
+  "target": {
+    "path": "/mnt/e/WorkBuddy/df_auction_r",
+    "format": "elf",
+    "kind": "executable",
+    "sha256": "b31eafd5068b450929133365f071fc2d0dedc7a8a5b80f9c81da44ce4008290c",
+    "architecture": "x86"
+  },
+  "provider": {
+    "id": "rea-workflow",
+    "name": "REA composed investigation workflow",
+    "version": "1"
+  },
+  "analysis_profile": {
+    "provider": {
+      "id": "rea-workflow",
+      "name": "REA composed investigation workflow",
+      "version": "1"
+    },
+    "parameters": {
+      "upstream_analysis_profile": {
+        "provider": {
+          "id": "ghidra",
+          "name": "Ghidra",
+          "version": "12.1.4"
+        },
+        "parameters": {
+          "target_kind": "executable",
+          "target_format": "elf",
+          "architecture": "x86",
+          "available_architectures": [
+            "x86"
+          ],
+          "import_mode": "ephemeral-source-immutable",
+          "annotation_policy": "atomic-function-entry-metadata-v1",
+          "load_image_observations": "source-mappings-entry-context-v2",
+          "function_body_evidence": "complete-inclusive-ranges-v1",
+          "function_references": "complete-body-and-entry-reference-manager-v2",
+          "call_relationship_coverage": "function-body-call-coverage-v5",
+          "function_dossier_coverage": "observed-facets-and-call-relationships-v1",
+          "string_inventory_evidence": "defined-data-coverage-v1",
+          "location_resolution": "explicit-address-exact-entry-symbol-first-v3",
+          "procedure_file_offset_resolution": "address-first-unique-target-source-mapping-v2",
+          "instruction_flow_evidence": "decoded-return-pcode-v1",
+          "instruction_references": "exact-address-incoming-v1",
+          "function_boundary_observations": "ghidra-function-boundary-limitations-v3",
+          "no_return_repair": "returning-imports-decoded-return-v2",
+          "process_launch": "inspected-jvm-launch-support-v1",
+          "jump_table_evidence": "typed-case-default-blocks-v1",
+          "decompiler_jump_loads": true,
+          "loader": "auto-from-header",
+          "language_id": "auto-from-header",
+          "compiler_spec_id": "auto-default",
+          "analyzer_preset": "ghidra-default"
+        },
+        "digest": "922e8ba12b461e6f84486b4de612756af15604ee3d88a0d186d863682d9a1d9b"
+      },
+      "workflow_revision": 3
+    },
+    "digest": "17aa68540680ceb3013f2c9df9deaf96d644ab5ee45b969a1609b4de5c790405"
+  },
+  "overview_evidence_id": "ev_3d03a7a5b13a4e1ca54b43fd8dede49d66a89404640e1d524286fc76b7034316",
+  "inventory_evidence_id": "ev_471535a2376cbe8403633513ae2c387b71d5fd356462d38d42855b5608100f5d",
+  "provider_procedures": 8158,
+  "internal_procedures": 7897,
+  "selected": 7897,
+  "pseudocode_available": 7897,
+  "pseudocode_unavailable": 0,
+  "modules": 66,
+  "elapsed_seconds": 219.4,
+  "target_executed": false,
+  "limitations": [
+    "Decompiler output is pseudocode, not original source or directly compilable C++.",
+    "Static analysis does not establish runtime behavior.",
+    "Coverage is bounded by the provider-enumerated procedures; unseen code remains unknown.",
+    "Implementations of undefined imported functions are outside this artifact."
+  ],
+  "internal_thunks": 522,
+  "defined_symbol_addresses": 7374,
+  "defined_symbol_addresses_covered": 7374,
+  "functions_with_decompiler_warnings": 2919,
+  "functions_with_unresolved_local_metadata": 833,
+  "verification_passed": true,
+  "rea_version": "6.5.0"
+}

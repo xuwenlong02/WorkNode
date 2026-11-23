@@ -1,0 +1,56 @@
+<!--
+  ~ Copyright (C) 2024 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+  <id>com.google.tools.ij.aiplugin</id>
+  <idea-version since-build="261.25134.95" until-build="261.25134.95"/>
+  <name>Gemini</name>
+  <version>261.25134.95.2612.15822958</version>
+  <vendor>Google</vendor>
+  <description><![CDATA[
+      <p>Gemini is a conversational experience in Android Studio that helps you be more productive by answering Android development
+      queries. It is powered by artificial intelligence and can understand natural language, so you can ask development questions in plain
+      English. Gemini can help Android developers generate code, find relevant resources, learn best practices, and save time.</p>
+
+      <p>Gemini is still an early experiment, and may sometimes provide inaccurate, misleading, or false information while presenting it
+      confidently. Gemini may give you working code that doesn’t produce the expected output, or provide you with code that is not optimal
+      or incomplete. Always double-check Gemini’s responses and carefully test and review code for errors, bugs, and vulnerabilities
+      before relying on it.</p>
+
+      <p><a href="https://developer.android.com/studio/preview/gemini#faq">Learn more</a></p>
+    ]]>
+  </description>
+
+  <xi:include href="/META-INF/aiplugin-core-primitives.xml"/>
+  <xi:include href="/META-INF/sml-core.xml"/>
+  <xi:include href="/META-INF/sml-core-actions.xml"/>
+  <xi:include href="/META-INF/sml-aida.xml"/>
+  <xi:include href="/META-INF/aiplugin-android.xml"/>
+  <xi:include href="/META-INF/aiplugin-kotlin.xml"/>
+  <xi:include href="/META-INF/aiplugin-android-gradle.xml"/>
+  <xi:include href="/META-INF/gca-core.xml"/>
+  <xi:include href="/META-INF/aiplugin-journeys.xml"/>
+  <xi:include href="/META-INF/aiplugin-journeys-gradle.xml"/>
+  <xi:include href="/META-INF/gias-enterprise.xml"/>
+  <xi:include href="/META-INF/onboarding-common.xml"/>
+  <xi:include href="/META-INF/aiplugin-change-review.xml"/>
+  <xi:include href="/META-INF/aiplugin-prediction-services.xml"/>
+  <xi:include href="/META-INF/aiplugin-indexer.xml"/>
+  <xi:include href="/META-INF/aiplugin-indexer-kb.xml"/>
+  <xi:include href="/META-INF/local-backends.xml"/>
+  <xi:include href="/META-INF/llamacpp-backend.xml"/>
+  <xi:include href="/META-INF/third-party-backends.xml"/>
+  <xi:include href="/META-INF/aicode-backend.xml"/>
+</idea-plugin>

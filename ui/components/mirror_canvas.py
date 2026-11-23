@@ -1,5 +1,5 @@
 """Native Qt RGB canvas with aspect-preserving device coordinate mapping."""
-from PyQt6.QtCore import Qt, QRectF, QPointF, pyqtSignal
+from PyQt6.QtCore import Qt, QRectF, QPointF, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QImage, QPainter, QColor, QCursor, QKeySequence
 from PyQt6.QtWidgets import QWidget, QMenu
 
@@ -12,6 +12,7 @@ class MirrorCanvas(QWidget):
     composition_changed = pyqtSignal(bool)
     mapping_changed = pyqtSignal(bool)
     hover_requested = pyqtSignal(object)
+    device_hover_requested = pyqtSignal(object)
     geometry_changed = pyqtSignal()
 
     def __init__(self, parent=None):
@@ -28,6 +29,12 @@ class MirrorCanvas(QWidget):
         self.control = None
         self._preedit = ''
         self._hover_point = None
+        self._pending_device_hover = None
+        self._last_device_hover = None
+        self._device_hover_timer = QTimer(self)
+        self._device_hover_timer.setSingleShot(True)
+        self._device_hover_timer.setInterval(33)
+        self._device_hover_timer.timeout.connect(self._flush_device_hover)
         self.mapping_action = QAction('映射控件', self)
         self.mapping_action.setCheckable(True)
         self.mapping_action.setShortcut(QKeySequence('Ctrl+Shift+M'))
@@ -37,19 +44,61 @@ class MirrorCanvas(QWidget):
         self.mapping_action.setEnabled(False)
         self.mapping_action.toggled.connect(self._mapping_toggled)
         self.addAction(self.mapping_action)
+        self.device_hover_action = QAction('设备鼠标悬停', self)
+        self.device_hover_action.setToolTip('向手机发送真实鼠标悬停；应用须支持鼠标事件。点按、滑动沿用触摸操作。')
+        self.device_hover_action.setCheckable(True)
+        self.device_hover_action.setEnabled(False)
+        self.device_hover_action.toggled.connect(self._device_hover_toggled)
+        self.addAction(self.device_hover_action)
 
     @property
     def mapping_enabled(self):
         return self.mapping_action.isChecked()
+
+    @property
+    def device_hover_enabled(self):
+        return self.device_hover_action.isChecked()
+
+    def cancel_device_hover(self):
+        self._device_hover_timer.stop()
+        self._pending_device_hover = self._last_device_hover = None
+
+    def _update_mouse_tracking(self):
+        self.setMouseTracking(self.mapping_enabled or self.device_hover_enabled)
+
+    def _device_hover_toggled(self, enabled):
+        self.cancel_device_hover()
+        self._update_mouse_tracking()
+        self.update_mapping_action()
+        if enabled:
+            self._queue_device_hover(self.device_point(QPointF(self.mapFromGlobal(QCursor.pos()))))
+
+    def _queue_device_hover(self, point):
+        if point is None:
+            self.cancel_device_hover()
+        elif (self.device_hover_enabled and self.keyboard_enabled and self.isEnabled()
+              and not self._pressed and point != self._last_device_hover):
+            self._pending_device_hover = point
+            if not self._device_hover_timer.isActive():
+                self._device_hover_timer.start()
+
+    def _flush_device_hover(self):
+        point, self._pending_device_hover = self._pending_device_hover, None
+        if (point is not None and self.device_hover_enabled and self.keyboard_enabled
+                and self.isEnabled() and not self._pressed and not self.image.isNull()):
+            self._last_device_hover = point
+            self.device_hover_requested.emit(dict(x=point[0], y=point[1]))
 
     def update_mapping_action(self):
         # An active mode can always be unchecked, including during a query or
         # after the stream stops. Each canvas owns its own shortcut and mode.
         self.mapping_action.setEnabled(self.mapping_enabled or
             (self.keyboard_enabled and not self.image.isNull()))
+        self.device_hover_action.setEnabled(self.device_hover_enabled or
+            (self.keyboard_enabled and not self.image.isNull()))
 
     def _mapping_toggled(self, enabled):
-        self.setMouseTracking(enabled)
+        self._update_mouse_tracking()
         self.set_control(None)
         self.mapping_changed.emit(enabled)
         if enabled:
@@ -68,12 +117,14 @@ class MirrorCanvas(QWidget):
         changed = (self.image.width(),self.image.height()) != (frame.width,frame.height)
         self.image = QImage(frame.rgb, frame.width, frame.height, frame.stride, QImage.Format.Format_RGB888).copy()
         if changed:
+            self.cancel_device_hover()
             self.geometry_changed.emit()
         self.message = ''
         self.update_mapping_action()
         self.update()
 
     def clear(self, message='投屏已停止'):
+        self.cancel_device_hover()
         self.keyboard_enabled = False
         self.image = QImage()
         self.message = message
@@ -105,6 +156,7 @@ class MirrorCanvas(QWidget):
         return super().focusNextPrevChild(next)
 
     def focusOutEvent(self, event):
+        self.cancel_device_hover()
         self.reset_composition()
         super().focusOutEvent(event)
 
@@ -211,6 +263,7 @@ class MirrorCanvas(QWidget):
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
+            self.cancel_device_hover()
             point = self.device_point(event.position())
             if point:
                 if self.control:
@@ -225,21 +278,27 @@ class MirrorCanvas(QWidget):
     def mouseMoveEvent(self, event):
         if self._pressed and (point := self.device_point(event.position())):
             self.input_requested.emit('touch_move', dict(x=point[0], y=point[1]))
-        elif not self._pressed and self.mapping_enabled:
-            self._hover_point = self.device_point(event.position())
-            self.hover_requested.emit(self._hover_point)
+        elif not self._pressed:
+            point = self.device_point(event.position())
+            self._queue_device_hover(point)
+            if self.mapping_enabled:
+                self._hover_point = point
+                self.hover_requested.emit(point)
 
     def leaveEvent(self, event):
+        self.cancel_device_hover()
         self._hover_point = None
         self.hover_requested.emit(None)
         super().leaveEvent(event)
 
     def contextMenuEvent(self, event):
+        self.cancel_device_hover()
         self._hover_point = self.device_point(QPointF(event.pos()))
         self.update_mapping_action()
         self.setFocus(Qt.FocusReason.PopupFocusReason)
         menu = QMenu(self)
         menu.addAction(self.mapping_action)
+        menu.addAction(self.device_hover_action)
         try:
             menu.exec(event.globalPos())
         finally:
@@ -260,3 +319,4 @@ class MirrorCanvas(QWidget):
             if self.mapping_enabled:
                 self._hover_point = self.device_point(pos)
                 self.hover_requested.emit(self._hover_point)
+            self._queue_device_hover(self.device_point(pos))

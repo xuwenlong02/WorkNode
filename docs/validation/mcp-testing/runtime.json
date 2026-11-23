@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "actualStdio": true,
+  "interfaces": 8,
+  "calls": 5,
+  "kinds": [
+    "prompt",
+    "resource",
+    "template",
+    "tool"
+  ],
+  "nativeWidgetsOnly": true,
+  "webEngineInstancesCreated": 0,
+  "preview": "QTextBrowser layout substitute; production uses MarkdownPreview",
+  "usage": "Native QTextBrowser; live interface help and shared AI instructions",
+  "modelCalls": 0,
+  "externalUserServicesCalled": false
+}

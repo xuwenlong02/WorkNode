@@ -1,0 +1,31 @@
+{
+  "date": "2026-10-19",
+  "scope": "AI 协助弹窗的模型下拉列表及按服务自动刷新",
+  "suite": {
+    "command": ".venv\\Scripts\\python.exe -X utf8 -m unittest tests.test_ai_model_catalog tests.test_ai_provider_ui tests.test_ai_providers tests.test_mcp_testing tests.test_mcp_testing_ui tests.test_harmony_docs tests.test_task_prompt_privacy",
+    "passed": 86,
+    "failed": 0
+  },
+  "legacy_scripts_passed": [
+    "model_selection", "ai_composer", "floating_ai_config", "work_products_pages",
+    "core_structure", "sdk_cleanup", "session_handoff", "session_mainline"
+  ],
+  "live_catalogs": {
+    "codex": "本机 app-server 的 model/list 返回 7 个可见模型；验证异步回调在 Qt 主线程更新下拉框",
+    "claude": "本机 SDK 初始化信息返回 5 个模型选项；无 query 调用",
+    "inference_requests": 0
+  },
+  "checks": [
+    "只读模型下拉框及可见边框/箭头；模型 ID 与显示名称分别传递",
+    "Codex 分页、去重、隐藏模型过滤、错误和重复游标处理",
+    "Claude 服务模型加项目配置模型，项目当前默认值仍可使用",
+    "切换服务、项目及账户环境时隔离候选和异步结果",
+    "当前模型仍在目录时保留选择，模型移除时回到默认",
+    "目录读取失败或被取消时可继续使用默认模型并重试刷新",
+    "5 分钟缓存、手动刷新、/model 菜单与下拉框共用同一列表",
+    "中文截图及 550px 窄窗口无横向裁切",
+    "服务初始化/认证复用，无 turn/start 或 Claude query；API Key 错误信息脱敏"
+  ],
+  "protocol_reference": "https://learn.chatgpt.com/docs/app-server#list-models-modellist",
+  "packaging": "ai_module wheel 构建成功，模型目录和后端适配文件入包"
+}

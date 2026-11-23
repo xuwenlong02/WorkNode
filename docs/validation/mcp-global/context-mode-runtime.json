@@ -1,0 +1,42 @@
+{
+  "project": "E:\\second\\patrol",
+  "server": "context-mode",
+  "handshake": true,
+  "serviceSpecificProfile": false,
+  "capabilities": [
+    "ctx_execute",
+    "ctx_execute_file",
+    "ctx_index",
+    "ctx_search",
+    "ctx_fetch_and_index",
+    "ctx_batch_execute",
+    "ctx_stats",
+    "ctx_doctor",
+    "ctx_upgrade",
+    "ctx_purge",
+    "ctx_insight"
+  ],
+  "searchableBatchTools": [
+    "ctx_search",
+    "ctx_fetch_and_index",
+    "ctx_batch_execute"
+  ],
+  "serviceInstructionsProvided": false,
+  "statsCallSucceeded": true,
+  "actualInterfaceCalls": 1,
+  "advertisedDescriptions": [
+    "context-mode / context-mode（11 项接口）。tool ctx_execute: Run code in a sandboxed subprocess. Languages: javascript, shell, python, perl. Think-in-Code — the core philo…；tool ctx_execute_file: Read a file into a sandboxed FILE_CONTENT variable and run code over it. Only what you console.log() enters yo…；tool ctx_index: Store content in a searchable knowledge base (BM25 over FTS5). Splits markdown by headings, keeps code blocks …；tool ctx_search: Search a unified knowledge base with a multi-strategy ranking pipeline. Two parallel matchers run on every que…；tool ctx_fetch_and_index: Fetches URL content, converts HTML to markdown (JSON is chunked by key paths, plain text indexed directly), pe…；tool ctx_batch_execute: Run multiple commands in ONE call. Every command's output is auto-indexed into the knowledge base; if you also…；tool ctx_stats: Returns context consumption statistics for the current session. Shows total bytes returned to context, breakdo…；tool ctx_doctor: Diagnose context-mode installation. Runs all checks server-side and returns a plain-text status report with [O…；tool ctx_upgrade: Upgrade context-mode to the latest version. Returns a shell command to execute. You MUST run the returned comm…；tool ctx_purge: DESTRUCTIVE: permanently delete indexed content. Cannot be undone. Requires confirm:true and exactly one scope…；tool ctx_insight: Opens the context-mode Insight dashboard (https://context-mode.com/insight) in your default browser — a dashbo…。使用 describe(query=用途关键词) 搜索全部能力；指定 name 读取完整说明、参数及注解。。按需查询：空 name 返回能力目录；指定 name 读取完整定义，执行前必须读取。",
+    "执行已通过 describe 读取的工具。原工具名放 name，原参数放 arguments；不可直接调用未公开的原工具名。"
+  ],
+  "modelCalls": 0,
+  "logs": [
+    [
+      "[MCP] context-mode 已连接 · 自动发现 11 项接口，按服务返回的定义接入\n",
+      "system:info"
+    ],
+    [
+      "[MCP] context-mode 本轮实际调用 1 次\n",
+      "system:info"
+    ]
+  ]
+}

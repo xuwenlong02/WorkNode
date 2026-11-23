@@ -1,0 +1,37 @@
+{
+  "date": "2026-10-20",
+  "status": "passed",
+  "regressionTests": 63,
+  "suites": [
+    "tests.test_mcp_testing",
+    "tests.test_mcp_testing_ui",
+    "tests.test_mcp_ai_cases",
+    "tests.test_mcp_ai_cases_ui",
+    "tests.test_ai_config_services",
+    "tests.test_ai_model_catalog"
+  ],
+  "liveAI": {
+    "provider": "chatgpt",
+    "runtime": "native local Codex CLI and existing login",
+    "entry": "McpTestGenerator -> run_ai -> generated cards -> MCP TestSession",
+    "operation": "add from tests/fixtures/mcp_testing_server.py",
+    "generatedCases": 3,
+    "aiToolCallsDuringGeneration": 0,
+    "actualStdioCallsAfterGeneration": 3,
+    "passedAssertions": 3,
+    "savedCases": 3
+  },
+  "offlineIntegration": {
+    "generatedCases": 3,
+    "actualStdioCalls": 3,
+    "passedAssertions": 3,
+    "savedCases": 3
+  },
+  "ui": {
+    "themes": ["light", "dark"],
+    "verified": ["AI service and model selection", "string and number inputs", "enum dropdown", "boolean switch", "nullable values", "visible parameter help", "editable expected results", "per-case execution and status"],
+    "preview": "QTextBrowser substitute; production retains MarkdownPreview"
+  },
+  "reproduction": "python scripts/verify_mcp_ai_tests.py [--live-ai]",
+  "localEvidence": ".worknode/reviews/mcp-ai-tests-20261020/"
+}

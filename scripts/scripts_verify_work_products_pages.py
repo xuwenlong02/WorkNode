@@ -53,7 +53,7 @@ import ui.work_products.artifacts_page as ap_mod  # noqa: E402
 import ui.work_products.pr_loader as prl_mod  # noqa: E402
 import ui.work_products.ai_runner as ai_runner_mod  # noqa: E402
 from ui.work_products import WorkProductsPanel  # noqa: E402
-from ui.work_products.panel import PAGE_DEFS  # noqa: E402
+from ui.work_products.panel import PAGE_DEFS, DOCUMENT_KINDS  # noqa: E402
 from ui.work_products.doc_page import DocPageWidget, _first_heading, _sanitize_filename  # noqa: E402
 from ui.work_products.artifacts_page import ArtifactsPage  # noqa: E402
 from ui.work_products.pr_table import PRTableModel  # noqa: E402
@@ -228,12 +228,12 @@ FAKE_SETTINGS.workspace_dir = WS
 panel = WorkProductsPanel()
 assert panel.stack.count() == 1 + len(PAGE_DEFS), "卡片页 + 三页 slot"
 assert panel.stack.currentIndex() == 0
-assert set(panel._page_indices) == {"requirements", "design", "artifacts"}
+assert set(panel._page_indices) == {item[0] for item in PAGE_DEFS}
 assert all(i > 0 for i in panel._page_indices.values())
 assert panel._pages == {}, "子页应懒构造（构造期为空）"
 
 cards = panel.findChildren(DocEntryCard)
-assert len(cards) == 3, f"三张入口卡片, got {len(cards)}"
+assert len(cards) == len(PAGE_DEFS), f"每个功能均有入口卡片, got {len(cards)}"
 
 # 卡片点击 → 进入对应页（懒构造）
 cards[0].clicked.emit()
@@ -676,7 +676,7 @@ runner = ProductsAIRunner(mw)
 beats = []
 runner.state_changed.connect(beats.append)
 ok = runner.run(prompt="P", cwd=ED, run_label="需求概要设计 生成",
-                output_widget=out_widget, max_turns=25)
+                output_widget=out_widget)
 assert ok is True and beats == [True]
 assert len(mw.calls) == 1
 kw = mw.calls[0]
@@ -691,7 +691,9 @@ assert kw["enable_hypium"] is False and kw["enable_user_tool"] is False
 assert kw["enable_code_analysis"] is False and kw["enable_ask_user"] is False
 assert kw["enable_history"] is False and kw["enable_actions"] is False
 assert kw["mcp_servers"] == []
-assert kw["max_turns"] == 25
+# 默认不限轮数（用户拍板「不要 max-turn 限制」：文档生成 run 跑到 25 轮被
+# "Reached maximum number of turns (25)" 打死过；None = 不写进 SDK options）
+assert kw["max_turns"] is None
 assert kw["on_result"] is None and callable(kw["on_finished"])
 # AI 参数默认值与 run() 形参一致（不传即默认；工作产出页的合并逻辑在 doc_page）
 assert kw["model"] is None and kw["effort"] is None
@@ -699,22 +701,26 @@ assert kw["thinking"] is False
 assert kw["permission_mode"] == "acceptEdits"
 assert kw["max_thinking_tokens"] is None
 
-# 单飞互斥：跑动中第二次 run 被拒
-assert runner.run(prompt="P2", cwd=ED, run_label="x",
-                  output_widget=out_widget) is False
+# 顺序追加：同项目同会话键（同 run_label）的第二次请求排队，不打断当前 run。
+# （2026-11-19 语义升级：跨项目/跨任务默认并行，仅同会话键排队——勿改回全局单飞）
+assert runner.run(prompt="P2", cwd=ED, run_label="需求概要设计 生成",
+                  output_widget=out_widget) is True
 assert len(mw.calls) == 1
 
 # 收尾：token 守卫 + 状态回落 + 复跑可再起
 spy = []
 finished = kw["on_finished"]
 finished(0, "")
-assert beats == [True, False] and not runner.is_running
+assert runner.is_running
 finished(0, "")  # 陈旧重复收尾：token 已清，不再触发
-assert beats == [True, False]
+app.processEvents()
+assert len(mw.calls) == 2 and mw.calls[1]['user_prompt'] == 'P2'
+mw.calls[1]['on_finished'](0, '')
+assert not runner.is_running and beats[-1] is False
 assert runner.run(prompt="P3", cwd=ED, run_label="x",
                   output_widget=out_widget) is True
-assert len(mw.calls) == 2
-mw.calls[1]["on_finished"](0, "")  # 关闭在飞 P3 run（收尾卫生）
+assert len(mw.calls) == 3
+mw.calls[2]["on_finished"](0, "")  # 关闭在飞 P3 run（收尾卫生）
 
 # run_id 为空 → 自动收尾「AI 未启动」
 mw0 = FakeMW(run_id="")
@@ -881,12 +887,10 @@ print("[OK] 10 prompts：就绪/未就绪两态 + 三页差异段 + 设计页需
 # ════════════════════════════════════════════════════════════════════
 NOTE = "需求在 docs/需求规格.md，参考资料 README，本次重点登录模块"
 p_note = build_doc_prompt("design", PROJ2, "p2", archify=None, user_note=NOTE)
-assert "## 用户指引（本次生成前用户给的说明，优先遵循）" in p_note
+assert "## 用户要求（决定本次操作与目标文件）" in p_note
 assert NOTE in p_note
-assert "优先于下方「素材收集」" in p_note
-# 位置：头部之后、素材收集之前（先见用户指路，再走常规素材步骤）
-assert p_note.index("为项目「p2」") < p_note.index("## 用户指引") \
-    < p_note.index("## 素材收集")
+assert "用户明确点名的文件优先于勾选列表" in p_note
+assert "文档唯一可写位置" not in p_note
 # 与需求正文注入共存（同一次 run 两者都在）
 assert "### 登录规格.md" in p_note and "### 支付规格.md" in p_note
 
@@ -920,6 +924,7 @@ class FakeAIAssistant(QWidget):
 
     window_opened = pyqtSignal()
     ai_output_signal = pyqtSignal(str)
+    run_stop_requested = pyqtSignal()
     instances = []
     req_calls = []       # [(title, callback)]
     next_confirm = True
@@ -935,6 +940,9 @@ class FakeAIAssistant(QWidget):
 
     def set_model_choices(self, model, models, effort):
         self.model_calls.append((model, list(models), effort))
+
+    def set_scope(self, scope):
+        self.scope = scope
 
     def set_preset_choices(self, choices):
         self.preset_calls.append(list(choices))
@@ -985,14 +993,14 @@ _reset_fake_ai()
 FakeAIAssistant.next_text = "需求在 docs/需求规格.md，参考资料 README"
 gpage._on_generate()
 req_title, _cb = FakeAIAssistant.req_calls[-1]
-assert req_title == "生成《开发设计文档》"
+assert req_title == "开发设计文档 · 文件任务"
 assert len(gmw.calls) == 1
 gp = gmw.calls[0]
-assert "## 用户指引（本次生成前用户给的说明，优先遵循）" in gp["user_prompt"]
+assert "## 用户要求（决定本次操作与目标文件）" in gp["user_prompt"]
 assert "需求在 docs/需求规格.md" in gp["user_prompt"]
 assert "### 登录规格.md" in gp["user_prompt"]  # 需求注入与用户指引同 run 共存
 assert gp["cwd"] == PROJ2
-assert gp["run_label"] == "开发设计文档 生成"
+assert gp["run_label"] == "开发设计文档 文件任务"
 assert gp["output_widget"] is gpage.ai_output  # 懒建的流式输出 tab
 assert gp["on_result"] is None and callable(gp["on_finished"])
 assert gpage.tabs.count() == 2
@@ -1024,7 +1032,7 @@ rpage2.log_signal.connect(rlogs2.append)
 rpage2.set_project(PROJ2, "gp")
 FakeAIAssistant.next_text = ""
 rpage2._on_generate()
-assert FakeAIAssistant.req_calls[-1][0] == "生成《需求概要设计》"
+assert FakeAIAssistant.req_calls[-1][0] == "需求概要设计 · 文件任务"
 assert rlogs2 == []  # 需求注入状态行仅设计页
 assert "## 需求输入" not in gmw.calls[-1]["user_prompt"]
 gmw.calls[-1]["on_finished"](0, "")
@@ -1104,7 +1112,7 @@ live_panel = WorkProductsPanel(live_mw)
 live_panel.on_show()
 live_panel.resize(1100, 720)
 live_panel.show()
-for i, (kind, _icon, _title, _desc) in enumerate(PAGE_DEFS):
+for i, (kind, _icon, _title, _desc) in enumerate(item for item in PAGE_DEFS if item[0] in DOCUMENT_KINDS):
     live_panel._enter_page(kind)
     live_page = live_panel._pages[kind]
     live_doc = live_page.doc_page if kind == "artifacts" else live_page
@@ -1127,6 +1135,7 @@ for i, (kind, _icon, _title, _desc) in enumerate(PAGE_DEFS):
     assert live_doc.ai_assistant._ai_window is live_window and live_window.isVisible()
     live_window.ai_prompt.setPlainText(f"补充 {kind} 文档说明")
     live_window.exec_btn.click()
+    # The shared floating composer now collapses after Send; execution still starts once.
     assert not live_window.isVisible() and len(live_mw.calls) == i + 1
     assert f"补充 {kind} 文档说明" in live_mw.calls[-1]["user_prompt"]
     assert live_mw.calls[-1]["output_widget"] is live_doc.ai_output
@@ -1138,6 +1147,8 @@ FAKE_SETTINGS.workspace_dir = EMPTY_WS
 live_panel.on_show()
 assert live_panel._current_project_dir == "" and live_panel.project_combo.currentIndex() == -1
 for kind, _icon, _title, _desc in PAGE_DEFS:
+    if kind not in DOCUMENT_KINDS:
+        continue
     live_page = live_panel._pages[kind]
     live_doc = live_page.doc_page if kind == "artifacts" else live_page
     assert live_doc._project_dir == "" and not live_doc.btn_generate.isEnabled()

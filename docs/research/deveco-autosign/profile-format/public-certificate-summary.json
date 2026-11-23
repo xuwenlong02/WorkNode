@@ -1,0 +1,24 @@
+[
+  {
+    "sdk_resource": "OpenHarmonyProfileDebug.pem",
+    "sha256": "a7232bdad96a24bf8c5ac3460cd8163b4af605e38ce8a14d9381572ce1ea0344",
+    "pem_blocks": "CERTIFICATE",
+    "subjects": [
+      "CN=OpenHarmony Application Root CA, OU=OpenHarmony Team, O=OpenHarmony, C=CN",
+      "CN=OpenHarmony Application CA, OU=OpenHarmony Team, O=OpenHarmony, C=CN",
+      "CN=OpenHarmony Application Profile Debug, OU=OpenHarmony Team, O=OpenHarmony, C=CN"
+    ],
+    "summary_file": "OpenHarmonyProfileDebug.pem-certificate-summary.txt"
+  },
+  {
+    "sdk_resource": "OpenHarmonyProfileRelease.pem",
+    "sha256": "515f0bd8173fabb8bf8f146cd61207baa0e2d6ab8693ae7623df7ee6f16af70e",
+    "pem_blocks": "CERTIFICATE",
+    "subjects": [
+      "CN=OpenHarmony Application Root CA, OU=OpenHarmony Team, O=OpenHarmony, C=CN",
+      "CN=OpenHarmony Application CA, OU=OpenHarmony Team, O=OpenHarmony, C=CN",
+      "CN=OpenHarmony Application Profile Release, OU=OpenHarmony Team, O=OpenHarmony, C=CN"
+    ],
+    "summary_file": "OpenHarmonyProfileRelease.pem-certificate-summary.txt"
+  }
+]

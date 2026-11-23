@@ -6,6 +6,8 @@ import os
 # 确保项目根目录在 path 中
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from ui.app_identity import _app_icon, _set_windows_app_user_model_id
+
 def _ensure_worknode_dir() -> str:
     """确保 .worknode 共享配置目录存在，返回其路径"""
     from config.runtime_paths import state_dir
@@ -15,49 +17,6 @@ def _ensure_worknode_dir() -> str:
     skills_dir = os.path.join(wb_dir, "skills")
     os.makedirs(skills_dir, exist_ok=True)
     return wb_dir
-
-
-def _app_icon(logger=None):
-    """Decode and retain icon pixels before passing them to native windows."""
-    from PyQt6.QtGui import QIcon
-    base = os.path.dirname(os.path.abspath(__file__))
-    for name in ("icon.ico", "logo.png"):
-        path = os.path.join(base, "assets", name)
-        source = QIcon(path)
-        icon = QIcon()
-        for size in (16, 24, 32, 48, 64, 128, 256):
-            pixmap = source.pixmap(size, size)
-            if not pixmap.isNull():
-                icon.addPixmap(pixmap)
-        if not icon.isNull():
-            if logger:
-                logger.info('app_icon_loaded path=%s sizes=%s', path,
-                            [(s.width(), s.height()) for s in icon.availableSizes()])
-            return icon
-        if logger:
-            logger.warning('app_icon_unavailable path=%s', path)
-    return QIcon()
-
-
-def _set_windows_app_user_model_id(logger=None) -> None:
-    """在 QApplication 创建前设置稳定的 Windows 任务栏分组标识。
-
-    分组标识和窗口图标是两件事；Qt 图标及原生 HWND 图标另外设置。
-    """
-    if sys.platform == "win32":
-        try:
-            import ctypes
-            register = ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID
-            register.argtypes = [ctypes.c_wchar_p]
-            register.restype = ctypes.c_long
-            result = register("WorkNode.App.1")
-            if result < 0:
-                raise OSError(f'SetCurrentProcessExplicitAppUserModelID HRESULT={result:#x}')
-            if logger:
-                logger.info('windows_app_id_ready id=WorkNode.App.1')
-        except Exception as exc:
-            if logger:
-                logger.warning('windows_app_id_failed error=%s', exc)
 
 
 def main() -> None:
@@ -74,6 +33,8 @@ def main() -> None:
     # WebEngine must be imported before QApplication; capture failures during imports too.
     from PyQt6.QtWidgets import QApplication
     from PyQt6.QtCore import QTimer, QT_VERSION_STR
+    # Bind global extension paths before provider discovery during UI imports.
+    from config.settings import load_settings
     from ui.main_window import MainWindow
     startup.info('ui_import_complete qt=%s', QT_VERSION_STR)
 
@@ -81,7 +42,6 @@ def main() -> None:
     _ensure_worknode_dir()
 
     # 注入用户配置的环境变量（在当前进程内生效）
-    from config.settings import load_settings
     from utils.env_manager import apply_env_vars
     settings = load_settings()
     apply_env_vars(settings.env_vars)
@@ -96,6 +56,13 @@ def main() -> None:
     app = QApplication(sys.argv)
     startup.info('qapplication_ready')
     app.setApplicationName("WorkNode")
+
+    # UI 线程卡死监视：事件循环停跳 >5s 自动把全线程栈落 .worknode/logs/ui-freeze.log
+    # （真机事故 2026-11-18「按模板生成文件」界面卡死无栈可查；timer/watchdog
+    # 持引用防 GC，随进程存活）
+    from utils.ui_freeze_watchdog import start_ui_freeze_watchdog
+    from config.runtime_paths import state_dir
+    _freeze_watchdog, _freeze_timer = start_ui_freeze_watchdog(state_dir() / 'logs')
 
     # 应用图标（任务栏/窗口标题栏；QApplication 级默认图标对所有顶层窗口生效）
     icon = _app_icon(startup)

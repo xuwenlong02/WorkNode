@@ -1,0 +1,51 @@
+{
+  "time": "2026-10-21T05:20:51.670978+00:00",
+  "platform": "harmony",
+  "native_input_count": 3,
+  "target_index": 2,
+  "full_native_id": true,
+  "initial_focused": false,
+  "snapshot_adapter": "native read-only; running bridge pipe remains owned by app",
+  "production_transaction": true,
+  "production_java_text_command": true,
+  "mode": "explicit current phone focus",
+  "real_bridge_stdin_ack_pipe": false,
+  "ime_candidate_results": [
+    true,
+    true,
+    true
+  ],
+  "cases": [
+    {
+      "characters": 15,
+      "unicode": true,
+      "newlines": 0,
+      "readback_equal": true,
+      "other_fields_unchanged": true
+    },
+    {
+      "characters": 26,
+      "unicode": true,
+      "newlines": 0,
+      "readback_equal": true,
+      "other_fields_unchanged": true
+    },
+    {
+      "characters": 612,
+      "unicode": true,
+      "newlines": 0,
+      "readback_equal": true,
+      "other_fields_unchanged": true
+    },
+    {
+      "characters": 0,
+      "unicode": false,
+      "newlines": 0,
+      "readback_equal": true,
+      "other_fields_unchanged": true
+    }
+  ],
+  "restored_original_values": true,
+  "forwards_unchanged": true,
+  "created_driver_or_daemon": false
+}

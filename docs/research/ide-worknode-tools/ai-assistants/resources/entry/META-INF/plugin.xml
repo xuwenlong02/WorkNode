@@ -1,0 +1,32 @@
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude" require-restart="true">
+  <idea-version since-build="223.0" until-build="261.*" />
+  <version>26.0.0.851</version>
+  <xi:include href="/META-INF/plugin-base.xml" xpointer="xpointer(/idea-plugin/*)" />
+  <name>CodeGenie</name>
+  <id>com.huawei.deveco.intelligent-assistant</id>
+  <vendor>Huawei</vendor>
+  <description><![CDATA[<html>
+                <head>
+                    <meta charset='UTF-8'><meta name='viewport' content='width=device-width initial-scale=1'>
+                    <title></title>
+                </head>
+                <body>
+                    <h1>CodeGenie：AI辅助编程工具</h1>
+                        <p>DevEco Studio AI辅助编程工具（CodeGenie）支持智能问答、代码生成、页面生成、万能卡片生成、单元测试用例生成、代码智能解读、编译报错智能分析、智慧调优、应用UI生成、意图装饰器生成、小艺智能体创建、MCP配置、自定义Agent等能力，帮助开发者更高效的开发应用。</p>
+                        <p>更多功能介绍和使用教程请浏览<a href="https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-codegenie">CodeGenie官方文档</a></p>
+                        <p>该功能仅限账号注册地为中国大陆地区的开发者使用(This feature is only available to developers with accounts registered in the Chinese mainland.)</p>
+                        <h2>下载路径</h2>
+                            <p>最新版本<a href="https://developer.huawei.com/consumer/cn/download/deveco-codegenie">下载地址</a></p>
+                        <h2>功能设置</h2>
+                        <p>点击 IDE 菜单栏中 "File" --> "Settings" 打开设置面板，选中"CodeGenie"，可修改CodeGenie功能设置</p>
+                        <h2>快捷键</h2>
+                        <ul>
+                            <li>Tab：采纳续写的代码</li>
+                            <li>Esc：忽略续写的代码</li>
+                            <li>Ctrl+向下箭头(win) / Command+向下箭头(mac)：逐组采纳</li>
+                            <li>Ctrl+向上箭头(win) / Command+向上箭头(mac)：逐组拒绝</li>
+                            <li>Alt+S：智能补全和基础补全切换</li>
+                        </ul>
+                </body>
+            </html>]]></description>
+</idea-plugin>

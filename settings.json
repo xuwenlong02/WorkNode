@@ -6,14 +6,15 @@
     "https://gitcode.com/CPF-RN"
   ],
   "personal_org": "https://gitcode.com/thirdparty-transplant",
-  "skill_path": "E:/WorkBuddy/externals/skills",
-  "knowledge_path": "E:/WorkBuddy/externals",
-  "lesson_path": "E:/WorkBuddy/externals/lessons",
+  "skill_path": "E:/WorkNode/externals/skills",
+  "knowledge_path": "E:/WorkNode/externals",
+  "lesson_path": "E:/WorkNode/externals/lessons",
   "pr_review_prompt": "根据review的结果和建议修改代码。如果认为没必要修改或建议不合理，可以回复不需要修改，并给出原因，20字以内。",
   "env_vars": [
     {
       "key": "PATH",
       "value": "D:\\ProgramData\\Git\\bin"
     }
-  ]
+  ],
+  "theme": "light"
 }

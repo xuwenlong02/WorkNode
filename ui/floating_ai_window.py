@@ -209,6 +209,7 @@ class AIComposer(QWidget):
 
     # 信号
     execute_requested = pyqtSignal(str)  # 用户请求执行 AI
+    stop_requested = pyqtSignal()
     closed = pyqtSignal()  # 窗口关闭信号
     compress_requested = pyqtSignal()
     provider_changed = pyqtSignal(str)
@@ -225,6 +226,7 @@ class AIComposer(QWidget):
         self._floating = floating
         self._drag_pos: QPoint | None = None
         self._is_minimized = False
+        self._running = False
         # set_run_choices 填充期间不发 skills_applied/tools_applied（程序性勾选 ≠ 用户勾选）
         self._loading = False
         self._provider = 'claude'
@@ -579,6 +581,16 @@ class AIComposer(QWidget):
             button.setObjectName("quietAction")
             btn_layout.addWidget(button)
         btn_layout.addStretch()
+        self.append_target = QComboBox()
+        self.append_target.setMaximumWidth(180)
+        self.append_target.setToolTip('选择追加任务所属的执行')
+        self.append_target.hide()
+        btn_layout.addWidget(self.append_target)
+        self.stop_btn = QPushButton('⏹ 停止')
+        self.stop_btn.setObjectName('quietAction')
+        self.stop_btn.clicked.connect(self.stop_requested.emit)
+        self.stop_btn.hide()
+        btn_layout.addWidget(self.stop_btn)
         self.exec_btn = QPushButton("发送  ↗")
         self.exec_btn.setObjectName("primaryAction")
         self.exec_btn.setMinimumWidth(96)
@@ -751,24 +763,54 @@ class AIComposer(QWidget):
 
     # ===== 槽函数 =====
     def _on_execute(self):
-        """执行 AI 请求，然后关闭窗口"""
+        """发送后收起悬浮窗；之后可重新打开追加任务。"""
         text = self.ai_prompt.toPlainText().strip()
-        if self.exec_btn.isEnabled() and (text or getattr(self, '_execution_target', '')):
+        if self.exec_btn.isEnabled() and (text or (not self._running and getattr(self, '_execution_target', ''))):
             self.ai_prompt.clear()
-            if self._floating:
-                self.hide()
             self.execute_requested.emit(text)
             if self._floating:
-                self.closed.emit()
+                self._on_close()
+            else:
+                self.ai_prompt.setFocus()
+
+    def set_append_targets(self, targets):
+        selected = self.append_target.currentData()
+        self.append_target.clear()
+        for run_id, label in targets:
+            self.append_target.addItem(label, run_id)
+        index = self.append_target.findData(selected)
+        self.append_target.setCurrentIndex(index if index >= 0 else len(targets) - 1)
+        self.append_target.setVisible(len(targets) > 1)
+        locked = bool(targets)
+        for group in self._choice_groups.values():
+            group.setEnabled(not locked)
+        for widget in (self._provider_combo, self._model_refresh_btn, self._opencode_row,
+                       self._skills_btn, self._tools_btn, self.codegraph_cb, self.spec_review_cb):
+            widget.setEnabled(not locked)
+        self.use_task_cb.setEnabled(not locked and not getattr(self, '_execution_target', ''))
+        self.use_task_list_cb.setEnabled(not locked and not getattr(self, '_execution_target', ''))
+        if locked:
+            self._run_popup.hide()
+            self._perm_popup.hide()
+        self.hint_label.setText('追加内容会在运行中发送给当前 AI；沿用所选执行的会话和配置。' if locked else
+                                'Enter 发送  ·  Shift + Enter 换行  ·  / 打开命令')
+
+    def set_running(self, running):
+        self._running = bool(running)
+        self.stop_btn.setVisible(self._running)
+        self.exec_btn.setText('追加任务 ↗' if self._running else ('开始执行 ↗' if getattr(self, '_execution_target', '') else '发送 ↗'))
+        self.exec_btn.setToolTip('运行中发送追加内容，不中断当前任务' if self._running else '发送 AI 请求 (Enter)')
+        title = getattr(self, '_execution_target', '')
+        self.subtitle.setText('当前任务继续执行，可追加新的任务。' if self._running else
+                              (f'即将执行：{title}' if title else '描述目标，让 AI 接着处理当前工作'))
+        self.ai_prompt.setPlaceholderText('输入追加任务，当前执行不会中断' if self._running else
+            ('可补充本次执行要求（可留空）' if title else '这次需要做什么？\n\n例如：分析当前任务，先定位问题，再修改并验证。'))
 
     def set_execution_target(self, title: str = "") -> None:
         """围栏已有任务目标，输入框只补充要求，允许留空发送。"""
         self._execution_target = title
         self.subtitle.setText(f"即将执行：{title}" if title else "描述目标，让 AI 接着处理当前工作")
-        self.exec_btn.setText("开始执行 ↗" if title else "发送 ↗")
-        self.ai_prompt.setPlaceholderText(
-            "可补充本次执行要求（可留空）" if title else
-            "这次需要做什么？\n\n例如：分析当前任务，先定位问题，再修改并验证。")
+        self.set_running(self._running)
         # 围栏自身提供目标和上下文，避免把无关步骤或整份计划混入每个节点。
         self.use_task_cb.setEnabled(not title)
         self.use_task_list_cb.setEnabled(not title)

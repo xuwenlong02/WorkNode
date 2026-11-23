@@ -1,0 +1,14 @@
+{
+  "bundle": "com.hxa.flutter.flutter_live_motion",
+  "serial": "10.20.199.131:33449",
+  "debugAppListed": true,
+  "runningBefore": true,
+  "forcedStopUsed": false,
+  "privateContentsRead": false,
+  "filesWritten": false,
+  "directProbeBefore": "available",
+  "status": "passed",
+  "privateDirectoryCount": 6,
+  "productionBackendUsed": true,
+  "automaticLaunchNeeded": false
+}

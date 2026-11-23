@@ -1,0 +1,71 @@
+{
+  "status": "passed",
+  "nativeWidgetsOnly": true,
+  "deviceOperations": false,
+  "font": "Microsoft YaHei",
+  "data": "Generated QA fixture processed by actual Perfetto; not device measurements",
+  "profilerStatus": "ready",
+  "hotspots": 2,
+  "sizes": {
+    "devices-light": {
+      "width": 1200,
+      "height": 820,
+      "minimumWidth": 648,
+      "minimumHeight": 575
+    },
+    "device-mirroring-light": {
+      "width": 1200,
+      "height": 820,
+      "minimumWidth": 648,
+      "minimumHeight": 612
+    },
+    "assistants-home-light": {
+      "width": 1200,
+      "height": 820,
+      "minimumWidth": 554,
+      "minimumHeight": 721
+    },
+    "assistants-light": {
+      "width": 1200,
+      "height": 820,
+      "minimumWidth": 553,
+      "minimumHeight": 752
+    },
+    "tools-light": {
+      "width": 760,
+      "height": 700,
+      "minimumWidth": 195,
+      "minimumHeight": 181
+    },
+    "devices-dark": {
+      "width": 1200,
+      "height": 820,
+      "minimumWidth": 648,
+      "minimumHeight": 605
+    },
+    "device-mirroring-dark": {
+      "width": 1200,
+      "height": 820,
+      "minimumWidth": 648,
+      "minimumHeight": 612
+    },
+    "assistants-home-dark": {
+      "width": 1200,
+      "height": 820,
+      "minimumWidth": 553,
+      "minimumHeight": 745
+    },
+    "assistants-dark": {
+      "width": 1200,
+      "height": 820,
+      "minimumWidth": 553,
+      "minimumHeight": 752
+    },
+    "tools-dark": {
+      "width": 760,
+      "height": 700,
+      "minimumWidth": 195,
+      "minimumHeight": 181
+    }
+  }
+}

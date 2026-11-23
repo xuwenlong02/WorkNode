@@ -34,13 +34,23 @@ class PreviewReview(QObject):
 
     def push(self, *_):
         web = getattr(self.preview, 'web', None)
-        if web is None or not getattr(self.preview, '_page_ready', True):
+        # A lazy preview is idle before its first document exists; idle is not DOM-ready.
+        if (web is None or not getattr(self.preview, '_page_initialized', True)
+                or not getattr(self.preview, '_page_ready', True)):
             return
         from ui.markdown_preview import _read_asset
+        from core.md_plugins.task_list import status_label
+        from core.md_plugins.task_status import STATUS_ALL
         state = dict(token=self.token, enabled=self.enabled and bool(self.path), comments=self.comments,
-                     blocks=review_source_map(self.source, getattr(self.preview, '_edit_sources', [])))
-        script = ('if(!window.wbReview){' + _read_asset('document_review.js') + '\n}\n'
-                  + 'window.wbReview.setState(' + json.dumps(state, ensure_ascii=True) + ');')
+                     blocks=review_source_map(self.source, getattr(self.preview, '_edit_sources', [])),
+                     status_labels={value: status_label(value) for value in STATUS_ALL})
+        token = getattr(self.preview, '_dom_render_token', None)
+        current = ('if(!document.querySelector(' + json.dumps(
+            f'meta[name="worknode-render-token"][content="{token}"]') + '))return;') if token is not None else ''
+        # Navigation may start after the Python readiness check but before JS runs.
+        script = ('(function(){if(!document.getElementById("content-container"))return;' + current
+                  + 'if(!window.wbReview){' + _read_asset('document_review.js') + '\n}\n'
+                  + 'window.wbReview.setState(' + json.dumps(state, ensure_ascii=True) + ');})();')
         web.page().runJavaScript(script)
 
     def feedback(self, request_id, error=''):

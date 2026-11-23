@@ -1,0 +1,1988 @@
+{
+  "gitCommit": "d70c5cdf9915e48d7afe59fe5a71186c392ac929",
+  "dirtyWorktree": true,
+  "files": [
+    {
+      "path": "ui/main_window.py",
+      "sha256": "d70760d71b136312224f5a45a776dbd184180d0beb5c8efc23cca4040ae163d6",
+      "bytes": 211438,
+      "symbols": [
+        {
+          "name": "MainWindow",
+          "line": 124
+        },
+        {
+          "name": "MainWindow.__init__",
+          "line": 152
+        },
+        {
+          "name": "MainWindow._setup_ui",
+          "line": 239
+        },
+        {
+          "name": "MainWindow.showEvent",
+          "line": 380
+        },
+        {
+          "name": "MainWindow._session_settings",
+          "line": 394
+        },
+        {
+          "name": "MainWindow._restore_startup_project",
+          "line": 398
+        },
+        {
+          "name": "MainWindow._save_startup_project",
+          "line": 462
+        },
+        {
+          "name": "MainWindow._setup_dock_output",
+          "line": 488
+        },
+        {
+          "name": "MainWindow._all_docks",
+          "line": 559
+        },
+        {
+          "name": "MainWindow._apply_default_dock_layout",
+          "line": 567
+        },
+        {
+          "name": "MainWindow._resize_output_docks_default",
+          "line": 620
+        },
+        {
+          "name": "MainWindow._is_start_page",
+          "line": 634
+        },
+        {
+          "name": "MainWindow._output_area_visible",
+          "line": 647
+        },
+        {
+          "name": "MainWindow._build_code_dev_action_parking",
+          "line": 657
+        },
+        {
+          "name": "MainWindow._on_code_dev_action",
+          "line": 677
+        },
+        {
+          "name": "MainWindow._sync_code_dev_actions",
+          "line": 700
+        },
+        {
+          "name": "MainWindow._on_output_area_context_changed",
+          "line": 772
+        },
+        {
+          "name": "MainWindow._create_dock",
+          "line": 799
+        },
+        {
+          "name": "MainWindow._connect_signals",
+          "line": 817
+        },
+        {
+          "name": "MainWindow._build_page_actions",
+          "line": 858
+        },
+        {
+          "name": "MainWindow._build_menu_bar",
+          "line": 872
+        },
+        {
+          "name": "MainWindow._menu_open_project",
+          "line": 998
+        },
+        {
+          "name": "MainWindow._menu_new_project",
+          "line": 1003
+        },
+        {
+          "name": "MainWindow._menu_about",
+          "line": 1008
+        },
+        {
+          "name": "MainWindow.show_plugin_help",
+          "line": 1017
+        },
+        {
+          "name": "MainWindow.show_testing_help",
+          "line": 1032
+        },
+        {
+          "name": "MainWindow.show_codegraph_help",
+          "line": 1043
+        },
+        {
+          "name": "MainWindow._switch_theme",
+          "line": 1052
+        },
+        {
+          "name": "MainWindow._setup_workspaces",
+          "line": 1061
+        },
+        {
+          "name": "MainWindow._create_workspace",
+          "line": 1071
+        },
+        {
+          "name": "MainWindow._wire_workspace",
+          "line": 1086
+        },
+        {
+          "name": "MainWindow.open_project",
+          "line": 1118
+        },
+        {
+          "name": "MainWindow.open_project_dir",
+          "line": 1150
+        },
+        {
+          "name": "MainWindow._project_dir",
+          "line": 1184
+        },
+        {
+          "name": "MainWindow._bind_workspace_project",
+          "line": 1193
+        },
+        {
+          "name": "MainWindow._on_tab_changed",
+          "line": 1215
+        },
+        {
+          "name": "MainWindow._on_tab_close_requested",
+          "line": 1223
+        },
+        {
+          "name": "MainWindow._close_workspace",
+          "line": 1250
+        },
+        {
+          "name": "MainWindow._active_workspace",
+          "line": 1318
+        },
+        {
+          "name": "MainWindow._ws_alive",
+          "line": 1322
+        },
+        {
+          "name": "MainWindow.activate_workspace",
+          "line": 1334
+        },
+        {
+          "name": "MainWindow._ensure_terminal_tabs",
+          "line": 1353
+        },
+        {
+          "name": "MainWindow._terminal_types",
+          "line": 1374
+        },
+        {
+          "name": "MainWindow._update_terminal_menus",
+          "line": 1381
+        },
+        {
+          "name": "MainWindow._refresh_terminal_profiles",
+          "line": 1387
+        },
+        {
+          "name": "MainWindow._configure_terminal_profiles",
+          "line": 1411
+        },
+        {
+          "name": "MainWindow._create_terminal",
+          "line": 1423
+        },
+        {
+          "name": "MainWindow._on_terminal_create_requested",
+          "line": 1447
+        },
+        {
+          "name": "MainWindow._on_terminal_close_requested",
+          "line": 1468
+        },
+        {
+          "name": "MainWindow._ensure_editor",
+          "line": 1482
+        },
+        {
+          "name": "MainWindow._open_console_file",
+          "line": 1504
+        },
+        {
+          "name": "MainWindow._configure_development_environment",
+          "line": 1507
+        },
+        {
+          "name": "MainWindow._open_remote_document",
+          "line": 1545
+        },
+        {
+          "name": "MainWindow._create_remote_terminal",
+          "line": 1557
+        },
+        {
+          "name": "MainWindow._open_problem_location",
+          "line": 1569
+        },
+        {
+          "name": "MainWindow._on_menu_changed",
+          "line": 1587
+        },
+        {
+          "name": "MainWindow._on_refresh",
+          "line": 1615
+        },
+        {
+          "name": "MainWindow.switch_page",
+          "line": 1622
+        },
+        {
+          "name": "MainWindow._on_dock_action_toggled",
+          "line": 1629
+        },
+        {
+          "name": "MainWindow._apply_dock_visibility_for_page",
+          "line": 1659
+        },
+        {
+          "name": "MainWindow._create_drawer_strip",
+          "line": 1695
+        },
+        {
+          "name": "MainWindow._sync_drawer_strip_arrow",
+          "line": 1743
+        },
+        {
+          "name": "MainWindow._on_drawer_strip_clicked",
+          "line": 1752
+        },
+        {
+          "name": "MainWindow._output_docks_in_use",
+          "line": 1795
+        },
+        {
+          "name": "MainWindow._restart_output_idle_timer",
+          "line": 1806
+        },
+        {
+          "name": "MainWindow._touch_output_activity",
+          "line": 1813
+        },
+        {
+          "name": "MainWindow._set_output_auto_hidden",
+          "line": 1817
+        },
+        {
+          "name": "MainWindow._on_output_idle_timeout",
+          "line": 1824
+        },
+        {
+          "name": "MainWindow._on_app_focus_changed",
+          "line": 1845
+        },
+        {
+          "name": "MainWindow._auto_hide_enabled",
+          "line": 1854
+        },
+        {
+          "name": "MainWindow._on_auto_hide_toggled",
+          "line": 1868
+        },
+        {
+          "name": "MainWindow._nav_key_for_index",
+          "line": 1880
+        },
+        {
+          "name": "MainWindow._apply_nav_page_state",
+          "line": 1888
+        },
+        {
+          "name": "MainWindow._apply_nav_width_if_needed",
+          "line": 1907
+        },
+        {
+          "name": "MainWindow._toggle_nav_fold",
+          "line": 1919
+        },
+        {
+          "name": "MainWindow._on_nav_collapsed_changed",
+          "line": 1923
+        },
+        {
+          "name": "MainWindow._on_nav_hover_expand_changed",
+          "line": 1937
+        },
+        {
+          "name": "MainWindow._resize_nav_dock",
+          "line": 1941
+        },
+        {
+          "name": "MainWindow._sync_nav_action_checked",
+          "line": 1944
+        },
+        {
+          "name": "MainWindow._nav_state_payload",
+          "line": 1949
+        },
+        {
+          "name": "MainWindow._load_nav_prefs",
+          "line": 1953
+        },
+        {
+          "name": "MainWindow._save_nav_prefs",
+          "line": 1972
+        },
+        {
+          "name": "MainWindow._restore_nav_prefs",
+          "line": 1976
+        },
+        {
+          "name": "MainWindow._layout_settings",
+          "line": 1987
+        },
+        {
+          "name": "MainWindow._inspect_geometry_blob",
+          "line": 1992
+        },
+        {
+          "name": "MainWindow._save_layout",
+          "line": 2021
+        },
+        {
+          "name": "MainWindow._load_layout",
+          "line": 2052
+        },
+        {
+          "name": "MainWindow._on_save_layout_action",
+          "line": 2117
+        },
+        {
+          "name": "MainWindow._on_reset_layout_action",
+          "line": 2122
+        },
+        {
+          "name": "MainWindow.append_log",
+          "line": 2130
+        },
+        {
+          "name": "MainWindow._append_log_ctx",
+          "line": 2137
+        },
+        {
+          "name": "MainWindow.append_ai_output",
+          "line": 2142
+        },
+        {
+          "name": "MainWindow._append_ai_output_ctx",
+          "line": 2148
+        },
+        {
+          "name": "MainWindow._persist_ai_text",
+          "line": 2159
+        },
+        {
+          "name": "MainWindow._maybe_raise_ai_dock",
+          "line": 2181
+        },
+        {
+          "name": "MainWindow.ensure_ai_output_visible",
+          "line": 2201
+        },
+        {
+          "name": "MainWindow._handle_session_bound",
+          "line": 2232
+        },
+        {
+          "name": "MainWindow._begin_run_group",
+          "line": 2267
+        },
+        {
+          "name": "MainWindow._end_run_group",
+          "line": 2288
+        },
+        {
+          "name": "MainWindow._display_ai",
+          "line": 2298
+        },
+        {
+          "name": "MainWindow.append_tool_placeholder",
+          "line": 2330
+        },
+        {
+          "name": "MainWindow._append_tool_placeholder_ctx",
+          "line": 2336
+        },
+        {
+          "name": "MainWindow.append_tool_result",
+          "line": 2341
+        },
+        {
+          "name": "MainWindow._append_tool_result_ctx",
+          "line": 2347
+        },
+        {
+          "name": "MainWindow.sync_all_terminals_cwd",
+          "line": 2355
+        },
+        {
+          "name": "MainWindow.run_ai",
+          "line": 2362
+        },
+        {
+          "name": "MainWindow._take_run",
+          "line": 2644
+        },
+        {
+          "name": "MainWindow._handle_ai_output",
+          "line": 2654
+        },
+        {
+          "name": "MainWindow._set_output_phase",
+          "line": 2776
+        },
+        {
+          "name": "MainWindow._is_task_tool_summary",
+          "line": 2790
+        },
+        {
+          "name": "MainWindow._handle_ai_error",
+          "line": 2795
+        },
+        {
+          "name": "MainWindow._handle_ai_finished",
+          "line": 2818
+        },
+        {
+          "name": "MainWindow._handle_ai_usage",
+          "line": 2938
+        },
+        {
+          "name": "MainWindow._handle_task_list",
+          "line": 2994
+        },
+        {
+          "name": "MainWindow._card_ui_hidden",
+          "line": 3019
+        },
+        {
+          "name": "MainWindow._notify_card",
+          "line": 3037
+        },
+        {
+          "name": "MainWindow._show_card_notif",
+          "line": 3046
+        },
+        {
+          "name": "MainWindow._pop_notif_pending",
+          "line": 3068
+        },
+        {
+          "name": "MainWindow._ask_user_toast_text",
+          "line": 3077
+        },
+        {
+          "name": "MainWindow._permission_toast_text",
+          "line": 3087
+        },
+        {
+          "name": "MainWindow._handle_pending_question",
+          "line": 3096
+        },
+        {
+          "name": "MainWindow._project_dir_of",
+          "line": 3140
+        },
+        {
+          "name": "MainWindow._project_name_of",
+          "line": 3146
+        },
+        {
+          "name": "MainWindow._session_id_of",
+          "line": 3154
+        },
+        {
+          "name": "MainWindow._ensure_pending_window",
+          "line": 3159
+        },
+        {
+          "name": "MainWindow._on_pending_refresh",
+          "line": 3181
+        },
+        {
+          "name": "MainWindow._on_pending_ignore",
+          "line": 3216
+        },
+        {
+          "name": "MainWindow._on_pending_delete",
+          "line": 3227
+        },
+        {
+          "name": "MainWindow._on_pending_process",
+          "line": 3242
+        },
+        {
+          "name": "MainWindow._on_pending_repro",
+          "line": 3269
+        },
+        {
+          "name": "MainWindow.notify_pending_consumed",
+          "line": 3311
+        },
+        {
+          "name": "MainWindow._panel_for_project_dir",
+          "line": 3329
+        },
+        {
+          "name": "MainWindow._display_pending_hint",
+          "line": 3336
+        },
+        {
+          "name": "MainWindow._refresh_pending_badge",
+          "line": 3343
+        },
+        {
+          "name": "MainWindow._on_pending_focus",
+          "line": 3369
+        },
+        {
+          "name": "MainWindow._append_session_cards_link",
+          "line": 3383
+        },
+        {
+          "name": "MainWindow._on_session_cards",
+          "line": 3404
+        },
+        {
+          "name": "MainWindow._on_toast_focus",
+          "line": 3421
+        },
+        {
+          "name": "MainWindow._handle_ask_user",
+          "line": 3430
+        },
+        {
+          "name": "MainWindow._connect_target_answer_signals",
+          "line": 3473
+        },
+        {
+          "name": "MainWindow._on_ask_user_answered",
+          "line": 3498
+        },
+        {
+          "name": "MainWindow._save_pending_answer",
+          "line": 3530
+        },
+        {
+          "name": "MainWindow._handle_permission_request",
+          "line": 3555
+        },
+        {
+          "name": "MainWindow._on_permission_answered",
+          "line": 3602
+        },
+        {
+          "name": "MainWindow._handle_code_change",
+          "line": 3651
+        },
+        {
+          "name": "MainWindow._on_change_answered",
+          "line": 3745
+        },
+        {
+          "name": "MainWindow.set_editor_project_path",
+          "line": 3865
+        },
+        {
+          "name": "MainWindow._on_editor_base_dir_selected",
+          "line": 3875
+        },
+        {
+          "name": "MainWindow._on_editor_base_dir_as_project",
+          "line": 3886
+        },
+        {
+          "name": "MainWindow.open_editor_file",
+          "line": 3910
+        },
+        {
+          "name": "MainWindow.closeEvent",
+          "line": 3926
+        }
+      ]
+    },
+    {
+      "path": "ui/project_workspace.py",
+      "sha256": "ed8f167f9065b4a4320ed92853ea76f115906982a462144197b94e8037c8c546",
+      "bytes": 13617,
+      "symbols": [
+        {
+          "name": "build_log_output",
+          "line": 35
+        },
+        {
+          "name": "RunState",
+          "line": 41
+        },
+        {
+          "name": "ProjectWorkspace",
+          "line": 96
+        },
+        {
+          "name": "ProjectWorkspace.__init__",
+          "line": 111
+        },
+        {
+          "name": "ProjectWorkspace.new_run_id",
+          "line": 158
+        },
+        {
+          "name": "ProjectWorkspace.begin_run",
+          "line": 171
+        },
+        {
+          "name": "ProjectWorkspace.run",
+          "line": 219
+        },
+        {
+          "name": "ProjectWorkspace.current_run",
+          "line": 225
+        },
+        {
+          "name": "ProjectWorkspace.finish_run",
+          "line": 229
+        },
+        {
+          "name": "ProjectWorkspace.display_target",
+          "line": 241
+        }
+      ]
+    },
+    {
+      "path": "ui/components/developer_console.py",
+      "sha256": "60984c7d683ae41c551ac1c638c3cbc176741217248accfd7d24a96240c635a0",
+      "bytes": 16689,
+      "symbols": [
+        {
+          "name": "DeveloperConsole",
+          "line": 24
+        },
+        {
+          "name": "DeveloperConsole.__init__",
+          "line": 29
+        },
+        {
+          "name": "DeveloperConsole.append",
+          "line": 119
+        },
+        {
+          "name": "DeveloperConsole.toPlainText",
+          "line": 122
+        },
+        {
+          "name": "DeveloperConsole.clear",
+          "line": 125
+        },
+        {
+          "name": "DeveloperConsole.set_workspace",
+          "line": 128
+        },
+        {
+          "name": "DeveloperConsole.reload_tasks",
+          "line": 135
+        },
+        {
+          "name": "DeveloperConsole.edit_tasks",
+          "line": 150
+        },
+        {
+          "name": "DeveloperConsole.run_selected",
+          "line": 162
+        },
+        {
+          "name": "DeveloperConsole._add_run",
+          "line": 180
+        },
+        {
+          "name": "DeveloperConsole.enqueue",
+          "line": 206
+        },
+        {
+          "name": "DeveloperConsole.drain_events",
+          "line": 213
+        },
+        {
+          "name": "DeveloperConsole._selected_id",
+          "line": 275
+        },
+        {
+          "name": "DeveloperConsole._selected_key",
+          "line": 279
+        },
+        {
+          "name": "DeveloperConsole._show_output",
+          "line": 283
+        },
+        {
+          "name": "DeveloperConsole.stop_selected",
+          "line": 293
+        },
+        {
+          "name": "DeveloperConsole.open_log",
+          "line": 300
+        },
+        {
+          "name": "DeveloperConsole.clear_problems",
+          "line": 310
+        },
+        {
+          "name": "DeveloperConsole.document_changed",
+          "line": 314
+        },
+        {
+          "name": "DeveloperConsole.publish_diagnostics",
+          "line": 318
+        },
+        {
+          "name": "DeveloperConsole.refresh_problems",
+          "line": 322
+        },
+        {
+          "name": "DeveloperConsole._navigate_problem",
+          "line": 340
+        },
+        {
+          "name": "DeveloperConsole.shutdown",
+          "line": 344
+        }
+      ]
+    },
+    {
+      "path": "ui/editor/editor_widget.py",
+      "sha256": "5dbaf57c14e0402b072ddd0c440f3a8bc6d0dde2ec99b26687d6ede13b83ca58",
+      "bytes": 7205,
+      "symbols": [
+        {
+          "name": "EditorWidget",
+          "line": 18
+        },
+        {
+          "name": "EditorWidget.__init__",
+          "line": 30
+        },
+        {
+          "name": "EditorWidget._init_ui",
+          "line": 35
+        },
+        {
+          "name": "EditorWidget._install_menu_icons",
+          "line": 57
+        },
+        {
+          "name": "EditorWidget.eventFilter",
+          "line": 61
+        },
+        {
+          "name": "EditorWidget._on_text_changed",
+          "line": 70
+        },
+        {
+          "name": "EditorWidget.open_file",
+          "line": 74
+        },
+        {
+          "name": "EditorWidget.reload_file",
+          "line": 84
+        },
+        {
+          "name": "EditorWidget.go_to",
+          "line": 89
+        },
+        {
+          "name": "EditorWidget.show_diff",
+          "line": 93
+        },
+        {
+          "name": "EditorWidget.editor_action",
+          "line": 97
+        },
+        {
+          "name": "EditorWidget.set_word_wrap",
+          "line": 103
+        },
+        {
+          "name": "EditorWidget.set_problems",
+          "line": 106
+        },
+        {
+          "name": "EditorWidget.get_content",
+          "line": 115
+        },
+        {
+          "name": "EditorWidget.get_current_file",
+          "line": 119
+        },
+        {
+          "name": "EditorWidget._detect_language",
+          "line": 124
+        }
+      ]
+    },
+    {
+      "path": "ui/editor/editor_panel.py",
+      "sha256": "eea771ab64b25c10455e2176319efc49c45fb58d588f98b5c8420d2ea4fb2198",
+      "bytes": 33655,
+      "symbols": [
+        {
+          "name": "_detect_line_ending",
+          "line": 22
+        },
+        {
+          "name": "_normalize_to_lf",
+          "line": 37
+        },
+        {
+          "name": "_restore_line_endings",
+          "line": 42
+        },
+        {
+          "name": "EditorPanel",
+          "line": 59
+        },
+        {
+          "name": "EditorPanel.__init__",
+          "line": 70
+        },
+        {
+          "name": "EditorPanel._init_ui",
+          "line": 94
+        },
+        {
+          "name": "EditorPanel.set_project_path",
+          "line": 199
+        },
+        {
+          "name": "EditorPanel.open_file",
+          "line": 204
+        },
+        {
+          "name": "EditorPanel.open_preview",
+          "line": 253
+        },
+        {
+          "name": "EditorPanel.save_current_file",
+          "line": 286
+        },
+        {
+          "name": "EditorPanel.save_file",
+          "line": 297
+        },
+        {
+          "name": "EditorPanel.get_current_file",
+          "line": 349
+        },
+        {
+          "name": "EditorPanel.open_remote_file",
+          "line": 356
+        },
+        {
+          "name": "EditorPanel._remote_error",
+          "line": 387
+        },
+        {
+          "name": "EditorPanel._save_remote",
+          "line": 392
+        },
+        {
+          "name": "EditorPanel.get_current_content",
+          "line": 420
+        },
+        {
+          "name": "EditorPanel.reload_file",
+          "line": 427
+        },
+        {
+          "name": "EditorPanel.check_external_changes",
+          "line": 458
+        },
+        {
+          "name": "EditorPanel._disk_snapshot",
+          "line": 461
+        },
+        {
+          "name": "EditorPanel._disk_revisions",
+          "line": 466
+        },
+        {
+          "name": "EditorPanel._poll_external_changes",
+          "line": 477
+        },
+        {
+          "name": "EditorPanel._apply_disk_revisions",
+          "line": 492
+        },
+        {
+          "name": "EditorPanel._reload_remote",
+          "line": 502
+        },
+        {
+          "name": "EditorPanel.compare_with_disk",
+          "line": 525
+        },
+        {
+          "name": "EditorPanel._save_copy",
+          "line": 540
+        },
+        {
+          "name": "EditorPanel.confirm_close",
+          "line": 557
+        },
+        {
+          "name": "EditorPanel.open_location",
+          "line": 574
+        },
+        {
+          "name": "EditorPanel._update_document_tab",
+          "line": 580
+        },
+        {
+          "name": "EditorPanel._get_current_editor",
+          "line": 591
+        },
+        {
+          "name": "EditorPanel._get_tab_index",
+          "line": 601
+        },
+        {
+          "name": "EditorPanel._tab_index_of",
+          "line": 609
+        },
+        {
+          "name": "EditorPanel._on_tree_file_opened",
+          "line": 618
+        },
+        {
+          "name": "EditorPanel._on_tree_preview_requested",
+          "line": 622
+        },
+        {
+          "name": "EditorPanel._on_tree_save_file_requested",
+          "line": 626
+        },
+        {
+          "name": "EditorPanel._on_tree_reload_file_requested",
+          "line": 634
+        },
+        {
+          "name": "EditorPanel._refresh_preview_if_open",
+          "line": 654
+        },
+        {
+          "name": "EditorPanel._on_tab_close",
+          "line": 660
+        },
+        {
+          "name": "EditorPanel._on_tab_changed",
+          "line": 684
+        },
+        {
+          "name": "EditorPanel._sync_file_label",
+          "line": 692
+        },
+        {
+          "name": "EditorPanel._on_editor_file_saved",
+          "line": 702
+        },
+        {
+          "name": "EditorPanel._on_editor_content_changed",
+          "line": 708
+        },
+        {
+          "name": "EditorPanel._editor_action",
+          "line": 718
+        },
+        {
+          "name": "EditorPanel._set_word_wrap",
+          "line": 723
+        },
+        {
+          "name": "EditorPanel._goto_line",
+          "line": 728
+        },
+        {
+          "name": "EditorPanel._compare_current",
+          "line": 735
+        },
+        {
+          "name": "EditorPanel._refresh_current",
+          "line": 740
+        },
+        {
+          "name": "EditorPanel._analyze_current",
+          "line": 750
+        },
+        {
+          "name": "EditorPanel._show_outline",
+          "line": 775
+        },
+        {
+          "name": "EditorPanel._render_outline",
+          "line": 780
+        },
+        {
+          "name": "EditorPanel._outline_activated",
+          "line": 787
+        }
+      ]
+    },
+    {
+      "path": "core/execution/tasks.py",
+      "sha256": "4943f6cbc4dba7ee271b14608a33a148c4dbccfdd3148f1da5668e0080ceffe8",
+      "bytes": 9701,
+      "symbols": [
+        {
+          "name": "TaskSpec",
+          "line": 25
+        },
+        {
+          "name": "load_tasks",
+          "line": 38
+        },
+        {
+          "name": "task_order",
+          "line": 85
+        },
+        {
+          "name": "TaskRun",
+          "line": 104
+        },
+        {
+          "name": "TaskRun.__init__",
+          "line": 105
+        },
+        {
+          "name": "TaskRun.start",
+          "line": 119
+        },
+        {
+          "name": "TaskRun._event",
+          "line": 123
+        },
+        {
+          "name": "TaskRun.cancel",
+          "line": 126
+        },
+        {
+          "name": "TaskRun._worker",
+          "line": 142
+        },
+        {
+          "name": "TaskRun._execute",
+          "line": 173
+        }
+      ]
+    },
+    {
+      "path": "core/execution/events.py",
+      "sha256": "ba9de45d976b5370ef976a13d881aaa783a99a5105ae1386729fbf7fb5314a74",
+      "bytes": 1059,
+      "symbols": [
+        {
+          "name": "subscribe",
+          "line": 10
+        },
+        {
+          "name": "unsubscribe",
+          "line": 17
+        },
+        {
+          "name": "publish",
+          "line": 22
+        }
+      ]
+    },
+    {
+      "path": "core/execution/environment.py",
+      "sha256": "22caf4c6760239c64d5b89b5f9b18c4a2493bf635640525de6de249984bddc7d",
+      "bytes": 3378,
+      "symbols": [
+        {
+          "name": "_read_registry_env",
+          "line": 5
+        },
+        {
+          "name": "_expand_env_refs",
+          "line": 30
+        },
+        {
+          "name": "_build_full_environment",
+          "line": 44
+        },
+        {
+          "name": "build_environment",
+          "line": 93
+        }
+      ]
+    },
+    {
+      "path": "core/remote/client.py",
+      "sha256": "880d642f5df6ae88a8c16de4c737075a85fb6beb432ab761d901c32982359ac7",
+      "bytes": 9247,
+      "symbols": [
+        {
+          "name": "RemoteConfig",
+          "line": 22
+        },
+        {
+          "name": "RemoteConfig.environment_id",
+          "line": 29
+        },
+        {
+          "name": "RemoteConfig.argv",
+          "line": 33
+        },
+        {
+          "name": "AgentClient",
+          "line": 48
+        },
+        {
+          "name": "AgentClient.__init__",
+          "line": 49
+        },
+        {
+          "name": "AgentClient._read",
+          "line": 71
+        },
+        {
+          "name": "AgentClient._read_errors",
+          "line": 89
+        },
+        {
+          "name": "AgentClient.call",
+          "line": 100
+        },
+        {
+          "name": "AgentClient.uri",
+          "line": 131
+        },
+        {
+          "name": "AgentClient.path",
+          "line": 137
+        },
+        {
+          "name": "AgentClient.read",
+          "line": 146
+        },
+        {
+          "name": "AgentClient.write",
+          "line": 150
+        },
+        {
+          "name": "AgentClient.close",
+          "line": 153
+        },
+        {
+          "name": "RemoteExecutor",
+          "line": 166
+        },
+        {
+          "name": "RemoteExecutor.__init__",
+          "line": 167
+        },
+        {
+          "name": "RemoteExecutor.map_tasks",
+          "line": 173
+        },
+        {
+          "name": "RemoteExecutor.execute",
+          "line": 194
+        },
+        {
+          "name": "RemoteExecutor.cancel",
+          "line": 219
+        },
+        {
+          "name": "RemoteExecutor.close",
+          "line": 225
+        }
+      ]
+    },
+    {
+      "path": "core/remote/agent.py",
+      "sha256": "c95a865ceea96867c6423704acb7a6e0422fae6c41b22cb9bd3d7c5598f997db",
+      "bytes": 9343,
+      "symbols": [
+        {
+          "name": "Agent",
+          "line": 24
+        },
+        {
+          "name": "Agent.__init__",
+          "line": 25
+        },
+        {
+          "name": "Agent.path",
+          "line": 32
+        },
+        {
+          "name": "Agent.revision",
+          "line": 40
+        },
+        {
+          "name": "Agent.dispatch",
+          "line": 43
+        },
+        {
+          "name": "Agent._read_at",
+          "line": 180
+        },
+        {
+          "name": "Agent.terminate",
+          "line": 185
+        },
+        {
+          "name": "Agent.close",
+          "line": 196
+        },
+        {
+          "name": "main",
+          "line": 205
+        }
+      ]
+    },
+    {
+      "path": "core/documents/working_copy.py",
+      "sha256": "c8eb81c34fc4bcafd0fb8bbdb23ca1281fa16b0a116aa619e39179d4b626d249",
+      "bytes": 4197,
+      "symbols": [
+        {
+          "name": "SaveConflict",
+          "line": 14
+        },
+        {
+          "name": "document_uri",
+          "line": 18
+        },
+        {
+          "name": "local_path",
+          "line": 24
+        },
+        {
+          "name": "revision",
+          "line": 32
+        },
+        {
+          "name": "read_revision",
+          "line": 36
+        },
+        {
+          "name": "atomic_write",
+          "line": 44
+        },
+        {
+          "name": "WorkingCopy",
+          "line": 73
+        },
+        {
+          "name": "WorkingCopy.from_bytes",
+          "line": 84
+        },
+        {
+          "name": "WorkingCopy.open",
+          "line": 92
+        },
+        {
+          "name": "WorkingCopy.dirty",
+          "line": 96
+        },
+        {
+          "name": "WorkingCopy.edit",
+          "line": 99
+        },
+        {
+          "name": "WorkingCopy.encoded",
+          "line": 107
+        },
+        {
+          "name": "WorkingCopy.accept_saved",
+          "line": 110
+        },
+        {
+          "name": "WorkingCopy.save",
+          "line": 116
+        },
+        {
+          "name": "WorkingCopy.reload_bytes",
+          "line": 122
+        }
+      ]
+    },
+    {
+      "path": "core/diagnostics/problems.py",
+      "sha256": "d1949edca18f6379210aebed1139ddb825cf4c1454bb28b189bf8dea83fe3e11",
+      "bytes": 5520,
+      "symbols": [
+        {
+          "name": "Problem",
+          "line": 13
+        },
+        {
+          "name": "Problem.as_dict",
+          "line": 23
+        },
+        {
+          "name": "ProblemMatcher",
+          "line": 27
+        },
+        {
+          "name": "ProblemMatcher.__init__",
+          "line": 42
+        },
+        {
+          "name": "ProblemMatcher.uri_for",
+          "line": 52
+        },
+        {
+          "name": "ProblemMatcher.feed",
+          "line": 64
+        },
+        {
+          "name": "DiagnosticStore",
+          "line": 106
+        },
+        {
+          "name": "DiagnosticStore.__init__",
+          "line": 108
+        },
+        {
+          "name": "DiagnosticStore.change_document",
+          "line": 112
+        },
+        {
+          "name": "DiagnosticStore.replace",
+          "line": 117
+        },
+        {
+          "name": "DiagnosticStore.all",
+          "line": 120
+        }
+      ]
+    },
+    {
+      "path": "core/ai_module/client.py",
+      "sha256": "6cc87d04f36d0633dc8f4154830bafa8ed52a5eff26abbd2b834dae165c6f12a",
+      "bytes": 48939,
+      "symbols": [
+        {
+          "name": "_error_text",
+          "line": 63
+        },
+        {
+          "name": "_is_session_conflict",
+          "line": 74
+        },
+        {
+          "name": "ClaudeAIClient",
+          "line": 84
+        },
+        {
+          "name": "ClaudeAIClient.__init__",
+          "line": 93
+        },
+        {
+          "name": "ClaudeAIClient.is_cancelled",
+          "line": 111
+        },
+        {
+          "name": "ClaudeAIClient._run_query",
+          "line": 118
+        },
+        {
+          "name": "ClaudeAIClient._run_with_sdk",
+          "line": 291
+        },
+        {
+          "name": "ClaudeAIClient._handle_run_error",
+          "line": 579
+        },
+        {
+          "name": "ClaudeAIClient.run",
+          "line": 680
+        },
+        {
+          "name": "ClaudeAIClient._request_user_stop",
+          "line": 774
+        },
+        {
+          "name": "ClaudeAIClient._schedule_interrupt",
+          "line": 783
+        },
+        {
+          "name": "ClaudeAIClient.stop",
+          "line": 793
+        },
+        {
+          "name": "ClaudeAIClient._force_disconnect",
+          "line": 829
+        },
+        {
+          "name": "ClaudeAIClient.force_kill",
+          "line": 852
+        },
+        {
+          "name": "ClaudeAIClient.is_running",
+          "line": 874
+        },
+        {
+          "name": "run_client_key",
+          "line": 895
+        },
+        {
+          "name": "_match_keys",
+          "line": 900
+        },
+        {
+          "name": "_get_client",
+          "line": 912
+        },
+        {
+          "name": "remove_client",
+          "line": 921
+        },
+        {
+          "name": "run_claude",
+          "line": 933
+        },
+        {
+          "name": "request_stop_claude",
+          "line": 957
+        },
+        {
+          "name": "stop_claude",
+          "line": 972
+        },
+        {
+          "name": "force_kill_claude",
+          "line": 982
+        },
+        {
+          "name": "is_claude_running",
+          "line": 992
+        }
+      ]
+    },
+    {
+      "path": "core/ai_module/permission_tool.py",
+      "sha256": "7da1e1ccaf31253fc942359c6bfe5e52925be356b06f8afd28b1630f7250d310",
+      "bytes": 1190,
+      "symbols": [
+        {
+          "name": "register_permission_callback",
+          "line": 10
+        }
+      ]
+    },
+    {
+      "path": "core/ai_module/code_changes.py",
+      "sha256": "d29e8623f07761a1f8209119e2e0b1f565a06161852105ff799fa2947c3dcc23",
+      "bytes": 16652,
+      "symbols": [
+        {
+          "name": "sanitize_id",
+          "line": 52
+        },
+        {
+          "name": "normalize_reason",
+          "line": 57
+        },
+        {
+          "name": "read_snapshot",
+          "line": 62
+        },
+        {
+          "name": "write_snapshot",
+          "line": 87
+        },
+        {
+          "name": "build_change_diff",
+          "line": 95
+        },
+        {
+          "name": "diff_stat",
+          "line": 112
+        },
+        {
+          "name": "_reject_backup_path",
+          "line": 125
+        },
+        {
+          "name": "_backup_then_delete",
+          "line": 135
+        },
+        {
+          "name": "apply_reject",
+          "line": 154
+        },
+        {
+          "name": "_resolve",
+          "line": 194
+        },
+        {
+          "name": "_old_strings",
+          "line": 202
+        },
+        {
+          "name": "_message_is_error",
+          "line": 218
+        },
+        {
+          "name": "_result_tool_use_id",
+          "line": 229
+        },
+        {
+          "name": "ChangeTracker",
+          "line": 244
+        },
+        {
+          "name": "ChangeTracker.__init__",
+          "line": 247
+        },
+        {
+          "name": "ChangeTracker.observe_assistant",
+          "line": 261
+        },
+        {
+          "name": "ChangeTracker.observe_user",
+          "line": 298
+        },
+        {
+          "name": "ChangeTracker._register_pending",
+          "line": 359
+        }
+      ]
+    },
+    {
+      "path": "core/ai_module/shell_changes.py",
+      "sha256": "3564cfae0d3319407eeea1512c534c38cfc49d8a655e4697eb79835c616c3ee7",
+      "bytes": 10732,
+      "symbols": [
+        {
+          "name": "is_read_only_command",
+          "line": 24
+        },
+        {
+          "name": "command_paths",
+          "line": 84
+        },
+        {
+          "name": "inventory",
+          "line": 104
+        },
+        {
+          "name": "capture",
+          "line": 123
+        },
+        {
+          "name": "ShellChangeTracker",
+          "line": 140
+        },
+        {
+          "name": "ShellChangeTracker.__init__",
+          "line": 141
+        },
+        {
+          "name": "ShellChangeTracker.before",
+          "line": 149
+        },
+        {
+          "name": "ShellChangeTracker.after",
+          "line": 186
+        },
+        {
+          "name": "attach_shell_change_hooks",
+          "line": 236
+        }
+      ]
+    },
+    {
+      "path": "core/ai_module/context_budget.py",
+      "sha256": "3194258f113c5031245c7a16233fc7aa7a9b9ca77fda038dd2b9e01a3c714182",
+      "bytes": 4878,
+      "symbols": [
+        {
+          "name": "attach_output_hook",
+          "line": 9
+        },
+        {
+          "name": "make_output_hook",
+          "line": 20
+        },
+        {
+          "name": "record_context_metrics",
+          "line": 88
+        }
+      ]
+    },
+    {
+      "path": "core/ai_module/context_preflight.py",
+      "sha256": "588086e984bcf1c2d839ff66521b1664f71ece6bc2be00a32ea172b4e038bb72",
+      "bytes": 2372,
+      "symbols": [
+        {
+          "name": "prepare_context",
+          "line": 10
+        }
+      ]
+    },
+    {
+      "path": "core/ai_module/mcp/hypium_tool/devices.py",
+      "sha256": "ca0ae4f1f128bf1dc01f4e6f8ffb21844aedbac938f5455ec188590b38f3b5c0",
+      "bytes": 1342,
+      "symbols": [
+        {
+          "name": "list_devices",
+          "line": 6
+        }
+      ]
+    },
+    {
+      "path": "core/ai_module/mcp/hypium_tool/driver_manager.py",
+      "sha256": "965aa3ae1ef35020583b9d6ebd44a4de20d83557a3c501b1a31b063d144a044a",
+      "bytes": 3968,
+      "symbols": [
+        {
+          "name": "DriverManager",
+          "line": 24
+        },
+        {
+          "name": "DriverManager.__init__",
+          "line": 27
+        },
+        {
+          "name": "DriverManager.available",
+          "line": 35
+        },
+        {
+          "name": "DriverManager.connect",
+          "line": 39
+        },
+        {
+          "name": "DriverManager.driver",
+          "line": 65
+        },
+        {
+          "name": "DriverManager.device_sn",
+          "line": 72
+        },
+        {
+          "name": "DriverManager.close",
+          "line": 75
+        },
+        {
+          "name": "get_driver_manager",
+          "line": 96
+        }
+      ]
+    },
+    {
+      "path": "core/ai_module/mcp/hypium_tool/server.py",
+      "sha256": "44dad7de6b6441fd758bd76dd6161635ac4465af99bf94535f6a7444ae894e62",
+      "bytes": 34759,
+      "symbols": [
+        {
+          "name": "_connect",
+          "line": 45
+        },
+        {
+          "name": "_prepare",
+          "line": 52
+        },
+        {
+          "name": "_start_app",
+          "line": 67
+        },
+        {
+          "name": "_launch_by_name",
+          "line": 81
+        },
+        {
+          "name": "_stop_app",
+          "line": 88
+        },
+        {
+          "name": "_wait",
+          "line": 94
+        },
+        {
+          "name": "_touch",
+          "line": 104
+        },
+        {
+          "name": "_input",
+          "line": 112
+        },
+        {
+          "name": "_swipe",
+          "line": 119
+        },
+        {
+          "name": "_slide",
+          "line": 127
+        },
+        {
+          "name": "_drag",
+          "line": 134
+        },
+        {
+          "name": "_select",
+          "line": 143
+        },
+        {
+          "name": "_get_property",
+          "line": 152
+        },
+        {
+          "name": "_list_texts",
+          "line": 162
+        },
+        {
+          "name": "_current_app",
+          "line": 171
+        },
+        {
+          "name": "_toast_listen",
+          "line": 176
+        },
+        {
+          "name": "_toast_check",
+          "line": 182
+        },
+        {
+          "name": "_screenshot",
+          "line": 188
+        },
+        {
+          "name": "_system_dialog_screenshot",
+          "line": 193
+        },
+        {
+          "name": "_reset_view_budget",
+          "line": 202
+        },
+        {
+          "name": "_view_shot",
+          "line": 206
+        },
+        {
+          "name": "_assert_exist",
+          "line": 241
+        },
+        {
+          "name": "_diagnose",
+          "line": 254
+        },
+        {
+          "name": "_lock_state",
+          "line": 259
+        },
+        {
+          "name": "_disconnect",
+          "line": 264
+        },
+        {
+          "name": "_obj",
+          "line": 272
+        },
+        {
+          "name": "_p",
+          "line": 279
+        },
+        {
+          "name": "_serialize_result",
+          "line": 610
+        },
+        {
+          "name": "_filter_args",
+          "line": 618
+        },
+        {
+          "name": "_make_handler",
+          "line": 628
+        },
+        {
+          "name": "build_hypium_mcp_server",
+          "line": 672
+        }
+      ]
+    },
+    {
+      "path": "core/ai_module/lazy_mcp.py",
+      "sha256": "dcfb479e24866632fcc0c39380fcfccbb133b3669a6c6c5e8e9bb0d728fa7b12",
+      "bytes": 5962,
+      "symbols": [
+        {
+          "name": "entry_specs",
+          "line": 19
+        },
+        {
+          "name": "create_lazy_mcp_server",
+          "line": 25
+        },
+        {
+          "name": "configure_lazy_servers",
+          "line": 84
+        }
+      ]
+    },
+    {
+      "path": "core/ai_module/mcp/code_analysis/client.py",
+      "sha256": "c49ab0345911a3f1600f33ec9a6285d78390aa669474c66afd23b7da04af33ec",
+      "bytes": 4730,
+      "symbols": [
+        {
+          "name": "index_arguments",
+          "line": 11
+        },
+        {
+          "name": "inspect_server",
+          "line": 29
+        },
+        {
+          "name": "run_server",
+          "line": 81
+        }
+      ]
+    },
+    {
+      "path": "core/context_mirror/codegraph.py",
+      "sha256": "4614a63cb48c4bbbebb94c3e38dbb7eb7ff460af323907b344acf042d3f8c14b",
+      "bytes": 20594,
+      "symbols": [
+        {
+          "name": "default_database",
+          "line": 26
+        },
+        {
+          "name": "configured_server",
+          "line": 30
+        },
+        {
+          "name": "database_path",
+          "line": 35
+        },
+        {
+          "name": "configure_project",
+          "line": 42
+        },
+        {
+          "name": "_metadata",
+          "line": 57
+        },
+        {
+          "name": "node_data",
+          "line": 73
+        },
+        {
+          "name": "edge_data",
+          "line": 85
+        },
+        {
+          "name": "type_registry",
+          "line": 93
+        },
+        {
+          "name": "apply_registry",
+          "line": 100
+        },
+        {
+          "name": "GraphStore",
+          "line": 106
+        },
+        {
+          "name": "GraphStore.__init__",
+          "line": 107
+        },
+        {
+          "name": "GraphStore.connect",
+          "line": 111
+        },
+        {
+          "name": "GraphStore.stats",
+          "line": 127
+        },
+        {
+          "name": "GraphStore.search",
+          "line": 156
+        },
+        {
+          "name": "GraphStore.diagnostics",
+          "line": 176
+        },
+        {
+          "name": "GraphStore.coverage",
+          "line": 188
+        },
+        {
+          "name": "GraphStore.neighborhood",
+          "line": 219
+        },
+        {
+          "name": "GraphStore.validate",
+          "line": 270
+        },
+        {
+          "name": "source_evidence",
+          "line": 280
+        }
+      ]
+    },
+    {
+      "path": "utils/async_worker.py",
+      "sha256": "58834b990469f45528acdb0afc1f52d6992c852f3e319d30d7bbdc1d13578472",
+      "bytes": 4406,
+      "symbols": [
+        {
+          "name": "AsyncWorker",
+          "line": 21
+        },
+        {
+          "name": "AsyncWorker.__init__",
+          "line": 28
+        },
+        {
+          "name": "AsyncWorker.run",
+          "line": 41
+        },
+        {
+          "name": "_CpuSignals",
+          "line": 63
+        },
+        {
+          "name": "_CpuRunnable",
+          "line": 69
+        },
+        {
+          "name": "_CpuRunnable.__init__",
+          "line": 72
+        },
+        {
+          "name": "_CpuRunnable.run",
+          "line": 79
+        },
+        {
+          "name": "run_cpu",
+          "line": 88
+        }
+      ]
+    },
+    {
+      "path": "requirements.txt",
+      "sha256": "e59c721acafebc915b2c175ab5e9d07c4f4566967421ef76ef0080d9663c3fcb",
+      "bytes": 1029,
+      "symbols": []
+    }
+  ],
+  "scope": "Proposal references actual working-tree files; proposed devices/profiling/assistant-artifact modules do not yet exist."
+}

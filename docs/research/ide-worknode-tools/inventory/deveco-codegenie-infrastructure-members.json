@@ -1,0 +1,2917 @@
+[
+  {
+    "name": "META-INF/MANIFEST.MF",
+    "bytes": 428,
+    "crc32": "ce7bdb97"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/ModelConfigService$1.class",
+    "bytes": 2046,
+    "crc32": "a20ecff7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/LLMService.class",
+    "bytes": 14206,
+    "crc32": "8c94a94b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/ModelConfigService.class",
+    "bytes": 46706,
+    "crc32": "bc8e8e9d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/po/EncryptedModelConfigPo$EncryptedModelConfigPoBuilder.class",
+    "bytes": 4706,
+    "crc32": "118f2395"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/po/CloudModelConfigPo.class",
+    "bytes": 8275,
+    "crc32": "dcee35cb"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/po/ModelVersionPo$ModelVersionPoBuilder.class",
+    "bytes": 2475,
+    "crc32": "aba1b77d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/po/CloudProviderConfigPo.class",
+    "bytes": 7349,
+    "crc32": "b6913622"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/po/EncryptedModelConfigPo.class",
+    "bytes": 8951,
+    "crc32": "6ffaec62"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/po/ModelVersionPo.class",
+    "bytes": 3993,
+    "crc32": "fe74ed73"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/po/CloudModelConfigPo$CloudModelConfigPoBuilder.class",
+    "bytes": 4029,
+    "crc32": "3b6894f7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/po/ColumnInfo.class",
+    "bytes": 2206,
+    "crc32": "22def068"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/po/CloudProviderConfigPo$CloudProviderConfigPoBuilder.class",
+    "bytes": 4025,
+    "crc32": "a8acd798"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolCallBackEventResponse$ToolCallBackEventResponseBuilder.class",
+    "bytes": 3356,
+    "crc32": "5ccde051"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolInvokeRequest$ToolInvokeRequestBuilder.class",
+    "bytes": 3594,
+    "crc32": "2e97c442"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolExecuteRequest.class",
+    "bytes": 6889,
+    "crc32": "e496acd1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolCallBackEventRequest.class",
+    "bytes": 6871,
+    "crc32": "523a113d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolExecuteStatus.class",
+    "bytes": 2552,
+    "crc32": "f9f35e87"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolInvokeRequest.class",
+    "bytes": 6953,
+    "crc32": "2b5809d6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolCallBackEventResponse.class",
+    "bytes": 8421,
+    "crc32": "6b881104"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolCallBackEventRequest$ToolCallBackEventRequestBuilder.class",
+    "bytes": 4160,
+    "crc32": "f4a872f9"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolExecuteResponse.class",
+    "bytes": 11199,
+    "crc32": "21c688ee"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolCallBackEvent.class",
+    "bytes": 10369,
+    "crc32": "9c2644d6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolCallBackEvent$ToolCallBackEventBuilder.class",
+    "bytes": 5308,
+    "crc32": "5208a9e5"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolExecuteRequest$ToolExecuteRequestBuilder.class",
+    "bytes": 3900,
+    "crc32": "f3e0708c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolExecuteResponse$ToolExecuteResponseBuilder.class",
+    "bytes": 4228,
+    "crc32": "f1255c8c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/BigSearchResponse$Answer.class",
+    "bytes": 2373,
+    "crc32": "f76c63b7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/BigSearchResponse$LlmRanking$LlmRankingBuilder.class",
+    "bytes": 3075,
+    "crc32": "85768aee"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/FetchInnerModelsResponse$FetchInnerModelsResponseBuilder.class",
+    "bytes": 2040,
+    "crc32": "1a1a8c15"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/BigSearchResponse$Answer$AnswerBuilder.class",
+    "bytes": 1773,
+    "crc32": "c25551c8"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/RecommendModelConfig$RecommendModelConfigBuilder.class",
+    "bytes": 2460,
+    "crc32": "ca72d1dc"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/ModelCheckConnectionResponse$ModelCheckConnectionResponseBuilder.class",
+    "bytes": 2110,
+    "crc32": "4d040a2a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/FetchModelPropertyRequest.class",
+    "bytes": 2414,
+    "crc32": "ab5d42f6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/ModelInfosResponse$ModelInfosResponseBuilder.class",
+    "bytes": 2843,
+    "crc32": "1296326f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/ModelInfosResponse.class",
+    "bytes": 4469,
+    "crc32": "4d58c1e4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/BigSearchResponse$BigSearchRespBody.class",
+    "bytes": 5200,
+    "crc32": "b1a81375"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/BigSearchResponse.class",
+    "bytes": 4015,
+    "crc32": "f2fc5da7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/ModelCheckConnectionResponse.class",
+    "bytes": 2835,
+    "crc32": "960e9148"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/RecommendModelConfig.class",
+    "bytes": 4295,
+    "crc32": "9749a572"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/ModelConfig$ModelConfigBuilder.class",
+    "bytes": 4216,
+    "crc32": "af83212b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/BigSearchResponse$BigSearchRespBody$BigSearchRespBodyBuilder.class",
+    "bytes": 3599,
+    "crc32": "a5697789"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/FetchModelConfigResponse.class",
+    "bytes": 3401,
+    "crc32": "e47ff6fa"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/BigSearchResponse$BigSearchResponseBuilder.class",
+    "bytes": 2598,
+    "crc32": "06ad3b70"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/BigSearchResponse$LlmRanking.class",
+    "bytes": 5854,
+    "crc32": "a14d295c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/ModelConfig.class",
+    "bytes": 9030,
+    "crc32": "f338134b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/dto/FetchInnerModelsResponse.class",
+    "bytes": 3245,
+    "crc32": "5a1bd3c8"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/vo/ModelProperty$ModelPropertyBuilder.class",
+    "bytes": 2511,
+    "crc32": "243595f6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/vo/ErrorDetail.class",
+    "bytes": 3338,
+    "crc32": "6c941c8e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/vo/ErrorParam.class",
+    "bytes": 2816,
+    "crc32": "b7442b13"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/vo/ModelProperty.class",
+    "bytes": 4290,
+    "crc32": "eb5763d5"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/vo/ErrorResponse.class",
+    "bytes": 2158,
+    "crc32": "a71978f9"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/NotificationResponse$NotificationResponseBuilder.class",
+    "bytes": 2710,
+    "crc32": "e5d82918"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelProviderConfig$ModelProvider.class",
+    "bytes": 6196,
+    "crc32": "3f351b81"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelMetaConfig.class",
+    "bytes": 4633,
+    "crc32": "ee83c8c2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/LLMResponse.class",
+    "bytes": 5622,
+    "crc32": "b48809e4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/InnerModelMetaConfig.class",
+    "bytes": 5083,
+    "crc32": "00314fe2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/NotificationResponse.class",
+    "bytes": 6439,
+    "crc32": "3248a896"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelParameter.class",
+    "bytes": 14255,
+    "crc32": "5dd53785"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelParameter$ModelParameterBuilder.class",
+    "bytes": 6444,
+    "crc32": "9fc50f2e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/MessageResponse$MessageResponseBuilder.class",
+    "bytes": 3499,
+    "crc32": "458c0ea7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelMetaParameter.class",
+    "bytes": 7752,
+    "crc32": "c07c1e95"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelProviderConfig$ModelProviderConfigBuilder.class",
+    "bytes": 3028,
+    "crc32": "ee3b2141"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelProviderConfig.class",
+    "bytes": 4978,
+    "crc32": "544aba4f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/ChatResponseWrapper.class",
+    "bytes": 1812,
+    "crc32": "b154d7f7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelProviderConfig$ModelProvider$ModelProviderBuilder.class",
+    "bytes": 3757,
+    "crc32": "94bb247b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelProviderConfig$ModelConfig$ModelConfigBuilder.class",
+    "bytes": 2991,
+    "crc32": "98369dc1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/ChatResponseWrapper$ChatResponseWrapperBuilder.class",
+    "bytes": 2686,
+    "crc32": "64a742b2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/ThirdModelMetaConfig.class",
+    "bytes": 5246,
+    "crc32": "82926ba7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/LLMResponse$LLMResponseBuilder.class",
+    "bytes": 3490,
+    "crc32": "86bbddf9"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelProviderConfig$ModelConfig.class",
+    "bytes": 4993,
+    "crc32": "d1e90ca4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/MessageContext$MessageContextBuilder.class",
+    "bytes": 6358,
+    "crc32": "59ee53b3"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/NotificationSimpleLevel.class",
+    "bytes": 1420,
+    "crc32": "a1845061"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/MessageResponse.class",
+    "bytes": 8642,
+    "crc32": "1ba376d2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/model/bo/MessageContext.class",
+    "bytes": 10846,
+    "crc32": "a96ef6fa"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/store/ModelConfigStore.class",
+    "bytes": 15840,
+    "crc32": "28b6d354"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/processor/ToolCallbackProcessor$1.class",
+    "bytes": 1605,
+    "crc32": "b704c803"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/processor/ToolCallbackProcessor$LockInfo.class",
+    "bytes": 1128,
+    "crc32": "455b2c15"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/processor/ToolExecuteProcessor.class",
+    "bytes": 9656,
+    "crc32": "122c3bf8"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/processor/ToolCallbackProcessor.class",
+    "bytes": 25127,
+    "crc32": "2d6b37d4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/processor/ToolInvokeProcessor.class",
+    "bytes": 4489,
+    "crc32": "f2cd43f2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/ModelConfigService$2.class",
+    "bytes": 998,
+    "crc32": "4974c568"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/clients/StreamAdapter.class",
+    "bytes": 931,
+    "crc32": "277f6d30"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/clients/MessageEmitter.class",
+    "bytes": 11816,
+    "crc32": "28f7f97a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/clients/base/AnthropicClient.class",
+    "bytes": 6062,
+    "crc32": "237a98b2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/clients/base/RagLLMClient.class",
+    "bytes": 6970,
+    "crc32": "11bc74a3"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/clients/base/OllamaClient.class",
+    "bytes": 3318,
+    "crc32": "e2185ae5"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/clients/base/OpenAIClient.class",
+    "bytes": 10134,
+    "crc32": "d8bf193a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/clients/base/InnerClient.class",
+    "bytes": 8757,
+    "crc32": "6dc8db49"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/clients/base/OpenAIClient$1.class",
+    "bytes": 1047,
+    "crc32": "94bf42d5"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/clients/base/BaseLLMClient.class",
+    "bytes": 1112,
+    "crc32": "f1dceae5"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/clients/base/GoogleAiGeminiClient.class",
+    "bytes": 7696,
+    "crc32": "6aff1598"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/clients/base/AbstractLLMClient.class",
+    "bytes": 11422,
+    "crc32": "b7af2789"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/llm/LLMService$1.class",
+    "bytes": 1065,
+    "crc32": "541b7351"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/AgentChatService.class",
+    "bytes": 20669,
+    "crc32": "e1edc2cd"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/AbstractAgent.class",
+    "bytes": 8627,
+    "crc32": "f6683295"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/AgentContextParam.class",
+    "bytes": 3272,
+    "crc32": "c073330c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/po/AgentToolPo.class",
+    "bytes": 2937,
+    "crc32": "ce29824c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/po/AgentMcpServerPo.class",
+    "bytes": 2999,
+    "crc32": "e3ee2e76"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/AgentTopics.class",
+    "bytes": 765,
+    "crc32": "3fa002fd"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/AgentContext$AgentContextBuilder.class",
+    "bytes": 8587,
+    "crc32": "b5e8c1d2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/dto/DestroyAgentRequest.class",
+    "bytes": 3746,
+    "crc32": "f18f7fca"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/dto/AgentChatRequest.class",
+    "bytes": 15429,
+    "crc32": "8c63f1fd"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/dto/AgentTool.class",
+    "bytes": 2549,
+    "crc32": "20493c18"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/dto/SetSessionWhiteCommandRequest.class",
+    "bytes": 3203,
+    "crc32": "607b82b4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/dto/ModifyWhiteListRequest.class",
+    "bytes": 2726,
+    "crc32": "87a0d22e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/dto/MaxStepsConfirmRequest.class",
+    "bytes": 2679,
+    "crc32": "a8917c49"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/dto/AgentOpenFileRequest.class",
+    "bytes": 2626,
+    "crc32": "fcc2c9c6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/dto/SetSnapshotToolExecuteModeRequest.class",
+    "bytes": 3568,
+    "crc32": "77b589da"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/dto/BuiltinSingleDiffRequest.class",
+    "bytes": 2832,
+    "crc32": "36024929"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/dto/CancelChatRequest.class",
+    "bytes": 4678,
+    "crc32": "d6522d7f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/dto/AgentAutoToolSetRequest.class",
+    "bytes": 1949,
+    "crc32": "de675661"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/dto/AgentChatRequest$AgentChatRequestBuilder.class",
+    "bytes": 7414,
+    "crc32": "b2688270"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/vo/AgentDetailConfigVo$AgentDetailConfigVoBuilder.class",
+    "bytes": 2376,
+    "crc32": "71f40757"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/vo/AgentDetailConfigVo.class",
+    "bytes": 3775,
+    "crc32": "aaf9966d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/vo/AgentBasicConfigVo.class",
+    "bytes": 2639,
+    "crc32": "14aa1953"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/AgentInfo.class",
+    "bytes": 6701,
+    "crc32": "2063c4be"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/AgentInfo$AgentInfoBuilder.class",
+    "bytes": 3434,
+    "crc32": "04e706bf"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/AgentTopics$AgentChatListener.class",
+    "bytes": 338,
+    "crc32": "bec998cf"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/AgentConfig.class",
+    "bytes": 10362,
+    "crc32": "692c818a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/PromptInfo.class",
+    "bytes": 4362,
+    "crc32": "7e8d5735"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/AgentConfig$AgentConfigBuilder.class",
+    "bytes": 5166,
+    "crc32": "4b4435d0"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/AgentContext.class",
+    "bytes": 28910,
+    "crc32": "5be42c45"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/AgentExecutionState.class",
+    "bytes": 1927,
+    "crc32": "de9d4e18"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/model/AgentContextParam$AgentContextParamBuilder.class",
+    "bytes": 3815,
+    "crc32": "41d422a7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/store/PersistentChatMemoryStore.class",
+    "bytes": 4442,
+    "crc32": "f7d6e3fe"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/store/AgentConfigStore.class",
+    "bytes": 11704,
+    "crc32": "fc35fac5"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/store/PromptConfigStore.class",
+    "bytes": 3369,
+    "crc32": "fbcfa51e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/store/CacheChatMemoryStore.class",
+    "bytes": 2965,
+    "crc32": "95e6b789"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/chat/model/FileInfo.class",
+    "bytes": 3997,
+    "crc32": "53beb402"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/chat/model/ImageInfo.class",
+    "bytes": 2542,
+    "crc32": "c32c0ab2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/chat/response/SubAgentStreamingChatResponseHandler.class",
+    "bytes": 3261,
+    "crc32": "7f08514b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/chat/response/DefaultStreamingChatResponseHandler.class",
+    "bytes": 12563,
+    "crc32": "bec3858d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/chat/response/AllStreamingChatResponseHandler.class",
+    "bytes": 3128,
+    "crc32": "d62ade0f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/chat/response/DefaultStreamingChatResponseHandler$1.class",
+    "bytes": 1613,
+    "crc32": "4683959a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/chat/response/NoPrintStreamingChatResponseHandler.class",
+    "bytes": 1731,
+    "crc32": "26bc0a36"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/SubAgentManager$SessionState.class",
+    "bytes": 1270,
+    "crc32": "fd6dfb1d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/SubAgentManager.class",
+    "bytes": 12882,
+    "crc32": "adfeb685"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/CodeReviewSubAgent.class",
+    "bytes": 10427,
+    "crc32": "ad37eaa8"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/AgentConfigService.class",
+    "bytes": 7436,
+    "crc32": "fe5fd5d5"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/SessionManager.class",
+    "bytes": 2429,
+    "crc32": "4e80b0fa"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/BaseAgent.class",
+    "bytes": 575,
+    "crc32": "bca02519"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/CustomAgent.class",
+    "bytes": 1816,
+    "crc32": "cc9d7ea7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agent/CodeReviewSubAgent$SubAgentResult.class",
+    "bytes": 3510,
+    "crc32": "030a26b8"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/ToolParameterAdaptUtil$1.class",
+    "bytes": 1003,
+    "crc32": "c78d4382"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/CheckArkTsUtil$CandidateBlock.class",
+    "bytes": 2881,
+    "crc32": "88f15232"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/CompileFixUtil$PrecompiledPattern.class",
+    "bytes": 1995,
+    "crc32": "fd558433"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/PathUtil.class",
+    "bytes": 2035,
+    "crc32": "5fd57c97"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/MDFileUtil.class",
+    "bytes": 16036,
+    "crc32": "662235ca"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/proxy/ProxyConfig$1.class",
+    "bytes": 1375,
+    "crc32": "88249963"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/proxy/ProxyConfiguratorFactory.class",
+    "bytes": 2794,
+    "crc32": "af05a69b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/proxy/ProxyConfig$3.class",
+    "bytes": 880,
+    "crc32": "e42a1e33"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/proxy/ProxyConfig.class",
+    "bytes": 14681,
+    "crc32": "2fd3aa1c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/proxy/ProxyConfig$2.class",
+    "bytes": 1671,
+    "crc32": "bfdfba8c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/WebSocketUtil.class",
+    "bytes": 1622,
+    "crc32": "4c6f5030"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/LocalFileUtil.class",
+    "bytes": 15000,
+    "crc32": "3670eea6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/VisualizeFormatUtil.class",
+    "bytes": 700,
+    "crc32": "82514456"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/JsonSchemaUtil.class",
+    "bytes": 13699,
+    "crc32": "7a7c630f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/CompileFixUtil.class",
+    "bytes": 11621,
+    "crc32": "9ade4d41"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/AssertUtil.class",
+    "bytes": 2103,
+    "crc32": "7ea58a95"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/ToolParameterAdaptUtil.class",
+    "bytes": 4968,
+    "crc32": "c55fe442"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/CodeBlockStreamExtractor.class",
+    "bytes": 8320,
+    "crc32": "de3fad10"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/ResourceUtil.class",
+    "bytes": 1475,
+    "crc32": "5875317c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/confirm/event/UserConfirmEvent$UserConfirmEventBuilderImpl.class",
+    "bytes": 1735,
+    "crc32": "bddce84e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/confirm/event/UserConfirmEvent.class",
+    "bytes": 5096,
+    "crc32": "12325b52"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/confirm/event/UserConfirmEvent$UserDecision.class",
+    "bytes": 1637,
+    "crc32": "2ce38248"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/confirm/event/MaxStepsExceededEvent$MaxStepsExceededEventBuilderImpl.class",
+    "bytes": 2397,
+    "crc32": "08a5742f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/confirm/event/MaxStepsExceededEvent$MaxStepsExceededEventBuilder.class",
+    "bytes": 2659,
+    "crc32": "6b5d3026"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/confirm/event/MaxStepsExceededEvent.class",
+    "bytes": 4462,
+    "crc32": "47a2b0eb"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/confirm/event/UserConfirmEvent$UserConfirmEventBuilder.class",
+    "bytes": 3615,
+    "crc32": "bfeff3a2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/confirm/impl/MaxStepsConfirmProcessor.class",
+    "bytes": 1147,
+    "crc32": "1bb21cb3"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/confirm/UserConfirmProcessor.class",
+    "bytes": 7792,
+    "crc32": "c2c45d73"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/CodeBlockStreamExtractor$ExtractedBlock.class",
+    "bytes": 2215,
+    "crc32": "4342a005"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/EncryptUtil.class",
+    "bytes": 4545,
+    "crc32": "d8767c32"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/ThreadUtil.class",
+    "bytes": 3630,
+    "crc32": "dba1cafb"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/CommonUtil.class",
+    "bytes": 1099,
+    "crc32": "4c1ddced"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/CodeBlockStreamExtractor$SessionState.class",
+    "bytes": 642,
+    "crc32": "5ea32671"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/ImageCompressor.class",
+    "bytes": 6653,
+    "crc32": "16d0720b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/InnerToolsUtil.class",
+    "bytes": 3033,
+    "crc32": "e8a5655b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/CheckArkTsUtil.class",
+    "bytes": 7911,
+    "crc32": "08857a7d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/utils/EnvUtil.class",
+    "bytes": 6984,
+    "crc32": "5068ac66"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/McpMarketConfigStore.class",
+    "bytes": 4427,
+    "crc32": "40ab99d4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/McpConfigStore.class",
+    "bytes": 4120,
+    "crc32": "25c2fae2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/model/McpServerInfo.class",
+    "bytes": 6739,
+    "crc32": "11c463f9"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/model/McpMarketServer.class",
+    "bytes": 5027,
+    "crc32": "62a1be9a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/model/McpMarketServer$McpMarketServerBuilder.class",
+    "bytes": 2928,
+    "crc32": "d4ff8464"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/model/McpMarketServerPo$McpMarketServerPoBuilder.class",
+    "bytes": 2416,
+    "crc32": "2fe0cae3"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/model/McpServerEnv.class",
+    "bytes": 2936,
+    "crc32": "5e8d9ecf"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/model/McpServerInfo$McpServerInfoBuilder.class",
+    "bytes": 3684,
+    "crc32": "ca962348"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/model/McpMarketServerPo.class",
+    "bytes": 4367,
+    "crc32": "93bfbcf1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/model/McpServerPo.class",
+    "bytes": 3191,
+    "crc32": "b1cc39a6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/model/McpServerConfig.class",
+    "bytes": 5170,
+    "crc32": "c27656a6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/McpEnvStore.class",
+    "bytes": 2574,
+    "crc32": "cfadc889"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/McpMarketConfigManager.class",
+    "bytes": 6656,
+    "crc32": "38a4a643"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/McpServerManager.class",
+    "bytes": 27548,
+    "crc32": "6c0ab4e5"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/McpConfigManager.class",
+    "bytes": 7132,
+    "crc32": "f7e201a1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/McpMarketConfigManager$2.class",
+    "bytes": 820,
+    "crc32": "10416048"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/McpServerConnector.class",
+    "bytes": 20862,
+    "crc32": "816fbae9"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/mcp/McpMarketConfigManager$1.class",
+    "bytes": 820,
+    "crc32": "5a5a8185"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/uiverification/UIVerificationConnector.class",
+    "bytes": 11415,
+    "crc32": "ec05f5d0"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/uiverification/UIVerificationOperationHandler.class",
+    "bytes": 23635,
+    "crc32": "83ed2959"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/uiverification/UIVerificationStdioTransport$InstanceHolder.class",
+    "bytes": 827,
+    "crc32": "047a547f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/uiverification/UIVerificationStdioTransport.class",
+    "bytes": 15434,
+    "crc32": "0775dcaa"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/uiverification/UIVerificationConnector$InstanceHolder.class",
+    "bytes": 802,
+    "crc32": "25e1684d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/uiverification/SamplingConvertor.class",
+    "bytes": 20639,
+    "crc32": "2c5a428c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/uiverification/request/UIVerificationRequestType.class",
+    "bytes": 2085,
+    "crc32": "6b373c95"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/uiverification/request/TracingNotificationType.class",
+    "bytes": 2252,
+    "crc32": "28ce36f6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/uiverification/request/UIVerificationRequest$UIVerificationRequestBuilder.class",
+    "bytes": 3144,
+    "crc32": "b18d6463"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/uiverification/request/UIVerificationRequest.class",
+    "bytes": 4805,
+    "crc32": "63689036"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/uiverification/SamplingConvertor$1.class",
+    "bytes": 890,
+    "crc32": "6f56dae2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/uiverification/UIVerificationStderrHandler.class",
+    "bytes": 2762,
+    "crc32": "1e566653"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/uiverification/UIVerificationStdioHandler.class",
+    "bytes": 3521,
+    "crc32": "dd962d8a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/diff/BuiltinDiffService.class",
+    "bytes": 12055,
+    "crc32": "cdea69f0"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/diff/BuiltinDiffManager.class",
+    "bytes": 19460,
+    "crc32": "d5a8abe4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/diff/BuiltinFileListener.class",
+    "bytes": 4958,
+    "crc32": "0ed9e402"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/diff/BuiltinDiffListener.class",
+    "bytes": 4949,
+    "crc32": "d385625c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/model/Reference.class",
+    "bytes": 2434,
+    "crc32": "56cbf6e0"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/model/BuiltinToolResponse$BuiltinToolResponseBuilder.class",
+    "bytes": 1952,
+    "crc32": "15e7808b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/model/TodoStatus.class",
+    "bytes": 1382,
+    "crc32": "e00b0eec"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/model/BuiltInToolInfo$BuiltInToolInfoBuilder.class",
+    "bytes": 2426,
+    "crc32": "eb6d0b03"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/model/BuiltinToolP.class",
+    "bytes": 521,
+    "crc32": "d4266df1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/model/BuiltInErrorInfo.class",
+    "bytes": 3050,
+    "crc32": "489018fd"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/model/BuiltinToolFile.class",
+    "bytes": 1751,
+    "crc32": "38a3ccf1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/model/TodoItem.class",
+    "bytes": 2690,
+    "crc32": "2a5297b1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/model/BuiltinToolResponse.class",
+    "bytes": 2975,
+    "crc32": "671e3de3"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/model/ResultType.class",
+    "bytes": 524,
+    "crc32": "ea41597d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/model/BuiltInToolInfo.class",
+    "bytes": 3645,
+    "crc32": "51d4ff22"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/store/BuiltinConfigStore.class",
+    "bytes": 3963,
+    "crc32": "e03e6534"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/store/BuiltinConfigStore$1.class",
+    "bytes": 622,
+    "crc32": "3d2ac298"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/CheckArkTsTool.class",
+    "bytes": 7946,
+    "crc32": "4e581921"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/SearchFunctionTool.class",
+    "bytes": 7498,
+    "crc32": "86a025f5"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/BaseBuiltinTool.class",
+    "bytes": 1803,
+    "crc32": "bb566693"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/WriteTodoTool.class",
+    "bytes": 17845,
+    "crc32": "49fc6c04"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/CompileTool$1.class",
+    "bytes": 2458,
+    "crc32": "5f2f45a1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/BaseFindFileTool$1.class",
+    "bytes": 1350,
+    "crc32": "1d8b4c30"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/ReadFileTool.class",
+    "bytes": 16937,
+    "crc32": "8f2ca3e5"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/GlobSearchTool.class",
+    "bytes": 16116,
+    "crc32": "76bb71b8"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/RuleTitleListTool.class",
+    "bytes": 7546,
+    "crc32": "20135dcf"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/MockedNullTool.class",
+    "bytes": 3284,
+    "crc32": "db0ccbe7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/TerminalTool.class",
+    "bytes": 23553,
+    "crc32": "fa0f9c03"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/CompileTool.class",
+    "bytes": 15607,
+    "crc32": "db0fef99"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/RuleContentTool.class",
+    "bytes": 13612,
+    "crc32": "dff1829c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/GrepSearchTool$MatchResult.class",
+    "bytes": 2356,
+    "crc32": "7672334e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/RagTool.class",
+    "bytes": 10917,
+    "crc32": "5e122051"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/ValidateJsonFileTool.class",
+    "bytes": 6995,
+    "crc32": "21a25555"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/XiaoYiBigSearchTool.class",
+    "bytes": 9063,
+    "crc32": "c512002f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/DisplayDirectoryHierarchyTool.class",
+    "bytes": 6994,
+    "crc32": "838a1cc0"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/GrepSearchTool.class",
+    "bytes": 20391,
+    "crc32": "68aa63b4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/DeepReadTool.class",
+    "bytes": 8126,
+    "crc32": "20029061"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/GlobSearchTool$GlobSearchResult.class",
+    "bytes": 2342,
+    "crc32": "22e4bde0"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/WriteFileTool.class",
+    "bytes": 11222,
+    "crc32": "87672be9"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/BaseModifyFileSystemTool.class",
+    "bytes": 7385,
+    "crc32": "ae00e7d7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/GetLogTool.class",
+    "bytes": 11400,
+    "crc32": "2e01cbaa"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/PreXiaoYiBigSearchTool.class",
+    "bytes": 10650,
+    "crc32": "eac9209f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/ReadMemoryByIdTool.class",
+    "bytes": 9134,
+    "crc32": "254cb458"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/TerminalTool$TextWithOffset.class",
+    "bytes": 1941,
+    "crc32": "8da6b3ae"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/AiCommandTool.class",
+    "bytes": 7948,
+    "crc32": "cac39ac4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/BaseFindFileTool.class",
+    "bytes": 7191,
+    "crc32": "cd603e31"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/GlobSearchTool$SearchParams.class",
+    "bytes": 3371,
+    "crc32": "c0d73366"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/VerifyCompilationTool.class",
+    "bytes": 10841,
+    "crc32": "d3709424"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/CheckEditorTool.class",
+    "bytes": 14166,
+    "crc32": "13d91ae7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/VerifyUITool.class",
+    "bytes": 13992,
+    "crc32": "661cbf50"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/InvalidTool.class",
+    "bytes": 4340,
+    "crc32": "126a44c1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/ReadFileTool$LineReadResult.class",
+    "bytes": 2360,
+    "crc32": "de93ab16"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/ReadMemoryByTypeTool.class",
+    "bytes": 9204,
+    "crc32": "68b5359a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/EditFileTool.class",
+    "bytes": 10939,
+    "crc32": "fc759dda"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/CompileTool$MyProcessListener.class",
+    "bytes": 7468,
+    "crc32": "1f713434"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/SkillTool.class",
+    "bytes": 6949,
+    "crc32": "6fae37d2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/TerminalParameter.class",
+    "bytes": 2581,
+    "crc32": "965d2440"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/ValidateJsonFileParameter.class",
+    "bytes": 2107,
+    "crc32": "f1bc72d8"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/DisplayDirectoryHierarchyParameter.class",
+    "bytes": 2545,
+    "crc32": "1bbcd524"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/GrepSearchParameter.class",
+    "bytes": 2842,
+    "crc32": "27bf235b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/EditFileParameter.class",
+    "bytes": 3665,
+    "crc32": "a0098321"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/CheckEditorParameter.class",
+    "bytes": 2099,
+    "crc32": "54e4e40f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/CheckArkTsParameter.class",
+    "bytes": 1956,
+    "crc32": "673aaab2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/SearchFunctionParameter.class",
+    "bytes": 2947,
+    "crc32": "ffb83e87"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/InvalidToolParameter.class",
+    "bytes": 2386,
+    "crc32": "ce8efc34"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/RagParameter.class",
+    "bytes": 1949,
+    "crc32": "aad66c96"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/DeepReadParameter.class",
+    "bytes": 1955,
+    "crc32": "a2a48fa6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/UIVerificationParameter.class",
+    "bytes": 3340,
+    "crc32": "1e5ce65e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/XiaoYiBigSearchParameter.class",
+    "bytes": 2004,
+    "crc32": "7ab660d4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/CommandParameter.class",
+    "bytes": 2607,
+    "crc32": "2447d554"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/ReadFileParameter.class",
+    "bytes": 3085,
+    "crc32": "a9995f69"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/SkillParameter.class",
+    "bytes": 2083,
+    "crc32": "d7af6ef3"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/GlobSearchParameter.class",
+    "bytes": 3666,
+    "crc32": "5c74f4b7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/WriteFileParameter.class",
+    "bytes": 2531,
+    "crc32": "88734043"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/GetLogParameter.class",
+    "bytes": 3088,
+    "crc32": "ddb34cd9"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/WriteTodoParameter.class",
+    "bytes": 2407,
+    "crc32": "7fd9048f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/ReadMemoryParameter.class",
+    "bytes": 2531,
+    "crc32": "6baa0322"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/RuleContentParameter.class",
+    "bytes": 2299,
+    "crc32": "121fd0df"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/BuiltinToolConfigService.class",
+    "bytes": 4198,
+    "crc32": "58770e40"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/ToolType.class",
+    "bytes": 489,
+    "crc32": "6fddd10c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/builtin/CompileFixTools.class",
+    "bytes": 16468,
+    "crc32": "6672b52c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/BuiltinToolManager.class",
+    "bytes": 16549,
+    "crc32": "fc197ec1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/tools/BuiltinToolManager$1.class",
+    "bytes": 1591,
+    "crc32": "687e7484"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/TraceConstant.class",
+    "bytes": 1435,
+    "crc32": "5de4202c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/LLMConstant$ToolResultType.class",
+    "bytes": 1335,
+    "crc32": "a20497c0"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/WsConstant.class",
+    "bytes": 1240,
+    "crc32": "39f822e6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/CompileConstant.class",
+    "bytes": 1135,
+    "crc32": "045cc869"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/LLMConstant$ChatStatus.class",
+    "bytes": 1739,
+    "crc32": "0c8b0944"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/RegexConstant.class",
+    "bytes": 433,
+    "crc32": "58f1f999"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/WsConstant$HttpHeader.class",
+    "bytes": 1528,
+    "crc32": "da9d342f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/WsConstant$Response.class",
+    "bytes": 675,
+    "crc32": "fd8637ff"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/CommandConstant.class",
+    "bytes": 1109,
+    "crc32": "9db0fcb6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/LLMConstant.class",
+    "bytes": 1883,
+    "crc32": "bab6537f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/McpEnvConstant.class",
+    "bytes": 1132,
+    "crc32": "5bbfb9d7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/LLMConstant$Prompt.class",
+    "bytes": 44663,
+    "crc32": "20fe44e1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/LLMConstant$ModelParameter.class",
+    "bytes": 1222,
+    "crc32": "88f8a71e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/DebuggingConstant.class",
+    "bytes": 451,
+    "crc32": "c41a564c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/BuiltinToolConstant.class",
+    "bytes": 555,
+    "crc32": "fd551a24"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/WsConstant$Request.class",
+    "bytes": 628,
+    "crc32": "58582c48"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/constant/RuleConstant.class",
+    "bytes": 551,
+    "crc32": "d7650fcf"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/config/SkillConfig.class",
+    "bytes": 3478,
+    "crc32": "13d412a1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/model/MemoryModel.class",
+    "bytes": 730,
+    "crc32": "a478c0da"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/model/impl/OpenAiMemoryModel.class",
+    "bytes": 4051,
+    "crc32": "b493af62"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/model/impl/LocalEmbeddingModel.class",
+    "bytes": 4380,
+    "crc32": "c80e07a2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/model/impl/OpenAiLlmModel.class",
+    "bytes": 6018,
+    "crc32": "898bec2c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/model/EmbeddingModel.class",
+    "bytes": 466,
+    "crc32": "fe8929f1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/model/LlmModel.class",
+    "bytes": 518,
+    "crc32": "3b49d4b3"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/utils/MemoryUtils.class",
+    "bytes": 8832,
+    "crc32": "d0d5c5e4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/utils/DataBaseUtil.class",
+    "bytes": 2959,
+    "crc32": "415d5bb0"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/utils/MemoryMarkdownWriter.class",
+    "bytes": 9894,
+    "crc32": "789e7c73"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/utils/MemoryConstants.class",
+    "bytes": 3816,
+    "crc32": "5e52939b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/utils/PromptUtils.class",
+    "bytes": 30557,
+    "crc32": "8d1ce52d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/api/MemoryProfile.class",
+    "bytes": 3843,
+    "crc32": "b7fa5b9c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/api/MemoryQuery$MemoryQueryBuilder.class",
+    "bytes": 3167,
+    "crc32": "aed4d572"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/api/MemoryService.class",
+    "bytes": 1217,
+    "crc32": "92c8fdeb"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/api/MemoryQuery.class",
+    "bytes": 2093,
+    "crc32": "8396b364"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/api/MemoryProfile$MemoryProfileBuilder.class",
+    "bytes": 4034,
+    "crc32": "00e0b5a4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/api/MemoryGenerateRequest.class",
+    "bytes": 3262,
+    "crc32": "6229a548"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/api/MemoryContext.class",
+    "bytes": 7286,
+    "crc32": "cdff751f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/api/MemoryGenerateRequest$MemoryGenerateRequestBuilder.class",
+    "bytes": 3047,
+    "crc32": "bd414b2e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/core/langchain4j/LongTermChatMemory.class",
+    "bytes": 11175,
+    "crc32": "77049a37"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/core/langchain4j/LongTermChatMemory$Builder.class",
+    "bytes": 2821,
+    "crc32": "4f55652a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/core/MemorySystemManager.class",
+    "bytes": 5397,
+    "crc32": "ab88a35d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/core/MemorySystem.class",
+    "bytes": 37381,
+    "crc32": "4fdaf06b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/retrieve/DefaultMemoryRetriever$SimilarityPair.class",
+    "bytes": 2168,
+    "crc32": "2fa496a8"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/retrieve/SimpleIntentExtractor.class",
+    "bytes": 15978,
+    "crc32": "cc808033"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/retrieve/MemoryRetriever.class",
+    "bytes": 395,
+    "crc32": "1c091dde"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/retrieve/SimpleIntentExtractor$KeywordInfo.class",
+    "bytes": 1523,
+    "crc32": "290885f3"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/retrieve/DefaultMemoryRetriever.class",
+    "bytes": 22797,
+    "crc32": "ae4b164c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/MemoryRepository.class",
+    "bytes": 2107,
+    "crc32": "b704c58a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/sqlite/SqliteMemoryRepository$1.class",
+    "bytes": 1059,
+    "crc32": "5c74ede5"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/sqlite/SqliteMemoryRepository.class",
+    "bytes": 18079,
+    "crc32": "f6838fd7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/MemoryRecord$MemoryRecordBuilder.class",
+    "bytes": 5502,
+    "crc32": "623ced32"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/MemoryConfigStore.class",
+    "bytes": 3490,
+    "crc32": "2f2e4f1e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/MemoryRecord$1.class",
+    "bytes": 846,
+    "crc32": "a4d401f4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/MemoryRecord$2.class",
+    "bytes": 864,
+    "crc32": "c0155c1b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/MemoryRecord.class",
+    "bytes": 18486,
+    "crc32": "2376cc74"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/request/SearchMemoryVectorRequest.class",
+    "bytes": 6338,
+    "crc32": "c9e400fd"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/request/MergeInsertMemoryRequest.class",
+    "bytes": 4889,
+    "crc32": "d6adbfa7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/request/CountMemoryRequest.class",
+    "bytes": 3025,
+    "crc32": "2b0d7cde"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/request/InsertMemoryRequest$InsertMemoryRequestBuilder.class",
+    "bytes": 2962,
+    "crc32": "36c210d4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/request/MergeInsertMemoryRequest$MergeInsertMemoryRequestBuilder.class",
+    "bytes": 3505,
+    "crc32": "455bce71"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/request/InsertMemoryRequest.class",
+    "bytes": 4293,
+    "crc32": "bafdfab4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/request/SearchMemoryRequest.class",
+    "bytes": 3523,
+    "crc32": "a829b060"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/request/SearchMemoryRequest$SearchMemoryRequestBuilder.class",
+    "bytes": 2337,
+    "crc32": "373aaf0b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/request/SearchMemoryVectorRequest$SearchMemoryVectorRequestBuilder.class",
+    "bytes": 4059,
+    "crc32": "7146db1d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/request/CountMemoryRequest$CountMemoryRequestBuilder.class",
+    "bytes": 2130,
+    "crc32": "3a8a17eb"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/client/DatabaseWebSocketClient.class",
+    "bytes": 10632,
+    "crc32": "acaf3462"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/client/DatabaseWebSocketClient$DataBaseHandler.class",
+    "bytes": 3803,
+    "crc32": "2ea2d029"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/lance/LocalMemoryStore.class",
+    "bytes": 26584,
+    "crc32": "a5d4e3e8"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/lance/LocalMemoryStore$1.class",
+    "bytes": 1039,
+    "crc32": "a7f67900"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/persistence/lance/LanceDbMemoryRepository.class",
+    "bytes": 15924,
+    "crc32": "35450cc9"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/domain/RetrieveStatusResponse$RetrieveStatusResponseBuilder.class",
+    "bytes": 2602,
+    "crc32": "75b17704"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/domain/IntentExtractionResult.class",
+    "bytes": 2267,
+    "crc32": "da7709f3"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/domain/RetrieveStatusResponse.class",
+    "bytes": 5255,
+    "crc32": "c527cf0b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/domain/MemoryType.class",
+    "bytes": 5221,
+    "crc32": "4d330999"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/domain/DatabaseActionType.class",
+    "bytes": 2888,
+    "crc32": "a7559ac6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/domain/Memory$MemoryBuilder.class",
+    "bytes": 5662,
+    "crc32": "004f7071"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/domain/Memory.class",
+    "bytes": 9593,
+    "crc32": "4f0b2af9"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/generate/MemoryGenerator.class",
+    "bytes": 634,
+    "crc32": "db01f0bb"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/generate/queue/MemoryTaskQueue.class",
+    "bytes": 4518,
+    "crc32": "0308c337"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/generate/AsyncMemoryGenerator$1.class",
+    "bytes": 1001,
+    "crc32": "67983d3a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/generate/AsyncMemoryGenerator$2.class",
+    "bytes": 973,
+    "crc32": "4f7bc468"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/memorysystem/generate/AsyncMemoryGenerator.class",
+    "bytes": 33948,
+    "crc32": "9c0a87fa"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/skills/SkillParser.class",
+    "bytes": 3863,
+    "crc32": "1aaef77b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/skills/model/Skill.class",
+    "bytes": 3925,
+    "crc32": "bf031a66"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/skills/model/EnableSkillPo.class",
+    "bytes": 2224,
+    "crc32": "69e58393"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/skills/SkillManager.class",
+    "bytes": 15909,
+    "crc32": "4b0d467a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/skills/SkillManager$ImportResult.class",
+    "bytes": 2010,
+    "crc32": "1b589bf9"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/skills/response/SkillResponseException.class",
+    "bytes": 1136,
+    "crc32": "4cceb866"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/skills/response/SkillError.class",
+    "bytes": 3552,
+    "crc32": "5bc65de6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/skills/SkillService.class",
+    "bytes": 10729,
+    "crc32": "5a4d9cfd"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/skills/persistent/ProjectSkillPersistentState.class",
+    "bytes": 3884,
+    "crc32": "868289b9"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/skills/persistent/GlobalSkillPersistentState.class",
+    "bytes": 4026,
+    "crc32": "70181f09"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/TaskName.class",
+    "bytes": 2668,
+    "crc32": "f24c86c5"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/ModelProvider.class",
+    "bytes": 2384,
+    "crc32": "5d38180c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/AgentType.class",
+    "bytes": 2467,
+    "crc32": "23d96f9b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/BuiltInToolType.class",
+    "bytes": 2900,
+    "crc32": "5acaee19"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/ProxyProtocolType.class",
+    "bytes": 1336,
+    "crc32": "c46dbe69"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/MessageType.class",
+    "bytes": 1912,
+    "crc32": "bfeed325"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/ToolChoice.class",
+    "bytes": 1612,
+    "crc32": "3e3b5008"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/BuiltInAdditionalParametersEnum.class",
+    "bytes": 3445,
+    "crc32": "19925f9d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/ProxyType.class",
+    "bytes": 1294,
+    "crc32": "42b79314"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/BuiltInTool.class",
+    "bytes": 4766,
+    "crc32": "0cb6c4e2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/ModelProtocol.class",
+    "bytes": 2319,
+    "crc32": "0b6c9ff6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/ParameterType.class",
+    "bytes": 2376,
+    "crc32": "41a8192c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/ThinkingMode.class",
+    "bytes": 1972,
+    "crc32": "5bc3cc01"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/ToolCallMode.class",
+    "bytes": 2266,
+    "crc32": "7d67e3c9"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/InputModality.class",
+    "bytes": 1537,
+    "crc32": "c8d16c83"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/TransportType.class",
+    "bytes": 1257,
+    "crc32": "ab1a90d3"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/ModalType.class",
+    "bytes": 2047,
+    "crc32": "e518333f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/enums/ErrorType.class",
+    "bytes": 2901,
+    "crc32": "a7ad34bc"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/service/XiaoYiRagToolService$SggLink.class",
+    "bytes": 3111,
+    "crc32": "ccd84b17"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/service/XiaoYiRagToolService$SggLink$SggLinkBuilder.class",
+    "bytes": 2184,
+    "crc32": "95ec7b44"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/service/XiaoYiRagToolService.class",
+    "bytes": 19833,
+    "crc32": "a6b034e6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/model/Command$CommandBuilder.class",
+    "bytes": 3593,
+    "crc32": "fa48db16"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/model/FrontMatterResult.class",
+    "bytes": 3722,
+    "crc32": "21fd7421"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/model/CommandScope.class",
+    "bytes": 1366,
+    "crc32": "09103846"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/model/Command.class",
+    "bytes": 6227,
+    "crc32": "4c23df33"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/exception/CommandError.class",
+    "bytes": 2976,
+    "crc32": "903bdcde"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/exception/CommandException.class",
+    "bytes": 1240,
+    "crc32": "fcf1d7f0"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/utils/CommandUtils.class",
+    "bytes": 9170,
+    "crc32": "4bf35435"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/utils/PromptUtils.class",
+    "bytes": 6757,
+    "crc32": "0b04a7ef"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/service/impl/CommandServiceImpl$1.class",
+    "bytes": 2738,
+    "crc32": "df857a72"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/service/impl/CommandServiceImpl$MarkdownFileNameValidator.class",
+    "bytes": 1068,
+    "crc32": "7c4a30c6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/service/impl/CommandServiceImpl.class",
+    "bytes": 26193,
+    "crc32": "ce7b7d86"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/service/CommandService.class",
+    "bytes": 2279,
+    "crc32": "3a11c040"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/persistent/CommandStorage.class",
+    "bytes": 24414,
+    "crc32": "c24a2d00"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/persistent/CommandStorage$CommandMetadata.class",
+    "bytes": 835,
+    "crc32": "2e352ca3"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/persistent/impl/AbstractCommandEnableStateService.class",
+    "bytes": 1970,
+    "crc32": "7434bb36"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/persistent/impl/ProjectCommandEnableStateService.class",
+    "bytes": 3228,
+    "crc32": "8ad74e22"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/persistent/impl/GlobalCommandEnableStateService.class",
+    "bytes": 3158,
+    "crc32": "bdd3b0d8"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/commands/persistent/CommandEnableStateService.class",
+    "bytes": 277,
+    "crc32": "e426447b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/model/DeleteHistoryParam.class",
+    "bytes": 2792,
+    "crc32": "b06ed8dd"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/model/po/HistoryPo$HistoryPoBuilder.class",
+    "bytes": 3297,
+    "crc32": "da3b93a7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/model/po/HistoryPo.class",
+    "bytes": 5789,
+    "crc32": "4e8640f4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/model/po/HistoryDetailPo$HistoryDetailPoBuilder.class",
+    "bytes": 2983,
+    "crc32": "7b1cd04e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/model/po/HistoryDetailPo.class",
+    "bytes": 5196,
+    "crc32": "b4c58ed6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/model/vo/HistoryVo.class",
+    "bytes": 5318,
+    "crc32": "9055fe0f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/model/vo/HistoryInfo.class",
+    "bytes": 6278,
+    "crc32": "443608e0"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/model/vo/HistoryVo$HistoryVoBuilder.class",
+    "bytes": 2998,
+    "crc32": "c53fdddc"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/model/vo/HistoryDetailVo$HistoryDetailVoBuilder.class",
+    "bytes": 2128,
+    "crc32": "640c51b2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/model/vo/HistoryDetailVo.class",
+    "bytes": 3193,
+    "crc32": "aaeec552"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/model/DeleteHistoryParam$DeleteHistoryParamBuilder.class",
+    "bytes": 1888,
+    "crc32": "02dcbd40"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/model/GetHistoryListParam.class",
+    "bytes": 2959,
+    "crc32": "4a40da80"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/model/GetHistoryListRes$GetHistoryListResBuilder.class",
+    "bytes": 2379,
+    "crc32": "bdbadd95"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/model/GetHistoryListRes.class",
+    "bytes": 3269,
+    "crc32": "6ea58395"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/model/GetHistoryListParam$GetHistoryListParamBuilder.class",
+    "bytes": 2120,
+    "crc32": "2f064261"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/HistoryStore.class",
+    "bytes": 11330,
+    "crc32": "ef7273a5"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/history/HistoryManager.class",
+    "bytes": 12853,
+    "crc32": "6229be28"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/AgentInvoker.class",
+    "bytes": 6527,
+    "crc32": "bde8a350"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/AgentInfoBuilder$1.class",
+    "bytes": 834,
+    "crc32": "a979241f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/AgentBuilder$1.class",
+    "bytes": 1140,
+    "crc32": "c1f666ff"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/AgentInvoker$AgentParameter.class",
+    "bytes": 2911,
+    "crc32": "a871c6cb"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/AgentBuilder.class",
+    "bytes": 3858,
+    "crc32": "72b6871e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/AgentInfoBuilder.class",
+    "bytes": 3275,
+    "crc32": "cb927d0a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/executor/HarmonyOSAskEnhancementSubAgentBehavior.class",
+    "bytes": 10547,
+    "crc32": "524ecfdb"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/executor/AgentExecutor$TaskState.class",
+    "bytes": 649,
+    "crc32": "8505206b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/executor/AgentBehavior.class",
+    "bytes": 1750,
+    "crc32": "93f51f69"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/executor/HarmonyOSAgentBehavior.class",
+    "bytes": 7747,
+    "crc32": "57ab1c0a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/executor/AgentExecutor.class",
+    "bytes": 58181,
+    "crc32": "4abda622"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/executor/DefaultAgentBehavior.class",
+    "bytes": 20674,
+    "crc32": "8075cb96"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/executor/NoPrintStreamingBehavior.class",
+    "bytes": 5128,
+    "crc32": "87ce2abd"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/executor/RepairAgentBehavior.class",
+    "bytes": 2629,
+    "crc32": "0c1614ac"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/executor/HarmonyOSAskEnhancementAgentBehavior.class",
+    "bytes": 12876,
+    "crc32": "6e98a1a1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/executor/AgentExecutor$1.class",
+    "bytes": 1277,
+    "crc32": "a2295db7"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/executor/HarmonyOSAskAgentBehavior.class",
+    "bytes": 6981,
+    "crc32": "6683be58"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/executor/SubAgentBehavior.class",
+    "bytes": 5144,
+    "crc32": "d9c229db"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/executor/CustomAgentBehavior.class",
+    "bytes": 23025,
+    "crc32": "54c430d9"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/trace/TraceAskRequestService$Result.class",
+    "bytes": 1917,
+    "crc32": "2d8342d1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/trace/TraceUTRequestService.class",
+    "bytes": 3652,
+    "crc32": "fa3de342"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/trace/TraceExplainRequestService.class",
+    "bytes": 3567,
+    "crc32": "92440f02"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/trace/TraceHarmonyAskRequestService.class",
+    "bytes": 9017,
+    "crc32": "d7c13183"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/trace/TraceAskTaskFactory$1.class",
+    "bytes": 1446,
+    "crc32": "0cd49bd5"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/trace/TraceAskRequestService.class",
+    "bytes": 3576,
+    "crc32": "2652eb48"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/trace/TraceIntentRequestService.class",
+    "bytes": 3796,
+    "crc32": "5b66b424"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/trace/TraceAskTaskFactory.class",
+    "bytes": 2709,
+    "crc32": "dae2767b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/trace/MenuTaskEnum.class",
+    "bytes": 2262,
+    "crc32": "7100ed86"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/inner/ChatAgent.class",
+    "bytes": 1752,
+    "crc32": "6ed249da"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/inner/act/DeepReadAgentImpl.class",
+    "bytes": 2622,
+    "crc32": "69ab98fc"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/inner/act/HarmonyOSAgentService$HarmonyOSAgentProxy.class",
+    "bytes": 4767,
+    "crc32": "19daad6d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/inner/act/HarmonyOSAgentService.class",
+    "bytes": 34492,
+    "crc32": "dafde245"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/inner/act/DeepReadAgent.class",
+    "bytes": 519,
+    "crc32": "61f2fcb1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/inner/act/HarmonyOSAgentService$HarmonyOSAgentServiceBuilder.class",
+    "bytes": 5348,
+    "crc32": "d0b1c655"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/inner/ChatEnhancementSubAgent.class",
+    "bytes": 1823,
+    "crc32": "5d208419"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/inner/RepairAgent.class",
+    "bytes": 9781,
+    "crc32": "4731f096"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/agentic/inner/ChatEnhancementAgent.class",
+    "bytes": 1810,
+    "crc32": "ac52b25e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/model/RpcWsParam$Builder.class",
+    "bytes": 1815,
+    "crc32": "82e6dcfd"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/model/RpcHttpErrorResponse.class",
+    "bytes": 2476,
+    "crc32": "a819df5d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/model/RpcWsResponse.class",
+    "bytes": 3766,
+    "crc32": "3d0134f3"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/model/RpcWsParam.class",
+    "bytes": 3478,
+    "crc32": "4f747846"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/manager/WebSocketClientAdapter.class",
+    "bytes": 5453,
+    "crc32": "d741516d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/manager/ClientManager.class",
+    "bytes": 2908,
+    "crc32": "555b0d3c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/HttpForwardingServer.class",
+    "bytes": 2787,
+    "crc32": "7cf9c9dc"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/handler/GetAvailableModelsHandler.class",
+    "bytes": 2084,
+    "crc32": "053caebb"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/handler/ChatCompletionHandler.class",
+    "bytes": 2082,
+    "crc32": "15d9f846"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/handler/HttpRequestHandler.class",
+    "bytes": 6723,
+    "crc32": "6a80881e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/factory/HttpServerFactory.class",
+    "bytes": 1120,
+    "crc32": "c5a27660"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/factory/WsResponseHandlerFactory$ChatCompletionHandler.class",
+    "bytes": 3478,
+    "crc32": "55f1f68b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/factory/WsResponseHandlerFactory$1.class",
+    "bytes": 941,
+    "crc32": "8b81cbe5"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/factory/WsResponseHandlerFactory.class",
+    "bytes": 3438,
+    "crc32": "711ae219"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/factory/WsParamFactory.class",
+    "bytes": 5135,
+    "crc32": "ef32e58d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/factory/WsResponseHandlerFactory$GetModelsHandler.class",
+    "bytes": 2781,
+    "crc32": "927bffab"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/websocket/factory/WsResponseHandlerFactory$WsResponseHandler.class",
+    "bytes": 707,
+    "crc32": "633e69e8"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/factory/HttpRequestFactory.class",
+    "bytes": 3074,
+    "crc32": "a1ff1e08"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/database/VersionControlMapper.class",
+    "bytes": 828,
+    "crc32": "12074925"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/database/MemoryMapper.class",
+    "bytes": 6252,
+    "crc32": "38f6b536"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/database/ToolGlobalConfigMapper.class",
+    "bytes": 1688,
+    "crc32": "79fc4a8f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/database/McpMarketConfigMapper.class",
+    "bytes": 2515,
+    "crc32": "30d48459"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/database/McpConfigMapper.class",
+    "bytes": 1938,
+    "crc32": "904d0aec"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/database/MessageContextMapper.class",
+    "bytes": 1623,
+    "crc32": "c59651f4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/database/HistoryMapper.class",
+    "bytes": 6118,
+    "crc32": "e8d1965c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/database/McpEnvMapper.class",
+    "bytes": 1041,
+    "crc32": "08d7cab8"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/database/PromptConfigMapper.class",
+    "bytes": 1763,
+    "crc32": "fa44fa18"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/database/DatabaseManager.class",
+    "bytes": 15566,
+    "crc32": "440aad43"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/database/AgentConfigMapper.class",
+    "bytes": 5677,
+    "crc32": "4ab1fda6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/database/DatabaseManager$1.class",
+    "bytes": 1566,
+    "crc32": "6fd7ebee"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/database/ModelConfigMapper.class",
+    "bytes": 10993,
+    "crc32": "bc749e18"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/database/MemoryConfigMapper.class",
+    "bytes": 1387,
+    "crc32": "0df51a84"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/prompt/MultiContextPromptBuilder.class",
+    "bytes": 6100,
+    "crc32": "a9c68824"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/prompt/RagPromptBuilder.class",
+    "bytes": 1807,
+    "crc32": "a35207aa"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/prompt/FilePromptBuilder.class",
+    "bytes": 2637,
+    "crc32": "a6c02f43"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/rule/model/RuleFileBaseInfo.class",
+    "bytes": 3437,
+    "crc32": "4a3c6cd4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/rule/model/RuleFilePersistentData.class",
+    "bytes": 3181,
+    "crc32": "698528a3"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/rule/model/RuleSecondLevelContent.class",
+    "bytes": 2461,
+    "crc32": "c41ce416"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/rule/model/LengthLimitTypeEnum.class",
+    "bytes": 1636,
+    "crc32": "93d674c2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/rule/model/RuleParseContent.class",
+    "bytes": 3570,
+    "crc32": "d124c0a4"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/rule/model/RuleFileInfo.class",
+    "bytes": 2974,
+    "crc32": "474a83c8"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/rule/model/GlobalRuleTypeEnum.class",
+    "bytes": 1641,
+    "crc32": "d15089e6"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/rule/process/RulePromptProcessor.class",
+    "bytes": 5237,
+    "crc32": "45c00816"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/rule/process/RuleFilePersistentManager.class",
+    "bytes": 2110,
+    "crc32": "136f8120"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/rule/process/RuleFilePersistentState.class",
+    "bytes": 8471,
+    "crc32": "7ac2363b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/rule/parse/MarkdownRuleFileVisitor.class",
+    "bytes": 4644,
+    "crc32": "bbbb3e69"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/context/GitSnapshotManager.class",
+    "bytes": 10846,
+    "crc32": "aa2d04f9"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/event/ErrorEvent.class",
+    "bytes": 2376,
+    "crc32": "fed34ddf"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/event/CompleteResponseEvent.class",
+    "bytes": 2568,
+    "crc32": "3a30d2ba"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/event/CompleteToolCallEvent.class",
+    "bytes": 2609,
+    "crc32": "2779ee69"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/event/ChatEvent.class",
+    "bytes": 763,
+    "crc32": "2490079b"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/event/PartialResponseEvent.class",
+    "bytes": 2379,
+    "crc32": "41c994ef"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/event/PartialThinkingEvent.class",
+    "bytes": 2379,
+    "crc32": "066a1ceb"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/event/PartialToolCallEvent.class",
+    "bytes": 2594,
+    "crc32": "d48f8e6d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/Cancellable$Registration.class",
+    "bytes": 397,
+    "crc32": "48ecf60c"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/clients/LLMClient.class",
+    "bytes": 434,
+    "crc32": "db5704be"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/clients/AbstractLLMClient$1.class",
+    "bytes": 3210,
+    "crc32": "10ed0bef"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/clients/AbstractLLMClient.class",
+    "bytes": 2801,
+    "crc32": "bf8b35fa"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/LLMClientManager.class",
+    "bytes": 6441,
+    "crc32": "5aaf347a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/LLMClientManager$1.class",
+    "bytes": 1758,
+    "crc32": "e2e7b784"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/ChatStream.class",
+    "bytes": 3014,
+    "crc32": "4299e735"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/Cancellable.class",
+    "bytes": 2964,
+    "crc32": "07038e3f"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/llm/LLMClientManager$ModelFactory.class",
+    "bytes": 487,
+    "crc32": "5d4038d1"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/tools/AbstractTool.class",
+    "bytes": 1258,
+    "crc32": "7545cb9a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/tools/ToolRegistry.class",
+    "bytes": 1910,
+    "crc32": "8999077a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/tools/Tool.class",
+    "bytes": 369,
+    "crc32": "18862533"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/enums/TraceActionType.class",
+    "bytes": 1985,
+    "crc32": "a7fe1195"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/enums/ChatEventType.class",
+    "bytes": 1925,
+    "crc32": "461b1731"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/enums/ChatMessagePostType.class",
+    "bytes": 1929,
+    "crc32": "255ef92a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/handler/AgentStreamingResponseHandler.class",
+    "bytes": 665,
+    "crc32": "67b6cacf"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/handler/response/ToolCallResponse.class",
+    "bytes": 4146,
+    "crc32": "3bc979e3"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/handler/response/ToolCallResponse$ToolCallResponseBuilder.class",
+    "bytes": 2540,
+    "crc32": "6ceb85ad"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/handler/request/Notification.class",
+    "bytes": 4938,
+    "crc32": "ef9b361e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/handler/request/ToolCallRequest.class",
+    "bytes": 3326,
+    "crc32": "53053f78"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/handler/request/Notification$Level.class",
+    "bytes": 1848,
+    "crc32": "4737ce77"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/handler/request/Notification$DurationSeconds.class",
+    "bytes": 1063,
+    "crc32": "baba4e73"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/handler/request/ToolCallRequest$ToolCallRequestBuilder.class",
+    "bytes": 2077,
+    "crc32": "609cb3ab"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/handler/request/Notification$FuncType.class",
+    "bytes": 1913,
+    "crc32": "caf38818"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/FeatureTraceManager.class",
+    "bytes": 2035,
+    "crc32": "97a21c45"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/message/TtftTraceMessage$TtftTraceMessageBuilder.class",
+    "bytes": 3472,
+    "crc32": "06479ba2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/message/StopTraceMessage.class",
+    "bytes": 9560,
+    "crc32": "0975fed0"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/message/UserSatisfactionTraceMessage$UserSatisfactionTraceMessageBuilder.class",
+    "bytes": 2966,
+    "crc32": "53d98658"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/message/CodeJumpTraceMessage$CodeJumpTraceMessageBuilder.class",
+    "bytes": 3201,
+    "crc32": "ca56cb9e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/message/CodeJumpTraceMessage.class",
+    "bytes": 5967,
+    "crc32": "456febfe"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/message/UserSatisfactionTraceMessage.class",
+    "bytes": 5403,
+    "crc32": "508c1cf0"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/message/RegenerateTraceMessage.class",
+    "bytes": 4962,
+    "crc32": "d329753d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/message/SendTraceMessage$SendTraceMessageBuilder.class",
+    "bytes": 2777,
+    "crc32": "dd7cddd8"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/message/StopTraceMessage$StopTraceMessageBuilder.class",
+    "bytes": 4793,
+    "crc32": "cbe9d6c2"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/message/TtftTraceMessage.class",
+    "bytes": 6525,
+    "crc32": "a4c1c02d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/message/ProjectInsightTraceMessage.class",
+    "bytes": 930,
+    "crc32": "1308aa6a"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/message/LatencyTraceMessage$LatencyTraceMessageBuilder.class",
+    "bytes": 4689,
+    "crc32": "5b5c3d75"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/message/SendTraceMessage.class",
+    "bytes": 4902,
+    "crc32": "b18162aa"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/message/LatencyTraceMessage.class",
+    "bytes": 9065,
+    "crc32": "b0ac4f8d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/message/RegenerateTraceMessage$RegenerateTraceMessageBuilder.class",
+    "bytes": 2873,
+    "crc32": "4f9c5e0d"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/trace/TraceManager.class",
+    "bytes": 7675,
+    "crc32": "eecd47fa"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/history/HistoryManager$HistoryKey.class",
+    "bytes": 1207,
+    "crc32": "8c33a73e"
+  },
+  {
+    "name": "com/huawei/codegenie/infrastructure/codebase/history/HistoryManager.class",
+    "bytes": 4292,
+    "crc32": "a6de0db6"
+  },
+  {
+    "name": "META-INF/infrastructure.xml",
+    "bytes": 1296,
+    "crc32": "c3c8f2d4"
+  },
+  {
+    "name": "builtIn-commands/cg-spec.md",
+    "bytes": 12996,
+    "crc32": "7d770ab5"
+  },
+  {
+    "name": "compilefix-knowledgebase/error-knowledge-base.json",
+    "bytes": 408386,
+    "crc32": "ff9e05c9"
+  },
+  {
+    "name": "harmonyos-ask/coding_rules.md",
+    "bytes": 4106,
+    "crc32": "e2b9efff"
+  },
+  {
+    "name": "harmonyos-ask/fix_hints.json",
+    "bytes": 18407,
+    "crc32": "6bb6d139"
+  },
+  {
+    "name": "harmonyos-ask/import_map.md",
+    "bytes": 5829,
+    "crc32": "87e6cd4c"
+  },
+  {
+    "name": "json-schema/mcp-schema.json",
+    "bytes": 1586,
+    "crc32": "bd6412ba"
+  },
+  {
+    "name": "skill-config/skill.properties",
+    "bytes": 125,
+    "crc32": "1aaf4991"
+  }
+]

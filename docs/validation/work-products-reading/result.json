@@ -1,0 +1,78 @@
+{
+  "light": {
+    "before": {
+      "x": 445,
+      "y": 299,
+      "width": 966,
+      "height": 570,
+      "columns": [
+        240,
+        968
+      ]
+    },
+    "expanded": {
+      "x": 445,
+      "y": 0,
+      "width": 966,
+      "height": 919,
+      "columns": [
+        240,
+        968
+      ]
+    },
+    "restored": {
+      "x": 445,
+      "y": 299,
+      "width": 966,
+      "height": 570,
+      "columns": [
+        240,
+        968
+      ]
+    },
+    "documents": [
+      "README.md",
+      "docs/api/说明.MD",
+      "docs/design/连接方案.md",
+      "notes/说明.md"
+    ]
+  },
+  "dark": {
+    "before": {
+      "x": 445,
+      "y": 299,
+      "width": 966,
+      "height": 570,
+      "columns": [
+        240,
+        968
+      ]
+    },
+    "expanded": {
+      "x": 445,
+      "y": 0,
+      "width": 966,
+      "height": 919,
+      "columns": [
+        240,
+        968
+      ]
+    },
+    "restored": {
+      "x": 445,
+      "y": 299,
+      "width": 966,
+      "height": 570,
+      "columns": [
+        240,
+        968
+      ]
+    },
+    "documents": [
+      "README.md",
+      "docs/api/说明.MD",
+      "docs/design/连接方案.md",
+      "notes/说明.md"
+    ]
+  }
+}

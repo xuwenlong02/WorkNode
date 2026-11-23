@@ -3,8 +3,21 @@ from html.parser import HTMLParser
 import re
 
 from markdown_it import MarkdownIt
+from markdown_it.rules_block import reference
 
 _PARSER = MarkdownIt('commonmark', {'html': True}).enable('table')
+
+
+def _reference(state, start, end, silent):
+    # The preview uses Python-Markdown extra: [^label]: is a footnote,
+    # even when its one-word body looks like a CommonMark link destination.
+    offset = state.bMarks[start] + state.tShift[start]
+    if state.src.startswith('[^', offset):
+        return False
+    return reference(state, start, end, silent)
+
+
+_PARSER.block.ruler.at('reference', _reference)
 _TAGS = {'p', 'li', 'tr', 'blockquote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre'}
 _VOID = set('area base br col embed hr img input link meta param source track wbr'.split())
 

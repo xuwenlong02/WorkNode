@@ -133,6 +133,8 @@ def main():
         panel.input_panel._show_sync_status()
         assert [control.label for control in panel.input_panel.phone.controls if not control.editable] == ['名称','详细说明']
         panel.canvas.mapping_action.setChecked(True)
+        panel.canvas.device_hover_action.setChecked(True)
+        panel.canvas.cancel_device_hover()
         for width in (1200,900):
             root.resize(width,820)
             root.show()
@@ -165,6 +167,7 @@ def main():
         assert panel.canvas.rect().contains(rect.toRect())
         menu = QMenu(panel.canvas)
         menu.addAction(panel.canvas.mapping_action)
+        menu.addAction(panel.canvas.device_hover_action)
         menu.ensurePolished()
         menu.adjustSize()
         assert panel.canvas.mapping_action.isChecked()

@@ -9,6 +9,17 @@ MIN_CONCURRENCY = 1
 MAX_CONCURRENCY = 10
 
 
+def item_directory(root, value):
+    """Resolve an item's execution directory consistently for runs and copied checkpoints."""
+    from pathlib import Path
+    root = Path(root).resolve()
+    candidate = Path(value).expanduser()
+    if not candidate.is_absolute():
+        candidate = root / candidate
+    cwd = candidate.resolve() if '://' not in value and candidate.is_dir() else root
+    return cwd, candidate
+
+
 @dataclass(frozen=True)
 class LoopSpec:
     name: str

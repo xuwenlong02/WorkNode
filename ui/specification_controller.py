@@ -32,6 +32,7 @@ class SpecificationController(QObject):
         self.runner = runner or ProductsAIRunner(main_window,self,workspace_key=workspace_key)
         self.assistant = AIAssistant(view)
         self.assistant.hide()
+        self.assistant.run_stop_requested.connect(self.runner.stop)
         self.assistant.window_opened.connect(self._assistant_opened)
         self._worker = None
         view.select_requested.connect(self.select)
@@ -68,6 +69,7 @@ class SpecificationController(QObject):
         if self.feature!=feature:
             self.view.tasks.clear()
         self.feature,self.kind = feature,kind
+        self.assistant.set_scope((str(self.store.project), feature, kind))
         self.view.set_template(self.store.template(feature) if feature else self.default_preset)
         if not feature:
             self.view.load_document('',kind,'','', 'missing')
@@ -209,7 +211,7 @@ class SpecificationController(QObject):
             self.message(exc)
 
     def request_stage(self,kind):
-        if not self.feature or self.runner.is_running or not self.view.ensure_saved():
+        if not self.feature or not self.view.ensure_saved():
             return
         feature = self.feature
         self.assistant.request_execution(dict(requirements='整理需求',design='生成开发设计',tasks='拆分开发任务',
@@ -241,12 +243,13 @@ class SpecificationController(QObject):
             except (OSError,ValueError) as exc:
                 self.message(str(exc)+'；AI 输出仍可查看。')
         if not self.runner.run(prompt=prompt,cwd=self.store.project,run_label='规格开发 · '+dict(STAGES)[kind],
+            assistant=self.assistant, assistant_scope=options.get('_assistant_scope'),
             output_widget=self.view.ensure_output(),on_result=results.append,on_finished=finished,
             readonly_task=True,**kwargs):
             self.message('AI 未启动，请确认项目工作区可用。')
 
     def request_execution(self,verification):
-        if not self.feature or self.runner.is_running or not self.view.ensure_saved():
+        if not self.feature or not self.view.ensure_saved():
             return
         feature,task_ids = self.feature,self.view.selected_tasks()
         try:
@@ -280,6 +283,7 @@ class SpecificationController(QObject):
             except (OSError,ValueError) as exc:
                 self.message(exc)
         if not self.runner.run(prompt=prompt,cwd=self.store.project,run_label='规格开发 · '+('验证' if verification else '开发'),
+            assistant=self.assistant, assistant_scope=options.get('_assistant_scope'),
             output_widget=self.view.ensure_output(),on_result=results.append,on_finished=finished,
             specification_context=context,tools_config=tools,**kwargs):
             self.message('AI 未启动，请确认项目工作区可用。')

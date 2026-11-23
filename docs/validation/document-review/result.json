@@ -1,0 +1,43 @@
+{
+  "comments_saved": 10,
+  "comments_after_delete": 9,
+  "anchors_verified": [
+    "paragraph",
+    "table",
+    "list",
+    "nested-list",
+    "code",
+    "html",
+    "details-markdown",
+    "repeated-paragraph",
+    "document-end"
+  ],
+  "persisted_after_reopen": true,
+  "normal_edit_works": true,
+  "comments_not_in_source": true,
+  "existing_review_relocated": true,
+  "single_ai_entry": true,
+  "unmapped_hint_does_not_block_new_review": true,
+  "existing_review_draft_visible_and_preserved": true,
+  "real_ai_called": false,
+  "detached_review_form_recovers": true,
+  "late_save_feedback_preserves_new_draft": true,
+  "selection_range_anchor": true,
+  "selection_cleared_after_capture": true,
+  "click_extends_range": true,
+  "extension_keeps_draft": true,
+  "human_acceptance_and_reopening": true,
+  "ai_conclusion_rendered": true,
+  "review_status_cycle": [
+    "done",
+    "ai_done",
+    "pending"
+  ],
+  "file_review_location_rendered": true,
+  "review_after_unchanged_edit": true,
+  "review_after_dirty_edit": true,
+  "pending_document_changes_saved": true,
+  "edit_entry_points_disabled_in_review": true,
+  "footnote_paragraphs_reviewable": true,
+  "footnote_format_variants": 3
+}

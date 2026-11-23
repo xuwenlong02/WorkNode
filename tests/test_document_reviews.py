@@ -136,6 +136,13 @@ class DocumentReviewTests(unittest.TestCase):
         self.assertEqual(next(item['text'] for item in plan if item['tag'] == 'blockquote'), '重点：call()与链接&文本')
         self.assertEqual(next(item['text'] for item in plan if item['tag'] == 'li'), '条目内容')
 
+    def test_footnotes_are_not_mistaken_for_reference_links_but_regular_references_still_work(self):
+        for definition in ('Source', 'Source text', 'https://example.test'):
+            source = 'Reviewed[^sdk] and [regular][ref].\n\n[^sdk]: '+definition+'\n\n[ref]: https://example.test\n'
+            plan = review_source_map(source, [dict(kind='prose', raw=source, offset=0)])['0']['plan']
+            self.assertEqual([(item['start'], item['text']) for item in plan if item['tag'] == 'p'],
+                             [(1, 'Reviewed[^sdk]andregular.'), (3, '[^sdk]:'+definition.replace(' ', ''))])
+
 
 if __name__ == '__main__':
     unittest.main()

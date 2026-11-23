@@ -1,0 +1,63 @@
+{
+  "offline_simulated_qr_pairing": true,
+  "real_device_tested": false,
+  "dialog_sizes": {
+    "light-harmony.png": [
+      560,
+      418
+    ],
+    "light-code.png": [
+      560,
+      526
+    ],
+    "light-qr.png": [
+      560,
+      765
+    ],
+    "dark-qr.png": [
+      560,
+      765
+    ],
+    "dark-connected.png": [
+      560,
+      726
+    ]
+  },
+  "commands": [
+    "mdns",
+    "mdns",
+    "pair",
+    "mdns",
+    "connect",
+    "-s"
+  ],
+  "connected": "192.168.0.7:42001",
+  "state": "success",
+  "final_dialog_sizes": {
+    "light-harmony.png": [
+      560,
+      399
+    ],
+    "light-code.png": [
+      560,
+      469
+    ],
+    "light-qr.png": [
+      560,
+      684
+    ],
+    "dark-harmony.png": [
+      560,
+      399
+    ],
+    "dark-code.png": [
+      560,
+      469
+    ],
+    "dark-qr.png": [
+      560,
+      684
+    ]
+  },
+  "regression_tests_passed": 116
+}

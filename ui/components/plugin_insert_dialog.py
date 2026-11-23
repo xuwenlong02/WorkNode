@@ -90,16 +90,19 @@ PLUGIN_FORMS: dict[str, list[FormField]] = {
     ],
     "gitbash": [
         FormField("command", "要执行的命令", "npm run build", multiline=True),
+        FormField("tag", "常用命令标签（可选，显示在 lesson 标题栏）", "编译", required=False),
         FormField("output", "输出文件路径（可选，命令跑完折叠展示）",
                   ".worknode/output/build.log", required=False),
     ],
     "wsl": [
         FormField("command", "要执行的命令", "ls -la", multiline=True),
+        FormField("tag", "常用命令标签（可选，显示在 lesson 标题栏）", "查看目录", required=False),
         FormField("output", "输出文件路径（可选，命令跑完折叠展示）",
                   ".worknode/output/build.log", required=False),
     ],
     "powershell": [
         FormField("command", "要执行的命令", "Get-ChildItem", multiline=True),
+        FormField("tag", "常用命令标签（可选，显示在 lesson 标题栏）", "查看目录", required=False),
         FormField("output", "输出文件路径（可选，命令跑完折叠展示）",
                   ".worknode/output/build.log", required=False),
     ],
@@ -189,7 +192,7 @@ def build_fence(name: str, values: dict[str, str]) -> tuple[str, str]:
         command = "\n".join(_lines(val("command")))
         if not command:
             return "", ""
-        info = format_fence_info(name, {"output": val("output") or None})
+        info = format_fence_info(name, {"tag": val("tag") or None, "output": val("output") or None})
         return f"```{info}\n{command}\n```", ""
 
     if name == "loopref":

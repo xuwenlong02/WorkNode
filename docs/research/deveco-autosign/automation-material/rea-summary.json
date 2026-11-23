@@ -1,0 +1,154 @@
+{
+  "evidence_id": "ev_8e49aab4af8707c4d7dfc329cbaf52b7c839f64a4654eb3e6a02d8172846a618",
+  "parent_evidence_id": "ev_29cb8505aa40c548f117871aef855c3ef7e65fd0c6d3f2957db53e999f0cbbea",
+  "subject": {
+    "name": "src",
+    "digest": {
+      "sha256": "25f8572d57fad028f435390d4d2ed2c5da295d249689cf7b2f12b6103679d839"
+    },
+    "local_path": "D:\\ProgramData\\DevEco Studio\\tools\\hvigor\\hvigor-ohos-plugin\\src",
+    "format": "directory",
+    "architecture": null
+  },
+  "source_selection": {
+    "requested_paths": [
+      "utils/decipher-util.js",
+      "tasks/sign/command-builder-impl/common-sign-command-builder.js"
+    ],
+    "unselected_files": 1008
+  },
+  "statistics": {
+    "relevant_files": 1010,
+    "nested_asar_containers": 0,
+    "text_bytes_read": 7383,
+    "invalid_utf8_files": 0,
+    "parsed_javascript_files": 2,
+    "visited_ast_nodes": 1628,
+    "findings": 26,
+    "modules": 0,
+    "parse_failures": 0
+  },
+  "coverage": {
+    "application": {
+      "status": "partial",
+      "truncated": false,
+      "omitted_count": null,
+      "limits": []
+    },
+    "semantic": {
+      "status": "partial",
+      "truncated": false,
+      "omitted_nodes": null,
+      "omitted_relations": null,
+      "limits": [],
+      "families": [
+        {
+          "family": "boundary",
+          "status": "partial",
+          "retained_relations": 0,
+          "omitted_relations": null,
+          "unknown_count": 1008
+        },
+        {
+          "family": "call-flow",
+          "status": "partial",
+          "retained_relations": 18,
+          "omitted_relations": null,
+          "unknown_count": 1136
+        },
+        {
+          "family": "child-process",
+          "status": "partial",
+          "retained_relations": 0,
+          "omitted_relations": null,
+          "unknown_count": 1008
+        },
+        {
+          "family": "closure",
+          "status": "partial",
+          "retained_relations": 57,
+          "omitted_relations": null,
+          "unknown_count": 1008
+        },
+        {
+          "family": "configuration",
+          "status": "partial",
+          "retained_relations": 0,
+          "omitted_relations": null,
+          "unknown_count": 1008
+        },
+        {
+          "family": "data-flow",
+          "status": "partial",
+          "retained_relations": 645,
+          "omitted_relations": null,
+          "unknown_count": 1102
+        },
+        {
+          "family": "event",
+          "status": "partial",
+          "retained_relations": 0,
+          "omitted_relations": null,
+          "unknown_count": 1008
+        },
+        {
+          "family": "object-flow",
+          "status": "partial",
+          "retained_relations": 99,
+          "omitted_relations": null,
+          "unknown_count": 1208
+        },
+        {
+          "family": "promise-ownership",
+          "status": "partial",
+          "retained_relations": 0,
+          "omitted_relations": null,
+          "unknown_count": 1008
+        },
+        {
+          "family": "request",
+          "status": "partial",
+          "retained_relations": 0,
+          "omitted_relations": null,
+          "unknown_count": 1008
+        },
+        {
+          "family": "resource-lifecycle",
+          "status": "partial",
+          "retained_relations": 0,
+          "omitted_relations": null,
+          "unknown_count": 1008
+        },
+        {
+          "family": "timer",
+          "status": "partial",
+          "retained_relations": 0,
+          "omitted_relations": null,
+          "unknown_count": 1008
+        }
+      ]
+    },
+    "application_unknowns": 1008,
+    "semantic_unknowns": 12518
+  },
+  "limitations": [
+    "Boundary extraction covers unshadowed JSON/global coercions plus parse and validation method candidates.",
+    "Caller-selected source analysis leaves 1008 inventoried files outside analysis scope. Inventory identity covers the complete artifact; relationships through unselected sources remain unknown.",
+    "Child-process extraction covers asynchronous node:child_process creation, literal argv/env/stdio options, exit/error listeners, and kill signals.",
+    "CommonJS and ESM binding relationships were recovered from inert syntax and resolved only within the inventoried artifact container.",
+    "Configuration extraction covers process.env, process.argv, node:fs reads, and direct logical defaults.",
+    "Event extraction covers EventEmitter-style literal registrations, removals, and dispatch candidates; dynamic names remain unknown.",
+    "Function fingerprints are static candidates; equal digests can remain ambiguous and do not prove behavioral equivalence.",
+    "Graph coverage is incomplete; unavailable facts remain explicit and must not be read as absence.",
+    "JavaScript and HTML were parsed as inert text; bundle bootstrap code was never executed.",
+    "Local data flow does not claim control-flow-sensitive reaching definitions or arbitrary dynamic property resolution.",
+    "Promise ownership covers explicit unshadowed Promise construction, static factories, aggregation, chaining, and await syntax only.",
+    "Request extraction covers fetch, WebSocket, node:http/node:https construction, direct option fields, and exact local response consumers.",
+    "Resource extraction covers built-in filesystem/network acquisition and exact local close/destroy/end handles.",
+    "Static imports, entrypoints, workers, endpoints, and storage relationships do not prove runtime execution.",
+    "Static paths and relationships may remain unresolved when expressions are dynamic or obfuscated.",
+    "The semantic graph contains static syntax observations and conservative relationship candidates; it does not claim runtime execution.",
+    "Timer extraction covers global or node:timers scheduling and exact local-handle cancellation.",
+    "Webpack/Rspack factories were recovered from AST literals; REA did not invoke push handlers or bundle bootstrap code."
+  ]
+}

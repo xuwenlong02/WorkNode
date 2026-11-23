@@ -1,0 +1,43 @@
+{
+  "date": "2026-10-17",
+  "scope": "Profiler implementation validation; runtime capture explicitly limited to a two-second Harmony system trace. No user application was started and no arbitrary target process was selected.",
+  "unit_and_native_ui_tests": {
+    "tests.test_profiling": 25,
+    "tests.test_profiler_ui": 5,
+    "tests.test_development_pages": 5,
+    "passed": 35,
+    "actual_webengine_instances": 0
+  },
+  "perfetto_real_tool": {
+    "version": "58.2-add693d8b",
+    "fixture": "tests/fixtures/profiling/small.chrome.json",
+    "result": "ready",
+    "asserted_slice_durations_ns": [250000, 100000, 50000],
+    "asserted_aggregated_layout_ns": 300000,
+    "asserted_time_range_ns": [1000000, 2050000],
+    "provenance": "implementation-toolchain.json"
+  },
+  "harmony_real_device": {
+    "api": 24,
+    "requested_duration_seconds": 2,
+    "mode": "system",
+    "collector": "hiprofiler_cmd / ftrace-plugin",
+    "result": "ready",
+    "raw_size_bytes": 331821,
+    "format": "htrace",
+    "metrics": {"sched_slice_rows": 1362, "callstack_rows": 194, "measure_rows": 1258, "process_rows": 64, "thread_rows": 280},
+    "errors": [],
+    "warnings": [],
+    "cleanup": {"leases": 0, "owned_daemon_pids": [], "collector_pids": [], "owned_remote_directory_exists": false},
+    "command_templates": [
+      "hiprofiler_cmd --help",
+      "hiprofiler_cmd -s [only when both daemons and collector were absent]",
+      "hiprofiler_cmd -l",
+      "hiprofiler_cmd -c <owned-directory>/config.txt -o <owned-directory>/raw.htrace -t 2",
+      "trace_streamer -l I <raw.htrace> -e <analysis.sqlite>",
+      "hiprofiler_cmd -k [only after PID/starttime and exclusive full ownership checks]"
+    ],
+    "private_capture_storage": "Outside repository under E:/tools/worknode-validation; raw trace, process names and device serial excluded from this report."
+  },
+  "not_runtime_validated": ["Android device recording", "Harmony Native CPU on a user-selected process", "Flutter Dart VM Service", "ArkTS heap and Java allocations"]
+}

@@ -133,6 +133,12 @@ class KnowledgeBasePanel(QWidget):
         self.file_tree.clicked.connect(self._on_tree_item_clicked)
         self.file_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.file_tree.customContextMenuRequested.connect(self._show_context_menu)
+        from ui.components.local_path_actions import LocalPathActions
+        self.file_actions = LocalPathActions(self.file_tree,
+            root_path=lambda: self._fs_model.rootPath() if self._fs_model else '')
+        self.file_actions.changed.connect(lambda _path: self._setup_fs_model())
+        self.file_actions.deleted.connect(self._local_file_removed)
+        self.file_actions.renamed.connect(lambda old, _new: self._local_file_removed(old))
         left_layout.addWidget(self.file_tree)
         splitter.addWidget(left_widget)
 
@@ -169,6 +175,10 @@ class KnowledgeBasePanel(QWidget):
         self.similar_list.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.similar_list.setHeaderHidden(True)
         self.similar_list.clicked.connect(self._on_similar_selected)
+        from ui.components.local_path_menu import bind_path_menu
+        bind_path_menu(self.similar_list,
+            lambda point: self.similar_list.indexAt(point).siblingAtColumn(0).data(Qt.ItemDataRole.UserRole) or '',
+            actions=self.file_actions, preview=self._on_file_selected)
         right_layout.addWidget(self.similar_list)
 
         right_layout.addStretch()
@@ -387,12 +397,28 @@ class KnowledgeBasePanel(QWidget):
         if not file_path:
             return
 
-        menu = QMenu(self)
-        delete_action = menu.addAction("🗑️ 删除")
-        action = menu.exec(self.file_tree.viewport().mapToGlobal(position))
+        from ui.components.local_path_menu import build_path_menu
+        current = self._fs_model.filePath(self.file_tree.rootIndex())
+        root = self._fs_model.rootPath()
+        navigate = lambda path: self.file_tree.setRootIndex(self._fs_model.index(path))
+        menu = build_path_menu(self.file_actions, file_path, parent=self,
+            reload=self._setup_fs_model,
+            preview=lambda path: self._on_tree_item_clicked(self._fs_model.index(path)),
+            set_base=navigate,
+            up=(lambda: bool(current and os.path.dirname(current) != current), lambda: navigate(os.path.dirname(current))),
+            root=(lambda: current != root, lambda: navigate(root)))
+        try:
+            menu.exec(self.file_tree.viewport().mapToGlobal(position))
+        finally:
+            menu.deleteLater()
 
-        if action == delete_action:
-            self._delete_file(file_path)
+    def _local_file_removed(self, path):
+        if self._engine is not None:
+            try:
+                self._engine.delete_file(path)
+            except Exception as error:
+                self.log_signal.emit('知识库索引更新失败：' + str(error) + '\n')
+        self._setup_fs_model()
 
     def _on_download_model(self):
         """下载模型按钮点击"""

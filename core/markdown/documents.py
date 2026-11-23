@@ -8,7 +8,7 @@ from html import escape
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
-import markdown
+from .rendering import markdown_to_html
 
 from .linkify import auto_link_urls
 
@@ -126,7 +126,7 @@ class _DocumentHTML(HTMLParser):
 
 
 def render_document_markdown(source, source_url=''):
-    html = markdown.markdown(auto_link_urls(source), extensions=[
+    html = markdown_to_html(auto_link_urls(source), extensions=[
         'extra', 'tables', 'fenced_code', 'toc', 'sane_lists', 'nl2br'])
     document = _DocumentHTML(source_url)
     document.feed(html)

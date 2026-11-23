@@ -1,0 +1,2459 @@
+{
+  "scope": "static-host-bytecode; no device execution",
+  "artifacts": [
+    {
+      "key": "deveco-ui",
+      "path": "D:\\ProgramData\\DevEco Studio\\plugins\\screen-mirroring\\lib\\screen-mirroring-26.0.0.851.jar",
+      "size": 123682,
+      "sha256": "7dab65dd9931e85b215d72ab89b6b2760b1f3191797c8dbc6f94b068ffd4a1ab",
+      "rea_parent_inventory_id": "ev_b2ebea374d1cd1f6374e657294211948ebf4b4dae644a946e29c6ee0b899650e"
+    },
+    {
+      "key": "hosScrcpy",
+      "path": "D:\\ProgramData\\DevEco Studio\\plugins\\screen-mirroring\\lib\\hosScrcpy-1.0.20-beta.jar",
+      "size": 4659774,
+      "sha256": "62cba3701b635a9d9c906a70f18cbc43efd60b7bfd61e2bb18fb88b2c7dfb187",
+      "rea_parent_inventory_id": "ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33"
+    },
+    {
+      "key": "android-studio",
+      "path": "D:\\ProgramData\\Android Studio\\plugins\\android\\lib\\android.jar",
+      "size": 68075264,
+      "sha256": "76bb57a7ffcfe5fecf055c1d2ffd16e24821369da08162d32b9ec2ced3708856",
+      "rea_parent_inventory_id": "ev_d3281edde7f82b9d25f9b09b8ccd435b5e1db04bab517d9185d080690b9e2128"
+    },
+    {
+      "key": "android-base-common",
+      "path": "D:\\ProgramData\\Android Studio\\plugins\\android\\lib\\android-base-common.jar",
+      "size": 610321,
+      "sha256": "0ace87089cf2c248ef1cbf0221a04a97b1aa947206af1f942d577cb17c9b1ce6",
+      "rea_parent_inventory_id": null
+    },
+    {
+      "key": "android-device-agent",
+      "path": "D:\\ProgramData\\Android Studio\\plugins\\android\\resources\\screen-sharing-agent\\arm64-v8a\\libscreen-sharing-agent.so",
+      "size": 1602024,
+      "sha256": "c79f1722e1c1e17f42b32a3a4b6b46cf09a69dea7244ec71b35a7116408007e5",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 183
+    },
+    {
+      "key": "android-device-agent",
+      "path": "D:\\ProgramData\\Android Studio\\plugins\\android\\resources\\screen-sharing-agent\\armeabi-v7a\\libscreen-sharing-agent.so",
+      "size": 1090156,
+      "sha256": "c00a762ca5bd061521829d43d793f4fa049813934577e28d75611ab63b332d03",
+      "format": "ELF",
+      "bits": 32,
+      "endian": "little",
+      "e_machine": 40
+    },
+    {
+      "key": "android-device-agent",
+      "path": "D:\\ProgramData\\Android Studio\\plugins\\android\\resources\\screen-sharing-agent\\screen-sharing-agent.jar",
+      "size": 14652,
+      "sha256": "fcb383ecf960e2a7375387f21e9eeef603817f853ef907c554bfe6dd1347bd26"
+    },
+    {
+      "key": "android-device-agent",
+      "path": "D:\\ProgramData\\Android Studio\\plugins\\android\\resources\\screen-sharing-agent\\x86\\libscreen-sharing-agent.so",
+      "size": 1300164,
+      "sha256": "67244287bdd644a51019e4523cdcc407137d5895fd35ac7e2fb6abba6a52530f",
+      "format": "ELF",
+      "bits": 32,
+      "endian": "little",
+      "e_machine": 3
+    },
+    {
+      "key": "android-device-agent",
+      "path": "D:\\ProgramData\\Android Studio\\plugins\\android\\resources\\screen-sharing-agent\\x86_64\\libscreen-sharing-agent.so",
+      "size": 1413240,
+      "sha256": "8fcec3b524e87a375537e5711de18d523200533b33ab2e5e6dfc3516f1e6da44",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 62
+    },
+    {
+      "path": "D:\\ProgramData\\DevEco Studio\\product-info.json",
+      "size": 37263,
+      "sha256": "387a2726ff3500093dbf167478899d9496068b71b03dee9d6ef38ae3f144f4dd"
+    },
+    {
+      "path": "D:\\ProgramData\\Android Studio\\product-info.json",
+      "size": 166866,
+      "sha256": "ab221b2f0ab22b583c84e44a01273963cdfd6283c042efb552d33c0cac1c3a26"
+    },
+    {
+      "path": "E:\\tools\\rea-linux\\downloads\\cfr-0.152.jar",
+      "size": 2162315,
+      "sha256": "f686e8f3ded377d7bc87d216a90e9e9512df4156e75b06c655a16648ae8765b2"
+    }
+  ],
+  "classes": [
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/common/configuration/ConnectionState.class",
+      "size": 1461,
+      "sha256": "d4e272931b91f20d9d62d940f23065ea1688202685d9efe687c89dcdc195bf51"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/common/configuration/Constants.class",
+      "size": 2789,
+      "sha256": "f2879180520ad4671061ea0d8a2d371910fc158a6d0d3c8aab83444256a28db3"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/common/configuration/Icons.class",
+      "size": 1719,
+      "sha256": "cdec83270abc6c0a84942ee908605e19614d74196cf8d4eaf8e41837fe6041dc"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/common/configuration/VideoDisplayMode.class",
+      "size": 1406,
+      "sha256": "83cc79fa3e368e21a379e0adbf3f15b42cd07fd8ed18b77d9c5172b7e0e9064d"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/common/model/DeviceComboBoxItem.class",
+      "size": 212,
+      "sha256": "aef3ffe4ee568de911c664bd936d427da10fa16f696c3cc8153db2bb6d658390"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/common/model/DeviceComboBoxLabel.class",
+      "size": 1976,
+      "sha256": "18cbfac8f19d203bf4fca634c49d26dd3616f96e68a7ddf6ddb3944e6c399579"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/common/model/DeviceInfo.class",
+      "size": 3304,
+      "sha256": "bda18914037b6814e3606533db33f32e1437460135de119cfc416da9803062e2"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/common/util/DecodeUtil$ParseResult.class",
+      "size": 608,
+      "sha256": "28a75a65123f7d5bb9dced9951d242186476a012de4ee3a8aea8e19d5a044e5d"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/common/util/DecodeUtil.class",
+      "size": 10059,
+      "sha256": "e583ce874f7bf7b0b7a9a52b2e501e9360f5e3c207d45682000b1a4cf46bbe7b"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/common/util/KeyCodeMapBundle.class",
+      "size": 2097,
+      "sha256": "7e5b6d1818300158aa2b25f59d04c2cc298e12c347485c7e30d032bbd46f8929"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/common/util/NotifyUtil.class",
+      "size": 5584,
+      "sha256": "eb078ae9453277509fba5762b74d496c69473335f049cf57068ccc023fcbc00b"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/common/util/ScreenMirroringBundle.class",
+      "size": 2054,
+      "sha256": "00890aa621d61432f082d31c3092113e242a6421aa4cdf76525fda15f08c9ee6"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/common/util/TraceHelp.class",
+      "size": 4068,
+      "sha256": "c8b8795cf6e91baf87f95aa89c1eb64770a78a652270d363608d565602891e57"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/controller/DeviceController$1.class",
+      "size": 3690,
+      "sha256": "1f4158493341a13c54fcf48611427bab8e4b6e986556b81c0246693ea8912001"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/controller/DeviceController.class",
+      "size": 10476,
+      "sha256": "305713544ccc5be6dad74fa92eb359b284bbd3d6a56f3167045240c5f9ba5f06"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/controller/FileTransferController$1.class",
+      "size": 1332,
+      "sha256": "7760ed14047d091c8cdda9bf04207355061432dc1e85c1f64c1af29845891670"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/controller/FileTransferController.class",
+      "size": 7675,
+      "sha256": "30ad9d93dfab8106329904f406d8be55d54f0f9408579ea37ac6e22e2c40159f"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/controller/VideoController$1.class",
+      "size": 1196,
+      "sha256": "596f33a595a68785d398b74b3ef5e1a7a6cb9045b093eb9e306c318a3f992200"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/controller/VideoController$2.class",
+      "size": 956,
+      "sha256": "98af17f5b9a59cd190910d849204fcfd2edb7588e8641a9f9898ff1f25ea0cb8"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/controller/VideoController$3.class",
+      "size": 1159,
+      "sha256": "fb41364e9e3cb3399e134ac504cf81765041fb9d72705fa964ac315864c45e7b"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/controller/VideoController.class",
+      "size": 8062,
+      "sha256": "8a26086d64ea96ee2c2d64cacaf9762913de92d537c2524e59d5823bccbf1319"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/service/device/DeviceManagerService$InstanceHolder.class",
+      "size": 723,
+      "sha256": "896f63a79db7b55c3215ee3e3ed7dd088fbd9af4c615c2a99b8b22a17066e5a1"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/service/device/DeviceManagerService.class",
+      "size": 6396,
+      "sha256": "84edc5fe2a81e1fd83599d9e90c3bf85c5b9cec0148137c069c3f777c69ca6b0"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/service/device/DeviceMonitor$1.class",
+      "size": 728,
+      "sha256": "0630efe2b2b08766ea92234e9f8862cda20d2983e8988cf75b8048424f1f3ef2"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/service/device/DeviceMonitor.class",
+      "size": 9330,
+      "sha256": "651c026a5de04ad0db5687397b5bb979b8713bad1d5ad8d0c07cb9e3b6590e02"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/service/task/BackgroundTask.class",
+      "size": 893,
+      "sha256": "12504a85f1ebdf6fe082431e74613300cfb2a2da3ab9d733280d9708e60c1420"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/service/task/BackgroundTaskManager$1.class",
+      "size": 3265,
+      "sha256": "b03a37703cc427845407e6e4d1900fe7c208dffd2f9b0fe5efa9f373ec33f78d"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/service/task/BackgroundTaskManager$QueuedTask.class",
+      "size": 2234,
+      "sha256": "b7a8b0e182e71cddfe54d209488893c3a7458607783b33a7460446a92f0f71f6"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/service/task/BackgroundTaskManager.class",
+      "size": 3067,
+      "sha256": "8a883097583ca18e50b5a4dae906fe550761b58d0cab674cb9412b50812ab3d4"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/service/task/FileUploadTask$1.class",
+      "size": 1309,
+      "sha256": "5ab1d6bbf660d44ac22f25f2e94eb144f0252c2c258ef905451dd10dc81e41da"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/service/task/FileUploadTask$2.class",
+      "size": 2785,
+      "sha256": "50a8e8ffc5554cd0c8e045097cd22a6bad4e42bc2c3715ea0de667b5026b8a52"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/service/task/FileUploadTask.class",
+      "size": 9754,
+      "sha256": "90a69df88ed064ce9366ac137b45d35db8bd10bc5eb35c4aadcdadcef645a3d7"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/service/task/TaskHandle.class",
+      "size": 868,
+      "sha256": "8ff57c305a7f39174cb5f13b5fcf646130e214aff30fe1d342f38f91dca12c7b"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/service/video/VideoStreamConnectService.class",
+      "size": 7483,
+      "sha256": "2098bea7e0c00e7cdbd587bc8a3781cc34a33d49fa7fb224b2bfc2f7cb1b6477"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/service/video/VideoTransform$1.class",
+      "size": 1003,
+      "sha256": "8b43626f6e6286d37378983777b7fa60278677f1048661fc17eeddf30bf153a5"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/service/video/VideoTransform.class",
+      "size": 4008,
+      "sha256": "fab4d64f21bcbde093fcd141c1c91403fa85e45f5753cfbfad135f458ee0ee35"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/ui/component/DeviceComboBoxCellRender.class",
+      "size": 5985,
+      "sha256": "1c8ad9a1c5d8ae009f19bdc3890c4e3619ed75069606410091339115e0f83593"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/ui/component/DeviceComboBoxModel.class",
+      "size": 2786,
+      "sha256": "de19744397946d529244895bfc452453748751fc526d87c0b21d66df971b73cc"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/ui/component/FunctionButton.class",
+      "size": 2563,
+      "sha256": "5f8534653a3d2a235323fe1e7e4a301a5a31f0f7b6ed1279dd872e89941863f2"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/ui/component/RunButton$1.class",
+      "size": 1038,
+      "sha256": "78a16eb9ff33c88a81029abae46427422c797ca04901c425829a3c851ef6e477"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/ui/component/RunButton.class",
+      "size": 6231,
+      "sha256": "e97d45b75294cb2d6584d840010fd6d76b83b425c740e2e02fa2d224956c1306"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/ui/component/VideoPanel.class",
+      "size": 7710,
+      "sha256": "0d296da64a1c9cd0ee085c11727738c4dd9f8e67618def68ff5f1bc1f11f054e"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/ui/main/ScreenMirroringPanel$1.class",
+      "size": 1145,
+      "sha256": "4e12a177948a23f1e3ee1eba929cf3994d19f2f0fdcf2d222ffeeb3b8e95d5e1"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/ui/main/ScreenMirroringPanel$2.class",
+      "size": 4359,
+      "sha256": "eaeb5774ba7a02b1ea681d7e02fe87b678fa0cd86f97b657d1ac0652b2291b0c"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/ui/main/ScreenMirroringPanel$3.class",
+      "size": 2550,
+      "sha256": "c8a9c22d5597aa0a7ed9b443da6391d593a63ab00199c57a2ba55b301cbcdd3c"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/ui/main/ScreenMirroringPanel.class",
+      "size": 11835,
+      "sha256": "31150a6950dffbb2ebe8f6d6d333cc483a5895402949647d97b474622c721223"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/ui/window/BaseWindow.class",
+      "size": 864,
+      "sha256": "f06ec89c14c986c9dfc8393ce6261916c4598f0f80b1c904dbb173a9b520e4d8"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/ui/window/ScreenMirroringWindow.class",
+      "size": 1920,
+      "sha256": "e37f21c3281b77fa6b5cd8a9e35176667639d48286671082e104e7235ec418a7"
+    },
+    {
+      "artifact_key": "deveco-ui",
+      "member": "com/huawei/deveco/screenmirroring/ui/window/ScreenMirroringWindowFactory.class",
+      "size": 5535,
+      "sha256": "6a9d9be3f7c784c5a1f46d78b175ec784276d04b04f8c725e9dee025ce502065"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/api/HosRemoteConfig.class",
+      "size": 3384,
+      "sha256": "6653f6d2ceb76c70fb0face70e10a87c8bdee399f1c721392ac668b7755cd81c"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/api/HosRemoteDevice.class",
+      "size": 25047,
+      "sha256": "d29cee42edb7b5260682905e4f6eca1ac37497657404498d5725abfadcfeb4dc"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/api/ScreenCapCallback.class",
+      "size": 257,
+      "sha256": "b8e2d3d1ef84144f816ac24c967e343611aaad096ed412a2c94c38abbfe515fe"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/api/Size.class",
+      "size": 657,
+      "sha256": "150b5267e3cdd7152d8ce18bb0eed322851b91661c2f74bd148dd089ce4a9a71"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/api/b.class",
+      "size": 26685,
+      "sha256": "100aabeb857c2f358214e29ec6e89d747adfcf51463852c0a9a35839edb45047"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/Scrcpy$Empty$a.class",
+      "size": 9751,
+      "sha256": "6b444860e35847da04a51cffd39ded4ad52feb42f46cf6409a83ac57e3fd1724"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/Scrcpy$Empty.class",
+      "size": 9581,
+      "sha256": "3faf9ce1c7839b9c699f4e836395065c9f899e0efb94db80db13bce6d6939518"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/Scrcpy$a.class",
+      "size": 246,
+      "sha256": "e275e0daa7553193a8883585ca989b98a83cb868c68c0616154c125f886e6cc3"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/Scrcpy$ParamValue$a.class",
+      "size": 14072,
+      "sha256": "1b86906213158723834a0caee5d943cd1a405a5489d097a25eb45900ad40f009"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/Scrcpy$ParamValue$b.class",
+      "size": 2301,
+      "sha256": "ccfc9106eef93d92dcfc53e3ae5f28e2465e67a64426f7288cb034d03d995735"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/Scrcpy$ParamValue.class",
+      "size": 14515,
+      "sha256": "a5146652abf5da8823eb3db52cbfd42fc8fd681b1cf1b89423074bd752dd3d70"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/Scrcpy$b.class",
+      "size": 706,
+      "sha256": "74f37ac0c304fef8a4cb69e0c12e9ae958f76029f12740b3d124dfa93f822395"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/Scrcpy$ReplyEndMessage$a.class",
+      "size": 10264,
+      "sha256": "52ecee004804d3b254ca24415e3a439f5f2be1eea679ff234ea6d53a13c0126c"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/Scrcpy$ReplyEndMessage.class",
+      "size": 10356,
+      "sha256": "e8185853b32e67de1ae25393d4470a03415dae5e2b3661aa9e186fe9548674d3"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/Scrcpy$c.class",
+      "size": 272,
+      "sha256": "185a2d1d8453adcee70438ae29e12d9b5cb8d06a225af922e821ac403bb54e80"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/Scrcpy$ReplyMessage$a.class",
+      "size": 15541,
+      "sha256": "de65f112a92a081fe29af14c141806b0d39394a3938fd5ec5a844e0fb9964c62"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/Scrcpy$ReplyMessage$b.class",
+      "size": 1429,
+      "sha256": "de2661fb7b79ecc14cb7c11e8ae45003dfb26b786e8f54a3e5773d1f5b7026ea"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/Scrcpy$ReplyMessage.class",
+      "size": 15750,
+      "sha256": "51dbe1b465357bf8dde6069452983d39dc3de1bb36d7c47d5f462cb6674f8aa6"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/Scrcpy$d.class",
+      "size": 1024,
+      "sha256": "82e8205bc3b98ba10a0db07097de53160ffa955a39ddef9e35dbd88bad3a8ab9"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/Scrcpy.class",
+      "size": 3681,
+      "sha256": "20b9e322b01ae475c67216332e7c012e008154273bc77c85df035e8564005c32"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$a.class",
+      "size": 2141,
+      "sha256": "f3f9f40877caa0385f4a189e7e964cab6afefc39b75a544d578b762df94ae7bb"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$b.class",
+      "size": 1063,
+      "sha256": "c8a40be743a9d0b5910b44f01c06e3eaa592e20de8f441fc5969a910840bc544"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$c.class",
+      "size": 2192,
+      "sha256": "d998c635d770c968acb845cea446ae201614e147595e54d2efa25e68d6ffcfd8"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$d.class",
+      "size": 373,
+      "sha256": "79e245f436a6819262b612a6cda7732e2188ccf5515640e7d21ffc65595feaf2"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$e.class",
+      "size": 1968,
+      "sha256": "00884a11e990ba9c2a8dbff1bcaef8e3d05c3115c0ec444c88f54fed8c331959"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$ScrcpyServiceImplBase.class",
+      "size": 2530,
+      "sha256": "75e6d20364168a3fe87a5841dd485951df5fec1adc9b8ee0c912cafe098b2121"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$f.class",
+      "size": 1026,
+      "sha256": "2ca1851622e1e8b5ec78a4722f79ef4bc4a9fb8e1bda471534fd2ca8b3592785"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$g.class",
+      "size": 2244,
+      "sha256": "6dd86342b3b612fa576bff884a55d63b32a9fbeccd98f638c69837764b7688e4"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc.class",
+      "size": 5966,
+      "sha256": "23024aee94696d2b5fe4f9bf8ac55a8a79667adaff9c931bb65377feeca5a4cd"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/a/a.class",
+      "size": 4846,
+      "sha256": "2a44b6096c695ce620e285751cff7f09d08b4ebe41b707acf04b1e02ac550cf6"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/a/b.class",
+      "size": 2916,
+      "sha256": "ba8b9f6a75bd982874b99ff22cf3a12d12e8263d3663d6f3bb93bdbec165947a"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/a/c$a.class",
+      "size": 1872,
+      "sha256": "23c8ce0245fd8bd5fb5bc4554363b24230cf109250169ab577fceb08eb8c0323"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/a/c.class",
+      "size": 2218,
+      "sha256": "7ff2230b507b5c8d848553b59dd956bcd0f46057f74167ad47ffc853048dfaa1"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/a/e.class",
+      "size": 4759,
+      "sha256": "6f3156a6ec4140384f955f13f5c0be170f18800bc734866526bc40e61791f7e9"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/a/g.class",
+      "size": 2252,
+      "sha256": "e9302072b89ac441db27a9d0be905343f7f6c5ed74c0577ca6bc632ae3a3ecbc"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/a/h.class",
+      "size": 2238,
+      "sha256": "14127824c26edf111a70b8da9b2399ed84501db337ded9c99b285f4a1657c9c9"
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "com/huawei/hosscrcpy/a/i.class",
+      "size": 1342,
+      "sha256": "b3e3889b3f53cd853fd851bfbce6aa1342175992d84cf05ecc680c19b6eab530"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/DeviceMirroringSettings.class",
+      "size": 10598,
+      "sha256": "da3501dc27a94588e24a4169de85af41c86c78ee6630d8c7fb263e8b5617ffe1"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/DeviceMirroringSettings$Companion.class",
+      "size": 3285,
+      "sha256": "57c927ed418361f3674fe536ee75462eb23a298f827790487a7382245180f237"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/DeviceMirroringSettings$ChangeNotifyingProperty.class",
+      "size": 2670,
+      "sha256": "a2626a04be768a8d26b80eceecb6a2195df4a33b2fee2d50f2e4ecf8e0a058a7"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/DeviceMirroringSettings$SettingsV1.class",
+      "size": 4487,
+      "sha256": "eb9f306f07f24f12c67f2812b0cad4125faf5d4a0a0ae1c25c9d711179a58fef"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/DeviceMirroringSettingsListener.class",
+      "size": 1007,
+      "sha256": "2193f1dc0c5ea5e2993ca7ca5857001b61bf4d2f284548d39d726ab91dbeb2bf"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowFactory.class",
+      "size": 4720,
+      "sha256": "264a2ed67e1f5bc4e6967a458125c84edd126d2f463ce7d0ed7c7c089f193035"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowFactory$MoveToWindowAction.class",
+      "size": 2389,
+      "sha256": "ff80f3138e1190e3756efd902f4c705a342de3ef581d70b9d36a30e1a45b0854"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowFactory$MoveToWindowAction$WhenMappings.class",
+      "size": 1003,
+      "sha256": "c24b0c9aee693ff3b78433dd09e56476955868331ab414c4ecf076d427ab7358"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager.class",
+      "size": 94505,
+      "sha256": "137554698b47256f605302a27f7d96aa1be32c9b2e8d491e57e8366230d955d8"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$pairedDevicesLayoutUpdateRequired$1.class",
+      "size": 4138,
+      "sha256": "d2270e6bbbbf83d66767d73ac283f430016f25ab322affcbcd4baae4a4098fe8"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$addAttentionRequestAndTriggerEmulatorCatalogUpdate$2.class",
+      "size": 4753,
+      "sha256": "f72db172c42b4b0f0add029c10380d7a70af6b5d222dcdb5b73cfde62bfaa253"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$addPanel$content$1$1.class",
+      "size": 1369,
+      "sha256": "a657affeac56924b8720cd0209898323e7c6fb2fc7d385d613fc6f1a94b023d9"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$buildContentDeviceHandleMapping$1.class",
+      "size": 6145,
+      "sha256": "1f7a6b989d989659dbe3d7284464753f9acf2e3d706313632b204a8e83c149f1"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$panelClosed$1$1.class",
+      "size": 3500,
+      "sha256": "9bb70efb53fd1db420495f3a93646eed8a096d1225233a62c3d982516cbeb031"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$launchOnEdt$1.class",
+      "size": 3575,
+      "sha256": "9050b3dcdb8fe870f35b1edb721ca43ef5b8184dc00a9703c5dc7a5adbb8e4fd"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$MyDeviceHeadsUpListener.class",
+      "size": 8842,
+      "sha256": "6e49392ab6217b3d957c06e9d44f351147b5688c43904f72e6e248bc385faf38"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$ToggleDeviceFrameAction.class",
+      "size": 5361,
+      "sha256": "52798c16e0aa710cdf5bf360408dde037f6243be010bb01e3d81ca45b7477aed"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$ToggleZoomToolbarAction.class",
+      "size": 4966,
+      "sha256": "0f59acfda7ebcc176d1aa2030b225a508638b3a2fa6771c9c60fac54608e6f88"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$PhysicalDeviceWatcher.class",
+      "size": 6715,
+      "sha256": "dbe93c6f4b4296039cb1d5d839a00098dfdd2161ec224dc0ab6c0ce744478dd2"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$PhysicalDeviceWatcher$onlineDevicesChanged$1.class",
+      "size": 4027,
+      "sha256": "4ba774e9b03ad7489ff08bccc5db07727ade2f9631c6b3b3a479f3de7e5ea509"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$PhysicalDeviceWatcher$onlineDevicesChanged$2.class",
+      "size": 5012,
+      "sha256": "666d0ffb8552d7fe6921daf43c737c99b539169fcd38b265f5fc38e3140821d9"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$PhysicalDeviceWatcher$1.class",
+      "size": 4764,
+      "sha256": "cb15a8995ff04be0805e2a3db2aa8908eeee77ce075c2b2b580a0d81be6b8692"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$PhysicalDeviceWatcher$1$1.class",
+      "size": 3543,
+      "sha256": "c88b34130bec4097b295ce957281923e398f4ddf1044d187330622dc4bea034d"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$DeviceClientWithHandle.class",
+      "size": 3846,
+      "sha256": "2bc1aeaa9d7f0fb5f1f84aa81649033dd092d60999e49a63c452bbe26223d3ec"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$NewTabAction.class",
+      "size": 3354,
+      "sha256": "4fe140dd87cc6fc0b9581181a56858ad84fbf5ba92e72d3af239a1ea8024ac01"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$StartDeviceMirroringAction.class",
+      "size": 3294,
+      "sha256": "4fbc4b3808bfb945aec12a122ac6c8de5f6611e1dd514395277895752d3616e6"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$StartRemoteDeviceAction.class",
+      "size": 5330,
+      "sha256": "22b8eeef77b718b0be43e4c1906458cf03cc3ca42e07f0efead277182ac33433"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$StartRemoteDeviceAction$actionPerformed$2.class",
+      "size": 4177,
+      "sha256": "fa535790547dec257705fb6bd82ba78e0dd5f1a156cd497942b19ebc401b22ae"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$ReserveRemoteDeviceAction.class",
+      "size": 3698,
+      "sha256": "f87cbcd6d8512e0aaeec052d1b39bfe989d526d6709b5d74eb411128a45d0da3"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$ReserveRemoteDeviceAction$actionPerformed$1.class",
+      "size": 3918,
+      "sha256": "b926f5dc9708ad88b9a84d11720071bd198cc1aaa132eb2e17aeb2c2cfe988bd"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$StartAvdAction.class",
+      "size": 4064,
+      "sha256": "59533926cd4f8fa11040e4440506b30763f50456e4578ffaac42fe4e30cae565"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$StartAvdAction$actionPerformed$1.class",
+      "size": 12324,
+      "sha256": "bc24895de4a788552b022cc0dc03906194dfc471622336655c229fb627e4939a"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$StartAvdAction$actionPerformed$1$1.class",
+      "size": 4187,
+      "sha256": "254b56f2d768620eb4ad82d146727cc201e9cfa77d480d56627d6de5821e3edc"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$StartAvdAction$actionPerformed$1$5.class",
+      "size": 4041,
+      "sha256": "8461623bffcc53e6282b6868284ddabcedc7e906a6828842eef0f208eaa1ff0f"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$MirroringActivator.class",
+      "size": 3015,
+      "sha256": "b73a1d00edd2724260acd13e163f136b555eb011e80b1ed6aa9fa0b5f17ebb7b"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$MirroringDeactivator.class",
+      "size": 2456,
+      "sha256": "e7962bed73f56de51d1837a0415cb6042852a0766dd7d0c00724fe1a5e1b662a"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$DeviceDescription.class",
+      "size": 3859,
+      "sha256": "0994d493135213413daf8225cf2ef291ca6da60ce65bac4d250258a5a5c62f0e"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$WhenMappings.class",
+      "size": 847,
+      "sha256": "a64091d62e46ada8b17c1ab8df579b3a166f2c99a059e1f3cb6f36544eede473"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$contentManagerListener$1.class",
+      "size": 7055,
+      "sha256": "cc954ddb33a64f0ef78a67dd24551743e6082d97abd87338f30731194968fe8b"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$decoratorListener$1.class",
+      "size": 2307,
+      "sha256": "1df8ca086df9b5c11748c998872a16f5dab2116104c118dfcc294276b7a5e8fd"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$connectionStateListener$1.class",
+      "size": 3584,
+      "sha256": "7e96481e7b9074e7a9ab09f4c8f5729d6e343cd14f05e046d655d036ba0f513c"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$1.class",
+      "size": 3617,
+      "sha256": "0de89bae3a486ae5f19f4330d5327a7ff52bab1bf78f5edc07d6aa1273ad12b8"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManager$1$WhenMappings.class",
+      "size": 1220,
+      "sha256": "f17f2f33cd6b53529b024e2471ed1bb0897bdaa96338c2d531d92577dffa0505"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManagerKt.class",
+      "size": 31430,
+      "sha256": "facc8aae6745a167c60da3d0c4548154acbcc8fb73cdb322158dea7a5186f5ed"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManagerKt$mirrorableDevicesBySerialNumber$$inlined$map$1.class",
+      "size": 3279,
+      "sha256": "c7222d95ed31471bb21c514141d606807e1ccf948bbd0d15d15809dc3ca2d78d"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManagerKt$mirrorableDevicesBySerialNumber$$inlined$map$1$2.class",
+      "size": 6567,
+      "sha256": "f47b21e8080d768909523bc2029f763de7fa91e5bd4ac9e845b1da3465df5069"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManagerKt$mirrorableDevicesBySerialNumber$$inlined$map$1$2$1.class",
+      "size": 1911,
+      "sha256": "168e153530ec8b5a55911dacbea257d53980c9cbcde8a76dcf3f1136dbab8bca"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManagerKt$reservedAndStartableDevices$$inlined$sortedBy$1.class",
+      "size": 2737,
+      "sha256": "bf5a87f8f1f7f05910a49274daed7e97fbc6ce263709ab83bc2be5b7fc86a4f8"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManagerKt$reservableDevices$$inlined$sortedBy$1.class",
+      "size": 2561,
+      "sha256": "797afdd107b5e700c6c0e58504bbd7e798b3cca3937fb4d75d014a512345f07f"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/core/StreamingToolWindowManagerKt$isMirrorable$1.class",
+      "size": 1933,
+      "sha256": "9153f04c3c1540832199f81543a881554bc3c0f31196982679a4e1b6c67ba857"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/ControlMessage.class",
+      "size": 6929,
+      "sha256": "b47d3c00a832610b78d30d62d7487b61613458737dd307d102a5fc6a8eaed5ee"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/ControlMessage$Deserializer.class",
+      "size": 962,
+      "sha256": "9aba9f05a7c9edd952b36d418f0b3d8070fd88a80632613e77d93e6930ab20de"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/ControlMessage$Companion.class",
+      "size": 16722,
+      "sha256": "48a019074f7a75fbac6d74a3fadd744d37875efdc44a401d66371dd4333c4a25"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/CorrelatedMessage.class",
+      "size": 1383,
+      "sha256": "f3a16e564402130d7ac232de2f5b99d4be9537639a4c9336e482cd37e0d93d88"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/MotionEventMessage.class",
+      "size": 7051,
+      "sha256": "1be36cea861e24c429e3afaca729174c999f4c2020ac8f3403b24a3766c11b0a"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/MotionEventMessage$Companion.class",
+      "size": 4757,
+      "sha256": "2ae615045f4757aee6e2b72fab901d8999924b5ef41dc0cc41023a30004ff878"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/MotionEventMessage$Pointer.class",
+      "size": 5528,
+      "sha256": "d0d63ae92e3e671343636a5abc1cfdb41180e21dff321ff1b0c723425f408bb6"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/KeyEventMessage.class",
+      "size": 4686,
+      "sha256": "001a3c0695af92eb57c6c7973333866151e5d9f7cee347dfb65dd3919981c52b"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/KeyEventMessage$Companion.class",
+      "size": 3165,
+      "sha256": "69f023ef570dc5bad73ccd24c888aecd3a811a25a426118946cb794dea2dd4cf"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/TextInputMessage.class",
+      "size": 3431,
+      "sha256": "877fc139128bb058735359a7db4be665280671b512ba85743ce819d3af7e625e"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/TextInputMessage$Companion.class",
+      "size": 2313,
+      "sha256": "9fc4150adcc49eca8aac736f4bdb97e4a67521cc2dc86eae0ed2c59c98e89988"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/SetDeviceOrientationMessage.class",
+      "size": 3311,
+      "sha256": "c1011740f0eb2378c55af77ad87995515b9cad77d35ae4baeab2f275bd433cad"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/SetDeviceOrientationMessage$Companion.class",
+      "size": 2123,
+      "sha256": "d59a4fc2aa3777170732e688b77ffb0360ce8c373a9b5329b5b549f1e68433af"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/SetMaxVideoResolutionMessage.class",
+      "size": 4044,
+      "sha256": "d8c382ee6cc31640e96102461118b682e6e7bfca94ef6ca66e5712c16317e29e"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/SetMaxVideoResolutionMessage$Companion.class",
+      "size": 2254,
+      "sha256": "6610101949f0a4377caaa2eae48572c72aa2e33f2510e5b0d026c69fc0074a07"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/StartVideoStreamMessage.class",
+      "size": 4005,
+      "sha256": "9f7e46e0c397d29762456335f57e39db0550b2c9e0c8064395ee256017f55fce"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/StartVideoStreamMessage$Companion.class",
+      "size": 2229,
+      "sha256": "0e35a6822b895a8244d5b6443b203451abf4f3ad4ceeb8a37fe0f81634009b4c"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/StopVideoStreamMessage.class",
+      "size": 3266,
+      "sha256": "634a0a17eb3c37257584526f0f08a6804390040524f9e04ded8b0892f47374ce"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/StopVideoStreamMessage$Companion.class",
+      "size": 2096,
+      "sha256": "6d5c743c6b000840762c3e513bfa67bece6616678275350a085c27f22457e86e"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/StartAudioStreamMessage.class",
+      "size": 1374,
+      "sha256": "35704a284e1c02793d4d41998836efbf5473b4ed91c1e580dc75a07fbcaafb05"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/StartAudioStreamMessage$Companion.class",
+      "size": 1985,
+      "sha256": "f1ef36f98383d438659a0d5c15d47decbeee5d904681adeea2b24b002f7811f7"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/StopAudioStreamMessage.class",
+      "size": 1369,
+      "sha256": "58224f26d4d8a7f28c1e883fef4f9d774ec788892bb4a7cb001f44f18fa22591"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/StopAudioStreamMessage$Companion.class",
+      "size": 1980,
+      "sha256": "471daeaff265222ab0696bed27c519a328230692dd4e8f5fb5ad8c95eea99afa"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/StartClipboardSyncMessage.class",
+      "size": 4154,
+      "sha256": "f6a98774ce2354c86673a4d15a79b875da995bc8c3565e8e4bf765ae4105cac0"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/StartClipboardSyncMessage$Companion.class",
+      "size": 2350,
+      "sha256": "5e4b1e5a6599f448b533cc0ac89fd9829b7cc77ddf0cd2aa1aae21ddf77a2401"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/StopClipboardSyncMessage.class",
+      "size": 1425,
+      "sha256": "739f7061af7980681e8654f1ab6e496af55436154e2c944ab15f7d2f75b3450d"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/StopClipboardSyncMessage$Companion.class",
+      "size": 2225,
+      "sha256": "8c4fbce297b3a960ee40ef338d2e4aab01b7b81fab26450974a246f80ee47982"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/RequestDeviceStateMessage.class",
+      "size": 3342,
+      "sha256": "79c8287aaffad3add45190fb707e674ad00e015a485e91f330c1fa2edc5b6155"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/RequestDeviceStateMessage$Companion.class",
+      "size": 2157,
+      "sha256": "3910dbc72a5925ccda21409dccbfa49747afd567aadc4245c60fc7280577ab39"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/XrRotationMessage.class",
+      "size": 3591,
+      "sha256": "ef360f998e4b4c6167802813190400d46bafdcee455ec76c6fbaa3deb317087d"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/XrRotationMessage$Companion.class",
+      "size": 2090,
+      "sha256": "0a364dab0012ea8173695a4c3a0e5d2c624cdfffd00615e2aec607971879d206"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/XrTranslationMessage.class",
+      "size": 3926,
+      "sha256": "2c958587088f2d1d758108dfc453a1b0489ec04745f544fc5a1b317c3d7af5ea"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/XrTranslationMessage$Companion.class",
+      "size": 2132,
+      "sha256": "b11e95b9d68a0fa77f6a7c1c72bd009e8d6c2ab3a649f91340de4de00b13dfba"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/XrAngularVelocityMessage.class",
+      "size": 3647,
+      "sha256": "e37261fab23fbe33de447885e5437babdeaa089d1483483d4009f25599e2d8b3"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/XrAngularVelocityMessage$Companion.class",
+      "size": 2125,
+      "sha256": "24cfa3457cc68886afe9e9b7d9a7b9fee75b4512806c5ac4b3ee9aaf6570cf7f"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/XrVelocityMessage.class",
+      "size": 3902,
+      "sha256": "1636aeba1d52e357a91f576ddeab3a16f71dd32424ad462cb8341002fdb12375"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/XrVelocityMessage$Companion.class",
+      "size": 2117,
+      "sha256": "74344d6648cf13f678f5564ebad8635138aae5bfe6a256a50390383430c09732"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/XrRecenterMessage.class",
+      "size": 1344,
+      "sha256": "de1edfe62ea7dad7e3057c9376593086abfa4d2a3ec498699716d7d25cf84eed"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/XrRecenterMessage$Companion.class",
+      "size": 1955,
+      "sha256": "88ce1fae6539239b4dc0d06d10a6caf3d4172c54ca6cd7315421aa7c6357d441"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/XrSetPassthroughCoefficientMessage.class",
+      "size": 3454,
+      "sha256": "d905c9d94c4bccfa8c8270c035cccaaf750dd7314dd8b8a8156e3b2061c7ec42"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/XrSetPassthroughCoefficientMessage$Companion.class",
+      "size": 2171,
+      "sha256": "f6fb308b4bf880c226bfff4100d6b17e3d6d61bf2a64a0b2796f802d12f04eec"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/XrSetEnvironmentMessage.class",
+      "size": 3750,
+      "sha256": "c4096d6da5b857f9b87d5e933c4f4be894c7b15fb93835b966ff68e3b3617a38"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/XrSetEnvironmentMessage$Companion.class",
+      "size": 4032,
+      "sha256": "08ff8c26a3572214fe9722871c6a2861a9ef992e2c0133ca9f2a324430e3acac"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient.class",
+      "size": 62591,
+      "sha256": "5bf1552f287dac3ba4c1d3828c4db2cc3cc64e4244e923e54b2178c4cacde032"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$establishAgentConnectionWithoutVideoStreamAsync$1.class",
+      "size": 3808,
+      "sha256": "74715b33a00bfcbc9515a48fc1e0af78edb863b11af0675ee417932b3132e541"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$establishAgentConnection$1.class",
+      "size": 2221,
+      "sha256": "90c0e10ea16bcfc1f6eb8b53b3bde1df56c65a8581a2997556372d3ffbd3a999"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$startAgentAndConnect$agentPushed$1.class",
+      "size": 4549,
+      "sha256": "b4fdb911574d3dd8a46ea648b3d2477b0251a134075bb2de0fff6cd75665616f"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$startAgentAndConnect$agentPushed$1$1.class",
+      "size": 4467,
+      "sha256": "24e6cb399c14fe47479a993ea120e1df395d63361e55876b9493a9e5b46ea754"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$startAgentAndConnect$agentPushed$1$1$1.class",
+      "size": 3894,
+      "sha256": "b154792c0cc9a44e60699553f331fb1f8559d58466bbea224ffedc18d9f8cab0"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$startAgentAndConnect$1.class",
+      "size": 3444,
+      "sha256": "8d5702c68f3a507921d08bf2e0f9a5e8de1c5a4d1f9745f3bb168d76b8820fbd"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$setMaxVideoResolution$1.class",
+      "size": 4758,
+      "sha256": "2b9eb54417443e2ab8d23498b89aa213937cc2119a12cf0aa9a6bc090c61a6e2"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$connectChannels$2.class",
+      "size": 7880,
+      "sha256": "0f9846680709f7ffef063c552d42e3f137079b8e51a3f08560de4a54e5f1955b"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$acceptAndReadMarker$2.class",
+      "size": 4339,
+      "sha256": "333cb5b8fa45d14a7a64d85de32cb64d381cb0e9f4683755721a9ffe227ab673"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$acceptAndReadMarker$2$1.class",
+      "size": 4238,
+      "sha256": "741131b67ec444c70ed3cf861195d7f95e309add1b466d421c35c67a18dbe3c1"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$acceptAndReadMarker$1.class",
+      "size": 2173,
+      "sha256": "81c45429e81748426bb2645e765bcafcc0a3ddac7746147bb7470a040b70ad2d"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$withVerboseTimeout$1.class",
+      "size": 2177,
+      "sha256": "3058c4c26119964b9ce489e511e27f2a31d4e85d02952d55316dfa5f00b2b1a5"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$readChannelMarker$1.class",
+      "size": 2105,
+      "sha256": "1417564619c4fb05d2db10d24568daa4d11228974dc5cfd70a8e252777acdd5c"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$pushAgent$2.class",
+      "size": 8918,
+      "sha256": "e1c0658cf960ab9cbf683a85cf01dbd77cca1dd89f8884a358939ff7075f6ac6"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$pushAgent$2$1.class",
+      "size": 2452,
+      "sha256": "c76a7e61c86e672ae2fd248368793aab37db4e04a4b8037ea0eab679aa2f4e4a"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$pushAgent$2$nativeLibraryPushed$1.class",
+      "size": 5409,
+      "sha256": "ca4ef587607a99bc24b4444d51faf96db8274f0902d47a4c9e8c6534e35a1d2f"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$pushAgent$1.class",
+      "size": 2116,
+      "sha256": "9fe2436b5606ce7cd0853fb231bcc662ecdf9a800e0c15210fc6f7bb3d452839"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$pushFile$1.class",
+      "size": 2324,
+      "sha256": "4bd1415023c16712c08206e44f2e9dfb57882a5da8a867b543a8ea0cfdf2bb32"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$throwIfCancellationOrDeviceDisconnected$1.class",
+      "size": 2161,
+      "sha256": "c0530e732bde0e85170257669165b1c695f4f60cf356c7a37131a95ba7296f5c"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$isDeviceConnected$1.class",
+      "size": 2008,
+      "sha256": "a29655659bde308014115cf2f953c1864673236c52d277d7d6c50e1ae4f0d070"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$acceptAndEnsureClosing$1.class",
+      "size": 2216,
+      "sha256": "fb1f7bc28a57483fe95390a81e792fe20a6bf8eb490999f0e4bfc9772f78b1f6"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$Channels.class",
+      "size": 4860,
+      "sha256": "3db38003bd51aadcde3178ff6e169f27ee2ddaf8372df7260b83ebff06841264"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$AgentTerminationListener.class",
+      "size": 720,
+      "sha256": "ebdc2dfb6d249579c387419a2f5672480bf084ac8b508942016c4e35ebc24660"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$AgentHandler.class",
+      "size": 6656,
+      "sha256": "38f5cd92515e42984537cacba40a19359a6296112aee958fc49ffcc58285748d"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$AgentHandler$startAgent$1.class",
+      "size": 7927,
+      "sha256": "fd7019658460498008cfbfbb85a534b73a0af79b3ec327cdfa7bcebaabc77716"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$AgentHandler$startAgent$1$1.class",
+      "size": 6243,
+      "sha256": "f9fb1ff51fe3f2bad84d38ef1f0733c02ec79d24f2a53fcd5c5d4cb3c7aaf9be"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$AgentHandler$WhenMappings.class",
+      "size": 1027,
+      "sha256": "295a25ffb44d162a25afa1a734ef849cce41e35e3e1b25f6dc43aee557329d60"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$OutputType.class",
+      "size": 2110,
+      "sha256": "0b87f9a8bb8f369fc93a267e4ef13dece103b05798b3afa1f14bee6190ff0319"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$DisposableCloser.class",
+      "size": 2394,
+      "sha256": "3d4c1995753d7c73eb849fa167740fc3c59218c1297b52b9631677ec93391459"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$DisposableCloser$dispose$1.class",
+      "size": 4105,
+      "sha256": "51c43a12473c8fa49825386a0579c6421fe7ce4391ee0bebed14e2e98ffb343e"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$ClosableReverseForwarding.class",
+      "size": 4629,
+      "sha256": "3c89c55b283d2e15c5207e72891245cf0b132fa6a1d92c9f5a7287d79d1f3950"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$ClosableReverseForwarding$startForwarding$1.class",
+      "size": 2098,
+      "sha256": "3926040d4ca5ed2a743d020f7a740c6970f91999ad68e0416763e3e71d27acab"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$OutputAccumulator.class",
+      "size": 3315,
+      "sha256": "d5edf3bdd14b3f009d9008d877a8d61f76bbc0354fd35f5d75092491f190e62a"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$OutputAccumulator$getMessages$1.class",
+      "size": 1271,
+      "sha256": "0fd27cf16e1a914a6fcb1ac10006bd84e288965d81f85141b6fe3855a8ec5b6d"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$OutputAccumulator$Message.class",
+      "size": 3241,
+      "sha256": "4196c4220c0324352d8cac5b2be9ddd5db956e3d75127a4d59e7bbe8aa417e62"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$VideoStreamArbiter.class",
+      "size": 5020,
+      "sha256": "f9bf5e46c4ab31059e2cddffe5dbeeb7c9b1931ac286458c78d79dea143cb570"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClient$Connection.class",
+      "size": 3431,
+      "sha256": "865e129c69ee5cade40461c2f6fbef86e9ba1c61722fc55f85440a5dbdfdde2a"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClientKt.class",
+      "size": 3431,
+      "sha256": "a7ff6f7074000c17d8602a72f2ab8f5266fc7deac929f907b352770149292042"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceClipboardSynchronizer.class",
+      "size": 6790,
+      "sha256": "cb3535cbb8a706722ccfa1e156acfad3751461485a015f9e12f32ed926605877"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceConstants.class",
+      "size": 2060,
+      "sha256": "aceba3cc0285cd14e48a51a1c8c09d47af81f0c9f41cc49f3d0910fd3321ddfb"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController.class",
+      "size": 39601,
+      "sha256": "8680b1ec4a8d129a2e773f5db58a52e42dd81e6e0b8177cd09b3d672472daa34"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$getDisplayConfigurations$1.class",
+      "size": 1868,
+      "sha256": "b118e7cf6262e72a1902213bd28445b4e891b253498bb3f232969322224d02dc"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$getUiSettings$1.class",
+      "size": 1824,
+      "sha256": "72c9b0067cf4e1948ca3e4dfb842df7485a58036a151968bb59a8773042c6ef2"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$setDarkMode$1.class",
+      "size": 1818,
+      "sha256": "3df37f86f75584fe1c1f317cbe3eabdede8f33bcefd97bfbebd28e1c032b1ca1"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$setFontScale$1.class",
+      "size": 1822,
+      "sha256": "f66e7f13cb44f468047a734c3a329ee42e7c9cc5fcd5015fd20c724a02a9eedf"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$setScreenDensity$1.class",
+      "size": 1838,
+      "sha256": "0ff7502e536e6679a7e9ad90d7f05afc06499dfe2022b8abccebd6462f4ededf"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$setTalkBack$1.class",
+      "size": 1818,
+      "sha256": "773eb994b25985de3a2192627ffec0754f1d24f6dceb0cc66cd3b5dde74120fe"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$setSelectToSpeak$1.class",
+      "size": 1838,
+      "sha256": "462e7374ed17910d32ebb615e17aaa8be25ab44a0cc19a319bafaf68ef4cc647"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$setGestureNavigation$1.class",
+      "size": 1854,
+      "sha256": "3e0e6b1d5244858fb836ae4faed2ebfbe7ac111eed4913dba63d11fbc1b20e91"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$setDebugLayout$1.class",
+      "size": 1830,
+      "sha256": "bf3ace6076654d40bb6363a862a3d099478703a15bb904da8ff7b82644e39be9"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$setAppLanguage$1.class",
+      "size": 1866,
+      "sha256": "848ce133d6d5f17f54e94081559cca1636957b634058fb6c8882820d737911b1"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$resetUiSettings$1.class",
+      "size": 1832,
+      "sha256": "8dfa7d05a02440ac49ecfad4b15599df52a6a298d008f08eca7eac34d0de1022"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$sendRequest$2.class",
+      "size": 7386,
+      "sha256": "c12b97e4782ca7a46a41f3498f83107c51de0af379934ceb3d1626d86e41ef3f"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$sendRequest$2$1$1.class",
+      "size": 1222,
+      "sha256": "ff9d82c8b7ca31d7eafcf7ead815069d694096746c8f167c01f9429cf49105a4"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$sendRequest$1.class",
+      "size": 2167,
+      "sha256": "6c207d5f9791a8ea4b497a3bdd1051779d8363e81b2e7dede1ba7de36f9a7794"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$dispose$1.class",
+      "size": 3548,
+      "sha256": "b83355600556c30d63461d7dbdb2a084349addf611c63c08a44161a5d5f9f9e5"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$startReceivingMessages$1.class",
+      "size": 8354,
+      "sha256": "d8be266e5e414a00c7dfea2b96d63494eb930f21ff83380209c1c402a70692c9"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$DeviceClipboardListener.class",
+      "size": 850,
+      "sha256": "2fe3c20f789b131633bdb1d7a59a22d8db51ca27f4159542450bd2897e6a84c8"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$DeviceStateListener.class",
+      "size": 1105,
+      "sha256": "8ddf8d2a64cd58564d3de4f4c1f06af5677d07bff020a10cdabdf16fc7d5a837"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$DisplayListener.class",
+      "size": 1082,
+      "sha256": "60c37316a68cb9c89ac05b455661cd2288efa9f767efc11a9834611806150432"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$XrEnvironmentListener.class",
+      "size": 1478,
+      "sha256": "00c1768303a1670c4ed54ddfd8529ae43cfae6b44d9910fdc8b8471a44ac277f"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceController$ResponseCallbackMap.class",
+      "size": 3698,
+      "sha256": "ba3bcf840e031c86beb5ee690cfa5e52308f4cf857d82f093ebd9131ef36d522"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceControllerKt.class",
+      "size": 4986,
+      "sha256": "5823fe881e585186ff2fed1584096878b4ea0aaf551345981129cae70bbe7d22"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView.class",
+      "size": 43435,
+      "sha256": "c1ae57f91c6a395fe77e967e427154baef5b4234b3d48252d88090d4d82f9873"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView$connectToAgentAsync$1.class",
+      "size": 4283,
+      "sha256": "b9cb2c63d80326f2c310843dcaef665a5fbc9b76b0aab42ced22aaadc5a9cb7e"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView$connectToAgent$1.class",
+      "size": 2452,
+      "sha256": "911916524edec6635360a4134823705773dbb2e4e843f38ce25b61b76291b785"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView$disconnected$1$1.class",
+      "size": 3252,
+      "sha256": "357668413b3af2f8ab3517f758f4e6459e3ef4107d829a1cce10c8e48734e66f"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView$disconnected$1$2.class",
+      "size": 3181,
+      "sha256": "172dbaece569510238f2d6971a2d065c8df0acd5be1e62954ea52ce85e8f455e"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView$ConnectionState.class",
+      "size": 2266,
+      "sha256": "cf6668d0358e836cb21e28be19bed4321ab2e7bc5305e11fbe391dabfe243bbf"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView$ConnectionStateListener.class",
+      "size": 1127,
+      "sha256": "0cb8e0ef2fe4489d04affc3e89be45ca604ff74786d1c12026283116e06be5c5"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView$MyFrameListener.class",
+      "size": 5456,
+      "sha256": "0768e3bc72f294585db12b227505f5902eb2ae546269faae0bf5ebbd2bba43ca"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView$MyKeyListener.class",
+      "size": 9258,
+      "sha256": "48ae1e286511b9155d158f524284161cdd3e50ec0b5cb237ae131c3b557b6ddf"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView$MyKeyListener$1.class",
+      "size": 1474,
+      "sha256": "f893ba8d0c029890dcac47e8e855f96d13748b005cbf8701c8f90cb2e011f563"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView$MyMouseListener.class",
+      "size": 6970,
+      "sha256": "5b0229d042aea9aadbe5df7399c87a9702b404fbc89fc41b7f978c69c6d3545b"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView$MyAgentTerminationListener.class",
+      "size": 1872,
+      "sha256": "3a7f85c0aafabf239ad6211a2d7593a85d60c8b82b1aa4c29340f1f2e6862e09"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView$Companion.class",
+      "size": 1566,
+      "sha256": "895a55a96a20727bdc1288032419d663b151ed5fbcc8cdd99807eba9c80769b2"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView$WhenMappings.class",
+      "size": 984,
+      "sha256": "1e0b8a9891959916fc0e9bcc6829a33bc9aa96a45e8db36d29f561b2a9f3818d"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView$hardwareInput$1.class",
+      "size": 2984,
+      "sha256": "1ebc6a0a49730cfd0b4f89e8a9d0cde65e880a66fa0ba67db51a262650f51418"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceView$1.class",
+      "size": 2064,
+      "sha256": "e2f1f5e99d2997fa54bc83ec66986cc339426eb4c63ff7ae245578ced1e360ab"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/DeviceViewKt.class",
+      "size": 729,
+      "sha256": "d8b10f2a790db95d3945b02dcd1f90235d0078cb90a07733912ddc9332b17aff"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/VideoDecoder.class",
+      "size": 14947,
+      "sha256": "999d4f579ae5d2972663dbb8d7578f3437ca67d9b2ef6f456bea79a1c422e600"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/VideoDecoder$start$1.class",
+      "size": 6236,
+      "sha256": "ea4cec9bab67ae6ae530637f53208b75d098c47e176a3cfd2bd8a47b670de535"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/VideoDecoder$readChannelHeaderAndInitializeCodec$1.class",
+      "size": 2067,
+      "sha256": "17d85858158abb30ed6e721def2c14973a1048861187ce2f8b107a53885cdf3c"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/VideoDecoder$FrameListener.class",
+      "size": 940,
+      "sha256": "c1b978854c10edfb38d93a9d24e9b74f412789ed5c3621d43bfda9b15fae5f72"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/VideoDecoder$VideoFrame.class",
+      "size": 2736,
+      "sha256": "db964c1be6daf14a2d6d883b10e201e57b0026d5ab33fbc76900dbb304fe03e6"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/VideoDecoder$PacketReader.class",
+      "size": 7113,
+      "sha256": "00a990e572f2649c53197fa93a48d1b4422218cc11c62d8f73ca27024cd71d53"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/VideoDecoder$PacketReader$readAndProcessPacket$1.class",
+      "size": 2094,
+      "sha256": "c57efa95aa23a2c92f0745a40b08a689844e57e57890661ffd3a03de83d9c2d9"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/VideoDecoder$DecodingContext.class",
+      "size": 24823,
+      "sha256": "37e9819546172e9597100f60d181029d08a55f04929254d84459f0ea71c96bd5"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/VideoDecoder$DecodingContext$1.class",
+      "size": 4163,
+      "sha256": "d8c08db071d6e49245018c3919a8d682ca35db763c19e9951cfd5de392e72989"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/VideoDecoder$VideoPacketHeader.class",
+      "size": 4522,
+      "sha256": "0b9187a1d8424f6d5db5abda743743db16d21d07f694b5225bdb629346b7f073"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/VideoDecoder$VideoPacketHeader$Companion.class",
+      "size": 2964,
+      "sha256": "e07dacf642e539794a9c309725e1360b886b031cb9d93bb8782a533bffeacba4"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/VideoDecoderException.class",
+      "size": 958,
+      "sha256": "9bf6f4df377704870c26d9483edd9607b4d2526e910848404b6bf20da6ca0ca5"
+    },
+    {
+      "artifact_key": "android-studio",
+      "member": "com/android/tools/idea/streaming/device/VideoDecoderKt.class",
+      "size": 4989,
+      "sha256": "cf45ed39f7d4c506e39bc341d8cbb5b0df11cfba0e29bd5132788e983b90c81d"
+    },
+    {
+      "artifact_key": "android-base-common",
+      "member": "com/android/utils/Base128InputStream.class",
+      "size": 7615,
+      "sha256": "c7763a53950cf200ec4b84948813890053042b606279d9062e76b88e70837c09"
+    },
+    {
+      "artifact_key": "android-base-common",
+      "member": "com/android/utils/Base128InputStream$StreamFormatException.class",
+      "size": 1634,
+      "sha256": "67f850cb6a25d516e4c43e25fc1b7a5e85949e06c9a28535f4ba7b4e6cfd4b00"
+    },
+    {
+      "artifact_key": "android-base-common",
+      "member": "com/android/utils/Base128InputStream$StreamFormatException$Companion.class",
+      "size": 1537,
+      "sha256": "d5ce3721482d8a4310104b1f795051490ef5b496d1f091b1c0e08fe5619b26c0"
+    },
+    {
+      "artifact_key": "android-base-common",
+      "member": "com/android/utils/Base128OutputStream.class",
+      "size": 4124,
+      "sha256": "5aa520fdd97186cb4792686e4c14a390dfea8812a9e6860325f6a41e04a1c5a0"
+    }
+  ],
+  "device_members": [
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "libscrcpy/libscrcpy_server0.z.so",
+      "size": 3029173,
+      "sha256": "09468185a89a141f23484d73f4c2d3f140604dddae2e52f4663eeadce4834bb4",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 183
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "libscrcpy/libscrcpy_server1.z.so",
+      "size": 3041461,
+      "sha256": "ec827f420bf7372c7b29fab2d1a72d7df204b147e68ba396a52a537471fa9d8a",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 183
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "libscrcpy/libscrcpy_server2.z.so",
+      "size": 309430,
+      "sha256": "60da9096f8fd18c36f8bf154858e66a45adc5dd3f40a5698348d1b931a07d1e0",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 183
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "libscrcpy/libscrcpy_server3.z.so",
+      "size": 288950,
+      "sha256": "2b0cab7e2e158f049b497277fa4106480f527c205b3d7822a002712e1e3d537d",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 183
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "libscrcpy/libscrcpy_server_5.10-20260114.z.so",
+      "size": 272567,
+      "sha256": "30535ef1d8e1e80b3a67361122a55d144a3a0449552522eca45ad37e969fc2ab",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 183
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "libscrcpy/libscrcpy_server_unix_6.3.1-20260113.z.so",
+      "size": 272567,
+      "sha256": "3e29e3a1d23ea6dbd4e6fb3b8f094ca5d4b15b4c580f421fba3d0e1f5429e3fe",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 183
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "libscrcpy/libscrcpy_server_unix_6.4-20260113.z.so",
+      "size": 264374,
+      "sha256": "b698b41ae1351337eeea3dcc87bf0160552196d669ba321b4963c342fa5a47f4",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 183
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "libscrcpy/libscrcpy_server_unix_6.5-20260313.z.so",
+      "size": 268469,
+      "sha256": "2c8f1ef94d581281bf8e86d54f5939af9b205d5db5aa2cfb27f2562215c87b0a",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 183
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "libscrcpy/libscrcpy_server_unix_6.8-20260801.z.so",
+      "size": 247989,
+      "sha256": "05ba3a6893bf518ff7e01ef6dc9ca96a325db2374e36dce80ff22eb179fbc458",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 183
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "libscrcpy/libscrcpy_server_unix_6.9-20260801.z.so",
+      "size": 239799,
+      "sha256": "296e3b0f0ba92c176639e946174a0bb9096025f313fa11bcb27628e6aca5612b",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 183
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "uitest_agent_1.1.12.so",
+      "size": 600247,
+      "sha256": "ae00607958c2e73624319b3066dc427111b2b8224fb292909c8563f686a6ab2c",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 183
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "uitest_agent_1.1.3.so",
+      "size": 149686,
+      "sha256": "aa9b11f0bf7d2118f3fa323f1bf3961c19ebe12bdf544a90dc0f6ccdd72b482b",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 183
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "uitest_agent_1.1.5.so",
+      "size": 153782,
+      "sha256": "bae4d731f0ffdb6fe9079083a387f142a55cb7c7faaf5550185fc055f31e1d6a",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 183
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "uitest_agent_1.2.3.so",
+      "size": 600246,
+      "sha256": "5dfbaca7e274a85bece8f225148ceb759b94d7319b956b9a7ea40d37944e4a9b",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 183
+    },
+    {
+      "artifact_key": "hosScrcpy",
+      "member": "uitest_agent_x86_1.1.12.so",
+      "size": 1465286,
+      "sha256": "b7aee90fa38ea2ee79b2b91a2add750e27a3e0bb7c3e0dcea0e837a99c9d7563",
+      "format": "ELF",
+      "bits": 64,
+      "endian": "little",
+      "e_machine": 62
+    },
+    {
+      "artifact_key": "android-device-agent",
+      "member": "classes.dex",
+      "size": 36360,
+      "sha256": "b011029b377bb13d1e8785b3781c6ca18605f3a1cde071386a6e05dc326b58b2",
+      "decompilation_status": "not_decompiled; REA APK route rejects JAR/ZIP"
+    }
+  ],
+  "saved_files": [
+    {
+      "path": "decompiled/android-base-common/com/android/utils/Base128InputStream.java",
+      "size": 11791,
+      "sha256": "d0a2aa250001328023b50d4930f8b62da3be0055d681ec1839a1b5f1ba975a99"
+    },
+    {
+      "path": "decompiled/android-base-common/com/android/utils/Base128OutputStream.java",
+      "size": 5581,
+      "sha256": "b8ca77f5eed112dedac5fa79d32d6d44ea876d275226fc2ec6b0e952f0d65458"
+    },
+    {
+      "path": "decompiled/android-base-common/summary.txt",
+      "size": 112,
+      "sha256": "5469d61186761e3742c4546147cddb372061aa41e896350703698aed5044e91d"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/core/StreamingToolWindowFactory.java",
+      "size": 5948,
+      "sha256": "ff15a0f36da05cd7639558b02026cd5cbb80526eb1ff9b50db6e7d010b552889"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/core/StreamingToolWindowManager.java",
+      "size": 203491,
+      "sha256": "b086f599ce3882b91e827f89699f227ee99f6b9fabde68934bc78cdb23082401"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/core/StreamingToolWindowManagerKt.java",
+      "size": 48787,
+      "sha256": "391e4a9e9a6612b0c5680676e64a5360780f7e66f91b92a186c32a4f9cb2b892"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/ControlMessage.java",
+      "size": 14342,
+      "sha256": "267641d60f7dc56410d4ff02b24fc7ceff066011dbe4bbd106e8e4b94cebca50"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/CorrelatedMessage.java",
+      "size": 1703,
+      "sha256": "f0500013a1d5ab83ed39f6d0bba81a07ced91ca0ec8cdc5639842073a5f5df2f"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/DeviceClient.java",
+      "size": 144364,
+      "sha256": "a0e45a0f5f70bf42ae04b91c5e52db8cf6a61db56664199b48ba4d212b21e844"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/DeviceClientKt.java",
+      "size": 5859,
+      "sha256": "87c77ffd6569dd6e5c6ec652a5d53e4bc8493772bfc8f07e7786b957ccdf5bbd"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/DeviceClipboardSynchronizer.java",
+      "size": 7064,
+      "sha256": "9dfc8b241c8add79d82c5a816c814de6dcaefa0337cd54031f0115a7e052358f"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/DeviceConstants.java",
+      "size": 2365,
+      "sha256": "139fe7b74f0dde9a887ff2f9278035c9901f7f029fa7d4dea5b58c8799c81ef0"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/DeviceController.java",
+      "size": 84487,
+      "sha256": "a575abe90d3b893bc8df33cada3b2a657bd714ac91612c15684421e8a611c8a5"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/DeviceControllerKt.java",
+      "size": 6193,
+      "sha256": "cb30923a5ca740522e58e1ff03d55d47e3a3179327bdd56e123d5e07b84aae06"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/DeviceView.java",
+      "size": 92327,
+      "sha256": "999ee08c6ca4e174ca0d099b3b3c5d45a2fdaf25845354afca5c15a92d571d18"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/DeviceViewKt.java",
+      "size": 867,
+      "sha256": "4fc8d991dcb82bd87eee9388de1a671e46df361a55e3a6a3253f9ac3e6a140d6"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/KeyEventMessage.java",
+      "size": 8260,
+      "sha256": "545fe84b60315668cc337cc6213c6cb741aa4ed78fe36de492e934dd079a9615"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/MotionEventMessage.java",
+      "size": 21868,
+      "sha256": "cefacd019c6d1db362b9fd89e01bd83adef150eb8f3cd8962deaa8295ba418f1"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/RequestDeviceStateMessage.java",
+      "size": 5522,
+      "sha256": "25b04adb2d5cc98b58a5a791c331fc4d6b7eccd3396135ce49c952a4d755fbdd"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/SetDeviceOrientationMessage.java",
+      "size": 5370,
+      "sha256": "ca26e15268a6dd11dc2e685639700ca0e8bf77cda508c732f19d84ef62011d7f"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/SetMaxVideoResolutionMessage.java",
+      "size": 6977,
+      "sha256": "9e07bf94aae9059159a8154675f535de37a1a814f697a423f3fe7873f75bdf6a"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/StartAudioStreamMessage.java",
+      "size": 2793,
+      "sha256": "ea405a945f601fd44c8b16281bc32b8e8efd875293e6c1d4132af625e8a49cc8"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/StartClipboardSyncMessage.java",
+      "size": 6830,
+      "sha256": "c4dcce7782250988731816c805b4524853a584f3b4c0c1143809e5980136eea7"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/StartVideoStreamMessage.java",
+      "size": 6867,
+      "sha256": "ab46a4e3f8519a8ae9b70bfcdff3992364c340f4a93b11a0e492983d1bee0c31"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/StopAudioStreamMessage.java",
+      "size": 2785,
+      "sha256": "73c0b23e3e40f603c965b60fd502df758090aeac64f7156f737dd1c48f082bc2"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/StopClipboardSyncMessage.java",
+      "size": 2990,
+      "sha256": "afc6744e676ff44548412be6f3b02d68d94cee38a028f6b8bab13da326ac3dbd"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/StopVideoStreamMessage.java",
+      "size": 5230,
+      "sha256": "f3bc5b679c67086e80943326dcd93c03f49e1415bf0fb91cfd35d6da6e219b8f"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/TextInputMessage.java",
+      "size": 5570,
+      "sha256": "982d4e9bf8a24b42f3cc54e40c445c0814390f9807f83f4a16d4f78c03649ce3"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/VideoDecoder.java",
+      "size": 80506,
+      "sha256": "6b3386727feb3793b216d42dd304a9d73058c23d7919af77e3b224eec4f5f8da"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/VideoDecoderException.java",
+      "size": 1092,
+      "sha256": "35570b3b360a5a7228c2c49b3b3f0e8a1ff42161cd18fa3f9fd98597cff38745"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/VideoDecoderKt.java",
+      "size": 5801,
+      "sha256": "41b186792ce90c927feebcb304d482079fe1826f4910e911c50705025c104b19"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/XrAngularVelocityMessage.java",
+      "size": 6015,
+      "sha256": "3a8d24a7a653614d39b54bf37593b7d27ee943450a5b51f055ff1aa5e8268add"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/XrRecenterMessage.java",
+      "size": 2747,
+      "sha256": "e7692e4292900e5acc6a0981f8c5af019d6d801633892b715f397f1d2e738ebb"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/XrRotationMessage.java",
+      "size": 5861,
+      "sha256": "6c1bf5f2b946d3c814136a80f6526ecb9c3a3731a29822cfe3228582629b9a97"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/XrSetEnvironmentMessage.java",
+      "size": 7085,
+      "sha256": "faf82604098ef0112c58081e03618d0d063167d888a6dc8919bf30e2004091eb"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/XrSetPassthroughCoefficientMessage.java",
+      "size": 5798,
+      "sha256": "075b8919082ce1c233146d3f0c1a231c5c6c2432d4720634dfd50273e2d2f28d"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/XrTranslationMessage.java",
+      "size": 6716,
+      "sha256": "91caf12eac946e81555f8d7bc8074dc7ed6f52ca246f0762b59c101381fdb9cc"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/device/XrVelocityMessage.java",
+      "size": 6644,
+      "sha256": "524b152b3aa778700c06a0701b3091360bf2062bce17717a25019935555b9df2"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/DeviceMirroringSettings.java",
+      "size": 22460,
+      "sha256": "2ff3c47efc35184fcd2323d71d80df99ba50d19d421fc316e928e1a19bc2e70d"
+    },
+    {
+      "path": "decompiled/android-studio/com/android/tools/idea/streaming/DeviceMirroringSettingsListener.java",
+      "size": 807,
+      "sha256": "9640ca95665bf80af273862247228ded64d7afaa79e2f9939b80e01c1dd880f3"
+    },
+    {
+      "path": "decompiled/android-studio/summary.txt",
+      "size": 7192,
+      "sha256": "b202d5b0fd90ba4267aa3d998042f4cee603272dd0849fdbc18959cf78d9a8f1"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/common/configuration/ConnectionState.java",
+      "size": 190,
+      "sha256": "6afb85d32c648d165de68a1c64cb84d0948d4d9cd934b64a63b0d39295c82fe9"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/common/configuration/Constants.java",
+      "size": 2569,
+      "sha256": "81d080d1eb923a7533a3b6a868af3629029bfbec5620081e46444e64ec80c31b"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/common/configuration/Icons.java",
+      "size": 1470,
+      "sha256": "5ebcf4b4e9c0464d0188c80183698917e3ec551d9bdcf96afaf2c5db801251b3"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/common/configuration/VideoDisplayMode.java",
+      "size": 170,
+      "sha256": "70ef1cdc3ee88f09cfafd39ae3a4a0b82af33ff3c32d531fc2965df4396ccf4a"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/common/model/DeviceComboBoxItem.java",
+      "size": 171,
+      "sha256": "ddbdc317ce5a4c13b53a26aaf29879c97b79a1271ffec255b7f1d728dc35425c"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/common/model/DeviceComboBoxLabel.java",
+      "size": 711,
+      "sha256": "30b013924feb1bc02c3f7538fe8705b4ab8c216ae856e62124d2d5e5ea1b1b5a"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/common/model/DeviceInfo.java",
+      "size": 3818,
+      "sha256": "66cea04f9f9b6d08bd319c4e0d435a747b345c98a73162be7b7aad7c2d5e5e4d"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/common/util/DecodeUtil.java",
+      "size": 9888,
+      "sha256": "9ebadc59d952e13519b3df251b15b4f57ca583cde39eb2c5dc26928e035836cf"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/common/util/KeyCodeMapBundle.java",
+      "size": 2816,
+      "sha256": "f3c1665f4421e90e4ab64c0a77d4428ab5e69f5f72986b0c17b82a97552d8b80"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/common/util/NotifyUtil.java",
+      "size": 3869,
+      "sha256": "b7df4cbd7a6865b8bc4ef60bc7701b2dd4d80418bab41a45652001044e1b1d25"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/common/util/ScreenMirroringBundle.java",
+      "size": 2813,
+      "sha256": "d807aa7c05214a9895919b94d6440bd4cf44456c463e40ef0e9db23b153f8755"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/common/util/TraceHelp.java",
+      "size": 4024,
+      "sha256": "ce482062196dfb87e68dac38d7818ff32ca91d29a320456f6247a62c78ef84db"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/controller/DeviceController.java",
+      "size": 10918,
+      "sha256": "d1fafd7385fc1f926b5e974af20b6d7c9f6c33756e69bce1771ba27e1c923e2f"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/controller/FileTransferController.java",
+      "size": 4914,
+      "sha256": "00f2e7670ed2aeab64a762c841f124a7540e43e3d549f4b355d72b6be177eaa9"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/controller/VideoController.java",
+      "size": 8236,
+      "sha256": "0b40723a07b876274f70c30c5007e52e8e08450b70ea52f6c94b7549db63ed5e"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/service/device/DeviceManagerService.java",
+      "size": 4060,
+      "sha256": "ae9a80c4a905c42ec532986546438ec7ec431c03c2fef5ba37dec66924ea1cf0"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/service/device/DeviceMonitor.java",
+      "size": 6271,
+      "sha256": "946ffe26999480972738fd601e5e9a8c02631104c1dc63acde33dd7be8b42442"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/service/task/BackgroundTask.java",
+      "size": 600,
+      "sha256": "c85fe00aa6cedc11f09782ae60ecb95009c1e925a0c12b59f242f289cf90a44b"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/service/task/BackgroundTaskManager.java",
+      "size": 4054,
+      "sha256": "bdb0288019e05b0ba32acfbcd4e21ffd53dbefc282f96fe85782330cdb1da49d"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/service/task/FileUploadTask.java",
+      "size": 8618,
+      "sha256": "85e5b1eff7ea47bd951304205b7d0bfa6df7e15e88208b54dc9270f4296fd6ff"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/service/task/TaskHandle.java",
+      "size": 645,
+      "sha256": "38d88d1e5d6736b76aef458cb14115073142357a45c7f86fcf5e75a41c6f2af0"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/service/video/VideoStreamConnectService.java",
+      "size": 5133,
+      "sha256": "742cdd44d7d9fa5eb4e614872d8b3f31a02e2fb5147d3719fff1afc8c7fd97a1"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/service/video/VideoTransform.java",
+      "size": 4258,
+      "sha256": "3516c6c1d84c628a5c181cf3c714fe37f3a4316e3b989aad088e219a4115b6b0"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/ui/component/DeviceComboBoxCellRender.java",
+      "size": 4705,
+      "sha256": "39300a1b90d8c3cae4bbc329e08b12a70e6f95c519c54ac793df524007bf071c"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/ui/component/DeviceComboBoxModel.java",
+      "size": 2520,
+      "sha256": "8295ec16ece454a48fc9129400e856e26cca498b3eb457a129cb0be9d3e93855"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/ui/component/FunctionButton.java",
+      "size": 2455,
+      "sha256": "1993f9b52b890856de42ec642941d4d4bc91540cc5e73e90105128bec4064f70"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/ui/component/RunButton.java",
+      "size": 5359,
+      "sha256": "2d2670113492519967a7aee7d02becf1859a5d105527a838925c319154c84924"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/ui/component/VideoPanel.java",
+      "size": 7000,
+      "sha256": "26bbd1f2339b34bd1dbc81faab26caf9e754b3e6a72f7200185419a0741352df"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/ui/main/ScreenMirroringPanel.java",
+      "size": 13215,
+      "sha256": "db71f0af67811cc37b159b3515da7aba8f3f123a76f7cf152a3855624fb487bb"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/ui/window/BaseWindow.java",
+      "size": 970,
+      "sha256": "05a67183e6292ac5a9ad538b72af6484aebe42793e9e144aecc2582cb59e9e65"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/ui/window/ScreenMirroringWindow.java",
+      "size": 1679,
+      "sha256": "e1974f7d872247d54283f2a7e2ca0b49fd90730bc61e17f22d2e2d8ddc89d706"
+    },
+    {
+      "path": "decompiled/deveco-ui/com/huawei/deveco/screenmirroring/ui/window/ScreenMirroringWindowFactory.java",
+      "size": 4224,
+      "sha256": "f22014d3cd0b62da76b141716c9a1d6ccbb1617e396cbd74e6589f693af33bba"
+    },
+    {
+      "path": "decompiled/deveco-ui/summary.txt",
+      "size": 128,
+      "sha256": "463f97359aa712f6c434c26969347bd4ffc58afe419d97b6305390c1331eddf6"
+    },
+    {
+      "path": "decompiled/hosScrcpy/com/huawei/hosscrcpy/a/a.java",
+      "size": 10632,
+      "sha256": "aeadee697ae55e01a09b35125270a67d3799e476574cd90a185984499fed9b7f"
+    },
+    {
+      "path": "decompiled/hosScrcpy/com/huawei/hosscrcpy/a/b.java",
+      "size": 6369,
+      "sha256": "42bf2e860a125fa91f23c384852f697f40aab7e558cc58f5b7f09b399c7f5b4f"
+    },
+    {
+      "path": "decompiled/hosScrcpy/com/huawei/hosscrcpy/a/c.java",
+      "size": 3691,
+      "sha256": "5806edbd2249da02b5311dd4326ae70f9089b1d87fc9cb3bd1f16fa16b6a3a20"
+    },
+    {
+      "path": "decompiled/hosScrcpy/com/huawei/hosscrcpy/a/e.java",
+      "size": 5301,
+      "sha256": "38ae0efe09dc986422a031295c37cfa63707db67800daca75aa8b13a18dda041"
+    },
+    {
+      "path": "decompiled/hosScrcpy/com/huawei/hosscrcpy/a/g.java",
+      "size": 1807,
+      "sha256": "11bb4aacc43dc4890ebc04fb8012ad23ae640417fa5be8b26d1c3fc4e76dbaf9"
+    },
+    {
+      "path": "decompiled/hosScrcpy/com/huawei/hosscrcpy/a/h.java",
+      "size": 1256,
+      "sha256": "d823afc7c76dea8e94f41bbb916e8126e1d6a36e2c4fbae2603dd1bd8add4683"
+    },
+    {
+      "path": "decompiled/hosScrcpy/com/huawei/hosscrcpy/a/i.java",
+      "size": 1217,
+      "sha256": "a8e419f6379b4850deebf32a5752e3dcd9ba15f53fdbe2983c0d3b3d7e3c16d1"
+    },
+    {
+      "path": "decompiled/hosScrcpy/com/huawei/hosscrcpy/api/b.java",
+      "size": 60953,
+      "sha256": "d827a87e5552c48f08454214a5091ed74f6e057a52727e4f259133d7e5537365"
+    },
+    {
+      "path": "decompiled/hosScrcpy/com/huawei/hosscrcpy/api/HosRemoteConfig.java",
+      "size": 3478,
+      "sha256": "fda8318c81e26dec3933073e377f46986f076af55bec107d4d604ec8d562bcf7"
+    },
+    {
+      "path": "decompiled/hosScrcpy/com/huawei/hosscrcpy/api/HosRemoteDevice.java",
+      "size": 33774,
+      "sha256": "c40bb1dfa889bf1941633baf63a0317e8c1228ec4f900d1c9bcc1d413748090c"
+    },
+    {
+      "path": "decompiled/hosScrcpy/com/huawei/hosscrcpy/api/ScreenCapCallback.java",
+      "size": 256,
+      "sha256": "d31f2ae5e5937c5361a8f0e0857be62f754e9f119a2ef2b810011b074765d0e8"
+    },
+    {
+      "path": "decompiled/hosScrcpy/com/huawei/hosscrcpy/api/Size.java",
+      "size": 347,
+      "sha256": "544f7fbfb600e5ce4933704d61f44a91e57e4d22bc7a964b47d8e7986305e184"
+    },
+    {
+      "path": "decompiled/hosScrcpy/com/huawei/hosscrcpy/protocol/Scrcpy.java",
+      "size": 111381,
+      "sha256": "95e3c9d032f664de9204c508c015cfdda18bf448303ba3d40299b6a89588ad25"
+    },
+    {
+      "path": "decompiled/hosScrcpy/com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc.java",
+      "size": 15356,
+      "sha256": "5ca0774ad9004e524f4395af566b584483c53f905fb7cece595cb989d65a5a47"
+    },
+    {
+      "path": "decompiled/hosScrcpy/summary.txt",
+      "size": 267,
+      "sha256": "27da0eff1c77d7e0c9061da9d2a7d9f082daeeaa3a3776238ac5376c6b59b4ed"
+    },
+    {
+      "path": "resources/android/META-INF/android-plugin.xml",
+      "size": 57979,
+      "sha256": "6d3100ee1a38852ba1a8bbd6f34f176d10a39e07029bdcda0f4c8ffe541162aa"
+    },
+    {
+      "path": "resources/android/META-INF/MANIFEST.MF",
+      "size": 48,
+      "sha256": "d2442fad583e2cafde531973fe5477bb144dfc0f56076fb657c71b8f51f17aaa"
+    },
+    {
+      "path": "resources/android/META-INF/plugin.xml",
+      "size": 8047,
+      "sha256": "80a361b739b2826bfe349089bebf7f04cb5e2c518c2b18891b2687e0247a58dc"
+    },
+    {
+      "path": "resources/android/META-INF/streaming.xml",
+      "size": 33490,
+      "sha256": "f7d0e4086b4a180044451956db390338e93274fc21fd7aa9b961f9d893397b8b"
+    },
+    {
+      "path": "resources/hosScrcpy-1.0.20-beta/META-INF/LICENSE",
+      "size": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "resources/hosScrcpy-1.0.20-beta/META-INF/LICENSE.txt",
+      "size": 1126,
+      "sha256": "e90eaa08dea089df10f2bf7f9dba63a5f6237c01562c4741e2e86773e78582d5"
+    },
+    {
+      "path": "resources/hosScrcpy-1.0.20-beta/META-INF/MANIFEST.MF",
+      "size": 121,
+      "sha256": "106c1ecb139e9fc6ace69ee90c48385ca6b6c446ece8be2213bb667a7c19f827"
+    },
+    {
+      "path": "resources/hosScrcpy-1.0.20-beta/META-INF/NOTICE",
+      "size": 1227,
+      "sha256": "0a0042db627fe915c6a1d9ef74927af5081446063e8888494be6718d692dd2b8"
+    },
+    {
+      "path": "resources/licenses/Android Studio/dev01_license.txt",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "resources/licenses/Android Studio/ffmpeg-LICENSE.md",
+      "size": 4376,
+      "sha256": "cb48bf09a11f5fb576cddb0431c8f5ed0a60157a9ec942adffc13907cbe083f2"
+    },
+    {
+      "path": "resources/licenses/Android Studio/ffmpeg-LICENSE.openh264",
+      "size": 1295,
+      "sha256": "dd5c1c9668512530fa5a96e4c29ac4033d70a7eeb0eed7a42fddb6dd794ebdbb"
+    },
+    {
+      "path": "resources/licenses/Android Studio/ffmpeg-SOURCE_CODE.TXT",
+      "size": 230,
+      "sha256": "4e715d1220c60541c2e0d85b7d88a119131108d22f4d283eab4915eef1b136df"
+    },
+    {
+      "path": "resources/licenses/Android Studio/LICENSE.txt",
+      "size": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "resources/licenses/DevEco Studio/LICENSE.txt",
+      "size": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "resources/screen-mirroring-26.0.0.851/META-INF/MANIFEST.MF",
+      "size": 428,
+      "sha256": "856d10197fd2015774b4c6ee04fb469367d5672bc3f7724e7631334dba475cf3"
+    },
+    {
+      "path": "resources/screen-mirroring-26.0.0.851/META-INF/plugin.xml",
+      "size": 795,
+      "sha256": "9e4fc9f250cfaa6344049227abdc3244ef2b3e4310c52d783c4e840a8c00de43"
+    },
+    {
+      "path": "evidence/Android-DeviceClient.javap.txt",
+      "size": 215644,
+      "sha256": "8f97fa524ced2dda9805949f8b82565d9d823e08a23f176a564f2dce23adf2e1"
+    },
+    {
+      "path": "evidence/Android-startAgentAndConnect.javap.txt",
+      "size": 78847,
+      "sha256": "a7d04e5a4e57b6d68f51cd02ceedf726a80f4ebef930941955ef704afc4fade7"
+    },
+    {
+      "path": "recovered/scrcpy.proto",
+      "size": 791,
+      "sha256": "69d96eecec5c2ad62f1fd904a3b4a01524659aec5282da02278648ab3d4fa68f"
+    }
+  ]
+}

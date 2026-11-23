@@ -1,0 +1,37 @@
+{
+  "date": "2026-10-19",
+  "scope": "项目 AI 配置的 Claude / ChatGPT 服务兼容",
+  "architecture": [
+    "service_profiles 统一项目设置投影、保存及兼容性校验；Claude 顶层配置保留",
+    "AIConfigServices 独立管理配置服务、控件能力和配置草稿，复用异步模型目录控制器",
+    "连接检测按后端分派；Codex account/read 只读查询，不创建会话或调用模型"
+  ],
+  "suite": {
+    "command": ".venv\\Scripts\\python.exe -X utf8 -m unittest tests.test_ai_config_services tests.test_ai_provider_ui tests.test_ai_model_catalog tests.test_codex_executable tests.test_ai_providers tests.test_mcp_testing tests.test_mcp_testing_ui tests.test_harmony_docs tests.test_task_prompt_privacy",
+    "passed": 119,
+    "failed": 0
+  },
+  "legacy_scripts_passed": [
+    "ai_config", "ai_config_dialog", "ai_config_sync", "work_products_pages",
+    "model_selection", "floating_ai_config", "sdk_cleanup"
+  ],
+  "verified": [
+    "模型、权限、推理强度、拒绝规则、环境、CLI 路径和超时按服务保存，切换与重载互不覆盖",
+    "公共项目规格、技能、MCP、提示词和附加目录保留；父项目同步读取同一服务",
+    "Codex 不支持的 Claude 选项置灰，非法拒绝规则和推理强度在保存前报错",
+    "配置页与 AI 协助共用模型读取，过期异步结果不会覆盖新服务，未完成的 MCP 草稿不影响模型刷新",
+    "开始工作、工作产出和 MainWindow 透传服务设置；会话镜像开关生效",
+    "临时权限选择按服务保留，显式 acceptEdits 不再被项目默认权限覆盖",
+    "Claude 分层模型路由透传及显式环境优先；会话写入方式不再固定为 batched",
+    "Claude 预设不会复制或覆盖 ChatGPT 配置；项目重启清空两个服务主会话引用，保留历史",
+    "Codex 登录、API Key 和未登录状态区分；错误脱敏，不输出邮箱或凭据"
+  ],
+  "local_checks": {
+    "claude": "配置地址返回 HTTP 响应；可达性检查不代表已验证认证和额度",
+    "codex": "复用本机 CLI，account/read 显示 ChatGPT 已登录，配置页实际读取 7 个模型",
+    "inference_requests": 0,
+    "screenshots": ".worknode/reviews/ai-config-services-20261019/codex-{overview,models,session}.png"
+  },
+  "packaging": "ai_module wheel 构建成功；新服务配置、连接检测及后端文件均与源码一致",
+  "custom": "预留并禁用，尚未实现"
+}

@@ -1,0 +1,64 @@
+{
+  "standalone": {
+    "tools": [
+      "list_sources",
+      "search",
+      "read"
+    ],
+    "sdk_count": 2
+  },
+  "sources": [
+    {
+      "source_id": "e5b74939eb159d37",
+      "source": "sdk",
+      "root": "D:\\ProgramData\\DevEco Studio\\sdk\\default\\openharmony\\ets",
+      "version": "26.0.0.105",
+      "api_version": "26",
+      "platform_version": "26.0.0",
+      "family": "OpenHarmony declarations"
+    },
+    {
+      "source_id": "c356a0539dca44c7",
+      "source": "sdk",
+      "root": "D:\\ProgramData\\DevEco Studio\\sdk\\default\\hms\\ets",
+      "version": "26.0.0.105",
+      "api_version": "26",
+      "platform_version": "26.0.0",
+      "family": "HarmonyOS HMS"
+    }
+  ],
+  "sdk_search": {
+    "matches": 2,
+    "seconds": 1.073,
+    "uri": "harmony-sdk://e5b74939eb159d37/api/@ohos.net.http.d.ts",
+    "line": 66,
+    "version": "26.0.0.105",
+    "api_version": "26",
+    "sha256": "0b0336e7ace65d785f56ab1a923255ba285f3c50290506c4c1a10fd5fc913310",
+    "read_lines": 3
+  },
+  "official_search": {
+    "seconds": 10.051,
+    "matches": 8,
+    "indexed_documents": 4199,
+    "warnings": [],
+    "results": [
+      "https://raw.githubusercontent.com/openharmony/docs/master/zh-cn/application-dev/reference/apis-network-kit/errorcode-net-http.md",
+      "https://raw.githubusercontent.com/openharmony/docs/master/zh-cn/application-dev/reference/apis-network-kit/js-apis-http.md",
+      "https://raw.githubusercontent.com/openharmony/docs/master/zh-cn/application-dev/reference/apis-arkweb/arkts-apis-webview-WebHttpBodyStream.md",
+      "https://raw.githubusercontent.com/openharmony/docs/master/zh-cn/application-dev/reference/apis-arkweb/arkts-basic-components-web-HttpAuthHandler.md",
+      "https://raw.githubusercontent.com/openharmony/docs/master/zh-cn/application-dev/reference/apis-arkweb/capi-web-arkweb-httpbodystream.md",
+      "https://raw.githubusercontent.com/openharmony/docs/master/zh-cn/application-dev/reference/apis-media-kit/capi-avmedia-source-oh-avhttpheader.md",
+      "https://raw.githubusercontent.com/openharmony/docs/master/zh-cn/application-dev/reference/apis-network-kit/capi-net-http-h.md",
+      "https://raw.githubusercontent.com/openharmony/docs/master/zh-cn/application-dev/reference/apis-network-kit/capi-net-http-interceptor-h.md"
+    ]
+  },
+  "official_read": {
+    "uri": "https://raw.githubusercontent.com/openharmony/docs/master/zh-cn/application-dev/reference/apis-network-kit/js-apis-http.md",
+    "version": "master",
+    "sha256": "d3c7b92355ea1f90f19a514b19ba4738ac7ee048e144f0f81f9281c5081244fd",
+    "total_lines": 2521,
+    "read_lines": 20
+  },
+  "huawei_page_boundary": "官方页面仅返回动态网页外壳，未取得正文；不能据此声称已读取资料。可改读 OpenHarmony 官方 Markdown 或使用浏览工具。"
+}

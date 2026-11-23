@@ -285,7 +285,9 @@ class SpecificationWorkspace(QDialog):
         for button in (self.new_button,self.import_button,self.generate_button,self.approve_button,
                        self.develop_button,self.verify_button,self.accept_button,self.bind_button):
             button.setEnabled(not busy and (button in (self.new_button,self.import_button) or bool(self.feature)))
-        self.generate_button.setEnabled(not busy and bool(self.feature) and self.kind!='verification')
+        self.generate_button.setEnabled(bool(self.feature) and self.kind!='verification')
+        self.develop_button.setEnabled(bool(self.feature))
+        self.verify_button.setEnabled(bool(self.feature))
         self.editor.setReadOnly(busy or self._source)
         self.stop_button.setEnabled(busy)
         self._edited()

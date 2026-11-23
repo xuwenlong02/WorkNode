@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<config>
+    <!-- 模板 -->
+    <templates>
+        <!-- 通用的导入模板 -->
+        <template name = "common">
+            <!-- 根据选定的文件类型确定导入场景 -->
+            <scenes>
+                <!-- 具体的场景，导入heapsnapshot场景，包含支持的文件类型为heapsnapshot，场景化的导入处理逻辑 -->
+                <scene name = "heapsnapshot">
+                    <supportFileType>heapsnapshot</supportFileType>
+                    <importerAspect>com.huawei.deveco.insight.ohos.ability.persistence.CommonScenarioBasedImporter</importerAspect>
+                </scene>
+                <scene name = "cjheapdump">
+                    <supportFileType>cjheapdump</supportFileType>
+                    <importerAspect>com.huawei.deveco.insight.ohos.ability.persistence.CommonScenarioBasedImporter</importerAspect>
+                </scene>
+                <scene name = "rawheap">
+                    <supportFileType>rawheap</supportFileType>
+                    <supportFileType>jsleaklist</supportFileType>
+                    <importerAspect>com.huawei.deveco.insight.ohos.ability.persistence.CommonScenarioBasedImporter</importerAspect>
+                </scene>
+                <scene name = "htrace">
+                    <supportFileType>ftrace</supportFileType>
+                    <supportFileType>htrace</supportFileType>
+                    <supportFileType>sys</supportFileType>
+                    <importerAspect>com.huawei.deveco.insight.ohos.ability.persistence.CommonScenarioBasedImporter</importerAspect>
+                </scene>
+                <scene name = "perfdata">
+                    <supportFileType>perfdata</supportFileType>
+                    <importerAspect>com.huawei.deveco.insight.ohos.ability.persistence.CommonScenarioBasedImporter</importerAspect>
+                </scene>
+                <scene name = "data">
+                    <supportFileType>data</supportFileType>
+                    <importerAspect>com.huawei.deveco.insight.ohos.ability.persistence.CommonScenarioBasedImporter</importerAspect>
+                </scene>
+                <scene name = "nas">
+                    <supportFileType>nas</supportFileType>
+                    <supportFileType>txt</supportFileType>
+                    <importerAspect>com.huawei.deveco.insight.ohos.ability.persistence.CommonScenarioBasedImporter</importerAspect>
+                </scene>
+                <scene name = "acm">
+                    <supportFileType>acm</supportFileType>
+                    <importerAspect>com.huawei.deveco.insight.ohos.ability.persistence.CommonScenarioBasedImporter</importerAspect>
+                </scene>
+                <scene name = "insight">
+                    <supportFileType>insight</supportFileType>
+                    <importerAspect>com.huawei.deveco.insight.ohos.ability.persistence.InsightFileImporter</importerAspect>
+                </scene>
+            </scenes>
+        </template>
+        <!-- jsleaklist的导入模板 -->
+        <template name = "jsleak">
+            <scenes>
+                <scene name = "jsleaklist">
+                    <supportFileType>jsleaklist</supportFileType>
+                    <importerAspect>com.huawei.deveco.insight.ohos.ability.persistence.CommonScenarioBasedImporter</importerAspect>
+                </scene>
+            </scenes>
+        </template>
+        <!-- sourceMap的导入模板 -->
+        <template name = "sourceMap">
+            <scenes>
+                <scene name = "sourceMap">
+                    <supportFileType>json</supportFileType>
+                    <supportFileType>map</supportFileType>
+                    <importerAspect>com.huawei.deveco.insight.ohos.ability.persistence.CommonScenarioBasedImporter</importerAspect>
+                </scene>
+            </scenes>
+        </template>
+        <!-- nameCache的导入模板 -->
+        <template name = "nameCache">
+            <scenes>
+                <scene name = "nameCache">
+                    <supportFileType>json</supportFileType>
+                    <importerAspect>com.huawei.deveco.insight.ohos.ability.persistence.CommonScenarioBasedImporter</importerAspect>
+                </scene>
+            </scenes>
+        </template>
+    </templates>
+
+    <!-- 文件类型对应的检查规则，各模板共享 -->
+    <typeRules>
+        <typeRule type = "htrace">
+            <!-- 300 * 1024 * 1024 -->
+            <recommendedSize>314572800</recommendedSize>
+            <!-- 5000 * 1024 * 1024 -->
+            <limitedSize>5242880000</limitedSize>
+            <maxFileNum>1</maxFileNum>
+        </typeRule>
+        <typeRule type = "nas">
+            <!-- 300 * 1024 * 1024 -->
+            <recommendedSize>314572800</recommendedSize>
+            <!-- 5000 * 1024 * 1024 -->
+            <limitedSize>5242880000</limitedSize>
+            <maxFileNum>1</maxFileNum>
+        </typeRule>
+        <typeRule type = "txt">
+            <!-- 300 * 1024 * 1024 -->
+            <recommendedSize>314572800</recommendedSize>
+            <!-- 5000 * 1024 * 1024 -->
+            <limitedSize>5242880000</limitedSize>
+            <maxFileNum>1</maxFileNum>
+        </typeRule>
+        <typeRule type = "txt">
+            <!-- 300 * 1024 * 1024 -->
+            <recommendedSize>314572800</recommendedSize>
+            <!-- 5000 * 1024 * 1024 -->
+            <limitedSize>5242880000</limitedSize>
+            <maxFileNum>1</maxFileNum>
+        </typeRule>
+        <typeRule type = "txt">
+            <!-- 300 * 1024 * 1024 -->
+            <recommendedSize>314572800</recommendedSize>
+            <!-- 5000 * 1024 * 1024 -->
+            <limitedSize>5242880000</limitedSize>
+            <maxFileNum>1</maxFileNum>
+        </typeRule>
+        <typeRule type = "txt">
+            <!-- 300 * 1024 * 1024 -->
+            <recommendedSize>314572800</recommendedSize>
+            <!-- 5000 * 1024 * 1024 -->
+            <limitedSize>5242880000</limitedSize>
+            <maxFileNum>1</maxFileNum>
+        </typeRule>
+        <typeRule type = "ftrace">
+            <!-- 300 * 1024 * 1024 -->
+            <recommendedSize>314572800</recommendedSize>
+            <!-- 5000 * 1024 * 1024 -->
+            <limitedSize>5242880000</limitedSize>
+            <maxFileNum>1</maxFileNum>
+        </typeRule>
+        <typeRule type = "sys">
+            <!-- 300 * 1024 * 1024 -->
+            <recommendedSize>314572800</recommendedSize>
+            <!-- 5000 * 1024 * 1024 -->
+            <limitedSize>5242880000</limitedSize>
+            <maxFileNum>1</maxFileNum>
+        </typeRule>
+        <typeRule type = "insight">
+            <!-- 200 * 1024 * 1024 -->
+            <recommendedSize>209715200</recommendedSize>
+            <!-- 1000 * 1024 * 1024 -->
+            <limitedSize>1048576000</limitedSize>
+            <maxFileNum>1</maxFileNum>
+        </typeRule>
+        <typeRule type = "heapsnapshot">
+            <!-- 1024 * 1024 * 1024 -->
+            <recommendedSize>1073741824</recommendedSize>
+            <!-- 1.5 * 1024 * 1024 * 1024 -->
+            <limitedSize>1610612736</limitedSize>
+            <maxFileNum>10</maxFileNum>
+        </typeRule>
+        <typeRule type = "cjheapdump">
+            <!-- 1024 * 1024 * 1024 -->
+            <recommendedSize>1073741824</recommendedSize>
+            <!-- 1.5 * 1024 * 1024 * 1024 -->
+            <limitedSize>1610612736</limitedSize>
+            <maxFileNum>10</maxFileNum>
+        </typeRule>
+        <typeRule type = "rawheap">
+            <!-- 1024 * 1024 * 1024 -->
+            <recommendedSize>1073741824</recommendedSize>
+            <!-- 1.5 * 1024 * 1024 * 1024 -->
+            <limitedSize>1610612736</limitedSize>
+            <maxFileNum>10</maxFileNum>
+        </typeRule>
+        <typeRule type = "perfdata">
+            <!-- 1000 * 1024 * 1024 -->
+            <recommendedSize>1048576000</recommendedSize>
+            <!-- 1500 * 1024 * 1024 -->
+            <limitedSize>1572864000</limitedSize>
+            <maxFileNum>1</maxFileNum>
+        </typeRule>
+        <typeRule type = "data">
+            <!-- 1000 * 1024 * 1024 -->
+            <recommendedSize>1048576000</recommendedSize>
+            <!-- 1500 * 1024 * 1024 -->
+            <limitedSize>1572864000</limitedSize>
+            <maxFileNum>1</maxFileNum>
+        </typeRule>
+        <typeRule type = "jsleaklist">
+            <!-- 20 * 1024 * 1024 -->
+            <recommendedSize>20971520</recommendedSize>
+            <!-- 30 * 1024 * 1024 -->
+            <limitedSize>31457280</limitedSize>
+            <maxFileNum>10</maxFileNum>
+        </typeRule>
+        <typeRule type = "acm">
+            <!-- 300 * 1024 * 1024 -->
+            <recommendedSize>314572800</recommendedSize>
+            <!-- 5000 * 1024 * 1024 -->
+            <limitedSize>5242880000</limitedSize>
+            <maxFileNum>1</maxFileNum>
+        </typeRule>
+        <typeRule type = "json">
+            <!-- 500 * 1024 * 1024 -->
+            <recommendedSize>524288000</recommendedSize>
+            <!-- 1024 * 1024 * 1024 -->
+            <limitedSize>1073741824</limitedSize>
+            <maxFileNum>1</maxFileNum>
+        </typeRule>
+        <typeRule type = "map">
+            <!-- 500 * 1024 * 1024 -->
+            <recommendedSize>524288000</recommendedSize>
+            <!-- 1024 * 1024 * 1024 -->
+            <limitedSize>1073741824</limitedSize>
+            <maxFileNum>1</maxFileNum>
+        </typeRule>
+    </typeRules>
+</config>

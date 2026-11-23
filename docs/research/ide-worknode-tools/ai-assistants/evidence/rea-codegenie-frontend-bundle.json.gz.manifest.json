@@ -1,0 +1,10 @@
+{
+  "path": "rea-codegenie-frontend-bundle.json.gz",
+  "uncompressed_bytes": 83304095,
+  "uncompressed_sha256": "e51560c0cf1dd6568c7750dba9d211475166791b01b9debedeefc6004d0c85c9",
+  "compressed_bytes": 14570068,
+  "compressed_sha256": "aebb6619acefde615a65a1b134da3c87f5125f62adc11ad385f25c2136005e2d",
+  "records": 2,
+  "parent_evidence_id": "ev_b9cb6f392b8335647d977ad0b629dbf742d9e2d3cf0ffde2c8db7c3650781b56",
+  "scope": "Four selected extracted CodeChat webview assets; semantic coverage partial"
+}
