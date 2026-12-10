@@ -36,6 +36,19 @@ WorkNode 提供 Windows 10/11 x64 在线安装包。程序源码和离线界面�
 
 设备占用通过操作系统文件锁在各进程间协调。同一设备已有其他 WorkNode 进程、Hypium 或 DevEco 会话时不接管、不终止它；关闭独立窗口只清理该窗口拥有的操作、投屏和录屏，等待录屏保存后退出。
 
+### 独立投屏包的发布自检
+
+独立投屏包只带一部分源码（清单在 `tools/packaging/payload.py`），所以比主程序更容易出现「装得上、起不来」：源码里某个被投屏用到的模块顶层 import 了一个没打包的东西，在开发目录里看不出问题。2026-12-05 出过一次：`config/settings.py` 顶层 import 了 AI 模块，而 AI 模块不在投屏包里，装完一启动就 `ModuleNotFoundError`。
+
+现在有两道检查：
+
+- **构建时**：从入口 `mirror_main.py` 出发把所有 import 走一遍（函数里的 import 也算，用户点到那个功能时就会执行）。项目模块不在发布清单里，或第三方库不在 `requirements-mirror.txt` 的锁定结果里，构建直接失败并列出「缺什么 ← 谁引用的」。写在 `try/except ModuleNotFoundError` 里的可选 import 不算。
+- **安装时**：装完依赖后，把入口启动要导入的模块逐个 import 一遍，失败则安装报错，不会留下一个起不来的安装。
+
+给投屏用到的模块加 import 时如果构建报缺项：补清单或 `requirements-mirror.txt`，或者去掉这条依赖。
+
+启动仍然失败时，程序会弹出对话框并写明日志位置：`%LOCALAPPDATA%\WorkNode\.worknode\logs\mirror-launcher.log`（主程序是同目录的 `launcher.log`）。
+
 ## 在其他电脑安装
 
 1. 复制并运行生成的 EXE；不需要复制源码、虚拟环境或本机设置。
@@ -67,3 +80,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\
 - Python 与依赖：[uv](https://docs.astral.sh/uv/guides/install-python/)，在应用目录创建专用环境。
 - 构建入口：`scripts/build_installer.py`；发布清单和版本：`tools/packaging/release.json`。
 - 发布目录采用白名单收集；构建工具、安装依赖均进行 SHA256 校验；用户数据路径由 `config/runtime_paths.py` 管理。
+- 独立投屏包的发布自检：`tools/packaging/payload.py` 的 `unshipped_dependencies`（纯静态，构建时调用），安装时的导入检查在 `tools/packaging/check_runtime.py`。

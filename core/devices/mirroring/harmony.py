@@ -11,7 +11,6 @@ import uuid
 import zipfile
 
 from .models import MirrorError, MirrorOptions, read_packet
-from .ownership import uitest_daemons
 
 _COMPILE_LOCK = threading.Lock()
 BRIDGE_SOURCE = Path(__file__).resolve().parents[3] / 'tools/device_bridge/HarmonyMirrorBridge.java'
@@ -137,22 +136,3 @@ def probe_harmony(service=None, options=None, timeout=30):
     except (EOFError, MirrorError) as exc:
         detail = result.stderr.decode('utf-8', errors='replace')[-6000:]
         raise MirrorError(f'HarmonyOS 投屏依赖检查失败：{exc}\n{detail}') from exc
-
-
-def assert_unoccupied(service, device):
-    try:
-        output = service.shell(device, ['ps', '-ef'], timeout=12)
-    except RuntimeError as exc:
-        if isinstance(exc.__cause__, subprocess.TimeoutExpired):
-            raise MirrorError('设备 ' + device.serial + ' 的 HDC 命令通道无响应：'
-                '检查 uitest 占用超时（12 秒）。设备列表显示已连接不代表命令可用；'
-                '请确认设备已解锁、无线调试仍开启且连接端口未变化。'
-                '若重新连接后仍超时，可在“HDC 恢复…”中手动重启本机 HDC 服务并重连。') from exc
-        raise MirrorError('无法检查设备 uitest 占用：' + str(exc)) from exc
-    if not output.strip() or '[Fail]' in output or '[Error]' in output:
-        raise MirrorError('无法确认设备 uitest 占用状态，投屏未启动')
-    daemons=uitest_daemons(output)
-    if daemons:
-        owner='；'.join(daemon.description for daemon in daemons[:3])
-        raise MirrorError(f'设备 {device.serial} 的 UITest 正被占用：{owner}。'
-                          '请等待或先停止对应测试/投屏，再启动 WorkNode 投屏。')

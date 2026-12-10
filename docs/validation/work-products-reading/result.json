@@ -2,9 +2,9 @@
   "light": {
     "before": {
       "x": 445,
-      "y": 299,
+      "y": 260,
       "width": 966,
-      "height": 570,
+      "height": 609,
       "columns": [
         240,
         968
@@ -22,9 +22,9 @@
     },
     "restored": {
       "x": 445,
-      "y": 299,
+      "y": 260,
       "width": 966,
-      "height": 570,
+      "height": 609,
       "columns": [
         240,
         968
@@ -40,9 +40,9 @@
   "dark": {
     "before": {
       "x": 445,
-      "y": 299,
+      "y": 260,
       "width": 966,
-      "height": 570,
+      "height": 609,
       "columns": [
         240,
         968
@@ -60,9 +60,9 @@
     },
     "restored": {
       "x": 445,
-      "y": 299,
+      "y": 260,
       "width": 966,
-      "height": 570,
+      "height": 609,
       "columns": [
         240,
         968

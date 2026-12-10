@@ -109,7 +109,7 @@ def analysis_options(config, choices):
     options.update(provider=provider, allowed_tools=[], disallowed_tools=['Write', 'Edit', 'MultiEdit', 'Bash'],
         mcp_servers=[], skills=[], add_dirs=[], system_prompt_preset=None, enable_hypium=False,
         enable_user_tool=False, enable_actions=False, enable_code_analysis=False, enable_ask_user=False,
-        enable_history=False, enable_harmony_docs=False, spec_review_enabled=False,
+        enable_history=False, enable_harmony_docs=False, enable_agent_memory=False, spec_review_enabled=False,
         continue_conversation=False, permission_mode='dontAsk', system_prompt=SYSTEM_PROMPT,
         max_turns=resolved.max_turns or 6)
     return options

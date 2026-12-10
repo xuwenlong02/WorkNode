@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from core.ai_module.external_mcp import normalize_servers
 
 BUILTIN_NAMES = {'hypium', 'harmony_docs', 'user', 'worknode', 'actions', 'ai_actions',
-                 'code_analysis', 'codegraph-mcp', 'context_history'}
+                 'code_analysis', 'codegraph-mcp', 'context_history', 'agentmemory'}
 
 
 def split_command(text):

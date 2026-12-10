@@ -714,6 +714,7 @@ class AIConfigDialog(QDialog):
         self._builtin_mcp_checks = {}
         self._builtin_mcp_test_buttons = {}
         entries = [
+            ('agentmemory', 'agent_memory_enable', 'enable_agent_memory', '项目记忆（agentmemory）', '记住本项目以往会话的工具操作、决定和结论，新会话自动带入近期记录，运行过程自动记录；按项目隔离、只存本机。需要 Node.js 20+，首次启用时自动安装组件'),
             ('codegraph-mcp', 'code_analysis_enable', 'enable_code_analysis', '代码知识图谱（开发阶段，默认关闭）', '按项目手动启用；符号、调用链、继承和变更影响；在上下文图谱页查看覆盖和验证'),
             ('hypium', 'hypium_enable', 'enable_hypium', '鸿蒙设备测试', '需要本机 hypium / hdc；按用例操作和截图验收'),
             ('harmony_docs', 'harmony_docs_enable', 'enable_harmony_docs', '鸿蒙接口与资料', '查询已安装 SDK 声明和版本；按需检索/读取官方资料，不接入 CodeGenie 私有账号'),
@@ -744,6 +745,18 @@ class AIConfigDialog(QDialog):
         info = QLabel('所有内建服务均按需公开工具定义，无需重复添加。')
         info.setWordWrap(True)
         hb.addWidget(info)
+        # 项目记忆服务的状态：没就绪时这里写明原因（缺 Node.js / 组件安装失败 / 还在启动）
+        self.memory_status = QLabel()
+        self.memory_status.setWordWrap(True)
+        self.memory_status.setObjectName('agentMemoryStatus')
+        memory_check = QPushButton('检查记忆服务')
+        memory_check.setAutoDefault(False)
+        memory_check.clicked.connect(self._refresh_memory_status)
+        memory_row = QHBoxLayout()
+        memory_row.addWidget(self.memory_status, 1)
+        memory_row.addWidget(memory_check)
+        hb.addLayout(memory_row)
+        self._refresh_memory_status()
         lay.addWidget(CollapsibleSection(f'内建 MCP · {len(entries)} 项',hypium_box))
         lay.addSpacing(8)
 
@@ -774,6 +787,34 @@ class AIConfigDialog(QDialog):
         self._hook_dirty(self.user_tool_enable)
         self._hook_dirty(self.code_analysis_enable)
         self._pages["MCP"] = w
+
+    def _refresh_memory_status(self) -> None:
+        """项目记忆服务（agentmemory）此刻的状态；只读进程内的状态，不发起网络请求。"""
+        try:
+            from core.ai_module.mcp.agent_memory.service import memory_service
+            status = memory_service().status()
+        except Exception as exc:  # noqa: BLE001 - 状态只是提示
+            self.memory_status.setText(f'项目记忆服务：状态未知（{exc}）')
+            return
+        state, detail = status['state'], status.get('detail') or ''
+        if state == 'ready':
+            text = f'项目记忆服务：已就绪（{status["url"]}，agentmemory {status["tools"]}，数据在 {status["root"]}）'
+        elif state == 'starting':
+            text = '项目记忆服务：正在安装组件并启动…（首次要下载引擎，一两分钟；完成后新发起的 AI 运行自动带上记忆）'
+        elif state == 'unavailable':
+            text = f'项目记忆服务：不可用 — {detail or "本机缺少 Node.js 20+ 或 npm"}。装好 Node.js 后重启 WorkNode 即可。'
+        elif state == 'error':
+            text = f'项目记忆服务：启动失败 — {detail}'
+        elif state == 'stopping':
+            text = '项目记忆服务：正在停止…'
+        else:
+            text = '项目记忆服务：尚未启动（WorkNode 启动时在后台启动）'
+        self.memory_status.setText(text)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if getattr(self, 'memory_status', None) is not None:
+            self._refresh_memory_status()
 
     def _open_mcp_tester(self, name, *, builtin_field='', external_row=None):
         from copy import deepcopy
@@ -1008,12 +1049,21 @@ class AIConfigDialog(QDialog):
         reset_handoff.setMinimumHeight(32)
         reset_handoff.clicked.connect(lambda: self.auto_handoff_tokens.setValue(DEFAULT_AUTO_HANDOFF_TOKENS))
         handoff_form.addRow('', reset_handoff)
+        self.agent_memory_handoff = QCheckBox('上下文过大时用项目记忆交接（旧会话的记录完整时不生成摘要）')
+        self.agent_memory_handoff.setObjectName('agentMemoryHandoff')
+        self.agent_memory_handoff.setMinimumHeight(32)
+        self.agent_memory_handoff.setToolTip(
+            '开启：旧会话的过程已经记在项目记忆里时，到阈值直接带记忆开新会话，不调模型生成摘要；\n'
+            '记录不完整（功能启用之前的旧会话等）时仍然生成摘要。关闭：一律生成摘要。')
+        handoff_form.addRow(self.agent_memory_handoff)
         hint = QLabel(f'默认 {DEFAULT_AUTO_HANDOFF_TOKENS:,} token；设为 0 关闭。\n'
                       '点击上方“应用”保存到当前项目，下一次请求生效，无需重启。\n'
-                      '已在执行的请求不受影响。交接会调用模型生成摘要，原历史保留；此设置不改变模型的上下文容量。')
+                      '已在执行的请求不受影响。交接会开启新会话，原历史保留；此设置不改变模型的上下文容量。\n'
+                      '「MCP」页的项目记忆开启且旧会话记录完整时，交接直接带记忆、不生成摘要。')
         hint.setWordWrap(True)
         handoff_form.addRow(hint)
         self._hook_dirty(self.auto_handoff_tokens)
+        self._hook_dirty(self.agent_memory_handoff)
         form.addRow(handoff)
         self.max_turns = QSpinBox(); self.max_turns.setRange(0, 999); self.max_turns.setToolTip("0 = 无限")
         form.addRow("max_turns (0=无限):", self.max_turns)
@@ -1154,6 +1204,7 @@ class AIConfigDialog(QDialog):
             self._fill_env(cfg.env_vars)
         if page in (None, '会话'):
             self.auto_handoff_tokens.setValue(cfg.auto_handoff_tokens)
+            self.agent_memory_handoff.setChecked(getattr(cfg, 'agent_memory_handoff', True))
             self.max_turns.setValue(cfg.max_turns if cfg.max_turns else 0)
             self.max_budget.setValue(cfg.max_budget_usd or 0)
             self.continue_cv.setChecked(cfg.continue_conversation)
@@ -1299,6 +1350,7 @@ class AIConfigDialog(QDialog):
         cfg.include_project_tree = self.include_project_tree.isChecked()
         cfg.tool_output_limit = self.tool_output_limit.value()
         cfg.auto_handoff_tokens = self.auto_handoff_tokens.value()
+        cfg.agent_memory_handoff = self.agent_memory_handoff.isChecked()
         cfg.skill_descriptions = {
             name: self._skill_desc_edits[name].text().strip()
             for name in self._skill_checks

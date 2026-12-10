@@ -33,7 +33,7 @@ class CompletionTests(unittest.TestCase):
             panel._workspace = SimpleNamespace(key='test'); panel._main_window = object()
             panel.editor = SimpleNamespace(document_text=lambda: raw)
             panel._build_system_prompt = lambda *a, **kw: 'constraints'
-            panel.ai_assistant = SimpleNamespace(add_run=lambda _: None, remove_run=lambda _: None)
+            panel.ai_assistant = SimpleNamespace(add_run=lambda *a, **k: None, remove_run=lambda *a, **k: None)
             panel.ai_output_signal = SimpleNamespace(emit=lambda _: None)
             calls = []
             def dispatch(*a, **kw): calls.append(kw); return 'run'

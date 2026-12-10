@@ -1,21 +1,54 @@
 """Native widgets only: no WebEngine, devices, video agents or model calls."""
 import os
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+import sys
 from types import SimpleNamespace
 from contextlib import nullcontext
+from dataclasses import replace
 from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QColor, QImage
-from PyQt6.QtWidgets import QApplication, QComboBox, QLabel
+from PyQt6.QtWidgets import QApplication, QComboBox, QLabel, QMessageBox
 from core.devices import DeviceRef
 from ui.device_manager import DeviceManagerPanel
-from ui.components.device_mirror_panel import DeviceMirrorPanel
+from ui.components.device_mirror_panel import DeviceMirrorPanel, free_device_uitest
 from ui.components.mirror_canvas import MirrorCanvas
 from ui.components.screenshot_dialog import ScreenshotDialog
 from core.devices.mirroring import Frame
+from core.devices.mirroring.models import REASON_UITEST_OCCUPIED, MirrorEvent
+from core.devices.mirroring.ownership import list_uitest_daemons
+
+SHARED_DAEMON = 'uitest start-daemon singleness'
+
+
+class OccupiedPhone:
+    """假设备上的 uitest 守护进程：``kill`` 之后消失（``immortal`` 里的杀不掉）。"""
+
+    def __init__(self, *daemons):
+        self.daemons = dict(daemons)
+        self.immortal = set()
+        self.kills = []
+
+    def shell(self, device, args, timeout=20):
+        if args[0] == 'ps':
+            return ('UID PID PPID C STIME TTY TIME CMD\n' + ''.join(
+                f'shell {pid} 1 0 19:24:31 ? 00:00:03 {command}\n'
+                for pid, command in self.daemons.items()))
+        assert args[0] == 'kill', args
+        self.kills.append(tuple(args))
+        for pid in args[2:]:
+            if pid not in self.immortal:
+                self.daemons.pop(pid, None)
+        return ''
+
+
+def hypium_module(session):
+    """把 ``hypium_session()`` 会看到的那张表换成给定的会话管理器。"""
+    return patch.dict(sys.modules, {'core.ai_module.mcp.hypium_tool.driver_manager':
+                                    SimpleNamespace(get_driver_manager=lambda: session)})
 
 
 class DevicePageTests(unittest.TestCase):
@@ -413,6 +446,39 @@ class DevicePageTests(unittest.TestCase):
             mode='embedded', message='ready', latest_frame=Frame(2,1,6,bytes([value])*6),
             stop=Mock(), send_input=Mock())
 
+    def test_wake_unlock_button_runs_the_session_action_and_shows_its_result(self):
+        self.service.discover.return_value = [self.device]
+        self.panel.set_workspace('project-A')
+        self.refresh()
+        self.assertFalse(self.panel.wake_button.isEnabled())
+        session = self._ready_session(self.device, 10)
+        session.wake_unlock = Mock(return_value='屏幕已唤醒并解锁')
+        self.manager.sessions.return_value = (session,)
+        self.panel.on_show()
+        self.assertTrue(self.panel.wake_button.isEnabled())
+        from PyQt6.QtWidgets import QGridLayout
+        grid = self.panel.home.parentWidget().layout().itemAt(0)
+        self.assertIsInstance(grid, QGridLayout)
+        self.assertEqual(grid.getItemPosition(grid.indexOf(self.panel.wake_button)), (3, 0, 1, 2))
+        self.assertEqual(grid.getItemPosition(grid.indexOf(self.panel.hover_button)), (4, 0, 1, 2))
+        self.panel.wake_unlock()
+        session.wake_unlock.assert_not_called()   # 设备 I/O 不在界面线程
+        self.assertFalse(self.panel.wake_button.isEnabled(), '执行期间不能重复点击')
+        self.assertIn('正在唤醒并解锁', self.panel.status.text())
+        fn, success, _ = self.jobs.pop(0)
+        success(fn())
+        session.wake_unlock.assert_called_once_with()
+        self.assertIn('屏幕已唤醒并解锁 · ' + self.device.serial, self.panel.status.text())
+        self.assertTrue(self.panel.wake_button.isEnabled())
+        # 失败原因原样显示在状态栏
+        session.wake_unlock.side_effect = ValueError('屏幕没有唤醒，请在手机上按电源键')
+        self.panel.wake_unlock()
+        fn, _, failure = self.jobs.pop(0)
+        with self.assertRaisesRegex(ValueError, '没有唤醒'):
+            fn()
+        failure('屏幕没有唤醒，请在手机上按电源键')
+        self.assertIn('没有唤醒', self.panel.status.text())
+
     def test_single_device_preview_returns_after_navigation_and_workspace_change(self):
         self.service.discover.return_value = [self.device]
         self.panel.set_workspace('project-A')
@@ -627,6 +693,235 @@ class DevicePageTests(unittest.TestCase):
         with patch.object(self.panel.terminal,'close_workspace') as close:
             self.panel.close_workspace('project-A')
         close.assert_called_once_with('project-A')
+
+    # ---- 强制释放设备（设备 UITest 被占用，投屏起不来）----
+
+    def answer(self, text):
+        """替用户点确认框上的某个按钮（offscreen 下 exec 不会自己返回）；返回被问到的确认框。"""
+        boxes=[]
+        def press(box):
+            boxes.append(box)
+            next(button for button in box.buttons() if button.text()==text).click()
+            return 0
+        patcher=patch.object(QMessageBox,'exec',press)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return boxes
+
+    def occupied(self, *daemons, daemon=SHARED_DAEMON):
+        """刷新出一台鸿蒙设备，设备上有一个占着 UITest 的进程（PID 24396）。"""
+        phone=OccupiedPhone(*daemons) if daemons else OccupiedPhone(('24396',daemon))
+        self.service.discover.return_value=[self.device]
+        self.service.shell.side_effect=phone.shell
+        self.refresh()
+        return phone
+
+    def fail_with(self, message, reason=''):
+        """当前投屏会话失败，界面上收到这条失败。"""
+        session=self._ready_session(self.device,10)
+        self.panel._session=session
+        self.manager.sessions.return_value=(session,)
+        self.panel._from_mirror(MirrorEvent('state',session.id,self.device.key,'failed',message,reason=reason))
+        session.state='failed'   # 真会话在发出失败事件之前 state 就已经是 failed
+
+    def test_force_release_is_a_button_for_an_idle_harmony_device(self):
+        button=self.panel.uitest_release_button
+        self.assertEqual(button.text(),'强制释放设备…')
+        grid=self.panel.controls_panel.layout().itemAt(0)
+        self.assertEqual(grid.getItemPosition(grid.indexOf(button)),(2,0,1,2))
+        self.assertFalse(button.isEnabled(),'还没有设备')
+        self.service.discover.return_value=[self.device,DeviceRef('android','two')]
+        self.refresh()
+        self.assertTrue(button.isEnabled())
+        self.panel.devices.setCurrentIndex(1)
+        self.assertFalse(button.isEnabled(),'uitest 占用是鸿蒙设备的事')
+        self.panel.devices.setCurrentIndex(0)
+        session=self._ready_session(self.device,10)
+        self.manager.sessions.return_value=(session,)
+        self.panel.on_show()
+        self.assertFalse(button.isEnabled(),'投屏开着时不许结束投屏自己的进程')
+
+    def test_force_release_lists_asks_then_stops_the_occupants(self):
+        phone=self.occupied()
+        boxes=self.answer('强制结束')
+        self.panel.release_uitest()
+        self.assertIn('正在检查设备 UITest 占用',self.panel.status.text())
+        self.assertFalse(self.panel.uitest_release_button.isEnabled(),'执行期间不能重复点击')
+        fn,success,_=self.jobs.pop(0)
+        success(fn())
+        box=boxes[0]
+        self.assertEqual(box.windowTitle(),'设备 UITest 被占用')
+        self.assertIn(self.device.serial,box.text())
+        self.assertIn('DevEco 投屏或 Hypium/uitest 会话（PID 24396）',box.informativeText())
+        self.assertIn('强制结束这些进程？正在进行的 UI 测试或 DevEco 投屏会被中断',box.informativeText())
+        self.assertNotIn('WorkNode 自己上一次投屏',box.informativeText())
+        self.assertEqual(sorted(button.text() for button in box.buttons()),['取消','强制结束'])
+        self.assertEqual(phone.kills,[],'设备 I/O 不在界面线程：确认之后才去结束')
+        self.assertIn('正在结束设备上的 UITest 进程',self.panel.status.text())
+        fn,success,_=self.jobs.pop(0)
+        success(fn())
+        self.assertEqual(phone.kills,[('kill','-9','24396')])
+        self.assertIn('已结束 1 个占用 UITest 的进程（DevEco 投屏或 Hypium/uitest 会话（PID 24396））',
+                      self.panel.status.text())
+        self.assertTrue(self.panel.uitest_release_button.isEnabled())
+        self.manager.start.assert_not_called()  # 手动释放不自动起投屏
+
+    def test_the_dialog_points_out_worknode_own_leftovers(self):
+        own='uitest start-daemon singleness --extension-name libworknode_cast_00112233445566aa.z.so'
+        self.occupied(('24396',SHARED_DAEMON),('24400',own))
+        boxes=self.answer('强制结束')
+        self.panel.release_uitest()
+        fn,success,_=self.jobs.pop(0)
+        success(fn())
+        text=boxes[0].informativeText()
+        self.assertEqual(text.count('• '),2)
+        self.assertIn('UITest 扩展 libworknode_cast_00112233445566aa.z.so（PID 24400）',text)
+        self.assertIn('是 WorkNode 自己上一次投屏没退干净留下的',text)
+
+    def test_declining_leaves_the_device_alone(self):
+        phone=self.occupied()
+        boxes=self.answer('取消')
+        self.panel.release_uitest(retry=True)
+        fn,success,_=self.jobs.pop(0)
+        success(fn())
+        self.assertEqual(len(boxes),1)
+        self.assertEqual(phone.kills,[])
+        self.assertEqual(self.jobs,[])
+        self.assertTrue(self.panel.uitest_release_button.isEnabled())
+        self.manager.start.assert_not_called()
+
+    def test_being_blocked_by_an_occupant_offers_to_release_and_start_again(self):
+        phone=self.occupied()
+        boxes=self.answer('强制结束并启动投屏')
+        message=(f'设备 {self.device.serial} 的 UITest 正被占用：DevEco 投屏或 Hypium/uitest 会话（PID 24396）。'
+                 '请等待或先停止对应测试/投屏，再启动 WorkNode 投屏；确认没有测试在跑，可用「强制释放设备」结束它。')
+        self.fail_with(message,reason=REASON_UITEST_OCCUPIED)
+        self.assertIn(message,self.panel.status.text())
+        self.assertEqual(self.panel.mirror_button.text(),'启动投屏')
+        fn,success,_=self.jobs.pop(0)
+        success(fn())
+        self.assertIn('强制结束后启动投屏？',boxes[0].informativeText())
+        self.assertEqual(sorted(button.text() for button in boxes[0].buttons()),['取消','强制结束并启动投屏'])
+        self.assertEqual(phone.kills,[])
+        fn,success,_=self.jobs.pop(0)
+        success(fn())
+        self.assertEqual(phone.kills,[('kill','-9','24396')])
+        self.assertIn('正在启动投屏',self.panel.status.text())
+        self.manager.start.assert_called_once()  # 结束后自动重试
+
+    def test_a_blocked_start_reported_by_the_bridge_offers_the_release_too(self):
+        self.occupied()
+        self.answer('强制结束并启动投屏')
+        # 投屏桥接（Java）启动时自己复查到的占用没有结构化原因，只有同一句话
+        self.fail_with(f'设备 {self.device.serial} 的 UITest 正被占用：UITest 扩展 perfmonitor_260608.so（PID 31）。'
+                       '请等待或先停止对应测试/投屏，再启动 WorkNode 投屏。')
+        self.assertEqual(len(self.jobs),1)
+
+    def test_other_failures_do_not_offer_a_release(self):
+        self.fail_with('HarmonyOS 投屏桥接提前退出',reason='')
+        self.assertEqual(self.jobs,[])
+
+    def test_nothing_to_release_just_starts_the_mirror(self):
+        phone=self.occupied()
+        phone.daemons.clear()
+        boxes=self.answer('强制结束并启动投屏')
+        self.panel.release_uitest(retry=True)
+        fn,success,_=self.jobs.pop(0)
+        success(fn())
+        self.assertEqual(boxes,[],'没有占用就不弹确认框')
+        self.manager.start.assert_called_once()
+        self.panel._session=None
+        self.panel.release_uitest()
+        fn,success,_=self.jobs.pop(0)
+        success(fn())
+        self.assertIn('设备上没有占用 UITest 的进程',self.panel.status.text())
+        self.assertEqual(self.manager.start.call_count,1)  # 手动释放不自动起投屏
+
+    def test_occupants_that_survive_are_reported_and_the_mirror_is_not_retried(self):
+        phone=self.occupied()
+        phone.immortal.add('24396')
+        self.answer('强制结束并启动投屏')
+        self.panel.release_uitest(retry=True)
+        fn,success,_=self.jobs.pop(0)
+        success(fn())
+        fn,success,_=self.jobs.pop(0)
+        success(fn())
+        self.assertEqual(phone.kills,[('kill','-9','24396')])
+        self.assertIn('没能全部结束，设备上还占着：DevEco 投屏或 Hypium/uitest 会话（PID 24396）',
+                      self.panel.status.text())
+        self.manager.start.assert_not_called()
+
+    def test_an_ai_run_in_this_process_blocks_the_release(self):
+        phone=self.occupied()
+        self.answer('强制结束')
+        with hypium_module(SimpleNamespace(release=lambda:False)):
+            self.panel.release_uitest()
+            fn,success,_=self.jobs.pop(0)
+            success(fn())
+            fn,_,failure=self.jobs.pop(0)
+            with self.assertRaisesRegex(RuntimeError,'AI 运行正在通过 hypium'):
+                fn()
+        failure('AI 运行正在通过 hypium 使用这台设备：等它结束或先停止 AI 运行，再强制释放')
+        self.assertEqual(phone.kills,[])
+        self.assertIn('AI 运行正在通过 hypium',self.panel.status.text())
+        self.assertTrue(self.panel.uitest_release_button.isEnabled())
+
+    def test_the_release_makes_this_process_hypium_session_let_go_first(self):
+        phone=self.occupied()
+        calls=[]
+        session=SimpleNamespace(release=lambda:calls.append('release') or True)
+        daemons=list_uitest_daemons(self.service,self.device)
+        with hypium_module(session):
+            result=free_device_uitest(self.service,self.device,daemons)
+        self.assertEqual(calls,['release'])
+        self.assertTrue(result.ok)
+        self.assertEqual(phone.kills,[('kill','-9','24396')])
+        self.assertEqual(phone.daemons,{})
+
+    def test_a_process_that_never_loaded_hypium_does_not_import_it_for_the_release(self):
+        self.occupied()
+        with patch.dict(sys.modules):
+            sys.modules.pop('core.ai_module.mcp.hypium_tool.driver_manager',None)
+            daemons=list_uitest_daemons(self.service,self.device)
+            self.assertTrue(free_device_uitest(self.service,self.device,daemons).ok)
+            self.assertNotIn('core.ai_module.mcp.hypium_tool.driver_manager',sys.modules,
+                             '独立投屏窗口为一个「有没有连接」的判断把整套 AI 模块拉起来不值当')
+
+    def test_no_second_prompt_right_after_an_automatic_retry(self):
+        self.occupied()
+        self.answer('强制结束并启动投屏')
+        self.fail_with('设备 one 的 UITest 正被占用：占着',reason=REASON_UITEST_OCCUPIED)
+        fn,success,_=self.jobs.pop(0)
+        success(fn())
+        fn,success,_=self.jobs.pop(0)
+        success(fn())
+        retried=self.panel._session       # 自动重试起的新会话（manager.start 的桩）
+        # 占用方立刻又把进程起回来了：重试又被拦，报错照常显示，但不再连着弹第二个确认框
+        self.manager.sessions.return_value=()
+        self.fail_with('设备 one 的 UITest 正被占用：又占着',reason=REASON_UITEST_OCCUPIED)
+        self.assertIn('又占着',self.panel.status.text())
+        self.assertEqual(self.jobs,[])
+        self.assertIsNot(self.panel._session,retried)
+        # 过了这一阵子再被拦，照常询问
+        self.panel._uitest_retried_at=0
+        self.fail_with('设备 one 的 UITest 正被占用：第三次',reason=REASON_UITEST_OCCUPIED)
+        self.assertEqual(len(self.jobs),1)
+
+    def test_release_is_ignored_while_a_device_job_runs_or_the_device_is_offline(self):
+        phone=self.occupied()
+        self.answer('取消')
+        self.panel.release_uitest()
+        self.assertFalse(self.panel.uitest_release_button.isEnabled(),'上一项还没做完')
+        self.panel.release_uitest()
+        self.assertEqual(len(self.jobs),1,'不叠加设备操作')
+        fn,success,_=self.jobs.pop(0)
+        success(fn())
+        self.assertTrue(self.panel.uitest_release_button.isEnabled())
+        self.panel._set_devices((replace(self.device,state='offline'),))
+        self.assertFalse(self.panel.uitest_release_button.isEnabled())
+        self.panel.release_uitest()
+        self.assertEqual(self.jobs,[])
+        self.assertEqual(phone.kills,[])
 
 
 if __name__ == '__main__':

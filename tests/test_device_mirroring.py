@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from core.devices.models import DeviceRef
 from core.devices.mirroring import Frame, MirrorError, MirrorManager, MirrorOptions
-from core.devices.mirroring.harmony import assert_unoccupied
+from core.devices.mirroring.ownership import assert_unoccupied
 from core.devices.mirroring.harmony import bridge_paths
 from core.devices.mirroring.models import MAX_PACKET, read_packet
 

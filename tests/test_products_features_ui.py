@@ -8,16 +8,21 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QApplication, QDialog, QWidget
 
 from core.documents.file_templates import inspect_template
-from core.project.product_document_sources import save_directory_selection
 from tests.test_code_map import sample
 from ui.work_products.code_map_page import CodeMapPage
 from ui.work_products.panel import PAGE_DEFS, WorkProductsPanel
-from ui.work_products.template_page import TemplateFilesPage
+from core.documents.template_tasks import plan_jobs
+from core.project.product_settings import product_output_dir
+from ui.components.template_generate_dialog import TemplateGenerateDialog
+from ui.work_products.artifacts_page import ArtifactsPage
+from ui.work_products.doc_page import DocPageWidget
 from tests.test_work_products_files import FakePreview, FakeRunner, synchronous_document_scan
+
+synchronous_scan = synchronous_document_scan   # 对话框的后台读取桩与目录扫描桩同一个形状：(work, done, failed)
 
 
 class FakeCanvas(QWidget):
@@ -46,6 +51,16 @@ class FakeFileHost(QWidget):
     def preview_file(self, path): pass
 
 
+class QueueRunner(FakeRunner):
+    """把每一条排进来的请求都记下来（共享运行器会把同会话的任务排队）。"""
+    def __init__(self):
+        super().__init__()
+        self.requests = []
+    def run(self, **kwargs):
+        self.requests.append(kwargs)
+        return True
+
+
 def snapshot():
     return dict(sample(),files=2,symbols=3,diagnostics=[],unsupported=[],engine='test LSP')
 
@@ -58,9 +73,34 @@ class ProductFeatureUiTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        self.root = Path(temporary.name).resolve()
         self.other = self.root/'other'
         self.other.mkdir()
+
+    def file(self, relative, text):
+        path = self.root/relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding='utf-8')
+        return path
+
+    def doc_page(self, runner):
+        """真实文档页（需求页），预览与目录扫描换成假件。"""
+        self.enterContext(patch('ui.work_products.doc_page.MarkdownPreview', FakePreview))
+        self.enterContext(patch('ui.work_products.document_loader.run_cpu', side_effect=synchronous_scan))
+        page = DocPageWidget('requirements', ai_runner=runner, editor_factory=FakeFileHost)
+        self.addCleanup(page.shutdown)
+        page.set_project(str(self.root), 'project')
+        return page
+
+    def artifacts_page(self, runner):
+        self.enterContext(patch('ui.work_products.doc_page.run_cpu', return_value=None))
+        self.enterContext(patch('ui.work_products.artifacts_page.MarkdownPreview', FakePreview))
+        self.enterContext(patch('ui.pr_review_panel.MarkdownPreview', FakePreview))
+        self.enterContext(patch('ui.work_products.pr_loader.PrLoader.start', return_value=None))
+        page = ArtifactsPage(ai_runner=runner)
+        self.addCleanup(page.close)
+        page.set_project(str(self.root), 'project')
+        return page
 
     def test_map_project_change_ignores_old_async_result_and_old_web_actions(self):
         jobs = []
@@ -205,152 +245,133 @@ class ProductFeatureUiTests(unittest.TestCase):
         self.assertIn('AI 输出', page.details.toPlainText())
         self.assertIs(page.info_tabs.currentWidget(), page.details)
 
-    def test_template_generation_uses_original_assistant_and_loads_current_requirements_on_send(self):
-        source = self.root/'template.md'
-        source.write_text('# 模板\n旧内容',encoding='utf-8')
-        runner = FakeRunner()
-        runner.cancelled = False
-        page = TemplateFilesPage(ai_runner=runner, editor_factory=FakeFileHost)
-        self.addCleanup(page.close)
-        page.set_project(str(self.root))
-        page._loaded(inspect_template(source))
-        page._sync()
-        page.instructions.setPlainText('生成新报告')
-        self.assertTrue(page.generate_button.isEnabled())
-        self.assertEqual(page.splitter.count(), 2)
-        self.assertTrue(page.editor.read_only)
-        output = Path(page.output_path.text())
-        self.assertEqual(output.parent, self.root / '.worknode/files/generate')
-        self.assertEqual(page.directory_picker.refresh(), (str(output.parent.resolve()),))
-        with patch.object(page.ai_assistant, 'request_execution') as request:
-            page.generate()
-        self.assertFalse(hasattr(runner, 'request'))
-        self.assertFalse(output.exists())
-        page.instructions.setPlainText('执行时的最新任务要求')
-        with patch('ui.work_products.template_page.MarkdownPreview', FakePreview):
-            request.call_args.args[1]('补充要求', 'plan', {'provider': 'claude', 'effort': 'high'})
-        self.assertIn('执行时的最新任务要求', runner.request['prompt'])
-        self.assertIn('补充要求', runner.request['prompt'])
-        self.assertEqual(runner.request['provider'], 'claude')
-        self.assertEqual(runner.request['permission_mode'], 'plan')
-        self.assertTrue(runner.request['readonly_task'])
-        self.assertEqual(runner.request['max_turns'], 60,
-                         '模板生成必须有轮数上限（真机事故：无上限 run 死循环跑整夜）')
-        runner.request['on_result'](json.dumps({'replacements': [{'id': 'document', 'value': '# 新报告\n新内容'}]}))
-        with patch('ui.work_products.template_page.run_cpu', side_effect=synchronous_document_scan):
-            runner.request['on_finished'](0, '')
-        self.assertEqual(output.read_text(encoding='utf-8'), '# 新报告\n新内容')
-        self.assertEqual(source.read_text(encoding='utf-8'),'# 模板\n旧内容')
-        self.assertEqual(page.file_list.count(), 1)
-        self.assertEqual(page.editor.path, str(output))
-        self.assertFalse(page.editor.read_only)
-        page.set_project(str(self.other))
-        self.assertIsNone(page._template)
-        self.assertEqual(page.file_list.count(), 0)
+    def test_dialog_lists_templates_reads_them_and_plans_one_file_per_template(self):
+        # 2026-12-08 用户原话「可以一次参考多个模板文件，生成多个文件，生成的文档默认放在项目根目录的
+        # output 目录」：勾选多个模板 → 每个模板一个输出文件，都放产出目录
+        templates = [self.file('.worknode/files/generate/报告.md', '# 报告\n旧内容'),
+                     self.file('.worknode/files/generate/清单.csv', 'name,value\nx,1'),
+                     self.file('.worknode/files/generate/说明.txt', '说明')]
+        self.file('output/旧产出.md', '# 旧产出')
+        dialog = TemplateGenerateDialog(str(self.root), worker=synchronous_scan)
+        self.addCleanup(dialog.close)
+        self.assertEqual(dialog.file_list.count(), 3, '模板目录当前层的模板文件；产出目录里的文件不算模板')
+        self.assertFalse(dialog.generate_button.isEnabled())
+        self.assertEqual(dialog.output_path.text(), str(self.root/'output'))
+        dialog.file_list.set_checked_paths([str(templates[0]), str(templates[1])])
+        self.assertTrue(dialog.generate_button.isEnabled(), '同步读取完成后就能生成')
+        self.assertIn('报告-生成-', dialog.summary.text())
+        self.assertIn('清单-生成-', dialog.summary.text())
+        dialog.instructions.setPlainText('生成新报告')
+        dialog.generate_button.click()
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted)
+        jobs = dialog.jobs()
+        self.assertEqual([Path(job.template.path) for job in jobs], templates[:2])
+        self.assertEqual({Path(job.destination).parent for job in jobs}, {self.root/'output'})
+        self.assertEqual({Path(job.destination).suffix for job in jobs}, {'.md', '.csv'})
+        self.assertEqual(dialog.instruction(), '生成新报告')
 
-    def test_cancel_or_stop_template_task_writes_nothing(self):
-        source = self.root/'template.md'
-        source.write_text('old',encoding='utf-8')
-        runner = FakeRunner()
-        runner.cancelled = False
-        page = TemplateFilesPage(ai_runner=runner, editor_factory=FakeFileHost)
-        self.addCleanup(page.close)
-        page.set_project(str(self.root))
-        page._loaded(inspect_template(source))
-        page.instructions.setPlainText('new')
-        with patch.object(page.ai_assistant, 'request_execution') as request:
-            page.generate()
-        self.assertFalse(Path(page.output_path.text()).exists())
-        self.assertFalse(hasattr(runner, 'request'))
-        with patch('ui.work_products.template_page.MarkdownPreview', FakePreview):
-            request.call_args.args[1]('', 'plan', {'provider': 'chatgpt'})
-        runner.request['on_result'](json.dumps({'replacements': [{'id': 'document', 'value': 'new'}]}))
-        runner.is_running = True
-        runner.stop = Mock(side_effect=lambda: setattr(runner, 'cancelled', True))
-        page.shutdown()
-        runner.stop.assert_called_once_with()
-        runner.request['on_finished'](0, '')
-        self.assertFalse(Path(page.output_path.text()).exists())
+    def test_dialog_refuses_unread_templates_and_lets_the_project_pick_another_output_folder(self):
+        broken = self.root/'.worknode/files/generate/broken.docx'
+        broken.parent.mkdir(parents=True)
+        broken.write_bytes(b'not a word document')
+        good = self.file('.worknode/files/generate/报告.md', '# 报告')
+        dialog = TemplateGenerateDialog(str(self.root), worker=synchronous_scan)
+        self.addCleanup(dialog.close)
+        dialog.file_list.set_checked_paths([str(broken), str(good)])
+        self.assertIn('读取失败', dialog.summary.text())
+        self.assertFalse(dialog.generate_button.isEnabled(), '有一个模板读不出来就不能生成')
+        dialog.file_list.set_checked_paths([str(good)])
+        self.assertTrue(dialog.generate_button.isEnabled())
+        changed = []
+        dialog.output_dir_changed.connect(changed.append)
+        with patch('ui.components.template_generate_dialog.QFileDialog.getExistingDirectory',
+                   return_value=str(self.root/'交付文档')):
+            dialog._choose_output()
+        self.assertEqual(dialog.output_path.text(), str(self.root/'交付文档'))
+        self.assertEqual(changed, [str(self.root)])
+        self.assertEqual(Path(product_output_dir(self.root)), self.root/'交付文档', '是项目设置：别的页面也跟着变')
+        self.assertEqual(Path(plan_jobs([inspect_template(good)], product_output_dir(self.root))[0].destination).parent,
+                         self.root/'交付文档')
 
-    def test_template_result_finishes_in_original_project_after_project_switch(self):
-        source = self.root / 'template.md'
-        source.write_text('original', encoding='utf-8')
-        runner = FakeRunner()
-        runner.cancelled = False
-        page = TemplateFilesPage(ai_runner=runner, editor_factory=FakeFileHost)
-        self.addCleanup(page.close)
-        page.set_project(str(self.root))
-        page._loaded(inspect_template(source))
-        page.instructions.setPlainText('Create a report')
-        output = Path(page.output_path.text())
-        with patch('ui.work_products.template_page.MarkdownPreview', FakePreview):
-            page._on_generate_confirmed('', 'plan', {'provider': 'chatgpt'})
-        page.set_project(str(self.other))
-        runner.request['on_result'](json.dumps({'replacements': [{'id': 'document', 'value': 'created'}]}))
-        with patch('ui.work_products.template_page.run_cpu', side_effect=synchronous_document_scan):
-            runner.request['on_finished'](0, '')
-        self.assertEqual(output.read_text(encoding='utf-8'), 'created')
-        self.assertEqual(page.file_list.count(), 0)
-        page.set_project(str(self.root))
-        self.assertEqual(page.file_list.count(), 1)
+    def test_page_runs_one_readonly_task_per_template_and_writes_only_valid_results(self):
+        # 「按模板生成文件」页已去掉：能力变成各文档页的共用功能（需求 / 设计 / 产物页都有入口）
+        runner = QueueRunner()
+        page = self.doc_page(runner)
+        status = []
+        page.status_changed.connect(status.append)
+        products = self.artifacts_page(runner)
+        for widget in (page, products.doc_page):
+            self.assertTrue(widget.btn_templates.isEnabled())
+            self.assertIn(str(self.root/'output'), widget.btn_output_dir.toolTip())
+        first, second = self.file('模板甲.md', '# 甲'), self.file('模板乙.md', '# 乙')
+        jobs = plan_jobs([inspect_template(first), inspect_template(second)], self.root/'output')
+        page._run_template_jobs(jobs, '生成新报告', 'plan', {'provider': 'claude'})
+        self.assertEqual(len(runner.requests), 2, '每个模板一条 run，按会话键在运行器里排队')
+        for request, job, other in zip(runner.requests, jobs, jobs[::-1]):
+            self.assertTrue(request['readonly_task'])
+            self.assertEqual(request['max_turns'], 60, '模板生成必须有轮数上限（无上限 run 死循环跑过整夜）')
+            self.assertEqual((request['permission_mode'], request['provider']), ('plan', 'claude'))
+            prompt = request['prepare_request']()['prompt']
+            self.assertIn('生成新报告', prompt)
+            self.assertIn(json.dumps(job.template.fields, ensure_ascii=False), prompt)
+            self.assertIn('同时选中的其它模板', prompt)
+            self.assertIn(other.template.path, prompt, '同时选中的其它模板作为参考写进提示词')
+        first_request, second_request = runner.requests
+        first_request['on_result'](json.dumps({'replacements': [{'id': 'document', 'value': '# 新报告'}]}))
+        with patch('ui.work_products.template_runs.run_cpu', side_effect=synchronous_scan):
+            first_request['on_finished'](0, '')
+            second_request['on_result'](json.dumps({'replacements': [{'id': 'document', 'value': 'never'}]}))
+            runner.cancelled = True                      # 第二个任务被用户停止
+            second_request['on_finished'](0, '')
+        self.assertEqual(Path(jobs[0].destination).read_text(encoding='utf-8'), '# 新报告')
+        self.assertFalse(Path(jobs[1].destination).exists())
+        self.assertEqual(first.read_text(encoding='utf-8'), '# 甲', '原模板不动')
+        self.assertTrue(any('已生成：' + jobs[0].destination in line for line in status))
+        self.assertTrue(any('任务已停止' in line for line in status))
+        rows = [page.file_list.item(row).data(Qt.ItemDataRole.UserRole) for row in range(page.file_list.count())]
+        self.assertIn(jobs[0].destination, rows, '生成的新文件直接出现在文档页清单里')
+        page._run_template_jobs(jobs[:1], '   ', 'plan', {})
+        self.assertEqual(len(runner.requests), 2, '没有任务要求就不发任务')
 
-    def test_template_list_only_loads_selected_directories_and_does_not_add_output_locations(self):
-        source = self.root / 'template.md'
-        source.write_text('original', encoding='utf-8')
-        selected = self.root / 'selected'
-        selected.mkdir()
-        listed = selected / 'listed.csv'
-        listed.write_text('name,value', encoding='utf-8')
-        nested = selected / 'nested'
-        nested.mkdir()
-        (nested / 'not-selected.md').write_text('nested', encoding='utf-8')
-        save_directory_selection(self.root, [str(selected)], scope='templates')
-        runner = FakeRunner()
-        runner.cancelled = False
-        page = TemplateFilesPage(ai_runner=runner, editor_factory=FakeFileHost)
-        self.addCleanup(page.close)
-        page.set_project(str(self.root))
-        self.assertEqual(page.file_list.count(), 1)
-        self.assertEqual(page.file_list.item(0).data(256), str(listed))
-        page._loaded(inspect_template(source))
-        page.instructions.setPlainText('Create a report')
-        output = Path(page.output_path.text())
-        with patch('ui.work_products.template_page.MarkdownPreview', FakePreview):
-            page._on_generate_confirmed('', 'plan', {'provider': 'chatgpt'})
-        runner.request['on_result'](json.dumps({'replacements': [{'id': 'document', 'value': 'created'}]}))
-        with patch('ui.work_products.template_page.run_cpu', side_effect=synchronous_document_scan):
-            runner.request['on_finished'](0, '')
-        self.assertTrue(output.is_file())
-        self.assertEqual(page.file_list.count(), 1)
-        self.assertNotEqual(page.editor.path, str(output))
-        self.assertIn('目录未选中', page.status.text())
-        save_directory_selection(self.root, [], scope='templates')
-        page._directories_changed(str(self.root))
-        self.assertEqual(page.file_list.count(), 0)
-        self.assertEqual(page.editor.path, '')
+    def test_page_entry_opens_the_dialog_then_the_assistant_and_cancel_starts_nothing(self):
+        runner = QueueRunner()
+        page = self.doc_page(runner)
+        template = inspect_template(self.file('模板.md', '# 模板'))
+        jobs = plan_jobs([template], self.root/'output')
+        dialog = Mock(exec=Mock(return_value=QDialog.DialogCode.Accepted))
+        dialog.jobs, dialog.instruction = Mock(return_value=jobs), Mock(return_value='生成新报告')
+        with patch('ui.components.template_generate_dialog.TemplateGenerateDialog', return_value=dialog), \
+                patch.object(page.ai_assistant, 'request_execution') as request:
+            page._on_template_generate()
+        dialog.output_dir_changed.connect.assert_called_once_with(page._on_output_dir_changed)
+        request.assert_called_once()
+        self.assertEqual(request.call_args.args[0], '按模板生成文件 · 1 个')
+        self.assertFalse(runner.requests, 'AI 协助窗口没点「发送」之前不发任务')
+        request.call_args.args[1]('补充要求', 'plan', {'provider': 'claude'})
+        self.assertEqual(len(runner.requests), 1)
+        self.assertIn('生成新报告\n补充要求：\n补充要求', runner.requests[0]['prepare_request']()['prompt'])
+        dialog.exec = Mock(return_value=QDialog.DialogCode.Rejected)
+        with patch('ui.components.template_generate_dialog.TemplateGenerateDialog', return_value=dialog), \
+                patch.object(page.ai_assistant, 'request_execution') as request:
+            page._on_template_generate()
+        request.assert_not_called()
 
-    def test_hub_lazily_routes_and_broadcasts_project_to_both_new_features(self):
+    def test_hub_lazily_routes_and_broadcasts_project_to_its_pages(self):
         with (patch('ui.work_products.panel.load_settings',return_value=SimpleNamespace(workspace_dir='')),
                 patch('ui.work_products.panel.project_entries',return_value=[]),
-                patch('ui.work_products.code_map_page.CodeMapPage') as map_factory,
-                patch('ui.work_products.template_page.TemplateFilesPage') as template_factory):
-            map_page,template_page = QWidget(),QWidget()
-            map_page.set_project,template_page.set_project = Mock(),Mock()
-            map_factory.return_value,template_factory.return_value = map_page,template_page
+                patch('ui.work_products.code_map_page.CodeMapPage') as map_factory):
+            map_page = QWidget()
+            map_page.set_project = Mock()
+            map_factory.return_value = map_page
             panel = WorkProductsPanel()
             self.addCleanup(panel.close)
-            self.assertEqual(len(PAGE_DEFS),6)
+            self.assertEqual([kind for kind, *_ in PAGE_DEFS], ['requirements', 'design', 'artifacts', 'code_map', 'animation'],
+                             '「按模板生成文件」页已去掉，变成各文档页的「按模板生成」')
             map_factory.assert_not_called()
-            template_factory.assert_not_called()
             panel.set_workspace(str(self.root))
             panel._enter_page('code_map')
-            panel._enter_page('templates')
             map_page.set_project.assert_called_with(str(self.root),self.root.name)
-            template_page.set_project.assert_called_with(str(self.root),self.root.name)
             panel.set_workspace(str(self.other))
             map_page.set_project.assert_called_with(str(self.other),self.other.name)
-            template_page.set_project.assert_called_with(str(self.other),self.other.name)
-
-
 if __name__=='__main__':
     unittest.main()

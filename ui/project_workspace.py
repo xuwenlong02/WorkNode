@@ -56,6 +56,9 @@ class RunState:
     # 本轮 AI 输出收集（subtype="success" 的文本，最终结果用）
     result_parts: list[str] = field(default_factory=list)
     code_changes_report: str = ''
+    # 这条 run 用 Write/Edit 改过的文件（绝对路径；由 MainWindow._handle_code_change 逐条登记）。
+    # 「产出文档同步」靠它知道 run 结束时哪些项目文件变了。
+    changed_files: list = field(default_factory=list)
     on_result: Optional[Callable[[str], None]] = None
     output_observer: Optional[Callable[[str, str], None]] = None
     on_usage: Optional[Callable[[dict], None]] = None
@@ -76,6 +79,10 @@ class RunState:
     # 高频 SystemMessage 子类型的最近展示时间（subtype -> monotonic 秒），
     # 用于 status/progress 等流式高频行节流，避免刷屏
     last_system_ts: dict[str, float] = field(default_factory=dict)
+    # 末条非空助手消息（run 结束仍无 success 结果时，作为最终答复兜底展示——
+    # 2026-11-24 真机：glm 网关 ResultMessage.result 为空、结论只在助手消息里，
+    # 被折进「思考与分析」且横幅误报「未收到最终答复」）
+    last_assistant_text: str = ""
     output_phase: str = "plain"
     output_phase_seq: int = 0
     # 本 run 的 Claude 会话 id。起跑即知的 run（resume 非 fork）在 begin_run

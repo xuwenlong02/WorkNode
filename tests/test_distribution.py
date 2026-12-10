@@ -123,6 +123,31 @@ class PayloadTests(unittest.TestCase):
         self.assertEqual(base,'PyQt6>=6.8\n')
         self.assertEqual(optional,'chromadb\nsentence_transformers\n')
 
+    def test_release_check_reports_what_the_entry_reaches_but_the_package_lacks(self):
+        """独立投屏的发布自检：入口走得到的模块（函数里的 import 也算）不在包里 / 不在依赖锁里就报出来，
+        写在 try/except ModuleNotFoundError 里的可选 import 不算。"""
+        from tools.packaging.payload import unshipped_dependencies
+        self.file('core/__init__.py')
+        self.file('utils/__init__.py')
+        self.file('mirror_main.py','import config.settings\nimport utils.helper\nimport config.optional\n')
+        self.file('config/settings.py','from core.ai_module.extensions import resolver\n')       # 顶层 import，没打包
+        self.file('core/ai_module/__init__.py')
+        self.file('core/ai_module/extensions.py','def resolver(): pass\n')
+        self.file('utils/helper.py','def run():\n    import vendorlib\n')                       # 函数里的 import
+        self.file('config/optional.py','try:\n    import core.ai_module.extensions\nexcept ModuleNotFoundError:\n    pass\n')
+        shipped={'mirror_main.py','config/settings.py','utils/helper.py','config/optional.py'}
+        self.assertEqual(unshipped_dependencies(self.root,'mirror_main',shipped,{'pyqt6'}),[
+            'core.ai_module.extensions  ← config.settings ← mirror_main',
+            'vendorlib（构建环境里也没有这个第三方库）  ← utils.helper ← mirror_main'])   # A ← B：A 被 B import
+        # 补上 AI 模块之后只剩第三方那一项
+        shipped|={'core/__init__.py','core/ai_module/__init__.py','core/ai_module/extensions.py'}
+        self.assertEqual(unshipped_dependencies(self.root,'mirror_main',shipped,{'pyqt6'}),
+                         ['vendorlib（构建环境里也没有这个第三方库）  ← utils.helper ← mirror_main'])
+        # 函数里的第三方库进了依赖锁（锁里的名字不分大小写）之后就干净了；找不到入口文件时没有可达的引用
+        self.file('utils/helper.py','import PyQt6\n')
+        self.assertEqual(unshipped_dependencies(self.root,'mirror_main',shipped,{'PyQt6'}),[])
+        self.assertEqual(unshipped_dependencies(self.root,'no_such_entry',shipped,{'pyqt6'}),[])   # 找不到入口文件：没有可达的引用
+
     def test_extraction_rejects_paths_outside_owned_directory(self):
         archive=Path(self.temp.name)/'invalid.zip'
         with zipfile.ZipFile(archive,'w') as bundle:bundle.writestr('../escape.py','invalid')

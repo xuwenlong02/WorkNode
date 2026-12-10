@@ -128,7 +128,8 @@ class ProductsAIRunner(QObject):
             system_prompt: str = '', readonly_task: bool = False, fresh_session: bool = False,
             specification_context=None, tools_config=None,
             assistant=None, assistant_scope=None, prepare_request=None,
-            skills: list | None = None, tools: list | None = None) -> bool:
+            skills: list | None = None, tools: list | None = None,
+            write_scope: tuple | None = None) -> bool:
         """开始一条已选中的请求；宿主不可用返回 False。
 
         AI 参数（模型/思考深度/权限等）来自「AI协助」弹窗 ``get_run_options``
@@ -174,8 +175,11 @@ class ProductsAIRunner(QObject):
                     QTimer.singleShot(0, self._drain_queue)
 
         try:
+            # 项目记忆跟着项目 AI 配置（规格页经 tools_config 显式传入的值优先）；只读 run 由 readonly_config 关掉
+            from core.ai_module import ai_config as _ai_config
             tool_options = dict(enable_hypium=False,enable_user_tool=False,enable_code_analysis=False,
-                enable_ask_user=False,enable_history=False,enable_actions=False,enable_harmony_docs=True,mcp_servers=[])
+                enable_ask_user=False,enable_history=False,enable_actions=False,enable_harmony_docs=True,mcp_servers=[],
+                enable_agent_memory=_ai_config.load_config(str(cwd)).enable_agent_memory)
             tool_options.update({key:value for key,value in (tools_config or {}).items() if key in tool_options})
             run_id = mw.run_ai(
                 user_prompt=prompt, cwd=str(cwd),
@@ -184,6 +188,7 @@ class ProductsAIRunner(QObject):
                 on_session_id=bound,
                 system_prompt=system_prompt,readonly_task=readonly_task,
                 specification_context=specification_context,
+                write_scope=write_scope,
                 skills=[s for s in (skills or []) if s] or None,
                 allowed_tools=([t for t in (tools or []) if t] or products_allowed_tools())
                     if provider == 'claude' else None,

@@ -551,14 +551,15 @@ def write_browser_fixture(path):
               + '\n' + preview_module._read_asset('prose_editor.js')
               + '\n' + preview_module._read_asset('document_links.js')
               + '\n' + preview_module._read_asset('plugin_actions.js')
-              + '\n' + preview_module._read_asset('inline_edit.js'))
+              + '\n' + preview_module._read_asset('inline_edit.js')
+              + '\n' + preview_module._read_asset('image_paste.js'))
     css = re.sub(r'@@[A-Z_]+@@', '', '\n'.join(re.findall(r'<style>(.*?)</style>', template, re.DOTALL)))
     css = (preview_module._read_asset('github-markdown.min.css')
            + preview_module._read_asset('highlight-github.min.css')
            + preview_module._read_asset('markdown_base.css') + css
            + preview_module._read_asset('flow_nodes.css')
            + preview_module._read_asset('prose_editor.css') + preview_module._read_asset('plugin_actions.css'))
-    bridge = '''window.proseEvents={drafts:[],commits:[],cancels:[],previews:[],contexts:[],pluginContexts:[],links:[],pluginCopies:[]};
+    bridge = '''window.proseEvents={drafts:[],commits:[],cancels:[],previews:[],contexts:[],pluginContexts:[],links:[],pluginCopies:[],imagePastes:[]};
 var bridge={onEditBlockDraft:(...v)=>proseEvents.drafts.push(v),
 onProseJoin:(idx,previous,done)=>done(JSON.stringify(window.proseJoinPlans[idx+':'+previous] || null)),
 onProseJoinAbort:()=>{},
@@ -569,6 +570,7 @@ onEditPreview:(...v)=>proseEvents.previews.push(v),
 onTaskContext:(idx,row,scroll,done)=>{proseEvents.contexts.push([idx,row,scroll]);window.finishContextMenu=done;},
 onPluginContext:(...v)=>proseEvents.pluginContexts.push(v),
 onPluginCopyContent:(raw,done)=>{proseEvents.pluginCopies.push(raw);done(true);},
+onPasteImages:(...v)=>proseEvents.imagePastes.push(v),
 onEditBlock:idx=>wbBeginEdit(idx, '```text\\nkeep\\n```')};
 '''
     command = '```powershell\nWrite-Output keep\n```'

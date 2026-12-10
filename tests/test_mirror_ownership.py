@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from core.devices import DeviceRef
-from core.devices.mirroring.harmony import assert_unoccupied
+from core.devices.mirroring.ownership import assert_unoccupied
 from core.devices.mirroring.models import MirrorError
 from core.devices.mirroring.ownership import uitest_daemons
 from tests.test_device_mirroring import FakeService

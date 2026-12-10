@@ -60,6 +60,11 @@ class PermissionBridge:
     def allow_all(self) -> bool:
         return self._allow_all
 
+    @property
+    def waiting(self) -> bool:
+        """有权限请求正在等用户决定。"""
+        return bool(self._pending)
+
     def set_allow_all(self) -> None:
         """本次运行内全部放行（用户勾选「不再询问」）。"""
         self._allow_all = True

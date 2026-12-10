@@ -89,6 +89,10 @@ class PluginContext:
     reference_stack: tuple[str, ...] = ()
     instance_plan: dict = field(default_factory=dict)
     render_depth: int = 0
+    # 实例（循环的某一项等）里改节点 / 任务状态的去处：非空时实例内的状态下拉框可用并带上
+    # ``data-instance-edit=<该值>``，宿主的页面脚本据此把修改交给实例的归属者（如循环块），
+    # 而不是去改共享定义；空 = 只读（实例状态由执行器维护）。
+    instance_edit: str = ""
     # Innermost lesson owns its tagged command shortcuts; nested lessons stay separate.
     lesson_owner: str = ""
 

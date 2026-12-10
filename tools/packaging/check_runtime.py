@@ -11,8 +11,13 @@ sys.path.insert(0, str(ROOT))
 def main():
     manifest = json.loads(Path(__file__).with_name('release.json').read_text(encoding='utf-8-sig'))
     mirror = manifest.get('app') == 'mirror'
-    modules = ('PyQt6.QtWebEngineWidgets','av','winpty','PIL.Image','qrcode','filelock','ui.mirror_window',
-               'ui.components.device_terminal_widget') if mirror else (
+    # Independent mirroring ships only part of the source: every module its entry point imports
+    # before the first window must load here, or the installed app cannot start at all
+    # (2026-12-05: config.settings had begun importing the AI module, which is not shipped).
+    modules = ('PyQt6.QtWebEngineWidgets','av','winpty','PIL.Image','qrcode','filelock',
+               'config.settings','config.terminal_profiles','utils.startup_diagnostics','utils.env_manager',
+               'ui.app_identity','ui.mirror_process','ui.theme','utils.windows_taskbar_icon','utils.qt_shutdown',
+               'ui.mirror_window','ui.components.device_terminal_widget') if mirror else (
                'PyQt6.QtWebEngineWidgets','qtmonaco','av','winpty','mammoth','markdown_it','PIL.Image','qrcode',
                'tree_sitter_python','core.ai_module','ui.main_window')
     for name in modules:
@@ -25,7 +30,7 @@ def main():
     for name in resources:
         if not (ROOT/name).is_file():
             raise RuntimeError('Missing resource: '+name)
-    print('WorkNode runtime check passed', flush=True)
+    print(str(manifest.get('product') or 'WorkNode') + ' runtime check passed', flush=True)
 
 
 if __name__ == '__main__':

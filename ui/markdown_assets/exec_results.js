@@ -10,6 +10,32 @@ function onExecDeleteClick(btn) {
     if (bridge && block) bridge.onExecDelete(block.getAttribute('data-result-id'));
 }
 
+// Copy what this result block shows (the same text as the log file on disk).
+function onExecCopyClick(btn) {
+    var block = btn && btn.closest('details.exec-result');
+    var code = block && block.querySelector('pre code');
+    if (!code || btn.disabled) return;
+    function finish(ok) {
+        btn.disabled = false;
+        btn.textContent = ok ? '✅' : '⚠️';
+        btn.title = ok ? '已复制输出' : '复制失败，请重试';
+        btn.setAttribute('aria-label', btn.title);
+        clearTimeout(btn.__copyFeedback);
+        btn.__copyFeedback = setTimeout(function() {
+            btn.textContent = '📋';
+            btn.title = '复制输出';
+            btn.setAttribute('aria-label', btn.title);
+        }, 1800);
+    }
+    try {
+        if (!bridge || typeof bridge.onCopyText !== 'function') return finish(false);
+        btn.disabled = true;
+        bridge.onCopyText(code.textContent || '', finish);
+    } catch (_) {
+        finish(false);
+    }
+}
+
 function wbExecRemove(resultId) {
     var block = document.getElementById(resultId);
     if (block && block.matches('details.exec-result')) block.remove();
@@ -27,6 +53,8 @@ function wbExecResult(resultId, stateClass, statusText, output, pathText, anchor
         block.innerHTML = '<summary><span class="exec-status"></span>'
             + '<button type="button" class="exec-stop-btn" title="停止" '
             + 'onclick="event.stopPropagation(); event.preventDefault(); onExecStopClick(this)">⏹</button>'
+            + '<button type="button" class="exec-copy-btn" title="复制输出" '
+            + 'onclick="event.stopPropagation(); event.preventDefault(); onExecCopyClick(this)">📋</button>'
             + '<button type="button" class="exec-delete-btn" title="删除" '
             + 'onclick="event.stopPropagation(); event.preventDefault(); onExecDeleteClick(this)">🗑</button>'
             + '<span class="exec-path"></span></summary><pre><code></code></pre>';

@@ -37,6 +37,12 @@ class SafeResults(HTMLParser):
         self.parts.append(escape(text))
 
 
+def _conclusion(node, result):
+    from .loop_completion import task_conclusion
+    return ('<h3>' + escape(node) + '</h3>'
+            + markdown_to_html(task_conclusion(result), extensions=['fenced_code', 'tables', 'sane_lists']))
+
+
 def render_conclusions(row):
     from .loop_completion import task_conclusion
     parts = []
@@ -47,8 +53,19 @@ def render_conclusions(row):
         elif change.get('completion'):
             records.setdefault(node, change['completion'])
     for record in records.values():
-        parts.append('<h3>'+escape(record['node'])+'</h3>')
-        parts.append(markdown_to_html(task_conclusion(record['result']), extensions=['fenced_code', 'tables', 'sane_lists']))
+        parts.append(_conclusion(record['node'], record['result']))
+    # 提示词或流程改过：本项还没有按新要求得出的结论时，把修改前的结论留作参考（不算进度）
+    saved = row.get('earlier')
+    if not row.get('results') and isinstance(saved, list):
+        earlier = [r for r in saved if isinstance(r, dict) and isinstance(r.get('node'), str)
+                   and isinstance(r.get('result'), str) and r['node'] not in records]
+        if earlier:
+            # 引用块 = 这套预览里「说明行」的惯用形态；结论区要过白名单净化（class 会被剥掉），样式只能靠标签本身
+            parts.append(markdown_to_html(
+                '> **提示词或流程改过**：下面是按修改前的要求得出的结论，仅作参考；本项需要重新执行。',
+                extensions=['fenced_code', 'tables', 'sane_lists']))
+            for record in earlier:
+                parts.append(_conclusion(record['node'], record['result']))
     if row.get('error'):
         parts.append('<p>'+escape(row['error'])+'</p>')
         if row.get('last_attempt'):

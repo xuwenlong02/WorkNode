@@ -15,11 +15,15 @@ from unittest.mock import Mock, patch
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 from core.ai_module import client as clients
+from core.ai_module.claude.client import ClaudeAIClient
 from core.ai_module.config import AIConfig
 from core.ai_module.runtime import ThreadedAIClient
 from core.ai_module.live_prompts import LivePrompts, TurnEnded
 from core.ai_module.shared_conversations import SharedConversation, shared_messages
 from core.ai_module.session_providers import record_session_provider
+from core.bridge.permission import PermissionBridge
+from core.bridge.specification import SpecificationBridge
+from claude_agent_sdk import ResultMessage, UserMessage
 from tests.test_ai_providers import fixture_config, FIXTURE
 from ui.components.ai_assistant import AIAssistant
 from ui.main_window import MainWindow
@@ -599,6 +603,111 @@ class LiveDeliveryTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(errors, [] if coalesced is None else [''])
                 self.assertEqual(outputs[-1], ('success', 'original response' if coalesced is None else 'combined response'))
                 self.assertIn('replay-user-messages', options.extra_args)
+
+    @staticmethod
+    def deferring_sdk(queries, **streams):
+        """假 SDK：``streams`` 给 receive_messages 的生成器，其余方法只记录。"""
+        class SDK:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_):
+                pass
+
+            async def query(self, text):
+                queries.append(text)
+
+            def receive_messages(self):
+                return streams['messages']()
+
+            def __getattr__(self, name):
+                raise AssertionError('unexpected SDK call: ' + name)
+
+        return SDK()
+
+    async def run_query(self, client, sdk, errors, outputs=None):
+        from claude_agent_sdk import ClaudeAgentOptions
+        with tempfile.TemporaryDirectory() as root, \
+             patch('core.ai_module.claude.client.ClaudeSDKClient', return_value=sdk), \
+             patch('core.ai_module.claude.project_memory.configure_project_memory'):
+            return await ClaudeAIClient._run_query.__wrapped__(
+                client, 'original', ClaudeAgentOptions(cwd=root),
+                (lambda text, kind='': outputs.append((kind, text))) if outputs is not None else (lambda *_: None),
+                errors.append)
+
+    async def test_stream_wait_ignores_time_blocked_on_a_user_card(self):
+        """静默兜底不能把「正在等用户回答提问 / 权限卡片」的 run 判死（卡片可等 3600 秒）。"""
+        cards = {
+            '_ask_bridge': lambda bridge: bridge.ask({'_question_id': 'q1', 'questions': []}),
+            '_perm_bridge': lambda bridge: bridge.ask_decision('Bash', {'command': 'ls'}),
+        }
+        for name, call in cards.items():
+            with self.subTest(card=name), \
+                 patch.object(ClaudeAIClient, '_STREAM_IDLE_GRACE', 0.15), \
+                 patch.object(ClaudeAIClient, '_STREAM_IDLE_POLL', 0.02):
+                box = self.inbox()
+                client = ClaudeAIClient()
+                client._live_prompts, client._live_enabled = box, True
+                client._ask_bridge, client._perm_bridge = SpecificationBridge(), PermissionBridge()
+                card_shown, resume = asyncio.Event(), asyncio.Event()
+                outputs, errors = [], []
+
+                def messages():
+                    async def stream():
+                        card_shown.set()
+                        await resume.wait()  # CLI 卡在工具调用里等用户回答：期间不出任何消息
+                        yield ResultMessage(subtype='success', duration_ms=1, duration_api_ms=1,
+                                            is_error=False, num_turns=1, session_id='s', result='continued')
+                    return stream()
+
+                task = asyncio.create_task(self.run_query(client, self.deferring_sdk([], messages=messages), errors, outputs))
+                await asyncio.wait_for(card_shown.wait(), 2)
+                bridge = getattr(client, name)
+                card = asyncio.create_task(call(bridge))
+                await asyncio.sleep(0)
+                self.assertTrue(bridge.waiting)
+                await asyncio.sleep(0.5)  # 远超静默兜底
+                self.assertFalse(task.done(), '等用户回答的 run 不能被静默兜底判死')
+                request_id = 'q1' if name == '_ask_bridge' else next(iter(bridge._pending))
+                self.assertTrue(bridge.resolve(request_id, {'answered': True, 'allow': True}))
+                await asyncio.wait_for(card, 2)
+                await asyncio.sleep(0.1)  # 作答后静默计时重新开始：这点时间不该触发兜底
+                self.assertFalse(task.done(), '用户已作答，静默计时应重新开始')
+                resume.set()
+                await asyncio.wait_for(task, 2)
+                self.assertFalse(bridge.waiting)
+                self.assertEqual(errors, [''])
+                self.assertIn(('success', 'continued'), outputs)
+
+    async def test_stream_wait_still_ends_a_truly_silent_stream(self):
+        """没有卡片在等用户时，真静默照旧收尾；手里有追加内容则照旧报错。"""
+        for appended in (False, True):
+            with self.subTest(appended=appended), \
+                 patch.object(ClaudeAIClient, '_STREAM_IDLE_GRACE', 0.15), \
+                 patch.object(ClaudeAIClient, '_STREAM_IDLE_POLL', 0.02):
+                box = self.inbox()
+                client = ClaudeAIClient()
+                client._live_prompts, client._live_enabled = box, True
+                queries, errors = [], []
+
+                def messages():
+                    async def stream():
+                        yield UserMessage(content='echo')
+                        await asyncio.Future()  # 之后再无消息
+                    return stream()
+
+                task = asyncio.create_task(self.run_query(client, self.deferring_sdk(queries, messages=messages), errors))
+                await asyncio.sleep(0)
+                if appended:
+                    box.submit('follow-up')
+                    await asyncio.wait_for(box.settle(), 2)
+                    self.assertEqual(queries, ['original', 'follow-up prepared'])
+                    with self.assertRaisesRegex(RuntimeError, '尚未确认收到追加内容'):
+                        await asyncio.wait_for(task, 2)
+                else:
+                    await asyncio.wait_for(task, 2)  # 静默到点即收尾，不必等下一个事件
+                    self.assertEqual(errors, [''])
+                    self.assertEqual(queries, ['original'])
 
 
 if __name__ == '__main__':

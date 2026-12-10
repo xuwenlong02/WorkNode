@@ -15,8 +15,7 @@ from PyQt6.QtWidgets import QApplication,QDockWidget,QLabel,QMainWindow,QStacked
 from ui.work_products.panel import PAGE_DEFS, WorkProductsPanel
 from core.project.product_document_sources import save_directory_selection
 from tests.test_work_products_files import FakePreview, synchronous_document_scan
-from tests.test_products_features_ui import FakeCanvas, FakeFileHost
-from ui.work_products.template_page import TemplateFilesPage
+from tests.test_products_features_ui import FakeCanvas
 from ui.work_products.code_map_page import CodeMapPage
 
 
@@ -232,29 +231,12 @@ class VerticalReaderTests(unittest.TestCase):
         QTest.qWait(30)
         self.assertEqual([card.width() for card in self.panel.cards], [260] * len(PAGE_DEFS))
 
-    def test_public_vertical_control_works_on_home_templates_and_map_without_recreating_views(self):
+    def test_public_vertical_control_works_on_home_and_map_without_recreating_views(self):
         self.panel._show_cards()
         self.panel.display_controls.vertical_button.click()
         self.assertTrue(self.panel.vertical_reader.active)
         self.assertIs(self.panel.vertical_reader.target, self.panel.stack)
         self.panel.display_controls.vertical_button.click()
-        with patch('ui.work_products.template_page.TemplateFilesPage',
-                   side_effect=lambda **kwargs: TemplateFilesPage(**kwargs, editor_factory=FakeFileHost)):
-            self.panel._enter_page('templates')
-        template = self.panel._pages['templates']
-        editor = template.editor
-        editor.draft = 'keep this draft'
-        widths = template.splitter.sizes()
-        self.panel.display_controls.vertical_button.click()
-        QTest.qWait(20)
-        self.reveal()
-        self.assertTrue(self.panel.display_controls.isVisible())
-        self.assertTrue(template.status.isHidden())
-        self.assertTrue(template.tabs.tabBar().isHidden())
-        self.assertEqual(template.splitter.sizes(), widths)
-        self.panel.restore_file_view()
-        self.assertIs(template.editor, editor)
-        self.assertEqual(editor.draft, 'keep this draft')
         with patch('ui.work_products.code_map_page.CodeMapPage',
                    side_effect=lambda **kwargs: CodeMapPage(**kwargs, canvas_factory=FakeCanvas)), \
                 patch('ui.work_products.code_map_page.run_cpu', return_value=None):

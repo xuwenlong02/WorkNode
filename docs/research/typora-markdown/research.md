@@ -197,3 +197,94 @@ extract/restore 单遍正则；就地 DOM 更新语义不动）。
 - 静态分析推断运行时行为，未做性能剖析验证；帧率/内存数据留待后续真机实验。
 - Typora 版本 1.14.9 的实现，机制可能随版本变化（如 content-visibility 未使用——
   Electron 老内核支持不佳，Typora 自造了 IntersectionObserver 方案）。
+
+## 6. 研究问题三：粘贴 / 拖入图片怎么处理（2026-12-07 追加）
+
+> 起因：用户报「MarkdownPreview 粘贴图片无法粘贴」，并要求参考 Typora 的设计。
+> 证据方式同前（frame.js 1.14.9 字节偏移上下文检索，Typora 一侧仍是静态推断）；
+> WorkNode 一侧的实现另有真 WebEngine 冒烟与无头浏览器用例（见本节末）。
+
+### 6.1 Typora 的做法
+
+**粘贴与拖入走同一条管线**：`Clipboard.read` 读的是 `clipboardData || dataTransfer`，后面统一交给
+`insertURLs`。粘贴的取舍在 `frame.js` ≈878984 的处理函数里，顺序固定：
+
+1. 光标在代码 / 定义行里（`.md-def-url, .md-def-name, .md-def-title, pre, code`）→ 当纯文本粘贴；
+2. `markhtml`（Typora 自己复制出来的内容）→ 原样接回；
+3. 剪贴板带 HTML → 解析 HTML 成 Markdown，**网页图片保持地址**；
+4. 带文件 → `insertURLs(files)`；
+5. 都没有 → `readImage()` 读位图：有图就当图片插入，没有才落回纯文本。
+
+**文字排在最后**：剪贴板同时带着字和图（截图工具顺带塞的说明、图片地址）时，插的是图。
+
+- `insertURL`（@1308481）：`IMG_REG=/\.(png|jpg|jpeg|jfif|svg|gif|bmp|webp|tiff)$/i` 命中 →
+  `insertImageFromURL`，否则 `insertFileLink`（`[名称](相对路径)`）；多个条目各起一段。
+- `insertImageFromURL`（@161020）：
+  - 所在块必须能放行内内容（`canContainInline` @797333：段落、脚注定义、标题、表格单元）；
+  - alt = `generateAlt`（文件名去扩展名）；
+  - 光标不在块首时前面补一个空格（`0 < selection.startOffset`），图片不和前面的字粘在一起；
+  - 选区起点处插入 `![alt](路径)`（有选区也是插在选区前面，不替换选中的文字），光标移到图片后；
+  - 光标落在一张已有图片里 → 换那张图的地址。
+- 归档目录（`getTargetImageStorageFolder` @166000）：文件 front matter 里的设置 > `defaultImageStorage`：
+  `folder`（与文档同目录）/ `assets` / **`per-file-assert`（`<文件名>.assets`，默认）** / 自定义路径
+  （可写 `${filename}`）/ `upload`（图床）。
+- 什么时候搬文件（`shouldTriggerMove` @157761）：本地图片在开关打开时才拷进归档目录（textbundle 或
+  `applyImageMoveForLocal`）；`data:` 内容不拷；**已经直接放在归档目录里的不重复拷**；网页图片只在
+  开关打开时下载。目录不存在先确认再建（`prepImageMove` @158560）。
+- 写进文档的路径（`resolveImagePath` @163299）：目标在文档目录之下 → 相对路径、正斜杠、可带 `./`。
+- 剪贴板位图的文件名：`image-` + `dateToNumberString`（`YYYYMMDDHHmmssSSS`）+ `.png`；文档还没保存成
+  文件时放到 `<userData>/typora-user-images`。
+- 撞名（`uniqueFilePathOnNode` T @135400）：`原名-<毫秒时间戳>-<序号>.扩展名`。
+- 源码模式不处理图片。
+
+### 6.2 WorkNode 的对应实现
+
+| Typora | WorkNode |
+|---|---|
+| 粘贴 / 拖入同一条管线 | `ui/markdown_assets/image_paste.js` 的 `wbHandleImageTransfer`：粘贴读 `clipboardData`、拖入读 `dataTransfer`，判定共用 `wbIsImageTransfer` |
+| 取舍顺序：代码里→纯文本；HTML；文件；位图；文字最后 | 光标在代码里 → 不接管；HTML 只有图 → 取图；文件（位图在 Chromium 里也是一个 File）→ 插图；图文混排的 HTML → 不接管（见 6.3）；纯文字 → 不接管 |
+| `IMG_REG` | `core/markdown/image_assets.py` 的 `IMAGE_SUFFIXES`（同一张表） |
+| 非图片文件 → `insertFileLink` | `link_item`：`[文件名](相对路径)` |
+| 多个条目各起一段 | 多张图之间空一段 |
+| `canContainInline` | 正在编辑的正文块（段落、标题、列表、引用、表格里的正文）；代码块、命令不插图 |
+| 块首不补空格、否则补一个 | `wbProseAtStart` 判块首，非块首先 `insertText(' ')` |
+| 选区起点处插入，不替换选区 | `wbCaretTextOffset` 按选区起点算偏移 |
+| alt = 文件名去扩展名 | `alt_text` |
+| `per-file-assert`：`<文件名>.assets` | `image_folder(document, './${filename}.assets')`（`DEFAULT_FOLDER_RULE`） |
+| 相对路径 + 正斜杠 | `document_link`：在文档目录之下用相对路径；空格、括号写成百分号编码（仓库里相对路径的既有写法） |
+| 位图 `image-<年月日时分秒毫秒>.png` | `pasted_image_name` |
+| 撞名 `原名-<毫秒>-<序号>` | `unique_path` |
+| 已在归档目录里不重复拷 | `copy_into` |
+| 网页图片保持地址 | `remote_item`（粘贴读 HTML 里的 `src`；拖入只有地址时由页面把地址交给宿主） |
+| 源码模式不处理 | 源码编辑框里只有装 Markdown 的容器（tasklist / lesson / loop / inout / action）插图，写进去的是 `![alt](路径)` 文本；命令、普通代码块按纯文本粘贴 |
+
+分工：页面只判断「这是一次图片粘贴」并记下插入点（`wbImagePasteTarget`），文件怎么存、路径怎么写都在宿主
+（`ui/preview_image_paste.py` 的 `ImagePasteController` + `core/markdown/image_assets.py`），宿主落盘后回调
+页面的 `wbInsertImages` 把图插回去。
+
+### 6.3 与 Typora 不同的地方
+
+- **图文混排的 HTML 不接管**：网页里连文字带图一起复制时，Typora 把整段 HTML 解析成 Markdown；WorkNode
+  没有现成的 HTML → Markdown 管线，只把图挑出来会丢字，所以照旧按文本粘贴。
+- **没有「本地图片拷进归档目录」的开关**：本地图片文件一律拷进 `<文档名>.assets`，文档自包含；归档目录
+  规则暂时固定为默认值（函数带 `rule` 形参，设置界面没做）。
+- **文档还没保存成文件**：Typora 有用户目录兜底；WorkNode 没有这个约定，提示「请先把文档保存成文件，再粘贴图片」。
+- **「光标落在已有图片里 = 换图」没做**：WorkNode 的正文编辑面里图片是一个独立的 `<img>` 节点，光标进不到图片内部。
+- **没有图床上传**。
+
+### 6.4 实现里踩到的坑
+
+- **插入点不能只靠文本偏移**：宿主落盘、别的块保存、整页重渲都会让偏移过期。粘贴记文本偏移（只数文本节点，
+  与 `wbProseSelectOffset` 同一套数法）；拖入记屏幕坐标，等目标块打开时光标才落到鼠标位置。
+- `Range.comparePoint` 返回 −1 / 0 / 1，不是位掩码。
+- 宿主 `json.dumps` 出来的条目是数组字面量，页面内调用传的是字符串：`wbInsertImages` 两种都收。
+- 同一时间只能编辑一个块：目标块没在编辑时 `wbOpenProse` 遇到别的块在编辑，会先让它保存、再由页面接着打开
+  目标块——插入要等交接完再做（80 毫秒重试，上限约 3 秒），否则插不进去、而且事件已经被拦下，用户看不到任何反应。
+- 窗口没激活（右键菜单还开着、诊断窗口不抢焦点）时 `execCommand` 不生效：直接改 DOM，再把草稿同步给宿主。
+- `enable_inline_edit(image_paste=False)` 可以给没有提交出口的宿主关掉图片粘贴（开关保留；当初用它关掉的那个
+  「按模板生成」页评审面已随页面在 2026-12-08 删除，目前没有调用方）。
+- 诊断脚本里的假 PNG 头必须是合法 base64（长度是 4 的倍数）：`atob` 抛错时 `runJavaScript` 只回 `None`，
+  页面控制台只有一行 `Script error.`。
+
+验证：`tests/test_image_paste.py`（25 项）、`tests/prose_input_browser.cjs`（图片粘贴 / 拖入场景，含「别的段还在
+编辑时拖到另一段上」）、真 WebEngine 冒烟 `.worknode/session-scripts/diag_image_paste_preview.py`。

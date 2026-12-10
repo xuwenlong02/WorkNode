@@ -74,10 +74,11 @@ class PluginSettingsTests(unittest.TestCase):
 
     def test_build_lessons_offer_debug_release_and_mode_survives_save_reopen_and_render(self):
         from PyQt6.QtWidgets import QComboBox
+        from core.md_plugins.lesson import lesson_entry
         library = Path(__file__).resolve().parents[1] / 'externals/lessons'
         for name in ('flutter_test', 'deveco-cli-build-sign-install'):
             with self.subTest(name=name):
-                if not (library / (name + '.md')).is_file():
+                if not os.path.isfile(lesson_entry(str(library), name)):
                     self.skipTest('Optional external lesson library is not installed')
                 raw = '```lesson { name: ' + name + ' }\n```'
                 dialog = self.dialog(raw, lesson_path=str(library))
@@ -361,6 +362,125 @@ class PluginSettingsTests(unittest.TestCase):
         widget = dialog.inputs['show_title']
         widget.setCurrentIndex(widget.findData(False))
         self.assertEqual(parse_info_rest(plugin_source(dialog.updated_source())['args'])[0]['show_title'], False)
+
+    def test_lesson_front_matter_declares_multiline_and_dropdown_parameters(self):
+        from PyQt6.QtWidgets import QComboBox, QLineEdit, QPlainTextEdit
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, 'declared.md').write_text(
+                '---\n'
+                'description: 检测二进制\n'
+                'parameters:\n'
+                '  files: { label: 文件, multiline: true, required: true, placeholder: 每行一个文件 }\n'
+                '  mode:\n'
+                '    label: 配置模式\n'
+                '    choices: [cmake, configure]\n'
+                '    default: cmake\n'
+                '    labels: { configure: configure（autotools） }\n'
+                '---\n'
+                '# 标题\n'
+                '```powershell\n{{mode}}\n{{files}}\n```\n', encoding='utf-8')
+            raw = '```lesson { name: declared }\n```'
+            dialog = self.dialog(raw, lesson_path=root)
+            # 按 front matter 的声明顺序排号：正文里 mode 先出现，表单仍是 files 在前
+            self.assertEqual(list(dialog.inputs), ['name', 'files', 'mode'])
+            files, mode = dialog.inputs['files'], dialog.inputs['mode']
+            self.assertIsInstance(files, QPlainTextEdit)
+            self.assertEqual(files.placeholderText(), '每行一个文件')
+            self.assertIsInstance(mode, QComboBox)
+            self.assertEqual([mode.itemData(i) for i in range(mode.count())], [None, 'cmake', 'configure'])
+            self.assertEqual([mode.itemText(i) for i in range(mode.count())],
+                             ['默认（cmake）', 'cmake', 'configure（autotools）'])
+            self.assertEqual(dialog.findChild(QLabel, 'lessonParameterLabel_files').text(), '参数 1 · 文件（必填）')
+            self.assertEqual(dialog.findChild(QLabel, 'lessonParameterLabel_mode').text(), '参数 2 · 配置模式')
+            dialog.save()  # 必填的多行参数没填：不关窗、不提交
+            self.assertEqual(dialog.result(), QDialog.DialogCode.Rejected)
+            self.assertIn('请填写文件', dialog.error.text())
+
+            files.setPlainText('E:\\out dir\\a.so\n\n/tmp/b.so\n')
+            mode.setCurrentIndex(mode.findData('configure'))
+            updated = dialog.updated_source()
+            params = parse_info_rest(plugin_source(updated)['args'])[0]
+            self.assertEqual(params, dict(name='declared', files=['E:\\out dir\\a.so', '/tmp/b.so'], mode='configure'))
+            reopened = self.dialog(updated, lesson_path=root)
+            self.assertEqual(reopened.updated_source(), updated)  # 已保存的值回显，不改写源码
+            self.assertEqual(reopened.inputs['files'].toPlainText(), 'E:\\out dir\\a.so\n/tmp/b.so')
+            self.assertEqual(reopened.inputs['mode'].currentData(), 'configure')
+            context = PluginContext(lesson_path=root)
+            render_markdown(updated, context)
+            self.assertEqual(context.code_blocks[0]['code'].splitlines(),
+                             ['configure', 'E:/out dir/a.so', '/tmp/b.so'])
+
+            reopened.inputs['files'].clear()
+            reopened.save()
+            self.assertEqual(reopened.result(), QDialog.DialogCode.Rejected)
+            self.assertIn('请填写文件', reopened.error.text())
+
+    def test_broken_lesson_declaration_keeps_parameters_editable_as_plain_inputs(self):
+        from PyQt6.QtWidgets import QLineEdit
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, 'broken.md').write_text(
+                '---\nparameters:\n  mode: { choices: cmake }\n---\n{{mode}}\n', encoding='utf-8')
+            dialog = self.dialog('```lesson { name: broken, mode: cmake }\n```', lesson_path=root)
+            self.assertIn('经验参数声明无法读取', dialog._lesson_notice.text())
+            self.assertIn('mode 的 choices 必须是字符串列表', dialog._lesson_notice.text())
+            self.assertIsInstance(dialog.inputs['mode'], QLineEdit)
+            self.assertEqual(dialog.inputs['mode'].text(), 'cmake')
+
+    def test_switching_to_a_lesson_with_another_declaration_rebuilds_the_input(self):
+        from PyQt6.QtWidgets import QComboBox, QLineEdit
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, 'a.md').write_text(
+                '---\nparameters:\n  shared: { label: 档位, choices: [p, q] }\n---\n{{shared}}\n', encoding='utf-8')
+            Path(root, 'b.md').write_text('{{shared}}\n', encoding='utf-8')
+            dialog = self.dialog('```lesson { name: b, shared: p }\n```', lesson_path=root)
+            self.assertIsInstance(dialog.inputs['shared'], QLineEdit)
+            dialog.inputs['name'].setText('a')
+            mode = dialog.inputs['shared']
+            self.assertIsInstance(mode, QComboBox)
+            self.assertEqual([mode.itemData(i) for i in range(mode.count())], [None, 'p', 'q'])
+            mode.setCurrentIndex(mode.findData('q'))  # 未保存的输入
+            dialog.inputs['name'].setText('b')
+            self.assertIsInstance(dialog.inputs['shared'], QLineEdit)
+            self.assertEqual(dialog.inputs['shared'].text(), 'q')
+            params = lambda: parse_info_rest(plugin_source(dialog.updated_source())['args'])[0]
+            self.assertEqual(params(), dict(name='b', shared='q'))
+            dialog.inputs['name'].setText('a')
+            self.assertIsInstance(dialog.inputs['shared'], QComboBox)
+            self.assertEqual(dialog.inputs['shared'].currentData(), 'q')
+            self.assertEqual(params(), dict(name='a', shared='q'))
+
+    def test_lesson_declaration_matches_the_settings_field_contract(self):
+        from dataclasses import fields
+        from core.md_plugins.lesson import LessonParameter
+        from ui.components.plugin_edit_dialog import ParameterField
+        self.assertEqual([spec.name for spec in fields(ParameterField)],
+                         list(LessonParameter.__dataclass_fields__)[:len(fields(ParameterField))])
+
+    def test_real_sec_binary_check_lesson_offers_files_first_then_the_mode_dropdown(self):
+        from PyQt6.QtWidgets import QComboBox, QLineEdit, QPlainTextEdit
+        from core.md_plugins.lesson import lesson_entry
+        library = Path(__file__).resolve().parents[1] / 'externals/lessons'
+        if not os.path.isfile(lesson_entry(str(library), 'sec-binary-check')):
+            self.skipTest('Optional external lesson library is not installed')
+        dialog = self.dialog('```lesson { name: sec-binary-check }\n```', lesson_path=str(library))
+        # 表单顺序 = front matter 的声明顺序：文件 → 公共目录 → 配置模式
+        self.assertEqual(list(dialog.inputs), ['name', 'binaries', 'base_dir', 'config_mode'])
+        self.assertIsInstance(dialog.inputs['binaries'], QPlainTextEdit)
+        base = dialog.inputs['base_dir']
+        self.assertIsInstance(base, QLineEdit)  # 公共目录：单行、可选
+        self.assertTrue(dialog.findChild(QLabel, 'lessonParameterLabel_base_dir').text().endswith('公共目录'))
+        saved = lambda: parse_info_rest(plugin_source(dialog.updated_source())['args'])[0]
+        dialog.inputs['binaries'].setPlainText('libdemo.so')  # 必填项有值才能生成参数区
+        base.setText('E:/out libs/arm64-v8a')
+        self.assertEqual(saved(), dict(name='sec-binary-check', binaries=['libdemo.so'],
+                                       **{'base_dir': 'E:/out libs/arm64-v8a'}))
+        base.clear()  # 可选：没填就不写这个键
+        self.assertEqual(saved(), dict(name='sec-binary-check', binaries=['libdemo.so']))
+        mode = dialog.inputs['config_mode']
+        self.assertIsInstance(mode, QComboBox)
+        self.assertEqual([mode.itemData(i) for i in range(mode.count())],
+                         [None, 'cmake', 'configure', 'gn', 'makefile', 'meson', 'go'])
+        self.assertEqual(mode.currentText(), '默认（cmake）')
 
     def test_aliases_expose_settings_without_changing_the_plugin_name(self):
         for name in ('ps', 'pwsh', 'bash', 'git_bash', 'flowchart_ai'):

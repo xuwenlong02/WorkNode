@@ -169,6 +169,27 @@ class AnalysisTests(unittest.TestCase):
             self.assertEqual(ma.target(y).text, 'B1')
             self.assertEqual(mb.target(x).text, 'Other project')
 
+    def test_loop_item_analysis_follows_the_item_not_its_position(self):
+        """循环容器前面插入元素后，原来那项的序号变了：它的 AI 分析记录跟着元素走（2026-12-04）。"""
+        from hashlib import sha256
+        with tempfile.TemporaryDirectory() as root:
+            manager = SourceAnalysis(root, Preview)
+            manager.append(owner_key('loop', 'Build', 4, 'repo-d'), 'done earlier\n')
+            later = owner_key('loop', 'Build', 9, 'repo-d')       # 同一项排到了第 9 位
+            self.assertEqual(manager.target(later).text, 'done earlier\n')
+            self.assertEqual(SourceAnalysis(root, Preview).target(later).text, 'done earlier\n')
+            self.assertEqual(manager.target(owner_key('loop', 'Build', 9, 'repo-e')).text, '')
+            self.assertEqual(manager.target(owner_key('loop', 'Build', 4, 'repo-e')).text, '')
+            self.assertEqual(manager.target(owner_key('loop', 'Other loop', 4, 'repo-d')).text, '')
+        # 改动之前写的记录：文件按带序号的键命名、索引里没有它，换了序号也找得回来
+        with tempfile.TemporaryDirectory() as root:
+            legacy = owner_key('loop', 'Build', 1, 'repo-a')
+            folder = Path(root) / '.worknode/source-analysis'
+            folder.mkdir(parents=True)
+            (folder / (sha256(legacy.encode()).hexdigest() + '.md')).write_text('legacy output\n', encoding='utf-8')
+            self.assertEqual(SourceAnalysis(root, Preview).target(owner_key('loop', 'Build', 3, 'repo-a')).text, 'legacy output\n')
+            self.assertEqual(SourceAnalysis(root, Preview).target(owner_key('loop', 'Build', 3, 'repo-b')).text, '')
+
     def test_multi_task_request_alias_survives_restart(self):
         with tempfile.TemporaryDirectory() as root:
             manager = SourceAnalysis(root, Preview)

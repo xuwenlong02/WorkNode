@@ -267,7 +267,7 @@ class SpecificationController(QObject):
             kwargs = panel_run_options(cfg,options,permission)
             resolved = project_config_for_run(cfg,options)
             tools = {key:getattr(resolved,key) for key in ('enable_hypium','enable_user_tool','enable_code_analysis',
-                     'enable_ask_user','enable_history','enable_actions','enable_harmony_docs','mcp_servers')}
+                     'enable_ask_user','enable_history','enable_actions','enable_harmony_docs','enable_agent_memory','mcp_servers')}
         except (OSError,ValueError) as exc:
             self.message(exc)
             return

@@ -11,6 +11,8 @@ $ProgressPreference = 'SilentlyContinue'
 $root = [IO.Path]::GetFullPath($InstallDirectory)
 $installer = Join-Path $root 'installer'
 $manifest = Get-Content -LiteralPath (Join-Path $installer 'release.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+# The same script installs WorkNode and the independent mirror: say which one in the log.
+$product = if ($manifest.product) { [string]$manifest.product } else { 'WorkNode' }
 $logDirectory = Join-Path $root 'install-logs'
 New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
 $log = Join-Path $logDirectory ('install-' + $Profile + '.log')
@@ -32,10 +34,10 @@ function Invoke-Checked([string]$Executable, [string[]]$Arguments) {
 }
 
 try {
-    if (-not [Environment]::Is64BitOperatingSystem) { throw 'WorkNode requires 64-bit Windows 10 or later.' }
+    if (-not [Environment]::Is64BitOperatingSystem) { throw ($product + ' requires 64-bit Windows 10 or later.') }
     if ([string]::IsNullOrWhiteSpace($IndexUrl)) { $IndexUrl = $manifest.index_url }
     if (-not $IndexUrl.StartsWith('https://')) { throw 'The package index must use HTTPS.' }
-    Write-Host ('Preparing WorkNode ' + $manifest.version + ' / ' + $Profile)
+    Write-Host ('Preparing ' + $product + ' ' + $manifest.version + ' / ' + $Profile)
     $env:UV_NO_CONFIG = '1'
     $env:UV_DEFAULT_INDEX = $IndexUrl
     $env:UV_SYSTEM_CERTS = 'true'
@@ -100,7 +102,7 @@ try {
     } else {
         Invoke-Checked $python @('-X','utf8','-c','import chromadb, sentence_transformers')
     }
-    Write-Host 'WorkNode dependencies are ready.'
+    Write-Host ($product + ' dependencies are ready.')
     exit 0
 } catch {
     $message = $_.Exception.Message

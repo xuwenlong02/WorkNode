@@ -19,6 +19,10 @@ markdown_preview 的 ▶ 执行按钮不再把命令发进 Dock 终端，而是�
 - ``-1`` = 用户点 ⏹ 停止（哨兵，真实进程不会返回）；
 - ``1`` = spawn 失败 / 退出码拿不到（pywinpty exitstatus 终止后才有效，
   取不到按失败处理，宁严勿漏）。
+
+不走终端的作业（web 围栏的 HTTP 请求等）经 :meth:`PreviewCommandRunner.register_executor`
+登记：排队、停止、落盘、执行事件都沿用这一套，只有「怎么执行」换成执行器自己——
+``execute(job, emit) -> (输出, 退出码)``，细节见该方法说明。
 """
 
 import os
@@ -147,10 +151,13 @@ def exec_log_filename(seq: int, terminal_key: str, timestamp: str) -> str:
 
 
 def write_exec_log(project_dir: str, filename: str, terminal_key: str,
-                   command: str, output: str, exit_code: int) -> str | None:
+                   command: str, output: str, exit_code: int, *,
+                   subject: str = "", command_label: str = "命令") -> str | None:
     """完整输出落盘 ``<project_dir>/.worknode/output/<filename>``。
 
     头部 4 行元信息（时间/终端/退出码/命令）+ 分隔线 + 输出全文（ANSI 已剥）。
+    ``subject`` / ``command_label`` 给不走终端的作业换掉第 2、4 行的说法
+    （如「请求: POST https://…」「请求体:」），空值 = 终端命令的原样。
     失败静默返回 None（对齐 core/ai_module/ai_output.py 风格，绝不影响执行流程）。
     """
     try:
@@ -159,9 +166,9 @@ def write_exec_log(project_dir: str, filename: str, terminal_key: str,
         path = os.path.join(out_dir, filename)
         header = (
             f"时间: {time.strftime('%Y-%m-%d %H:%M:%S')}\n"
-            f"终端: {terminal_key}\n"
+            f"{subject or f'终端: {terminal_key}'}\n"
             f"退出码: {exit_code}\n"
-            f"命令: {command.strip()}\n"
+            f"{command_label}: {command.strip() or '(空)'}\n"
             f"{'─' * 60}\n"
         )
         with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -181,6 +188,15 @@ class _ExecJob:
     command: str
     script_path: str = field(default="")   # 超长命令的临时脚本（worker 填，收尾删）
     raw_log_path: str = ""
+    # 以下几项只有登记的执行器（非终端作业，如 web 围栏的 HTTP 请求）用得到
+    payload: dict = field(default_factory=dict)   # 执行器自己的参数
+    label: str = ""                               # 执行事件里的任务名（空 = 围栏 · 类型）
+    interrupt: Callable | None = None             # 用户点 ⏹ 时从 UI 线程调用，打断等待
+    cancelled: threading.Event = field(default_factory=threading.Event)   # 点过 ⏹（早于 interrupt 登记也算）
+    status_text: str = ""                         # 结果块的状态行（空 = 按退出码显示 exit N）
+    subject: str = ""                             # 落盘文件第 2 行（空 = 终端: 类型）
+    command_label: str = "命令"                    # 落盘文件第 4 行的标签
+    cwd: str = ""                                 # 执行器自己落文件时用的项目根（空 = 没有项目目录）
 
 
 def _default_spawn(argv: list[str], cwd: str):
@@ -198,7 +214,8 @@ class PreviewCommandRunner(QObject):
 
     每个 MarkdownPreview 持有一个实例；用户 ▶ 按钮与本地任务链共用同一
     队列（串行保证任务链命令顺序，用户命令可能排在链命令之后——接受，
-    语义写明即可）。
+    语义写明即可）。不走终端的作业（web 围栏）经 :meth:`register_executor`
+    登记后走同一个队列。
     """
 
     #: 中间输出快照（累计全文，UI 直接覆盖 textContent；节流 ≤5 次/秒）
@@ -206,12 +223,16 @@ class PreviewCommandRunner(QObject):
     #: 作业完成：(job_id, 退出码, 输出文件路径)。每 job 恰好一次（finally
     #: 保证），顺序 = 提交序；路径 "" = 未落盘（无项目目录/写失败）
     job_finished = pyqtSignal(str, int, str)
+    #: 执行器给出的状态行：(job_id, 文字)，如「✅ HTTP 200 OK · 0.32 秒」。
+    #: 在 job_finished 之前发出，结果块收尾时沿用它而不是「exit N」
+    job_outcome = pyqtSignal(str, str)
 
     def __init__(self, cwd: str = "", pty_spawn: Callable | None = None,
                  parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._cwd = cwd
         self._pty_spawn = pty_spawn or _default_spawn
+        self._executors: dict[str, Callable] = {}
         self._queue: list[_ExecJob] = []
         self._current: _ExecJob | None = None
         self._current_proc = None
@@ -228,6 +249,22 @@ class PreviewCommandRunner(QObject):
     def set_cwd(self, path: str) -> None:
         """设置执行工作目录（= 项目根；落盘目录由它派生 .worknode/output/）。"""
         self._cwd = path
+
+    def register_executor(self, key: str, execute: Callable) -> None:
+        """登记一种不走终端的作业（如 web 围栏的 HTTP 请求），``key`` 即 run() 的终端类型。
+
+        ``execute(job, emit)`` 在工作线程里跑：``emit(text)`` 发一次输出快照，
+        返回 ``(最终输出, 退出码)``。可以给 ``job`` 设这几项，runner 负责使用：
+
+        - ``status_text``：结果块的状态行（如「✅ HTTP 200」），空 = 按退出码显示 exit N；
+        - ``subject`` / ``command_label``：落盘文件第 2、4 行的说法（默认「终端: 类型」「命令:」）；
+        - ``interrupt``：用户点 ⏹ 时从 UI 线程调用的函数，用来打断等待；点 ⏹ 早于这里的
+          登记时 ``interrupt`` 不会被调到，所以登记完要看一眼 ``job.cancelled``；
+        - ``cancelled``：点过 ⏹ 的标记（``threading.Event``）。
+        - ``payload`` / ``command``：run() 传进来的执行器参数和正文（run 的实参原样保留）。
+        - ``cwd``：项目根目录（空 = 预览没有绑定项目），执行器要自己落文件时用。
+        """
+        self._executors[(key or "").strip().lower()] = execute
 
     def is_busy(self) -> bool:
         """是否有作业在执行（不含排队中的）。"""
@@ -246,29 +283,37 @@ class PreviewCommandRunner(QObject):
 
     # ---- 执行 / 停止 ----
 
-    def run(self, terminal_key: str, command: str) -> str:
+    def run(self, terminal_key: str, command: str, payload: dict | None = None) -> str:
         """受理一条命令（FIFO 排队，串行执行）。返回受理作业的 job_id。
 
-        空串 = 拒绝（未知类型/空命令）；受理后调用方**立即**拿 job_id 登记
+        空串 = 拒绝（未知类型 / 空命令）；受理后调用方**立即**拿 job_id 登记
         UI 侧映射（信号经队列回 UI 线程，最早也要等本调用返回、事件循环
         再入后才投递，登记无竞态）。spawn 异步在工作线程发生（UI 永不阻塞），
         spawn 失败经 ``job_finished(code=1, 错误文本在输出里)`` 上报。
+
+        ``terminal_key`` 登记过执行器时走执行器：``payload`` 原样交给它，
+        ``command`` 可以是空的（没有请求体的 GET）。
         """
-        if not command or not command.strip():
-            return ""
-        try:
-            compose_argv(terminal_key, command)   # 未知 key 在这抛 ValueError
-        except ValueError:
-            return ""
+        key = (terminal_key or "").strip().lower()
+        if key not in self._executors:
+            if not command or not command.strip():
+                return ""
+            try:
+                compose_argv(terminal_key, command)   # 未知 key 在这抛 ValueError
+            except ValueError:
+                return ""
         with self._lock:
             if self._closed:
                 return ""
             self._seq += 1
             job = _ExecJob(
                 job_id=f"exec-{self._seq:04d}-{uuid.uuid4().hex[:6]}",
-                terminal_key=(terminal_key or "").strip().lower(),
+                terminal_key=key,
                 command=command,
+                payload=dict(payload or {}),
             )
+            job.label = str(job.payload.get("label") or "")
+            job.cwd = self._cwd or ""
             if self._current is not None:
                 self._queue.append(job)
                 return job.job_id
@@ -279,6 +324,8 @@ class PreviewCommandRunner(QObject):
     def stop_current(self) -> bool:
         """停止在执行的作业（强断 PTY 解除 read 阻塞 → 退出码 -1）。
 
+        登记了执行器的作业没有进程可断：先记下「已停止」（执行器晚一步才登记打断函数时，
+        登记完自己看得到），再调用它登记的 ``interrupt`` 打断等待。
         排队中的作业不删（用户只看得见当前块上的 ⏹）。
         """
         with self._lock:
@@ -286,10 +333,17 @@ class PreviewCommandRunner(QObject):
                 return False
             self._stop_flag = True
             proc = self._current_proc
+            interrupt = self._current.interrupt
+            self._current.cancelled.set()
         if proc is not None:
             try:
                 proc.close(force=True)
             except Exception:  # noqa: BLE001 - 已死进程的 close 不影响收尾
+                pass
+        if interrupt is not None:
+            try:
+                interrupt()
+            except Exception:  # noqa: BLE001 - 打断手段失效时作业会在超时后自己结束
                 pass
         return True
 
@@ -316,29 +370,34 @@ class PreviewCommandRunner(QObject):
         code = _UNKNOWN_EXIT
         output = ""
         publish(self._cwd, dict(kind="task_started", run_id=job.job_id, task_id=job.job_id,
-                               label=f"围栏 · {job.terminal_key}", log_path="",
+                               label=job.label or f"围栏 · {job.terminal_key}", log_path="",
                                cancel=lambda: self.stop_current() if self.current_job_id() == job.job_id else False,
                                shutdown=self.shutdown))
+        executor = self._executors.get(job.terminal_key)
         try:
-            try:
-                if len(job.command) > _INLINE_CMD_LIMIT:
-                    job.script_path = write_temp_script(job.terminal_key, job.command)
-                argv = compose_argv(job.terminal_key, job.command,
-                                    self._cwd, job.script_path)
-                proc = self._spawn_safely(argv)
-                with self._lock:
-                    self._current_proc = proc
-                    stopped_before_spawn = self._stop_flag or self._closed
-                if stopped_before_spawn:
-                    proc.close(force=True)
-                output, code = self._read_all(job, proc)
-            except Exception as e:  # noqa: BLE001 - spawn/读循环任何异常都收敛成失败作业
-                output = f"[错误] 命令启动失败: {e}"
-                code = _UNKNOWN_EXIT
+            if executor is not None:
+                output, code = self._run_executor(job, executor)
+            else:
+                try:
+                    if len(job.command) > _INLINE_CMD_LIMIT:
+                        job.script_path = write_temp_script(job.terminal_key, job.command)
+                    argv = compose_argv(job.terminal_key, job.command,
+                                        self._cwd, job.script_path)
+                    proc = self._spawn_safely(argv)
+                    with self._lock:
+                        self._current_proc = proc
+                        stopped_before_spawn = self._stop_flag or self._closed
+                    if stopped_before_spawn:
+                        proc.close(force=True)
+                    output, code = self._read_all(job, proc)
+                except Exception as e:  # noqa: BLE001 - spawn/读循环任何异常都收敛成失败作业
+                    output = f"[错误] 命令启动失败: {e}"
+                    code = _UNKNOWN_EXIT
         finally:
             with self._lock:
                 self._stop_flag = False
                 self._current_proc = None
+            job.interrupt = None
             if job.script_path:
                 try:
                     os.remove(job.script_path)
@@ -352,12 +411,26 @@ class PreviewCommandRunner(QObject):
             publish(self._cwd, dict(kind="finished", run_id=job.job_id, exit_code=code,
                                    state="cancelled" if code == _STOPPED_EXIT else "succeeded" if code == 0 else "failed"))
             try:
+                # 次序：最终输出 → 执行器状态行 → 完成。中间输出会把状态行复位成「运行中」，
+                # 所以状态行要排在最后一次输出之后、完成之前
                 self.job_output.emit(job.job_id, output)
+                if job.status_text:
+                    self.job_outcome.emit(job.job_id, job.status_text)
                 self.job_finished.emit(job.job_id, code, path)
             except RuntimeError:
                 pass  # owning preview/QObject was destroyed during process exit
             finally:
                 self._advance_queue()
+
+    def _run_executor(self, job: _ExecJob, executor: Callable) -> tuple[str, int]:
+        """登记的执行器作业：执行器抛的任何异常都收敛成失败作业；用户点过 ⏹ 就按停止收尾。"""
+        try:
+            output, code = executor(job, lambda text: self.job_output.emit(job.job_id, text))
+        except Exception as e:  # noqa: BLE001
+            output, code = f"[错误] 执行失败: {e}", _UNKNOWN_EXIT
+        with self._lock:
+            stopped = self._stop_flag
+        return output, _STOPPED_EXIT if stopped else code
 
     def _spawn_safely(self, argv: list[str]):
         """拉起 PTY（异常上抛给 _worker 统一收敛）。"""
@@ -447,6 +520,7 @@ class PreviewCommandRunner(QObject):
         return write_exec_log(
             self._cwd, exec_log_filename(seq, job.terminal_key, ts),
             job.terminal_key, job.command, output, code,
+            subject=job.subject, command_label=job.command_label,
         )
 
     def _advance_queue(self) -> None:

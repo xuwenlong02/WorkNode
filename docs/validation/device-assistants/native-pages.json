@@ -10,26 +10,26 @@
     "devices-light": {
       "width": 1200,
       "height": 820,
-      "minimumWidth": 648,
-      "minimumHeight": 575
+      "minimumWidth": 588,
+      "minimumHeight": 578
     },
     "device-mirroring-light": {
       "width": 1200,
       "height": 820,
-      "minimumWidth": 648,
-      "minimumHeight": 612
+      "minimumWidth": 613,
+      "minimumHeight": 650
     },
     "assistants-home-light": {
       "width": 1200,
       "height": 820,
-      "minimumWidth": 554,
-      "minimumHeight": 721
+      "minimumWidth": 834,
+      "minimumHeight": 557
     },
     "assistants-light": {
       "width": 1200,
       "height": 820,
-      "minimumWidth": 553,
-      "minimumHeight": 752
+      "minimumWidth": 823,
+      "minimumHeight": 569
     },
     "tools-light": {
       "width": 760,
@@ -40,26 +40,26 @@
     "devices-dark": {
       "width": 1200,
       "height": 820,
-      "minimumWidth": 648,
-      "minimumHeight": 605
+      "minimumWidth": 588,
+      "minimumHeight": 638
     },
     "device-mirroring-dark": {
       "width": 1200,
       "height": 820,
-      "minimumWidth": 648,
-      "minimumHeight": 612
+      "minimumWidth": 613,
+      "minimumHeight": 650
     },
     "assistants-home-dark": {
       "width": 1200,
       "height": 820,
-      "minimumWidth": 553,
-      "minimumHeight": 745
+      "minimumWidth": 823,
+      "minimumHeight": 557
     },
     "assistants-dark": {
       "width": 1200,
       "height": 820,
-      "minimumWidth": 553,
-      "minimumHeight": 752
+      "minimumWidth": 823,
+      "minimumHeight": 569
     },
     "tools-dark": {
       "width": 760,

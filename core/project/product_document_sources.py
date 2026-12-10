@@ -7,7 +7,11 @@ from pathlib import Path
 from core.documents.working_copy import atomic_write, read_revision
 
 EXCLUDED_DOCUMENT_DIRS = frozenset({'.worknode', '.claude'})
-TEMPLATE_OUTPUT_SUBDIR = '.worknode/files/generate'
+#: 模板文件默认所在的目录（「按模板生成」对话框从这里列出可选模板）；生成的文件不放这里，
+#: 放产出目录（见 core.project.product_settings）
+TEMPLATE_FILES_SUBDIR = '.worknode/files/generate'
+#: 旧名：以前生成的文件也放在这里，现已不是输出位置；保留别名给还在用旧名的调用方
+TEMPLATE_OUTPUT_SUBDIR = TEMPLATE_FILES_SUBDIR
 
 
 @dataclass(frozen=True)

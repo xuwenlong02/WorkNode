@@ -163,6 +163,42 @@ with patch('ui.mirror_process.APP_ROOT',root),patch('ui.mirror_process.state_dir
         self.assertFalse(any(path.startswith('core/ai_module/') for path in files))
         self.assertFalse(any('/.worknode/' in path or path.endswith('.p12') for path in files))
 
+    def test_release_carries_every_module_the_entry_point_can_reach(self):
+        """独立投屏只带一部分源码：入口走得到的模块（函数里的 import 也算）都得在包里。
+        2026-12-05 真机：config/settings.py 顶层 import 了没打包的 AI 模块，装得上、起不来。"""
+        import re
+        from importlib.metadata import distribution, PackageNotFoundError
+        from tools.packaging.payload import unshipped_dependencies
+        # 安装脚本按 requirements-mirror.txt 装依赖：这里按同一份清单和它们声明的依赖，算出装得到的发行版
+        def name_of(requirement):
+            match = re.match(r'^([A-Za-z0-9][A-Za-z0-9_.-]*)', requirement.strip())
+            return match.group(1).lower().replace('_', '-') if match else ''
+        installed, queue = set(), [name_of(line) for line in
+                                   (ROOT/'requirements-mirror.txt').read_text(encoding='utf-8').splitlines()]
+        while queue:
+            name = queue.pop()
+            if not name or name in installed:
+                continue
+            installed.add(name)
+            try:
+                requires = distribution(name).requires or []
+            except PackageNotFoundError:
+                continue
+            queue += [name_of(requirement) for requirement in requires]
+        files = [path.as_posix() for path in inventory(ROOT, 'mirror')]
+        self.assertEqual(unshipped_dependencies(ROOT, 'mirror_main', files, installed), [])
+
+    def test_settings_load_without_the_ai_module(self):
+        """独立投屏没有 AI 模块，却要读设置：设置模块不能因为少了 AI 模块就 import 失败；
+        AI 模块在的时候照常把目录交给它。"""
+        code = "import sys; sys.modules['core.ai_module'] = None\nimport config.settings\nprint('ok')\n"
+        result = subprocess.run([sys.executable, '-X', 'utf8', '-c', code], cwd=ROOT, capture_output=True, text=True,
+                                encoding='utf-8', timeout=60, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, 'ok'), result.stderr)
+        from core.ai_module import extensions
+        import config.settings
+        self.assertIs(extensions._package_directory_resolver, config.settings.mcp_directory)
+
 
 class DeviceProcessLeaseTests(unittest.TestCase):
     def setUp(self):

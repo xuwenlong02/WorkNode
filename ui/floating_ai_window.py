@@ -6,10 +6,14 @@ from pathlib import Path
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTextEdit,
     QLabel, QSizePolicy, QApplication, QListWidget, QListWidgetItem, QComboBox,
-    QSlider,
+    QSlider, QMenu,
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QPoint, QSize, QMimeData, QPointF, QRectF
-from PyQt6.QtGui import QFont, QKeyEvent, QColor, QPalette, QPainter, QPainterPath, QPen
+from PyQt6.QtGui import (
+    QFont, QKeyEvent, QColor, QPalette, QPainter, QPainterPath, QPen, QTextCursor,
+)
+
+from ui.quick_prompts import QUICK_PROMPTS, prompt_groups
 
 # 粘贴超过该字符数即吞掉原文、发 long_paste 信号（宿主落盘为文件并回填路径行）。
 # 3000 字符 ≈ 1k+ token，直接进输入框既难编辑也会挤爆提示词预算。
@@ -575,9 +579,20 @@ class AIComposer(QWidget):
         self.clear_btn.clicked.connect(self.ai_prompt.clear)
         self.help_btn = QPushButton("命令帮助")
         self.help_btn.clicked.connect(self._show_help)
-        self.default_btn = QPushButton("示例提示")
-        self.default_btn.clicked.connect(self._insert_default_prompt)
-        for button in (self.clear_btn, self.help_btn, self.default_btn):
+        # 固定提示词：菜单里选一条，附加到输入内容末尾（已写的内容保留，可叠加多条）。
+        # 取代旧的「示例提示」——只有一句，而且会覆盖已经输入的内容。按钮文字保持 3 个字：
+        # 加上菜单自带的下拉箭头后与旧按钮同宽（72px），底部一行各状态下的最小宽度不变。
+        self._quick_prompts = ()
+        self._prompt_menu = QMenu(self)
+        self._prompt_menu.setToolTipsVisible(True)
+        self._prompt_menu.triggered.connect(self._on_quick_prompt)
+        self.set_quick_prompts()
+        self.prompt_btn = QPushButton("提示词")
+        self.prompt_btn.setMenu(self._prompt_menu)
+        self.prompt_btn.setToolTip(
+            "固定提示词：选一条附加到当前输入内容后面，已写的内容保留。\n"
+            "上半部分是场景（处理评审意见、按任务解决、中断后续做等），下半部分是附加要求，可以叠加在场景后面。")
+        for button in (self.clear_btn, self.help_btn, self.prompt_btn):
             button.setObjectName("quietAction")
             btn_layout.addWidget(button)
         btn_layout.addStretch()
@@ -1411,13 +1426,46 @@ class AIComposer(QWidget):
         if index >= 0:
             self._model_combo.setCurrentIndex(index)
 
-    def _insert_default_prompt(self) -> None:
-        """插入默认提示词"""
-        default = (
-            "请分析上述工作内容，提供详细的实现方案、代码或文档。"
-            "如果有代码需要修改，请给出完整的修改说明和代码片段。"
-        )
-        self.ai_prompt.setPlainText(default)
+    def set_quick_prompts(self, prompts=QUICK_PROMPTS) -> None:
+        """重建「提示词」菜单。默认是通用清单；专项页面可换成自己的清单。"""
+        self._quick_prompts = tuple(prompts)
+        self._prompt_menu.clear()
+        groups = prompt_groups(self._quick_prompts)
+        previous = None
+        for prompt in self._quick_prompts:
+            if prompt.group != previous:
+                if previous is not None:
+                    self._prompt_menu.addSeparator()
+                # 只有一组时不显示分组标题
+                if len(groups) > 1:
+                    self._prompt_menu.addSection(prompt.group)
+                previous = prompt.group
+            action = self._prompt_menu.addAction(prompt.label)
+            action.setData(prompt.key)
+            action.setToolTip(prompt.text)  # 悬停先看全文，再决定要不要附加
+            # 带数据的菜单项默认得到中性圆点图标（ui.components.menu_icons），这里指定各自的图标
+            action.setProperty("menuIconKind", prompt.icon)
+
+    def _on_quick_prompt(self, action) -> None:
+        prompt = next((item for item in self._quick_prompts if item.key == action.data()), None)
+        if prompt is not None:
+            self.append_prompt(prompt.text)
+
+    def append_prompt(self, text: str) -> None:
+        """把一段固定提示词附加到输入内容末尾：已写的内容原样保留，空行隔开。
+
+        同一条已经在输入内容里就不再重复附加；输入框为空时直接写入。
+        """
+        current = self.get_text()
+        if text in current:
+            return
+        cursor = self.ai_prompt.textCursor()
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        if current.strip():
+            # 结尾已有空行就不再补，凑够恰好一个空行
+            cursor.insertText("" if current.endswith("\n\n") else "\n" if current.endswith("\n") else "\n\n")
+        cursor.insertText(text)
+        self.ai_prompt.setTextCursor(cursor)
         self.ai_prompt.setFocus()
 
 

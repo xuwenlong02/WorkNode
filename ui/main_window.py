@@ -2531,6 +2531,10 @@ class MainWindow(QMainWindow):
         provider: str = 'claude',
         codex_cli_path: str | None = None,
         enable_harmony_docs: bool = True,
+        # 项目记忆（agentmemory）：只有带项目上下文的调用方显式传入项目 AI 配置里的开关；
+        # 技能工作台等无项目语境的 run 不传 = 不接入。
+        enable_agent_memory: bool = False,
+        agent_memory_handoff: bool = True,
         codex_request_timeout: float = 60.0,
         enable_session_store: bool = True,
         tier_models: dict | None = None,
@@ -2541,6 +2545,8 @@ class MainWindow(QMainWindow):
         specification_context: dict | None = None,
         readonly_task: bool = False,
         project_root: str | None = None,
+        # 可写范围：非空时这条 run 的 Write/Edit 只能改这些目录里的文件（自动任务划边界用）
+        write_scope: tuple[str, ...] | None = None,
     ) -> str | None:
         """
         统一的 AI 调用接口。
@@ -2715,6 +2721,7 @@ class MainWindow(QMainWindow):
             provider=provider,
             spec_review_enabled=spec_review_enabled,
             specification_context=specification_context,
+            write_scope=tuple(write_scope or ()),
             opencode_options=opencode_options or {},
             provider_options=provider_options or {},
             extensions=extensions or {},
@@ -2754,6 +2761,8 @@ class MainWindow(QMainWindow):
             enable_history=enable_history,
             enable_actions=enable_actions,
             enable_harmony_docs=enable_harmony_docs,
+            enable_agent_memory=enable_agent_memory,
+            agent_memory_handoff=agent_memory_handoff,
             mcp_prompts=mcp_prompts,
             env_vars=env_vars,
             add_dirs_note=add_dirs_note,
@@ -2880,6 +2889,16 @@ class MainWindow(QMainWindow):
                 elif not text and hasattr(target, 'remove_transient'):
                     target.remove_transient(key)
             return
+        if subtype == 'system:waiting':
+            # 等后台任务的进度块：原地刷新、不持久化（首行概况，其余是任务最近的输出；
+            # 空文本 = 收起），见 core/ai_module/claude/background_wait.py
+            target = ctx.display_target(run_id)
+            if target is not None and hasattr(target, 'update_wait_status'):
+                if hasattr(target, 'set_active_run'):
+                    target.set_active_run(run_id)
+                headline, _, tail = text.strip().partition('\n')
+                target.update_wait_status(run_id, headline, tail.strip())
+            return
         if subtype in ('system:status', 'system:progress', 'system:thinking_tokens', 'system:api_retry'):
             line = text.strip()
             if line:
@@ -2984,6 +3003,8 @@ class MainWindow(QMainWindow):
             self._display_ai(ctx, f"> {line}\n", run_id)
         else:
             if subtype == "assistant":
+                if text.strip():
+                    rs.last_assistant_text = text
                 self._set_output_phase(ctx, run_id, "analysis")
                 self._display_ai(ctx, text, run_id)
             elif subtype == "thinking":
@@ -3063,7 +3084,9 @@ class MainWindow(QMainWindow):
                 role=getattr(rs, 'report_role', ''), error=rs.error_text)
             if saved:
                 conclusion_path = str(saved)
-                self._display_ai(ctx, f'\n[结果已保存] {saved}\n', run_id)
+                # 路径放进行内代码：Markdown 把 `\.` 当转义，裸写时预览里 `E:\x\.worknode\results`
+                # 显示并被复制成 `E:\x.worknode\results`（少一个反斜杠，按它找不到文件）
+                self._display_ai(ctx, f'\n[结果已保存] `{saved}`\n', run_id)
         except Exception as exc:
             self.append_log(f'[会话结论保存失败] {exc}\n')
         if report_root:
@@ -3170,6 +3193,24 @@ class MainWindow(QMainWindow):
                 args=(run_client_key(ctx.key, run_id),),
                 daemon=True,
             ).start()
+            self._note_output_sync(ctx, rs)
+
+    def _note_output_sync(self, ctx: ProjectWorkspace, rs) -> None:
+        """改过项目代码的 run 结束了：通知「产出文档同步」（ui/work_products/output_sync.py）。
+
+        哪些文件算「修改代码」由 ``core.documents.output_sync.code_changes`` 判定（产出目录里的文档、
+        .worknode 下的文件不算）。工作产出页自己的 run 和同步 run 跑在 "_products" 轻量工作区里，
+        ``ai_out_project_dir`` 为空，自然跳过。best-effort：触发失败只记日志，不影响收尾。
+        """
+        if not ctx.ai_out_project_dir or not getattr(rs, "changed_files", None):
+            return
+        try:
+            from core.documents.output_sync import SYNC_LABEL
+            panel = self.__dict__.get('work_products_panel')
+            if panel is not None and rs.label != SYNC_LABEL:
+                panel.output_sync.note_run(ctx.ai_out_project_dir, rs.changed_files)
+        except Exception as exc:
+            self.append_log(f'[产出文档同步] 触发失败: {exc}\n')
 
     def _handle_ai_usage(self, ctx: ProjectWorkspace, run_id: str, usage: dict) -> None:
         """主线程槽：处理 AI usage（token 用量等），显示到面板并触发 on_usage 回调。
@@ -3238,6 +3279,9 @@ class MainWindow(QMainWindow):
             lines.append(f"- 缓存命中率: `{cr / denom * 100:.1f}%`")
         else:
             lines.append("- 缓存命中率: `—`")
+        if usage.get("output_tps") is not None:
+            # 输出 token ÷ 等模型的时间（工具执行、等后台任务不算在内），见 core.ai_module.run_metrics
+            lines.append(f"- 输出速度: `{usage['output_tps']:.1f} token/s`")
         if cost is not None:
             lines.append(f"- 费用: `${cost:.4f}`")
         self._display_ai(ctx, "\n".join(lines) + "\n", run_id)
@@ -3972,6 +4016,9 @@ class MainWindow(QMainWindow):
         for key in ("file_path", "before", "after", "reason_key"):
             if key not in record:
                 return
+        changed = str(record["file_path"])
+        if changed not in rs.changed_files:
+            rs.changed_files.append(changed)   # run 收尾时交给「产出文档同步」判定算不算改了代码
 
         target = ctx.display_target(run_id)
         if target is None:

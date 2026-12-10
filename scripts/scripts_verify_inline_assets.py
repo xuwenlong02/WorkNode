@@ -30,9 +30,13 @@ for name in ("github-markdown.min.css", "highlight-github.min.css", "highlight.m
 # mermaid.min.js：```mermaid 惰性注入源（runJavaScript 注入，绝不进模板哨兵内联）
 _mermaid = mdp._read_asset("mermaid.min.js")
 assert _mermaid.strip(), "mermaid.min.js 为空"
-assert "__esbuild_esm_mermaid" in _mermaid and "globalThis.mermaid" in _mermaid, \
+# 12.x 的 esbuild 全局名带后缀（__esbuild_esm_mermaid_nm），末尾用 globalThis["mermaid"] 赋值
+assert "__esbuild_esm_mermaid" in _mermaid and re.search(r'globalThis\[?"?mermaid"?\]?\s*=', _mermaid), \
     "mermaid.min.js 非浏览器 IIFE 全局构建（须挂 window.mermaid）"
-print(f"[OK] _read_asset(mermaid.min.js) -> {len(_mermaid)} B（IIFE 全局构建）")
+# 12 起流程图默认走 ELK 布局，布局引擎打在同一个包里（离线，不用另挂 @mermaid-js/layout-elk）
+assert "elk.layered" in _mermaid, "mermaid.min.js 应自带 ELK 布局（12.x 标准构建）"
+assert os.path.isfile(os.path.join(mdp._ASSET_DIR, "mermaid.LICENSE")), "内置 mermaid 应附带 MIT 许可证"
+print(f"[OK] _read_asset(mermaid.min.js) -> {len(_mermaid)} B（IIFE 全局构建，含 ELK）")
 
 # 用户自定义样式层：占位文件随仓库走（缺省只有注释也必须存在，_read_user_css 才有据可依）
 _user_css_path = os.path.join(mdp._ASSET_DIR, "user.css")

@@ -1,6 +1,7 @@
-"""工作产出 hub：项目选择、文档、代码地图和模板文件入口。
+"""工作产出 hub：项目选择、文档、代码理解和动画讲解入口。
 
-- 顶栏：项目 combo（选择项目）+ 🔄 刷新 + 状态行（``#mutedText`` 主题化）；
+- 顶栏：项目 combo（选择项目）+ 🔄 刷新 + 状态行（``#mutedText`` 主题化）+ 评审模式 + 产出文档同步
+  （「自动同步」开关 / 🔄 立即同步 / 📜 同步记录，见 ``ui/work_products/output_sync.py``）；
 - 首页：多行 ``DocEntryCard``，文件列表留在各文档子页内；
 - 子页 slot：每页「← 返回」+ 标题 + 懒构造的子页（``_ensure_page`` 首入才建，
   控制构造期 WebEngine 数）；
@@ -11,6 +12,7 @@
 
 import os
 from collections import Counter
+from pathlib import Path
 
 from PyQt6.QtCore import QEvent, QSignalBlocker, Qt, pyqtSignal
 from PyQt6.QtWidgets import (
@@ -35,15 +37,17 @@ from ui.work_products.doc_page import DocPageWidget
 from ui.work_products.vertical_reader import VerticalReader
 from ui.work_products.display import ProductsDisplay
 from ui.work_products.display_controls import DisplayControls
+from ui.work_products.output_sync import OutputSyncController
 from ui.work_products.review_workspace import ReviewWorkspace
 
 # 页定义: (kind, 图标, 标题, 描述)
+# 2026-12-08 用户要求去掉「按模板生成文件」页：它变成各文档页共用的「📑 按模板生成」
+# （ui/components/template_generate_dialog.py），一次可选多个模板、生成多个文件。
 PAGE_DEFS = [
     ("requirements", "📋", "需求概要设计", "需求规格 · 用户故事 · 业务流程图"),
     ("design", "📐", "开发设计文档", "模块划分 · 接口契约 · 时序与数据模型"),
     ("artifacts", "📦", "开发产物", "变更清单 · PR 记录 · 运行产出"),
     ("code_map", "🗺️", "代码理解", "AI 分层架构 · 按粒度缩放 · 数据走向"),
-    ("templates", "📑", "按模板生成文件", "Word · PPT · Excel · CSV · Markdown"),
     ("animation", "🎬", "动画讲解", "指定功能点 · 手绘配音视频 · Token 消耗 · 直接播放"),
 ]
 DOCUMENT_KINDS = ('requirements', 'design', 'artifacts')
@@ -116,6 +120,31 @@ class WorkProductsPanel(QWidget):
         self.status_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         top_layout.addWidget(self.status_label, 1)
 
+        # 产出文档同步（2026-12-08）：AI 改了项目代码后，自动把产出目录下的 Markdown 文档更新到最新。
+        # 文字按钮只留开关；动作做成图标，名字在悬浮提示里——顶栏一行放不下更多字。
+        self.output_sync = OutputSyncController(lambda: self.ai_runner, self)
+        self.output_sync.status.connect(self._on_sync_status)
+        self.output_sync.settings_changed.connect(self._on_sync_settings)
+        self.btn_auto_sync = QPushButton("自动同步")
+        self.btn_auto_sync.setCheckable(True)
+        self.btn_auto_sync.setToolTip('AI 改了项目代码之后，自动按代码现状更新产出目录下的 Markdown 文档'
+                                      '（每次同步是一次 AI 运行，会消耗 token）；点击开关')
+        self.btn_auto_sync.toggled.connect(self._on_auto_sync_toggled)
+        top_layout.addWidget(self.btn_auto_sync)
+        self.btn_sync_now = QPushButton("🔄")
+        self.btn_sync_now.setToolTip('同步产出文档：现在就按代码现状更新产出目录下的 Markdown 文档')
+        self.btn_sync_now.clicked.connect(self._on_sync_now)
+        top_layout.addWidget(self.btn_sync_now)
+        self.btn_sync_log = QPushButton("📜")
+        self.btn_sync_log.setToolTip('同步记录：查看每次产出文档同步的触发原因和结论')
+        self.btn_sync_log.clicked.connect(self._on_sync_log)
+        top_layout.addWidget(self.btn_sync_log)
+        # 这三个控件要挤进顶栏右边剩下的位置：顶栏一旦比文档页还宽，整页跟着变宽
+        #（阅读模式要藏起顶栏才收得窄）。只收紧内边距，颜色仍走主题。
+        for button in (self.btn_auto_sync, self.btn_sync_now, self.btn_sync_log):
+            button.setStyleSheet('QPushButton { padding: 6px 8px; }')
+        self._sync_auto_sync_button()
+
         top_layout.addStretch()
         main_layout.addWidget(self.project_header)
 
@@ -133,6 +162,7 @@ class WorkProductsPanel(QWidget):
         self.review_workspace.changed.connect(self._reviews_changed)
         self.review_workspace.analyze_requested.connect(self._start_review_task)
         self.review_workspace.exit_requested.connect(lambda: self.btn_review.setChecked(False))
+        self.review_workspace.jump_requested.connect(self._jump_to_review)
         self.review_workspace.setFixedWidth(360)
         self.review_workspace.hide()
         main_layout.addWidget(self.stack, 1)
@@ -284,9 +314,6 @@ class WorkProductsPanel(QWidget):
         elif kind == 'code_map':
             from .code_map_page import CodeMapPage
             page = CodeMapPage(main_window=self._main_window, ai_runner=self.ai_runner)
-        elif kind == 'templates':
-            from .template_page import TemplateFilesPage
-            page = TemplateFilesPage(main_window=self._main_window, ai_runner=self.ai_runner)
         elif kind == "artifacts":
             page: QWidget = ArtifactsPage(main_window=self._main_window,
                                           ai_runner=self.ai_runner)
@@ -313,6 +340,8 @@ class WorkProductsPanel(QWidget):
             review.bar.hide()
             review.mode.setChecked(self.btn_review.isChecked())
             review.changed.connect(self._reviews_changed)
+            # 评审条藏在这里了：评审模式没在正文上生效的原因改在右侧评审列表上方显示
+            review.status_changed.connect(self._sync_overlay_problem)
             review.document_changed.connect(lambda path, owner=page: self._review_target_changed(owner, path))
         editor = getattr(page, 'editor', None)
         if editor is not None:
@@ -337,7 +366,20 @@ class WorkProductsPanel(QWidget):
         if enabled:
             self.review_workspace.refresh()
             self._sync_review_target()
+        self._sync_overlay_problem()
         self._layout_cards()
+
+    def _sync_overlay_problem(self):
+        """评审模式开着却没法在正文上点击时，原因显示在右侧列表上方。
+
+        各文档页自带的评审条在 hub 里是藏着的（review.bar.hide()），页面还在加载、
+        评审脚本出错、或用户停在「📎 文件」页时，用户只会看到「点了没反应」。"""
+        page = self._current_viewer()
+        if isinstance(page, ArtifactsPage):
+            page = page.tabs.currentWidget()
+        review = getattr(page, 'review', None)
+        self.review_workspace.set_problem(
+            review.problem if review is not None and self.btn_review.isChecked() else None)
 
     def _review_target_changed(self, owner, path):
         if owner is self._current_viewer():
@@ -355,7 +397,8 @@ class WorkProductsPanel(QWidget):
         if output:
             path = output
         elif review := getattr(page, 'review', None):
-            path = review.path
+            # 没有可评审正文的文件（PDF 等）控制器不接管路径：仍按编辑器当前文件列文件级评审
+            path = review.path or getattr(getattr(page, 'editor', None), 'current_path', '')
         elif editor := getattr(page, 'editor', None):
             path = getattr(editor, 'current_path', '')
         elif getter := getattr(page, 'review_file', None):
@@ -363,6 +406,26 @@ class WorkProductsPanel(QWidget):
         else:
             path = ''
         self.review_workspace.set_current_file(path)
+        self._sync_overlay_problem()   # 切标签 / 切页之后「为什么点不了」可能变了
+
+    def _jump_to_review(self, document, note):
+        """评审列表点一条：文档跳到这段。列表是整个项目的，条目可能属于别的文档。"""
+        page = self._current_viewer()
+        page = getattr(page, 'doc_page', page)
+        review = getattr(page, 'review', None)
+        if review is None:
+            return
+        # 只在 Markdown 文档之间跳转；doc / pdf / ppt / excel 不为跳转而打开（用户明确不需要）
+        if review.path != document:
+            if Path(document).suffix.lower() != '.md' or not Path(document).is_file() \
+                    or getattr(page, '_open_file', None) is None:
+                return
+            page._open_file(document)
+            review = page.review
+        tabs, preview = getattr(page, 'tabs', None), getattr(page, 'preview', None)
+        if tabs is not None and preview is not None and tabs.indexOf(preview) >= 0:
+            tabs.setCurrentWidget(preview)   # 正停在 AI 输出 / 文件标签时回到文档
+        review.locate(note)
 
     def _reviews_changed(self, project):
         if project != self._current_project_dir:
@@ -416,6 +479,7 @@ class WorkProductsPanel(QWidget):
         return all(page.confirm_close() for page in self._pages.values() if hasattr(page, 'confirm_close'))
 
     def shutdown(self):
+        self.output_sync.shutdown()
         self.display_controls.poll_timer.stop()
         self.display_controls.dismiss()
         self.restore_file_view()
@@ -554,3 +618,34 @@ class WorkProductsPanel(QWidget):
         for page in self._pages.values():
             page.set_project(project_dir, project_name)
         self._sync_review_target()
+        self._sync_auto_sync_button()
+
+    # ------------------------------------------------------------------
+    # 产出文档同步（顶栏开关 + 立即同步 + 同步记录）
+    # ------------------------------------------------------------------
+    def _sync_auto_sync_button(self) -> None:
+        has_project = bool(self._current_project_dir)
+        self.btn_auto_sync.setEnabled(has_project)
+        self.btn_sync_now.setEnabled(has_project)
+        self.btn_sync_log.setEnabled(has_project)
+        with QSignalBlocker(self.btn_auto_sync):
+            self.btn_auto_sync.setChecked(self.output_sync.enabled(self._current_project_dir))
+
+    def _on_auto_sync_toggled(self, checked: bool) -> None:
+        if self._current_project_dir:
+            self.output_sync.set_enabled(self._current_project_dir, checked)
+            self.status_label.setText('代码改动后自动同步产出文档：已' + ('开启' if checked else '关闭'))
+
+    def _on_sync_now(self) -> None:
+        self.output_sync.start(self._current_project_dir)
+
+    def _on_sync_log(self) -> None:
+        self.output_sync.show_output(self._current_project_dir)
+
+    def _on_sync_status(self, project_dir: str, text: str) -> None:
+        if project_dir == self._current_project_dir:
+            self.status_label.setText(text)
+
+    def _on_sync_settings(self, project_dir: str) -> None:
+        if project_dir == self._current_project_dir:
+            self._sync_auto_sync_button()

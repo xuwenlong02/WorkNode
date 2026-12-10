@@ -71,6 +71,15 @@ def mcp_directory():
     return _package_path(load_settings().mcp_path, 'mcp')
 
 
-# The host supplies its global configuration; the AI module remains standalone.
-from core.ai_module.extensions import set_package_directory_resolver
-set_package_directory_resolver(mcp_directory)
+# 宿主把自己的全局配置交给 AI 模块（AI 模块保持独立，不反向导入宿主的设置）。
+# 独立投屏包只带投屏相关的模块、没有 AI 模块（tools/packaging/payload.py 的发布清单），
+# 而它同样要读这里的设置：没有 AI 模块就没有可注入的对象，跳过。
+# 2026-12-05 真机：这里无条件 import，装好的 WorkNodeMirror 一启动就 ModuleNotFoundError。
+try:
+    from core.ai_module.extensions import set_package_directory_resolver
+except ModuleNotFoundError as exc:
+    # 缺的是 AI 模块本身（或它里面的这个文件）才跳过：AI 模块在、它自己却缺别的依赖时照常暴露
+    if exc.name != 'core.ai_module' and not str(exc.name or '').startswith('core.ai_module.'):
+        raise
+else:
+    set_package_directory_resolver(mcp_directory)

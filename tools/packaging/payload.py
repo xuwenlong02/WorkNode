@@ -65,6 +65,129 @@ def stage(root, destination, app='worknode'):
     return rows
 
 
+def unshipped_dependencies(root, entry, shipped, locked):
+    """What the entry point can reach but the release does not carry; empty when self-contained.
+
+    Follows imports at every depth — the ones inside functions too: they run the moment the user
+    opens that feature. Project modules must be in ``shipped`` (the staged inventory) and
+    third-party modules in ``locked`` (the runtime lock's distributions). The mirror ships a
+    curated subset of the tree, so one careless import is enough to make an installed copy fail:
+    on 2026-12-05 an installer was built whose app stopped at its first import
+    (config/settings.py had started importing core.ai_module at module level).
+    """
+    import ast
+    import re
+    import sys
+    from importlib.metadata import packages_distributions
+
+    root, shipped, locked = Path(root).resolve(), set(shipped), {name.lower() for name in locked}
+
+    def module_file(dotted):
+        base = root.joinpath(*dotted.split('.'))
+        if base.with_suffix('.py').is_file():
+            return base.with_suffix('.py')
+        return base/'__init__.py' if (base/'__init__.py').is_file() else None
+
+    def references(dotted, path):
+        """(project modules, third-party top-level names) referenced anywhere in the file.
+
+        An import written inside a ``try`` that catches the missing-module error is optional by
+        its own declaration (the independent mirror reads settings that look for the AI module
+        this way); it is not counted, and the install-time ``check_runtime.py`` import check
+    covers the case where such a guard is written wrong.
+        """
+        tree = ast.parse(path.read_text(encoding='utf-8-sig'), filename=str(path))
+        package = list(path.relative_to(root).parts[:-1])
+        found = []
+        optional = [0]
+
+        def catches(handler):
+            names = [] if handler.type is None else [node.id for node in ast.walk(handler.type) if isinstance(node, ast.Name)]
+            return not names or any(name in ('ModuleNotFoundError', 'ImportError', 'Exception') for name in names)
+
+        class Walker(ast.NodeVisitor):
+            def visit_Try(self, node):
+                guarded = any(catches(handler) for handler in node.handlers)
+                optional[0] += guarded
+                for child in node.body:
+                    self.visit(child)
+                optional[0] -= guarded
+                for child in (*node.handlers, *node.orelse, *node.finalbody):
+                    self.visit(child)
+
+            def record(self, project, third):
+                if not optional[0]:
+                    found.append((project, third))
+
+            def visit_Import(self, node):
+                project, third = set(), set()
+                for alias in node.names:
+                    top = alias.name.split('.')[0]
+                    if module_file(top):
+                        project.add(alias.name if module_file(alias.name) else top)
+                    else:
+                        third.add(top)
+                self.record(project, third)
+
+            def visit_ImportFrom(self, node):
+                if node.level == 0:
+                    base = node.module or ''
+                else:
+                    base = '.'.join(package[:len(package) - (node.level - 1)] + ([node.module] if node.module else []))
+                top = base.split('.')[0] if base else ''
+                project, third = set(), set()
+                if top and module_file(top):
+                    if module_file(base):
+                        project.add(base)
+                    for alias in node.names:
+                        if module_file(base + '.' + alias.name):
+                            project.add(base + '.' + alias.name)
+                elif top:
+                    third.add(top)
+                self.record(project, third)
+
+        Walker().visit(tree)
+        return ({name for project, _ in found for name in project}, {name for _, third in found for name in third})
+
+    providers = {module.lower(): [name.lower() for name in names]
+                 for module, names in packages_distributions().items()}
+    stdlib = set(sys.stdlib_module_names)
+    seen, parent, users, queue = {entry}, {}, {}, [entry]
+    while queue:
+        current = queue.pop(0)
+        path = module_file(current)
+        if path is None:   # named in the inventory's required list but absent: inventory() reports that
+            continue
+        project, third = references(current, path)
+        for name in third:
+            users.setdefault(name, current)
+        for name in project:
+            if name not in seen:
+                seen.add(name)
+                parent[name] = current
+                queue.append(name)
+
+    def imported_by(name):
+        """The importer first and the entry point last: ``A ← B ← C`` reads A is imported by B, B by C."""
+        out = []
+        while name in parent:
+            name = parent[name]
+            out.append(name)
+        return ' ← '.join(out)
+
+    gaps = [f'{name}  ← {imported_by(name)}' for name in sorted(seen)
+            if module_file(name) is not None and module_file(name).relative_to(root).as_posix() not in shipped]
+    for name in sorted(users):
+        distributions = providers.get(name.lower())
+        trail = ' ← ' + imported_by(users[name]) if users[name] in parent else ''
+        if distributions is None:
+            if name.lower() not in stdlib:
+                gaps.append(f'{name}（构建环境里也没有这个第三方库）  ← {users[name]}' + trail)
+        elif not any(distribution in locked for distribution in distributions):
+            gaps.append(f'{name}（{"、".join(distributions)}）  ← {users[name]}' + trail)
+    return gaps
+
+
 def split_requirements(text):
     base, knowledge = [], []
     for line in text.splitlines():

@@ -7,11 +7,13 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 from core.documents.markdown_files import read_markdown_file
 from core.documents.reviews import DocumentReviewStore, review_comments, unresolved_comments
 from ui.markdown_review import PreviewReview
+from .review_workspace import jump_location
 
 
 class DocumentReviewController(QObject):
     changed = pyqtSignal(str)
     document_changed = pyqtSignal(str)
+    status_changed = pyqtSignal()   # 「为什么点不了」变了（见 problem）：hub 据此刷新右侧列表上方的提示
 
     def __init__(self, page):
         super().__init__(page)
@@ -21,12 +23,21 @@ class DocumentReviewController(QObject):
         self.intermediate = False  # source 是否为 Office 中间副本（见 load）
         self.view = PreviewReview(page.preview)
         self.view.requested.connect(self.handle_action)
+        # 评审模式开着却没在页面上生效（页面没就绪 / 脚本出错 / 文档没有可定位的段落）
+        # 不能只表现为「点了没反应」：原因显示出来（本页评审条；hub 里评审条是藏着的，
+        # 改显示在右侧评审列表上方，见 problem），并落到 .worknode/logs/review-overlay.log
+        self.view.status_changed.connect(self._overlay_changed)
+        # 切到「📎 文件」「✨ AI 输出」等标签后正文点不了：提示要跟着换
+        tabs = getattr(page, 'tabs', None)
+        if tabs is not None:
+            tabs.currentChanged.connect(lambda _index: self._overlay_changed())
         self.bar = QWidget()
         row = QHBoxLayout(self.bar)
         row.setContentsMargins(0, 0, 0, 0)
         self.mode = QPushButton('评审模式')
         self.mode.setCheckable(True)
-        self.mode.setToolTip('开启后点击正文添加评审意见，意见框打开时可继续点击扩大范围；关闭后恢复正文编辑')
+        self.mode.setToolTip('开启后点击或框选正文添加评审意见；点哪里就评审哪里。'
+                             '正开着意见框时点别处会在那里新建；要合并多段先点意见框里的「扩大范围」。关闭后恢复正文编辑')
         self.mode.toggled.connect(self._mode_changed)
         row.addWidget(self.mode)
         self.count = QLabel('0 条意见 · 开启评审模式后点击正文或框选文字添加')
@@ -39,6 +50,12 @@ class DocumentReviewController(QObject):
         self.view.set_enabled(enabled)
         self.mode.setText('退出评审' if enabled else '评审模式')
         self.sync_state()
+
+    def locate(self, note):
+        """把文档滚到这条评审的位置（右侧评审列表点击跳转）。"""
+        location = jump_location(note)
+        if location:
+            self.view.locate(location)
 
     def load(self, project, path, source, *, intermediate=None):
         """载入评审上下文。
@@ -62,11 +79,45 @@ class DocumentReviewController(QObject):
         self.sync_state()
         self.document_changed.emit(path)
 
+    @property
+    def problem(self):
+        """评审模式开着却没法在正文上点击的原因（一句话）；能评审返回 None。
+
+        三类：用户没停在可评审的那一页（Office 文档打开时停在「📎 文件」编辑页，评审
+        只能点「📄 文档」页里的渲染）；本页自己的原因（页面的 ``review_blocker()``，目前
+        没有页面实现它——原「按模板生成」页 2026-12-08 已去掉）；或评审模式没在那一页生效（页面
+        还在加载、脚本出错、没有能定位到源码的段落，见 PreviewReview.problem）。
+        """
+        if not self.mode.isChecked():
+            return None
+        tabs = getattr(self.page, 'tabs', None)
+        # 还没有可评审的文档（没选文件、PDF、Office 的评审副本还没生成）时不指路：那一页上没东西可点
+        if tabs is not None and self.path and tabs.currentWidget() is not self.page.preview:
+            title = tabs.tabText(tabs.indexOf(self.page.preview)) or '文档'
+            return '评审要点「' + title + '」页里的正文；现在停在「' + tabs.tabText(tabs.currentIndex()) + '」页'
+        blocker = getattr(self.page, 'review_blocker', None)
+        if blocker is not None and blocker():
+            return blocker()
+        reason = self.view.problem
+        return '评审模式还没有在文档上生效：' + reason if reason else None
+
+    def _overlay_changed(self):
+        self.sync_state()
+        self.status_changed.emit()
+
     def sync_state(self):
         self.mode.setEnabled(bool(self.path))
-        hint = '点击正文添加意见，可继续点击扩大范围' if self.mode.isChecked() else '开启评审模式后点击正文添加意见'
-        self.count.setText('评审意见加载失败' if self.error else f'{len(self.comments)} 条意见 · {len(unresolved_comments(self.comments))} 条待分析 · {hint}')
-        self.count.setToolTip(self.error)
+        reviewing = self.mode.isChecked()
+        hint = '点哪里就评审哪里，框选可精确到行' if reviewing else '开启评审模式后点击正文添加意见'
+        problem = self.problem
+        if self.error:
+            text = '评审意见加载失败'
+        elif problem:
+            text = '⚠ ' + problem
+        else:
+            text = f'{len(self.comments)} 条意见 · {len(unresolved_comments(self.comments))} 条待分析 · {hint}'
+        self.count.setText(text)
+        self.count.setToolTip(self.error or problem or '')
         self.page._sync_ai_action()
 
     def handle_action(self, payload):

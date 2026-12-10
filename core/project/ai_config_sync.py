@@ -15,12 +15,12 @@ PAGE_FIELDS = {
     '附加目录': ('add_dirs', 'add_dirs_note', 'default_dirs_disabled'),
     '提示词': ('system_prompt_preset', 'system_prompt_append'),
     'MCP': ('mcp_servers', 'mcp_prompts', 'enable_hypium', 'enable_user_tool', 'enable_code_analysis',
-            'enable_ask_user', 'enable_history', 'enable_actions', 'enable_harmony_docs'),
+            'enable_ask_user', 'enable_history', 'enable_actions', 'enable_harmony_docs', 'enable_agent_memory'),
     '模型': ('model', 'fallback_model', 'tier_models', 'price_input_per_m', 'price_output_per_m',
            'price_cache_read_per_m', 'price_cache_write_per_m'),
     '环境': ('env_vars',),
     '会话': ('max_turns', 'max_budget_usd', 'continue_conversation', 'max_thinking_tokens', 'thinking',
-           'effort', 'output_format', 'auto_handoff_tokens', 'auto_handoff_policy_version'),
+           'effort', 'output_format', 'auto_handoff_tokens', 'auto_handoff_policy_version', 'agent_memory_handoff'),
     '高级': ('enable_session_store', 'session_store_flush', 'include_project_tree', 'tool_output_limit'),
 }
 

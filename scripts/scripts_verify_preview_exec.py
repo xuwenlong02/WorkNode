@@ -491,6 +491,11 @@ def main() -> int:
           # 外移判定每次输出 tick 重跑，运行中展开/折叠会自动纠正位置。
           ":scope > details" in exec_js and "details.open" in exec_js
           and "if (details && details.open) break;" in exec_js)
+    check("4i exec_results.js: 结果块的「📋 复制输出」（复制块里显示的全文，经宿主 onCopyText 进剪贴板）",
+          "function onExecCopyClick(btn)" in exec_js and "bridge.onCopyText(code.textContent || '', finish)" in exec_js
+          and 'class="exec-copy-btn" title="复制输出"' in exec_js
+          and ".exec-result .exec-copy-btn" in mp and "@pyqtSlot(str, result=bool)" in mp
+          and "def onCopyText(self, text):" in mp)
 
     print(f"\n=== preview_exec: {PASSED} passed, {FAILED} failed ===")
     return 1 if FAILED else 0

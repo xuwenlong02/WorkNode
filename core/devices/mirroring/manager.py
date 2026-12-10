@@ -16,9 +16,9 @@ import threading
 import time
 import uuid
 
-from .harmony import assert_unoccupied, compile_bridge
-from .ownership import uitest_daemons
+from .harmony import compile_bridge
 from .models import Frame, MirrorError, MirrorEvent, MirrorOptions, read_packet
+from .ownership import WORKNODE_EXTENSION_PREFIX, assert_unoccupied, uitest_daemons
 
 log = logging.getLogger(__name__)
 _HARMONY_KEYS = {'home': 1, 'back': 2, 'power': 18, 'volume_up': 16, 'volume_down': 17,
@@ -75,6 +75,7 @@ class MirrorSession:
         self.state = 'starting'
         self.message = ''
         self.error = ''
+        self.reason = ''
         self.latest_frame: Frame | None = None
         self._lock = threading.RLock()
         self._write_lock = threading.Lock()
@@ -87,7 +88,7 @@ class MirrorSession:
         self._stop_started = False
         self._stderr = deque(maxlen=60)
         self._resources = {'forwards': [], 'processes': {}}
-        self._extension = 'libworknode_cast_' + self.id[:16] + '.z.so'
+        self._extension = WORKNODE_EXTENSION_PREFIX + self.id[:16] + '.z.so'
         self._input = deque(maxlen=256)
         self._input_ready = threading.Event()
         self._inspection_lock = threading.Lock()
@@ -109,7 +110,7 @@ class MirrorSession:
 
     def _event(self, kind, message='', frame=None):
         return MirrorEvent(kind, self.id, self.device.key, self.state,
-                           message or self.message, frame)
+                           message or self.message, frame, self.reason)
 
     @staticmethod
     def _deliver(listener, event):
@@ -138,6 +139,7 @@ class MirrorSession:
             if self._cancelled.is_set() or self.error:
                 return
             self.error = str(error)
+            self.reason = getattr(error, 'reason', '')
         log.warning('Device mirroring failed for %s: %s', self.device.key, self.error)
         self._state('failed', self.error)
         self._emit('error', self.error)
@@ -247,7 +249,10 @@ class MirrorSession:
             if self._cancelled.is_set():
                 cancelled.set()
                 raise MirrorError('投屏启动已取消')
-            assert_unoccupied(self.service, self.device)
+            # 本进程还在跑的投屏会话的进程不算残留（同一台手机的另一条传输可能在投屏）
+            assert_unoccupied(self.service, self.device,
+                              live=[session._extension for session in self.manager.sessions()
+                                    if session.state not in ('stopped', 'failed')])
 
     def _run_android(self):
         if self.options.android_embedded:
@@ -511,6 +516,13 @@ class MirrorSession:
                 raw = self.service.shell(self.device,['hidumper','-s','WindowManagerService','-a','-a'],timeout=5)
             with HypiumRpc(self.options.hdc_host,input_port(self._resources),self._cancelled,timeout=8) as rpc:
                 return paste_ime_candidate(rpc,text,ime_windows(raw))
+
+    def wake_unlock(self):
+        """Worker-only. Wake the display and dismiss a lock screen without a password."""
+        if self._cancelled.is_set() or self.state != 'streaming':
+            raise MirrorError('投屏尚未就绪')
+        from ..screen_lock import wake_unlock
+        return wake_unlock(self)
 
     def _input_loop(self):
         while not self._cancelled.is_set():

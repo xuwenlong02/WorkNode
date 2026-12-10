@@ -144,6 +144,8 @@ def copy_task_runtime(source, destination, document, path, child_document, targe
         parts = json.loads(owner)
         if parts[0] == 'task' and len(parts) == 3 and parts[2] in step_map:
             owners[owner] = owner_key('task', parts[1], step_map[parts[2]])
+        elif parts[0] == 'loop' and len(parts) == 3:
+            owners[owner] = owner   # keyed by item name (no position): valid as it is in the copy
     for old_owner, new_owner in owners.items():
         identity = index.get(old_owner, sha256(old_owner.encode()).hexdigest())
         if not re.fullmatch(r'[0-9a-f]{64}', identity):

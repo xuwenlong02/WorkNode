@@ -131,6 +131,31 @@ def main() -> None:
         eq("写失败后 read_usage 仍返回空表", read_usage(blocked), [])
         shutil.rmtree(blocked, ignore_errors=True)
 
+        # 7. 输出速度：带计时的 run 落盘 model_seconds / output_tps，聚合给整体与按模型的速度
+        fast = make_record({"model": "glm-5.4", "input_tokens": 10, "output_tokens": 840,
+                            "model_seconds": 20.0, "output_tps": 42.0})
+        slow = make_record({"model": "gpt-fixture", "input_tokens": 10, "output_tokens": 160,
+                            "model_seconds": 20.049, "output_tps": 7.98})
+        legacy = make_record({"model": "gpt-fixture", "input_tokens": 10, "output_tokens": 99999})
+        eq("带计时的记录写 model_seconds", fast["model_seconds"], 20.0)
+        eq("model_seconds 保留到毫秒", slow["model_seconds"], 20.049)
+        eq("output_tps 落盘两位小数", slow["output_tps"], 7.98)
+        check("没有计时的记录不写这两项", "model_seconds" not in legacy and "output_tps" not in legacy)
+        check("make_record 缺字段按 0 / 不写", "model_seconds" not in make_record({}))
+        speed = aggregate([fast, slow, legacy])
+        eq("整体 model_seconds 只累加有计时的记录", round(speed["model_seconds"], 3), 40.049)
+        eq("整体输出速度 = 有计时记录的输出 ÷ 它们等模型的时间",
+           round(speed["output_tps"], 2), round(1000 / 40.049, 2))
+        eq("按模型速度 glm-5.4", speed["by_model"]["glm-5.4"]["output_tps"], 42.0)
+        eq("按模型速度不含没计时那条的 token",
+           speed["by_model"]["gpt-fixture"]["output_tps"], 160 / 20.049)
+        eq("没计时的记录 token 照常累计", speed["output_tokens"], 840 + 160 + 99999)
+        check("聚合结果不留内部字段",
+              "timed_output_tokens" not in speed
+              and all("timed_output_tokens" not in bucket for bucket in speed["by_model"].values()))
+        eq("没有计时记录时速度为 None", empty["output_tps"], None)
+        eq("没有计时记录时 model_seconds 为 0", empty["model_seconds"], 0.0)
+
         print(f"\n=== {'ALL VERIFICATIONS PASSED' if FAILED == 0 else str(FAILED) + ' FAILED'} ({PASSED} passed) ===")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

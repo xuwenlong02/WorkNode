@@ -12,8 +12,7 @@ from PyQt6.QtWidgets import QDialog
 from core.documents.reviews import DocumentReviewStore
 from core.md_plugins.task_status import STATUS_PENDING, STATUS_AI_DONE, STATUS_DONE, STATUS_BLOCKED
 from tests import test_work_products_vertical_reader as reader_fixture
-from tests.test_products_features_ui import FakeCanvas, FakeFileHost
-from ui.work_products.template_page import TemplateFilesPage
+from tests.test_products_features_ui import FakeCanvas
 from ui.work_products.code_map_page import CodeMapPage
 from ui.work_products.review_workspace import ReviewIssueDialog
 from ui.work_products.ai_runner import ProductsAIRunner
@@ -60,10 +59,8 @@ class ReviewWorkspaceTests(unittest.TestCase):
         self.panel.btn_review.setChecked(True)
         self.panel._show_cards()
         self.assertTrue(self.workspace.isVisible())
-        for kind in ('requirements', 'design', 'artifacts', 'templates', 'code_map'):
+        for kind in ('requirements', 'design', 'artifacts', 'code_map'):
             with self.subTest(kind=kind), \
-                    patch('ui.work_products.template_page.TemplateFilesPage',
-                          side_effect=lambda **kw: TemplateFilesPage(**kw, editor_factory=FakeFileHost)), \
                     patch('ui.work_products.code_map_page.CodeMapPage',
                           side_effect=lambda **kw: CodeMapPage(**kw, canvas_factory=FakeCanvas)), \
                     patch('ui.work_products.code_map_page.run_cpu', return_value=None):
@@ -87,13 +84,13 @@ class ReviewWorkspaceTests(unittest.TestCase):
         review = page.review
         review.handle_action(json.dumps(dict(action='add', token=review.view.token, request='1',
                                              start=1, end=1, body='inline problem')))
-        self.assertEqual(self.workspace.tree.topLevelItem(0).childCount(), 1)
+        self.assertEqual([note['id'] for _document, note in self.workspace.notes()], [review.comments[0]['id']])
         note = review.comments[0]
         self.workspace.set_status(str(self.document), note['id'], STATUS_DONE)
         self.assertEqual(review.comments[0]['status'], STATUS_DONE)
         review.handle_action(json.dumps(dict(action='status', token=review.view.token, request='2',
                                              id=note['id'], status=STATUS_PENDING)))
-        self.assertIn('未解决', self.workspace.tree.topLevelItem(0).child(0).text(0))
+        self.assertIn('未解决', self.workspace.card(self.document, note['id']).status.text())
 
     def test_ai_result_is_backfilled_and_human_acceptance_controls_resubmission(self):
         note = self.add()
@@ -105,8 +102,7 @@ class ReviewWorkspaceTests(unittest.TestCase):
         sent['on_result'](self.feedback(note))
         sent['on_finished'](0, '')
         self.assertEqual(self.store.load(self.document).comments[0]['status'], STATUS_AI_DONE)
-        self.workspace.tree.setCurrentItem(self.workspace.tree.topLevelItem(0).child(0))
-        self.assertIn('修正并核对', self.workspace.details.toPlainText())
+        self.assertIn('修正并核对', self.workspace.card(self.document, note['id']).conclusion.text())
         self.assertFalse(self.workspace.analyze.isEnabled())
         self.workspace.set_status(str(self.document), note['id'], STATUS_PENDING)
         self.assertTrue(self.workspace.analyze.isEnabled())
@@ -138,7 +134,7 @@ class ReviewWorkspaceTests(unittest.TestCase):
         sent['on_finished'](0, '')
         self.assertEqual(self.store.load(self.document).comments[0]['status'], STATUS_AI_DONE)
         self.assertEqual(self.workspace.project, str(other))
-        self.assertEqual(self.workspace.tree.topLevelItemCount(), 0)
+        self.assertEqual(self.workspace.notes(), [])
 
     def test_office_issue_dialog_records_location_and_manual_block_reason(self):
         document = self.project/'report.pptx'

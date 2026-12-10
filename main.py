@@ -19,6 +19,56 @@ def _ensure_worknode_dir() -> str:
     return wb_dir
 
 
+def _release_device_on_exit(startup) -> None:
+    """退出前让 AI 测试（hypium）连着的设备放干净。
+
+    设备上的 uitest 守护进程不会自己退出：留着它，下一次投屏就被「UITest 正被占用」
+    拦住（2026-12-02 真机反复出现）。只在本进程装载过 hypium 工具时才有事可做；
+    限时执行，失败不影响退出。
+    """
+    module = sys.modules.get('core.ai_module.mcp.hypium_tool.driver_manager')
+    if module is None:
+        return
+    try:
+        startup.info('hypium_release_begin')
+        done = module.release_on_exit()
+        startup.info('hypium_release_done finished=%s', done)
+    except Exception as error:  # noqa: BLE001
+        startup.info('hypium_release_failed error=%r', error)
+
+
+def _start_agent_memory(startup) -> None:
+    """后台启动项目记忆服务（agentmemory）：所有项目默认带记忆，服务随应用启动拉起。
+
+    安装 / 启动都在后台线程里做，不等待；没装 Node.js、组件下载失败都只是「记忆不可用」，
+    不影响应用启动——原因在「AI 配置 → MCP」页的项目记忆状态里能看到。
+    """
+    try:
+        from config.runtime_paths import state_dir
+        from core.ai_module.mcp.agent_memory import runtime
+        from core.ai_module.mcp.agent_memory.service import memory_service
+        runtime.set_managed_root_resolver(lambda: state_dir() / 'agentmemory')
+        startup.info('agent_memory_start_scheduled')
+        # 让窗口先出来：服务热启动约 5 秒、首次要下载引擎，都不该和界面初始化抢
+        from PyQt6.QtCore import QTimer
+        QTimer.singleShot(2000, memory_service().start)
+    except Exception as error:  # noqa: BLE001
+        startup.info('agent_memory_start_failed error=%r', error)
+
+
+def _stop_agent_memory(startup) -> None:
+    """退出前让项目记忆服务收尾：停机要等引擎落盘（约一分钟），放成脱离的子进程，不拖住退出。"""
+    module = sys.modules.get('core.ai_module.mcp.agent_memory.service')
+    if module is None:
+        return
+    try:
+        startup.info('agent_memory_stop_begin')
+        module.memory_service().stop(wait=False)
+        startup.info('agent_memory_stop_dispatched')
+    except Exception as error:  # noqa: BLE001
+        startup.info('agent_memory_stop_failed error=%r', error)
+
+
 def main() -> None:
     # Keep real native crash traces. On Windows, faulthandler also records
     # handled first-chance COM exceptions with a misleading "fatal" label.
@@ -85,6 +135,8 @@ def main() -> None:
         window.setWindowIcon(icon)   # 主窗口显式再设一份（防未来某窗口级默认覆盖）
     window.show()
     startup.info('window_show_returned')
+    # 项目记忆服务（agentmemory）：后台启动，所有项目默认带记忆
+    _start_agent_memory(startup)
     def event_loop_ready():
         startup.info('event_loop_ready')
         print('[startup] UI event loop is running; diagnostics: .worknode/logs/startup.log', flush=True)
@@ -96,6 +148,8 @@ def main() -> None:
     startup.info('event_loop_enter')
     exit_code = app.exec()
     startup.info('event_loop_exit code=%s', exit_code)
+    _stop_agent_memory(startup)
+    _release_device_on_exit(startup)
     from utils.qt_shutdown import dispose_windows
     dispose_windows(app, startup)
     sys.exit(exit_code)

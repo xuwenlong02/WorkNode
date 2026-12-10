@@ -13,7 +13,6 @@ from PyQt6.QtWidgets import QApplication, QListWidgetItem
 from core.documents.template_outputs import default_output_dir
 from ui.components.checkable_file_list import CheckableFileList
 from ui.work_products.doc_page import DocPageWidget
-from ui.work_products.template_page import TemplateFilesPage
 from ui.work_products.code_map_page import CodeMapPage
 from ui.work_products.artifacts_page import ArtifactsPage
 from tests.test_work_products_files import FakePreview, FakeRunner, synchronous_document_scan
@@ -157,24 +156,23 @@ class FileTaskTests(unittest.TestCase):
         self.assertNotIn('文档唯一可写位置', runner.request['prompt'])
         self.assertNotIn('只写 开发设计文档.md', runner.request['prompt'])
 
-    def test_template_file_modification_does_not_require_a_template_or_new_destination(self):
+    def test_generated_file_modification_needs_no_template_or_new_destination(self):
+        # 产出目录里的文件（按模板生成的、或用户放进去的）出现在文档页清单里，勾选后照常交给 AI 修改
         runner = FakeRunner()
-        with patch('ui.work_products.template_page.MarkdownPreview', FakePreview):
-            page = TemplateFilesPage(ai_runner=runner, editor_factory=FakeFileHost)
-            self.addCleanup(page.close)
-            page.set_project(str(self.root))
+        with (patch('ui.work_products.doc_page.MarkdownPreview', FakePreview),
+              patch('ui.work_products.document_loader.run_cpu', synchronous_document_scan)):
+            page = DocPageWidget('requirements', ai_runner=runner, editor_factory=FakeFileHost)
+            self.addCleanup(page.shutdown)
+            page.set_project(str(self.root), 'project')
             output = default_output_dir(self.root)
             output.mkdir(parents=True, exist_ok=True)
             for path in self.paths[:2]:
                 (output/path.name).write_text('# generated\n', encoding='utf-8')
             page.refresh_files()
-            for row in range(page.file_list.count()):
-                page.file_list.item(row).setCheckState(Qt.CheckState.Checked)
-            page.ai_assistant.request_execution = Mock()
-            self.assertIsNone(page._template)
-            page.modify_files()
-            callback = page.ai_assistant.request_execution.call_args.args[1]
-            callback('一起修正格式', 'acceptEdits', {})
+            listed = [page.file_list.item(row).data(Qt.ItemDataRole.UserRole) for row in range(page.file_list.count())]
+            self.assertIn(str(output/self.paths[0].name), listed, '产出目录始终在清单里')
+            page.file_list.set_checked_paths([str(output/path.name) for path in self.paths[:2]])
+            page._on_generate_confirmed('一起修正格式', 'acceptEdits', {})
             self.assertEqual(len(target_paths(runner.request['prompt'])), 2)
             self.assertFalse(runner.request.get('readonly_task', False))
 

@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 
-from tools.packaging.payload import split_requirements, stage
+from tools.packaging.payload import split_requirements, stage, unshipped_dependencies
 from tools.packaging.tooling import tool
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -93,6 +93,14 @@ def build(args):
         target = installer/(profile+'.lock')
         shutil.copyfile(lock_dir/target.name,target)
         release['locks'][profile] = hashlib.sha256(target.read_bytes()).hexdigest()
+    if app == 'mirror':
+        # 独立投屏只带一部分源码：入口能走到的每个模块都得在包里，否则装得上、起不来
+        # （2026-12-05 真机：config/settings.py 顶层 import 了 core.ai_module，装完一启动就 ModuleNotFoundError）
+        runtime_lock = re.findall(r'^([A-Za-z0-9][A-Za-z0-9_.-]*)==', (installer/'runtime.lock').read_text(encoding='utf-8'), re.M)
+        gaps = unshipped_dependencies(ROOT, 'mirror_main', [row['path'] for row in files], runtime_lock)
+        if gaps:
+            raise ValueError('独立投屏启动会用到的模块不在安装包里。补 tools/packaging/payload.py 的 mirror 清单'
+                             '或 requirements-mirror.txt，或者去掉这条依赖：\n'+'\n'.join(gaps))
     release['files'] = files
     release['release_id'] = hashlib.sha256(json.dumps(release,sort_keys=True).encode()).hexdigest()
     (installer/'release.json').write_text(json.dumps(release,ensure_ascii=False,indent=2),encoding='utf-8')

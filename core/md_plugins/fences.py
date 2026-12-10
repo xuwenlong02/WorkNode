@@ -16,6 +16,11 @@ def _allows_nesting(line):
     return bool(plugin and (plugin.container or plugin.nested_fences))
 
 
+def allows_nesting(fence_text):
+    """A whole fence (opening line first) may hold nested fences: backtick fences of container / nested_fences plugins."""
+    return _allows_nesting(fence_text)
+
+
 class FenceState(_FenceState):
     def __init__(self):
         super().__init__(_allows_nesting)

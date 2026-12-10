@@ -4,8 +4,13 @@
 - end_run 最后一个令牌归还时让出租约、驱动保活；多 run 并存时租约保持。
 - 让出后 ensure_lease / connect 复用路径自动重取；设备被占时报可读错误。
 - ClaudeAIClient._on_run_finished 归还全部令牌；基类钩子为 no-op。
-- 投屏门禁三分支：未占用放行 / run 活跃拦截 / 空闲占用询问后断开。
+- close 真正让出设备：关驱动之外，结束它在设备上留下的 uitest 守护进程（带扩展名的不碰）。
+- release：run 活跃时拒绝；空闲时断开并结束守护进程。
+- run 开始时核对保活的驱动：守护进程已被别处结束 / 换了，就丢弃驱动（不去动设备上的进程）。
+- 投屏门禁：没连接放行 / run 活跃拦截 / 空闲连接直接让出（不再询问）。
 """
+import sys
+import time
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -35,16 +40,59 @@ class FakeDeviceService:
         self.released.append(lease)
 
 
-def connected_manager(service):
+PS_HEADER = 'UID PID PPID C STIME TTY TIME CMD\nroot 1 0 0 00:00 ? 0:00 /init\n'
+
+
+class Phone(FakeDeviceService):
+    """带设备命令的桩：``ps -ef`` 列出 ``daemons``（PID → 命令行），``kill`` 之后它们消失。"""
+
+    def __init__(self, **daemons):
+        super().__init__()
+        self.daemons = daemons
+        self.calls = []
+        self.offline = False
+        self.kill_fails = False
+
+    def shell(self, device, args, timeout=20):
+        self.calls.append((tuple(args), timeout))
+        if self.offline:
+            raise RuntimeError('设备命令失败（-9）：[Fail]Connect server failed')
+        if args[0] == 'ps':
+            lines = [f'shell {pid} 1 0 19:24:31 ? 00:00:03 {command}'
+                     for pid, command in self.daemons.items()]
+            return PS_HEADER + '\n'.join(lines)
+        if args[0] == 'kill':
+            if self.kill_fails:
+                raise RuntimeError('设备端命令失败（1）：Operation not permitted')
+            for pid in args[2:]:
+                self.daemons.pop(pid, None)
+            return ''
+        raise AssertionError('unexpected device command: %r' % (args,))
+
+    @property
+    def kills(self):
+        return [args for args, _ in self.calls if args[0] == 'kill']
+
+
+SHARED = 'uitest start-daemon singleness'
+EXTENSION = SHARED + ' --extension-name libworknode_cast_00112233445566aa.z.so'
+
+
+def connected_manager(service, *, daemon='30'):
     """构造「已连接 + 已持租约」的 manager（不触真 hypium / 真设备服务）。"""
     manager = DriverManager()
     manager._driver = SimpleNamespace(device_sn='SN-1', restore_sleep_time=lambda: None,
                                       close=lambda: None)
     manager._device_sn = 'SN-1'
     manager._device_service = service
+    manager._daemon_pid = daemon
     manager._device_lease = service.acquire(
         SimpleNamespace(platform='harmony', serial='SN-1'), 'Hypium', 'hypium')
     return manager
+
+
+def closed(manager):
+    return manager._driver is None and not manager.lease_held and manager._daemon_pid is None
 
 
 class RunScopeLeaseTests(unittest.TestCase):
@@ -59,6 +107,7 @@ class RunScopeLeaseTests(unittest.TestCase):
         self.assertFalse(manager.lease_held)
         self.assertIs(service.released[0], original_lease)
         self.assertIsNotNone(manager._driver, '驱动应保活（跨 run 复用连接）')
+        self.assertTrue(manager.connected)
 
     def test_lease_held_while_any_run_active(self):
         service = FakeDeviceService()
@@ -110,13 +159,6 @@ class RunScopeLeaseTests(unittest.TestCase):
         self.assertTrue(manager.lease_held, 'connect 幂等复用也要重取让出的租约')
         self.assertEqual(len(service.acquired), 2)
 
-    def test_close_releases_lease_and_driver(self):
-        service = FakeDeviceService()
-        manager = connected_manager(service)
-        manager.close()
-        self.assertIsNone(manager._driver)
-        self.assertFalse(manager.lease_held)
-
     def test_release_failure_does_not_raise(self):
         class Boom(FakeDeviceService):
             def release(self, lease):
@@ -125,6 +167,159 @@ class RunScopeLeaseTests(unittest.TestCase):
         manager = connected_manager(service)
         manager.end_run(manager.begin_run())  # 不抛
         self.assertFalse(manager.lease_held)
+
+
+class DeviceReleaseTests(unittest.TestCase):
+    """close / release 真正让出设备（勿回退成只断本机连接）。"""
+
+    def test_close_stops_the_shared_daemon_it_leaves_on_the_device(self):
+        phone = Phone(**{'30': SHARED, '31': EXTENSION})
+        manager = connected_manager(phone)
+        manager.close()
+        self.assertTrue(closed(manager))
+        self.assertEqual(phone.kills, [('kill', '-9', '30')])
+        self.assertEqual(phone.daemons, {'31': EXTENSION}, '带扩展名的是别的投屏会话的进程，不碰')
+
+    def test_close_after_idle_release_still_finds_the_device_service(self):
+        phone = Phone(**{'30': SHARED})
+        manager = connected_manager(phone)
+        manager.end_run(manager.begin_run())  # run 结束：租约已让出、驱动保活
+        manager.close()
+        self.assertTrue(closed(manager))
+        self.assertEqual(phone.daemons, {})
+
+    def test_close_without_a_device_service_runs_no_device_command(self):
+        manager = connected_manager(FakeDeviceService())
+        manager.close()
+        self.assertTrue(closed(manager))
+
+    def test_close_keeps_going_when_the_device_is_offline(self):
+        phone = Phone(**{'30': SHARED})
+        phone.offline = True
+        manager = connected_manager(phone)
+        manager.close()  # 设备不在线：只记日志
+        self.assertTrue(closed(manager))
+        self.assertEqual(phone.kills, [])
+
+    def test_close_is_idempotent(self):
+        phone = Phone(**{'30': SHARED})
+        manager = connected_manager(phone)
+        manager.close()
+        manager.close()
+        self.assertEqual(phone.kills, [('kill', '-9', '30')])
+
+    def test_release_refuses_while_a_run_is_active(self):
+        phone = Phone(**{'30': SHARED})
+        manager = connected_manager(phone)
+        manager.begin_run()
+        self.assertFalse(manager.release())
+        self.assertTrue(manager.connected)
+        self.assertEqual(phone.kills, [])
+
+    def test_release_frees_an_idle_connection(self):
+        phone = Phone(**{'30': SHARED})
+        manager = connected_manager(phone)
+        self.assertTrue(manager.release())
+        self.assertTrue(closed(manager))
+        self.assertEqual(phone.daemons, {})
+        self.assertTrue(manager.release(), '已经让出：幂等')
+        self.assertTrue(manager.release())  # 从没连接过也是放行
+
+    def test_connect_records_the_daemon_the_driver_runs_on(self):
+        phone = Phone(**{'30': SHARED})
+        manager = DriverManager()
+        manager._device_service = phone
+
+        class FakeUiDriver:
+            def __init__(self, connector, **kwargs):
+                self.device_sn = kwargs.get('device_sn')
+
+            @classmethod
+            def connect(cls, connector, **kwargs):
+                return cls(connector, **kwargs)
+
+            def restore_sleep_time(self):
+                pass
+
+            def close(self):
+                pass
+
+        with mock.patch.object(dm, 'UiDriver', FakeUiDriver):
+            manager.connect(device_sn='SN-1')
+        self.assertEqual((manager._device_sn, manager._daemon_pid), ('SN-1', '30'))
+
+
+class StaleDriverTests(unittest.TestCase):
+    """保活的驱动在设备守护进程被别处结束后必须丢弃（投屏页「强制释放设备」跑在另一个进程里）。"""
+
+    def test_daemon_killed_elsewhere_drops_the_driver_without_touching_the_device(self):
+        phone = Phone()  # 设备上的守护进程已经被结束
+        manager = connected_manager(phone, daemon='30')
+        manager.begin_run()
+        self.assertTrue(closed(manager))
+        self.assertEqual(phone.kills, [], '丢弃驱动不是去杀进程')
+        self.assertFalse(manager.lease_held)
+        self.assertTrue(manager.run_active)
+
+    def test_daemon_replaced_by_someone_else_drops_the_driver(self):
+        phone = Phone(**{'77': SHARED, '80': EXTENSION})  # 别人重新起了一个，投屏也开着
+        manager = connected_manager(phone, daemon='30')
+        manager.begin_run()
+        self.assertTrue(closed(manager))
+        self.assertEqual(phone.kills, [])
+        self.assertEqual(phone.daemons, {'77': SHARED, '80': EXTENSION})
+
+    def test_same_daemon_keeps_the_driver(self):
+        phone = Phone(**{'30': SHARED, '80': EXTENSION})
+        manager = connected_manager(phone, daemon='30')
+        driver = manager._driver
+        manager.begin_run()
+        self.assertIs(manager._driver, driver)
+
+    def test_unknown_pid_is_recorded_not_dropped(self):
+        phone = Phone(**{'30': SHARED})
+        manager = connected_manager(phone, daemon=None)  # 连接时没记下来（那次查询失败）
+        manager.begin_run()
+        self.assertEqual(manager._daemon_pid, '30')
+        self.assertTrue(manager.connected)
+
+    def test_no_daemon_at_all_is_a_drop_even_if_the_pid_was_never_recorded(self):
+        manager = connected_manager(Phone(), daemon=None)
+        manager.begin_run()
+        self.assertTrue(closed(manager))
+
+    def test_device_that_cannot_be_queried_keeps_the_driver(self):
+        phone = Phone(**{'30': SHARED})
+        phone.offline = True
+        manager = connected_manager(phone, daemon='30')
+        driver = manager._driver
+        manager.begin_run()
+        self.assertIs(manager._driver, driver, '查不到就不动：交给接下来的工具调用去报设备错误')
+
+    def test_without_a_driver_nothing_is_asked_of_the_device(self):
+        phone = Phone(**{'30': SHARED})
+        manager = DriverManager()
+        manager._device_service = phone
+        manager.begin_run()
+        self.assertEqual(phone.calls, [])
+
+    def test_exit_release_is_bounded_and_skips_an_unconnected_process(self):
+        phone = Phone(**{'30': SHARED})
+        manager = connected_manager(phone)
+        with mock.patch.object(dm, '_manager', manager):
+            self.assertTrue(dm.release_on_exit())
+        self.assertTrue(closed(manager))
+        self.assertEqual(phone.daemons, {})
+        slow = DriverManager()
+
+        def never_finish():
+            time.sleep(30)
+
+        slow._driver = SimpleNamespace(device_sn='SN-1', restore_sleep_time=never_finish, close=lambda: None)
+        with mock.patch.object(dm, '_manager', slow):
+            self.assertFalse(dm.release_on_exit(timeout=0.2))  # 限时返回，不拖住退出
+        with mock.patch.object(dm, '_manager', DriverManager()):
+            self.assertTrue(dm.release_on_exit(), '没有连接：什么都不做')
 
 
 class ClientHookTests(unittest.TestCase):
@@ -153,46 +348,88 @@ class ClientHookTests(unittest.TestCase):
             client._on_run_finished()  # 无令牌不应触碰单例
 
 
+class ExitHookTests(unittest.TestCase):
+    """main.py 在事件循环退出后把设备放干净。"""
+
+    @staticmethod
+    def log():
+        return SimpleNamespace(info=mock.Mock())
+
+    def test_the_device_is_released_after_the_event_loop(self):
+        import main
+        phone = Phone(**{'30': SHARED})
+        manager = connected_manager(phone)
+        log = self.log()
+        with mock.patch.dict(sys.modules, {'core.ai_module.mcp.hypium_tool.driver_manager': dm}), \
+                mock.patch.object(dm, '_manager', manager):
+            main._release_device_on_exit(log)
+        self.assertTrue(closed(manager))
+        self.assertEqual(phone.daemons, {})
+        log.info.assert_called_with('hypium_release_done finished=%s', True)
+
+    def test_a_process_that_never_loaded_hypium_does_not_load_it_to_exit(self):
+        import main
+        log = self.log()
+        with mock.patch.dict(sys.modules):
+            sys.modules.pop('core.ai_module.mcp.hypium_tool.driver_manager', None)
+            main._release_device_on_exit(log)
+            self.assertNotIn('core.ai_module.mcp.hypium_tool.driver_manager', sys.modules,
+                             '没装载过就不为退出去导入它')
+        log.info.assert_not_called()
+
+    def test_a_failing_release_never_breaks_exit(self):
+        import main
+        log = self.log()
+        broken = SimpleNamespace(release_on_exit=mock.Mock(side_effect=OSError('hdc is gone')))
+        with mock.patch.dict(sys.modules, {'core.ai_module.mcp.hypium_tool.driver_manager': broken}):
+            main._release_device_on_exit(log)  # 不抛
+        broken.release_on_exit.assert_called_once_with()
+        self.assertEqual(log.info.call_args.args[0], 'hypium_release_failed error=%r')
+
+
 class MirrorGateTests(unittest.TestCase):
+    """投屏入口门禁 release_hypium_for_mirror：按「驱动是否还连着」判断，不按租约。"""
+
     def test_unoccupied_passes_without_dialog(self):
         from ui.start_work import release_hypium_for_mirror
-        manager = SimpleNamespace(lease_held=False, run_active=False)
-        self.assertTrue(release_hypium_for_mirror(None, manager))
+        manager = SimpleNamespace(release=lambda: True)
+        with mock.patch('ui.start_work.QMessageBox') as box:
+            self.assertTrue(release_hypium_for_mirror(None, manager))
+        box.information.assert_not_called()
+        box.question.assert_not_called()
 
     def test_active_run_blocks(self):
-        from PyQt6.QtWidgets import QMessageBox
         from ui.start_work import release_hypium_for_mirror
-        manager = SimpleNamespace(lease_held=True, run_active=True, close=lambda: None)
-        with mock.patch.object(QMessageBox, 'information') as info:
+        manager = SimpleNamespace(release=lambda: False)
+        with mock.patch('ui.start_work.QMessageBox') as box:
             self.assertFalse(release_hypium_for_mirror(None, manager))
-        self.assertEqual(info.call_count, 1)
+        box.information.assert_called_once()
+        box.question.assert_not_called()
 
-    def test_idle_occupation_confirmed_then_disconnected(self):
-        from PyQt6.QtWidgets import QMessageBox
+    def test_idle_connection_is_released_without_asking(self):
         from ui.start_work import release_hypium_for_mirror
-        closed = []
-        manager = SimpleNamespace(lease_held=True, run_active=False,
-                                  close=lambda: closed.append(1))
-        with mock.patch.object(QMessageBox, 'question',
-                               return_value=QMessageBox.StandardButton.Yes):
+        released = []
+        manager = SimpleNamespace(release=lambda: released.append(1) or True)
+        with mock.patch('ui.start_work.QMessageBox') as box:
             self.assertTrue(release_hypium_for_mirror(None, manager))
-        self.assertEqual(closed, [1])
-
-    def test_idle_occupation_declined_keeps_session(self):
-        from PyQt6.QtWidgets import QMessageBox
-        from ui.start_work import release_hypium_for_mirror
-        closed = []
-        manager = SimpleNamespace(lease_held=True, run_active=False,
-                                  close=lambda: closed.append(1))
-        with mock.patch.object(QMessageBox, 'question',
-                               return_value=QMessageBox.StandardButton.No):
-            self.assertFalse(release_hypium_for_mirror(None, manager))
-        self.assertEqual(closed, [])
+        self.assertEqual(released, [1])
+        # 连接随时可以重建、不结束它投屏就起不来：没有需要用户取舍的内容，不再询问
+        box.question.assert_not_called()
 
     def test_gate_error_does_not_block_mirror(self):
         from ui.start_work import release_hypium_for_mirror
-        manager = SimpleNamespace()  # lease_held 读取即抛 AttributeError
+        manager = SimpleNamespace()  # release 缺失 → AttributeError
         self.assertTrue(release_hypium_for_mirror(None, manager))
+
+    def test_idle_driver_after_a_run_is_what_the_gate_frees(self):
+        from ui.start_work import release_hypium_for_mirror
+        phone = Phone(**{'30': SHARED})
+        manager = connected_manager(phone)
+        manager.end_run(manager.begin_run())
+        self.assertFalse(manager.lease_held, 'run 结束时租约已让出——旧门禁据此直接放行，投屏随后被占用检查拦下')
+        self.assertTrue(release_hypium_for_mirror(None, manager))
+        self.assertTrue(closed(manager))
+        self.assertEqual(phone.daemons, {}, '设备上的守护进程结束了，投屏才起得来')
 
 
 if __name__ == '__main__':

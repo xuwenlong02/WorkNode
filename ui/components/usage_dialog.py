@@ -26,7 +26,7 @@ from PyQt6.QtCore import Qt
 from core.ai_module import ai_usage
 
 # 明细表列（顺序即列序；验证脚本按它断言表头）
-USAGE_COLUMNS = ["时间", "步骤", "模型", "输入", "输出", "缓存读", "缓存写", "费用", "单价来源"]
+USAGE_COLUMNS = ["时间", "步骤", "模型", "输入", "输出", "输出速度 (token/s)", "缓存读", "缓存写", "费用", "单价来源"]
 
 
 class UsageDialog(QDialog):
@@ -108,14 +108,17 @@ class UsageDialog(QDialog):
             f" + 缓存写 {_fmt_int(agg['cache_creation_tokens'])}）"
             f" · 输出 {_fmt_int(agg['output_tokens'])} tok"
             f" · 缓存命中率 {hit_text}"
+            f" · 输出速度 {_speed_text(agg.get('output_tps'))}"
             f" · 费用 ${agg['cost_usd']:.4f}"
         )
         bits = [f"记录 {raw_count} 条"]
         if agg["runs_without_cost"]:
             bits.append(f"{agg['runs_without_cost']} 次未算出费用（未配置单价且网关未上报）")
         if agg["by_model"]:
+            # 每个模型自己的输出速度：换过模型时一眼看出哪个快（输出 token ÷ 等模型的时间）
             per_model = " · ".join(
                 f"{m}: {b['runs']} 次 {_fmt_int(b['input_tokens'] + b['output_tokens'])} tok"
+                + (f" {_speed_text(b.get('output_tps'))}" if b.get('output_tps') is not None else "")
                 for m, b in sorted(agg["by_model"].items())
             )
             bits.append(f"按模型 {per_model}")
@@ -139,6 +142,7 @@ class UsageDialog(QDialog):
                 str(record.get("model") or ""),
                 _fmt_int(record.get("input_tokens")),
                 _fmt_int(record.get("output_tokens")),
+                _fmt_tps(record.get("output_tps")),
                 _fmt_int(record.get("cache_read_tokens")),
                 _fmt_int(record.get("cache_creation_tokens")),
                 _fmt_cost(record.get("cost_usd")),
@@ -158,6 +162,22 @@ def _fmt_int(value) -> str:
         return f"{int(value):,}"
     except (TypeError, ValueError):
         return "0"
+
+
+def _fmt_tps(value) -> str:
+    """输出速度的数值（token/s）：没有计时数据的记录（旧记录 / 别的 provider）显示 —。"""
+    if value is None:
+        return "—"
+    try:
+        return f"{float(value):.1f}"
+    except (TypeError, ValueError):
+        return "—"
+
+
+def _speed_text(value) -> str:
+    """带单位的输出速度（累计行 / 按模型行用）。"""
+    number = _fmt_tps(value)
+    return number if number == "—" else f"{number} token/s"
 
 
 def _fmt_cost(value) -> str:

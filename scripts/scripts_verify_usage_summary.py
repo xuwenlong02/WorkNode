@@ -133,6 +133,9 @@ def main() -> int:
           "cr / denom * 100" in src_mw and "denom = inp + cr + cc" in src_mw)
     check("main_window 使用统一费用策略和运行时配置快照",
           "usage_cost(usage, getattr(rs, 'usage_config', None) or cfg)" in src_mw)
+    check("main_window 汇总里有「输出速度」（token/s），没有计时数据的 run 不显示这一行",
+          'if usage.get("output_tps") is not None:' in src_mw
+          and "lines.append(f\"- 输出速度: `{usage['output_tps']:.1f} token/s`\")" in src_mw)
     check("Claude 费用优先使用配置单价并标注来源",
           usage_cost({**usage, 'cost_usd': 99}, c) == (expected, '配置单价计算'))
     profile = AIProjectConfig(price_input_per_m=99, service_profiles={

@@ -1,4 +1,8 @@
-"""Native Qt/Monaco and ONLYOFFICE API-bridge check; Office service is a named fixture."""
+"""Native Qt/Monaco and ONLYOFFICE API-bridge check; Office service is a named fixture.
+
+宿主是「开发产物」文档页（2026-12-08 起「按模板生成文件」页已去掉，文件编辑器与按模板生成都住在各文档页里）；
+按模板生成走页面上的入口（AI 协助窗口 → run_template_jobs），AI 运行器是假件，不打真模型。
+"""
 import json
 import os
 from pathlib import Path
@@ -21,10 +25,12 @@ import requests
 
 from core.documents.file_templates import inspect_template
 from core.documents.template_outputs import default_output_dir
+from core.documents.template_tasks import combine_instruction, plan_jobs
 from core.file_editors.registry import EditorRegistry
 from ui.file_editors.host import FileEditorHost
 from ui.file_editors.manager import EditorPluginManager
-from ui.work_products.template_page import TemplateFilesPage
+from ui.work_products.doc_page import DocPageWidget
+from ui.work_products.template_runs import run_template_jobs
 from ui.theme import apply_theme
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -92,16 +98,17 @@ registry = EditorRegistry(ARTIFACTS / 'installed', ROOT / 'externals/plugins/fil
 if (registry.root / 'onlyoffice').exists():
     registry.remove('onlyoffice')
 runner = Runner()
-page = TemplateFilesPage(ai_runner=runner, editor_factory=lambda: FileEditorHost(registry=registry))
+page = DocPageWidget('artifacts', ai_runner=runner, editor_factory=lambda: FileEditorHost(registry=registry))
 page.resize(1480, 920)
-page.set_project(str(PROJECT))
+page.set_project(str(PROJECT), '产物')
+page.editor = page._ensure_editor()   # 下面的检查都对着共享编辑器
 source = PROJECT / 'report-template.md'
 source.write_text('# 项目进展报告\n\n请填写项目进展。\n', encoding='utf-8')
-page._loaded(inspect_template(source))
-page.instructions.setPlainText('根据当前项目资料生成本周进展报告，保留标题；没有依据的数据标为待补充。')
 output = default_output_dir(PROJECT) / 'report.md'
 output.write_text('# 本周进展报告\n\n## 已完成\n\n- 新增文件编辑器插件机制。\n- 模板页采用左右布局。\n', encoding='utf-8')
-page.refresh_files(keep=str(output))
+page.refresh_files()
+page.editor.open_file(str(output))
+page.tabs.setCurrentWidget(page.editor)
 page.show()
 server = ThreadingHTTPServer(('127.0.0.1', 0), FixtureHandler)
 SERVER_URL = f'http://127.0.0.1:{server.server_port}'
@@ -167,11 +174,6 @@ def save_monaco():
     assert page.editor.tab_widget.count() >= 2
     assert not page.editor.findChildren(QPushButton)
     page.grab().save(str(ARTIFACTS / 'template-monaco.png'))
-    page.left_tabs.setCurrentIndex(1)
-    app.processEvents()
-    page.grab().save(str(ARTIFACTS / 'template-generation-settings.png'))
-    page.left_tabs.setCurrentIndex(0)
-    app.processEvents()
     menu = page.editor._tab_menu.build_menu(page.editor.tab_widget.currentIndex())
     menu.popup(page.editor.tab_widget.mapToGlobal(page.editor.tab_widget.rect().topLeft()))
     app.processEvents()
@@ -187,12 +189,16 @@ def save_monaco():
     manager.close()
     manager.deleteLater()
     with patch('ui.components.ai_model_catalog.AIModelCatalog.refresh'):
-        page.generate()
+        # 按模板生成是文档页的共用功能：对话框定下任务清单后弹 AI 协助窗口，「发送」才发任务
+        jobs = plan_jobs([inspect_template(source)], default_output_dir(PROJECT))
+        instruction = '根据当前项目资料生成本周进展报告，保留标题；没有依据的数据标为待补充。'
+        page.ai_assistant.request_execution('按模板生成文件 · 1 个',
+            lambda text, permission, options: run_template_jobs(page, jobs, combine_instruction(instruction, text), permission, options))
     window = page.ai_assistant._ai_window
     assert window is not None
     window.grab().save(str(ARTIFACTS / 'original-ai-assistant.png'))
     page.ai_assistant._on_execute_requested('保留标题')
-    assert '根据当前项目资料' in runner.request['prompt']
+    assert '根据当前项目资料' in runner.request['prepare_request']()['prompt']
     assert runner.request['readonly_task']
     window._on_close()
     item = registry.install(ROOT / 'externals/plugins/file-editors/onlyoffice')
@@ -202,7 +208,7 @@ def save_monaco():
     document = Document()
     document.add_paragraph('original')
     document.save(office)
-    page.refresh_files(keep=str(office))
+    page._open_editable_document(str(office))
     until(lambda: '已就绪' in page.editor.current_editor.status.text(), office_ready)
 
 
@@ -227,7 +233,7 @@ def office_saved():
     page.editor._plugins_changed()
     page.tabs.setCurrentWidget(page.editor)
     page.grab().save(str(ARTIFACTS / 'plugin-removed.png'))
-    page.refresh_files(keep=str(output))
+    page.editor.open_file(str(output))   # 插件卸载后普通文件仍走内置文本编辑器
     assert page.editor.current_editor is not None
     print('OK: native multi-tab layout, shared tab menu, plugin manager details, real Monaco save, unchanged AI composer, signed Office API fixture, disable/remove and text fallback.', flush=True)
     finish(True)

@@ -398,13 +398,18 @@ SCENARIOS: dict[str, tuple[PluginScenario, ...]] = {
         PluginScenario(
             title="① 引用经验文件（name / param）",
             md=(
-                "加载经验目录里的 .md 文件（`name` = 文件名，不含扩展名）：\n"
+                "加载经验库里的经验。一个经验一个文件夹：`<经验库>/<经验名>/<经验名>.md`，"
+                "`name` 就是经验名（配套脚本放在同一文件夹）：\n"
                 "\n"
                 "```lesson { name: \"鸿蒙适配要点\", param: \"本项目\" }\n"
                 "```\n"
                 "\n"
                 "- `param` 替换文件内的 {{project}}，省略时使用当前项目目录\n"
-                "- {{lesson_dir}} 自动填入经验文件目录，方便调用配套脚本\n"
+                "- {{lesson_dir}} 自动填入本经验所在的文件夹，方便调用配套脚本；"
+                "{{library_dir}} 填入经验库根目录，用于多个经验共用的脚本\n"
+                "- 经验文件开头的 YAML front matter（`parameters:`）可以声明参数："
+                "`choices` 下拉框、`multiline` 多行输入、`default` 默认值、`required` 必填；"
+                "未声明的变量是普通文本框\n"
                 "- 内部 powershell/gitbash/wsl 围栏显示执行按钮，点击时执行已替换参数的命令\n"
                 "- 给内部命令设置 tag（如 `powershell { tag: \"编译\" }`），折叠时也能从 lesson 标题栏执行\n"
                 "- 命令输出显示在 lesson 下方，不藏进折叠文档\n"
@@ -509,6 +514,73 @@ SCENARIOS: dict[str, tuple[PluginScenario, ...]] = {
                 "\n"
                 "渲染成 IN / OUT 可折叠对照块；旧形式 `<!-- @INOUT -->…"
                 "<!-- @ENDINOUT -->` 包裹块继续有效。\n"
+            ),
+        ),
+    ),
+    "web": (
+        PluginScenario(
+            title="① 查询设备状态",
+            md=(
+                "协议、地址、方法、解析配置写在参数区，正文是请求体。GET 没有请求体时正文留空；"
+                "`select` 用 JSONPath 只取关心的部分：\n"
+                "\n"
+                "```web { protocol: http, method: GET, address: \"192.168.1.100:8080/api/status\", "
+                "format: json, select: \"$.data\" }\n"
+                "```\n"
+                "\n"
+                "点 **▶** 在预览内部发送（不占终端）：结果块显示状态行、响应头和取出的 `data`，"
+                "完整输出归档 `.worknode/output/exec_*_web.log`。地址带 `http://` / `https://` 时 "
+                "`protocol` 可省。"
+            ),
+        ),
+        PluginScenario(
+            title="② 提交数据（POST + 请求头 + 请求体）",
+            md=(
+                "请求头写在 `headers` 列表里（每项「名称: 值」），请求体就是围栏正文——"
+                "发送前可以直接在预览里改：\n"
+                "\n"
+                "```web { protocol: https, method: POST, address: \"https://device.example.com/api/report\", "
+                "headers: [\"Content-Type: application/json\", \"Authorization: Bearer 你的令牌\"], timeout: 10 }\n"
+                "{\"device\": \"camera\", \"result\": \"pass\"}\n"
+                "```\n"
+                "\n"
+                "把「你的令牌」换成真实令牌，**不要带尖括号或引号**（带着会被判参数有误、不发请求）。"
+                "设备用自签名证书时加 `verify: false`；不想跟着 302 跳转加 `redirects: false`。"
+                "响应头里的令牌、Cookie 在结果和日志里都会打码。"
+            ),
+        ),
+        PluginScenario(
+            title="③ 把响应整理成表格",
+            md=(
+                "接口返回一列对象时，用 `fields` 挑出要看的字段（每项「列名: JSONPath」），"
+                "结果直接显示成表格；`format: csv` 让 CSV 响应也按表格显示：\n"
+                "\n"
+                "```web { address: \"192.168.1.100:8080/api/devices\", "
+                "fields: [\"名称: $.list[*].name\", \"状态: $.list[*].status\", \"总数: $.total\"] }\n"
+                "```\n"
+                "\n"
+                "mqtt / tcp / udp 等协议预留了 `protocol` 参数位，写了会提示暂未实现。"
+            ),
+        ),
+        PluginScenario(
+            title="④ 输出版式：逐条 / 自定义模板",
+            md=(
+                "同一组输出字段可以换一种排法。`layout: list` 是**逐条**：一条记录一个条目，"
+                "每个字段一行「标签: 值」，长内容不截断——评论、描述这类长文字用它比表格清楚：\n"
+                "\n"
+                "```web { address: \"https://example.com/api/comments\", "
+                "fields: [\"评论人: $[*].user.name\", \"评论内容: $[*].body\"], layout: list }\n"
+                "```\n"
+                "\n"
+                "要自己排就写条目模板（`layout: custom`，或者直接写 `template`）：每条记录照模板输出一遍，"
+                "用 `{{标签}}` 引用输出字段，多行写成列表：\n"
+                "\n"
+                "```web { address: \"https://example.com/api/comments\", "
+                "fields: [\"评论人: $[*].user.name\", \"时间: $[*].created_at\", \"评论内容: $[*].body\"], "
+                "template: [\"### {{评论人}}（{{时间}}）\", \"{{评论内容}}\"] }\n"
+                "```\n"
+                "\n"
+                "排法本身就是 Markdown：逐条是列表、上面这个模板是标题加正文，复制进文档可以直接用。"
             ),
         ),
     ),

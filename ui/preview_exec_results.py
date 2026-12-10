@@ -33,6 +33,7 @@ class ExecutionResult:
     status: str = '⏳ 运行中…'
     output: str = ''
     path: str = ''
+    custom: bool = False     # 状态行由执行器给出（如「✅ HTTP 200」），收尾时不换成 exit N
     callbacks: list = field(default_factory=list)
 
 
@@ -43,7 +44,7 @@ class PreviewExecutionResults:
         self.runner, self.changed, self.removed = runner, changed, removed
         self.results, self.jobs = {}, {}
 
-    def run(self, scope, blocks, terminal, command, source_index=None, on_finished=None):
+    def run(self, scope, blocks, terminal, command, source_index=None, on_finished=None, payload=None):
         anchors = fence_keys(blocks)
         if source_index is not None and not 0 <= source_index < len(anchors):
             return False
@@ -62,7 +63,9 @@ class PreviewExecutionResults:
             result = next((job for job in self.jobs.values()
                            if job.slot == slot and job.anchor == anchor), None)
         if result is None or not result.job_id:
-            job_id = self.runner.run(terminal, command)
+            # payload 只在围栏自己带了执行器参数时才有；不传就不动 runner.run 的旧签名
+            job_id = (self.runner.run(terminal, command, payload) if payload is not None
+                      else self.runner.run(terminal, command))
             if not job_id:
                 return False
             result = ExecutionResult(scope, anchor, slot)
@@ -86,7 +89,14 @@ class PreviewExecutionResults:
         if result is not None:
             result.output = snapshot
             result.status = '⏳ 运行中…'
+            result.custom = False
             self._publish(result)
+
+    def set_status(self, job_id, status):
+        """记下执行器给出的状态行（如「✅ HTTP 200」），这次作业收尾时沿用。"""
+        result = self.jobs.get(job_id)
+        if result is not None and status:
+            result.status, result.custom = status, True
 
     def finish(self, job_id, code, path):
         result = self.jobs.pop(job_id, None)
@@ -97,9 +107,12 @@ class PreviewExecutionResults:
         if code == _STOPPED_EXIT:
             result.state, result.status = 'exec-stopped', '⏹ 已停止'
         elif code == 0:
-            result.state, result.status = 'exec-ok', '✅ exit 0'
+            result.state = 'exec-ok'
+            result.status = result.status if result.custom else '✅ exit 0'
         else:
-            result.state, result.status = 'exec-err', f'❌ exit {code}'
+            result.state = 'exec-err'
+            result.status = result.status if result.custom else f'❌ exit {code}'
+        result.custom = False
         callbacks, result.callbacks = result.callbacks, []
         self._publish(result)
         for callback in callbacks:

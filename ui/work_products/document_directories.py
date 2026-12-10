@@ -30,8 +30,8 @@ class DocumentDirectoriesDialog(QDialog):
         self.setWindowTitle('工作产出 · ' + ('模板文件目录' if scope == 'templates' else '文档目录'))
         self.resize(740, 480)
         layout = QVBoxLayout(self)
-        hint = QLabel('默认加入 .worknode/files/generate，只加载所选目录当前层的文件。\n支持多个目录，不自动遍历子目录；可选择 .worknode 下的生成目录。' if scope == 'templates' else
-                      '默认加入当前项目根目录，只加载所选目录当前层的 .md 文件。\n支持多个目录，不自动遍历子目录；.worknode 和 .claude 下的目录不加载。')
+        hint = QLabel('默认加入 .worknode/files/generate，只加载所选目录当前层的文件。\n支持多个目录，不自动遍历子目录；可选择 .worknode 下的目录。' if scope == 'templates' else
+                      '默认加入当前项目根目录，只加载所选目录当前层的 .md 与 Office/PDF 文档。\n支持多个目录，不自动遍历子目录；.worknode 和 .claude 下的目录不加载。\n产出目录（及其下本类文档的子目录）始终加载，不用在这里添加。')
         hint.setWordWrap(True)
         layout.addWidget(hint)
         self.list = QListWidget()

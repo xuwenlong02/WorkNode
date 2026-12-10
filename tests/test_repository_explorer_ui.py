@@ -66,6 +66,14 @@ class ExplorerUITests(unittest.TestCase):
         self.assertTrue(page.composer.exec_btn.isEnabled())
         host.run_ai.assert_not_called()
 
+    def test_embedded_composer_offers_only_the_repository_sample_prompt(self):
+        page, *_ = self.page()
+        # 通用清单（检视、中断续做等）是给编码任务用的；仓库问答只留一条示例提问
+        actions = [action for action in page.composer._prompt_menu.actions() if action.data() is not None]
+        self.assertEqual([(action.text(), action.data()) for action in actions], [('示例提问', 'example')])
+        actions[0].trigger()
+        self.assertIn('并引用仓库资料', page.composer.get_text())
+
     def test_retrieval_finishes_before_dispatch_and_reuses_output_widget(self):
         page, host, research, runner = self.page()
         page.send('查询 flutter 动画库')

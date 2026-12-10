@@ -59,7 +59,7 @@ def main() -> None:
     expected = {"wsl", "powershell", "ps", "pwsh", "gitbash", "git_bash", "bash",
                 "tasklist", "lesson", "output", "output_show", "inout", "action",
                 "flowchart", "flowchart_ai", "flow_status", "flowref", "loop", "loopref",
-                "archify"}
+                "archify", "web"}
     check("注册表含全部插件规范名 + 别名", expected <= names,
           f"缺少 {expected - names}, 实际 {sorted(names)}")
     check("内置插件定义非空", len(BUILTIN_PLUGINS) >= 17,
@@ -186,6 +186,7 @@ def main() -> None:
         "inout": "inout-block",
         "action": "action-result-block",
         "archify": "archify-block",
+        "web": "web-block",
     }
     for tpl in TEMPLATES:
         t_ctx = PluginContext(project_path=os.path.abspath("."), code_blocks=[])
@@ -270,6 +271,7 @@ def main() -> None:
         "action": ("action-result-block",),
         # 帮助场景里 HTML 不存在 → 降级「尚未生成」占位，archify-block 两态恒在
         "archify": ("archify-block",),
+        "web": ("web-block",),
     }
     for name, scs in SCENARIOS.items():
         rendered = [render_markdown(sc.md, PluginContext(document=sc.md))

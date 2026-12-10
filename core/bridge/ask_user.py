@@ -29,6 +29,11 @@ class AskUserBridge:
         self._on_ask = on_ask
         self._on_stop = on_stop
 
+    @property
+    def waiting(self) -> bool:
+        """有阻塞式请求正在等用户回答（非阻塞卡片不占用 ``_pending``，不算）。"""
+        return bool(self._pending)
+
     def _push(self, question_id: str, payload: dict) -> bool:
         """把问题推给 UI（回调异常不应阻塞 AI）。"""
         if self._on_ask is None:

@@ -45,7 +45,10 @@ import ui.markdown_preview  # noqa: F401
 from PyQt6.QtCore import Qt, pyqtSignal  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QPushButton, QTabWidget, QWidget  # noqa: E402
 
-app = QApplication.instance() or QApplication([])
+# 必须带 argv[0]（勿回退成 QApplication([])）：页面一旦加载，空 argv 时 Chromium 取不到
+# 可执行路径，首次 setHtml 同步原生中止 exit 127、没有 traceback——第 10b 节构造
+# DocPageWidget 后整个脚本无声退出就是这个（2026-12-02），换回 sys.argv 即过。
+app = QApplication.instance() or QApplication(sys.argv)
 
 import ui.work_products.panel as wp_panel_mod  # noqa: E402
 import ui.work_products.doc_page as dp_mod  # noqa: E402
@@ -272,7 +275,7 @@ assert panel._current_project == "alpha", "选中首项应触发广播"
 assert panel._current_project_dir == os.path.join(WS, "alpha")
 # 已构造页被广播补喂 + 目录自愈
 assert req_page._project_dir == os.path.join(WS, "alpha")
-assert os.path.isdir(os.path.join(WS, "alpha", "docs", "requirements"))
+assert os.path.isdir(os.path.join(WS, "alpha", "output", "requirements"))
 assert req_page.preview.project_paths[-1] == os.path.join(WS, "alpha")
 assert art_page.doc_page._project_dir == os.path.join(WS, "alpha")
 # alpha 无 schedule.md → PR 空态 → 检视面板 clear
@@ -350,17 +353,17 @@ page_w.set_project(PD, "p")  # 二次 set_project 不再预热
 assert len(RUN_CPU_CALLS) == _warm_before + 1, RUN_CPU_CALLS
 assert page_w._archify_warmed is True
 
-# 目录自愈：不存在的项目目录也能建出 docs/<kind>
+# 目录自愈：不存在的项目目录也能建出 output/<kind>（产出目录下）
 SELF_HEAL = _mkdtemp("wb_wp_heal_")
 page.set_project(SELF_HEAL, "p")
-assert os.path.isdir(os.path.join(SELF_HEAL, "docs", "requirements"))
+assert os.path.isdir(os.path.join(SELF_HEAL, "output", "requirements"))
 
 # 清单排序：mtime 降序 + 首标题 + UserRole + 计数 + status
 SORTD = _mkdtemp("wb_wp_sort_")
-docs_dir = os.path.join(SORTD, "docs", "requirements")
+docs_dir = os.path.join(SORTD, "output", "requirements")
 os.makedirs(docs_dir, exist_ok=True)
 from core.project.product_document_sources import save_directory_selection
-save_directory_selection(SORTD, [docs_dir, os.path.join(SORTD, 'docs', 'design')])
+save_directory_selection(SORTD, [docs_dir, os.path.join(SORTD, 'output', 'design')])
 now = os.path.getmtime(docs_dir)
 _write(os.path.join(docs_dir, "a.md"), "# 甲文档\n内容A\n")
 _write(os.path.join(docs_dir, "b.md"), "# 乙文档\n内容B\n")
@@ -377,7 +380,7 @@ assert page.file_list.item(1).data(Qt.ItemDataRole.UserRole) == os.path.join(doc
 assert page.file_list.item(2).data(Qt.ItemDataRole.UserRole) == os.path.join(docs_dir, "a.md")
 assert page.count_label.text() == "3 篇文档"
 assert page.file_list.item(0).text() == "【生成文档】 c.md"
-assert "docs/requirements/c.md" in page.file_list.item(0).data(Qt.ItemDataRole.UserRole + 2)
+assert "output/requirements/c.md" in page.file_list.item(0).data(Qt.ItemDataRole.UserRole + 2)
 assert "丙文档" in page.file_list.item(0).data(Qt.ItemDataRole.UserRole + 2)
 assert any("3 篇文档" in s for s in statuses), statuses
 
@@ -415,7 +418,7 @@ assert _sanitize_filename("keep-ok_1.汉") == "keep-ok_1-汉", \
 print("[OK] 5 DocPage：按钮态 / 目录自愈 / mtime 排序 / 标题与文件名助手 / archify 预热一次")
 
 # 单份设计文档是设计页默认正文，不必先点击左侧文件才能看到图表。
-design_dir = os.path.join(SORTD, "docs", "design")
+design_dir = os.path.join(SORTD, "output", "design")
 _write(os.path.join(design_dir, DESIGN_FILENAME), "# 项目开发设计文档\n\n## 总体架构\n")
 design_primary = DocPageWidget("design")
 design_primary.set_project(SORTD, "p")
@@ -427,7 +430,7 @@ assert design_primary.preview.md_calls[-1][0].startswith("# 项目开发设计�
 # 6. 就地编辑提交（文件直写，绝不盲写）
 # ════════════════════════════════════════════════════════════════════
 ED = _mkdtemp("wb_wp_edit_")
-edoc = os.path.join(ED, "docs", "requirements", "spec.md")
+edoc = os.path.join(ED, "output", "requirements", "spec.md")
 FENCE_A = '```python\nprint("a")\n```'
 FENCE_B = '```python\nprint("b")\n```'
 DOC_TEXT = f"# 规格\n\n{FENCE_A}\n\n中间正文\n\n{FENCE_A}\n"
@@ -782,7 +785,7 @@ SKILL_MD = FAKE_ARCHIFY["skill_md"]
 ok_arch = dict(FAKE_ARCHIFY)
 
 p_req = build_doc_prompt("requirements", PROJ, "proj名", archify=ok_arch)
-docs_req = os.path.join(PROJ, "docs", "requirements")
+docs_req = os.path.join(PROJ, "output", "requirements")
 diagrams = os.path.join(PROJ, ".worknode", "diagrams")
 # 就绪态：IR → node CLI → ```archify 围栏
 assert "## 绘图规则（archify 就绪）" in p_req
@@ -803,34 +806,69 @@ assert "业务流程图" in p_req
 assert "```archify" in p_req
 
 # 未就绪：None 与 ok=False 都降级纯 Mermaid
+from core.documents.doc_style import LIMITS  # noqa: E402
 p_none = build_doc_prompt("design", PROJ, "proj名", archify=None)
 p_bad = build_doc_prompt("design", PROJ, "proj名",
                          archify={"installed": False, "ok": False, "message": "未装"})
 for p in (p_none, p_bad):
     assert "## 绘图规则（archify 未就绪，全部图用 Mermaid 表达）" in p
-    assert "单图节点 ≤30" in p
+    assert f"单图节点 ≤{LIMITS['diagram_nodes']}、连线 ≤{LIMITS['diagram_edges']}" in p, \
+        "配图上限取自 doc_style.LIMITS（2026-12-08 按 diagram-design 收紧到 9 / 12）"
+    assert "一张图只表达一个意思" in p
     assert "```archify" not in p
     assert "Mermaid" in p
 
+# 写作与配图规范（2026-12-02 用户报：太宽泛、太啰嗦、图多而乱、这里一下那里一下）：
+# 默认文本在 config/doc_style.yaml，三页生成提示词都带；「怎么写」排在最后（交付前自查）
+for p in (p_req, p_none):
+    assert "## 写作与配图规范" in p
+    assert "### 先想清楚再动笔" in p and "### 行文" in p and "### 不重复" in p and "### 配图" in p
+    assert "### 修改既有文档" not in p, "生成新文档不带修改类要求"
+    assert p.index("## 写作与配图规范") > p.index("## 绘图规则"), "怎么写放在最后"
+    # 2026-12-08 用户要求「需要用图时按 diagram-design 规范」：先做减法、拆总览 + 细节、强调色克制
+    assert "按 diagram-design 规范" in p and "画完再过一遍" in p and "拆成「总览 + 细节」" in p
+    assert "最多给 1–2 个关键节点上色" in p and "选对图型" in p
+assert f"节点不超过 {LIMITS['diagram_nodes']} 个" in p_req and f"连线不超过 {LIMITS['diagram_edges']} 条" in p_req
+assert "一张图只表达一个意思" in p_req and "组与组之间连「组」" in p_req
+assert "同一信息只讲一次" in p_req and "结论先行" in p_req and "不在各主题之间来回跳" in p_req
+# 各页的内容要求不再逼着多画图
+assert "必须成图" not in p_none and "至少一条主流程" not in p_none
+assert "业务主流程用一张业务流程图" in p_req and "不为凑数配图" in p_req
+assert "一张架构总览图" in p_none
+
+# 现有设计文档的体检：目标文档已存在时附上（增量完善先看见已有的重复和超限的图）
+PROJ5 = _mkdtemp("wb_wp_doccheck_")
+design_dir5 = os.path.join(PROJ5, "output", "design")
+os.makedirs(design_dir5, exist_ok=True)
+_write(os.path.join(design_dir5, DESIGN_FILENAME),
+       "# 设计\n\n## 2. 结论\n\n综上所述，可行。综上所述，仍可行。\n\n## 2. 结论\n\n```mermaid\nflowchart TB\n"
+       + "\n".join(f"    n{i}[\"节点{i}\"] --> n{i + 1}" for i in range(LIMITS['diagram_nodes'] + 2)) + "\n```\n")
+p_des5 = build_doc_prompt("design", PROJ5, "p5", archify=None)
+assert "## 现有文档体检（增量完善时一并处理" in p_des5
+assert "「综上所述」出现 2 次" in p_des5 and "章节编号 2 出现 2 次" in p_des5
+assert f"{LIMITS['diagram_nodes'] + 3} 个节点" in p_des5
+assert "## 现有文档体检" not in p_none and "## 文档体检" not in p_none, "目标文档不存在时不附体检"
+print("[OK] 10 prompts-b 写作与配图规范注入三页 + 配图上限收紧 + 现有设计文档体检")
+
 # 设计页差异段 + 材料第 5 步指向注入段；空需求目录 → 警示段（含来源目录）
 p_des = build_doc_prompt("design", PROJ, "proj名", archify=None)
-assert os.path.join(PROJ, "docs", "design", DESIGN_FILENAME) in p_des
+assert os.path.join(PROJ, "output", "design", DESIGN_FILENAME) in p_des
 assert "禁止拆成多篇" in p_des and "所有设计主题都作为该文档的章节" in p_des
 assert "宁可拆成多篇" not in p_des and "≤500 行" not in p_des
 assert "不按主题新建其他 Markdown 文件" in p_des
 assert "接口契约" in p_des and "关键链路时序图" in p_des and "erDiagram" in p_des
-assert os.path.join(PROJ, "docs", "requirements") in p_des
+assert os.path.join(PROJ, "output", "requirements") in p_des
 assert "「需求输入」段" in p_des
 assert "## 需求输入" in p_des and "⚠️" in p_des and "设计依据与假设" in p_des
 assert "schedule.md" in p_des.split("## 需求输入", 1)[1].split("##", 1)[0]
 # 材料第 5 步：指向注入段（宿主代读），不再让模型自己 Glob 需求目录
 assert "需求正文已由宿主直接注入下方「需求输入」段" in p_des
 assert "勿重复整目录 Read" in p_des
-assert "Glob " + os.path.join(PROJ, "docs", "requirements") not in p_des
+assert "Glob " + os.path.join(PROJ, "output", "requirements") not in p_des
 
 # 需求正文注入（宿主代读）：文件名标题 + 正文进提示词
 PROJ2 = _mkdtemp("wb_wp_reqinj_")
-req_dir2 = os.path.join(PROJ2, "docs", "requirements")
+req_dir2 = os.path.join(PROJ2, "output", "requirements")
 os.makedirs(req_dir2, exist_ok=True)
 _write(os.path.join(req_dir2, "登录规格.md"),
        "# 登录\n\n- 支持账号密码登录\n- 密码连续错误 5 次锁定 10 分钟")
@@ -848,7 +886,7 @@ assert p_des2.index("## 素材收集") < p_des2.index("## 需求输入") < p_des
 
 # 超预算截断：单文件超预算 → 截断标记 + 原路径 + 尾部哨兵不进提示词
 PROJ3 = _mkdtemp("wb_wp_reqclip_")
-req_dir3 = os.path.join(PROJ3, "docs", "requirements")
+req_dir3 = os.path.join(PROJ3, "output", "requirements")
 os.makedirs(req_dir3, exist_ok=True)
 big = "# 大需求\n\n" + "需求条目内容。\n" * 3000 + "\n尾部哨兵绝不能进提示词。"
 _write(os.path.join(req_dir3, "大规格.md"), big)
@@ -860,7 +898,7 @@ assert "已按篇幅截断" in p_des3  # clip_to_tokens 自带标记
 
 # 超篇数上限：13 篇 → 前 12 篇注入 + 「未注入」清单提示
 PROJ4 = _mkdtemp("wb_wp_reqcap_")
-req_dir4 = os.path.join(PROJ4, "docs", "requirements")
+req_dir4 = os.path.join(PROJ4, "output", "requirements")
 os.makedirs(req_dir4, exist_ok=True)
 for i in range(13):
     _write(os.path.join(req_dir4, f"规格{i:02d}.md"), f"# 规格{i}\n\n- 条目{i}")
@@ -874,7 +912,8 @@ p_art = build_doc_prompt("artifacts", PROJ, "proj名", archify=None)
 assert "必产 changes.md" in p_art
 assert "```output" in p_art and ".worknode/output/<文件名>" in p_art
 assert "git log --oneline -30" in p_art and "git show --stat" in p_art
-assert os.path.join(PROJ, "docs", "artifacts") in p_art
+assert os.path.join(PROJ, "output", "artifacts") in p_art
+assert "## 写作与配图规范" in p_art, "产物页同样带写作与配图规范"
 # 需求/产物页不注入需求段（仅设计页代读注入）
 assert "## 需求输入" not in p_req
 assert "## 需求输入" not in p_art
@@ -925,6 +964,11 @@ class FakeAIAssistant(QWidget):
     window_opened = pyqtSignal()
     ai_output_signal = pyqtSignal(str)
     run_stop_requested = pyqtSignal()
+    # 技能/工具随项目同步（2026-11-19 起 sync_assistant_choices 会连这两个信号、调下面两个方法）：
+    # 桩上缺了它们，构造期就在槽内抛 AttributeError——PyQt6 对槽内未处理异常直接 qFatal，
+    # 整个脚本在第 10b 节无声中止（exit 0xC0000409，没有 traceback）。
+    skills_applied = pyqtSignal(object)
+    tools_applied = pyqtSignal(object)
     instances = []
     req_calls = []       # [(title, callback)]
     next_confirm = True
@@ -936,10 +980,19 @@ class FakeAIAssistant(QWidget):
         super().__init__(parent)
         self.model_calls = []
         self.preset_calls = []
+        self.context_calls = []
+        self.run_choices_calls = []
         FakeAIAssistant.instances.append(self)
 
     def set_model_choices(self, model, models, effort):
         self.model_calls.append((model, list(models), effort))
+
+    def set_model_context(self, project_dir, cfg):
+        self.context_calls.append((project_dir, cfg))
+
+    def set_run_choices(self, configured, picked, tool_catalog, tools):
+        self.run_choices_calls.append((list(configured or []), list(picked or []),
+                                       list(tool_catalog or []), list(tools or [])))
 
     def set_scope(self, scope):
         self.scope = scope
@@ -1116,14 +1169,16 @@ for i, (kind, _icon, _title, _desc) in enumerate(item for item in PAGE_DEFS if i
     live_panel._enter_page(kind)
     live_page = live_panel._pages[kind]
     live_doc = live_page.doc_page if kind == "artifacts" else live_page
-    assert live_doc.btn_generate.isVisible(), f"{kind} 生成入口应可见"
-    assert live_doc.btn_generate.isEnabled() and live_doc._project_dir == os.path.join(WS, "alpha"), \
+    # 产物页的入口是标签栏角落的「✨ AI」（doc_page.btn_generate 已隐藏），其余两页是「✨ AI 生成」
+    entry = live_page.btn_ai if kind == "artifacts" else live_doc.btn_generate
+    assert entry.isVisible(), f"{kind} 生成入口应可见"
+    assert entry.isEnabled() and live_doc._project_dir == os.path.join(WS, "alpha"), \
         "首次进入应自动传递所选项目，不手动补喂上下文"
     visible_buttons = [b.text() for b in live_page.findChildren(QPushButton) if b.isVisible()]
     assert not any("会话管理" in text or "AI 协助" in text for text in visible_buttons), \
         f"{kind} 不应显示额外的会话管理/悬浮窗入口：{visible_buttons}"
 
-    live_doc.btn_generate.click()
+    entry.click()
     live_window = live_doc.ai_assistant._ai_window
     assert isinstance(live_window, FloatingAIWindow) and live_window.isVisible()
     assert live_window.windowTitle() == "AI 协助"
@@ -1131,7 +1186,7 @@ for i, (kind, _icon, _title, _desc) in enumerate(item for item in PAGE_DEFS if i
     live_window.close_btn.click()
     assert not live_window.isVisible() and len(live_mw.calls) == i
 
-    live_doc.btn_generate.click()
+    entry.click()
     assert live_doc.ai_assistant._ai_window is live_window and live_window.isVisible()
     live_window.ai_prompt.setPlainText(f"补充 {kind} 文档说明")
     live_window.exec_btn.click()
@@ -1151,7 +1206,8 @@ for kind, _icon, _title, _desc in PAGE_DEFS:
         continue
     live_page = live_panel._pages[kind]
     live_doc = live_page.doc_page if kind == "artifacts" else live_page
-    assert live_doc._project_dir == "" and not live_doc.btn_generate.isEnabled()
+    entry = live_page.btn_ai if kind == "artifacts" else live_doc.btn_generate
+    assert live_doc._project_dir == "" and not entry.isEnabled()
     live_doc._on_generate()
     assert live_panel.status_label.text() == "请先在上方选择项目再生成", \
         f"{kind} 的操作提示应显示在当前页面"
@@ -1203,7 +1259,7 @@ outs = [t for t in apage2.output_preview.md_calls if "暂无产出记录" in t[0
 assert outs, apage2.output_preview.md_calls
 # 产物文档子页共享 FakePreview + 目录自愈
 assert apage2.doc_page.preview.inline_enabled is True
-assert os.path.isdir(os.path.join(APD, "docs", "artifacts"))
+assert os.path.isdir(os.path.join(APD, "output", "artifacts"))
 print("[OK] 11 ArtifactsPage：四标签 / PR 表 + 检视 dict 装配 / 运行产出空态 / 子页自愈")
 
 

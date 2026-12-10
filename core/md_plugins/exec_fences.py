@@ -26,6 +26,22 @@ EXEC_TERMINAL_ALIASES: dict[str, str] = {
     "bash": "gitbash",  # bash 归 gitbash 终端（旧行为一致）
 }
 
+# 盘符开头的绝对 Windows 路径（``E:\a\b`` / ``e:/a/b``）。盘符前不能紧挨字母、数字、
+# 路径分隔符：``https://x`` 里的 ``s:``、``file:///E:/x`` 里的 ``E:`` 都不是盘符路径。
+_DRIVE_PATH_RE = re.compile(r"(?<![A-Za-z0-9_$.\-/\\])([A-Za-z]):[\\/]")
+
+
+def to_wsl_paths(text: str) -> str:
+    """文本里的绝对 Windows 路径换成 WSL 路径（``E:\\a\\b`` → ``/mnt/e/a/b``）。
+
+    盘符 → ``/mnt/<小写盘符>/``，与 ``ui.preview_exec.win_to_wsl_path``、
+    ``TerminalWidget._win_to_wsl_path`` 是同一映射；其余反斜杠一并换成斜杠——
+    bash 里 ``\\`` 是转义符不是分隔符。UNC（``\\\\srv\\share``）变成 ``//srv/share``，
+    WSL 可直接访问；相对路径和已经是 POSIX 形态的路径只归一分隔符。URL、时间等
+    文本里的 ``字母:`` 不是路径，原样保留。
+    """
+    return _DRIVE_PATH_RE.sub(lambda match: f"/mnt/{match.group(1).lower()}/", text).replace("\\", "/")
+
 # `OUT: 路径` 行（预期产物标注，不当作命令执行）——与 builtins._exec_internal
 # 既有语义一致：只剥「带内容」的 OUT: 行，剥后把 3+ 连续空行压成一个。
 _OUT_LINE_RE = re.compile(r"^[ \t]*OUT:[ \t]*(.+?)[ \t]*$", re.MULTILINE)

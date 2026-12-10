@@ -35,6 +35,10 @@ class CheckableFileList(QListWidget):
                 and self.item(row).checkState() == Qt.CheckState.Checked
                 and self.item(row).data(Qt.ItemDataRole.UserRole)]
 
+    def set_checked_paths(self, paths):
+        """程序化设定勾选（对话框里的「添加文件」用）：与用户手点走同一条路，信号照发。"""
+        self._set_checked(paths)
+
     def _is_checkable(self, item):
         # 办公/PDF 文档行可选中预览，但不进 AI 勾选批（AI 无法按文本协议改二进制文档）。
         return bool(item.flags() & Qt.ItemFlag.ItemIsUserCheckable)

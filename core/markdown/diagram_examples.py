@@ -16,10 +16,12 @@ class DiagramExample:
 
 
 DIAGRAM_GUIDANCE = '''内联示意图、架构图或时序图使用可渲染的 ```mermaid 围栏，不用 ASCII 字符拼框图替代；正式交互图按宿主提供的绘图方式生成。
+一张图只表达一个意思：互不相连的几段流程、不同抽象层级（架构 / 模块 / 函数调用）的内容分开画；一句话或一张表能说清的不画图。
 设备连接示意图可使用 Mermaid 图标节点，例如 phone@{ icon: "lucide:smartphone", label: "手机", pos: "b" }。
 内置离线图标：lucide:smartphone、car-front、bluetooth、wifi、usb、router、cloud、server、database、monitor。
 连线标注连接方式、协议和用途；分清物理/无线链路与上层协议，未知协议标注 [待确认]，不编造兼容性。
-框架图按层或职责使用 subgraph 分组；单图保持紧凑，复杂图拆分；普通 mermaid 图仅用于表达，不替代可执行 flowchart 插件。'''
+框架图按层或职责使用 subgraph 分组，组与组之间连「组」而不是连组里的单个节点；节点文字用短语，细节写进正文；单图保持紧凑，复杂图拆分；普通 mermaid 图仅用于表达，不替代可执行 flowchart 插件。
+紧凑按 diagram-design 规范：单图节点不超过 9 个、连线不超过 12 条，超了拆成「总览 + 细节」；先做减法——总是同时出现的节点合成一个，关系从布局就能看出来的连线删掉；节点文字写项目里具体的内容，不写「其他」「相关处理」这类宽泛的说法；强调色只给 1–2 个关键节点。'''
 
 EXAMPLES = (
     DiagramExample('phone-car','手机与车载系统连接','连接示意图',

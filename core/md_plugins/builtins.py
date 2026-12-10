@@ -4,6 +4,7 @@
 HTML 片段。渲染规则与 WorkNode MarkdownPreview 旧的增强语法**逐字一致**——
 
 - exec（``wsl``/``powershell``/``gitbash``/``bash`` 等）：可折叠 + 执行按钮 + 输出文件
+- web：网络请求（协议 / 地址 / 方法 / 解析配置在参数区，正文是请求体）+ 发送按钮；当前实现 http / https
 - tasklist：交互式任务列表（状态下拉框 + 可折叠正文）
 - lesson：加载经验目录外部 .md，可折叠
 - output / output_show：把文件内容渲染成可折叠块（output_show 已合并进 output）
@@ -58,7 +59,9 @@ from core.md_plugins.task_list import (
 
 from .plugin import MarkdownPlugin, PluginContext
 from .process import render_markdown
-from .lesson import expand_lesson_template
+from .lesson import LESSON_ENTRY_HINT, expand_lesson_template, lesson_entry
+from .tasklist_edit import followup_blockquote, split_task_followup
+from .web import render_web
 
 
 # ———— 通用渲染辅助 ————
@@ -118,7 +121,11 @@ def build_exec_html(
 
 
 def build_lesson_html(name: str, content_html: str, block_id: str, commands=()) -> str:
-    """LESSON 可折叠块 HTML（保留 @LESSON 标签）。"""
+    """LESSON 可折叠块 HTML。
+
+    标题 = 📚 + 名称（2026-11-23 用户拍板精简：不显示 @LESSON 字样、不显示
+    「点击展开」提示——summary 本身可点，icon 即语义）；命令快捷按钮保留。
+    """
     buttons = ''.join(
         f'<button type="button" class="lesson-command" data-command-index="{index}" '
         f'title="{_esc(block["terminal"] + ": " + block["code"])}" '
@@ -131,9 +138,8 @@ def build_lesson_html(name: str, content_html: str, block_id: str, commands=()) 
         f'\n<div class="lesson-block">\n'
         f'  <details id="{_esc(block_id)}">\n'
         f'    <summary>\n'
-        f'      <span class="lesson-title">📚 @LESSON {_esc(name)}</span>\n'
+        f'      <span class="lesson-title">📚 {_esc(name)}</span>\n'
         f'      {shortcuts}'
-        f'      <span class="lesson-toggle">▶ 点击展开</span>\n'
         f'    </summary>\n'
         f'    <div class="lesson-content" id="content_{_esc(block_id)}">\n'
         f'{content_html}\n'
@@ -316,15 +322,34 @@ def build_flow_run_button(name: str, task_title: str = "", *, can_run: bool = Tr
     )
 
 
-def build_task_followup_button(title: str) -> str:
+def _followup_attr(text: str) -> str:
+    """已保存的追问编进 ``data-followup``：转义引号/尖括号，换行写成数字字符引用。"""
+    return _esc(text, quote=True).replace('\r', '').replace('\n', '&#10;').replace('://', '&#58;//')
+
+
+def _followup_quote_html(followup: str, ctx: PluginContext | None) -> str:
+    """已保存的追问单独渲染成一个带 class 的引用块（与 AI 结论的引用块分开）。"""
+    source = followup_blockquote(followup)
+    rendered = render_markdown(source, ctx) if ctx else md_to_html(source)
+    return rendered.replace('<blockquote>', '<blockquote class="task-followup-quote">', 1)
+
+
+def build_task_followup_button(title: str, followup: str = "") -> str:
     """任务卡「💬 追问」按钮：对此任务继续提问，AI 处理后自动回填结论+更新状态。
 
     纯 icon 呈现（对齐 exec/本地执行/流程按钮家族）；点击经宿主桥
     ``onTaskFollowupClick`` → ``task_followup_requested(str)`` → 面板发起追问 run。
+
+    ``followup``：任务正文里已保存的追问（:func:`split_task_followup` 取出的那份），
+    编进 ``data-followup`` 供点击时预填。页面**只认这个 data 属性**，不扫正文里的
+    引用块——那样会拿到「🤖 AI 结论」并把它填进追问框（2026-11-28 用户纠正：
+    追问就是追问）。
     """
+    saved = (followup or "").strip()
+    data = f' data-followup="{_followup_attr(saved)}"' if saved else ""
     return (
         f'<button type="button" class="task-followup-btn" '
-        f'data-task-title="{_esc(title, quote=True)}" '
+        f'data-task-title="{_esc(title, quote=True)}"{data} '
         f'onclick="event.stopPropagation(); onTaskFollowupClick(this)" '
         f'title="💬 追问：对此任务继续提问，AI 处理后自动更新回复和状态">'
         f'💬</button>'
@@ -386,10 +411,21 @@ def build_tasklist_html(tasks, heading_text: str = "", ctx: PluginContext | None
         # 按钮的 task = flowref 显式 task 参数（跨任务引用时的状态归属）or 卡片标题。
         flow_ref = find_task_flow_ref(t.body)
         body_md = strip_task_flow_refs(t.body) if flow_ref else t.body
+        # 已保存的「💬 追问」不混在正文里渲染：markdown 会把它并进紧挨着的「🤖 AI 结论」
+        # 引用块（同一块里多出几段，页面上分不出哪句是追问）。这里拆开——正文照常
+        # 渲染，追问单独成一个带 class 的引用块（宿主回填 AI 结论时就地把它撤下），
+        # 追问全文随按钮带走（点击时预填）。
+        kept_body, followup = split_task_followup(body_md)
         if body_renderer is not None:
             body_html = body_renderer(task_index)
         else:
-            body_html = render_markdown(body_md, ctx) if (body_md and ctx) else (md_to_html(body_md) if body_md else "")
+            kept_body = kept_body.rstrip()
+            body_html = (
+                render_markdown(kept_body, ctx) if (kept_body and ctx)
+                else (md_to_html(kept_body) if kept_body else "")
+            )
+            if followup:
+                body_html += _followup_quote_html(followup, ctx)
         run_btn = (
             build_flow_run_button(flow_ref[0], flow_ref[1] or t.title) if flow_ref else ""
         )
@@ -400,13 +436,14 @@ def build_tasklist_html(tasks, heading_text: str = "", ctx: PluginContext | None
             build_local_run_button(t.title) if (t.local and extract_exec_fences(body_md)) else ""
         )
         # 💬 追问：AI 任务都可追问（含已有回复的 ai_done——一个任务往往要
-        # 多轮才能完成；2026-11-21 用户诉求）；已完成/本地执行任务不挂
+        # 多轮才能完成；2026-11-21 用户诉求）；已完成/本地执行任务不挂。
         follow_btn = (
-            "" if (t.local or t.status == STATUS_DONE) else build_task_followup_button(t.title)
+            "" if (t.local or t.status == STATUS_DONE)
+            else build_task_followup_button(t.title, followup)
         )
         if ctx and ctx.instance_path:
             run_btn = local_btn = follow_btn = ''
-        readonly_attr = ' disabled title="实例状态由执行器维护"' if ctx and ctx.instance_path else ''
+        readonly_attr = _instance_status_attrs(ctx, t.status)
         rows.append(
             f'<div class="task-item task-status-{t.status}" '
             f'data-title="{title}" data-status="{t.status}">'
@@ -489,6 +526,21 @@ def _flow_node_body(node, ctx: PluginContext | None) -> str:
     return _body_html(node.description, ctx)
 
 
+def _instance_status_attrs(ctx: PluginContext | None, status: str) -> str:
+    """实例内（循环的某一项里渲染出来的图 / 任务清单）状态下拉框的属性。
+
+    实例的归属者允许在实例上改状态（``ctx.instance_edit`` 非空，循环传 ``loop``）时下拉框
+    可用，并记下当前状态——宿主写盘后就地刷新，在那之前页面把它拨回这个值；其余实例只读：
+    实例状态由执行器维护，不改共享定义。
+    """
+    if not (ctx and ctx.instance_path):
+        return ""
+    if ctx.instance_edit:
+        return (f' data-instance-edit="{_esc(ctx.instance_edit, quote=True)}" '
+                f'data-saved-state="{_esc(status)}"')
+    return ' disabled title="实例状态由执行器维护，不修改共享定义"'
+
+
 def build_flow_node_payload(
     node,
     ctx: PluginContext | None,
@@ -507,7 +559,7 @@ def build_flow_node_payload(
         ' disabled title="该节点只在边里出现，先写成 A: 内容 定义后才能改状态"'
     )
     if ctx and ctx.instance_path:
-        toggle_attr = ' disabled title="实例状态由执行器维护，不修改共享定义"'
+        toggle_attr = _instance_status_attrs(ctx, node.status)
     meta = _flow_node_meta(node, next_of)
     body_html = body_renderer(node) if body_renderer else _flow_node_body(node, ctx)
     return (
@@ -960,9 +1012,9 @@ def render_lesson(content: str, ctx: PluginContext) -> str:
         raise ValueError('lesson 缺少 name，请使用 lesson { name: "经验名" }')
     if not ctx.lesson_path:
         return f"\n> [⚠️ 未配置经验路径，无法加载 LESSON: {name_part}]\n"
-    file_path = os.path.join(ctx.lesson_path, f"{name_part}.md")
-    if not os.path.exists(file_path):
-        return f"\n> [⚠️ 找不到 LESSON 文件: {file_path}]\n"
+    file_path = lesson_entry(ctx.lesson_path, name_part)
+    if not os.path.isfile(file_path):
+        return f"\n> [⚠️ 找不到 LESSON 文件: {file_path}（{LESSON_ENTRY_HINT}）]\n"
     try:
         with open(file_path, "r", encoding="utf-8") as f:
             content_md = f.read()
@@ -973,7 +1025,8 @@ def render_lesson(content: str, ctx: PluginContext) -> str:
     if args.get('param') is not None:
         parameters['project'] = args['param']
     content_md = expand_lesson_template(
-        content_md, lesson_file=file_path, project_path=ctx.project_path, parameters=parameters,
+        content_md, lesson_file=file_path, lesson_path=ctx.lesson_path,
+        project_path=ctx.project_path, parameters=parameters,
     )
     # 用 render_markdown（而非纯 md_lib）：LESSON 内容里若嵌套插件围栏（```action 等）
     # 也能递归渲染，而非退化为普通代码块。
@@ -1108,6 +1161,10 @@ BUILTIN_PLUGINS: list[MarkdownPlugin] = [
     MarkdownPlugin(name="loop", render=render_loop, compile=compile_nested_loop, container=True),
     MarkdownPlugin(name="loopref", render=render_reference, compile=compile_nested_loop, nested_fences=True),
     *(_exec_plugin(alias, terminal) for alias, terminal in EXEC_TERMINAL_ALIASES.items()),
+    # web：网络请求（参数区 = 协议 / 地址 / 方法 / 解析配置，正文 = 请求体；当前实现 http / https）。
+    # 只负责渲染和登记请求规格，发送在宿主（ui/preview_web.py）；不登记 compile——与 exec 围栏
+    # 一样由用户点 ▶ 执行，不作为 AI 的可执行步骤
+    MarkdownPlugin(name="web", render=render_web),
     MarkdownPlugin(name="tasklist", render=render_tasklist, compile=compile_tasks, container=True),
     MarkdownPlugin(name="flowchart", render=render_flowchart, aliases=("flowchart_ai",), compile=compile_flow, container=True),
     MarkdownPlugin(name="flowref", render=render_flowref, compile=compile_ref, nested_fences=True),

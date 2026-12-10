@@ -128,6 +128,42 @@ TEMPLATES: list[PluginTemplate] = [
         ),
     ),
     PluginTemplate(
+        name="web",
+        menu_description="发送 HTTP/HTTPS 请求并解析响应",
+        summary="网络请求（协议 / 地址 / 方法 / 解析配置写在参数区，正文是请求体；▶ 在预览里发送）",
+        fence=(
+            "```web { protocol: http, method: GET, address: \"192.168.1.100:8080/api/status\", format: json }\n"
+            "```"
+        ),
+        anchor="192.168.1.100:8080/api/status",
+        usage=(
+            "参数都写在插件名后的 {...} 内；围栏正文是请求体，原样发送（点 ▶ 前可以在预览里直接改）。\n"
+            "protocol：http / https，可省——地址带 http(s):// 时取地址里的，都不写按 http；"
+            "mqtt / tcp / udp 等暂未实现。\n"
+            "address（必填）：完整的 URL，或 IP:端口/路径。\n"
+            "method：GET（默认）/ POST / PUT / PATCH / DELETE / HEAD / OPTIONS。\n"
+            "headers：请求头列表，每项 \"名称: 值\"，如 [\"Content-Type: application/json\"]。\n"
+            "解析配置：format = auto（默认，按 Content-Type 判断）/ json / csv / text；"
+            "select = JSONPath，只显示命中的部分（如 $.data）；"
+            "fields = 输出字段，每项 \"标签: JSONPath\"。\n"
+            "输出版式：layout = table（默认，表格）/ list（逐条：一条记录一个条目，每个字段一行「标签: 值」，"
+            "长内容不截断）/ custom（按 template 排）；template = 条目模板，每条记录照它输出一遍，"
+            "用 {{标签}} 引用输出字段（多行写成列表）。\n"
+            "内容多的时候：cell_width = 表格单元最宽多少列（默认 40，汉字算 2；0 = 不截断）；"
+            "output = 项目内相对路径，把完整响应体另存成文件（结果里最多显示 6 万字符）。\n"
+            "其他：timeout 超时秒数（默认 30）、verify（https 是否校验证书，默认 true）、"
+            "redirects（是否跟随跳转，默认 true）、proxy（是否走系统代理，默认 false，局域网设备直连）、"
+            "name（块标题里显示的名称）。\n"
+            "渲染：可折叠请求块 + ▶ 发送按钮（在预览内部发送，只响应用户点击）。结果显示在块下方——"
+            "状态行、响应头、按解析配置排版的响应体（接口报错时响应体原样显示，不按解析配置取值）；"
+            "结果块上的 📋 复制输出全文；同时落 .worknode/output/exec_*_web.log"
+            "（响应头里的令牌、口令会打码）。\n"
+            "调试：右键已有的 web 块 →「插件设置」（或「添加插件」对话框）里有「🧪 测试请求」——按当前"
+            "参数真发一次，状态行和完整输出显示在结果页（可勾「原始响应」看未解析的全文），不会保存、不会插入围栏；"
+            "接口报错时响应体原样显示，认证被拒还会写明这次请求的认证头写法；地址写 https:// 时「协议」自动跟着走。"
+        ),
+    ),
+    PluginTemplate(
         name="tasklist",
         menu_description="管理任务清单、状态和执行结果",
         summary="交互式任务列表（参数区 name = 标题；状态下拉框直选，可写回文件；小括号 = 本地执行不交给 AI）",
@@ -225,10 +261,14 @@ TEMPLATES: list[PluginTemplate] = [
         fence="```lesson { name: \"经验名\" }\n```",
         anchor="经验名",
         usage=(
-            "参数：name = 经验目录里的 .md 文件名；param 替换 {{project}}，省略时使用当前项目目录。\n"
+            "参数：name = 经验名，即经验库里「同名文件夹 / 同名 .md」的入口"
+            "（如 sec-binary-check/sec-binary-check.md，平铺的同名 .md 仍可用）；param 替换 {{project}}，省略时使用当前项目目录。\n"
             "其他模板变量可使用同名参数，例如 package_name 替换 {{package_name}} 或 {package_name}。\n"
             "右键「插件设置」按模板变量出现顺序自动生成参数 1、参数 2……，重复变量只显示一次。\n"
-            "内置变量：{{lesson_dir}} = 本经验文件所在目录，可用于定位配套脚本。\n"
+            "内置变量：{{lesson_dir}} = 本经验所在的文件夹（放自己的配套脚本）；"
+            "{{library_dir}} = 经验库根目录（放多个经验共用的脚本和材料）。\n"
+            "经验文件可在开头的 YAML front matter 的 parameters 里声明参数："
+            "choices 下拉框、multiline 多行输入、default 默认值、required 必填；未声明的变量是普通文本框。\n"
             "仅支持新围栏参数语法；旧写法会显示红色错误提示。\n"
             "内部命令加 tag 参数（如 powershell { tag: \"编译\" }）可在标题栏快捷执行，无需展开。\n"
             "渲染：折叠块显示模板内容；执行结果显示在所在页面的 lesson 下方，保留停止和日志入口。"

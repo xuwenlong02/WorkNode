@@ -68,6 +68,8 @@ def main():
                         break
                     QTest.qWait(50)
                 assert ready == 3, 'Snapshot report not rendered'
+                # 已结束的任务分组默认折叠：先展开分组，再检查组内报告的可见性
+                evaluate(preview.web.page(), 'document.querySelector(".ai-run-group").open = true')
                 collapsed = evaluate(preview.web.page(), '''(() => {
                     const report=document.querySelector('.code-snapshot-report');
                     return {closed:[...report.querySelectorAll('.change-file')].every(file=>!file.open),

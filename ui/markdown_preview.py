@@ -22,6 +22,7 @@ from core.ai_module.code_changes import format_diff_spans as _format_diff_spans,
 from ui.components.task_input_dialog import ask_task_text
 from ui.preview_exec import PreviewCommandRunner
 from ui.preview_exec_results import PreviewExecutionResults
+from ui.preview_web import EXECUTOR as WEB_EXECUTOR, execute_web
 from core.ai_module.ai_run_group import (
     RUN_COLORS,
     build_run_group_open,
@@ -32,7 +33,7 @@ from core.ai_module.ai_run_group import (
 from core.md_plugins.exec_fences import extract_exec_fences
 from core.md_plugins.flowchart_ai import FLOW_STATUS_ALL, NOT_SUBMITTED_STATUSES, flow_status_label
 from core.md_plugins import PluginContext, extract_plugin_fences, restore_plugin_tokens, render_markdown
-from core.md_plugins.lesson import expand_lesson_template
+from core.md_plugins.lesson import LESSON_ENTRY_HINT, expand_lesson_template, lesson_entry
 from core.md_plugins.builtins import build_flow_run_button, build_local_run_button, render_lesson_content
 from core.md_plugins.plugin import get as plugin_get
 from core.md_plugins.task_list import (
@@ -121,6 +122,35 @@ def _lazy_img_attrs(html: str) -> str:
     AI 输出里反复出现的截图（hypium 场景）不再随首渲染全部解码。
     """
     return _IMG_NO_LAZY_RE.sub('<img loading="lazy" decoding="async"', html)
+
+
+#: 折叠块标题行的长度上限（字符）：工具摘要可能是一整份计划或多行命令，标题只留第一行并截断
+_SUMMARY_LINE_MAX = 200
+
+
+def _summary_text(text) -> str:
+    """摘要的第一行非空文字，空白压成一行（不截断、不转义）。"""
+    return re.sub(r"\s+", " ", next((part.strip() for part in str(text or "").splitlines() if part.strip()), ""))
+
+
+def _summary_html(icon: str, text) -> str:
+    """折叠块的标题行 ``<summary>``：图标 + 转义过的单行摘要。
+
+    ⚠️ 文字必须转义、多行必须压成一行（勿回退成 f-string 直接拼）：
+
+    - 摘要来自模型的工具入参（``_emit_tool_use_summary`` 取入参里第一个字符串，不截断）。原样
+      写进 ``<summary>`` 时里面的标签会被当成 HTML。真机事故（2026-12-08 flutter_webrtc）：
+      ExitPlanMode 的摘要是一整份计划，计划里的 ``SAMPLE t=<s>`` 成了没闭合的删除线标签，
+      HTML 解析器把它一路重建到后面的每个文字节点上——那个会话的输出全都带上了删除线
+      （从会话文件整页重渲才恢复：文件里的摘要是围栏代码块，转义是对的）。
+      ``<img onerror>`` 这类还能在预览页里执行脚本。
+    - 整份计划塞进标题行也没法看：只留第一行非空文字，超过上限截断。完整内容在上面的占位符
+      （多行入参折叠块，见 ``append_action_placeholder``）和会话文件里（``fenced_output``）。
+    """
+    line = _summary_text(text)
+    if len(line) > _SUMMARY_LINE_MAX:
+        line = line[:_SUMMARY_LINE_MAX].rstrip() + "…"
+    return f'<summary>{icon} {_html.escape(line)}</summary>\n'
 
 
 #: 预览内部执行结果块正文显示上限（字符）：保**尾部**（错误/退出信息在末尾），
@@ -275,8 +305,8 @@ class _JsBridge(QObject):
     # (任务标题)：点了本地执行任务卡片上的「▶ 本地执行」——宿主直接跑任务
     # 正文里的命令围栏（不经 AI）
     task_run_requested = pyqtSignal(str)
-    # (任务标题)：任务卡「💬 追问」——面板对该任务发起追问 run
-    task_followup_requested = pyqtSignal(str)
+    # (任务标题, 追问内容)：任务卡「💬 追问」内联输入框保存——写入任务正文
+    task_followup_save_requested = pyqtSignal(str, str)
     # (question_id)：非阻塞卡片上的「▶ 立即处理」——把已确认的答复当场交给 AI
     pending_process_requested = pyqtSignal(str)
     # (question_id)：非阻塞卡片上的「🗑 删除」——用户主动丢弃这条待确认
@@ -307,6 +337,9 @@ class _JsBridge(QObject):
     edit_block_drafted = pyqtSignal(str, str, str)
     edit_block_cancelled = pyqtSignal(str)
     edit_preview_requested = pyqtSignal(str, str, str)
+    # (块索引, 插入点 JSON, 拖入的文件 JSON)：页面里粘贴 / 拖入了图片。宿主读剪贴板、把图片
+    # 落盘，再调页面的 wbInsertImages 插回插入点（ui/preview_image_paste.py）。
+    image_paste_requested = pyqtSignal(str, str, str)
 
     @pyqtSlot(str, str, str)
     def onEditPreview(self, idx: str, value: str, revision: str):
@@ -369,10 +402,10 @@ class _JsBridge(QObject):
         """本地执行任务「▶ 本地执行」点击回调（按任务标题定位）"""
         self.task_run_requested.emit(title)
 
-    @pyqtSlot(str)
-    def onTaskFollowup(self, title: str):
-        """任务卡「💬 追问」点击回调：面板对该任务发起追问 run"""
-        self.task_followup_requested.emit(title)
+    @pyqtSlot(str, str)
+    def onTaskFollowupSave(self, title: str, question: str):
+        """任务卡「💬 追问」保存回调：写入任务正文的追问引用块（不发 AI run）"""
+        self.task_followup_save_requested.emit(title, question)
 
     @pyqtSlot(str)
     def onArchifyOpen(self, path: str):
@@ -430,6 +463,11 @@ class _JsBridge(QObject):
         from ui.markdown_prose_join import finish_prose_join
         finish_prose_join(self.parent(), idx, cancelled=True)
         self.edit_block_cancelled.emit(idx)
+
+    @pyqtSlot(str, str, str)
+    def onPasteImages(self, idx: str, bookmark: str, files: str):
+        """页面里粘贴 / 拖入了图片：交给宿主的图片粘贴控制器落盘并回插（见 ui/preview_image_paste.py）。"""
+        self.image_paste_requested.emit(idx, bookmark, files)
 
     @pyqtSlot(str, str, result=str)
     def onProseJoin(self, current: str, previous: str):
@@ -489,9 +527,9 @@ class MarkdownPreview(QWidget):
     loop_action_requested = pyqtSignal(str, str)
     # 信号：本地执行任务「▶ 本地执行」(任务标题) —— 宿主直接跑命令围栏、不经 AI
     task_run_requested = pyqtSignal(str)
-    # 信号：任务卡「💬 追问」(任务标题) —— 宿主对该任务发起追问 run，
-    # AI 处理后自动回填结论并更新状态
-    task_followup_requested = pyqtSignal(str)
+    # 信号：任务卡「💬 追问」保存(任务标题, 追问内容) —— 写入任务正文引用块，
+    # 随下次「任务列表」AI 分析一并带入
+    task_followup_save_requested = pyqtSignal(str, str)
     # 信号：archify 引用卡「🖼 弹出」(HTML 绝对路径) —— 宿主查看器窗口打开
     archify_open_requested = pyqtSignal(str)
     # 信号：非阻塞卡片「▶ 立即处理」(question_id) —— 答复当场交给 AI
@@ -508,6 +546,13 @@ class MarkdownPreview(QWidget):
     edit_block_committed = pyqtSignal(str, str, str)
     edit_block_drafted = pyqtSignal(str, str, str)
     edit_block_cancelled = pyqtSignal(str)
+    # 信号：页面里粘贴 / 拖入了图片 (块索引, 插入点 JSON, 拖入的文件 JSON)。宿主侧由
+    # ui/preview_image_paste.py 的 ImagePasteController 接住（enable_inline_edit 开启）。
+    image_paste_requested = pyqtSignal(str, str, str)
+    # 信号：整页渲染就绪（_on_web_load_finished 判定可用之后）。页面上的覆盖层（文档
+    # 评审）靠它同步状态——就绪不只来自 web.loadFinished：加载看门狗在 loadFinished
+    # 迟迟不来时会直接调 _on_web_load_finished 放行页面，只听信号的覆盖层就永远等不到。
+    page_ready = pyqtSignal()
 
     # 完整 HTML 超过此字节数时，改用临时文件 + setUrl(file://) 加载。
     # setHtml 内部把整份 HTML 编码成 data URL（中文 percent-encoding 会显著膨胀），实测
@@ -523,6 +568,8 @@ class MarkdownPreview(QWidget):
     # 渲染主路径要能安全读它（关闭时整个标记路径零参与）。
     _inline_edit = False
     _restore_scroll_y = None
+    # 图片粘贴 / 拖入控制器（None = 未开启）。类级默认与 _inline_edit 同理。
+    _image_paste = None
     # 整篇文档供给者（None = 传入文本自身就是整篇）。类级默认与 _inline_edit 同理：
     # `__new__` 直装的验证桩不经 __init__ 也能安全读。
     _document_provider = None
@@ -605,6 +652,9 @@ class MarkdownPreview(QWidget):
         self._exec_runner = PreviewCommandRunner(parent=self)
         self._exec_runner.job_output.connect(self._on_exec_job_output)
         self._exec_runner.job_finished.connect(self._on_exec_job_finished)
+        self._exec_runner.job_outcome.connect(self._on_exec_job_outcome)
+        # web 围栏的 HTTP 请求走同一个执行器（排队 / 停止 / 落盘 / 结果块都沿用）
+        self._exec_runner.register_executor(WEB_EXECUTOR, execute_web)
         self._execution_scope = ''
         self._exec_results = PreviewExecutionResults(
             self._exec_runner, self._display_exec_result, self._remove_exec_result)
@@ -674,13 +724,24 @@ class MarkdownPreview(QWidget):
     # Typora 式双击就地编辑（仅 enable_inline_edit 开启的预览实例生效）
     # ------------------------------------------------------------------
 
-    def enable_inline_edit(self) -> None:
+    def enable_inline_edit(self, image_paste: bool = True) -> None:
         """开启散文/标题点击原位输入，以及插件/代码的源码编辑。
 
         开启后给普通文字、插件块、任务列表及代码块注入 data-wb-edit 标记；
         只读预览（ai_out / 技能面板等）不调用本方法，行为与从前完全一致。
+
+        ``image_paste``：同时开启图片粘贴 / 拖入（对齐 Typora：落盘到文档旁的
+        ``<文档名>.assets``，插 ``![alt](相对路径)``）。不接提交信号的预览（如模板页的
+        评审面）传 False——插了图也没处保存。
         """
         self._inline_edit = True
+        if image_paste and getattr(self, '_image_paste', None) is None:
+            from ui.preview_image_paste import ImagePasteController
+            try:
+                self._image_paste = ImagePasteController(self)
+            except RuntimeError:
+                # 验证脚本里不经 __init__ 的预览桩：没有可连的信号对象，图片粘贴保持关闭
+                self._image_paste = None
 
     def editable_source(self, idx: int) -> dict | None:
         """取可编辑块登记条目（{"kind", "raw", "nth"}）；越界/未开启返回 None"""
@@ -810,7 +871,7 @@ class MarkdownPreview(QWidget):
             lambda name, task, viewport: self._on_flow_run_view(name, task, viewport, restart=True))
         self._bridge.loop_action_requested.connect(self.loop_action_requested)
         self._bridge.task_run_requested.connect(self.task_run_requested)
-        self._bridge.task_followup_requested.connect(self.task_followup_requested)
+        self._bridge.task_followup_save_requested.connect(self.task_followup_save_requested)
         self._bridge.archify_open_requested.connect(self.archify_open_requested)
         self._bridge.pending_process_requested.connect(self.pending_process_requested)
         self._bridge.pending_ignore_requested.connect(self.pending_ignore_requested)
@@ -824,6 +885,8 @@ class MarkdownPreview(QWidget):
         self._bridge.edit_block_cancelled.connect(self.edit_block_cancelled)
         self._bridge.edit_block_committed.connect(self.edit_block_committed)
         self._bridge.edit_preview_requested.connect(self._on_edit_preview)
+        # 图片粘贴 / 拖入：页面只报插入点，落盘在宿主（ui/preview_image_paste.py）
+        self._bridge.image_paste_requested.connect(self.image_paste_requested)
         # 预览内部执行：⏹ 停止按钮
         self._bridge.exec_stop_requested.connect(self._on_exec_stop_requested)
         self._bridge.exec_delete_requested.connect(self._on_exec_delete_requested)
@@ -1281,6 +1344,7 @@ class MarkdownPreview(QWidget):
         @@PREVIEW_CONTEXT_MENU_JS@@
 
         function onTaskStatusChange(sel) {
+            if (sel.getAttribute('data-instance-edit') === 'loop') { onLoopNodeStatus(sel); return; }
             if (sel.closest('[data-plugin-instance]') || sel.disabled) return;
             if (!bridge) return;
             var title = sel.getAttribute('data-title') || '';
@@ -1309,6 +1373,7 @@ class MarkdownPreview(QWidget):
         }
 
         function onFlowStatusChange(sel) {
+            if (sel.getAttribute('data-instance-edit') === 'loop') { onLoopNodeStatus(sel); return; }
             if (sel.closest('[data-plugin-instance]') || sel.disabled) return;
             if (!bridge) return;
             var nodeId = sel.getAttribute('data-node-id') || '';
@@ -1391,6 +1456,33 @@ class MarkdownPreview(QWidget):
                     wbLoopFeedback(key, '宿主尚未响应，请检查当前项目和应用日志；未自动重复提交。');
             }, 10000);
         }
+        // 循环块里每一项的执行内容（flowchart 的节点图）放在 <summary> 里，折叠时也直接看得到。
+        // 点图里的节点不能顺带折叠这一项：<summary> 的折叠是这次点击的「默认动作」，stopPropagation 拦不住，
+        // 只能取消默认动作；链接 / 按钮 / 下拉框不取消，它们自己的点击照常生效（它们本来也不会触发折叠）。
+        function wbLoopGraphClick(event) {
+            event.stopPropagation();
+            var target = event.target;
+            if (!target || !target.closest) return;
+            var nearest = target.closest('a, button, input, select, textarea');
+            // 图里自己带的折叠块（summary）：它该照常开合；循环项本身的 summary（.loop-item-heading）不算
+            var fold = target.closest('summary');
+            if (nearest || (fold && !fold.classList.contains('loop-item-heading'))) return;
+            event.preventDefault();
+        }
+        // 循环块里每一项自己的图 / 任务清单上改节点状态：这一项的序号 + 节点名交给循环的宿主处理
+        // （和标题上的入口走同一条通道；宿主写盘后就地刷新这一块）。名称前加 ~ 表示它是名字不是序号。
+        function onLoopNodeStatus(sel) {
+            var item = sel.closest('[data-loop-row]');
+            var block = sel.closest('[data-loop-preview]');
+            if (!item || !block) return;
+            var status = sel.value || '';
+            var name = sel.getAttribute('data-node-id') || sel.getAttribute('data-title') || '';
+            // 宿主写完才生效：先把下拉框拨回原样，免得看着像已经存上
+            sel.value = sel.dataset.savedState || sel.value;
+            sel.dataset.loopKey = block.dataset.loopPreview;
+            sel.dataset.loopAction = 'edit:' + item.dataset.loopRow + ':~' + encodeURIComponent(name) + ':' + status;
+            onLoopActionClick(sel);
+        }
         function wbCardAnalysis(button) {
             if (bridge) bridge.onCardAnalysis(button.closest('.ask-user-block').id.replace('ask-', ''));
         }
@@ -1411,10 +1503,15 @@ class MarkdownPreview(QWidget):
                 el.style.display = Number(el.dataset.loopRepository) === index ? 'block' : 'none';
             });
         }
-        function wbLoopProgress(key, rows) {
+        function wbLoopProgress(key, rows, note) {
             var labels = {ai_done:'已完成', running:'执行中', failed:'失败', pending:'未开始', cancelled:'已停止'};
             document.querySelectorAll('[data-loop-preview]').forEach(function(block) {
                 if (block.dataset.loopPreview !== key) return;
+                // 块顶的说明行（已载入最近记录 / 提示词改过……）也就地更新
+                if (note) {
+                    var noteEl = block.querySelector('[data-loop-note]');
+                    if (noteEl && noteEl.textContent !== note) noteEl.textContent = note;
+                }
                 rows.forEach(function(row, i) {
                     var tr = block.querySelector('[data-loop-row="'+i+'"]');
                     var graph = block.querySelector('[data-loop-repository="'+i+'"]');
@@ -1422,22 +1519,29 @@ class MarkdownPreview(QWidget):
                     var inner = graph.querySelector('[data-loop-document]');
                     if (inner && row.document !== undefined && inner._lastHTML !== row.document) {
                         var expanded = Array.from(inner.querySelectorAll('details')).map(function(el) { return el.open; });
+                        // 正开着某个节点的详情（用户对着它改状态）：内容换完把同一个节点的详情重新打开
+                        var openDetail = inner.querySelector('.flow-detail[data-open]:not([hidden])');
+                        var openNode = openDetail ? openDetail.getAttribute('data-open') : '';
                         inner.innerHTML = row.document;
                         inner.querySelectorAll('details').forEach(function(el, n) { if (n < expanded.length) el.open = expanded[n]; });
+                        if (openNode && typeof onFlowNodeClick === 'function') {
+                            var card = inner.querySelector('.flow-node[data-node-id="' + CSS.escape(openNode) + '"]');
+                            if (card) onFlowNodeClick(card);
+                        }
                         inner._lastHTML = row.document;
                     }
                     tr.querySelector('[data-loop-status]').textContent = row.status_label || labels[row.status] || row.status;
                     tr.querySelector('[data-loop-count]').textContent = row.step+'/'+row.states.length;
                     var completed = tr.querySelector('[data-loop-completed]');
                     if (completed) completed.textContent = '上次完成：' + (row.completed_at || '暂无记录');
-                    var manualStates = {done:'ai_done',confirmed:'done',running:'in_progress',manual_running:'in_progress',failed:'blocked',interrupted:'blocked',blocked:'blocked'};
-                    graph.querySelectorAll('[data-loop-node-state]').forEach(function(select) {
-                        var value = manualStates[row.states[Number(select.dataset.loopNodeState)]] || 'pending';
-                        select.value = value;
-                        select.dataset.savedState = value;
-                    });
                     var results = graph.querySelector('[data-loop-results]');
-                    if (row.results_html !== undefined) results.innerHTML = row.results_html || '<p>暂无结论，执行后会显示在这里。</p>';
+                    // 只在内容变了时重设：做完的项结论很长，每次轮询整块重设会让页面反复重排
+                    if (row.results_html !== undefined) {
+                        if (results._lastHTML !== row.results_html) {
+                            results.innerHTML = row.results_html || '<p>暂无结论，执行后会显示在这里。</p>';
+                            results._lastHTML = row.results_html;
+                        }
+                    }
                     else results.textContent = row.results;
                 });
             });
@@ -1468,13 +1572,60 @@ class MarkdownPreview(QWidget):
             if (title && bridge) bridge.onTaskRun(title);
         }
 
-        // 「💬 追问」：对该任务继续提问（宿主发起追问 run，AI 处理后自动
-        // 回填结论并更新状态）；同样按 data-task-title 定位
+        // 「💬 追问」：点开就在任务卡下方展开内联输入框（2026-11-24 用户拍板
+        // 「不要用弹窗，直接在下面展开一个输入框」），提交经宿主发起追问 run，
+        // AI 处理后自动回填结论并更新状态。按 data-task-title 定位。
         function onTaskFollowupClick(btn) {
             if (!btn) return;
             if (btn.closest('[data-plugin-instance]') || btn.disabled) return;
+            var item = btn.closest('.task-item');
+            if (!item) return;
+            var existing = item.nextElementSibling;
+            if (existing && existing.classList && existing.classList.contains('task-followup-form')) {
+                existing.remove();  // 再点一次 = 收起
+                return;
+            }
+            document.querySelectorAll('.task-followup-form').forEach(function(n){ n.remove(); });
             var title = btn.getAttribute('data-task-title') || '';
-            if (title && bridge) bridge.onTaskFollowup(title);
+            if (!title) return;
+            var box = document.createElement('div');
+            box.className = 'task-followup-form';
+            box.setAttribute('contenteditable', 'false');
+            ['click', 'dblclick', 'mousedown', 'keydown'].forEach(function(type) {
+                box.addEventListener(type, function(e) { e.stopPropagation(); });
+            });
+            var head = document.createElement('div');
+            head.className = 'task-followup-head';
+            head.textContent = '💬 追问「' + title + '」';
+            box.appendChild(head);
+            var input = document.createElement('textarea');
+            input.placeholder = '输入追问内容；保存后随下次「任务列表」分析一并带给 AI…';
+            // 预填已保存的追问：只认按钮上的 data-followup（宿主按正文里的「💬 追问」
+            // 引用块生成）。此前是扫正文里第一个引用块的文字，拿到的是「🤖 AI 结论」，
+            // 把 AI 回复填进了追问框（2026-11-28 用户纠正：追问就是追问）。
+            input.value = btn.getAttribute('data-followup') || '';
+            box.appendChild(input);
+            var actions = document.createElement('div');
+            actions.className = 'task-followup-actions';
+            var cancel = document.createElement('button');
+            cancel.type = 'button'; cancel.textContent = '收起';
+            cancel.onclick = function() { box.remove(); };
+            var send = document.createElement('button');
+            // 2026-11-24 语义修正（用户纠正）：追问**不直接发起 AI run**——仅保存
+            // 到任务正文（引用块），随下次「勾选任务列表」的 AI 分析一并带入；
+            // AI 回填结论时追问块自动清除。
+            send.type = 'button'; send.textContent = '保存追问'; send.className = 'task-followup-send';
+            send.onclick = function() {
+                var question = (input.value || '').trim();
+                if (!question) { input.focus(); return; }
+                if (bridge) bridge.onTaskFollowupSave(title, question);
+                box.remove();
+            };
+            actions.appendChild(cancel);
+            actions.appendChild(send);
+            box.appendChild(actions);
+            item.after(box);
+            input.focus();
         }
 
         // 「🖼 弹出」：archify 引用卡按钮（图已内嵌 iframe，这是弹出路径；
@@ -1643,7 +1794,7 @@ class MarkdownPreview(QWidget):
         /* 键盘可达性：动作元素仅在键盘导航时显示聚焦环（不扰鼠标点击） */
         .exec-btn:focus-visible, .local-run-btn:focus-visible, .flow-run-btn:focus-visible, .flow-restart-btn:focus-visible,
         .task-followup-btn:focus-visible, .chg-btn:focus-visible, .flow-node:focus-visible, .flow-detail-close:focus-visible {
-            outline: 2px solid #4f46e5;
+            outline: 2px solid #2b93a6;
             outline-offset: 2px;
         }
         /* 围栏插件动作按钮 = 纯 icon 呈现（用户拍板「显示 icon 就行，功能名在悬浮提示」）；
@@ -1656,7 +1807,7 @@ class MarkdownPreview(QWidget):
         .task-followup-btn {
             border: 1px solid rgba(79, 70, 229, .45);
             background: #eef0fe;
-            color: #4338ca;
+            color: #5ec7d7;
             border-radius: 999px;
             font-size: 14px;
             line-height: 18px;
@@ -1666,7 +1817,7 @@ class MarkdownPreview(QWidget):
         }
         .task-followup-btn:hover {
             background: #dfe4fd;
-            border-color: #4f46e5;
+            border-color: #2b93a6;
             color: #3730a3;
             box-shadow: 0 1px 4px rgba(79, 70, 229, .22);
         }
@@ -1701,6 +1852,17 @@ class MarkdownPreview(QWidget):
             background: #d9f0de; border-color: #1a7f37;
             color: #146729; /* 悬停加深绿字(5.82:1)，其余终端同构 */
             box-shadow: 0 1px 4px rgba(26, 127, 55, .22);
+        }
+        /* web 围栏的发送按钮：琥珀强调（网络请求；紫 / 蓝 / 绿 / 青都被占了） */
+        .exec-btn-web {
+            border-color: rgba(180, 83, 9, .45);
+            background: #fff4e0;
+            color: #b45309;
+        }
+        .exec-btn-web:hover {
+            background: #ffe7c2; border-color: #b45309;
+            color: #92400e; /* 悬停加深（6.0:1），其余终端同构 */
+            box-shadow: 0 1px 4px rgba(180, 83, 9, .22);
         }
         .code-block-wrapper {
             margin-top: 6px;
@@ -1759,7 +1921,7 @@ class MarkdownPreview(QWidget):
         .wb-prose-gap:not(.wb-editing):focus::before { opacity: 1; }
         [data-wb-prose] { cursor: text; }
         .wb-editing {
-            outline: 2px solid #4f46e5 !important;
+            outline: 2px solid #2b93a6 !important;
             outline-offset: 2px;
         }
         .wb-edit-hint {
@@ -1799,7 +1961,7 @@ class MarkdownPreview(QWidget):
             font-size: 13px;
             line-height: 1.45;
             padding: 8px;
-            border: 1px solid #4f46e5;
+            border: 1px solid #2b93a6;
             border-radius: 4px;
             background: #fffdf5;
             color: #24292e;
@@ -1864,7 +2026,7 @@ class MarkdownPreview(QWidget):
         }
         .lesson-command:hover { background: #d8efdf; border-color: #70ac7d; }
         .lesson-command:focus-visible { outline: 2px solid #176b35; outline-offset: 2px; }
-        .lesson-toggle { margin-left: auto; font-size: 12px; white-space: nowrap; }
+        /* lesson-toggle 已删（2026-11-23 精简：不显示「点击展开」） */
         .lesson-content {
             background: #f1f8e9;
             padding: 10px 12px;
@@ -1995,7 +2157,7 @@ class MarkdownPreview(QWidget):
         }
         .output-title {
             font-weight: bold;
-            color: #4338ca;
+            color: #5ec7d7;
         }
         .output-path {
             font-size: 11px;
@@ -2043,7 +2205,7 @@ class MarkdownPreview(QWidget):
         .archify-title {
             font-weight: bold;
             font-size: 13px;
-            color: #4338ca;
+            color: #5ec7d7;
         }
         .archify-path {
             font-size: 11px;
@@ -2064,7 +2226,7 @@ class MarkdownPreview(QWidget):
             border: 1px solid rgba(67, 56, 202, .45);
             border-radius: 999px;
             background: #ffffff;
-            color: #4338ca;
+            color: #5ec7d7;
             font-size: 12px;
             font-weight: 700;
             cursor: pointer;
@@ -2074,7 +2236,7 @@ class MarkdownPreview(QWidget):
         }
         .archify-btn:hover {
             background: #e0e4fd;
-            border-color: #4338ca;
+            border-color: #5ec7d7;
             color: #3730a3;
             box-shadow: 0 1px 4px rgba(67, 56, 202, .22);
         }
@@ -2160,9 +2322,45 @@ class MarkdownPreview(QWidget):
             border-color: #a5b4fc;
         }
         .collapsible-code-block code[contenteditable]:focus {
-            border-color: #4f46e5;
+            border-color: #2b93a6;
             border-style: solid;
             background: #ffffff;
+        }
+        /* web 围栏（请求块）：请求头 / 解析 / 选项 几行说明 + 可编辑的请求体
+           （请求体就是 code-<序号>：点 ▶ 前可以直接改，结果块也靠它找落点） */
+        .collapsible-code-block .web-meta {
+            padding: 6px 8px 0;
+            border-bottom: 1px dashed #d0d7de;
+        }
+        .collapsible-code-block .web-meta-row {
+            display: flex;
+            gap: 8px;
+            padding: 2px 0;
+            font-size: 12px;
+        }
+        .collapsible-code-block .web-meta-key {
+            flex: 0 0 44px;
+            color: #57606a;
+        }
+        .collapsible-code-block pre.web-meta-value {
+            flex: 1;
+            margin: 0;
+            padding: 0;
+            background: transparent;
+            border-radius: 0;
+            font-family: 'Consolas', 'Courier New', 'Microsoft YaHei', monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .collapsible-code-block .web-body-label {
+            padding: 6px 8px 0;
+            font-size: 12px;
+            color: #57606a;
+        }
+        .collapsible-code-block .web-body code {
+            display: block;
+            min-height: 22px;
         }
         /* 预览内部执行结果块（▶ 一次性执行：插在来源代码块下方，见 wbExecResult） */
         .exec-result {
@@ -2216,6 +2414,17 @@ class MarkdownPreview(QWidget):
         }
         .exec-result .exec-delete-btn:hover:not(:disabled) { color: #c0392b; border-color: #c0392b; }
         .exec-result .exec-delete-btn:disabled { opacity: .45; cursor: default; }
+        /* 结果块的「📋 复制输出」：复制块里显示的输出全文（与落盘文件同一份） */
+        .exec-result .exec-copy-btn {
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            padding: 0 8px;
+            color: #57606a;
+            background: transparent;
+            cursor: pointer;
+        }
+        .exec-result .exec-copy-btn:hover:not(:disabled) { color: #0969da; border-color: #0969da; }
+        .exec-result .exec-copy-btn:disabled { opacity: .45; cursor: default; }
         .exec-result .exec-path {
             font-size: 11px;
             color: #57606a;
@@ -2379,26 +2588,58 @@ class MarkdownPreview(QWidget):
             padding: 0 8px;
         }
         .task-item-title { min-width: 0; font-weight: 700; color: #333; overflow-wrap: anywhere; }
+        /* 动作区按内容收缩 + 靠右（2026-11-24 用户反馈「追加太占空间」：固定
+           240px 双列网格在只有一颗按钮时也占一整块，把标题挤窄）。按钮沿
+           flex 排布、间距 6px；空态整行让位给标题（下方 :empty 规则）。 */
         .task-item-actions {
-            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-            align-items: center; gap: 8px; width: 240px; justify-self: end;
+            display: flex; align-items: center; justify-content: flex-end;
+            gap: 6px; margin-left: auto; width: auto;
         }
         .task-item-actions > button {
-            width: 100%; min-height: 30px; box-sizing: border-box;
-            margin: 0 !important; padding: 4px 8px; justify-content: center;
+            width: auto; min-height: 30px; box-sizing: border-box;
+            margin: 0 !important; padding: 4px 10px; justify-content: center;
             white-space: nowrap;
         }
-        .task-item-actions > button[data-analysis-owner] { grid-column: 2; grid-row: 1; }
-        .task-item-actions > button:not([data-analysis-owner]) { grid-column: 1; grid-row: 1; }
         .task-item-actions:empty { display: none; }
         .task-item-head:has(> .task-item-actions:empty) > .task-item-title { grid-column: 2 / -1; }
         .task-item.task-status-done .task-item-title { color: #57606a; text-decoration: line-through; }
         @@LOOP_CARDS_CSS@@
         @container wb-task (max-width: 580px) {
             .task-item-head { grid-template-columns: 86px minmax(0, 1fr); }
-            .task-item-head > .task-item-actions { grid-column: 1 / -1; width: min(240px, 100%); }
+            .task-item-head > .task-item-actions { grid-column: 1 / -1; width: 100%; justify-content: flex-end; }
         }
         .task-item-body { margin-top: 6px; font-size: 13px; }
+        /* 任务正文里已保存的「💬 追问」引用块：由宿主单独渲染成块（不并进 AI 结论的
+           引用块），带 class 供回填结论时就地撤下；配色同追问输入框 */
+        blockquote.task-followup-quote {
+            margin: 8px 0 2px; padding: 6px 10px;
+            border-left: 3px solid #2b93a6; border-radius: 4px; background: #eef7fa;
+        }
+        /* 💬 追问内联输入框（2026-11-24 用户拍板「不要弹窗，直接在下面展开」）：
+           展开在该任务卡正下方，事件全截停（不触发就地编辑/状态切换） */
+        .task-followup-form {
+            margin: 4px 0 10px; padding: 10px 12px;
+            border: 1px solid #b5dbe7; border-left: 3px solid #2b93a6;
+            border-radius: 6px; background: #eef7fa;
+            font-size: 13px;
+        }
+        .task-followup-head { font-weight: 600; color: #0a5a74; margin-bottom: 6px;
+            overflow-wrap: anywhere; }
+        .task-followup-form textarea {
+            width: 100%; box-sizing: border-box; min-height: 72px; resize: vertical;
+            border: 1px solid #b5cdd6; border-radius: 5px; padding: 8px;
+            font: inherit; background: #fff; color: #233242;
+        }
+        .task-followup-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+        .task-followup-actions button {
+            border: 1px solid #b5cdd6; border-radius: 999px; background: #fff;
+            color: #33475e; padding: 4px 14px; cursor: pointer; font-size: 13px;
+        }
+        .task-followup-actions button:hover { background: #dfeef4; }
+        .task-followup-actions .task-followup-send {
+            background: #2b93a6; border-color: #2b93a6; color: #fff; font-weight: 600;
+        }
+        .task-followup-actions .task-followup-send:hover { background: #0a5a74; }
         .task-ai-conclusion {
             margin: 8px 0 2px;
             padding: 8px 10px;
@@ -2851,8 +3092,8 @@ class MarkdownPreview(QWidget):
             cursor: pointer;
             background: #f5f5f5;
         }
-        .pending-btn.pending-process { background: #eef0fe; border-color: rgba(79, 70, 229, .45); color: #4338ca; }
-        .pending-btn.pending-process:hover { background: #e0e4fd; border-color: #4f46e5; color: #3730a3; }
+        .pending-btn.pending-process { background: #eef0fe; border-color: rgba(79, 70, 229, .45); color: #5ec7d7; }
+        .pending-btn.pending-process:hover { background: #e0e4fd; border-color: #2b93a6; color: #3730a3; }
         .pending-btn.pending-repro { background: #fff8e1; border-color: #f9a825; color: #795548; }
         .pending-btn.pending-repro:hover { background: #ffecb3; }
         .pending-btn.pending-delete { color: #b71c1c; }
@@ -2983,8 +3224,8 @@ class MarkdownPreview(QWidget):
             cursor: pointer;
         }
         .chg-btn:hover { background: #f3f4f6; }
-        .chg-accept { border-color: rgba(79, 70, 229, .45); background: #eef0fe; color: #4338ca; }
-        .chg-accept:hover { background: #e0e4fd; border-color: #4f46e5; color: #3730a3; box-shadow: 0 1px 4px rgba(79, 70, 229, .22); }
+        .chg-accept { border-color: rgba(79, 70, 229, .45); background: #eef0fe; color: #5ec7d7; }
+        .chg-accept:hover { background: #e0e4fd; border-color: #2b93a6; color: #3730a3; box-shadow: 0 1px 4px rgba(79, 70, 229, .22); }
         .chg-reject { border-color: #d0d7de; color: #57606a; }
         /* 每文件一行（details 本体即差异框）：summary 行 = 路径 + 增删 + 接受/拒绝，
            点行展开 diff；按钮 stopPropagation 后不会顺带翻转折叠 */
@@ -3004,7 +3245,7 @@ class MarkdownPreview(QWidget):
             cursor: pointer;
             list-style: none;
         }
-        .chg-file-head::before { content: '▸'; color: #4338ca; font-size: 12px; }
+        .chg-file-head::before { content: '▸'; color: #5ec7d7; font-size: 12px; }
         .change-file[open] > .chg-file-head::before { content: '▾'; }
         .chg-file-head code {
             font-size: 12px;
@@ -3036,6 +3277,16 @@ class MarkdownPreview(QWidget):
             font-style: normal;
             font-family: 'Consolas', 'Courier New', 'Microsoft YaHei', monospace;
         }
+        /* 等后台任务的进度块（原地刷新、不持久化）：概况一行 + 最近几行任务输出 */
+        .wb-wait {
+            margin: 6px 0; padding: 6px 10px; border-left: 3px solid #d0d7de; border-radius: 6px;
+            background: #f6f8fa; color: #57606a; font-size: 12px; line-height: 1.5;
+        }
+        .wb-wait-tail {
+            margin: 4px 0 0; padding: 4px 8px; max-height: 4.6em; overflow: hidden;
+            white-space: pre-wrap; word-break: break-all;
+            font-family: 'Consolas', 'Courier New', 'Microsoft YaHei', monospace; font-size: 11px; color: #6e7781;
+        }
         /* AI 输出分组（同项目并发 run 各自一组）。配色按 [data-color="N"] 由
            Python 从 core/ai_run_group.RUN_COLORS 生成，勿在此硬编码下标配色。 */
         .ai-run-group {
@@ -3059,6 +3310,11 @@ class MarkdownPreview(QWidget):
         }
         .ai-run-group > .ai-run-head::-webkit-details-marker { display: none; }
         .ai-run-group > .ai-run-head:hover { background: #eaeef2; }
+        /* 原生展开箭头已隐藏：已结束的分组默认折叠，表头自己画一个箭头表明可以展开 */
+        .ai-run-group > .ai-run-head::before {
+            content: '▸'; flex: 0 0 auto; width: 10px; color: #6e7781; font-size: 11px;
+        }
+        .ai-run-group[open] > .ai-run-head::before { content: '▾'; }
         .ai-run-prefix { font-size: 13px; }
         .ai-run-label { font-weight: bold; color: #24292f; word-break: break-word; }
         .ai-run-status { margin-left: auto; font-size: 11px; color: #6e7781; }
@@ -3068,7 +3324,7 @@ class MarkdownPreview(QWidget):
         .ai-run-group[data-state="halted"] > .ai-run-head > .ai-run-append { display: none; }
         .ai-run-status[data-busy="true"]::before {
             content: ''; display: inline-block; width: 10px; height: 10px;
-            margin-right: 6px; border: 2px solid #cbd5e1; border-top-color: #6366f1;
+            margin-right: 6px; border: 2px solid #cbd5e1; border-top-color: #3bb0c4;
             border-radius: 50%; animation: wb-status-spin 0.8s linear infinite;
         }
         @keyframes wb-status-spin { to { transform: rotate(360deg); } }
@@ -3111,7 +3367,8 @@ class MarkdownPreview(QWidget):
             .replace("@@PREVIEW_CONTEXT_MENU_JS@@", _read_asset("preview_context_menu.js"))
             .replace("@@PLUGIN_ACTIONS_CSS@@", _read_asset("plugin_actions.css"))
             .replace("@@PROSE_EDITOR_JS@@", _read_asset("prose_selection.js") + "\n" + _read_asset("marked.min.js") + "\n" + _read_asset("prose_model.js")
-                     + "\n" + _read_asset("prose_boundary.js") + "\n" + _read_asset("prose_input.js") + "\n" + _read_asset("prose_editor.js"))
+                     + "\n" + _read_asset("prose_boundary.js") + "\n" + _read_asset("prose_input.js") + "\n" + _read_asset("prose_editor.js")
+                     + "\n" + _read_asset("image_paste.js"))
             .replace("@@PROSE_EDITOR_CSS@@", _read_asset("prose_editor.css"))
             .replace("@@FLOW_NODES_CSS@@", _read_asset("flow_nodes.css"))
             .replace("@@CHANGE_CARDS_JS@@", _read_asset("change_cards.js"))
@@ -3568,28 +3825,46 @@ class MarkdownPreview(QWidget):
         self._set_run_group_state(run_id, state)
 
     def _set_run_group_state(self, run_id: str, state: str) -> None:
-        """就地给页面里的分组开标签补 ``data-state``（不整页重渲，勿回退）。"""
+        """就地给页面里的分组开标签补 ``data-state``（不整页重渲，勿回退）。
+
+        已结束的分组默认折叠：分组本身和组内的「思考与分析」一起收起，只留表头
+        （与重渲路径 ``build_run_group_open`` 的默认态一致——用户拍板「当前任务也
+        默认折叠，跟思考和分析一样结束了就折叠」）。
+        """
         js = f"""
         (function() {{
             var group = document.querySelector(
                 '.ai-run-group[data-run-id="' + {json.dumps(run_id)} + '"]');
             if (!group) return;
             group.setAttribute('data-state', {json.dumps(state)});
+            group.open = false;
             group.querySelectorAll('details.ai-phase-analysis').forEach(function(el) {{ el.open = false; }});
         }})();
         """
         self.web.page().runJavaScript(js)
 
     def append_action_placeholder(self, action_id: str, summary: str) -> None:
-        """追加操作调用占位符（由上层组装好 summary 后调用）。
+        """追加操作调用占位符：一行「🔧 工具: 入参摘要」；入参有多行时原文折叠在它下面。
 
-        Args:
-            action_id: 操作唯一标识
-            summary: 操作摘要文本（如 "Bash: git log --oneline -5"）
+        ⚠️ 占位符按转义好的 HTML 发，不按 Markdown 发（勿回退成 ``append_markdown(f"\\n🔧 {summary}\\n")``）：
+        摘要来自模型的工具入参，走 Markdown 时里面的标签会原样进页面——``<s>`` 让后面的文字
+        全带删除线（见 :func:`_summary_html`），``<img onerror>`` 会执行脚本，多行命令里的 ``#``
+        还会被当成标题。完整的多行入参（整份计划、多行命令）用折叠块按原文显示，和会话文件里
+        的留痕（``fenced_output``）一致。
         """
-        placeholder = f"\n🔧 {summary}\n"
         self._action_placeholders[action_id] = summary
-        self.append_markdown(placeholder)
+        text = str(summary or "")
+        html_block = f'<p>🔧 {_html.escape(_summary_text(text))}</p>\n'
+        if len([line for line in text.splitlines() if line.strip()]) > 1:
+            html_block += (
+                f'<div class="action-result-block">\n'
+                f'<details>\n'
+                + _summary_html("📄", f"完整入参（{len(text.splitlines())} 行）") +
+                f'<pre><code>{_html.escape(text)}</code></pre>\n'
+                f'</details>\n'
+                f'</div>\n'
+            )
+        self._append_html(html_block)
 
     def append_action_result(self, action_id: str, content: str, summary: str = "", is_error: bool = False, expanded: bool = False) -> None:
         """追加操作执行结果（折叠形式显示，默认折叠）。
@@ -3619,7 +3894,7 @@ class MarkdownPreview(QWidget):
         html_block = (
             f'<div class="action-result-block">\n'
             f'<details{details_attr}>\n'
-            f'<summary>{status_icon} {cached_summary}</summary>\n'
+            + _summary_html(status_icon, cached_summary) +
             f'<pre><code>{_html.escape(content)}</code></pre>\n'
             f'</details>\n'
             f'</div>\n'
@@ -3641,7 +3916,7 @@ class MarkdownPreview(QWidget):
         html_block = (
             f'<div class="action-result-block">\n'
             f'<details open>\n'
-            f'<summary>📝 {cached_summary}</summary>\n'
+            + _summary_html("📝", cached_summary) +
             f'<pre style="white-space:pre-wrap;font-family:\'Consolas\', \'Courier New\', \'Microsoft YaHei\', monospace;'
             f'font-size:13px;line-height:1.45;margin:4px 0;">'
             f'<code class="hljs">{body}</code></pre>\n'
@@ -3674,7 +3949,7 @@ class MarkdownPreview(QWidget):
         html_block = (
             f'<div class="action-result-block">\n'
             f'<details{details_attr}>\n'
-            f'<summary>{status_icon} {summary}</summary>\n'
+            + _summary_html(status_icon, summary) +
             f'<pre><code>{_html.escape(content)}</code></pre>\n'
             f'</details>\n'
             f'</div>\n'
@@ -3699,7 +3974,7 @@ class MarkdownPreview(QWidget):
         html_block = (
             f'<div class="inout-block">\n'
             f'<details{details_attr}>\n'
-            f'<summary>📥 {title}</summary>\n'
+            + _summary_html("📥", title) +
             f'<div class="inout-content">\n'
             f'<div class="inout-section">\n'
             f'<div class="inout-label">📥 IN</div>\n'
@@ -4523,6 +4798,11 @@ class MarkdownPreview(QWidget):
             if self._needs_render:
                 self._render()
                 return  # 新加载已开始，任务看板由下一次 loadFinished 补齐
+            # 整页就绪的唯一出口（评审覆盖层等靠它同步）。只有真构造过的实例才发：验证脚本用
+            # MarkdownPreview.__new__ 壳调本方法，壳上 getattr 类属性信号会落到 PyQt 元对象直接
+            # RuntimeError，SimpleNamespace 壳则没有这个属性——_render_scheduler 只在 __init__ 里建
+            if '_render_scheduler' in self.__dict__:
+                self.page_ready.emit()
             # 首渲染遮罩揭开（Typora ty-before-first-render 思路）：等字体就绪
             # 再显示内容，消灭整页重渲时的白屏闪烁；页面另有 1.6s CSS 兜底动画。
             self.web.page().runJavaScript(
@@ -4759,6 +5039,12 @@ class MarkdownPreview(QWidget):
         可用）。资产走 ``runJavaScript`` 注入而非哨兵内联——模板体积不变，
         无 mermaid 的页面零开销。页面侧负缓存保证每页只请求一次。离线
         约束不破：只读 ``ui/markdown_assets/mermaid.min.js``、绝不联网。
+
+        内置 Mermaid 12.4.1（MIT，许可见同目录 mermaid.LICENSE，2026-12-02 从 11.4.1 升级）：
+        12 起流程图 / 状态图 / ER 图等默认走 ELK 分层布局，引擎打在同一个包里，不用另挂
+        ``@mermaid-js/layout-elk``。用户报过文档里的图「松垮、表达乱」——同一份源码，
+        dagre 会把并列的两组上下堆成细高条、把分支摊成一大片，ELK 排成分层对齐的紧凑图
+        （用用户文档里的 5 张图离线对比过，见 scripts/scripts_verify_inline_assets.py）。
         """
         src = _read_asset("mermaid.min.js")
         if src:
@@ -4768,18 +5054,22 @@ class MarkdownPreview(QWidget):
                 icons = None  # Ordinary diagrams still render without the optional device icons.
             registration = ("\nif (window.mermaid && mermaid.registerIconPacks) mermaid.registerIconPacks(["
                 "{name:'lucide',icons:"+json.dumps(icons)+"}]);\n") if icons else ''
-            # The bundle exports through globalThis.__esbuild_esm_mermaid.
+            # The bundle exports through globalThis.__esbuild_esm_mermaid_nm (Mermaid 12;
+            # 11 was __esbuild_esm_mermaid) and ends by assigning globalThis["mermaid"].
             # A function wrapper would make its var declaration local and break
             # that export, leaving every diagram waiting for an undefined library.
+            # look:'classic' = 11 的扁平观感（12 默认带投影）；wrappingWidth:260 = 12 把标签
+            # 换行宽度默认收到 120px，中文标签会竖着切、图又高又窄；nodeSpacing/rankSpacing
+            # 是 dagre 的参数，12 默认的 ELK 布局不读它们（留给显式 layout: dagre 的图）。
             js = (
                 src
                 + registration
                 + "\nif (window.mermaid) mermaid.initialize("
-                "{ startOnLoad: false, securityLevel: 'strict', theme: 'base',"
+                "{ startOnLoad: false, securityLevel: 'strict', theme: 'base', look: 'classic',"
                 " fontFamily: 'Microsoft YaHei, Segoe UI, sans-serif', fontSize: 14,"
                 " themeVariables: {primaryColor:'#eef2ff',primaryTextColor:'#233047',primaryBorderColor:'#818cf8',"
                 " lineColor:'#64748b',secondaryColor:'#f0fdf4',tertiaryColor:'#f8fafc',edgeLabelBackground:'#ffffff'},"
-                " flowchart: {curve:'basis',nodeSpacing:24,rankSpacing:40,diagramPadding:16} });\n"
+                " flowchart: {curve:'basis',nodeSpacing:24,rankSpacing:40,diagramPadding:16,wrappingWidth:260} });\n"
                 "if (typeof wbRenderMermaid === 'function') wbRenderMermaid();"
             )
         else:
@@ -4788,6 +5078,24 @@ class MarkdownPreview(QWidget):
                 " wbMermaidUnavailable();"
             )
         self.web.page().runJavaScript(js)
+
+    def update_wait_status(self, run_id: str, headline: str, tail: str = '') -> None:
+        """等后台任务时的进度块：概况一行 + 最近几行任务输出，原地更新、不持久化。
+
+        ``headline`` 为空 = 移除（等到了消息 / 运行结束）。key 带 run 前缀，两条并发 run
+        各有一块；整页重渲后块会消失，下一个刷新周期（几秒）由后台等待自己补回来。
+        """
+        key = f"{run_id}:system:waiting"
+        if not self._page_ready:
+            return
+        if not headline:
+            self.remove_transient(key)
+            return
+        html = (f'<div class="wb-wait" data-transient-key="{_html.escape(key, quote=True)}">'
+                f'<div class="wb-wait-head">{_html.escape(headline)}</div>')
+        if tail:
+            html += f'<pre class="wb-wait-tail">{_html.escape(tail)}</pre>'
+        self._inject_transient(key, html + '</div>')
 
     def update_transient(self, key: str, text: str) -> None:
         """原地更新（停留式）一行内容：页面中已存在相同 key 的元素只替换其内容，
@@ -4875,11 +5183,15 @@ class MarkdownPreview(QWidget):
         - 同一围栏保留一个结果；运行中重复执行复用当前作业，结束后重跑更新原结果。
           同一页面里带 tag 的 lesson 命令共用一个结果区，新执行覆盖旧内容。
         - 任务链可冻结 ``context``，切换步骤后继续把后续结果归到原步骤。
+        - 登记了执行器的类型（web 围栏的 ``'web'``）同样从这里进：来源围栏带的
+          执行器参数（请求规格）随作业交给执行器，``command`` 是（预览里改过的）请求体。
         """
+        block = (self._code_blocks[source_index]
+                 if source_index is not None and 0 <= source_index < len(self._code_blocks) else {})
         return self._exec_results.run(
             self.execution_context() if context is None else context,
             self._code_blocks, terminal_key, command,
-            source_index=source_index, on_finished=on_finished)
+            source_index=source_index, on_finished=on_finished, payload=block.get("payload"))
 
     def execution_context(self) -> tuple:
         """Snapshot the project/document/section owning a command chain's output."""
@@ -4898,6 +5210,12 @@ class MarkdownPreview(QWidget):
 
     def _on_exec_job_finished(self, job_id: str, code: int, path: str) -> None:
         self._exec_results.finish(job_id, code, path)
+
+    def _on_exec_job_outcome(self, job_id: str, status: str) -> None:
+        """执行器给出的状态行（如「✅ HTTP 200」）：先于 job_finished 到达，收尾时沿用。"""
+        results = self.__dict__.get('_exec_results')
+        if results is not None:
+            results.set_status(job_id, status)
 
     def _display_exec_result(self, result) -> None:
         if not self._page_ready or not self._page_initialized:
@@ -5686,6 +6004,12 @@ class MarkdownPreview(QWidget):
                 var details = item.querySelector('details.task-item-body');
                 if (!details) continue;
                 details.setAttribute('open', 'open');
+                // 回填结论时文档里的追问块已被清除（内容并入结论）：卡片就地同步——
+                // 撤下追问引用块、清掉追问按钮上预填用的 data-followup，否则下次点
+                // 「💬 追问」还会带出已处理过的旧追问。
+                details.querySelectorAll('blockquote.task-followup-quote').forEach(function(q) {{ q.remove(); }});
+                var followBtn = item.querySelector('.task-followup-btn');
+                if (followBtn) followBtn.removeAttribute('data-followup');
                 var box = details.querySelector('.task-ai-conclusion');
                 if (!box) {{
                     box = document.createElement('div');
@@ -5947,7 +6271,7 @@ class MarkdownPreview(QWidget):
             return (
                 f'\n<div class="action-result-block">\n'
                 f'<details>\n'
-                f'<summary>{status_icon} {action_name}</summary>\n'
+                + _summary_html(status_icon, action_name) +
                 f'<pre><code>{escaped_content}</code></pre>\n'
                 f'</details>\n'
                 f'</div>\n'
@@ -6023,7 +6347,7 @@ class MarkdownPreview(QWidget):
             return (
                 f'\n<div class="inout-block">\n'
                 f'<details open>\n'
-                f'<summary>📥 {title}</summary>\n'
+                + _summary_html("📥", title) +
                 f'<div class="inout-content">\n'
                 f'<div class="inout-section">\n'
                 f'<div class="inout-label">📥 IN</div>\n'
@@ -6064,9 +6388,9 @@ class MarkdownPreview(QWidget):
             if not lesson_path:
                 return f"\n> [⚠️ 未配置经验路径，无法加载 LESSON: {name_part}]\n"
 
-            file_path = os.path.join(lesson_path, f"{name_part}.md")
-            if not os.path.exists(file_path):
-                return f"\n> [⚠️ 找不到 LESSON 文件: {file_path}]\n"
+            file_path = lesson_entry(lesson_path, name_part)
+            if not os.path.isfile(file_path):
+                return f"\n> [⚠️ 找不到 LESSON 文件: {file_path}（{LESSON_ENTRY_HINT}）]\n"
 
             # 缓存键：文件名 + 参数（不同参数产生不同内容）
             cache_key = file_path
@@ -6085,7 +6409,8 @@ class MarkdownPreview(QWidget):
             if "param" in params and "project" not in params:
                 params["project"] = params.pop("param")
             content = expand_lesson_template(
-                content, lesson_file=file_path, project_path=self._project_path, parameters=params,
+                content, lesson_file=file_path, lesson_path=lesson_path,
+                project_path=self._project_path, parameters=params,
             )
             return render_lesson_content(
                 name_part, self._auto_link_urls(content),
@@ -6134,7 +6459,9 @@ class MarkdownPreview(QWidget):
             f'\n<div class="output-block">\n'
             f'<details>\n'
             f'<summary><span class="output-title">{safe_title}</span><span class="output-path">{safe_filepath}</span></summary>\n'
-            f'<div class="output-content"><pre><code>{content}</code></pre></div>\n'
+            # 文件内容按文字显示：必须转义（和折叠块标题同一个坑）——产出文件里的 `<s>`、`</div>`
+            # 原样进页面会破坏后面的排版，<img onerror> 这类还会执行脚本
+            f'<div class="output-content"><pre><code>{_html.escape(content)}</code></pre></div>\n'
             f'</details>\n'
             f'</div>\n'
         )

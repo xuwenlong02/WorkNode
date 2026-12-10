@@ -15,7 +15,7 @@
    → wbHljsLangUnavailable 回退自动检测（与旧版行为一致）。
 4b. mermaid 惰性注入：```mermaid 块在 wbHighlightBlock 顶部单点拦截（页面负缓存
    wbMermaidRequested/wbMermaidMissing）→ 桥 requestMermaid → _on_mermaid_requested
-   读本地 mermaid.min.js（2.5MB 资产走 runJavaScript 注入、绝不进模板哨兵内联）→
+   读本地 mermaid.min.js（5.7MB 的 Mermaid 12 资产走 runJavaScript 注入、绝不进模板哨兵内联）→
    mermaid.render 渲染 SVG（data-wb-edit 迁到渲染容器，双击图仍可编辑源码）；未命中
    → wbMermaidUnavailable 降级普通代码块；渲染失败 → .mermaid-error + 源码可双击修。
 5. 用户 CSS 层：_read_user_css 缺省空串/读文件/``</style`` 中和防提前闭合/不走

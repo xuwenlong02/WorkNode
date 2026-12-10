@@ -17,6 +17,7 @@ from core.repositories.sources import SOURCES, create_catalog, settings_tokens
 from ui.components.ai_model_catalog import AIModelCatalog
 from ui.components.ai_output_tabs import AIOutputTabs
 from ui.floating_ai_window import AIComposer
+from ui.quick_prompts import QuickPrompt
 from utils.async_worker import run_cpu
 
 
@@ -83,9 +84,11 @@ class RepositoryExplorerPage(QWidget):
         self.composer.ai_prompt.setMinimumHeight(90)
         self.composer.ai_prompt.setMaximumHeight(110)
         self.composer.ai_prompt.setPlaceholderText('例如：查询适合 Flutter 的动画库，比较功能、接入方法和适用场景。')
-        self.composer.default_btn.clicked.disconnect()
-        self.composer.default_btn.clicked.connect(lambda: self.composer.set_text(
-            '查询跨平台应用的性能分析工具，比较功能、接入方式和适用场景，并引用仓库资料。'))
+        # 仓库问答只留一条示例提问：通用清单（检视、中断续做等）是给编码任务用的
+        self.composer.set_quick_prompts((QuickPrompt(
+            'example', '示例提问',
+            '查询跨平台应用的性能分析工具，比较功能、接入方式和适用场景，并引用仓库资料。',
+            icon='search'),))
         self.composer.long_paste.connect(self.composer.insert_at_cursor)
         self.composer.execute_requested.connect(self.send)
         self.composer.stop_requested.connect(self.cancel)

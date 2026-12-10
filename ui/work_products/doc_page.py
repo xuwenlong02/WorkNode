@@ -37,6 +37,8 @@ from pathlib import Path
 from PyQt6.QtCore import QSignalBlocker, Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QApplication,
+    QDialog,
+    QFileDialog,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -52,9 +54,11 @@ from core.ai_module import ai_config
 from core.documents.editable_documents import is_editable_document, is_office_document
 from core.documents.markdown_files import first_heading as _first_heading
 from core.documents.markdown_files import read_markdown_file
+from core.documents.template_tasks import combine_instruction
 from core.integrations.archify import archify_status, cached_status
 from core.markdown.block_edit import replace_editable_block
 from core.project.product_documents import product_documents_dir
+from core.project.product_settings import product_output_dir, save_product_settings
 from core.project.project_stats import relative_time
 from ui.components.ai_assistant import AIAssistant
 from ui.components.described_item_delegate import configure_described_list
@@ -72,6 +76,7 @@ from ui.work_products.document_loader import ProductDocumentsLoader
 from ui.work_products.document_directories import DocumentDirectoriesPicker
 from ui.work_products.document_review import DocumentReviewController
 from ui.work_products.ai_requests import run_document_ai, run_file_edit, ensure_ai_output, sync_assistant_choices, prune_ai_outputs
+from ui.work_products.template_runs import run_template_jobs
 from ui.components.local_path_menu import bind_path_menu
 from ui.components.checkable_file_list import CheckableFileList
 
@@ -182,6 +187,17 @@ class DocPageWidget(QWidget):
         self.directory_picker = DocumentDirectoriesPicker()
         self.directory_picker.changed.connect(self._on_directories_changed)
         left_layout.addWidget(self.directory_picker)
+        # 「按模板生成」与产出目录入口放在左列（文件清单上方）：顶栏已经占满一行，
+        # 再往里加按钮会把整页撑宽（阅读模式要隐藏顶栏才能收窄）。
+        actions = QHBoxLayout()
+        self.btn_templates = QPushButton("📑 按模板生成")
+        self.btn_templates.clicked.connect(self._on_template_generate)
+        actions.addWidget(self.btn_templates, 1)
+        self.btn_output_dir = QPushButton("📂")
+        self.btn_output_dir.setToolTip('产出目录：生成文档的保存位置，点击更改')
+        self.btn_output_dir.clicked.connect(self._on_output_dir)
+        actions.addWidget(self.btn_output_dir)
+        left_layout.addLayout(actions)
         self.file_list = CheckableFileList()
         self.file_list.setObjectName('workProductFiles')
         configure_described_list(self.file_list, description_role=Qt.ItemDataRole.UserRole + 2)
@@ -244,7 +260,7 @@ class DocPageWidget(QWidget):
 
     @property
     def docs_dir(self) -> str:
-        """本页文档目录：``<项目>/docs/<kind>/``（无项目时空串）"""
+        """本页文档目录：产出目录下的 ``<kind>/``（默认 ``<项目>/output/<kind>/``，项目可改；无项目时空串）"""
         return product_documents_dir(self._project_dir, self._kind)
 
     # ------------------------------------------------------------------
@@ -284,7 +300,64 @@ class DocPageWidget(QWidget):
                 os.makedirs(self.docs_dir, exist_ok=True)
             except OSError as e:
                 self.log_signal.emit(f"[{self._kind}] 创建文档目录失败: {e}\n")
+        self._sync_output_tip()
         self.refresh_files()
+
+    # ------------------------------------------------------------------
+    # 产出目录 / 按模板生成（各文档页共用的功能，2026-12-08）
+    # ------------------------------------------------------------------
+    def _sync_output_tip(self) -> None:
+        if self._project_dir:
+            self.btn_output_dir.setToolTip('生成文档的保存位置：' + product_output_dir(self._project_dir)
+                                           + '\n需求 / 设计 / 产物文档在它下面的同名子目录里；点击更改')
+        self.btn_output_dir.setEnabled(bool(self._project_dir))
+
+    def _on_output_dir(self) -> None:
+        """📂 产出目录：项目设置，默认 <项目>/output；改了之后各文档页的清单跟着变。"""
+        if not self._project_dir:
+            return
+        path = QFileDialog.getExistingDirectory(self, '选择产出目录', product_output_dir(self._project_dir))
+        if not path:
+            return
+        try:
+            save_product_settings(self._project_dir, output_dir=path)
+        except (OSError, ValueError) as problem:
+            self._report_ai_status('产出目录未保存：' + str(problem))
+            return
+        self._on_output_dir_changed(self._project_dir)
+
+    def _on_output_dir_changed(self, project) -> None:
+        if project == self._project_dir:
+            self._sync_output_tip()
+            self.refresh_files()
+            self.directories_changed.emit(project)
+
+    def _on_template_generate(self) -> None:
+        """📑 按模板生成：对话框定下任务清单（多个模板 → 多个文件），AI 协助窗口给参数和补充要求。
+
+        两步里任何一步取消都不发任务。生成的新文件放产出目录，清单里直接能看到。
+        """
+        if not self._project_dir or self._ai_runner is None or self.ai_assistant is None:
+            return
+        from ui.components.template_generate_dialog import TemplateGenerateDialog
+        dialog = TemplateGenerateDialog(self._project_dir, self)
+        dialog.output_dir_changed.connect(self._on_output_dir_changed)
+        if dialog.exec() != QDialog.DialogCode.Accepted or not dialog.jobs():
+            return
+        jobs, requirement, project = dialog.jobs(), dialog.instruction(), self._project_dir
+
+        def confirmed(text, permission, options):
+            if self._project_dir == project:
+                self._run_template_jobs(jobs, combine_instruction(requirement, text), permission, options)
+
+        self.ai_assistant.request_execution(f'按模板生成文件 · {len(jobs)} 个', confirmed)
+
+    def _run_template_jobs(self, jobs, instruction: str, permission_mode: str, run_options: dict) -> None:
+        if not instruction.strip():
+            self._report_ai_status('请填写任务要求（按模板生成对话框里，或 AI 协助窗口里）。')
+            return
+        if not run_template_jobs(self, jobs, instruction, permission_mode, run_options):
+            self._report_ai_status('模板任务没有启动，请稍后再试。')
 
     # ------------------------------------------------------------------
     # 文件清单
@@ -655,9 +728,6 @@ class DocPageWidget(QWidget):
             keep = self._current_file
             self.refresh_files(keep=keep, select_generated=not keep)
             note = f"{'文件任务' if text.strip() else 'AI 生成'}结束（code {code}）"
-            selected = self.directory_picker.refresh()
-            if code == 0 and selected is not None and os.path.normcase(self.docs_dir) not in {os.path.normcase(path) for path in selected}:
-                note += f'；如需在文件列表查看，请添加生成目录：{self.docs_dir}'
             if error_text:
                 note += f": {error_text}"
             self._report_ai_status(note)
@@ -684,6 +754,10 @@ class DocPageWidget(QWidget):
         count = len(review.comments) if review and review.path else 0
         files = self.file_list.checked_paths()
         self.btn_generate.setEnabled(bool(self._project_dir and self._ai_runner))
+        self.btn_templates.setEnabled(bool(self._project_dir and self._ai_runner))
+        self.btn_templates.setToolTip(
+            '请先在上方选择项目' if not self._project_dir else
+            '参考一个或多个模板文件，一次生成多个文件；新文件放产出目录，生成后出现在左侧清单里')
         self.btn_generate.setToolTip(
             '请先在上方选择项目' if not self._project_dir else
             '打开 AI 协助追加任务，当前执行继续；停止请使用独立的停止按钮' if running else

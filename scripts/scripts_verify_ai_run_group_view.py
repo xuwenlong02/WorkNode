@@ -248,8 +248,9 @@ def main() -> None:
     check("结束标记写进 _buffer", build_run_end_marker("halted").strip() in md3._buffer)
     eq("收尾后清空活跃 run", md3._active_run_id, "")
     js3 = last_js(md3)
-    check("收尾就地改 data-state（不整页重渲）",
-          'setAttribute' in js3 and 'data-state' in js3 and 'halted' in js3, js3)
+    check("收尾就地改 data-state 并折叠分组（不整页重渲）",
+          'setAttribute' in js3 and 'data-state' in js3 and 'halted' in js3
+          and 'group.open = false' in js3, js3)
     check("收尾按 data-run-id 定位",
           '.ai-run-group[data-run-id="' in js3 and "run003" in js3, js3)
     eq("收尾不整页重渲（没有新的加载）", len(md3.web.loaded_html), loads_before)

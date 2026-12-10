@@ -208,38 +208,27 @@ class LocalTaskRun:
 
 
 def release_hypium_for_mirror(parent, manager=None) -> bool:
-    """投屏前让出本进程 hypium 会话占用的设备；返回 False 拦截本次投屏。
+    """投屏前让本进程的 hypium 会话让出设备；返回 False 拦截本次投屏。
 
-    - 未占用：直接放行（多数场景零打扰）。
+    - 没有连接：直接放行。
     - AI 运行正在使用（run 活跃）：不打断运行，提示先停止或等待。
-    - 空闲占用（run 已结束但连接遗留，如上次测试未断开）：询问后断开
-      hypium 连接（恢复休眠 + 关驱动 + 释放租约）再放行。
+    - run 已结束、驱动还连着（run 之间保活）：直接断开——它留在设备上的 uitest
+      守护进程不结束，投屏根本起不来，而连接随时可以重建，没有需要用户取舍的内容。
+      （按「租约是否在手」判断会漏掉这种情况：租约在最后一个 run 结束时就让出了，
+      门禁于是静默放行，投屏启动后才被占用检查拦下——真机 2026-12-02 反复出现。）
     """
     from core.ai_module.mcp.hypium_tool import get_driver_manager
     manager = manager or get_driver_manager()
     try:
-        occupied = manager.lease_held
-    except Exception:  # noqa: BLE001 - 门禁失败不拦投屏
+        released = manager.release()
+    except Exception:  # noqa: BLE001 - 门禁失败不拦投屏；投屏启动时还有占用检查兜底
         return True
-    if not occupied:
+    if released:
         return True
-    if manager.run_active:
-        QMessageBox.information(
-            parent, '设备投屏',
-            'AI 运行正在通过 hypium 使用该设备。\n\n请先停止 AI 运行或等它结束后再投屏。')
-        return False
-    answer = QMessageBox.question(
+    QMessageBox.information(
         parent, '设备投屏',
-        '上一次 AI 测试的 hypium 连接仍占用着该设备（会话已结束）。\n\n断开 hypium 连接并打开投屏？',
-        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-        QMessageBox.StandardButton.No)
-    if answer != QMessageBox.StandardButton.Yes:
-        return False
-    try:
-        manager.close()  # 恢复休眠 + 关驱动 + 释放租约（幂等）
-    except Exception:  # noqa: BLE001 - close 内部已逐项兜底，释放有 stale 清理兜底
-        pass
-    return True
+        'AI 运行正在通过 hypium 使用该设备。\n\n请先停止 AI 运行或等它结束后再投屏。')
+    return False
 
 
 class StartWorkPanel(QWidget):
@@ -376,7 +365,7 @@ class StartWorkPanel(QWidget):
         # 本地执行任务（`- ()`）的「▶ 本地执行」：宿主直接串行跑正文里的
         # exec 围栏（gitbash/powershell/wsl），整条任务不经 AI
         self.editor.task_run_requested.connect(self._on_task_run_requested)
-        self.editor.task_followup_requested.connect(self._on_task_followup_requested)
+        self.editor.task_followup_save_requested.connect(self._on_task_followup_saved)
         # AI 协助按钮嵌入编辑器按钮栏
         self.ai_assistant = AIAssistant()
         self.ai_assistant.set_scope(self._ai_step_scope())
@@ -1341,7 +1330,6 @@ class StartWorkPanel(QWidget):
         session_sink=None,
         on_finished=None,
         analysis_owner: str = '',
-        followup_receipts=None,
     ) -> None:
         """执行 AI 协助：构建提示词并调用 main_window.run_ai
 
@@ -1370,10 +1358,6 @@ class StartWorkPanel(QWidget):
         ``session_sink`` / ``on_finished``：透传 ``_dispatch_ai_run``（卡片链
         默认按 session_resume_id 自动挂 sink；显式传入者覆盖——压缩续接时
         resume id 为空但仍要把兄弟卡片改指新会话）。
-
-        ``followup_receipts``：(receipts, instructions) 二元组——任务「💬 追问」
-        run 的回执协议（单任务、不做资格过滤，ai_done 的任务正是追问主对象）。
-        提供 I时**整体替换**标准 ``completion_request`` 的回执集；None = 走标准协议。
         """
         # 解析命令
         clean_prompt, extra_args = self._parse_ai_command(user_input)
@@ -1470,12 +1454,9 @@ class StartWorkPanel(QWidget):
         )
 
         from core.ai_module.task_completion import completion_request, parse_completion_result
-        if followup_receipts is not None:
-            receipts, completion_prompt = followup_receipts
-        else:
-            receipts, completion_prompt = completion_request(
-                editor_text if use_task_list and not is_no_step_cmd else "", full_prompt
-            )
+        receipts, completion_prompt = completion_request(
+            editor_text if use_task_list and not is_no_step_cmd else "", full_prompt
+        )
         full_prompt += completion_prompt
         origin_project = self._project
         origin_step = step.title if step else ""
@@ -1955,6 +1936,9 @@ class StartWorkPanel(QWidget):
                 enable_history=cfg.enable_history,
                 enable_actions=cfg.enable_actions,
                 enable_harmony_docs=cfg.enable_harmony_docs,
+                # 项目记忆（agentmemory）：所有项目默认启用，项目 AI 配置「MCP」页可关
+                enable_agent_memory=cfg.enable_agent_memory,
+                agent_memory_handoff=cfg.agent_memory_handoff,
                 # MCP 工具提示词（已解析生效文本）：user → confirm 工具描述（client.py），
                 # 其余 → 系统提示词「内建 MCP 使用注意事项」段（见 _mcp_prompt_notes）。
                 mcp_prompts=ai_config.resolved_mcp_prompts(cfg) or None,
@@ -1982,6 +1966,10 @@ class StartWorkPanel(QWidget):
             # 即使项目尚无配置文件，本次勾选/取消也必须进入 SDK，不写回配置。
             cfg_kwargs.update(enable_code_analysis=cfg.enable_code_analysis,
                               mcp_servers=effective_servers(project_dir, cfg.mcp_servers, enabled=cfg.enable_code_analysis))
+        # 项目记忆（agentmemory）：所有项目默认启用。没有配置文件的项目也按默认配置带上——
+        # 「默认都用记忆」不依赖项目有没有 settings.yaml。
+        cfg_kwargs.setdefault("enable_agent_memory", cfg.enable_agent_memory)
+        cfg_kwargs.setdefault("agent_memory_handoff", cfg.agent_memory_handoff)
         if 'tools' in run_options and provider == 'claude':
             cfg_kwargs['allowed_tools'] = tools_for_run or None
         if 'skills' in run_options:
@@ -3139,7 +3127,21 @@ class StartWorkPanel(QWidget):
         def calculate():
             if pending:
                 return {'summary': estimate_tokens(read_inherited_context(project))}
-            return session_estimate(project, sid)
+            data = session_estimate(project, sid)
+            if provider == 'claude':
+                # 自动交接失败后的等待期：只读状态文件，不调模型。
+                from core.ai_module.context_preflight import retry_pause
+                data['pause'] = retry_pause(project, sid)
+                # 旧会话的过程完整地在项目记忆里时，到阈值直接带记忆开新会话（只读覆盖记录，不碰服务）
+                try:
+                    from core.ai_module.mcp.agent_memory.session import handoff_covered
+                    config_now = getattr(self, '_ai_cfg', None) or ai_config.load_config(project)
+                    data['memory_handoff'] = handoff_covered(
+                        project, sid, enabled=config_now.enable_agent_memory,
+                        handoff=config_now.agent_memory_handoff)
+                except Exception:  # noqa: BLE001 - 提示拿不到就按「要生成摘要」显示
+                    data['memory_handoff'] = False
+            return data
 
         def ready(data):
             self._assistant_usage_loading = False
@@ -3160,8 +3162,19 @@ class StartWorkPanel(QWidget):
                 tip = data['note'] + '；范围为未再次压缩时的规划估算，不是完整请求用量或累计账单。'
                 threshold = (getattr(self, '_ai_cfg', None) or ai_config.load_config(project)).auto_handoff_tokens
                 if provider == 'claude' and threshold > 0 and (data['last_request_tokens'] or tokens) >= threshold and not self._fork_source_session_id:
-                    text += '\n下次发送将自动交接新会话，摘要预算 ≤6K token'
-                    tip += '；自动交接的摘要生成会产生额外模型用量，原始历史保留。'
+                    pause = data.get('pause')
+                    if pause:
+                        # 等待期内不会自动交接——不能再写「下次发送将自动交接」。
+                        from core.ai_module.context_preflight import wait_text
+                        text += f'\n自动交接此前未完成，{wait_text(pause["until"])} 内不再自动重试'
+                        tip += '；可点「压缩会话」手动交接，原始历史保留。'
+                    elif data.get('memory_handoff'):
+                        # 记录完整地在项目记忆里：不生成摘要，也就没有模型用量
+                        text += '\n下次发送将带项目记忆开新会话（不生成摘要）'
+                        tip += '；旧会话的过程已记在项目记忆里，原始历史保留。'
+                    else:
+                        text += '\n下次发送将自动交接新会话，摘要预算 ≤6K token'
+                        tip += '；自动交接的摘要生成会产生额外模型用量，原始历史保留。'
 
             if provider == 'chatgpt':
                 text = 'Codex 本地对话镜像：' + text
@@ -3903,7 +3916,9 @@ class StartWorkPanel(QWidget):
             prompt_parts.append(
                 "\n--- 用户交互 ---\n"
                 "当遇到需要用户确认、在多个方案间做选择、或缺少关键信息时，"
-                "调用 `mcp__worknode__AskUserQuestion` 工具向用户提问（提供 2-4 个互斥选项）。"
+                "用宿主的提问工具向用户提问（提供 2-4 个互斥选项）：先 `mcp__worknode__describe`（name 填 "
+                "`AskUserQuestion`）读取定义，再 `mcp__worknode__call`（name 填 `AskUserQuestion`，参数放 "
+                "arguments）调用——没有可以直接调用的 `AskUserQuestion` 工具。"
                 "调用后会暂停等待，用户在界面作答后结果会返回给你，再继续执行。"
                 "不要因为信息不足就停止，优先通过提问消除歧义。"
             )
@@ -4096,68 +4111,23 @@ class StartWorkPanel(QWidget):
 
     # ---- 本地执行任务（`- ()`）：宿主直接跑正文里的 exec 围栏，整条不经 AI ----
 
-    def _on_task_followup_requested(self, title: str) -> None:
-        """任务卡「💬 追问」（2026-11-21）：对一个任务继续提问，AI 处理后自动回填结论+更新状态。
+    def _on_task_followup_saved(self, title: str, question: str) -> None:
+        """任务卡「💬 追问」保存（2026-11-24 用户纠正语义，勿回退成直接发起 run）。
 
-        链路：卡片按钮 → task_followup_requested → 这里 → 问用户追问内容（对话框里
-        可见上一轮 AI 回复）→ 置「进行中」→ 以**追问回执协议**发起 run（单任务、
-        不做资格过滤——ai_done 的任务正是追问的主对象）；AI 的 WB_TASK_RESULT
-        回执走既有 ``task_result``/``task_finished`` 链自动写回。
+        追问**仅写入任务正文**（引用块）+ 置进行中——不发起 AI run。用户下次
+        用 AI 协助勾选「任务列表」时，追问随任务正文一并进入提示词交给 AI 分析；
+        AI 的 WB_TASK_RESULT 回执走既有 ``task_result``/``task_finished`` 链自动
+        写回（结论并入追问结果、追问块清除、状态 ai_done）。
         """
-        from PyQt6.QtWidgets import QInputDialog
+        question = (question or '').strip()
+        if not question:
+            return
         if not self._require_project():
             return
-        if self._any_run_alive():
+        if self.editor.set_task_followup(title, question):
             self.ai_output_signal.emit(
-                "⏳ 本项目 AI 或流水线正在运行，请等它跑完后再追问\n")
-            return
-        try:
-            text = self.editor.editor_text
-            matches = [t for t in parse_task_sections(text) + parse_tasklist_fences(text)
-                       if t.title == title]
-        except Exception:  # noqa: BLE001
-            matches = []
-        if len(matches) != 1:
-            self.ai_output_signal.emit(
-                f"[追问] 未找到（或存在多个同名）标题为「{title}」的任务，请刷新后重试\n")
-            return
-        task = matches[0]
-        if task.local:
-            self.ai_output_signal.emit("[追问] 本地执行任务不适用追问（它不经 AI）\n")
-            return
-        from core.md_plugins.tasklist_edit import split_task_conclusion
-        plain_body, conclusion, _block = split_task_conclusion(task.body)
-        previous = (conclusion or '').strip()
-        question, accepted = QInputDialog.getMultiLineText(
-            self, f'追问「{title}」',
-            ('上一轮 AI 回复：\n' + (previous[:400] + ('…' if len(previous) > 400 else '')
-                                    if previous else '（尚无回复）'))
-            + '\n\n请输入追问内容：', '')
-        question = question.strip()
-        if not accepted or not question:
-            return
-        # 置进行中（可见性）→ 重取最新任务快照作回执期望值（状态变了，旧快照会被
-        # 陈旧守卫拒绝）；run 期间用户再改任务 → 守卫拒绝并红字说明，宁可不写也不错写
-        if task.status not in (STATUS_IN_PROGRESS,):
-            self.editor.set_task_status(title, STATUS_IN_PROGRESS)
-        text = self.editor.editor_text
-        task = next(t for t in parse_task_sections(text) + parse_tasklist_fences(text)
-                    if t.title == title)
-        from core.ai_module.task_completion import followup_request
-        receipts, completion_prompt = followup_request(task)
-        prompt = (
-            f"💬 追问任务「{title}」\n\n"
-            "这是对既有任务的追问：结合任务原文、上一轮 AI 回复和下面的追问内容继续处理，"
-            "最终答复末尾按回执协议输出该任务的 WB_TASK_RESULT（conclusion 写合并了本次"
-            "追问结果的最新结论，将整体替换旧结论）。\n\n"
-            f"【任务原文】\n### {task.title}\n@STATUS {status_label(task.status)}\n"
-            + (f"{plain_body.rstrip()}\n" if plain_body.strip() else '')
-            + (f"\n【上一轮 AI 回复】\n{previous}\n" if previous else '')
-            + f"\n【追问内容】\n{question}\n"
-        )
-        self.ai_output_signal.emit(f"💬 已发起对「{title}」的追问…\n")
-        self._run_ai_with_prompt(prompt, no_step_required=True,
-                                 followup_receipts=(receipts, completion_prompt))
+                f"💬 已记录对「{title}」的追问（任务置为进行中）；"
+                "下次 AI 分析任务列表时会一并带上\n")
 
     def _on_task_run_requested(self, title: str) -> None:
         """预览里本地任务卡片的「▶ 本地执行」按钮。

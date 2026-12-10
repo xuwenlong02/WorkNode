@@ -1,7 +1,7 @@
 """Execution-body composition uses real parsing and scheduling, without AI calls."""
 from scripts_verify_loop_plugin import *
 from core.md_plugins.loop import execution_plan
-from core.md_plugins.loop_state import plan_fingerprint
+from core.md_plugins.loop_state import NOTE_CHANGED, plan_fingerprint
 
 CHART = '''```flowchart {name: 检查}
 [] A: 检查 {{item}}
@@ -25,7 +25,9 @@ class CompositionTests(unittest.TestCase):
             self.assertNotIn('容器元素（点击查看任务）', html)
             self.assertNotIn('修改任务状态', html)
             self.assertIn(native, html)
-            self.assertIn('data-loop-node-state', html.split('</summary>')[0])
+            # 这一项的执行内容（flowchart 就是它自己的图）在 summary 里：折叠时直接看得到，不是文字下拉
+            self.assertIn('data-loop-document', html.split('</summary>')[0])
+            self.assertNotIn('data-loop-node-state', html)
             self.assertEqual(html.count('data-loop-results'), 2)
 
     def test_execution_feedback_and_unexpected_host_error(self):
@@ -46,6 +48,23 @@ class CompositionTests(unittest.TestCase):
         self.assertEqual(engine.evaluate('label.textContent').toString(), '已启动')
         engine.evaluate('bridge={onLoopAction:function(){}};onLoopActionClick(btn);timeout();')
         self.assertIn('尚未响应', engine.evaluate('label.textContent').toString())
+        # 图里的状态下拉框（带 data-instance-edit="loop"）：改成这一项的序号 + ~节点名 + 状态，交给循环的宿主；
+        # 先把下拉框拨回原样，等宿主写盘后就地刷新
+        engine.evaluate('''var sent=[];
+        bridge={onLoopAction:function(k,a){sent.push([k,a]);}};
+        var sel={value:'blocked',dataset:{savedState:'pending'},
+            getAttribute:function(n){
+                if(n==='data-instance-edit')return 'loop';
+                if(n==='data-node-id')return '更新 代码';
+                if(n==='data-loop-key')return this.dataset.loopKey;      // 浏览器里 dataset.* 写的就是同名属性
+                if(n==='data-loop-action')return this.dataset.loopAction;
+                return null;},
+            closest:function(s){return s==='[data-loop-row]'?{dataset:{loopRow:'1'}}:s==='[data-loop-preview]'?block:null;}};
+        onLoopNodeStatus(sel);''')
+        self.assertEqual(engine.evaluate('JSON.stringify(sent)').toString(), '[["key","edit:1:~%E6%9B%B4%E6%96%B0%20%E4%BB%A3%E7%A0%81:blocked"]]')
+        self.assertEqual(engine.evaluate('sel.value').toString(), 'pending')
+        engine.evaluate('sent=[];onLoopNodeStatus({value:"x",dataset:{},getAttribute:function(){return null;},closest:function(){return null;}});')
+        self.assertEqual(engine.evaluate('sent.length').toInt(), 0)   # 不在循环块里（如悬浮浮层里的副本）：不动
         panel=QWidget()
         panel.editor=SimpleNamespace()
         controller=LoopController(panel)
@@ -105,8 +124,11 @@ class CompositionTests(unittest.TestCase):
             self.assertIn('结论 &lt;safe&gt;', html)
             ctx.document = chinese.replace('汇总', '新步骤内容')
             html = render_loop(content, ctx)
-            self.assertIn('未套用旧进度', html)
+            # 引用的流程改了：旧进度不套用，但修改前的结论留在各项里当参考（关联不断）
+            self.assertIn(NOTE_CHANGED, html)
             self.assertIn('0/2', html)
+            self.assertIn('结论 &lt;safe&gt;', html)
+            self.assertNotIn('<span data-loop-status>已完成</span>', html)
 
     def spec(self, execution):
         return parse_loop(body(execution=execution), {'name': '组合'})
