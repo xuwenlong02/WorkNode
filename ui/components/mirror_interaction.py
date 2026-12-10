@@ -26,6 +26,7 @@ class MirrorInteraction(QObject):
         self.timer.timeout.connect(self.inspect)
         canvas.mapping_changed.connect(self.mapping_changed)
         canvas.hover_requested.connect(self.hover)
+        canvas.device_hover_requested.connect(self.device_hover)
         canvas.input_requested.connect(self.touch)
         canvas.keyboard_requested.connect(self.keyboard)
         canvas.composition_changed.connect(self.composition_changed)
@@ -62,6 +63,16 @@ class MirrorInteraction(QObject):
             self.canvas.set_control(hit_test(self._controls,point))
         elif not self.canvas.mapping_busy:
             self._schedule_inspection()
+
+    def device_hover(self, payload):
+        if (self._closed or self.session is None or not self.canvas.device_hover_enabled
+                or not self.canvas.keyboard_enabled or not self.canvas.isEnabled()):
+            return
+        try:
+            self.session.send_input('mouse_hover', **payload)
+        except Exception as exc:
+            self.canvas.device_hover_action.setChecked(False)
+            self.message.emit('设备鼠标悬停已关闭：' + str(exc))
 
     def _schedule_inspection(self):
         if (self._closed or self._composing or self.canvas.mapping_busy
@@ -131,6 +142,7 @@ class MirrorInteraction(QObject):
         self._input_activity()
 
     def pause(self):
+        self.canvas.cancel_device_hover()
         self.timer.stop()
         self._point = None
         self._controls = ()
@@ -143,6 +155,7 @@ class MirrorInteraction(QObject):
         if self._closed:
             return not self._jobs
         self._closed = True
+        self.canvas.device_hover_action.setChecked(False)
         self.canvas.mapping_action.setChecked(False)
         self.pause()
         self.canvas.keyboard_enabled = False

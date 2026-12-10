@@ -41,8 +41,8 @@ class FakePreview(QWidget):
     def set_markdown(self, text, restore_scroll=None):
         self.text, self.scroll = text, restore_scroll
 
-    def enable_inline_edit(self):
-        pass
+    def enable_inline_edit(self, image_paste=True):
+        self.image_paste = image_paste
 
     def editable_source(self, index):
         return self.sources.get(index)
@@ -97,7 +97,7 @@ class ProductDocumentsTests(unittest.TestCase):
     def page(self, kind="requirements", project=None, runner=None, directories=None):
         project = project or self.root
         if directories is None:
-            directories = [str(project), *(str(project / 'docs' / name) for name in ('requirements', 'design', 'artifacts'))]
+            directories = [str(project), *(str(project / 'output' / name) for name in ('requirements', 'design', 'artifacts'))]
         save_directory_selection(str(project), directories)
         page = DocPageWidget(kind, ai_runner=runner)
         self.addCleanup(page.close)
@@ -321,11 +321,11 @@ class ProductDocumentsTests(unittest.TestCase):
 
     def test_new_documents_stay_visible_without_moving_excluded_legacy_files(self):
         legacy = self.write('.worknode/docs/requirements/legacy.md', '# Legacy\n')
-        directory = self.root / 'docs/requirements'
+        directory = self.root / 'output/requirements'   # 本页文档目录（产出目录下，set_project 时自愈）
         page = self.page(directories=[str(directory)])
         with patch('ui.work_products.doc_page.QInputDialog.getText', return_value=('新增需求', True)):
             page._on_new_doc()
-        created = self.root / 'docs/requirements/新增需求.md'
+        created = self.root / 'output/requirements/新增需求.md'
         self.assertEqual(set(self.rows(page)), {str(created)})
         self.assertEqual(page._current_file, str(created))
         self.assertEqual(legacy.read_text(encoding='utf-8'), '# Legacy\n')

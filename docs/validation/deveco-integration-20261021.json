@@ -1,0 +1,102 @@
+{
+  "date": "2026-10-21",
+  "adapter_version": "0.1.0",
+  "host_api": 1,
+  "installed_in_application_venv": true,
+  "enabled_by_default": false,
+  "managed_cli": {
+    "agent": "0.2.4",
+    "tools": "1.3.4",
+    "prefix": ".worknode/tools/deveco",
+    "native_postinstall_completed": true,
+    "agent_to_cli_markers_verified": true
+  },
+  "native_service_contract": "deveco-0.2.4-contract.json",
+  "real_cli_docs_search": {
+    "status": "passed",
+    "query": "TextInput",
+    "limit": 1,
+    "exit_code": 0,
+    "output_characters": 362
+  },
+  "test_groups": [
+    {
+      "modules": [
+        "tests.test_deveco_extension",
+        "tests.test_deveco_tools"
+      ],
+      "ran": 18,
+      "skipped": 0,
+      "status": "passed"
+    },
+    {
+      "modules": [
+        "tests.test_deveco_ui",
+        "tests.test_opencode_ui"
+      ],
+      "ran": 9,
+      "skipped": 0,
+      "status": "passed"
+    },
+    {
+      "modules": [
+        "tests.test_ai_config_services",
+        "tests.test_work_products_files"
+      ],
+      "ran": 31,
+      "skipped": 0,
+      "status": "passed"
+    },
+    {
+      "modules": [
+        "tests.test_opencode_provider",
+        "tests.test_ai_providers",
+        "tests.test_ai_model_catalog"
+      ],
+      "ran": 35,
+      "skipped": 5,
+      "status": "passed"
+    },
+    {
+      "modules": [
+        "tests.test_specification"
+      ],
+      "ran": 20,
+      "skipped": 1,
+      "status": "passed"
+    },
+    {
+      "modules": [
+        "tests.test_opencode_provider.NativeOpenCodeTests"
+      ],
+      "ran": 5,
+      "skipped": 0,
+      "status": "passed",
+      "notes": "Explicit opt-in; real OpenCode 1.18.18 with a local fake model API."
+    }
+  ],
+  "checks": {
+    "focused_ruff_F_E9": "passed",
+    "python_compilation": "passed",
+    "wheel_contents": "passed",
+    "settings_layout_render": "passed after explicitly loading a system Chinese font for the offscreen Qt renderer"
+  },
+  "repository_structure_check": {
+    "status": "failed_in_existing_code",
+    "first_violation": "core/markdown/prose_patch.py imports core.md_plugins.task_list",
+    "modified_by_this_integration": false
+  },
+  "wheel": {
+    "path": ".worknode/output/deveco-adapter/worknode_deveco-0.1.0-py3-none-any.whl",
+    "bytes": 13789,
+    "sha256": "d39b6e7f690b035fae69b8adea8dd229019c14a87b90e7ea259deab98a0de3cf"
+  },
+  "not_exercised": [
+    "Cloud model calls requiring user account/product consent",
+    "Real Harmony SDK project build and deployment",
+    "Physical-device UI verification and advanced goal workflow"
+  ],
+  "account_login_performed": false,
+  "product_consent_synthesized": false,
+  "existing_project_ai_profile_changed": false
+}

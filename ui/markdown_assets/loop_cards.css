@@ -16,13 +16,19 @@
 .loop-item-title {
     grid-column: 1; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* 序号：固定宽度的淡色数字，元素多的时候和进度窗口的「序号」列对照 */
+.loop-item-index {
+    display: inline-block; min-width: 2.4em; margin-right: 6px; color: inherit; opacity: .6;
+    font-variant-numeric: tabular-nums; text-align: right;
+}
 .loop-item-meta { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 3px 12px; }
 .loop-item-meta > span { font-size: 12px; opacity: .8; }
 .loop-item-actions { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 4px; }
 .loop-item-actions > .flow-run-btn { margin: 0; }
-.loop-item-states { grid-column: 1 / -1; grid-row: 3; display: flex; flex-wrap: wrap; gap: 5px 12px; }
-.loop-item-states label { font-size: 12px; }
-.loop-item-states select { padding: 2px 4px; border-radius: 4px; }
+/* 这一项的执行内容（flowchart 就是它自己的节点图）放在 summary 里：折叠时也直接看得到。
+   占满一整行；鼠标是普通箭头（summary 自己是手型）；点图里的节点 / 下拉框不折叠这一项（见 onclick）。 */
+.loop-item-graph { grid-column: 1 / -1; grid-row: 3; display: block; min-width: 0; cursor: auto; }
+.loop-item-graph > [data-loop-document] { display: block; }
 .loop-item-content { padding: 0 12px 12px; }
 .loop-item-results { border-top: 1px solid #b8bec8; margin-top: 12px; padding-top: 8px; }
 .loop-concurrency { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; }

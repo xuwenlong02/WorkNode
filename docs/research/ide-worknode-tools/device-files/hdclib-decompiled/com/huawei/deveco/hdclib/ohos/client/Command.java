@@ -1,0 +1,81 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package com.huawei.deveco.hdclib.ohos.client;
+
+public class Command {
+    public static final String UNKNOWN_OPERATION_COMMAND = "Unknown operation command...";
+    public static final String NO_HDC_STD_PATH = "hdc_std path no exists";
+    public static final String API_MAJOR_VERSION = "const.ohos.apiversion";
+    public static final String API_MINOR_VERSION = "const.ohos.apiminorversion";
+    public static final String API_NAME = "const.product.os.dist.apiname";
+    public static final String OS_VERSION = "const.product.os.dist.version";
+    public static final String GET_API_MINOR_VERSION = "shell param get const.ohos.apiminorversion";
+    public static final String API_PATCH_VERSION = "const.ohos.apipatchversion";
+    public static final String PRODUCT_BRAND = "const.product.brand";
+    public static final String PRODUCT_DEVICE_TYPE = "const.product.devicetype";
+    public static final String PRODUCT_SOFTWARE_VERSION = "const.product.software.version";
+    public static final String PRODUCT_DEVICE_NAME = "const.product.name";
+    public static final String EMULATOR_NAME = "ohos.qemu.hvd.name";
+    public static final String EXECUTE_WORK_SCHEDULER_AWAKE_UP_COMMAND = "hidumper -s 1904 -a '-t %s %s'";
+    public static final String EXECUTE_REMOTECOMMAND_EXCEPTION = "execute sendRemoteCommand exception";
+    public static final String KILL = "kill";
+    public static final String CHECK_SERVER = "checkserver";
+    public static final String DEBUG = "debug";
+    public static final String TRACK_APP_COMMAND = "track-jpid -p";
+    public static final String TRACK_APP_COMMAND_WITH_TYPE = "track-jpid -a";
+    public static final String HILOG_LEVEL_INFO_COMMAND = "hilog -b I";
+    public static final String UNKNOWN_COMMAND = "UNKNOWN_COMMAND";
+    protected static final String REBOOT_COMMAND = "target boot";
+    protected static final String INSTALL_COMMAND = "install";
+    protected static final String UNINSTALL_COMMAND = "uninstall";
+    protected static final String HAP_CLASS = "aa start -a";
+    protected static final String DUMP_COMMAND = "bm dump -n %s";
+    protected static final String UID = "uid";
+    protected static final String APPLICATION_INFO = "applicationInfo";
+    protected static final String CLOSE_FREEZE_COMMAND = "\"hidumper -s 1910 -a 'ExemptApp %s %s'\"";
+    protected static final String HAP_PACKAGE = "-b";
+    protected static final String SHELL_QUA = "\"";
+    protected static final String FILE_SEND = "file send";
+    protected static final String FILE_RECV = "file recv";
+    protected static final String MODE_COMMAND = "tmode port";
+    protected static final String HILOG_COMMAND = "shell hilog";
+    protected static final String HILOG_LONG_COMMAND = "shell hilog -v long";
+    protected static final String HILOG_WRAP_COMMAND = "shell hilog -v wrap";
+    protected static final String SHELL = "shell";
+    protected static final String EMPTY_COMMAND = "empty command";
+    protected static final String GETPROP_COMMAND = "param get";
+    protected static final String BACK = "callback";
+    protected static final String DEBUGABLE_COMMAND = "const.debuggable";
+    protected static final String ROOT_COMMAND = "smode";
+    protected static final String UNROOT_COMMAND = "smode -r";
+    protected static final String REMOUNT_COMMAND = "target mount";
+    protected static final String CONN_COMMAND = "tconn";
+    protected static final String CONN_RM_COMMAND = "-remove";
+    protected static final String COLON = ":";
+    protected static final char LEFT_BRACKET = '{';
+    protected static final String FPORT_ADD_COMMAND = "fport";
+    protected static final String FPORT_RM_COMMAND = "fport rm";
+    protected static final String FPORT_COMMAND = "fport ls";
+    protected static final String HIPERF_1 = " hiperf record -a -d ";
+    protected static final String HIPERF_2 = " -o ";
+    protected static final String BYTRACE_1 = " bytrace -b 4096 -t ";
+    protected static final String BYTRACE_2 = " -z -o ";
+    protected static final String BLANK = " ";
+    protected static final String EMPTY_RESP = "empty";
+    protected static final String TIME_OUT = "exec command time out";
+    protected static final String CALLBACK_RESP = "please check call back";
+    protected static final String VERIFY_ERROR_RESP = "verify";
+    protected static final String ROOT_ERROR_RESP = "root failed";
+    protected static final String UNROOT_ERROR_RESP = "unroot failed";
+    protected static final String REMOUNT_ERROR_RESP = "remount failed";
+    protected static final String REMOUNT_RESP = "Mount finish";
+    protected static final String ROOT_SUCCESS_RESP = "root succeess";
+    protected static final String UNROOT_SUCCESS_RESP = "unroot succeess";
+    protected static final String REMOUNT_SUCCESS_RESP = "remount success";
+    protected static final String RECV_ERROR_RESP = "Illegal file at Window";
+    protected static final String EMPTY_HDC = "hdc is empty";
+    static final String[] ILLEGAL_01 = new String[]{"CON", "PRN", "AUX", "NUL"};
+    static final String[] ILLEGAL_02 = new String[]{"COM", "LPT"};
+}
+

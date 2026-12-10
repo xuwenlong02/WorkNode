@@ -484,6 +484,18 @@ def main() -> int:
           and "_on_direct_command_finished" not in mw)
     check("4g ai_output_tabs: relay 不再含 execute_command",
           "execute_command" not in read_src("ui/components/ai_output_tabs.py"))
+    check("4h exec_results.js: 展开的 lesson 结果留在块内（折叠才外移）",
+          # wbExecResult 的 lesson 外移循环必须先查 <details> 的 open 态：
+          # 展开的 lesson 里执行（含点代码块自身 ▶）结果落在块旁 lesson 体内；
+          # 只有折叠态（summary 里 tag 快捷按钮触发）才外移到 lesson 外。
+          # 外移判定每次输出 tick 重跑，运行中展开/折叠会自动纠正位置。
+          ":scope > details" in exec_js and "details.open" in exec_js
+          and "if (details && details.open) break;" in exec_js)
+    check("4i exec_results.js: 结果块的「📋 复制输出」（复制块里显示的全文，经宿主 onCopyText 进剪贴板）",
+          "function onExecCopyClick(btn)" in exec_js and "bridge.onCopyText(code.textContent || '', finish)" in exec_js
+          and 'class="exec-copy-btn" title="复制输出"' in exec_js
+          and ".exec-result .exec-copy-btn" in mp and "@pyqtSlot(str, result=bool)" in mp
+          and "def onCopyText(self, text):" in mp)
 
     print(f"\n=== preview_exec: {PASSED} passed, {FAILED} failed ===")
     return 1 if FAILED else 0

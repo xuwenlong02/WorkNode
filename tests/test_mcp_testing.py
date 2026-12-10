@@ -228,7 +228,7 @@ class WorkerTests(unittest.TestCase):
     def test_configured_new_external_server_needs_no_test_registration(self):
         from core.ai_module.ai_config import AIProjectConfig
         config = AIProjectConfig(mcp_servers=[dict(name='future_server',type='http',url='http://127.0.0.1/mcp')])
-        config.enable_hypium = config.enable_user_tool = config.enable_ask_user = config.enable_history = config.enable_harmony_docs = config.enable_actions = False
+        config.enable_hypium = config.enable_user_tool = config.enable_ask_user = config.enable_history = config.enable_harmony_docs = config.enable_actions = config.enable_agent_memory = False
         self.assertEqual([item.name for item in configured_targets(str(ROOT),config)],['future_server'])
 
 

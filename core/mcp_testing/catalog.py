@@ -24,7 +24,7 @@ def configured_targets(project,config):
     builtins = [('hypium','enable_hypium'),('harmony_docs','enable_harmony_docs'),
                 ('user','enable_user_tool'),('worknode','enable_ask_user'),
                 ('ai_actions','enable_actions'),('context_history','enable_history'),
-                ('codegraph-mcp','enable_code_analysis')]
+                ('codegraph-mcp','enable_code_analysis'),('agentmemory','enable_agent_memory')]
     names = {target.name for target in targets}
     for name,flag in builtins:
         if getattr(config,flag,False) and name not in names:
@@ -37,7 +37,15 @@ def build_builtin(target,on_question):
     if name=='codegraph-mcp':
         from core.ai_module.mcp.code_analysis import builtin_server
         return builtin_server(project)
-    if name=='harmony_docs':
+    if name=='agentmemory':
+        from pathlib import Path
+        from core.ai_module.mcp.agent_memory import build_memory_server
+        from core.ai_module.mcp.agent_memory.service import memory_service
+        client = memory_service().client()
+        if client is None:
+            raise ValueError('项目记忆服务未就绪：' + str(memory_service().status().get('detail') or '尚未启动'))
+        server = build_memory_server(client,Path(project).name)
+    elif name=='harmony_docs':
         from core.ai_module.mcp.harmony_docs import build_harmony_docs_server
         server = build_harmony_docs_server(project,{**os.environ,**target.env})
     elif name=='context_history':

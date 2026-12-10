@@ -1,0 +1,8 @@
+{
+  "source": "android-gemini.json",
+  "sourceBytes": 31578541,
+  "sourceSha256": "42a35710dac59779b0d175e68f6b23b593cda808478c951ac563b55641e5ac01",
+  "compressed": "android-gemini.json.gz",
+  "compressedBytes": 7426180,
+  "compressedSha256": "3315f3f66dd8b423e0b0440dc67d69c075794e795672bf3bada5c65e116556ba"
+}

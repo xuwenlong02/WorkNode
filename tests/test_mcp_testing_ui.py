@@ -18,7 +18,7 @@ from ui.ai_config_dialog import AIConfigDialog
 
 def config():
     result = AIProjectConfig(mcp_servers=[dict(name='future',type='stdio',command='never-executed')])
-    for field in ('enable_hypium','enable_harmony_docs','enable_user_tool','enable_ask_user','enable_actions','enable_history','enable_code_analysis'):
+    for field in ('enable_hypium','enable_harmony_docs','enable_user_tool','enable_ask_user','enable_actions','enable_history','enable_code_analysis','enable_agent_memory'):
         setattr(result,field,False)
     return result
 
@@ -266,7 +266,7 @@ class McpUiTests(unittest.TestCase):
             for check in host._builtin_mcp_checks.values():
                 check.setChecked(False)
             original = deepcopy(host._config)
-            self.assertEqual(len(host._builtin_mcp_test_buttons),7)
+            self.assertEqual(len(host._builtin_mcp_test_buttons),8)
             for name,button in host._builtin_mcp_test_buttons.items():
                 button.click()
                 temporary_config = factory.call_args.args[1]

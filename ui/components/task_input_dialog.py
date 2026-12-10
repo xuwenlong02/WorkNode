@@ -1,7 +1,7 @@
 """Roomy multiline input for a task title and its optional body."""
 from PyQt6.QtWidgets import (
     QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QPlainTextEdit,
-    QVBoxLayout, QLineEdit, QTabWidget, QTextBrowser,
+    QVBoxLayout, QTabWidget, QTextBrowser,
 )
 
 
@@ -50,7 +50,12 @@ def ask_task_text(parent=None) -> tuple[str, bool, bool]:
 
 
 class TaskEditDialog(QDialog):
-    """Edit one task; generated conclusion delimiters remain an internal format."""
+    """Edit one task as a single merged text: 任务 + AI 回复（2026-11-21 用户拍板
+    「不区分正文和标题，合并到一起，以后就只有任务和回复」）。
+
+    首行仍是源码里的任务标题（定位/回执键），但它只是任务文本的一部分——
+    不再单独一个输入框。生成的结论定界符仍是内部格式，回复页按纯文本编辑。
+    """
     def __init__(self, title, body, save_callback, parent=None):
         super().__init__(parent)
         from core.md_plugins.tasklist_edit import split_task_conclusion
@@ -63,18 +68,16 @@ class TaskEditDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 18)
         layout.setSpacing(10)
-        layout.addWidget(QLabel('任务标题'))
-        self.title_edit = QLineEdit(title)
-        self.title_edit.setMinimumHeight(36)
-        layout.addWidget(self.title_edit)
+        layout.addWidget(QLabel('任务（首行是任务名，换行继续写详细内容）'))
+        self.task_edit = QPlainTextEdit(
+            title + ('\n' + plain.rstrip('\r\n') if plain.strip() else ''))
+        self.task_edit.setPlaceholderText('任务内容，支持 Markdown 多行；首行是任务名…')
         self.tabs = QTabWidget()
-        self.body_edit = QPlainTextEdit(plain.rstrip('\r\n'))
-        self.body_edit.setPlaceholderText('任务说明，支持 Markdown 多行正文')
-        self.conclusion_edit = QPlainTextEdit(conclusion)
-        self.conclusion_edit.setPlaceholderText('AI 回填的结论会单独显示在这里；无需填写内部格式标记')
+        self.tabs.addTab(self.task_edit, '任务')
+        self.reply_edit = QPlainTextEdit(conclusion)
+        self.reply_edit.setPlaceholderText('AI 的回复显示在这里；修改后保存即更新任务的 AI 结论')
+        self.tabs.addTab(self.reply_edit, 'AI 回复')
         self.preview = QTextBrowser()
-        self.tabs.addTab(self.body_edit, '正文')
-        self.tabs.addTab(self.conclusion_edit, 'AI 结论')
         self.tabs.addTab(self.preview, '预览')
         self.tabs.currentChanged.connect(self.refresh_preview)
         layout.addWidget(self.tabs, 1)
@@ -91,16 +94,18 @@ class TaskEditDialog(QDialog):
 
     def refresh_preview(self, *_):
         if self.tabs.currentWidget() is self.preview:
-            self.preview.setMarkdown('# ' + self.title_edit.text() + '\n\n' + self.body_edit.toPlainText()
-                                     + ('\n\n---\n### AI 结论\n' + self.conclusion_edit.toPlainText()
-                                        if self.conclusion_edit.toPlainText().strip() else ''))
+            self.preview.setMarkdown(self.task_edit.toPlainText()
+                                     + ('\n\n---\n### AI 回复\n' + self.reply_edit.toPlainText()
+                                        if self.reply_edit.toPlainText().strip() else ''))
 
     def task_text(self):
-        title = self.title_edit.text().strip()
+        # 合并后的任务文本：首行 = 任务名（定位/回执键），其余 = 正文
+        lines = self.task_edit.toPlainText().replace('\r\n', '\n').split('\n')
+        title = next((line.strip() for line in lines if line.strip()), '')
         if not title:
-            raise ValueError('请输入任务标题')
-        body = self.body_edit.toPlainText().rstrip('\n')
-        conclusion = self.conclusion_edit.toPlainText().strip()
+            raise ValueError('请输入任务内容（首行是任务名）')
+        body = '\n'.join(lines[1:]).rstrip('\n') if len(lines) > 1 else ''
+        conclusion = self.reply_edit.toPlainText().strip()
         if conclusion == self.original_conclusion:
             block = self.original_block.rstrip('\r\n')
         elif conclusion:

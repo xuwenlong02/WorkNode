@@ -1,4 +1,4 @@
-"""Local HDC/ADB commands and process-wide exclusive device leases."""
+"""Local HDC/ADB commands and exclusive device leases shared across processes."""
 from __future__ import annotations
 from dataclasses import replace
 from contextlib import contextmanager
@@ -12,17 +12,19 @@ import time
 import uuid
 
 from .models import DeviceRef, DeviceLease, DeviceBusyError
+from .leases import DeviceLeaseRegistry, lease_conflicts
 from .tools import ToolPaths, system_environment
 from .file_transfer import check_hdc_transfer
 from .hdc_errors import check_hdc_rejection
 
 
 class DeviceService:
-    def __init__(self, paths=None, runner=None):
+    def __init__(self, paths=None, runner=None, *, lease_registry=None):
         self.paths = paths or ToolPaths()
         self._runner = runner
         self._lock = threading.RLock()
         self._leases = {}
+        self._lease_registry = lease_registry or DeviceLeaseRegistry()
         self.discovery_errors = {}
         self._commands = {}
         self._operations = {}
@@ -321,24 +323,18 @@ class DeviceService:
         if not owner or not purpose:
             raise ValueError('设备会话需要 owner 和 purpose')
         with self._lock:
-            for lease in self._leases.values():
-                same = lease.device.platform == device.platform and (
-                    lease.device.serial == device.serial or '*' in (lease.device.serial, device.serial))
-                if same:
-                    # Explicit interactive tools share only within one project.
-                    # Profiler, Hypium, other projects and duplicate shells stay exclusive.
-                    pair = {lease.purpose,str(purpose)}
-                    if (lease.owner == str(owner) and lease.device.key == device.key and len(pair) == 2
-                            and '设备终端' in pair and pair <= {'设备终端','设备投屏','screenshot','install','recording','command'}):
-                        continue
-                    raise DeviceBusyError(f'设备正由 {lease.owner} 使用（{lease.purpose}），请先停止该会话')
             lease = DeviceLease(uuid.uuid4().hex, device, str(owner), str(purpose))
+            for existing in self._leases.values():
+                if lease_conflicts(existing, lease, same_client=True):
+                    raise DeviceBusyError(f'设备正由 {existing.owner} 使用（{existing.purpose}），请先停止该会话')
+            self._lease_registry.acquire(lease)
             self._leases[lease.id] = lease
             return lease
 
     def release(self, lease):
         with self._lock:
             if self._leases.get(lease.id) == lease:
+                self._lease_registry.release(lease)
                 self._leases.pop(lease.id, None)
 
     def leases(self, device=None):

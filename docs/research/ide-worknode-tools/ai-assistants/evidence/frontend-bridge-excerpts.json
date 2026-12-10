@@ -1,0 +1,93 @@
+[
+  {
+    "source": "webview/assets/index-50576bcc.js",
+    "needle": "agentChat.invokeTool",
+    "characterOffset": 875244,
+    "line": 20,
+    "excerpt": "ndIndex(t=>t.id===e.id);i>0&&n.splice(i,1,{...n[i],confirmExecute:t}),this.clearConfirm=void 0}async toolCall(e,t){this.handleConfirm(e,t);const{name:n,toolId:i,parameters:a}=e.toolCall;let r;try{r=JSON.parse(a)}catch{r=a}await ZK(KK({key:\"agentChat.invokeTool\",data:{chat_id:e.chatId,name:n,tool_call_id:i,parameters:r,confirm_execute:t!==OF.Reject,agent:this.agent.name,model:this.model.getName(),result_type:e.resultType},timeout:50}))}async setToolExecuteMode(e,t){await ZK(KK({key:\"agentChat.setSnapshotToolExecuteMode\",data:{chat_id:e.chatId,enableAutoMode:t,toolName:e.toolCall.name}}))}async destroyAgent(){zK.global.isAnswering&&(await this.cancelStreaming(),eD(zK.global.activeActionDetail.messages)),await async function(e,t,n){await ZK(KK({key:\"age"
+  },
+  {
+    "source": "webview/assets/index-50576bcc.js",
+    "needle": "agentChat.invokeTool",
+    "characterOffset": 978123,
+    "line": 20,
+    "excerpt": "{clearTimeout(e)}),e.toolCallTimers.clear()}static async invokeTool(e,t){fz.getInstance().updateMessage({...e,confirmExecute:t});const{model:n,toolCall:{name:i,toolId:a,parameters:r}}=e;let s;try{s=JSON.parse(r)}catch{s=r}await ZK(KK({key:\"agentChat.invokeTool\",data:{chat_id:e.chatId,name:i,tool_call_id:a,parameters:s,confirm_execute:t!==OF.Reject,model:n,result_type:e.resultType},timeout:50}))}static async setToolExecuteMode(e,t){await ZK(KK({key:\"agentChat.setSnapshotToolExecuteMode\",data:{chat_id:e.chatId,enableAutoMode:t,toolName:e.toolCall.name}}))}clearTimeoutIfExists(t){const n=e.toolCallTimers.get(t);n&&(clearTimeout(n),e.toolCallTimers.delete(t))}handleMessage(e,t){if(e.id=e.tool_call_id,\"diffList\"!==e.result_type)return this.clearTimeoutIfE"
+  },
+  {
+    "source": "webview/assets/index-50576bcc.js",
+    "needle": "confirmExecute",
+    "characterOffset": 875055,
+    "line": 20,
+    "excerpt": "ndLast(e=>\"deepRead\"===e.resultType&&(void 0===e.toolResult||\"\"===e.toolResult));void 0!==e&&(e.toolResult=\"stopped\")}handleConfirm(e,t){const n=zK.global.activeActionDetail.messages,i=n.findIndex(t=>t.id===e.id);i>0&&n.splice(i,1,{...n[i],confirmExecute:t}),this.clearConfirm=void 0}async toolCall(e,t){this.handleConfirm(e,t);const{name:n,toolId:i,parameters:a}=e.toolCall;let r;try{r=JSON.parse(a)}catch{r=a}await ZK(KK({key:\"agentChat.invokeTool\",data:{chat_id:e.chatId,name:n,tool_call_id:i,parameters:r,confirm_execute:t!==OF.Reject,agent:this.agent.name,model:this.model.getName(),result_type:e.resultType},timeout:50}))}async setToolExecuteMode(e,t){await ZK(KK({key:\"agentChat.setSnapshotToolExecuteMode\",data:{chat_id:e.chatId,enableAutoMode:t,"
+  },
+  {
+    "source": "webview/assets/index-50576bcc.js",
+    "needle": "confirmExecute",
+    "characterOffset": 977993,
+    "line": 20,
+    "excerpt": "LastMessage(e){\"\"===e.id&&(e.isCompleted=!0)}}const yz=class e{constructor(){}static clearAllTimers(){e.toolCallTimers.forEach(e=>{clearTimeout(e)}),e.toolCallTimers.clear()}static async invokeTool(e,t){fz.getInstance().updateMessage({...e,confirmExecute:t});const{model:n,toolCall:{name:i,toolId:a,parameters:r}}=e;let s;try{s=JSON.parse(r)}catch{s=r}await ZK(KK({key:\"agentChat.invokeTool\",data:{chat_id:e.chatId,name:i,tool_call_id:a,parameters:s,confirm_execute:t!==OF.Reject,model:n,result_type:e.resultType},timeout:50}))}static async setToolExecuteMode(e,t){await ZK(KK({key:\"agentChat.setSnapshotToolExecuteMode\",data:{chat_id:e.chatId,enableAutoMode:t,toolName:e.toolCall.name}}))}clearTimeoutIfExists(t){const n=e.toolCallTimers.get(t);n&&(clea"
+  },
+  {
+    "source": "webview/assets/index-50576bcc.js",
+    "needle": "confirmExecute",
+    "characterOffset": 979579,
+    "line": 20,
+    "excerpt": ",t){const n=t.nextLoading;return{...t,toolResult:e.tool_result,resultType:e.result_type,nextLoading:void 0===n||n,isDelay:!1}}handleIfPreMessage(e){e.nextLoading=!1,void 0===e.toolResult&&(e.toolResult=\"\")}handleIfLastMessage(e){void 0===e.confirmExecute&&(e.confirmExecute=OF.Reject),void 0===e.toolResult&&(e.toolResult=\"\"),e.nextLoading&&(e.nextLoading=!1,zK.global.activeActionDetail.state.isTyping=!1),e.isDelay&&(e.isDelay=!1,this.clearTimeoutIfExists(e.id))}handleDiffMessage(e){let t;try{t=JSON.parse(e.tool_result)}catch(lZ){return}Array.isArray(t)&&d(()=>{zK.setCurrentMode(\"diff\"),zK.diff.editFiles=t.map(e=>({filePath:e.filePath,status:\"UNCONFIRMED\",addCount:e.addedLines,deleteCount:e.removedLines}))})}};t(yz,\"toolCallTimers\",new Map);let w"
+  },
+  {
+    "source": "webview/assets/index-50576bcc.js",
+    "needle": "confirmExecute",
+    "characterOffset": 979598,
+    "line": 20,
+    "excerpt": "oading;return{...t,toolResult:e.tool_result,resultType:e.result_type,nextLoading:void 0===n||n,isDelay:!1}}handleIfPreMessage(e){e.nextLoading=!1,void 0===e.toolResult&&(e.toolResult=\"\")}handleIfLastMessage(e){void 0===e.confirmExecute&&(e.confirmExecute=OF.Reject),void 0===e.toolResult&&(e.toolResult=\"\"),e.nextLoading&&(e.nextLoading=!1,zK.global.activeActionDetail.state.isTyping=!1),e.isDelay&&(e.isDelay=!1,this.clearTimeoutIfExists(e.id))}handleDiffMessage(e){let t;try{t=JSON.parse(e.tool_result)}catch(lZ){return}Array.isArray(t)&&d(()=>{zK.setCurrentMode(\"diff\"),zK.diff.editFiles=t.map(e=>({filePath:e.filePath,status:\"UNCONFIRMED\",addCount:e.addedLines,deleteCount:e.removedLines}))})}};t(yz,\"toolCallTimers\",new Map);let wz=yz;const bz={term"
+  },
+  {
+    "source": "webview/assets/index-50576bcc.js",
+    "needle": "confirmExecute",
+    "characterOffset": 1026244,
+    "line": 20,
+    "excerpt": "nc()=>{var t,i;await(null==(t=n.currentSession)?void 0:t.setToolExecuteMode(e,!0)),await(null==(i=n.currentSession)?void 0:i.toolCall(e,OF.AlwaysPermit))},children:Vg(\"config.alwaysPermit\")})]})]})}),Hz=f(({message:e})=>{var t,n,i;return e.confirmExecute!==OF.Reject?O.jsxs(O.Fragment,{children:[O.jsxs(\"div\",{className:bz.approve,children:[O.jsx(kz,{}),Vg(\"config.approveToolcall\",{name:null==(t=e.toolCall)?void 0:t.name}),O.jsx(\"span\",{className:bz.status,children:e.confirmExecute===OF.AlwaysPermit?Vg(\"config.alwaysPermit\"):Vg(\"config.approve\")})]}),O.jsx(\"div\",{className:bz.outputTitle,children:Vg(\"config.toolRes\")}),O.jsx(Vz,{message:e,children:\"builtin_get_log\"===(null==(n=e.toolCall)?void 0:n.name)||\"builtin_ui_verification\"===(null==(i=e.to"
+  },
+  {
+    "source": "webview/assets/index-50576bcc.js",
+    "needle": "confirmExecute",
+    "characterOffset": 1026474,
+    "line": 20,
+    "excerpt": ";return e.confirmExecute!==OF.Reject?O.jsxs(O.Fragment,{children:[O.jsxs(\"div\",{className:bz.approve,children:[O.jsx(kz,{}),Vg(\"config.approveToolcall\",{name:null==(t=e.toolCall)?void 0:t.name}),O.jsx(\"span\",{className:bz.status,children:e.confirmExecute===OF.AlwaysPermit?Vg(\"config.alwaysPermit\"):Vg(\"config.approve\")})]}),O.jsx(\"div\",{className:bz.outputTitle,children:Vg(\"config.toolRes\")}),O.jsx(Vz,{message:e,children:\"builtin_get_log\"===(null==(n=e.toolCall)?void 0:n.name)||\"builtin_ui_verification\"===(null==(i=e.toolCall)?void 0:i.name)?O.jsx(\"div\",{className:bz.verificationGetLogOutput,children:(e.toolResult??\"\").replace(/\\\\n/g,\"\\n\")}):O.jsx(\"div\",{className:bz.output,dangerouslySetInnerHTML:{__html:gU.process(sO.parse(e.toolResult??\"\"))}}"
+  },
+  {
+    "source": "webview/assets/index-50576bcc.js",
+    "needle": "confirmExecute",
+    "characterOffset": 1029113,
+    "line": 20,
+    "excerpt": "{className:bz.toolResultWrap,children:[O.jsx(\"div\",{className:bz.outputTitle,children:Vg(\"config.toolParams\")}),O.jsx(\"div\",{className:bz.output,dangerouslySetInnerHTML:{__html:gU.process(sO.parse(`\\`\\`\\`json\\n${t}\\n\\`\\`\\``))}}),void 0===e.confirmExecute?O.jsx(Zz,{message:e}):O.jsx(Hz,{message:e})]})})}),Jz=f(({message:e})=>{let t=[];try{t=JSON.parse(e.toolResult??\"\")}catch{VK(\"FilePath\",\"parse toolResult error\",HK.info)}return O.jsx(bq,{message:e,title:O.jsxs(O.Fragment,{children:[e.toolCall.name,O.jsx(\"span\",{className:bz.filePathCount,children:Vg(\"config.files\",{count:t.length})})]}),children:O.jsxs(\"div\",{children:[O.jsx(\"div\",{className:bz.filePathList,children:O.jsx(Vz,{message:e,children:O.jsx(O.Fragment,{children:0===t.length?Vg(\"config"
+  },
+  {
+    "source": "webview/assets/index-50576bcc.js",
+    "needle": "confirmExecute",
+    "characterOffset": 1031326,
+    "line": 20,
+    "excerpt": "e(e.toolCall.parameters)}catch{VK(\"Terminal\",\"parse parameters error\",HK.info)}const c=(null==(t=null==o?void 0:o.command)?void 0:t.split(\" \")[0])??\"\";return O.jsx(bq,{message:e,children:O.jsxs(\"div\",{className:`${bz.terminal} ${void 0!==e.confirmExecute?bz.exected:\"\"}`,children:[O.jsx(\"div\",{className:bz.title,children:Vg(\"config.cmd\")}),O.jsx(\"div\",{className:bz.bash,children:null==o?void 0:o.command}),O.jsxs(\"div\",{className:bz.oparation,children:[O.jsxs(\"span\",{children:[O.jsx(y,{onClick:()=>{var t;null==(t=i.currentSession)||t.toolCall(e,OF.Reject)},children:Vg(\"config.cancel\")}),O.jsx(y,{type:\"primary\",onClick:async()=>{var t,n,l;s?(await(null==(t=i.currentSession)?void 0:t.setToolExecuteMode(e,!0)),await(null==(n=i.currentSession)?void 0"
+  },
+  {
+    "source": "webview/assets/index-50576bcc.js",
+    "needle": "setSnapshotToolExecuteMode",
+    "characterOffset": 875501,
+    "line": 20,
+    "excerpt": "ool\",data:{chat_id:e.chatId,name:n,tool_call_id:i,parameters:r,confirm_execute:t!==OF.Reject,agent:this.agent.name,model:this.model.getName(),result_type:e.resultType},timeout:50}))}async setToolExecuteMode(e,t){await ZK(KK({key:\"agentChat.setSnapshotToolExecuteMode\",data:{chat_id:e.chatId,enableAutoMode:t,toolName:e.toolCall.name}}))}async destroyAgent(){zK.global.isAnswering&&(await this.cancelStreaming(),eD(zK.global.activeActionDetail.messages)),await async function(e,t,n){await ZK(KK({key:\"agentChat.destroyAgent\",data:{agent:t,chat_id:e,model:n}}))}(this.id,this.agent.name,this.model.getName()),VK(\"ChatSession\",`destroyAgent, parameter is agent: ${this.agent.name}, model: ${this.model.getName()}, chatId: ${this.id.substring(-4)}`,HK.info)}async cancel"
+  },
+  {
+    "source": "webview/assets/index-50576bcc.js",
+    "needle": "setSnapshotToolExecuteMode",
+    "characterOffset": 978346,
+    "line": 20,
+    "excerpt": "wait ZK(KK({key:\"agentChat.invokeTool\",data:{chat_id:e.chatId,name:i,tool_call_id:a,parameters:s,confirm_execute:t!==OF.Reject,model:n,result_type:e.resultType},timeout:50}))}static async setToolExecuteMode(e,t){await ZK(KK({key:\"agentChat.setSnapshotToolExecuteMode\",data:{chat_id:e.chatId,enableAutoMode:t,toolName:e.toolCall.name}}))}clearTimeoutIfExists(t){const n=e.toolCallTimers.get(t);n&&(clearTimeout(n),e.toolCallTimers.delete(t))}handleMessage(e,t){if(e.id=e.tool_call_id,\"diffList\"!==e.result_type)return this.clearTimeoutIfExists(e.id),void 0===t?this.addMessage(e):this.changeMessage(e,t);this.handleDiffMessage(e)}addMessage(t){const{id:n,chatId:i,model:a,agentId:r,question:s,menuTask:l}=t,{name:o,parameters:c,result_type:u,need_authorize:h}=t;if(vo"
+  },
+  {
+    "source": "webview/assets/index-50576bcc.js",
+    "needle": "agentChat.chat",
+    "characterOffset": 869005,
+    "line": 20,
+    "excerpt": "sk:c,re_answer:u,imageSrc:d,name:h,enable_thinking:p,metaData:g}){var m;GK(\"USE_AGENT\",{MODEL_ID:this.model.getModelParameter().model});const f=d?{image_input:{image_src:d,name:h}}:{},C=g.commandIdentifier?{metaData:g}:{};await ZK(KK({key:\"agentChat.chat\",data:{agent:this.agent.name,model:null==(m=this.model)?void 0:m.getName(),chat_id:this.id,user_input:e,selected_file_list:t,knowledge_base_list:n,type:r?IF.RepairAgent:void 0!==this.agent.type?this.agent.type:IF.Custom,re_answer:u,enable_thinking:p,cursor_context:i,prompt_reference_context:a,is_compile_fix:r,is_api_change_fix:s,fix_api_info:l,api_change_fix_context:o,menu_task:c,...f,...C},timeout:50}))}clearTimeoutIfExists(e){const t=this.toolCallTimers.get(e);t&&(clearTimeout(t),this.toolCal"
+  }
+]

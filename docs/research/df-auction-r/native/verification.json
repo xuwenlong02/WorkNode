@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "checked_functions": 7897,
+  "checked_modules": 66,
+  "original_sha256_unchanged": true,
+  "all_defined_symbol_addresses_covered": true,
+  "defined_symbol_addresses": 7374,
+  "functions_with_decompiler_warnings": 2919,
+  "functions_with_unresolved_local_metadata": 833,
+  "checks": [
+    "All internal REA procedure addresses have nonempty pseudocode and exact retained Evidence IDs.",
+    "Combined and module output match every returned pseudocode body exactly after trimming outer whitespace.",
+    "CSV line links point to their correct function headers.",
+    "All original defined function symbol addresses appear in the REA inventory.",
+    "The target SHA-256 is unchanged."
+  ],
+  "rea_bundle_reinspection_passed": true,
+  "complete_evidence_records": 7899
+}

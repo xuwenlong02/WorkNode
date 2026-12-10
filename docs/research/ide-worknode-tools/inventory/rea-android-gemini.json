@@ -1,0 +1,124 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"evidence_id\":\"ev_b750457efc4200d24b66285fa928127d18da14d4eedd60b4980bed313a560cb3\",\"subject\":{\"name\":\"aiplugin.jar\",\"digest\":{\"sha256\":\"66c5ba7491b48a50ee0fc1a3944bce23c83ccdd0037a8c7ee4ff00f3d06504c9\"},\"local_path\":\"D:/ProgramData/Android Studio/plugins/gemini/lib/aiplugin.jar\",\"format\":\"zip\",\"architecture\":null},\"provider\":{\"id\":\"rea-analysis-view\",\"name\":\"REA analysis view projection\",\"version\":\"1\"},\"analysis_profile\":null,\"predicate_type\":\"rea.analysis-view\",\"operation\":\"inspect_analysis_view\",\"parameters\":{\"parent_evidence_id\":\"ev_fe8c8d6ed7e367f7e9f8c0f5db0b5373a21013078e1d90d72f2ecd6784cafd77\",\"view\":{\"kind\":\"summary\"}},\"raw_result\":null,\"normalized_result\":{\"kind\":\"summary\",\"view\":{\"kind\":\"summary\"},\"parent_evidence_id\":\"ev_fe8c8d6ed7e367f7e9f8c0f5db0b5373a21013078e1d90d72f2ecd6784cafd77\",\"parent_operation\":\"inspect_artifact\",\"parent_digest\":\"fe8c8d6ed7e367f7e9f8c0f5db0b5373a21013078e1d90d72f2ecd6784cafd77\",\"view_digest\":\"9ae2684f4d2c71147727c21a14cadd8fdc297a7c75e80f891dfe1c28ce5d48b8\",\"artifact\":{\"path\":\"D:/ProgramData/Android Studio/plugins/gemini/lib/aiplugin.jar\",\"sha256\":\"66c5ba7491b48a50ee0fc1a3944bce23c83ccdd0037a8c7ee4ff00f3d06504c9\"},\"coverage\":{\"status\":\"complete-within-view\",\"examined\":40245,\"total\":40245,\"next_offset\":null,\"exhausted\":true},\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"unknowns\":[\"Inventory does not establish application runtime behavior or complete format-specific analysis.\"],\"summary\":{\"manifest\":{\"manifest_id\":\"agm_adb124e822d69c4864cc9ac166e06932b0d74713c0853c1170ebe3f86e7321b5\",\"root_artifact_id\":\"art_cefdbb7147d59d899895b78dff3dc2bc413ebfb8f08bd39ddd17e18cddca3557\",\"root_sha256\":\"66c5ba7491b48a50ee0fc1a3944bce23c83ccdd0037a8c7ee4ff00f3d06504c9\",\"root_format\":\"zip\",\"graph_sha256\":\"5d5de7146c96fe7bf2e2200457b6afdfaccbc0f6ed15b8a9e73cd83bc472a53f\",\"node_count\":13192,\"occurrence_count\":13527,\"edge_count\":13526},\"available_counts\":{\"nodes\":13192,\"occurrences\":13527,\"edges\":13526,\"integrity_contradictions\":0},\"observed_entry_kind_counts\":{\"file\":12752,\"directory\":775,\"symlink\":0,\"slice\":0},\"source_complete\":true,\"inventory_evidence_ids\":[\"ev_39949f3731df29775900e471b91dd635b8f80a71b1ce3a57790018213a9f4ae8\"],\"inspection\":{\"coverage\":{\"status\":\"complete-within-substeps\",\"substeps_completed\":1,\"observations_retained\":1,\"observations_omitted\":0,\"hypotheses_retained\":0,\"hypotheses_omitted\":0,\"unexplored_branches_retained\":0,\"unexplored_branches_omitted\":0,\"next_probes_retained\":0,\"next_probes_omitted\":0},\"unexplored_branches\":[]},\"limitation_count\":2}},\"confidence\":\"derived\",\"authority\":\"shipped-artifact\",\"environment\":null,\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"relationship_coverage\":null,\"locations\":[{\"kind\":\"artifact-path\",\"path\":\"D:/ProgramData/Android Studio/plugins/gemini/lib/aiplugin.jar\"}],\"evidence_links\":[\"ev_fe8c8d6ed7e367f7e9f8c0f5db0b5373a21013078e1d90d72f2ecd6784cafd77\"]}"
+    }
+  ],
+  "structuredContent": {
+    "evidence_id": "ev_b750457efc4200d24b66285fa928127d18da14d4eedd60b4980bed313a560cb3",
+    "subject": {
+      "name": "aiplugin.jar",
+      "digest": {
+        "sha256": "66c5ba7491b48a50ee0fc1a3944bce23c83ccdd0037a8c7ee4ff00f3d06504c9"
+      },
+      "local_path": "D:/ProgramData/Android Studio/plugins/gemini/lib/aiplugin.jar",
+      "format": "zip",
+      "architecture": null
+    },
+    "provider": {
+      "id": "rea-analysis-view",
+      "name": "REA analysis view projection",
+      "version": "1"
+    },
+    "analysis_profile": null,
+    "predicate_type": "rea.analysis-view",
+    "operation": "inspect_analysis_view",
+    "parameters": {
+      "parent_evidence_id": "ev_fe8c8d6ed7e367f7e9f8c0f5db0b5373a21013078e1d90d72f2ecd6784cafd77",
+      "view": {
+        "kind": "summary"
+      }
+    },
+    "raw_result": null,
+    "normalized_result": {
+      "kind": "summary",
+      "view": {
+        "kind": "summary"
+      },
+      "parent_evidence_id": "ev_fe8c8d6ed7e367f7e9f8c0f5db0b5373a21013078e1d90d72f2ecd6784cafd77",
+      "parent_operation": "inspect_artifact",
+      "parent_digest": "fe8c8d6ed7e367f7e9f8c0f5db0b5373a21013078e1d90d72f2ecd6784cafd77",
+      "view_digest": "9ae2684f4d2c71147727c21a14cadd8fdc297a7c75e80f891dfe1c28ce5d48b8",
+      "artifact": {
+        "path": "D:/ProgramData/Android Studio/plugins/gemini/lib/aiplugin.jar",
+        "sha256": "66c5ba7491b48a50ee0fc1a3944bce23c83ccdd0037a8c7ee4ff00f3d06504c9"
+      },
+      "coverage": {
+        "status": "complete-within-view",
+        "examined": 40245,
+        "total": 40245,
+        "next_offset": null,
+        "exhausted": true
+      },
+      "limitations": [
+        "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+        "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+      ],
+      "unknowns": [
+        "Inventory does not establish application runtime behavior or complete format-specific analysis."
+      ],
+      "summary": {
+        "manifest": {
+          "manifest_id": "agm_adb124e822d69c4864cc9ac166e06932b0d74713c0853c1170ebe3f86e7321b5",
+          "root_artifact_id": "art_cefdbb7147d59d899895b78dff3dc2bc413ebfb8f08bd39ddd17e18cddca3557",
+          "root_sha256": "66c5ba7491b48a50ee0fc1a3944bce23c83ccdd0037a8c7ee4ff00f3d06504c9",
+          "root_format": "zip",
+          "graph_sha256": "5d5de7146c96fe7bf2e2200457b6afdfaccbc0f6ed15b8a9e73cd83bc472a53f",
+          "node_count": 13192,
+          "occurrence_count": 13527,
+          "edge_count": 13526
+        },
+        "available_counts": {
+          "nodes": 13192,
+          "occurrences": 13527,
+          "edges": 13526,
+          "integrity_contradictions": 0
+        },
+        "observed_entry_kind_counts": {
+          "file": 12752,
+          "directory": 775,
+          "symlink": 0,
+          "slice": 0
+        },
+        "source_complete": true,
+        "inventory_evidence_ids": [
+          "ev_39949f3731df29775900e471b91dd635b8f80a71b1ce3a57790018213a9f4ae8"
+        ],
+        "inspection": {
+          "coverage": {
+            "status": "complete-within-substeps",
+            "substeps_completed": 1,
+            "observations_retained": 1,
+            "observations_omitted": 0,
+            "hypotheses_retained": 0,
+            "hypotheses_omitted": 0,
+            "unexplored_branches_retained": 0,
+            "unexplored_branches_omitted": 0,
+            "next_probes_retained": 0,
+            "next_probes_omitted": 0
+          },
+          "unexplored_branches": []
+        },
+        "limitation_count": 2
+      }
+    },
+    "confidence": "derived",
+    "authority": "shipped-artifact",
+    "environment": null,
+    "limitations": [
+      "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+      "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+    ],
+    "relationship_coverage": null,
+    "locations": [
+      {
+        "kind": "artifact-path",
+        "path": "D:/ProgramData/Android Studio/plugins/gemini/lib/aiplugin.jar"
+      }
+    ],
+    "evidence_links": [
+      "ev_fe8c8d6ed7e367f7e9f8c0f5db0b5373a21013078e1d90d72f2ecd6784cafd77"
+    ]
+  }
+}

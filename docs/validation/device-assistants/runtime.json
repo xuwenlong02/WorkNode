@@ -1,0 +1,63 @@
+{
+  "date": "2026-10-17",
+  "scope": "Implementation validation; actual pixels and private device traces are not included",
+  "harmonyMirror": {
+    "deviceModel": "ALN-AL00",
+    "system": "OpenHarmony-6.1.1.120",
+    "deviceApi": 24,
+    "maxSize": 720,
+    "configuredFps": 15,
+    "width": 334,
+    "height": 720,
+    "stride": 1002,
+    "rgbBytes": 721440,
+    "firstFrameSeconds": 9.06,
+    "stopSeconds": 1.44,
+    "normalStop": true,
+    "remainingLeases": 0,
+    "remainingUitestDaemons": 0,
+    "remainingProfilerDaemons": 0,
+    "pixelsSaved": false,
+    "inputSent": false,
+    "notes": "First-frame timing is one run, not a performance benchmark. Geometry mapping is tested locally; real taps were not sent."
+  },
+  "harmonyProfiler": {
+    "durationSeconds": 2,
+    "status": "ready",
+    "format": "htrace",
+    "rawBytes": 331821,
+    "analyzer": "Installed DevEco Trace Streamer",
+    "observedRowCounts": {
+      "sched_slice": 1362,
+      "callstack": 194,
+      "measure": 1258,
+      "process": 64,
+      "thread": 280
+    },
+    "warnings": [],
+    "remainingLeases": 0,
+    "remainingOwnedCollectorDaemons": 0,
+    "ownedRemoteDirectoryRemoved": true,
+    "rawCommitted": false
+  },
+  "android": {
+    "scrcpyVersion": "5.0.1",
+    "officialArchiveSha256": "b12a2c4ee8be317422451fc7dcf8ee20a71b5ea7ef9ad73ddd825a25316227a5",
+    "versionAndHelpVerified": true,
+    "hardwareConnected": false,
+    "transportAndLifecycleTests": "fake process and device fixtures",
+    "perfetto": "Real v58.2 Trace Processor verified against generated Chrome Trace with exact duration assertions"
+  },
+  "harmonyDocsMcp": {
+    "stdioHandshake": true,
+    "sdkSources": 2,
+    "sdkVersion": "26.0.0.105",
+    "sdkApi": 26,
+    "declaration": "@ohos.net.http.d.ts:66 createHttp",
+    "officialCatalogEntries": 4199,
+    "officialMarkdownBodyRead": true,
+    "huaweiSpaBodyFabricated": false,
+    "cloudCredentialsUsed": false,
+    "source": "../../research/ide-worknode-tools/ai-assistants/harmony-docs-source/live-validation.json"
+  }
+}

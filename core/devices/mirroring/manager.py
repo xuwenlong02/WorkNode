@@ -16,9 +16,9 @@ import threading
 import time
 import uuid
 
-from .harmony import assert_unoccupied, compile_bridge
-from .ownership import uitest_daemons
+from .harmony import compile_bridge
 from .models import Frame, MirrorError, MirrorEvent, MirrorOptions, read_packet
+from .ownership import WORKNODE_EXTENSION_PREFIX, assert_unoccupied, uitest_daemons
 
 log = logging.getLogger(__name__)
 _HARMONY_KEYS = {'home': 1, 'back': 2, 'power': 18, 'volume_up': 16, 'volume_down': 17,
@@ -75,6 +75,7 @@ class MirrorSession:
         self.state = 'starting'
         self.message = ''
         self.error = ''
+        self.reason = ''
         self.latest_frame: Frame | None = None
         self._lock = threading.RLock()
         self._write_lock = threading.Lock()
@@ -87,7 +88,7 @@ class MirrorSession:
         self._stop_started = False
         self._stderr = deque(maxlen=60)
         self._resources = {'forwards': [], 'processes': {}}
-        self._extension = 'libworknode_cast_' + self.id[:16] + '.z.so'
+        self._extension = WORKNODE_EXTENSION_PREFIX + self.id[:16] + '.z.so'
         self._input = deque(maxlen=256)
         self._input_ready = threading.Event()
         self._inspection_lock = threading.Lock()
@@ -109,7 +110,7 @@ class MirrorSession:
 
     def _event(self, kind, message='', frame=None):
         return MirrorEvent(kind, self.id, self.device.key, self.state,
-                           message or self.message, frame)
+                           message or self.message, frame, self.reason)
 
     @staticmethod
     def _deliver(listener, event):
@@ -138,6 +139,7 @@ class MirrorSession:
             if self._cancelled.is_set() or self.error:
                 return
             self.error = str(error)
+            self.reason = getattr(error, 'reason', '')
         log.warning('Device mirroring failed for %s: %s', self.device.key, self.error)
         self._state('failed', self.error)
         self._emit('error', self.error)
@@ -247,7 +249,10 @@ class MirrorSession:
             if self._cancelled.is_set():
                 cancelled.set()
                 raise MirrorError('投屏启动已取消')
-            assert_unoccupied(self.service, self.device)
+            # 本进程还在跑的投屏会话的进程不算残留（同一台手机的另一条传输可能在投屏）
+            assert_unoccupied(self.service, self.device,
+                              live=[session._extension for session in self.manager.sessions()
+                                    if session.state not in ('stopped', 'failed')])
 
     def _run_android(self):
         if self.options.android_embedded:
@@ -308,7 +313,7 @@ class MirrorSession:
             if isinstance(key_code, bool) or not isinstance(key_code, int) or not 0 <= key_code <= 4095:
                 raise MirrorError('设备按键编码无效')
             payload = {'key_code': key_code}
-        elif kind in ('touch_down', 'touch_move', 'touch_up'):
+        elif kind in ('touch_down', 'touch_move', 'touch_up', 'mouse_hover'):
             if self.mode != 'embedded' or self.latest_frame is None:
                 raise MirrorError('请在 scrcpy 独立窗口直接操作 Android 设备')
             x, y = payload.get('x'), payload.get('y')
@@ -340,6 +345,10 @@ class MirrorSession:
                 payload = {'text':text}
         elif kind == 'select_all' and self.mode == 'embedded':
             payload = {}
+        elif kind == 'barrier' and self.mode == 'embedded':
+            if not re.fullmatch('[a-f0-9]{32}',str(payload.get('request_id',''))):
+                raise MirrorError('输入同步标识无效')
+            payload = {'request_id':payload['request_id']}
         elif kind == 'inspect' and self.device.platform == 'harmony':
             if not re.fullmatch('[a-f0-9]{32}',str(payload.get('request_id',''))):
                 raise MirrorError('控件查询标识无效')
@@ -354,7 +363,7 @@ class MirrorSession:
             raise MirrorError('此投屏后端不支持输入：' + str(kind))
         command = {'type': kind, **payload}
         with self._lock:
-            if kind == 'touch_move' and self._input and self._input[-1]['type'] == 'touch_move':
+            if kind in ('touch_move', 'mouse_hover') and self._input and self._input[-1]['type'] == kind:
                 self._input[-1] = command
             elif len(self._input) >= 256:
                 raise MirrorError('设备输入队列繁忙')
@@ -428,6 +437,76 @@ class MirrorSession:
             with HypiumRpc(self.options.hdc_host,input_port(self._resources),self._cancelled) as rpc:
                 return replace_node_text(rpc,control,text)
 
+    def flush_inputs(self, cancel):
+        """Wait for queued mouse/key operations before a script uses the transport."""
+        if cancel.is_set():
+            raise MirrorError('脚本已停止')
+        if self._input_request('barrier').get('ok') is not True:
+            raise MirrorError('设备未确认之前的输入操作已结束')
+        if cancel.is_set():
+            raise MirrorError('脚本已停止')
+
+    def execute_script_action(self, action, cancel):
+        """Worker-only. Complete a native action before the script advances.
+
+        The Android control lock excludes interleaved pointer packets. Harmony
+        shares this mirror's existing UiTest forward and inspection lock.
+        """
+        from ..action_script import gesture_paths, size_of
+        from .gestures import android_gesture, harmony_gesture
+        session = self
+        class Cancelled:
+            def is_set(self):
+                return cancel.is_set() or session._cancelled.is_set()
+        cancelled = Cancelled()
+        def check():
+            if cancelled.is_set():
+                raise MirrorError('脚本已停止')
+            if size_of(self) != action['size']:
+                raise MirrorError('设备旋转或断开，脚本已停止')
+        check()
+
+        kind = action['action']
+        if kind == 'text':
+            if action.get('control') is not None:
+                self.replace_control_text(action['control'], action['text'])
+            else:
+                w, h = action['size']
+                x, y = action['point']
+                self.replace_text_at(round(x*(w-1)), round(y*(h-1)), action['text'])
+            check()
+            return
+        paths, duration = gesture_paths(action) if kind != 'key' else (None, 0)
+        if self.device.platform == 'android':
+            stream = self._android
+            if stream is None:
+                raise MirrorError('Android 控制连接尚未就绪')
+            from .android import control_packet
+            with stream._lock:
+                check()
+                if stream.control is None:
+                    raise MirrorError('Android 控制连接已关闭')
+                if kind == 'key':
+                    stream.send(dict(type='key', key_code=_ANDROID_KEYS[action['key']]))
+                else:
+                    def send(event, finger, point):
+                        frame = self.latest_frame
+                        size = (frame.width, frame.height) if frame else action['size']
+                        x = max(0, min(point[0], size[0]-1))
+                        y = max(0, min(point[1], size[1]-1))
+                        stream.control.sendall(control_packet(dict(type=event, finger=finger, x=x, y=y), size))
+                    android_gesture(send, paths, duration, cancel, check)
+        else:
+            from ..hypium_text import HypiumRpc, input_port
+            with self._inspection_lock:
+                check()
+                with HypiumRpc(self.options.hdc_host, input_port(self._resources), cancelled, timeout=15) as rpc:
+                    if kind == 'key':
+                        rpc.call('Driver.triggerKey', [_HARMONY_KEYS[action['key']]], 'Driver#0')
+                    else:
+                        harmony_gesture(rpc, paths, duration, action['size'])
+        check()
+
     def paste_from_ime(self, text):
         from ..hypium_text import HypiumRpc,input_port,ime_windows,paste_ime_candidate
         with self._inspection_lock:
@@ -437,6 +516,13 @@ class MirrorSession:
                 raw = self.service.shell(self.device,['hidumper','-s','WindowManagerService','-a','-a'],timeout=5)
             with HypiumRpc(self.options.hdc_host,input_port(self._resources),self._cancelled,timeout=8) as rpc:
                 return paste_ime_candidate(rpc,text,ime_windows(raw))
+
+    def wake_unlock(self):
+        """Worker-only. Wake the display and dismiss a lock screen without a password."""
+        if self._cancelled.is_set() or self.state != 'streaming':
+            raise MirrorError('投屏尚未就绪')
+        from ..screen_lock import wake_unlock
+        return wake_unlock(self)
 
     def _input_loop(self):
         while not self._cancelled.is_set():
@@ -449,8 +535,9 @@ class MirrorSession:
                 continue
             try:
                 if self._android is not None:
-                    self._android.send(command)
-                    if command['type'] in ('replace_text','focus_text','replace_focused_text'):
+                    if command['type'] != 'barrier':
+                        self._android.send(command)
+                    if command['type'] in ('replace_text','focus_text','replace_focused_text','barrier'):
                         with self._lock:
                             pending = self._inspections.get(command['request_id'])
                             if pending:

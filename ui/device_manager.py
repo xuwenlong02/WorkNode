@@ -18,7 +18,7 @@ class DeviceManagerPanel(FeaturePages):
         self.register_feature('mirroring', '设备投屏',
             '连接多台设备，切换查看当前设备的画面；截屏、录屏与设备终端。', self._mirror_page)
         self.register_feature('comparison', '多设备对比',
-            '并排查看不同平台的同一应用，按需同步点按、滑动与按键。', self._compare_page)
+            '并排查看应用，合并录屏；用 AI 生成脚本，同步执行点按、滑动和双指手势。', self._compare_page)
         self.register_feature('files', '文件浏览',
             '独立浏览设备文件树，逐层加载目录并管理文件。', self._files_page)
 

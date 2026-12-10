@@ -2,15 +2,17 @@
 from __future__ import annotations
 
 import json
+import posixpath
 from pathlib import Path
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLineEdit,
+from PyQt6.QtWidgets import (QApplication, QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLineEdit,
                             QComboBox, QPushButton, QLabel, QTreeWidget, QTreeWidgetItem,
                             QMessageBox)
 
 from core.documents.working_copy import atomic_write, read_revision
 from core.remote.client import RemoteConfig, AgentClient
 from utils.async_worker import run_cpu
+from ui.components.file_menu import build_file_menu
 
 
 class RemoteFilesDialog(QDialog):
@@ -32,16 +34,45 @@ class RemoteFilesDialog(QDialog):
         self.tree.setHeaderLabels(["远程文件"])
         self.tree.itemExpanded.connect(self.expand)
         self.tree.itemDoubleClicked.connect(self.open_item)
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._show_context_menu)
         layout.addWidget(self.tree)
         self.reload()
 
-    def reload(self):
+    def reload(self, path=None):
         self._generation += 1
         self.tree.clear()
-        root = QTreeWidgetItem([self.client.hello["root"]])
-        root.setData(0, Qt.ItemDataRole.UserRole, (self.client.hello["root"], True))
+        self._root = path if isinstance(path, str) else self.client.hello['root']
+        root = QTreeWidgetItem([self._root])
+        root.setData(0, Qt.ItemDataRole.UserRole, (self._root, True))
         self.tree.addTopLevelItem(root)
         self.expand(root)
+
+    def build_file_menu(self, item):
+        path, directory = item.data(0, Qt.ItemDataRole.UserRole)
+        generation = self._generation
+        def guarded(callback):
+            return lambda: callback() if not self._closed and generation == self._generation else None
+        base = self._root.replace('\\', '/')
+        parent = posixpath.dirname(base.rstrip('/'))
+        return build_file_menu(parent=self, is_dir=directory, previewable=path.lower().endswith('.md'), callbacks={
+            'reload': guarded(lambda: self.reload(self._root)),
+            'set_base': guarded(lambda: self.reload(path)) if directory else None,
+            'up': guarded(lambda: self.reload(parent)) if self._root != self.client.hello['root'] else None,
+            'root': guarded(self.reload) if self._root != self.client.hello['root'] else None,
+            'copy_path': guarded(lambda: QApplication.clipboard().setText(self.client.uri(path))),
+            'copy_relative_path': guarded(lambda: QApplication.clipboard().setText(posixpath.relpath(path.replace('\\', '/'), base))),
+        })
+
+    def _show_context_menu(self, position):
+        item = self.tree.itemAt(position)
+        if item is None:
+            return
+        menu = self.build_file_menu(item)
+        try:
+            menu.exec(self.tree.viewport().mapToGlobal(position))
+        finally:
+            menu.deleteLater()
 
     def expand(self, item):
         path, directory = item.data(0, Qt.ItemDataRole.UserRole)

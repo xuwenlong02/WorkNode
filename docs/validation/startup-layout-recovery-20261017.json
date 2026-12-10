@@ -1,0 +1,39 @@
+{
+  "date": "2026-10-17",
+  "status": "passed",
+  "platform": "Windows native Qt platform",
+  "qtRuntime": "6.11.1",
+  "finding": "Applying maximization before restoring saved Dock state triggers an access violation at the first window.show(). Applying maximization after Dock restoration succeeds.",
+  "isolation": {
+    "layoutSettings": "Temporary INI copies of the current saved layout",
+    "originalSettingsModified": false,
+    "projectsRestored": false,
+    "realWebEngineWidgets": true,
+    "gpuDisabled": false
+  },
+  "before": [
+    {"case": "saved layout and maximization", "returncode": 3221225477, "showReturned": false},
+    {"case": "saved layout without maximization", "returncode": 0, "showReturned": true},
+    {"case": "saved layout without geometry, maximization retained", "returncode": 3221225477, "showReturned": false},
+    {"case": "saved layout without Dock state, maximization retained", "returncode": 0, "showReturned": true},
+    {"case": "empty layout", "returncode": 0, "showReturned": true},
+    {"case": "apply maximization after Dock restoration", "returncode": 0, "showReturned": true},
+    {"case": "apply maximization after initial show", "returncode": 0, "showReturned": true}
+  ],
+  "after": {
+    "case": "original saved layout and maximization",
+    "consecutiveNativeLaunches": 3,
+    "returncodes": [0, 0, 0],
+    "eventLoopReady": [true, true, true],
+    "nativeCleanupComplete": [true, true, true],
+    "stderr": ["", "", ""]
+  },
+  "regressions": {
+    "unittest_window_placement_startup_project_development_pages": 29,
+    "view_layout": 74,
+    "autohide_docks": 81,
+    "nav_collapse": 72,
+    "total": 256,
+    "failed": 0
+  }
+}

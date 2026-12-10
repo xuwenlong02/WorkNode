@@ -40,15 +40,21 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual(self.data['rows'][1]['status'], 'running')
         self.assertEqual(restored[1]['run_id'], '')
 
-    def test_body_topology_and_container_changes_refused(self):
-        for kind in ('body', 'edges', 'items'):
+    def test_body_topology_changes_refused_but_reordering_keeps_each_items_progress(self):
+        # 改了节点的执行内容或连线 = 另一套流程，旧进度不能套用
+        for kind in ('body', 'edges'):
             plan = deepcopy(self.plan)
-            spec = self.spec
             if kind == 'body': plan['steps'][0] = ('A', 'different implementation')
             if kind == 'edges': plan['edges'] = [('A', 'C'), ('B', 'C')]
-            if kind == 'items': spec = parse_loop(body(('repo-b', 'repo-a')), {'name': 'x'})
             with self.assertRaisesRegex(ValueError, '已变化'):
-                restore_rows(self.data, spec, plan, plan_fingerprint(spec, plan))
+                restore_rows(self.data, self.spec, plan, plan_fingerprint(self.spec, plan))
+        # 容器重排（2026-12-04 起不再拒绝）：进度跟着元素走，各是各的
+        spec = parse_loop(body(('repo-b', 'repo-a')), {'name': 'x'})
+        restored = restore_rows(self.data, spec, self.plan, plan_fingerprint(spec, self.plan))
+        self.assertEqual([(r['index'], r['item'], r['step'], r['status']) for r in restored],
+                         [(1, 'repo-b', 1, 'pending'), (2, 'repo-a', 3, 'ai_done')])
+        self.assertEqual([r['session_id'] for r in restored], ['session-2', 'session-1'])
+        self.assertEqual([n for n, _ in self.plan['steps'][:restored[0]['step']]], ['A'])
 
     def test_corrupt_prefix_and_legacy_records_refused(self):
         for mutation in ('step', 'node', 'missing_result', 'snapshot', 'legacy'):
@@ -123,7 +129,7 @@ class HostRecoveryTests(unittest.TestCase):
             panel.editor = SimpleNamespace(document_text=lambda: raw)
             panel._build_system_prompt = lambda *a, **kw: 'constraints'
             tokens, calls = set(), []
-            panel.ai_assistant = SimpleNamespace(add_run=tokens.add, remove_run=tokens.discard)
+            panel.ai_assistant = SimpleNamespace(add_run=lambda t, **k: tokens.add(t), remove_run=tokens.discard)
             panel.ai_output_signal = SimpleNamespace(emit=lambda _: None)
             def dispatch(prompt, system, scope, args, **kwargs):
                 calls.append((prompt, kwargs))

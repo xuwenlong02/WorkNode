@@ -1,0 +1,17 @@
+<!--
+  ~ Copyright (c) Huawei Technologies Co., Ltd. 2020-2026. All rights reserved.
+  -->
+
+<idea-plugin>
+    <applicationListeners>
+        <listener class="com.huawei.codegenie.common.listener.SnapAppLifecycleListener"
+                  topic="com.intellij.ide.AppLifecycleListener"/>
+    </applicationListeners>
+    <extensions defaultExtensionNs="com.intellij">
+        <projectConfigurable groupId="root" provider="com.huawei.codegenie.common.settings.provider.CodeElfConfigProvider"
+                             id="com.huawei.codegenie.codeelf" displayName="CodeGenie"/>
+        <registryKey defaultValue="false" restartRequired="true"
+                     key="ide.browser.jcef.codegenie.osr.enabled"
+                     description="Whether CodeGenie view should be displayed in the off-screen mode."/>
+    </extensions>
+</idea-plugin>

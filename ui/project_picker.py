@@ -135,6 +135,12 @@ class ProjectPickerPage(QWidget):
         directory_btn.setToolTip("选择已有目录创建项目，并保留在首页")
         directory_btn.clicked.connect(self._open_directory)
         heading_layout.addWidget(directory_btn)
+
+        # 占用与清理：各项目 .worknode 的磁盘占用 + AI 辅助文件 / 临时目录一键清理
+        self.storage_btn = QPushButton("🧹 占用与清理")
+        self.storage_btn.setToolTip("查看各项目 .worknode 的磁盘占用，清理 AI 辅助文件和临时目录")
+        self.storage_btn.clicked.connect(self._open_storage)
+        heading_layout.addWidget(self.storage_btn)
         layout.addLayout(heading_layout)
 
         hint = QLabel("点开一个项目会自动创建独立标签页，可并行处理多个项目")
@@ -422,6 +428,21 @@ class ProjectPickerPage(QWidget):
         name = self._selected_name()
         if name:
             self.open_project_requested.emit(name)
+
+    # ------------------------------------------------------------------
+    # 占用与清理（各项目 .worknode 的磁盘占用；规则见 core.project.worknode_storage）
+    # ------------------------------------------------------------------
+    def _open_storage(self) -> None:
+        """打开「占用与清理」对话框：统计所有项目（含子项目）的 .worknode，可一键清理。"""
+        from ui.components.storage_dialog import StorageDialog
+
+        settings = load_settings()
+        try:
+            entries = project_entries(settings.workspace_dir)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "提示", f"读取项目目录失败：{exc}")
+            return
+        StorageDialog(settings.workspace_dir, entries, self).exec()
 
     # ------------------------------------------------------------------
     # 新建项目（自原开始工作面板迁移；创建成功后刷新并请求打开新 Tab）

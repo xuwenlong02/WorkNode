@@ -1,0 +1,84 @@
+{
+  "status": "passed",
+  "accountOrTokenUsed": false,
+  "debugApplications": 18,
+  "bundle": "com.hxa.flutter.flutter_live_motion",
+  "retainedData": "Counts and public paths only; no application file contents or personal media names",
+  "paths": [
+    {
+      "scope": "device",
+      "path": "/data/app/el2",
+      "count": 1,
+      "navigation": true,
+      "readOnly": false
+    },
+    {
+      "scope": "device",
+      "path": "/data/app/el2/100/base",
+      "count": 249,
+      "navigation": true,
+      "readOnly": false
+    },
+    {
+      "scope": "device",
+      "path": "/storage/media/100",
+      "count": 1,
+      "navigation": true,
+      "readOnly": false
+    },
+    {
+      "scope": "device",
+      "path": "/storage/media/100/local/files",
+      "count": 2,
+      "navigation": true,
+      "readOnly": false
+    },
+    {
+      "scope": "device",
+      "path": "/storage/media/100/local/files/Docs",
+      "count": 12,
+      "navigation": false,
+      "readOnly": false
+    },
+    {
+      "scope": "device",
+      "path": "/storage/media/100/local/files/Photo",
+      "count": 16,
+      "navigation": false,
+      "readOnly": true
+    },
+    {
+      "scope": "sandbox",
+      "path": "/data/storage/el2/base",
+      "count": 6,
+      "navigation": false,
+      "readOnly": false
+    },
+    {
+      "scope": "sandbox",
+      "path": "/data/storage/el2",
+      "count": 3,
+      "navigation": true,
+      "readOnly": false
+    },
+    {
+      "scope": "sandbox",
+      "path": "/",
+      "count": 1,
+      "navigation": true,
+      "readOnly": false
+    }
+  ],
+  "sandboxRoundtrip": {
+    "status": "passed",
+    "unicodeNames": true,
+    "nestedDirectories": true,
+    "bytesEqual": true,
+    "newEmptyFile": true,
+    "directoryDownload": true,
+    "uploadConflictPreservesBytes": true,
+    "explicitUploadOverwrite": true,
+    "ownedRemoteRoot": "/data/storage/el2/base/worknode-files-verify-df0b674f335c456bb0d168bcc47ab19a",
+    "ownedRemoteRootRemoved": true
+  }
+}

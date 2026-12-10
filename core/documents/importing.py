@@ -4,9 +4,6 @@ from io import BytesIO
 from pathlib import Path
 import hashlib
 import mimetypes
-import shutil
-import subprocess
-import tempfile
 from urllib.parse import urlsplit
 from zipfile import ZipFile, BadZipFile
 
@@ -24,25 +21,8 @@ class ImportedDocument:
 
 
 def _legacy_doc(path):
-    office = shutil.which('soffice') or shutil.which('libreoffice')
-    if office is None:
-        for folder in (Path('C:/Program Files/LibreOffice/program'),Path('C:/Program Files (x86)/LibreOffice/program')):
-            if (folder/'soffice.exe').is_file():
-                office = str(folder/'soffice.exe')
-                break
-    if not office:
-        raise ValueError('旧版 .doc 需要 LibreOffice 转换。请用 Word 另存为 .docx 后导入，或安装 LibreOffice。')
-    with tempfile.TemporaryDirectory(prefix='worknode-word-') as folder:
-        target = Path(folder)
-        # A separate profile avoids attaching to an existing user's office session.
-        args = [office,'-env:UserInstallation='+(target/'profile').as_uri(),'--headless',
-                '--convert-to','docx','--outdir',str(target),str(path)]
-        result = subprocess.run(args,capture_output=True,timeout=60,
-            **({'creationflags':subprocess.CREATE_NO_WINDOW} if __import__('os').name=='nt' else {}))
-        converted = target/(path.stem+'.docx')
-        if result.returncode or not converted.is_file():
-            raise ValueError('旧版 Word 转换失败，请另存为 .docx 后重试')
-        return converted.read_bytes()
+    from .office import convert_office
+    return convert_office(path, 'docx')
 
 
 def read_import(path):

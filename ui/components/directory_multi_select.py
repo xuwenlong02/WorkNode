@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QTreeView
 
 
 class DirectoryMultiSelectDialog(QDialog):
-    def __init__(self, directory, parent=None, within_project=True):
+    def __init__(self, directory, parent=None, within_project=True, *, show_hidden=False):
         super().__init__(parent)
         self.setWindowTitle('一次选择多个目录')
         self.resize(720, 560)
@@ -22,7 +22,10 @@ class DirectoryMultiSelectDialog(QDialog):
         layout.addWidget(hint)
         self.model = QFileSystemModel(self)
         self.model.setReadOnly(True)
-        self.model.setFilter(QDir.Filter.AllDirs | QDir.Filter.NoDotAndDotDot)
+        filters = QDir.Filter.AllDirs | QDir.Filter.NoDotAndDotDot
+        if show_hidden:
+            filters |= QDir.Filter.Hidden
+        self.model.setFilter(filters)
         self.model.setRootPath(str(self._root))
         self.tree = QTreeView()
         self.tree.setModel(self.model)

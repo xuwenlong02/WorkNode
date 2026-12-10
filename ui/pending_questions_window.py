@@ -361,7 +361,7 @@ class PendingQuestionsWindow(QWidget):
             self._hide_card(question_id)
         else:
             self._preview.mark_ask_user_state(
-                question_id, note, lock_process=status in ("consumed", "ignored"))
+                question_id, note, lock_process=status != "answered")
 
     def mark_answered(self, question_id: str, note: str) -> None:
         self._mark_status(question_id, "answered", note)

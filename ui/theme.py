@@ -96,16 +96,16 @@ LIGHT = Theme(
     window_bg="#f5f6fa",
     panel_bg="#ffffff",
     input_bg="#ffffff",
-    border="#bdc3c7",
+    border="#d4d9e0",
     text="#2c3e50",
     text_muted="#7f8c8d",
     section_title="#2c3e50",
-    accent="#4f46e5",
-    accent_hover="#4338ca",
-    accent_pressed="#3730a3",
+    accent="#0e6e8c",
+    accent_hover="#0a5a74",
+    accent_pressed="#07465c",
     sidebar_bg="#2c3e50",
     sidebar_text="#ecf0f1",
-    sidebar_selected_bg="#4f46e5",
+    sidebar_selected_bg="#0e6e8c",
     sidebar_selected_text="#ffffff",
     sidebar_hover_bg="#34495e",
     tab_bg="#eef1f6",
@@ -122,16 +122,16 @@ LIGHT = Theme(
     menu_bar_text="#2c3e50",
     menu_bg="#ffffff",
     menu_text="#2c3e50",
-    menu_selected_bg="#e0e7ff",
-    menu_selected_text="#4338ca",
+    menu_selected_bg="#d8ecf3",
+    menu_selected_text="#0a5a74",
     toolbar_bg="#f5f6fa",
     toolbar_text="#2c3e50",
     dock_title_bg="#eef1f6",
     tooltip_bg="#2c3e50",
     tooltip_text="#ecf0f1",
     placeholder="#95a5a6",
-    banner_bg="#eef2ff",
-    banner_border="#c7d2fe",
+    banner_bg="#e2f2f7",
+    banner_border="#b5dbe7",
     card_border="#e5e7eb",
     badge_ok_bg="#dcfce7",
     badge_ok_text="#15803d",
@@ -139,8 +139,8 @@ LIGHT = Theme(
     badge_warn_text="#b45309",
     badge_err_bg="#fee2e2",
     badge_err_text="#b91c1c",
-    badge_info_bg="#e0e7ff",
-    badge_info_text="#4338ca",
+    badge_info_bg="#d9f0f6",
+    badge_info_text="#0a5a74",
     badge_idle_bg="#f3f4f6",
     badge_idle_text="#6b7280",
 )
@@ -154,12 +154,12 @@ DARK = Theme(
     text="#c8ccd4",
     text_muted="#7a8194",
     section_title="#c8ccd4",
-    accent="#6366f1",
-    accent_hover="#818cf8",
-    accent_pressed="#4f46e5",
+    accent="#3bb0c4",
+    accent_hover="#5ec7d7",
+    accent_pressed="#2b93a6",
     sidebar_bg="#16161e",
     sidebar_text="#a9b1d6",
-    sidebar_selected_bg="#6366f1",
+    sidebar_selected_bg="#2b93a6",
     sidebar_selected_text="#ffffff",
     sidebar_hover_bg="#1f2335",
     tab_bg="#1f2335",
@@ -185,7 +185,7 @@ DARK = Theme(
     tooltip_text="#c8ccd4",
     placeholder="#5c6370",
     banner_bg="#2a2f3d",
-    banner_border="#3b4a63",
+    banner_border="#2c4c58",
     card_border="#333748",
     badge_ok_bg="#1c3326",
     badge_ok_text="#4ade80",
@@ -193,8 +193,8 @@ DARK = Theme(
     badge_warn_text="#fbbf24",
     badge_err_bg="#3a1d1d",
     badge_err_text="#f87171",
-    badge_info_bg="#2b2b4d",
-    badge_info_text="#818cf8",
+    badge_info_bg="#123540",
+    badge_info_text="#6fd0dd",
     badge_idle_bg="#262b38",
     badge_idle_text="#9ca3af",
 )
@@ -254,7 +254,7 @@ QWidget { color: @@TEXT@@; }
 QPushButton {
     padding: 6px 14px;
     border: 1px solid @@BORDER@@;
-    border-radius: 4px;
+    border-radius: 6px;
     background-color: @@PANEL_BG@@;
     color: @@TEXT@@;
 }
@@ -267,7 +267,7 @@ QPushButton#primaryBtn, QPushButton#primary {
 QPushButton#primaryBtn:hover, QPushButton#primary:hover { background-color: @@ACCENT_HOVER@@; }
 QPushButton#primaryBtn:pressed, QPushButton#primary:pressed { background-color: @@ACCENT_PRESSED@@; }
 QToolButton#mirrorInputAction, QToolButton#mirrorInputConfirm {
-    border: none; border-radius: 5px;
+    border: none; border-radius: 6px;
     padding: 0px; font-size: 11px; font-weight: 600;
 }
 QToolButton#mirrorInputAction { background-color: @@TAB_BG@@; color: @@TEXT@@; font-weight: 500; }
@@ -302,14 +302,14 @@ QWidget#outputDrawerStrip { background-color: transparent; border: none; }
 QLabel#workflowPageTitle { font-size: 17px; font-weight: 600; }
 QLabel#workflowCount {
     background-color: @@TAB_BG@@; color: @@TEXT_MUTED@@;
-    border-radius: 7px; padding: 3px 8px; font-size: 11px;
+    border-radius: 6px; padding: 3px 8px; font-size: 11px;
 }
-QToolButton#workflowMode {
+QToolButton#workflowMode, QToolButton#deviceHoverMode {
     background-color: transparent; color: @@TEXT_MUTED@@;
-    border: none; border-radius: 5px; padding: 6px 10px;
+    border: none; border-radius: 6px; padding: 6px 10px;
 }
-QToolButton#workflowMode:hover { background-color: @@TAB_HOVER_BG@@; }
-QToolButton#workflowMode:checked { background-color: @@BADGE_INFO_BG@@; color: @@BADGE_INFO_TEXT@@; font-weight: 600; }
+QToolButton#workflowMode:hover, QToolButton#deviceHoverMode:hover { background-color: @@TAB_HOVER_BG@@; }
+QToolButton#workflowMode:checked, QToolButton#deviceHoverMode:checked { background-color: @@BADGE_INFO_BG@@; color: @@BADGE_INFO_TEXT@@; font-weight: 600; }
 QFrame#workflowSidebar, QFrame#workflowPreviewCard, QFrame#workflowEmpty {
     background-color: @@PANEL_BG@@; border: 1px solid @@BORDER@@; border-radius: 8px;
 }
@@ -330,7 +330,7 @@ QLabel#workflowNotice { color: @@TEXT_MUTED@@; font-size: 11px; }
 QLabel#workflowNotice[error="true"] { color: @@BADGE_ERR_TEXT@@; }
 QToolButton#workflowMore {
     background-color: transparent; color: @@TEXT_MUTED@@;
-    border: none; border-radius: 5px; padding: 3px 8px; font-size: 19px; font-weight: 600;
+    border: none; border-radius: 6px; padding: 3px 8px; font-size: 19px; font-weight: 600;
 }
 QToolButton#workflowMore::menu-indicator { image: none; }
 QToolButton#workflowMore:hover { background-color: @@TAB_HOVER_BG@@; }
@@ -339,7 +339,7 @@ QPlainTextEdit#workflowSource { padding: 12px; border-radius: 8px; font-family: 
 QFrame#featureHeader {
     background-color: @@PANEL_BG@@;
     border: 1px solid @@CARD_BORDER@@;
-    border-radius: 10px;
+    border-radius: 8px;
 }
 QFrame#featureHeader QLabel, QWidget#deviceSelector {
     background-color: transparent; border: none;
@@ -372,7 +372,7 @@ QPushButton#deviceRefresh {
 QPushButton#deviceRefresh:hover { background-color: @@BADGE_INFO_BG@@; border-color: @@ACCENT@@; }
 QPushButton#deviceRefresh:pressed { background-color: @@TAB_HOVER_BG@@; }
 QProgressBar#deviceUploadProgress {
-    border: 1px solid @@CARD_BORDER@@; border-radius: 5px;
+    border: 1px solid @@CARD_BORDER@@; border-radius: 6px;
     background-color: @@TAB_BG@@; color: @@TEXT@@;
     min-height: 16px; text-align: center;
 }
@@ -380,6 +380,7 @@ QProgressBar#deviceUploadProgress::chunk { background-color: @@ACCENT@@; border-
 QPlainTextEdit#deviceConnectionStatus { padding: 10px; border-radius: 6px; background-color: @@TAB_BG@@; }
 QPlainTextEdit#deviceConnectionStatus[state="busy"] { background-color: @@BADGE_INFO_BG@@; color: @@BADGE_INFO_TEXT@@; }
 QPlainTextEdit#deviceConnectionStatus[state="success"] { background-color: @@BADGE_OK_BG@@; color: @@BADGE_OK_TEXT@@; }
+QPlainTextEdit#deviceConnectionStatus[state="warning"] { background-color: @@BADGE_WARN_BG@@; color: @@BADGE_WARN_TEXT@@; }
 QPlainTextEdit#deviceConnectionStatus[state="error"] { background-color: @@BADGE_ERR_BG@@; color: @@BADGE_ERR_TEXT@@; }
 
 /* ---- 输入控件 ---- */
@@ -458,7 +459,7 @@ QListWidget#projectList::item:selected {
 }
 /* 筛选胶囊 + 搜索框（列表上方一行） */
 QPushButton#filterPill {
-    padding: 3px 12px; border-radius: 9px; border: 1px solid @@BORDER@@;
+    padding: 3px 12px; border-radius: 8px; border: 1px solid @@BORDER@@;
     background-color: @@PANEL_BG@@; color: @@TEXT@@;
 }
 QPushButton#filterPill:hover { background-color: @@TAB_HOVER_BG@@; }
@@ -469,7 +470,7 @@ QPushButton#filterPill:checked {
 /* ---- 项目 Tab「任务/代码」切换条（ProjectWorkTab，合并「代码开发」页后） ---- */
 QWidget#workViewBar { background-color: transparent; }
 QPushButton#workViewPill {
-    padding: 3px 14px; border-radius: 10px; border: 1px solid @@BORDER@@;
+    padding: 3px 14px; border-radius: 8px; border: 1px solid @@BORDER@@;
     background-color: @@PANEL_BG@@; color: @@TEXT@@;
 }
 QPushButton#workViewPill:hover { background-color: @@TAB_HOVER_BG@@; }
@@ -528,7 +529,22 @@ QProgressBar#projectCardBar::chunk {
    两主题皆白，复用既有 token、不新增） */
 QLabel#projectCardIcon {
     color: @@SIDEBAR_SELECTED_TEXT@@;
-    border-radius: 10px; font-size: 20px; font-weight: bold;
+    border-radius: 8px; font-size: 20px; font-weight: bold;
+}
+/* 工作产出「文件评审」列表（ReviewCard）：每条评审一张卡，范围 / 内容 / 状态同屏，
+   点卡片让文档跳到这段。基类用 QFrame——QWidget 子类不吃 QSS 的边框和底色 */
+QFrame#reviewCard {
+    background-color: @@PANEL_BG@@; border: 1px solid @@CARD_BORDER@@;
+    border-radius: 6px;
+}
+QFrame#reviewCard:hover { border: 1px solid @@ACCENT@@; }
+QLabel#reviewCardRange { font-weight: bold; color: @@TEXT@@; }
+QLabel#reviewCardConclusion { border-left: 3px solid @@ACCENT@@; padding-left: 6px; }
+/* 评审列表上方「评审模式还没有在文档上生效：…」的原因提示 */
+QLabel#reviewProblem { color: @@BADGE_ERR_TEXT@@; }
+QToolButton#reviewCardStatus {
+    background-color: transparent; border: 1px solid @@BORDER@@;
+    border-radius: 4px; padding: 1px 8px;
 }
 
 /* 工作产出三页入口卡片（doc_entry_card）：结构对齐 #projectCard——

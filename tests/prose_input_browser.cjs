@@ -862,7 +862,154 @@ const fixtures = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
     assert.equal(await page.evaluate(() => wbSaveCurrentEdit()),true,'native Qt Ctrl+S forwards to the source editor');
     assert.equal((await events()).commits[0][1],'```text\nnative save\n```');
 
+    // Image paste / drop follow Typora: the page only reports the insertion point;
+    // the host saves the file and calls wbInsertImages to put the image back.
+    async function pasteInto(selector, {image = true, text = '', html = ''} = {}) {
+      return page.evaluate(({selector, image, text, html}) => {
+        const el = document.querySelector(selector);
+        const data = new DataTransfer();
+        if (image) data.items.add(new File([new Uint8Array([137, 80, 78, 71])], 'image.png', {type: 'image/png'}));
+        if (text) data.setData('text/plain', text);
+        if (html) data.setData('text/html', html);
+        const event = new ClipboardEvent('paste', {bubbles: true, cancelable: true, clipboardData: data});
+        el.dispatchEvent(event);
+        return event.defaultPrevented;
+      }, {selector, image, text, html});
+    }
+    const shot = {md: '![shot](doc.assets/shot.png)', html: '<img src="doc.assets/shot.png" alt="shot" draggable="false">'};
+    const other = {md: '![other](doc.assets/other.png)', html: '<img src="doc.assets/other.png" alt="other" draggable="false">'};
+    const pasteCount = async () => (await events()).imagePastes.length;
+
+    await load('prose');
+    await clickText(page.locator('[data-wb-prose] p').last(), 1);
+    await caretAtText('的');                                       // 光标落在「原」和「的」之间
+    assert.equal(await pasteInto('[data-wb-prose-input]'), true, 'an image paste is handed to the host');
+    let [idx, bookmark] = (await events()).imagePastes[0];
+    assert.equal(JSON.parse(bookmark).mode, 'prose');
+    // 4 = 渲染器留在段落前的空白文本节点「\n\n」+ 「原」：和 wbProseSelectOffset 同一套数法（只数文本节点）
+    assert.equal(JSON.parse(bookmark).offset, 4, 'the caret offset is recorded for the async host round trip');
+    assert.equal(JSON.parse(bookmark).atStart, false);
+    assert.equal(await page.evaluate(([idx, bookmark, items]) => wbInsertImages(idx, bookmark, JSON.stringify(items)), [idx, bookmark, [shot]]), true);
+    assert.equal(await value(), '原来 ![shot](doc.assets/shot.png)的 **正文**', 'the image lands at the caret, spaced from the text before it');
+    assert.equal(await page.locator('[data-wb-prose-input] img').getAttribute('src'), 'doc.assets/shot.png');
+    assert.equal(await page.locator('[data-wb-prose-input] img').getAttribute('draggable'), 'false');
+    // 文字本身走原有的文本粘贴（它自己也会 preventDefault），只看有没有报给宿主
+    await pasteInto('[data-wb-prose-input]', {image: false, text: '见下图'});
+    assert.equal(await pasteCount(), 1, 'plain text keeps the ordinary text paste');
+    // Typora 把文字排在最后（HTML → 文件 → 位图 → 纯文字）：剪贴板同时带着字和截图，插的是图
+    await pasteInto('[data-wb-prose-input]', {text: '截图工具顺带放进来的说明'});
+    assert.equal(await pasteCount(), 2, 'a screenshot wins over text that rides along');
+    // 图文混排的网页内容不接管：只把图挑出来会丢掉文字
+    await pasteInto('[data-wb-prose-input]', {image: false, html: '<p>见下图</p><img src="https://example.test/a.png">'});
+    assert.equal(await pasteCount(), 2, 'rich HTML keeps the ordinary text paste');
+
+    await load('rich');
+    await page.locator('[data-wb-prose] code').click();
+    assert.equal(await page.locator('[data-wb-prose-input]').count(), 1, 'the caret can sit inside inline code');
+    await pasteInto('[data-wb-prose-input]');
+    assert.equal(await pasteCount(), 0, 'code keeps the plain-text paste (Typora rule)');
+
+    await load('prosePlugin');
+    const commitsBefore = (await events()).commits.length;
+    assert.equal(await pasteInto('#content-container'), true, 'pasting with nothing open goes to the tail insertion island');
+    [idx, bookmark] = (await events()).imagePastes.at(-1);
+    const gapBookmark = JSON.parse(bookmark);
+    assert.equal(gapBookmark.open, true);
+    assert.equal(await page.locator('[data-wb-edit="' + idx + '"]').getAttribute('data-wb-prose-gap'), '');
+    assert.equal(await page.evaluate(([idx, bookmark, items]) => wbInsertImages(idx, bookmark, JSON.stringify(items)), [idx, bookmark, [shot, other]]), true);
+    await page.waitForFunction(n => proseEvents.commits.length > n, commitsBefore);   // 插完直接保存
+    const tailCommits = (await events()).commits.slice(commitsBefore);
+    assert.equal(tailCommits.length, 1, 'an image pasted with nothing open saves at once');
+    assert.equal(tailCommits[0][1], '![shot](doc.assets/shot.png)\n\n![other](doc.assets/other.png)', 'several images take one paragraph each');
+
+    await load('taskText');
+    await page.locator('[data-wb-plugin-source]').first().dblclick({position: {x: 12, y: 12}});
+    await page.locator('textarea.wb-edit-area').waitFor();
+    // 假 bridge 打开的源码框里是一段占位围栏；换成真的任务清单围栏（真宿主注入的就是它）
+    await page.locator('textarea.wb-edit-area').evaluate(el => { el.value = '```tasklist { name: "清单" }\n- [] First\nBody\n```'; el.setSelectionRange(el.value.length - 4, el.value.length - 4); });  // 光标在任务正文末尾（闭合围栏之前）
+    const beforeSource = await pasteCount();
+    assert.equal(await pasteInto('textarea.wb-edit-area'), true, 'a Markdown container source editor accepts images');
+    [idx, bookmark] = (await events()).imagePastes.at(-1);
+    assert.equal(JSON.parse(bookmark).mode, 'source');
+    assert.equal(await page.evaluate(([idx, bookmark, items]) => wbInsertImages(idx, bookmark, JSON.stringify(items)), [idx, bookmark, [shot]]), true);
+    assert.equal(await page.locator('textarea.wb-edit-area').evaluate((el, md) => el.value.endsWith(md + '\n```'), shot.md), true,
+      'the Markdown image text goes in at the caret, inside the fence');
+    assert.equal(await page.evaluate(() => wbSaveCurrentEdit()), true);
+    assert.ok((await events()).commits.at(-1)[1].includes(shot.md), 'the Markdown image text is committed with the fence');
+    assert.equal(await pasteInto('textarea.wb-edit-area', {image: false, text: '说明'}), false, 'plain text in a source editor is left to the textarea');
+    assert.equal(await pasteCount(), beforeSource + 1);
+
+    await load('code');
+    await page.locator('pre[data-wb-edit]').dblclick();
+    await page.locator('textarea.wb-edit-area').waitFor();
+    assert.equal(await pasteInto('textarea.wb-edit-area'), false, 'command and plain code fences keep the plain-text paste');
+    assert.equal(await pasteCount(), 0);
+
+    await load('prose');
+    await clickText(page.locator('[data-wb-prose] p').last(), 1);
+    assert.equal(await pasteInto('[data-wb-prose-input]', {image: false, html: '<img src="https://example.test/a.png">'}), true,
+      'an image copied from a web page (HTML only) is handed to the host');
+    const beforeDrop = await pasteCount();
+    await pasteInto('[data-wb-prose-input]', {image: false});
+    assert.equal(await pasteCount(), beforeDrop, 'an empty clipboard is left alone');
+    await page.locator('[data-wb-prose-input]').evaluate(el => {
+      const data = new DataTransfer();
+      data.items.add(new File([new Uint8Array([137, 80, 78, 71])], 'drop.png', {type: 'image/png'}));
+      el.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: data}));
+    });
+    await page.waitForFunction(n => proseEvents.imagePastes.length > n, beforeDrop);
+    const [dropIdx, dropBookmark, files] = (await events()).imagePastes.at(-1);
+    assert.equal(JSON.parse(dropBookmark).mode, 'prose');
+    const dropped = JSON.parse(files);
+    assert.equal(dropped.length, 1);
+    assert.equal(dropped[0].name, 'drop.png');
+    assert.match(dropped[0].data, /^data:image\/png;base64,/);
+
+    // 没在编辑时拖到某一段上：记下的是鼠标位置，等宿主回来再打开那一块、插在落点并直接保存
+    async function dropOn(locator) {
+      return locator.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        const data = new DataTransfer();
+        data.items.add(new File([new Uint8Array([137, 80, 78, 71])], 'drop.png', {type: 'image/png'}));
+        const event = new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: data,
+                                             clientX: rect.left + 1, clientY: rect.top + rect.height / 2});
+        el.dispatchEvent(event);
+        return event.defaultPrevented;
+      });
+    }
+    const droppedItem = {md: '![drop](drop.png)', html: '<img src="drop.png" alt="drop" draggable="false">'};
+    async function insertLast() {
+      const [i, b] = (await events()).imagePastes.at(-1);
+      return page.evaluate(([i, b, items]) => wbInsertImages(i, b, JSON.stringify(items)), [i, b, [droppedItem]]);
+    }
+    await load('prosePlugin');                                     // 两个正文块：代码块前后的「正文」和「尾文」
+    let dropBase = await pasteCount();
+    assert.equal(await dropOn(page.locator('[data-wb-prose] p').nth(1)), true, 'a drop on a paragraph is taken over');
+    await page.waitForFunction(count => proseEvents.imagePastes.length > count, dropBase);
+    assert.equal(JSON.parse((await events()).imagePastes.at(-1)[1]).offset, null, 'the drop point is kept as a screen position, not a text offset that may go stale');
+    assert.equal(await page.locator('[data-wb-prose-input]').count(), 0, 'nothing opens before the host answers');
+    let dropCommits = (await events()).commits.length;
+    assert.equal(await insertLast(), true);
+    await page.waitForFunction(count => proseEvents.commits.length > count, dropCommits);
+    assert.ok((await events()).commits.at(-1)[1].includes('![drop](drop.png)尾文'), 'the image lands where the file was dropped and saves at once');
+
+    // 另一段还在编辑时拖到这一段上：先让那一块收起，再插到落点
+    await load('prosePlugin');
+    await clickText(page.locator('[data-wb-prose] p').first(), 1);
+    assert.equal(await page.locator('[data-wb-prose-input]').count(), 1);
+    dropBase = await pasteCount();
+    const openCancels = (await events()).cancels.length;
+    assert.equal(await dropOn(page.locator('[data-wb-prose] p').nth(1)), true, 'a drop while another paragraph is open is taken over');
+    await page.waitForFunction(count => proseEvents.imagePastes.length > count, dropBase);
+    dropCommits = (await events()).commits.length;
+    assert.equal(await insertLast(), true);
+    await page.waitForFunction(count => proseEvents.commits.length > count, dropCommits);
+    assert.equal((await events()).cancels.length, openCancels + 1, 'the open paragraph (unchanged) is closed first');
+    assert.ok(await page.locator('[data-wb-prose-input]').evaluate(el => wbEditValue(el).includes('![drop](drop.png)尾文')),
+      'the image goes to the paragraph it was dropped on (the block only waits here for the fake host to save)');
+
     await load('readonly');
+    assert.equal(await pasteInto('#content-container'), false, 'read-only previews never take over a paste');
     await page.locator('p').click();
     assert.equal(await page.locator('[data-wb-prose-input]').count(), 0);
     assert.equal(await page.locator('[data-wb-prose-gap]').count(), 0);

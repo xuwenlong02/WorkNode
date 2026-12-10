@@ -58,21 +58,14 @@ from .fences import fence_end
 import re
 from dataclasses import dataclass
 from core.md_plugins.fences import FenceState as _FenceState
-
-# 状态常量
-STATUS_PENDING = "pending"
-STATUS_IN_PROGRESS = "in_progress"
-STATUS_AI_DONE = "ai_done"
-STATUS_DONE = "done"
-STATUS_BLOCKED = "blocked"
-
-# 全部状态（展示/切换顺序：点击徽章按此循环；中括号/小括号两家族共用）
-STATUS_ALL = (
+from .task_status import (
     STATUS_PENDING,
     STATUS_IN_PROGRESS,
     STATUS_AI_DONE,
     STATUS_DONE,
     STATUS_BLOCKED,
+    STATUS_ALL,
+    AI_TASK_STATUSES,
 )
 
 # 状态 → 中文标签

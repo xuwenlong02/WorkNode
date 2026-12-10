@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "nativeWidgetsOnly": true,
+  "data": "Generated application and media fixtures, not hardware screenshots",
+  "screenshots": [
+    "device-file-media-light.png",
+    "device-file-media-dark.png",
+    "device-file-sandbox-light.png",
+    "device-file-sandbox-dark.png"
+  ]
+}

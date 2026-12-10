@@ -1,0 +1,1562 @@
+[
+  {
+    "name": "META-INF/MANIFEST.MF",
+    "bytes": 121,
+    "crc32": "c21da0f4"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/api/HosRemoteConfig.class",
+    "bytes": 3384,
+    "crc32": "ab20f2d2"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/api/a.class",
+    "bytes": 2267,
+    "crc32": "8601b030"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/api/HosRemoteDevice.class",
+    "bytes": 25047,
+    "crc32": "2e33728d"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/api/ScreenCapCallback.class",
+    "bytes": 257,
+    "crc32": "8c0d0c8e"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/api/Size.class",
+    "bytes": 657,
+    "crc32": "9a8dcf01"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/api/b.class",
+    "bytes": 26685,
+    "crc32": "2d5e39f6"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/a.class",
+    "bytes": 937,
+    "crc32": "acb6cabc"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/b.class",
+    "bytes": 1013,
+    "crc32": "19b922e9"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/Scrcpy$Empty$a.class",
+    "bytes": 9751,
+    "crc32": "5bb50d43"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/Scrcpy$Empty.class",
+    "bytes": 9581,
+    "crc32": "1f3ba170"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/Scrcpy$a.class",
+    "bytes": 246,
+    "crc32": "44860b4a"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/c.class",
+    "bytes": 1033,
+    "crc32": "a3640e76"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/Scrcpy$ParamValue$a.class",
+    "bytes": 14072,
+    "crc32": "53aad605"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/Scrcpy$ParamValue$b.class",
+    "bytes": 2301,
+    "crc32": "49855458"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/Scrcpy$ParamValue.class",
+    "bytes": 14515,
+    "crc32": "ffc0d329"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/Scrcpy$b.class",
+    "bytes": 706,
+    "crc32": "4830c2c7"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/d.class",
+    "bytes": 1053,
+    "crc32": "da38a588"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/Scrcpy$ReplyEndMessage$a.class",
+    "bytes": 10264,
+    "crc32": "3ae77957"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/Scrcpy$ReplyEndMessage.class",
+    "bytes": 10356,
+    "crc32": "050d8e19"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/Scrcpy$c.class",
+    "bytes": 272,
+    "crc32": "6e214fff"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/e.class",
+    "bytes": 1041,
+    "crc32": "d80d9395"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/Scrcpy$ReplyMessage$a.class",
+    "bytes": 15541,
+    "crc32": "4e95e200"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/Scrcpy$ReplyMessage$b.class",
+    "bytes": 1429,
+    "crc32": "cf0b6a5a"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/Scrcpy$ReplyMessage.class",
+    "bytes": 15750,
+    "crc32": "de475016"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/Scrcpy$d.class",
+    "bytes": 1024,
+    "crc32": "b46271a2"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/Scrcpy.class",
+    "bytes": 3681,
+    "crc32": "aea5aee9"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/f.class",
+    "bytes": 947,
+    "crc32": "d1e61f6f"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/g.class",
+    "bytes": 992,
+    "crc32": "a2a54d58"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/h.class",
+    "bytes": 992,
+    "crc32": "e58152de"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$a.class",
+    "bytes": 2141,
+    "crc32": "c8f44464"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$b.class",
+    "bytes": 1063,
+    "crc32": "d8d7082f"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$c.class",
+    "bytes": 2192,
+    "crc32": "3e9154fc"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$d.class",
+    "bytes": 373,
+    "crc32": "9d405fa0"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$e.class",
+    "bytes": 1968,
+    "crc32": "a1687329"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$ScrcpyServiceImplBase.class",
+    "bytes": 2530,
+    "crc32": "65e9ebfe"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$f.class",
+    "bytes": 1026,
+    "crc32": "c7cd34a5"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc$g.class",
+    "bytes": 2244,
+    "crc32": "12a4d8cc"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/protocol/ScrcpyServiceGrpc.class",
+    "bytes": 5966,
+    "crc32": "edb40c25"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/a/a.class",
+    "bytes": 4846,
+    "crc32": "2649f27a"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/a/b.class",
+    "bytes": 2916,
+    "crc32": "e1f4e082"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/a/d.class",
+    "bytes": 139,
+    "crc32": "d725fa30"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/a/c$a.class",
+    "bytes": 1872,
+    "crc32": "3de21b72"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/a/c.class",
+    "bytes": 2218,
+    "crc32": "8600f8ae"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/a/f.class",
+    "bytes": 728,
+    "crc32": "51ba6303"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/a/e.class",
+    "bytes": 4759,
+    "crc32": "25531541"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/a/g.class",
+    "bytes": 2252,
+    "crc32": "3a4776d3"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/a/h.class",
+    "bytes": 2238,
+    "crc32": "2bf33c75"
+  },
+  {
+    "name": "com/huawei/hosscrcpy/a/i.class",
+    "bytes": 1342,
+    "crc32": "a10e33d4"
+  },
+  {
+    "name": "libscrcpy/libscrcpy_server0.z.so",
+    "bytes": 3029173,
+    "crc32": "c0d65f02"
+  },
+  {
+    "name": "libscrcpy/libscrcpy_server1.z.so",
+    "bytes": 3041461,
+    "crc32": "72e90c8f"
+  },
+  {
+    "name": "libscrcpy/libscrcpy_server2.z.so",
+    "bytes": 309430,
+    "crc32": "bd206b15"
+  },
+  {
+    "name": "libscrcpy/libscrcpy_server3.z.so",
+    "bytes": 288950,
+    "crc32": "6bac3f7f"
+  },
+  {
+    "name": "libscrcpy/libscrcpy_server_5.10-20260114.z.so",
+    "bytes": 272567,
+    "crc32": "a1251a78"
+  },
+  {
+    "name": "libscrcpy/libscrcpy_server_unix_6.3.1-20260113.z.so",
+    "bytes": 272567,
+    "crc32": "3bc3d3fc"
+  },
+  {
+    "name": "libscrcpy/libscrcpy_server_unix_6.4-20260113.z.so",
+    "bytes": 264374,
+    "crc32": "268ba4aa"
+  },
+  {
+    "name": "libscrcpy/libscrcpy_server_unix_6.5-20260313.z.so",
+    "bytes": 268469,
+    "crc32": "fe6b36d7"
+  },
+  {
+    "name": "libscrcpy/libscrcpy_server_unix_6.8-20260801.z.so",
+    "bytes": 247989,
+    "crc32": "c05200f2"
+  },
+  {
+    "name": "libscrcpy/libscrcpy_server_unix_6.9-20260801.z.so",
+    "bytes": 239799,
+    "crc32": "7677a037"
+  },
+  {
+    "name": "uitest_agent_1.1.12.so",
+    "bytes": 600247,
+    "crc32": "491136a8"
+  },
+  {
+    "name": "uitest_agent_1.1.3.so",
+    "bytes": 149686,
+    "crc32": "f596cc0b"
+  },
+  {
+    "name": "uitest_agent_1.1.5.so",
+    "bytes": 153782,
+    "crc32": "d63ede0a"
+  },
+  {
+    "name": "uitest_agent_1.2.3.so",
+    "bytes": 600246,
+    "crc32": "7cfd597a"
+  },
+  {
+    "name": "uitest_agent_x86_1.1.12.so",
+    "bytes": 1465286,
+    "crc32": "65050d57"
+  },
+  {
+    "name": "META-INF/LICENSE.txt",
+    "bytes": 1126,
+    "crc32": "4a780ba9"
+  },
+  {
+    "name": "META-INF/io.netty.versions.properties",
+    "bytes": 373,
+    "crc32": "0240e0e1"
+  },
+  {
+    "name": "META-INF/native-image/io.netty/netty-codec-http2/native-image.properties",
+    "bytes": 896,
+    "crc32": "45280465"
+  },
+  {
+    "name": "META-INF/native-image/io.netty/netty-codec-http2/generated/handlers/reflect-config.json",
+    "bytes": 2168,
+    "crc32": "3e1ddcf6"
+  },
+  {
+    "name": "META-INF/native-image/io.netty/netty-common/native-image.properties",
+    "bytes": 1261,
+    "crc32": "03fa3fe1"
+  },
+  {
+    "name": "META-INF/native-image/io.netty/netty-buffer/native-image.properties",
+    "bytes": 797,
+    "crc32": "2e99ebaa"
+  },
+  {
+    "name": "META-INF/native-image/io.netty/netty-transport/reflect-config.json",
+    "bytes": 937,
+    "crc32": "53b78d76"
+  },
+  {
+    "name": "META-INF/native-image/io.netty/netty-transport/generated/handlers/reflect-config.json",
+    "bytes": 3337,
+    "crc32": "a9a91dd1"
+  },
+  {
+    "name": "META-INF/native-image/io.netty/netty-codec/native-image.properties",
+    "bytes": 698,
+    "crc32": "b7c9b77a"
+  },
+  {
+    "name": "META-INF/native-image/io.netty/netty-codec/generated/handlers/reflect-config.json",
+    "bytes": 13266,
+    "crc32": "08b54805"
+  },
+  {
+    "name": "META-INF/native-image/io.netty/netty-handler/native-image.properties",
+    "bytes": 701,
+    "crc32": "c9115865"
+  },
+  {
+    "name": "META-INF/native-image/io.netty/netty-handler/reflect-config.json",
+    "bytes": 580,
+    "crc32": "57aa1ef2"
+  },
+  {
+    "name": "META-INF/native-image/io.netty/netty-handler/generated/handlers/reflect-config.json",
+    "bytes": 18705,
+    "crc32": "0b264f01"
+  },
+  {
+    "name": "META-INF/native-image/io.netty/netty-codec-http/native-image.properties",
+    "bytes": 880,
+    "crc32": "e160fa28"
+  },
+  {
+    "name": "META-INF/native-image/io.netty/netty-codec-http/generated/handlers/reflect-config.json",
+    "bytes": 15337,
+    "crc32": "3202be76"
+  },
+  {
+    "name": "META-INF/proguard/gson.pro",
+    "bytes": 3180,
+    "crc32": "7310b519"
+  },
+  {
+    "name": "a/a/b.class",
+    "bytes": 414,
+    "crc32": "5da8f9c6"
+  },
+  {
+    "name": "a/a/a.class",
+    "bytes": 487,
+    "crc32": "e07c89e0"
+  },
+  {
+    "name": "META-INF/native-image/io.netty/netty-handler-proxy/generated/handlers/reflect-config.json",
+    "bytes": 993,
+    "crc32": "199435bc"
+  },
+  {
+    "name": "META-INF/native-image/io.netty/netty-codec-socks/generated/handlers/reflect-config.json",
+    "bytes": 4440,
+    "crc32": "a6756458"
+  },
+  {
+    "name": "META-INF/scm/com.alibaba/fastjson/git.properties",
+    "bytes": 943,
+    "crc32": "08f43f93"
+  },
+  {
+    "name": "META-INF/scm/com.alibaba.fastjson2/fastjson2-extension/git.properties",
+    "bytes": 943,
+    "crc32": "55147273"
+  },
+  {
+    "name": "META-INF/native-image/com.alibaba.fastjson2/fastjson2/native-image.properties",
+    "bytes": 1903,
+    "crc32": "583f0194"
+  },
+  {
+    "name": "META-INF/proguard/fastjson2.pro",
+    "bytes": 926,
+    "crc32": "3cca8a64"
+  },
+  {
+    "name": "META-INF/scm/com.alibaba.fastjson2/fastjson2/git.properties",
+    "bytes": 943,
+    "crc32": "473bb5c6"
+  },
+  {
+    "name": "schema/2020-12.json",
+    "bytes": 2452,
+    "crc32": "2fc09962"
+  },
+  {
+    "name": "schema/draft-04.json",
+    "bytes": 3603,
+    "crc32": "4107f954"
+  },
+  {
+    "name": "META-INF/FastDoubleParser-LICENSE",
+    "bytes": 11358,
+    "crc32": "86e2b4b4"
+  },
+  {
+    "name": "META-INF/LICENSE",
+    "bytes": 11358,
+    "crc32": "86e2b4b4"
+  },
+  {
+    "name": "META-INF/NOTICE",
+    "bytes": 1227,
+    "crc32": "71385b7d"
+  },
+  {
+    "name": "com/a/a/a/a$a.class",
+    "bytes": 631,
+    "crc32": "b1b0a5f8"
+  },
+  {
+    "name": "com/a/a/a/a.class",
+    "bytes": 9546,
+    "crc32": "ea975fc2"
+  },
+  {
+    "name": "com/a/a/a/b.class",
+    "bytes": 1623,
+    "crc32": "be418fbb"
+  },
+  {
+    "name": "com/a/a/a/c$a.class",
+    "bytes": 743,
+    "crc32": "0e7ecb63"
+  },
+  {
+    "name": "com/a/a/a/c.class",
+    "bytes": 1524,
+    "crc32": "47892f48"
+  },
+  {
+    "name": "com/a/a/a/d.class",
+    "bytes": 177,
+    "crc32": "77b9a0a3"
+  },
+  {
+    "name": "com/a/a/a/e.class",
+    "bytes": 139,
+    "crc32": "e3d9826f"
+  },
+  {
+    "name": "com/a/a/a/f.class",
+    "bytes": 561,
+    "crc32": "40e1d707"
+  },
+  {
+    "name": "com/a/a/a/g.class",
+    "bytes": 1423,
+    "crc32": "898f6187"
+  },
+  {
+    "name": "com/a/a/a/h$a.class",
+    "bytes": 1595,
+    "crc32": "d97b0ebe"
+  },
+  {
+    "name": "com/a/a/a/h.class",
+    "bytes": 19722,
+    "crc32": "e3bd5e5d"
+  },
+  {
+    "name": "com/a/a/a/i.class",
+    "bytes": 4328,
+    "crc32": "6d79f49b"
+  },
+  {
+    "name": "com/a/a/a/j.class",
+    "bytes": 1208,
+    "crc32": "98ce9076"
+  },
+  {
+    "name": "com/a/a/a/l.class",
+    "bytes": 639,
+    "crc32": "0ee45fdc"
+  },
+  {
+    "name": "com/a/a/a/k$a.class",
+    "bytes": 2301,
+    "crc32": "1b214fe0"
+  },
+  {
+    "name": "com/a/a/a/k.class",
+    "bytes": 14426,
+    "crc32": "dbbb29cd"
+  },
+  {
+    "name": "com/a/a/a/m.class",
+    "bytes": 3215,
+    "crc32": "15b5c7cb"
+  },
+  {
+    "name": "com/a/a/a/n.class",
+    "bytes": 1810,
+    "crc32": "5682ca4c"
+  },
+  {
+    "name": "com/a/a/a/o$a.class",
+    "bytes": 2868,
+    "crc32": "e657b1ec"
+  },
+  {
+    "name": "com/a/a/a/o$b.class",
+    "bytes": 718,
+    "crc32": "64d913d6"
+  },
+  {
+    "name": "com/a/a/a/o$c.class",
+    "bytes": 700,
+    "crc32": "f569dad5"
+  },
+  {
+    "name": "com/a/a/a/o.class",
+    "bytes": 10391,
+    "crc32": "d8b005e2"
+  },
+  {
+    "name": "com/a/a/a/p$a.class",
+    "bytes": 426,
+    "crc32": "8756f244"
+  },
+  {
+    "name": "com/a/a/a/p$b.class",
+    "bytes": 530,
+    "crc32": "9be6e77b"
+  },
+  {
+    "name": "com/a/a/a/p$c.class",
+    "bytes": 825,
+    "crc32": "625fd4f1"
+  },
+  {
+    "name": "com/a/a/a/p.class",
+    "bytes": 8406,
+    "crc32": "63745c6a"
+  },
+  {
+    "name": "com/a/a/a/q.class",
+    "bytes": 1682,
+    "crc32": "e3059108"
+  },
+  {
+    "name": "com/a/a/a/r.class",
+    "bytes": 2690,
+    "crc32": "eacfb0c1"
+  },
+  {
+    "name": "com/a/a/a/t.class",
+    "bytes": 940,
+    "crc32": "6eba03b1"
+  },
+  {
+    "name": "com/a/a/a/s.class",
+    "bytes": 3374,
+    "crc32": "d8e43126"
+  },
+  {
+    "name": "com/a/a/a/u.class",
+    "bytes": 473,
+    "crc32": "2db06895"
+  },
+  {
+    "name": "com/a/a/a/v.class",
+    "bytes": 907,
+    "crc32": "87603092"
+  },
+  {
+    "name": "com/a/a/a/w.class",
+    "bytes": 898,
+    "crc32": "8ac9b6d3"
+  },
+  {
+    "name": "com/a/a/a/x.class",
+    "bytes": 553,
+    "crc32": "bf962600"
+  },
+  {
+    "name": "com/a/a/a/y.class",
+    "bytes": 350,
+    "crc32": "50e052bf"
+  },
+  {
+    "name": "com/a/a/a/z.class",
+    "bytes": 1309,
+    "crc32": "3309e2ee"
+  },
+  {
+    "name": "com/a/a/a/A$a.class",
+    "bytes": 1509,
+    "crc32": "be479bdb"
+  },
+  {
+    "name": "com/a/a/a/A.class",
+    "bytes": 3607,
+    "crc32": "a6e8842c"
+  },
+  {
+    "name": "com/a/a/a/B.class",
+    "bytes": 1938,
+    "crc32": "d70f0132"
+  },
+  {
+    "name": "com/a/a/a/C.class",
+    "bytes": 1193,
+    "crc32": "62643e65"
+  },
+  {
+    "name": "com/a/a/a/D$a.class",
+    "bytes": 764,
+    "crc32": "991bd918"
+  },
+  {
+    "name": "com/a/a/a/D.class",
+    "bytes": 1739,
+    "crc32": "ad7d9c3f"
+  },
+  {
+    "name": "com/a/a/a/E.class",
+    "bytes": 1991,
+    "crc32": "fe340014"
+  },
+  {
+    "name": "com/a/a/a/F.class",
+    "bytes": 7496,
+    "crc32": "18ca0653"
+  },
+  {
+    "name": "com/a/a/a/G.class",
+    "bytes": 3515,
+    "crc32": "8ec0ad5f"
+  },
+  {
+    "name": "com/a/a/a/H.class",
+    "bytes": 424,
+    "crc32": "ca63108f"
+  },
+  {
+    "name": "com/a/a/a/I.class",
+    "bytes": 527,
+    "crc32": "281c2e0f"
+  },
+  {
+    "name": "com/a/a/a/J.class",
+    "bytes": 3222,
+    "crc32": "12c2a9cb"
+  },
+  {
+    "name": "com/a/a/a/K.class",
+    "bytes": 131,
+    "crc32": "9936a1b5"
+  },
+  {
+    "name": "com/a/a/a/a/a.class",
+    "bytes": 152,
+    "crc32": "a5cf9164"
+  },
+  {
+    "name": "com/a/a/a/a/b.class",
+    "bytes": 170,
+    "crc32": "9b2bce02"
+  },
+  {
+    "name": "com/a/a/a/a/c.class",
+    "bytes": 152,
+    "crc32": "1137217d"
+  },
+  {
+    "name": "com/a/a/a/a/d.class",
+    "bytes": 106,
+    "crc32": "1b33a822"
+  },
+  {
+    "name": "com/a/a/a/b/a.class",
+    "bytes": 6719,
+    "crc32": "f776db9d"
+  },
+  {
+    "name": "com/a/a/a/b/b.class",
+    "bytes": 19416,
+    "crc32": "94de5c69"
+  },
+  {
+    "name": "com/a/a/a/b/c.class",
+    "bytes": 11201,
+    "crc32": "62e9dff4"
+  },
+  {
+    "name": "com/a/a/a/b/d.class",
+    "bytes": 106,
+    "crc32": "511dd8dc"
+  },
+  {
+    "name": "com/a/a/a/c/a.class",
+    "bytes": 1164,
+    "crc32": "1031004b"
+  },
+  {
+    "name": "com/a/a/a/c/b.class",
+    "bytes": 376,
+    "crc32": "b0a035b4"
+  },
+  {
+    "name": "com/a/a/a/c/c.class",
+    "bytes": 1797,
+    "crc32": "15f6298d"
+  },
+  {
+    "name": "com/a/a/a/c/d.class",
+    "bytes": 877,
+    "crc32": "ea5b5ce1"
+  },
+  {
+    "name": "com/a/a/a/c/e.class",
+    "bytes": 106,
+    "crc32": "68331539"
+  },
+  {
+    "name": "com/a/a/a/d/a.class",
+    "bytes": 10194,
+    "crc32": "cd3c76ad"
+  },
+  {
+    "name": "com/a/a/a/d/b.class",
+    "bytes": 12509,
+    "crc32": "405dd01a"
+  },
+  {
+    "name": "com/a/a/a/d/c.class",
+    "bytes": 1564,
+    "crc32": "8f8c0dc9"
+  },
+  {
+    "name": "com/a/a/a/d/d$a.class",
+    "bytes": 635,
+    "crc32": "50ed6f5c"
+  },
+  {
+    "name": "com/a/a/a/d/d.class",
+    "bytes": 1693,
+    "crc32": "b5c4660c"
+  },
+  {
+    "name": "com/a/a/a/d/e.class",
+    "bytes": 4107,
+    "crc32": "33fed81d"
+  },
+  {
+    "name": "com/a/a/a/e/a.class",
+    "bytes": 2327,
+    "crc32": "96587d4e"
+  },
+  {
+    "name": "com/a/a/a/e/b.class",
+    "bytes": 1897,
+    "crc32": "455ec651"
+  },
+  {
+    "name": "com/a/a/a/e/c$a.class",
+    "bytes": 1611,
+    "crc32": "0f43c04e"
+  },
+  {
+    "name": "com/a/a/a/e/c.class",
+    "bytes": 213,
+    "crc32": "a0507e0a"
+  },
+  {
+    "name": "com/a/a/a/e/d.class",
+    "bytes": 655,
+    "crc32": "ca2d1779"
+  },
+  {
+    "name": "com/a/a/a/e/e.class",
+    "bytes": 106,
+    "crc32": "fc6ff4c5"
+  },
+  {
+    "name": "com/a/a/a/f/a.class",
+    "bytes": 2091,
+    "crc32": "56815511"
+  },
+  {
+    "name": "com/a/a/a/f/b.class",
+    "bytes": 1288,
+    "crc32": "9572ad5c"
+  },
+  {
+    "name": "com/a/a/a/f/c$a.class",
+    "bytes": 804,
+    "crc32": "d6eefe13"
+  },
+  {
+    "name": "com/a/a/a/f/c.class",
+    "bytes": 3504,
+    "crc32": "97f7ff22"
+  },
+  {
+    "name": "com/a/a/a/f/d.class",
+    "bytes": 505,
+    "crc32": "973cb059"
+  },
+  {
+    "name": "com/a/a/a/f/e.class",
+    "bytes": 5638,
+    "crc32": "8dd8b3f3"
+  },
+  {
+    "name": "com/a/a/a/f/f.class",
+    "bytes": 534,
+    "crc32": "80619ad4"
+  },
+  {
+    "name": "com/a/a/a/f/g.class",
+    "bytes": 4513,
+    "crc32": "2dd5db3c"
+  },
+  {
+    "name": "com/a/a/a/f/h.class",
+    "bytes": 481,
+    "crc32": "7c9ec99c"
+  },
+  {
+    "name": "com/a/a/a/f/i.class",
+    "bytes": 448,
+    "crc32": "5ef836aa"
+  },
+  {
+    "name": "com/a/a/a/f/j.class",
+    "bytes": 8178,
+    "crc32": "35a686c3"
+  },
+  {
+    "name": "com/a/a/a/f/k.class",
+    "bytes": 1816,
+    "crc32": "5fbef1e6"
+  },
+  {
+    "name": "com/a/a/a/f/l.class",
+    "bytes": 5944,
+    "crc32": "f9bed118"
+  },
+  {
+    "name": "com/a/a/a/f/m.class",
+    "bytes": 7449,
+    "crc32": "3278b9a2"
+  },
+  {
+    "name": "com/a/a/a/f/n.class",
+    "bytes": 302,
+    "crc32": "081add6f"
+  },
+  {
+    "name": "com/a/a/a/f/o.class",
+    "bytes": 1837,
+    "crc32": "c96516de"
+  },
+  {
+    "name": "com/a/a/a/f/p.class",
+    "bytes": 3385,
+    "crc32": "cce4722a"
+  },
+  {
+    "name": "com/a/a/a/f/q.class",
+    "bytes": 4264,
+    "crc32": "588a8db5"
+  },
+  {
+    "name": "com/a/a/a/f/r.class",
+    "bytes": 4602,
+    "crc32": "a0e1c6d3"
+  },
+  {
+    "name": "com/a/a/a/f/b/a.class",
+    "bytes": 5303,
+    "crc32": "bab1c76d"
+  },
+  {
+    "name": "com/a/a/a/f/b/b.class",
+    "bytes": 4580,
+    "crc32": "d1567aa6"
+  },
+  {
+    "name": "com/a/a/a/f/b/c.class",
+    "bytes": 21823,
+    "crc32": "dc732996"
+  },
+  {
+    "name": "com/a/a/a/g/a.class",
+    "bytes": 8249,
+    "crc32": "698c7031"
+  },
+  {
+    "name": "com/a/a/a/g/b.class",
+    "bytes": 1338,
+    "crc32": "fe5cb371"
+  },
+  {
+    "name": "com/a/a/a/g/c.class",
+    "bytes": 3109,
+    "crc32": "f9c5e60e"
+  },
+  {
+    "name": "com/a/a/a/g/d.class",
+    "bytes": 1565,
+    "crc32": "8e79dc68"
+  },
+  {
+    "name": "com/a/a/a/g/e.class",
+    "bytes": 3352,
+    "crc32": "4b8634b4"
+  },
+  {
+    "name": "com/a/a/a/g/f.class",
+    "bytes": 2628,
+    "crc32": "ab31ecda"
+  },
+  {
+    "name": "com/a/a/a/g/g.class",
+    "bytes": 3839,
+    "crc32": "1d499cd7"
+  },
+  {
+    "name": "com/a/a/a/g/h.class",
+    "bytes": 1927,
+    "crc32": "6e33fcba"
+  },
+  {
+    "name": "com/a/a/a/g/i.class",
+    "bytes": 547,
+    "crc32": "09e83fb2"
+  },
+  {
+    "name": "com/a/a/a/g/j.class",
+    "bytes": 36646,
+    "crc32": "92992845"
+  },
+  {
+    "name": "com/a/a/a/g/k.class",
+    "bytes": 32512,
+    "crc32": "a325f42c"
+  },
+  {
+    "name": "com/a/a/a/g/l.class",
+    "bytes": 27371,
+    "crc32": "447c383d"
+  },
+  {
+    "name": "com/a/a/a/g/m.class",
+    "bytes": 44995,
+    "crc32": "224cc37c"
+  },
+  {
+    "name": "com/a/a/a/g/n.class",
+    "bytes": 25043,
+    "crc32": "773d0661"
+  },
+  {
+    "name": "com/a/a/a/g/a/a.class",
+    "bytes": 2037,
+    "crc32": "a002c9ed"
+  },
+  {
+    "name": "com/a/a/a/g/a/b.class",
+    "bytes": 1710,
+    "crc32": "ca25d07f"
+  },
+  {
+    "name": "com/a/a/a/g/a/c.class",
+    "bytes": 10447,
+    "crc32": "5bc19898"
+  },
+  {
+    "name": "com/a/a/a/g/a/d.class",
+    "bytes": 34386,
+    "crc32": "ee3581c0"
+  },
+  {
+    "name": "com/a/a/a/g/a/e.class",
+    "bytes": 108,
+    "crc32": "b39735ba"
+  },
+  {
+    "name": "com/a/a/a/g/o.class",
+    "bytes": 106,
+    "crc32": "3eba7f48"
+  },
+  {
+    "name": "com/a/a/a/L.class",
+    "bytes": 104,
+    "crc32": "6a32dba8"
+  },
+  {
+    "name": "com/a/a/a/h/a$a.class",
+    "bytes": 897,
+    "crc32": "7733b52b"
+  },
+  {
+    "name": "com/a/a/a/h/a.class",
+    "bytes": 14586,
+    "crc32": "ed743c79"
+  },
+  {
+    "name": "com/a/a/a/h/b$a.class",
+    "bytes": 743,
+    "crc32": "be133724"
+  },
+  {
+    "name": "com/a/a/a/h/b$b.class",
+    "bytes": 782,
+    "crc32": "565b989a"
+  },
+  {
+    "name": "com/a/a/a/h/b.class",
+    "bytes": 9194,
+    "crc32": "6c668928"
+  },
+  {
+    "name": "com/a/a/a/h/c.class",
+    "bytes": 659,
+    "crc32": "6e25cef8"
+  },
+  {
+    "name": "com/a/a/a/h/d.class",
+    "bytes": 754,
+    "crc32": "a648ad8c"
+  },
+  {
+    "name": "com/a/a/a/h/e.class",
+    "bytes": 592,
+    "crc32": "0e75d65d"
+  },
+  {
+    "name": "com/a/a/a/h/f.class",
+    "bytes": 647,
+    "crc32": "0b47a6e4"
+  },
+  {
+    "name": "com/a/a/a/h/g.class",
+    "bytes": 1490,
+    "crc32": "e29aa889"
+  },
+  {
+    "name": "com/a/a/a/h/h.class",
+    "bytes": 106,
+    "crc32": "33fd67dd"
+  },
+  {
+    "name": "com/a/a/a/i/a.class",
+    "bytes": 788,
+    "crc32": "90cbcd62"
+  },
+  {
+    "name": "com/a/a/a/i/b.class",
+    "bytes": 1084,
+    "crc32": "44eb5624"
+  },
+  {
+    "name": "com/a/a/a/i/c$a.class",
+    "bytes": 1168,
+    "crc32": "1d30ec31"
+  },
+  {
+    "name": "com/a/a/a/i/c.class",
+    "bytes": 938,
+    "crc32": "bccdbc74"
+  },
+  {
+    "name": "com/a/a/a/i/d.class",
+    "bytes": 106,
+    "crc32": "b9bcd10c"
+  },
+  {
+    "name": "com/a/a/a/j/a$a.class",
+    "bytes": 192,
+    "crc32": "d97291e1"
+  },
+  {
+    "name": "com/a/a/a/j/a.class",
+    "bytes": 3143,
+    "crc32": "9df6b839"
+  },
+  {
+    "name": "com/a/a/a/j/b.class",
+    "bytes": 2035,
+    "crc32": "2b32cc68"
+  },
+  {
+    "name": "com/a/a/a/j/c.class",
+    "bytes": 4323,
+    "crc32": "c7e67f29"
+  },
+  {
+    "name": "com/a/a/a/j/d.class",
+    "bytes": 1765,
+    "crc32": "c788f3ba"
+  },
+  {
+    "name": "com/a/a/a/j/e$a.class",
+    "bytes": 526,
+    "crc32": "a5597cd6"
+  },
+  {
+    "name": "com/a/a/a/j/e$b.class",
+    "bytes": 216,
+    "crc32": "3757a02a"
+  },
+  {
+    "name": "com/a/a/a/j/e$c.class",
+    "bytes": 538,
+    "crc32": "2e07cfab"
+  },
+  {
+    "name": "com/a/a/a/j/e.class",
+    "bytes": 5770,
+    "crc32": "bd8f4d30"
+  },
+  {
+    "name": "com/a/a/a/j/f.class",
+    "bytes": 222,
+    "crc32": "42c0bbfe"
+  },
+  {
+    "name": "com/a/a/a/j/g.class",
+    "bytes": 1186,
+    "crc32": "77076e00"
+  },
+  {
+    "name": "com/a/a/a/j/h.class",
+    "bytes": 159,
+    "crc32": "432792eb"
+  },
+  {
+    "name": "com/a/a/a/j/i.class",
+    "bytes": 1813,
+    "crc32": "2f8e0cb3"
+  },
+  {
+    "name": "com/a/a/a/j/j.class",
+    "bytes": 146,
+    "crc32": "443c23e3"
+  },
+  {
+    "name": "com/a/a/a/j/k.class",
+    "bytes": 7350,
+    "crc32": "f98a9754"
+  },
+  {
+    "name": "com/a/a/a/j/l.class",
+    "bytes": 6561,
+    "crc32": "313b00fe"
+  },
+  {
+    "name": "com/a/a/a/j/m.class",
+    "bytes": 2802,
+    "crc32": "9702aaeb"
+  },
+  {
+    "name": "com/a/a/a/j/n$a.class",
+    "bytes": 1930,
+    "crc32": "48873aa0"
+  },
+  {
+    "name": "com/a/a/a/j/n$b.class",
+    "bytes": 1601,
+    "crc32": "872ddc8e"
+  },
+  {
+    "name": "com/a/a/a/j/n$c.class",
+    "bytes": 1601,
+    "crc32": "ec4d3d10"
+  },
+  {
+    "name": "com/a/a/a/j/n$d.class",
+    "bytes": 768,
+    "crc32": "4f21b482"
+  },
+  {
+    "name": "com/a/a/a/j/n$e.class",
+    "bytes": 765,
+    "crc32": "c69d0294"
+  },
+  {
+    "name": "com/a/a/a/j/n.class",
+    "bytes": 1234,
+    "crc32": "c1b4803e"
+  },
+  {
+    "name": "com/a/a/a/j/o.class",
+    "bytes": 1571,
+    "crc32": "37b6847b"
+  },
+  {
+    "name": "com/a/a/a/j/p.class",
+    "bytes": 399,
+    "crc32": "7c6866e0"
+  },
+  {
+    "name": "com/a/a/a/j/q$a.class",
+    "bytes": 1244,
+    "crc32": "a8817d58"
+  },
+  {
+    "name": "com/a/a/a/j/q$b.class",
+    "bytes": 1125,
+    "crc32": "0638d46a"
+  },
+  {
+    "name": "com/a/a/a/j/q$c$a.class",
+    "bytes": 528,
+    "crc32": "3a1e81b8"
+  },
+  {
+    "name": "com/a/a/a/j/q$c.class",
+    "bytes": 1534,
+    "crc32": "9f2d2527"
+  },
+  {
+    "name": "com/a/a/a/j/q$d.class",
+    "bytes": 716,
+    "crc32": "fd69d633"
+  },
+  {
+    "name": "com/a/a/a/j/q$e.class",
+    "bytes": 905,
+    "crc32": "7f966cc3"
+  },
+  {
+    "name": "com/a/a/a/j/q$f.class",
+    "bytes": 720,
+    "crc32": "58fdc15a"
+  },
+  {
+    "name": "com/a/a/a/j/q$g.class",
+    "bytes": 329,
+    "crc32": "66204bb7"
+  },
+  {
+    "name": "com/a/a/a/j/q.class",
+    "bytes": 808,
+    "crc32": "991c0ef5"
+  },
+  {
+    "name": "com/a/a/a/j/r.class",
+    "bytes": 1187,
+    "crc32": "72d1f508"
+  },
+  {
+    "name": "com/a/a/a/j/s$a.class",
+    "bytes": 1560,
+    "crc32": "3d2e516f"
+  },
+  {
+    "name": "com/a/a/a/j/s.class",
+    "bytes": 2834,
+    "crc32": "1ae90d1f"
+  },
+  {
+    "name": "com/a/a/a/j/t.class",
+    "bytes": 9638,
+    "crc32": "a9db3f98"
+  },
+  {
+    "name": "com/a/a/a/j/u$a.class",
+    "bytes": 368,
+    "crc32": "35d9173c"
+  },
+  {
+    "name": "com/a/a/a/j/u.class",
+    "bytes": 1933,
+    "crc32": "53270d75"
+  },
+  {
+    "name": "com/a/a/a/j/v.class",
+    "bytes": 3875,
+    "crc32": "bb3ff9d4"
+  },
+  {
+    "name": "com/a/a/a/j/w.class",
+    "bytes": 106,
+    "crc32": "48aea1ec"
+  },
+  {
+    "name": "META-INF/FastDoubleParser-NOTICE",
+    "bytes": 1999,
+    "crc32": "d889df6c"
+  },
+  {
+    "name": "META-INF/thirdparty-LICENSE",
+    "bytes": 3047,
+    "crc32": "f319319f"
+  },
+  {
+    "name": "com/a/a/a/f/a/a.class",
+    "bytes": 702,
+    "crc32": "4084db26"
+  },
+  {
+    "name": "com/a/a/a/f/a/b.class",
+    "bytes": 641,
+    "crc32": "74cd6818"
+  },
+  {
+    "name": "com/a/a/a/f/a/c.class",
+    "bytes": 315,
+    "crc32": "e6d4c5a9"
+  },
+  {
+    "name": "com/a/a/a/f/a/d.class",
+    "bytes": 6900,
+    "crc32": "f9268f17"
+  },
+  {
+    "name": "com/a/a/a/f/a/e.class",
+    "bytes": 7493,
+    "crc32": "66912e43"
+  },
+  {
+    "name": "com/a/a/a/f/a/f.class",
+    "bytes": 7606,
+    "crc32": "956c6831"
+  },
+  {
+    "name": "com/a/a/a/f/a/g.class",
+    "bytes": 1512,
+    "crc32": "2f276094"
+  },
+  {
+    "name": "com/a/a/a/f/a/h.class",
+    "bytes": 1714,
+    "crc32": "a27fc624"
+  },
+  {
+    "name": "com/a/a/a/f/a/i.class",
+    "bytes": 12993,
+    "crc32": "2d3c0514"
+  },
+  {
+    "name": "com/a/a/a/f/a/j.class",
+    "bytes": 5548,
+    "crc32": "c9e0edba"
+  },
+  {
+    "name": "com/a/a/a/f/a/k.class",
+    "bytes": 2007,
+    "crc32": "c78c014b"
+  },
+  {
+    "name": "com/a/a/a/f/a/l.class",
+    "bytes": 3528,
+    "crc32": "c85295b6"
+  },
+  {
+    "name": "com/a/a/a/f/a/m$a.class",
+    "bytes": 3955,
+    "crc32": "568b641a"
+  },
+  {
+    "name": "com/a/a/a/f/a/m$b.class",
+    "bytes": 2028,
+    "crc32": "669c5122"
+  },
+  {
+    "name": "com/a/a/a/f/a/m.class",
+    "bytes": 10226,
+    "crc32": "56d19512"
+  },
+  {
+    "name": "com/a/a/a/f/a/n.class",
+    "bytes": 6324,
+    "crc32": "e54ca6b6"
+  },
+  {
+    "name": "com/a/a/a/f/a/o.class",
+    "bytes": 6457,
+    "crc32": "a40661f6"
+  },
+  {
+    "name": "com/a/a/a/f/a/p.class",
+    "bytes": 6702,
+    "crc32": "63e2cc2a"
+  },
+  {
+    "name": "com/a/a/a/f/a/q.class",
+    "bytes": 1131,
+    "crc32": "9049ebc5"
+  },
+  {
+    "name": "com/a/a/a/f/a/r.class",
+    "bytes": 4379,
+    "crc32": "a3b4a86d"
+  },
+  {
+    "name": "com/a/a/a/f/a/s.class",
+    "bytes": 4028,
+    "crc32": "9e705e47"
+  },
+  {
+    "name": "com/a/a/a/f/a/t.class",
+    "bytes": 4322,
+    "crc32": "5ccf1c9a"
+  },
+  {
+    "name": "com/a/a/a/f/a/u.class",
+    "bytes": 1638,
+    "crc32": "998bca94"
+  },
+  {
+    "name": "com/a/a/a/f/a/v.class",
+    "bytes": 1058,
+    "crc32": "ed62fb69"
+  },
+  {
+    "name": "com/a/a/a/f/a/w.class",
+    "bytes": 923,
+    "crc32": "ad9e1f6b"
+  },
+  {
+    "name": "com/a/a/a/f/a/x.class",
+    "bytes": 1051,
+    "crc32": "88e10e22"
+  },
+  {
+    "name": "com/a/a/a/f/a/y.class",
+    "bytes": 1180,
+    "crc32": "93e5f39a"
+  },
+  {
+    "name": "com/a/a/a/f/a/z.class",
+    "bytes": 1014,
+    "crc32": "fb830014"
+  },
+  {
+    "name": "com/a/a/a/f/a/A.class",
+    "bytes": 877,
+    "crc32": "ec394732"
+  },
+  {
+    "name": "com/a/a/a/f/a/B.class",
+    "bytes": 987,
+    "crc32": "ac2037d9"
+  },
+  {
+    "name": "com/a/a/a/f/a/C.class",
+    "bytes": 1182,
+    "crc32": "0b83133b"
+  },
+  {
+    "name": "com/a/a/a/f/a/D.class",
+    "bytes": 1929,
+    "crc32": "cd35ec83"
+  },
+  {
+    "name": "com/a/a/a/f/a/E.class",
+    "bytes": 1895,
+    "crc32": "6809450e"
+  },
+  {
+    "name": "com/a/a/a/f/a/F.class",
+    "bytes": 2028,
+    "crc32": "c8a7045f"
+  },
+  {
+    "name": "com/a/a/a/f/a/G.class",
+    "bytes": 108,
+    "crc32": "e28b15db"
+  },
+  {
+    "name": "META-INF/services/io.grpc.NameResolverProvider",
+    "bytes": 79,
+    "crc32": "35ccdb65"
+  },
+  {
+    "name": "META-INF/services/io.grpc.ServerProvider",
+    "bytes": 34,
+    "crc32": "0786d0b0"
+  },
+  {
+    "name": "META-INF/services/io.grpc.LoadBalancerProvider",
+    "bytes": 156,
+    "crc32": "44749e69"
+  },
+  {
+    "name": "META-INF/services/com.fasterxml.jackson.core.JsonFactory",
+    "bytes": 39,
+    "crc32": "b3197263"
+  },
+  {
+    "name": "META-INF/services/reactor.blockhound.integration.BlockHoundIntegration",
+    "bytes": 672,
+    "crc32": "c3e65d07"
+  },
+  {
+    "name": "META-INF/services/io.grpc.ManagedChannelProvider",
+    "bytes": 73,
+    "crc32": "b26ee276"
+  }
+]

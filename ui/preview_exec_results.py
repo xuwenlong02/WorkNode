@@ -26,52 +26,77 @@ def fence_keys(blocks):
 class ExecutionResult:
     scope: tuple
     anchor: tuple | None
+    slot: tuple
     result_id: str = field(default_factory=lambda: 'result-' + uuid.uuid4().hex)
     job_id: str = ''
     state: str = 'exec-running'
     status: str = '⏳ 运行中…'
     output: str = ''
     path: str = ''
+    custom: bool = False     # 状态行由执行器给出（如「✅ HTTP 200」），收尾时不换成 exit N
     callbacks: list = field(default_factory=list)
 
 
 class PreviewExecutionResults:
-    """Keep one result per fence; active reruns share the existing process."""
+    """Tagged lessons share a display slot; each live job keeps its own state."""
 
     def __init__(self, runner, changed, removed):
         self.runner, self.changed, self.removed = runner, changed, removed
         self.results, self.jobs = {}, {}
 
-    def run(self, scope, blocks, terminal, command, source_index=None, on_finished=None):
+    def run(self, scope, blocks, terminal, command, source_index=None, on_finished=None, payload=None):
         anchors = fence_keys(blocks)
         if source_index is not None and not 0 <= source_index < len(anchors):
             return False
         anchor = anchors[source_index] if source_index is not None else None
-        slot = (scope, ('fence', anchor) if anchor is not None else
-                ('command', terminal, _command_key(command)))
-        result = self.results.get(slot)
+        block = blocks[source_index] if source_index is not None else {}
+        shared = bool(block.get('lesson_owner') and block.get('tag'))
+        if shared:
+            key = ('lesson-tags',)
+        elif anchor is not None:
+            key = ('fence', anchor)
+        else:
+            key = ('command', terminal, _command_key(command))
+        slot = (scope, key)
+        previous = result = self.results.get(slot)
+        if shared and (result is None or result.anchor != anchor):
+            result = next((job for job in self.jobs.values()
+                           if job.slot == slot and job.anchor == anchor), None)
         if result is None or not result.job_id:
-            job_id = self.runner.run(terminal, command)
+            # payload 只在围栏自己带了执行器参数时才有；不传就不动 runner.run 的旧签名
+            job_id = (self.runner.run(terminal, command, payload) if payload is not None
+                      else self.runner.run(terminal, command))
             if not job_id:
                 return False
-            if result is None:
-                result = self.results[slot] = ExecutionResult(scope, anchor)
+            result = ExecutionResult(scope, anchor, slot)
+            if previous is not None:
+                result.result_id = previous.result_id
             result.job_id = job_id
-            result.state = 'exec-running'
             result.status = '⏳ 运行中…' if self.runner.current_job_id() == job_id else '⏳ 排队中…'
-            result.output = result.path = ''
             self.jobs[job_id] = result
+        self.results[slot] = result
         if on_finished is not None:
             result.callbacks.append(on_finished)
-        self.changed(result)
+        self._publish(result)
         return True
+
+    def _publish(self, result):
+        if self.results.get(result.slot) is result:
+            self.changed(result)
 
     def output(self, job_id, snapshot):
         result = self.jobs.get(job_id)
         if result is not None:
             result.output = snapshot
             result.status = '⏳ 运行中…'
-            self.changed(result)
+            result.custom = False
+            self._publish(result)
+
+    def set_status(self, job_id, status):
+        """记下执行器给出的状态行（如「✅ HTTP 200」），这次作业收尾时沿用。"""
+        result = self.jobs.get(job_id)
+        if result is not None and status:
+            result.status, result.custom = status, True
 
     def finish(self, job_id, code, path):
         result = self.jobs.pop(job_id, None)
@@ -82,11 +107,14 @@ class PreviewExecutionResults:
         if code == _STOPPED_EXIT:
             result.state, result.status = 'exec-stopped', '⏹ 已停止'
         elif code == 0:
-            result.state, result.status = 'exec-ok', '✅ exit 0'
+            result.state = 'exec-ok'
+            result.status = result.status if result.custom else '✅ exit 0'
         else:
-            result.state, result.status = 'exec-err', f'❌ exit {code}'
+            result.state = 'exec-err'
+            result.status = result.status if result.custom else f'❌ exit {code}'
+        result.custom = False
         callbacks, result.callbacks = result.callbacks, []
-        self.changed(result)
+        self._publish(result)
         for callback in callbacks:
             try:
                 callback(code, path)

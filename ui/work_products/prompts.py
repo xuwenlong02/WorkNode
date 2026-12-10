@@ -1,20 +1,16 @@
-"""工作产出三页 AI 生成提示词装配（纯函数，零 Qt）。
+"""工作产出提示词：明确任务尊重用户指定范围，未指定任务时使用各页生成规则。
 
-三页共用骨架 = 头部（目标目录 + 可写范围）/ 用户指引（仅用户在「AI 协助」
-悬浮窗里填了说明时注入，优先级最高）/ 素材收集 / 需求输入（仅设计页，
-宿主代读 requirements 目录正文直接注入）/ 绘图规则（archify 就绪态二选一）/
-本页内容要求 / 通用约束。``build_doc_prompt`` 的 archify 参数来自
-``core.integrations.archify.cached_status()``（None = 未预热，按未就绪降级
-纯 Mermaid 段）；``user_note`` 来自「AI 协助」悬浮窗
-（``AIAssistant.request_execution``，见 doc_page._on_generate）。
-
-``KIND_TITLES`` 是三页标题的单一事实源（doc_page 的页面标题也从这里取）。
+纯函数，零 Qt。设计页附带需求参考；默认生成按 archify 就绪状态选择绘图规则。
+怎么写（行文、不重复、配图）的规则来自 ``core.documents.doc_style``（默认文本在
+config/doc_style.yaml，项目可覆盖），各页共用。
 """
 
 import os
 
 from core.ai_module.constants import clip_to_tokens
-from core.project.product_documents import product_documents_dir
+from core.documents.doc_style import prompt_sections
+from core.documents.file_tasks import document_checks
+from core.project.product_documents import legacy_documents_dir, product_documents_dir
 from core.markdown.diagram_examples import DIAGRAM_GUIDANCE
 
 KIND_TITLES = {
@@ -78,6 +74,10 @@ def _materials(kind: str, project_dir: str, docs_dir: str) -> str:
 2. Read {project_dir}/.worknode/schedule.md 了解当前计划与进度。
 3. Glob {docs_dir}/*.md 列出既有文档并逐篇 Read。
 4. 先阅读并保留既有有效内容，在目标文档内增量完善（Edit 局部修改）。"""]
+    legacy = legacy_documents_dir(project_dir, kind)
+    if os.path.isdir(legacy) and os.path.normcase(legacy) != os.path.normcase(docs_dir):
+        parts.append(f"""   旧位置 {legacy}/ 里如有以前生成的文档，也读一遍作为参考；
+   新内容只写进 {docs_dir}/，不要改旧位置里的文件。""")
     if kind == "design":
         parts.append(f"""   只写 {DESIGN_FILENAME}，架构、接口、数据模型、时序、错误处理均在该文件内；
    目录为空时创建该文件，不按主题新建其他 Markdown 文件。""")
@@ -97,21 +97,6 @@ def _list_requirements(project_dir: str) -> list[str]:
     if not os.path.isdir(req_dir):
         return []
     return sorted(n for n in os.listdir(req_dir) if n.endswith(".md"))
-
-
-def _user_note_section(note: str) -> str:
-    """用户指引段：生成前对话框里用户输入的简单描述。
-
-    用户拍板「点击 AI 生成时弹出对话框，输入简单描述告诉 AI 怎么找需求
-    文档和参考资料」——这段话随本次 run 注入，优先级最高：用户指明的
-    位置先于常规素材步骤被读。
-    """
-    return f"""## 用户指引（本次生成前用户给的说明，优先遵循）
-
-{note.strip()}
-
-- 用户指明的需求文档/参考资料位置优先于下方「素材收集」步骤——先按指路
-  Read，再回到常规素材；两者冲突时以本段为准。"""
 
 
 def requirements_summary(project_dir: str) -> str:
@@ -190,12 +175,16 @@ def _diagram_rules(archify, diagrams_dir: str) -> str:
 
 {_ARCHIFY_FENCE}
 
-5. 小型示意图（≤8 节点）可直接用 Mermaid 内联（```mermaid 围栏）。"""
-    return DIAGRAM_GUIDANCE+'\n\n'+"""## 绘图规则（archify 未就绪，全部图用 Mermaid 表达）
+5. 小型示意图（≤8 节点）可直接用 Mermaid 内联（```mermaid 围栏）。
+
+画哪些图、每张画多大，按下方「写作与配图规范」：一张图只表达一个意思，不为凑数配图。"""
+    from core.documents.doc_style import LIMITS
+    return DIAGRAM_GUIDANCE+'\n\n'+f"""## 绘图规则（archify 未就绪，全部图用 Mermaid 表达）
 
 - 图直接写在文档正文的 ```mermaid 围栏里（flowchart / sequenceDiagram /
   stateDiagram-v2 / erDiagram 等，按图型选语法）。
-- 单图节点 ≤30，超出拆成多张图。
+- 单图节点 ≤{LIMITS['diagram_nodes']}、连线 ≤{LIMITS['diagram_edges']}；超出拆成「总览 + 细节」，不硬塞进一张图。
+- 画哪些图、每张画多大，按下方「写作与配图规范」：一张图只表达一个意思，不为凑数配图。
 - 语法必须可渲染：节点 id 用 ASCII，中文标签放进方括号或引号。"""
 
 
@@ -209,17 +198,16 @@ def _kind_rules(kind: str) -> str:
 - 功能规格表（功能 · 输入 · 处理 · 输出 · 优先级）
 - 非功能需求（可度量的指标）
 - 术语表
-- 至少一张业务流程图；有状态流转时补状态图"""
+- 业务主流程用一张业务流程图表达；有状态流转时再加一张状态图，不为凑数配图"""
     if kind == "design":
         return """## 本页内容要求
 
-- 模块划分与依赖关系
+- 模块划分与依赖关系（一张架构总览图；各模块的细节用文字，不再各画一张）
 - 接口契约（参数、返回值、异常）
-- 数据模型（用 ER 图表达）
-- 关键链路时序图（至少一条主流程）
+- 数据模型（实体多且有关联时用一张 ER 图，否则用表或列表）
+- 关键链路时序图（主流程一张；其它链路确有必要再各一张）
 - 错误处理与降级策略
-- 部署视图（如适用）
-- 架构图与模块依赖图是本页核心，必须成图"""
+- 部署视图（如适用）"""
     return f"""## 本页内容要求
 
 - 必产 changes.md：修改/新增清单，每项含 文件路径 · 目的 · 影响面，按主题分组。
@@ -233,21 +221,25 @@ def _kind_rules(kind: str) -> str:
 
 
 def build_doc_prompt(kind: str, project_dir: str, project_name: str = "",
-                     archify: dict | None = None, user_note: str = "") -> str:
+                     archify: dict | None = None, user_note: str = "", current_file: str = "") -> str:
     """装配三页共用的生成提示词。
 
     archify = ``archify_status()`` 结果 dict（ok=True 注入 archify 段）；
-    None 或 ok=False 降级为纯 Mermaid 段。user_note = 生成前对话框里
-    用户填的说明（空/纯空白不注入用户指引段，走常规骨架）。
+    None 或 ok=False 降级为纯 Mermaid 段。user_note 非空时采用通用文件任务，
+    用户点名的文件优先于本页默认输出规则。
     """
     docs_dir = product_documents_dir(project_dir, kind)
     diagrams_dir = os.path.join(project_dir, ".worknode", "diagrams")
+    if user_note.strip():
+        from core.documents.file_tasks import build_file_task_prompt
+        target = os.path.join(docs_dir, DESIGN_FILENAME) if kind == 'design' else docs_dir
+        task = build_file_task_prompt(project_dir, user_note, current_file=current_file, default_output=target)
+        if kind == 'design':
+            task += '\n\n以下需求仅作设计相关任务的参考，不扩大用户指定的修改范围。\n' + _requirements_section(project_dir)
+        return task
     sections = [
         _header(kind, project_dir, project_name, docs_dir, diagrams_dir),
     ]
-    if user_note and user_note.strip():
-        # 用户指引紧跟头部（先见用户指路，再走常规素材步骤）
-        sections.append(_user_note_section(user_note))
     sections.append(_materials(kind, project_dir, docs_dir))
     if kind == "design":
         # 需求正文注入（用户拍板「至少要告诉它需求是什么」）——材料段之后、
@@ -258,4 +250,16 @@ def build_doc_prompt(kind: str, project_dir: str, project_name: str = "",
         _kind_rules(kind),
         _footer(kind),
     ]
+    # 怎么写放在最后（交付前逐条自查）：前面的段只交代写哪些章节、文件放哪，
+    # 不说怎么写——模型就按默认习惯铺开（2026-12-02 用户报：太宽泛、太啰嗦、图多而乱）
+    sections += prompt_sections(project_dir)
+    sections.append(_existing_document_check(kind, docs_dir))
     return "\n\n".join(s for s in sections if s)
+
+
+def _existing_document_check(kind: str, docs_dir: str) -> str:
+    """目标文档已经存在时，附上它的「文档体检」——增量完善时先看见已有的重复和超限的图。"""
+    if kind != "design":
+        return ""
+    return document_checks([os.path.join(docs_dir, DESIGN_FILENAME)],
+                           heading="## 现有文档体检（增量完善时一并处理；宿主自动统计）")

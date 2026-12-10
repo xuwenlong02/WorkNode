@@ -1,0 +1,432 @@
+{
+  "evidence_id": "ev_3d03a7a5b13a4e1ca54b43fd8dede49d66a89404640e1d524286fc76b7034316",
+  "subject": {
+    "name": "df_auction_r",
+    "digest": {
+      "sha256": "b31eafd5068b450929133365f071fc2d0dedc7a8a5b80f9c81da44ce4008290c"
+    },
+    "local_path": "/mnt/e/WorkBuddy/df_auction_r",
+    "format": "elf",
+    "architecture": "x86"
+  },
+  "provider": {
+    "id": "rea-workflow",
+    "name": "REA composed investigation workflow",
+    "version": "1"
+  },
+  "analysis_profile": {
+    "provider": {
+      "id": "rea-workflow",
+      "name": "REA composed investigation workflow",
+      "version": "1"
+    },
+    "parameters": {
+      "upstream_analysis_profile": {
+        "provider": {
+          "id": "ghidra",
+          "name": "Ghidra",
+          "version": "12.1.4"
+        },
+        "parameters": {
+          "target_kind": "executable",
+          "target_format": "elf",
+          "architecture": "x86",
+          "available_architectures": [
+            "x86"
+          ],
+          "import_mode": "ephemeral-source-immutable",
+          "annotation_policy": "atomic-function-entry-metadata-v1",
+          "load_image_observations": "source-mappings-entry-context-v2",
+          "function_body_evidence": "complete-inclusive-ranges-v1",
+          "function_references": "complete-body-and-entry-reference-manager-v2",
+          "call_relationship_coverage": "function-body-call-coverage-v5",
+          "function_dossier_coverage": "observed-facets-and-call-relationships-v1",
+          "string_inventory_evidence": "defined-data-coverage-v1",
+          "location_resolution": "explicit-address-exact-entry-symbol-first-v3",
+          "procedure_file_offset_resolution": "address-first-unique-target-source-mapping-v2",
+          "instruction_flow_evidence": "decoded-return-pcode-v1",
+          "instruction_references": "exact-address-incoming-v1",
+          "function_boundary_observations": "ghidra-function-boundary-limitations-v3",
+          "no_return_repair": "returning-imports-decoded-return-v2",
+          "process_launch": "inspected-jvm-launch-support-v1",
+          "jump_table_evidence": "typed-case-default-blocks-v1",
+          "decompiler_jump_loads": true,
+          "loader": "auto-from-header",
+          "language_id": "auto-from-header",
+          "compiler_spec_id": "auto-default",
+          "analyzer_preset": "ghidra-default"
+        },
+        "digest": "922e8ba12b461e6f84486b4de612756af15604ee3d88a0d186d863682d9a1d9b"
+      },
+      "workflow_revision": 3
+    },
+    "digest": "17aa68540680ceb3013f2c9df9deaf96d644ab5ee45b969a1609b4de5c790405"
+  },
+  "predicate_type": "rea.analysis",
+  "operation": "binary_overview",
+  "parameters": {},
+  "raw_result": null,
+  "normalized_result": {
+    "document": "target-b31eafd5068b.bin",
+    "image_base": "0x8048000",
+    "segments": [
+      {
+        "name": "segment_2.1",
+        "start": "0x8048000",
+        "end": "0x8048154",
+        "length": 340,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".interp",
+        "start": "0x8048154",
+        "end": "0x8048167",
+        "length": 19,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".note.ABI-tag",
+        "start": "0x8048168",
+        "end": "0x8048188",
+        "length": 32,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".gnu.hash",
+        "start": "0x8048188",
+        "end": "0x8048c5c",
+        "length": 2772,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".dynsym",
+        "start": "0x8048c5c",
+        "end": "0x804b30c",
+        "length": 9904,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".dynstr",
+        "start": "0x804b30c",
+        "end": "0x804e4b9",
+        "length": 12717,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".gnu.version",
+        "start": "0x804e4ba",
+        "end": "0x804e990",
+        "length": 1238,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".gnu.version_r",
+        "start": "0x804e990",
+        "end": "0x804eac0",
+        "length": 304,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".rel.dyn",
+        "start": "0x804eac0",
+        "end": "0x804f5b8",
+        "length": 2808,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".rel.plt",
+        "start": "0x804f5b8",
+        "end": "0x804fde0",
+        "length": 2088,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".init",
+        "start": "0x804fde0",
+        "end": "0x804fdf7",
+        "length": 23,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".plt",
+        "start": "0x804fdf8",
+        "end": "0x8050e58",
+        "length": 4192,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".text",
+        "start": "0x8050e60",
+        "end": "0x81511fc",
+        "length": 1049500,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".fini",
+        "start": "0x81511fc",
+        "end": "0x8151218",
+        "length": 28,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".rodata",
+        "start": "0x8151220",
+        "end": "0x823cd48",
+        "length": 965416,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".eh_frame_hdr",
+        "start": "0x823cd48",
+        "end": "0x823cd50",
+        "length": 8,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".eh_frame",
+        "start": "0x823cd50",
+        "end": "0x827bc14",
+        "length": 257732,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".gcc_except_table",
+        "start": "0x827bc14",
+        "end": "0x827f320",
+        "length": 14092,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".ctors",
+        "start": "0x8280320",
+        "end": "0x8280434",
+        "length": 276,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".dtors",
+        "start": "0x8280434",
+        "end": "0x828043c",
+        "length": 8,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".jcr",
+        "start": "0x828043c",
+        "end": "0x8280440",
+        "length": 4,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".data.rel.ro",
+        "start": "0x8280440",
+        "end": "0x828236c",
+        "length": 7980,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".dynamic",
+        "start": "0x828236c",
+        "end": "0x828245c",
+        "length": 240,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".got",
+        "start": "0x828245c",
+        "end": "0x82829c0",
+        "length": 1380,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".got.plt",
+        "start": "0x82829c0",
+        "end": "0x8282de0",
+        "length": 1056,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".data",
+        "start": "0x8282de0",
+        "end": "0x82c9610",
+        "length": 288816,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".bss",
+        "start": "0x82c9620",
+        "end": "0x82d0734",
+        "length": 28948,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": "EXTERNAL",
+        "start": "0x82d1000",
+        "end": "0x82d1418",
+        "length": 1048,
+        "image_base": "0x8048000",
+        "address_space": "ram"
+      },
+      {
+        "name": ".comment",
+        "start": ".comment:0x0",
+        "end": ".comment:0xe3",
+        "length": 227,
+        "image_base": "0x8048000",
+        "address_space": ".comment"
+      },
+      {
+        "name": ".debug_abbrev",
+        "start": ".debug_abbrev:0x0",
+        "end": ".debug_abbrev:0x2aced",
+        "length": 175341,
+        "image_base": "0x8048000",
+        "address_space": ".debug_abbrev"
+      },
+      {
+        "name": ".debug_aranges",
+        "start": ".debug_aranges:0x0",
+        "end": ".debug_aranges:0xc1a8",
+        "length": 49576,
+        "image_base": "0x8048000",
+        "address_space": ".debug_aranges"
+      },
+      {
+        "name": ".debug_info",
+        "start": ".debug_info:0x0",
+        "end": ".debug_info:0x52350a",
+        "length": 5387530,
+        "image_base": "0x8048000",
+        "address_space": ".debug_info"
+      },
+      {
+        "name": ".debug_line",
+        "start": ".debug_line:0x0",
+        "end": ".debug_line:0x6ac27",
+        "length": 437287,
+        "image_base": "0x8048000",
+        "address_space": ".debug_line"
+      },
+      {
+        "name": ".debug_loc",
+        "start": ".debug_loc:0x0",
+        "end": ".debug_loc:0x60509",
+        "length": 394505,
+        "image_base": "0x8048000",
+        "address_space": ".debug_loc"
+      },
+      {
+        "name": ".debug_pubnames",
+        "start": ".debug_pubnames:0x0",
+        "end": ".debug_pubnames:0xbb7b1",
+        "length": 767921,
+        "image_base": "0x8048000",
+        "address_space": ".debug_pubnames"
+      },
+      {
+        "name": ".debug_pubtypes",
+        "start": ".debug_pubtypes:0x0",
+        "end": ".debug_pubtypes:0x3a0c4",
+        "length": 237764,
+        "image_base": "0x8048000",
+        "address_space": ".debug_pubtypes"
+      },
+      {
+        "name": ".debug_ranges",
+        "start": ".debug_ranges:0x0",
+        "end": ".debug_ranges:0xc748",
+        "length": 51016,
+        "image_base": "0x8048000",
+        "address_space": ".debug_ranges"
+      },
+      {
+        "name": ".debug_str",
+        "start": ".debug_str:0x0",
+        "end": ".debug_str:0x11fc5f",
+        "length": 1178719,
+        "image_base": "0x8048000",
+        "address_space": ".debug_str"
+      },
+      {
+        "name": ".shstrtab",
+        "start": ".shstrtab:0x0",
+        "end": ".shstrtab:0x187",
+        "length": 391,
+        "image_base": "0x8048000",
+        "address_space": ".shstrtab"
+      },
+      {
+        "name": ".strtab",
+        "start": ".strtab:0x0",
+        "end": ".strtab:0x92077",
+        "length": 598135,
+        "image_base": "0x8048000",
+        "address_space": ".strtab"
+      },
+      {
+        "name": ".symtab",
+        "start": ".symtab:0x0",
+        "end": ".symtab:0x492c0",
+        "length": 299712,
+        "image_base": "0x8048000",
+        "address_space": ".symtab"
+      },
+      {
+        "name": "_elfSectionHeaders",
+        "start": "_elfSectionHeaders:0x0",
+        "end": "_elfSectionHeaders:0x668",
+        "length": 1640,
+        "image_base": "0x8048000",
+        "address_space": "_elfSectionHeaders"
+      }
+    ],
+    "segment_count": 42,
+    "procedure_count": 8158,
+    "string_count": 13969
+  },
+  "confidence": "derived",
+  "authority": "shipped-artifact",
+  "environment": null,
+  "limitations": [
+    "Derived by an REA composed workflow.",
+    "A headless Ghidra session contains exactly one imported Program, unlike Hopper's multi-document GUI session.",
+    "Cancelling an active Ghidra request terminates its ephemeral database and discards session annotations. The selected target remains open; the next provider query imports the original artifact again.",
+    "Charset is reported, while a non-missing terminator cannot distinguish a present terminator from a fixed or Pascal layout.",
+    "Default-space addresses use lowercase 0x-prefixed hexadecimal; other address spaces use <percent-encoded-space>:0x<hex>.",
+    "External functions and local thunks are distinct; procedure metadata identifies both and preserves a thunk target when Ghidra resolves one.",
+    "Memory-block end addresses are exclusive; permissions come from Ghidra MemoryBlock flags rather than inference from section names.",
+    "Only Ghidra-defined string Data is observed; packed or undefined string bytes may be absent. Completeness applies to that inventory, and an empty search does not establish that text is absent from the artifact. If an address is known, use read_bytes and xrefs to inspect bytes and references.",
+    "The imported Program and temporary project are ephemeral and deleted on close. Annotation operations edit session database metadata; original executable bytes are never written.",
+    "The session serves operations only after Ghidra reports default auto-analysis complete; incomplete analysis does not expose partial results."
+  ],
+  "relationship_coverage": null,
+  "locations": [],
+  "evidence_links": []
+}

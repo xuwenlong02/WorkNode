@@ -48,7 +48,7 @@ public final class HarmonyMirrorBridge {
     private static JSONObject mergeInput(JSONObject previous, JSONObject next) {
         String type=next.getString("type");
         if (!Objects.equals(type,previous.getString("type"))) return null;
-        if ("touch_move".equals(type)) return next;
+        if ("touch_move".equals(type) || "mouse_hover".equals(type)) return next;
         if (!"text".equals(type)) return null;
         String left=previous.getString("text"),right=next.getString("text");
         if (left==null || right==null) return null;
@@ -291,9 +291,12 @@ public final class HarmonyMirrorBridge {
                     y=geometry.sourceY(y);
                 }
                 switch (type) {
+                    case "barrier" -> packet(4,JSON.toJSONBytes(Map.of(
+                        "request_id",cmd.getString("request_id"),"ok",true)));
                     case "touch_down" -> current.onTouchDown(x,y);
                     case "touch_move" -> current.onTouchMove(x,y);
                     case "touch_up" -> current.onTouchUp(x,y);
+                    case "mouse_hover" -> current.onMouseMove(null,x,y);
                     case "mouse_down" -> current.onMouseDown(cmd.getString("button"),x,y);
                     case "mouse_move" -> current.onMouseMove(cmd.getString("button"),x,y);
                     case "mouse_up" -> current.onMouseUp(cmd.getString("button"),x,y);

@@ -1,0 +1,124 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"evidence_id\":\"ev_40dc9788a7f8e3ba79a0bf752ff52d603e902e7bca81318e89b346b2fd58ca2a\",\"subject\":{\"name\":\"transport_java_proto.jar\",\"digest\":{\"sha256\":\"6f51e46cb610781c1bd1b5b0459006c65ce22d0389268cd126980de5fded29db\"},\"local_path\":\"D:/ProgramData/Android Studio/plugins/android/lib/transport_java_proto.jar\",\"format\":\"zip\",\"architecture\":null},\"provider\":{\"id\":\"rea-analysis-view\",\"name\":\"REA analysis view projection\",\"version\":\"1\"},\"analysis_profile\":null,\"predicate_type\":\"rea.analysis-view\",\"operation\":\"inspect_analysis_view\",\"parameters\":{\"parent_evidence_id\":\"ev_60e8a5f75654d96012f3f17a4fe717986998837481e17c94eb3cf4c7c622a4ec\",\"view\":{\"kind\":\"summary\"}},\"raw_result\":null,\"normalized_result\":{\"kind\":\"summary\",\"view\":{\"kind\":\"summary\"},\"parent_evidence_id\":\"ev_60e8a5f75654d96012f3f17a4fe717986998837481e17c94eb3cf4c7c622a4ec\",\"parent_operation\":\"inspect_artifact\",\"parent_digest\":\"60e8a5f75654d96012f3f17a4fe717986998837481e17c94eb3cf4c7c622a4ec\",\"view_digest\":\"c336e5392983544cb1d8b8eb8d746ae57959d9acb3b89c02bf1cd852d42d4ed8\",\"artifact\":{\"path\":\"D:/ProgramData/Android Studio/plugins/android/lib/transport_java_proto.jar\",\"sha256\":\"6f51e46cb610781c1bd1b5b0459006c65ce22d0389268cd126980de5fded29db\"},\"coverage\":{\"status\":\"complete-within-view\",\"examined\":4682,\"total\":4682,\"next_offset\":null,\"exhausted\":true},\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"unknowns\":[\"Inventory does not establish application runtime behavior or complete format-specific analysis.\"],\"summary\":{\"manifest\":{\"manifest_id\":\"agm_c3adfd209ab25b6ec326ef1b15af2bec303aad239fd83a39bfd951b3839aaa2a\",\"root_artifact_id\":\"art_dcf90b965a670ad9d2314318257867c221145e91df44bfacded93ca2e2300ef4\",\"root_sha256\":\"6f51e46cb610781c1bd1b5b0459006c65ce22d0389268cd126980de5fded29db\",\"root_format\":\"zip\",\"graph_sha256\":\"1f06fd3492e7b7304d50da3f16af47bcea42b5de52e658b709bd1acbb9a2b270\",\"node_count\":1561,\"occurrence_count\":1561,\"edge_count\":1560},\"available_counts\":{\"nodes\":1561,\"occurrences\":1561,\"edges\":1560,\"integrity_contradictions\":0},\"observed_entry_kind_counts\":{\"file\":1547,\"directory\":14,\"symlink\":0,\"slice\":0},\"source_complete\":true,\"inventory_evidence_ids\":[\"ev_eb5aaaf141ed97c4519b49f400314540c59490d18d7775e49e7eb82fea84030e\"],\"inspection\":{\"coverage\":{\"status\":\"complete-within-substeps\",\"substeps_completed\":1,\"observations_retained\":1,\"observations_omitted\":0,\"hypotheses_retained\":0,\"hypotheses_omitted\":0,\"unexplored_branches_retained\":0,\"unexplored_branches_omitted\":0,\"next_probes_retained\":0,\"next_probes_omitted\":0},\"unexplored_branches\":[]},\"limitation_count\":2}},\"confidence\":\"derived\",\"authority\":\"shipped-artifact\",\"environment\":null,\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"relationship_coverage\":null,\"locations\":[{\"kind\":\"artifact-path\",\"path\":\"D:/ProgramData/Android Studio/plugins/android/lib/transport_java_proto.jar\"}],\"evidence_links\":[\"ev_60e8a5f75654d96012f3f17a4fe717986998837481e17c94eb3cf4c7c622a4ec\"]}"
+    }
+  ],
+  "structuredContent": {
+    "evidence_id": "ev_40dc9788a7f8e3ba79a0bf752ff52d603e902e7bca81318e89b346b2fd58ca2a",
+    "subject": {
+      "name": "transport_java_proto.jar",
+      "digest": {
+        "sha256": "6f51e46cb610781c1bd1b5b0459006c65ce22d0389268cd126980de5fded29db"
+      },
+      "local_path": "D:/ProgramData/Android Studio/plugins/android/lib/transport_java_proto.jar",
+      "format": "zip",
+      "architecture": null
+    },
+    "provider": {
+      "id": "rea-analysis-view",
+      "name": "REA analysis view projection",
+      "version": "1"
+    },
+    "analysis_profile": null,
+    "predicate_type": "rea.analysis-view",
+    "operation": "inspect_analysis_view",
+    "parameters": {
+      "parent_evidence_id": "ev_60e8a5f75654d96012f3f17a4fe717986998837481e17c94eb3cf4c7c622a4ec",
+      "view": {
+        "kind": "summary"
+      }
+    },
+    "raw_result": null,
+    "normalized_result": {
+      "kind": "summary",
+      "view": {
+        "kind": "summary"
+      },
+      "parent_evidence_id": "ev_60e8a5f75654d96012f3f17a4fe717986998837481e17c94eb3cf4c7c622a4ec",
+      "parent_operation": "inspect_artifact",
+      "parent_digest": "60e8a5f75654d96012f3f17a4fe717986998837481e17c94eb3cf4c7c622a4ec",
+      "view_digest": "c336e5392983544cb1d8b8eb8d746ae57959d9acb3b89c02bf1cd852d42d4ed8",
+      "artifact": {
+        "path": "D:/ProgramData/Android Studio/plugins/android/lib/transport_java_proto.jar",
+        "sha256": "6f51e46cb610781c1bd1b5b0459006c65ce22d0389268cd126980de5fded29db"
+      },
+      "coverage": {
+        "status": "complete-within-view",
+        "examined": 4682,
+        "total": 4682,
+        "next_offset": null,
+        "exhausted": true
+      },
+      "limitations": [
+        "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+        "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+      ],
+      "unknowns": [
+        "Inventory does not establish application runtime behavior or complete format-specific analysis."
+      ],
+      "summary": {
+        "manifest": {
+          "manifest_id": "agm_c3adfd209ab25b6ec326ef1b15af2bec303aad239fd83a39bfd951b3839aaa2a",
+          "root_artifact_id": "art_dcf90b965a670ad9d2314318257867c221145e91df44bfacded93ca2e2300ef4",
+          "root_sha256": "6f51e46cb610781c1bd1b5b0459006c65ce22d0389268cd126980de5fded29db",
+          "root_format": "zip",
+          "graph_sha256": "1f06fd3492e7b7304d50da3f16af47bcea42b5de52e658b709bd1acbb9a2b270",
+          "node_count": 1561,
+          "occurrence_count": 1561,
+          "edge_count": 1560
+        },
+        "available_counts": {
+          "nodes": 1561,
+          "occurrences": 1561,
+          "edges": 1560,
+          "integrity_contradictions": 0
+        },
+        "observed_entry_kind_counts": {
+          "file": 1547,
+          "directory": 14,
+          "symlink": 0,
+          "slice": 0
+        },
+        "source_complete": true,
+        "inventory_evidence_ids": [
+          "ev_eb5aaaf141ed97c4519b49f400314540c59490d18d7775e49e7eb82fea84030e"
+        ],
+        "inspection": {
+          "coverage": {
+            "status": "complete-within-substeps",
+            "substeps_completed": 1,
+            "observations_retained": 1,
+            "observations_omitted": 0,
+            "hypotheses_retained": 0,
+            "hypotheses_omitted": 0,
+            "unexplored_branches_retained": 0,
+            "unexplored_branches_omitted": 0,
+            "next_probes_retained": 0,
+            "next_probes_omitted": 0
+          },
+          "unexplored_branches": []
+        },
+        "limitation_count": 2
+      }
+    },
+    "confidence": "derived",
+    "authority": "shipped-artifact",
+    "environment": null,
+    "limitations": [
+      "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+      "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+    ],
+    "relationship_coverage": null,
+    "locations": [
+      {
+        "kind": "artifact-path",
+        "path": "D:/ProgramData/Android Studio/plugins/android/lib/transport_java_proto.jar"
+      }
+    ],
+    "evidence_links": [
+      "ev_60e8a5f75654d96012f3f17a4fe717986998837481e17c94eb3cf4c7c622a4ec"
+    ]
+  }
+}

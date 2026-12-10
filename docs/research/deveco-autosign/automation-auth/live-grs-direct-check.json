@@ -1,0 +1,9 @@
+{
+  "operation": "credential-free direct GRS with ProxyHandler({})",
+  "tls_verification": true,
+  "country": "CN",
+  "success": false,
+  "error_type": "SSLCertVerificationError",
+  "error": "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1082)",
+  "elapsed_seconds": 0.089
+}

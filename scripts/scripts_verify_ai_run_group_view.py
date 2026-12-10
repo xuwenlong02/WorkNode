@@ -57,7 +57,7 @@ class FakeSignal:
     def __init__(self):
         self._slots = []
 
-    def connect(self, slot):
+    def connect(self, slot, *args):
         self._slots.append(slot)
 
 
@@ -81,6 +81,7 @@ class FakeWeb(QWidget):
         self.loadStarted = FakeSignal()
         self.loadFinished = FakeSignal()
         self.renderProcessTerminated = FakeSignal()
+        self.examples_requested = FakeSignal()
         self.loaded_html: list[str] = []
 
     def page(self):
@@ -122,6 +123,8 @@ class FakeChannel:
 
 mdp.QWebEngineView = FakeWeb
 mdp.QWebChannel = FakeChannel
+import ui.components.diagram_web_view as _diagram_view
+_diagram_view.DiagramWebView = FakeWeb
 
 # _init_ui 里 from ui.preview_link_page import PreviewLinkPage 是**真 QWebEnginePage**，
 # 不在 mdp 桩覆盖面内——不换掉的话 offscreen 下构造即原生中止（exit 127）。
@@ -146,6 +149,9 @@ def last_js(md) -> str:
 
 
 def loaded(md) -> str:
+    if md.web.loaded_html and md.web.loaded_html[-1].startswith('URL:'):
+        with open(md._temp_html_path, encoding='utf-8') as stream:
+            return stream.read()
     return md.web.loaded_html[-1] if md.web.loaded_html else ""
 
 
@@ -242,8 +248,9 @@ def main() -> None:
     check("结束标记写进 _buffer", build_run_end_marker("halted").strip() in md3._buffer)
     eq("收尾后清空活跃 run", md3._active_run_id, "")
     js3 = last_js(md3)
-    check("收尾就地改 data-state（不整页重渲）",
-          'setAttribute' in js3 and 'data-state' in js3 and 'halted' in js3, js3)
+    check("收尾就地改 data-state 并折叠分组（不整页重渲）",
+          'setAttribute' in js3 and 'data-state' in js3 and 'halted' in js3
+          and 'group.open = false' in js3, js3)
     check("收尾按 data-run-id 定位",
           '.ai-run-group[data-run-id="' in js3 and "run003" in js3, js3)
     eq("收尾不整页重渲（没有新的加载）", len(md3.web.loaded_html), loads_before)

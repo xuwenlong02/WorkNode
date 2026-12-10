@@ -6,19 +6,29 @@ Unicode true
 !include "FileFunc.nsh"
 !include "TextFunc.nsh"
 
-Name "WorkNode ${VERSION}"
+!ifndef APP_ID
+!define APP_ID "WorkNode"
+!endif
+!ifndef APP_NAME
+!define APP_NAME "WorkNode"
+!endif
+!ifndef APP_EXE
+!define APP_EXE "WorkNode.exe"
+!endif
+
+Name "${APP_NAME} ${VERSION}"
 OutFile "${OUTPUT}"
-InstallDir "$LOCALAPPDATA\Programs\WorkNode"
-InstallDirRegKey HKCU "Software\WorkNode" "InstallDir"
-DirText "请选择空目录，或原有的 WorkNode 安装目录。用户配置会单独保存在个人应用数据目录。"
+InstallDir "$LOCALAPPDATA\Programs\${APP_ID}"
+InstallDirRegKey HKCU "Software\${APP_ID}" "InstallDir"
+DirText "请选择空目录，或原有的 ${APP_ID} 安装目录。用户配置会单独保存在个人应用数据目录。"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 ShowInstDetails show
 ShowUninstDetails show
 Icon "${STAGE}\app\assets\icon.ico"
 !define MUI_ABORTWARNING
-!define MUI_FINISHPAGE_RUN "$INSTDIR\WorkNode.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "启动 WorkNode"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
+!define MUI_FINISHPAGE_RUN_TEXT "启动 ${APP_ID}"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${STAGE}\app\LICENSE"
 !insertmacro MUI_PAGE_COMPONENTS
@@ -32,18 +42,25 @@ Icon "${STAGE}\app\assets\icon.ico"
 
 Function .onInit
   ${IfNot} ${RunningX64}
-    MessageBox MB_ICONSTOP "WorkNode 需要 Windows x64。"
+    MessageBox MB_ICONSTOP "${APP_ID} 需要 Windows x64。"
     Abort
   ${EndIf}
   ${IfNot} ${AtLeastWin10}
-    MessageBox MB_ICONSTOP "WorkNode 需要 Windows 10 或更新版本。"
+    MessageBox MB_ICONSTOP "${APP_ID} 需要 Windows 10 或更新版本。"
     Abort
   ${EndIf}
 FunctionEnd
 
 Function VerifyDestination
   ClearErrors
-  IfFileExists "$INSTDIR\installer\release-id.txt" allowed
+  IfFileExists "$INSTDIR\installer\product.txt" check_product
+!ifndef MIRROR_ONLY
+  IfFileExists "$INSTDIR\installer\release-id.txt" 0 scan_directory
+  IfFileExists "$INSTDIR\WorkNode.exe" allowed
+!endif
+!ifndef MIRROR_ONLY
+  scan_directory:
+!endif
   FindFirst $0 $1 "$INSTDIR\*"
   next_entry:
     StrCmp $1 "" empty
@@ -57,6 +74,14 @@ Function VerifyDestination
     Goto next_entry
   empty:
     FindClose $0
+    Goto allowed
+  check_product:
+    FileOpen $0 "$INSTDIR\installer\product.txt" r
+    FileRead $0 $1
+    FileClose $0
+    StrCmp $1 "${APP_ID}" allowed
+    SetErrors
+    Return
   allowed:
     ClearErrors
 FunctionEnd
@@ -65,11 +90,11 @@ Function .onVerifyInstDir
   Call VerifyDestination
 FunctionEnd
 
-Section "WorkNode 主程序和运行环境（安装时联网下载）" Main
+Section "${APP_ID} 主程序和运行环境（安装时联网下载）" Main
   SectionIn RO
   Call VerifyDestination
   ${If} ${Errors}
-    MessageBox MB_ICONSTOP "请选择空目录，或原有的 WorkNode 安装目录。"
+    MessageBox MB_ICONSTOP "请选择空目录，或原有的 ${APP_ID} 安装目录。"
     Abort
   ${EndIf}
   SetOutPath "$INSTDIR"
@@ -86,17 +111,18 @@ Section "WorkNode 主程序和运行环境（安装时联网下载）" Main
     Abort
   ${EndIf}
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateDirectory "$SMPROGRAMS\WorkNode"
-  CreateShortcut "$SMPROGRAMS\WorkNode\WorkNode.lnk" "$INSTDIR\WorkNode.exe"
-  CreateShortcut "$SMPROGRAMS\WorkNode\卸载 WorkNode.lnk" "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$DESKTOP\WorkNode.lnk" "$INSTDIR\WorkNode.exe"
-  WriteRegStr HKCU "Software\WorkNode" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WorkNode" "DisplayName" "WorkNode"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WorkNode" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WorkNode" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WorkNode" "DisplayIcon" "$INSTDIR\WorkNode.exe"
+  CreateDirectory "$SMPROGRAMS\${APP_ID}"
+  CreateShortcut "$SMPROGRAMS\${APP_ID}\${APP_ID}.lnk" "$INSTDIR\${APP_EXE}"
+  CreateShortcut "$SMPROGRAMS\${APP_ID}\卸载 ${APP_ID}.lnk" "$INSTDIR\Uninstall.exe"
+  CreateShortcut "$DESKTOP\${APP_ID}.lnk" "$INSTDIR\${APP_EXE}"
+  WriteRegStr HKCU "Software\${APP_ID}" "InstallDir" "$INSTDIR"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}" "DisplayName" "${APP_NAME}"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}" "DisplayIcon" "$INSTDIR\${APP_EXE}"
 SectionEnd
 
+!ifndef MIRROR_ONLY
 Section /o "本地知识库 / 向量检索（较大，可选）" Knowledge
   nsExec::ExecToLog /TIMEOUT=1800000 '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\installer\install-runtime.ps1" -InstallDirectory "$INSTDIR" -Profile knowledge'
   Pop $0
@@ -106,6 +132,8 @@ Section /o "本地知识库 / 向量检索（较大，可选）" Knowledge
     Abort
   ${EndIf}
 SectionEnd
+
+!endif
 
 Section "Uninstall"
   ; Only our marked installation root owns these runtime/resource directories.
@@ -122,13 +150,13 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\runtime-downloads"
   RMDir /r "$INSTDIR\install-logs"
   RMDir /r "$INSTDIR\installer"
-  Delete "$INSTDIR\WorkNode.exe"
+  Delete "$INSTDIR\${APP_EXE}"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
-  Delete "$DESKTOP\WorkNode.lnk"
-  RMDir /r "$SMPROGRAMS\WorkNode"
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WorkNode"
-  DeleteRegKey HKCU "Software\WorkNode"
+  Delete "$DESKTOP\${APP_ID}.lnk"
+  RMDir /r "$SMPROGRAMS\${APP_ID}"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
+  DeleteRegKey HKCU "Software\${APP_ID}"
   ; User settings, projects and login information are outside the installation.
   Goto done
   invalid_root:

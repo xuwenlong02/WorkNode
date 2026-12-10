@@ -128,13 +128,5 @@ def parse_cases(text,operations,per_operation=3):
 
 
 def generation_config(project,config,provider,model):
-    from core.ai_module.config import AIConfig
-    from core.ai_module.service_profiles import config_for_service
-    resolved = config_for_service(config,provider)
-    return AIConfig(provider=provider,cwd=str(project),model=model or None,
-        effort=resolved.effort or None,env_vars=deepcopy(resolved.env_vars),
-        codex_cli_path=resolved.codex_cli_path,codex_request_timeout=resolved.codex_request_timeout,
-        system_prompt=SYSTEM_PROMPT,permission_mode='plan',strict=True,setting_sources=[],
-        enable_session_store=False,auto_handoff_tokens=0,mcp_servers=[],
-        enable_actions=False,enable_hypium=False,enable_user_tool=False,enable_ask_user=False,
-        enable_history=False,enable_harmony_docs=False,enable_code_analysis=False)
+    from core.ai_drafting import drafting_config
+    return drafting_config(project,config,provider,model,SYSTEM_PROMPT)

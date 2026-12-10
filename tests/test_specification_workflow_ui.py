@@ -108,7 +108,7 @@ class SpecificationWorkflowUITests(unittest.TestCase):
         call = self.runner.calls[-1]
         self.assertTrue(call['readonly_task'])
         self.assertFalse(call['spec_review_enabled'])
-        self.assertFalse(self.view.generate_button.isEnabled())
+        self.assertTrue(self.view.generate_button.isEnabled())
         self.runner.complete(SPEC)
         self.assertEqual(self.store.read(self.feature,'requirements')[0],SPEC)
         self.assertFalse(self.store.approved(self.feature,'requirements'))

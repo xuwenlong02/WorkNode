@@ -104,7 +104,7 @@ class CuratedEditorWidget(QWidget):
         form.setSpacing(10)
 
         # 项目规格
-        form.addWidget(QLabel("📐 项目规格（AI 必须遵循的约束）"))
+        form.addWidget(QLabel("📐 本次补充规格（不能放宽 AI 配置中的项目固定约束）"))
         self._spec_edit = QTextEdit()
         self._spec_edit.setAcceptRichText(False)
         self._spec_edit.setStyleSheet("font-family: Consolas, monospace; font-size: 13px;")

@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "deviceOperations": false,
+  "realQtNavigation": true,
+  "singleDeviceRestored": true,
+  "mainPageReturn": true,
+  "featureTabReturn": true,
+  "workspaceChanged": true,
+  "originalOwnerPreserved": true,
+  "latestFrameRestored": true,
+  "subsequentFramesVisible": true,
+  "nativeDraftPreserved": true,
+  "duplicateStarts": 0,
+  "automaticInputReads": 0,
+  "data": "Synthetic session and RGB frames; actual WorkNode host navigation and device widgets"
+}

@@ -1034,15 +1034,18 @@ for mode in ('both', 'legacy_missing_marker', 'missing_receipt', 'modified_task'
     check(f'completion integration: {mode} reaches each accepted task independently',
           writes == (['Analyze'] if mode == 'missing_receipt' else ['Analyze', 'Other']))
     if mode in ('both', 'legacy_missing_marker'):
-        check(f'completion integration: {mode} reports two successful writes',
-              output.count('→ AI完成，结论已回填') == 2)
+        check(f'completion integration: {mode} reports one aggregate backfill line',
+              output.count('已回填 2 个任务') == 1 and '→ AI完成，结论已回填' not in output,
+              '成功回填不再逐条刷屏（2026-11-20 拍板：只报失败+标红）')
     else:
         expected_reason = {'missing_receipt': '未收到有效任务回执',
                            'modified_task': '任务内容在运行期间已修改',
                            'write_exception': 'fixture save error'}[mode]
         check(f'completion integration: {mode} explains the rejected task', expected_reason in output)
+        check(f'completion integration: {mode} marks the rejection in red',
+              'color:#e53935' in output and '未回填' in output)
         check(f'completion integration: {mode} still writes the other valid task',
-              output.count('→ AI完成，结论已回填') == 1)
+              output.count('已回填 1 个任务') == 1)
     check(f'completion integration: {mode} preserves final callback', finished == [(0, '')])
 
 print(f"\n=== {'ALL VERIFICATIONS PASSED' if FAILED == 0 else str(FAILED) + ' FAILED'}"

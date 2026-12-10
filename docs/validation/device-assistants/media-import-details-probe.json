@@ -1,0 +1,35 @@
+{
+  "name": "worknode-import-verify-718accf658fe40deaafd07675f8713e9.png",
+  "checks": {
+    "bare": {
+      "output": "Table Name: Photos\r\n/data/local/tmp/worknode-recv-verify-9b5db64421104366aa83402585662dfe/asset/worknode-import-verify-718accf658fe40deaafd07675f8713e9.png",
+      "entries": [
+        [
+          "asset",
+          "directory",
+          3440
+        ]
+      ]
+    },
+    "extension": {
+      "output": "Table Name: Photos\r\n/data/local/tmp/worknode-recv-verify-9b5db64421104366aa83402585662dfe/asset.png",
+      "entries": [
+        [
+          "asset",
+          "directory",
+          3440
+        ],
+        [
+          "asset.png",
+          "file",
+          68
+        ]
+      ]
+    }
+  },
+  "directBytesEqual": true,
+  "secondTransfer": "FileTransfer finish, Size:84, File count = 1, time:205ms rate:0.41kB/s",
+  "afterSecondQuery": "find 1 result\r\npath\r\n/storage/cloud/100/files/Photo/13/IMG_1792219153_125.png",
+  "secondBytesEqual": true,
+  "removed": true
+}

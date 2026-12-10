@@ -23,7 +23,7 @@ async def verify(executable=None):
     from types import SimpleNamespace
     async def echo(arguments):
         return {'content': [{'type': 'text', 'text': 'probe'}]}
-    report = {'adapter': 'worknode-deveco 0.1.0', 'model_request': False, 'device_operation': False}
+    report = {'adapter': 'worknode-deveco 0.2.0', 'model_request': False, 'device_operation': False}
     with tempfile.TemporaryDirectory(prefix='worknode-deveco-项目-') as folder:
         cfg = AIConfig(provider='deveco', cwd=folder, permission_mode='plan',
                        provider_options={'cli_path': executable} if executable else {},

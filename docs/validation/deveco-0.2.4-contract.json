@@ -1,0 +1,22 @@
+{
+  "adapter": "worknode-deveco 0.1.0",
+  "model_request": false,
+  "device_operation": false,
+  "health": {
+    "healthy": true,
+    "version": "0.2.4"
+  },
+  "openapi_sha256": "20be318ab017dbf08cc6b065523378fedc2f551792a599d7c764f30af9810801",
+  "paths": 164,
+  "contract_verified": true,
+  "authentication_enforced": true,
+  "unicode_directory": true,
+  "session_read": true,
+  "rename": true,
+  "fork": true,
+  "abort_idle": true,
+  "sse_session_created": true,
+  "host_mcp_connected": true,
+  "sessions_deleted": true,
+  "owned_process_reaped": true
+}

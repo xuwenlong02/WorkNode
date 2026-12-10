@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import (
 
 
 class DocEntryCard(QWidget):
-    """工作产出三页的入口卡片：图标 + 标题 + 一行描述"""
+    """工作产出入口卡片：图标、标题和描述。"""
 
     clicked = pyqtSignal()
 
@@ -65,3 +65,7 @@ class DocEntryCard(QWidget):
         if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
             self.clicked.emit()
         super().mouseReleaseEvent(event)
+
+    def set_fill_width(self, fill):
+        self.setMinimumWidth(self.CARD_WIDTH)
+        self.setMaximumWidth(16777215 if fill else self.CARD_WIDTH)

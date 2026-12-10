@@ -1,0 +1,32 @@
+{
+  "date": "2026-10-19",
+  "scope": "AI 协助共用弹窗的服务选择及实际发送链路",
+  "result": "passed",
+  "unit_and_protocol_suite": {
+    "command": ".venv\\Scripts\\python.exe -X utf8 -m unittest tests.test_ai_provider_ui tests.test_ai_providers tests.test_mcp_testing tests.test_mcp_testing_ui tests.test_harmony_docs tests.test_task_prompt_privacy",
+    "passed": 78,
+    "failed": 0
+  },
+  "ui_checks": [
+    "Claude、ChatGPT（Codex）可选，自定义置灰",
+    "模型候选、临时模型及思考深度按服务分别保存",
+    "关闭重开保留服务；ChatGPT 不提交 Claude 预设和专属限制",
+    "开始工作：选择服务经实际 dispatch 传入 MainWindow.run_ai",
+    "工作产出：共用弹窗经文档运行器传入实际 host 参数",
+    "MainWindow 把 provider、模型、环境及回调交给 ai_module",
+    "切回原服务恢复原主会话，不使用分支会话代替主会话",
+    "ChatGPT 用量不应用 Claude 项目单价",
+    "620×680 默认窗口可完整显示发送按钮，550px 窄窗口无横向裁切；中文字体截图已检查"
+  ],
+  "legacy_scripts_passed": [
+    "floating_ai_config（84 项）", "work_products_pages",
+    "session_handoff（8 项）", "session_mainline", "session_callback_thread",
+    "ai_execution_policy", "core_structure"
+  ],
+  "notes": [
+    "本次发送链路使用协议 fixture 和 host 捕获验证，未重复调用真实付费模型",
+    "真实 Codex 调用验证见 ai-providers-20261019.json",
+    "独立 scroll_wrap 脚本在离屏 Qt 环境中异常退出，起始版本同样异常；新增窗口的尺寸和中文截图验证已单独通过",
+    "项目默认 AI 配置不改变；服务选择仅在当前窗口生命周期内保留"
+  ]
+}

@@ -2,6 +2,17 @@
 from copy import deepcopy
 from hashlib import sha256
 import json
+from pathlib import Path
+
+LOOKBACK_RECORDS = 6
+NOTE_NOT_RUN = '尚未运行'
+NOTE_LOADED = '已载入最近记录；运行中的状态由宿主刷新'
+NOTE_CHANGED = ('提示词或流程改过，旧进度不套用：▶ 不能接着上次的进度，需要点 ↻ 重新执行；'
+                '修改前的结论仍显示在各项里，仅供参考')
+NOTE_UNUSABLE = '旧记录与当前定义不匹配或已损坏，未套用旧进度'
+# What editing moves a loop's records to a new folder without making them strangers:
+# the item list, the concurrency limit and the execution body (appended nodes).
+EDITABLE = ('execution', 'concurrency', 'items')
 
 
 def plan_fingerprint(spec, plan, skill_source=''):
@@ -19,20 +30,84 @@ def _definition(value, *, ignore=()):
     return result
 
 
+def _identity(definition):
+    """Which loop a record belongs to: a loopref's call id, else an inline loop's name.
+
+    Deliberately independent of items, prompt and execution — those get edited, the loop
+    stays the same loop and its earlier results must stay reachable.
+    """
+    if not isinstance(definition, dict):
+        return None
+    if definition.get('instance_id'):
+        return ('loopref', definition['instance_id'])
+    return ('loop', definition.get('name'))
+
+
+_definitions = {}   # record path -> ((mtime_ns, size), definition)
+
+
+def _definition_of(path):
+    """The definition a record was written for, without re-parsing an unchanged file.
+
+    ``history_paths`` reads the definition of every record kept under other keys (the loop's
+    earlier definitions); some records are several hundred KB and the loop block polls.
+    """
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    stamp = (info.st_mtime_ns, info.st_size)
+    cached = _definitions.get(path)
+    if cached is not None and cached[0] == stamp:
+        return cached[1]
+    try:
+        definition = json.loads(path.read_text(encoding='utf-8')).get('definition', {})
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not isinstance(definition, dict):
+        return None
+    if len(_definitions) > 2000:
+        _definitions.clear()
+    _definitions[path] = (stamp, definition)
+    return definition
+
+
 def history_paths(root, spec):
-    """Find the latest logical loop even when editing an inline body changes its key."""
-    from pathlib import Path
+    """Every record of this loop, newest first, across all definitions it ever had.
+
+    Records are stored under the definition's key, so editing items, the prompt or the
+    execution body moves the next run to a new folder. They are one history: the current
+    key's records plus older ones matched by call identity (2026-12-04: one item finished,
+    more were added and the finished one read 未完成 with its conclusions gone).
+    """
     base = Path(root) / '.worknode/loop_runs'
-    paths = list((base / spec.key).glob('*.json'))
-    if not paths:
-        for path in base.glob('*/*.json'):
-            try:
-                definition = json.loads(path.read_text(encoding='utf-8')).get('definition', {})
-                if definition and json.dumps(_definition(definition, ignore=('execution', 'concurrency')), sort_keys=True) == json.dumps(_definition(spec.definition, ignore=('execution', 'concurrency')), sort_keys=True):
-                    paths.append(path)
-            except (OSError, ValueError, AttributeError):
-                continue
+    current = base / spec.key
+    paths = list(current.glob('*.json'))
+    wanted = _identity(spec.definition)
+    for path in base.glob('*/*.json'):
+        if path.parent == current:
+            continue
+        if _identity(_definition_of(path)) == wanted:
+            paths.append(path)
     return sorted(paths, key=lambda p: (p.stat().st_mtime_ns, p.name), reverse=True)
+
+
+def _align_rows(rows, items):
+    """Line recorded rows up with the current items.
+
+    Rows are matched by item name (the k-th occurrence of a name pairs with the k-th
+    occurrence in the new list), so items added later get ``None`` and removed or
+    reordered items keep their own history. Identical containers pair positionally.
+    """
+    waiting = {}
+    for raw in rows if isinstance(rows, list) else []:
+        if isinstance(raw, dict):
+            waiting.setdefault(raw.get('item'), []).append(raw)
+    aligned = []
+    for item in items:
+        same = waiting.get(item) or []
+        aligned.append(same.pop(0) if same else None)
+    return aligned
 
 
 def restore_rows(data, spec, plan, fingerprint, skill_source=''):
@@ -43,6 +118,7 @@ def restore_rows(data, spec, plan, fingerprint, skill_source=''):
     canonical = lambda value: json.dumps(value, ensure_ascii=False, sort_keys=True)
     old_plan = data.get('plan')
     appended = False
+    regrouped = False
     if isinstance(old_plan, dict) and isinstance(data.get('definition'), dict):
         from .loop import LoopSpec
         old_steps = old_plan.get('steps', [])
@@ -59,23 +135,45 @@ def restore_rows(data, spec, plan, fingerprint, skill_source=''):
             old_spec = LoopSpec(**data['definition'])
             # Validate the original checkpoint before allowing a prefix upgrade.
             restore_rows(data, old_spec, old_plan, plan_fingerprint(old_spec, old_plan, skill_source), skill_source)
+        # Items were added, removed or reordered while prompt and plan stayed the same
+        # (2026-12-04: one item finished, more were added, the finished one read 未完成).
+        # Such a container is still the same loop: earlier progress is claimed by item name.
+        regrouped = (not appended
+            and tuple(data['definition'].get('items') or ()) != tuple(spec.items)
+            and canonical(_definition(data['definition'], ignore=('execution', 'concurrency', 'items')))
+                == canonical(_definition(spec.definition, ignore=('execution', 'concurrency', 'items')))
+            # Compare the plan by what it executes; older records may lack optional keys (views…).
+            and all(canonical(old_plan.get(k, default)) == canonical(plan.get(k, default))
+                    for k, default in [('steps', []), ('edges', []), ('executors', {})]))
+        if regrouped:
+            # Validate the recorded rows against the definition they were written for.
+            old_spec = LoopSpec(**data['definition'])
+            restore_rows(data, old_spec, old_plan, plan_fingerprint(old_spec, old_plan, skill_source), skill_source)
     # Older checkpoints predate the view tree. Only bridge that known schema
     # change, verifying both the original fingerprint and execution semantics.
     legacy_views = (isinstance(old_plan, dict) and 'views' not in old_plan
                     and data['fingerprint'] == plan_fingerprint(spec, old_plan, skill_source)
                     and all(canonical(old_plan.get(k, default)) == canonical(plan.get(k, default))
                             for k, default in [('steps', []), ('edges', []), ('executors', {})]))
-    if data['fingerprint'] != fingerprint and not (legacy_views or appended):
+    if data['fingerprint'] != fingerprint and not (legacy_views or appended or regrouped):
         raise ValueError('容器、提示词或流程/技能定义已变化，不能沿用旧进度；请重新执行全部')
-    if not appended and (canonical(_definition(data.get('definition'))) != canonical(spec.definition) or (canonical(old_plan) != canonical(plan) and not legacy_views)):
+    if not appended and not regrouped and (canonical(_definition(data.get('definition'))) != canonical(spec.definition) or (canonical(old_plan) != canonical(plan) and not legacy_views)):
         raise ValueError('记录中的定义快照不一致，不能恢复')
     rows = data.get('rows')
     steps = plan['steps']
-    if not isinstance(rows, list) or len(rows) != len(spec.items):
+    if not isinstance(rows, list) or len(rows) != len(spec.items) and not regrouped:
+        raise ValueError('运行记录中的容器数量不一致')
+    aligned = _align_rows(rows, spec.ordered_items)
+    if not regrouped and any(raw is None for raw in aligned):
         raise ValueError('运行记录中的容器数量不一致')
     restored = []
-    for index, (raw, item) in enumerate(zip(rows, spec.ordered_items), 1):
-        if not isinstance(raw, dict) or raw.get('item') != item or raw.get('index') != index:
+    for index, (raw, item) in enumerate(zip(aligned, spec.ordered_items), 1):
+        if raw is None:
+            # Added later: starts from scratch, in the position it has now.
+            restored.append(dict(item=item, index=index, status='pending', step=0, results=[], session_id='',
+                                 run_id='', generation=0, in_flight=False, recheck=False, error=''))
+            continue
+        if not isinstance(raw, dict) or raw.get('item') != item or raw.get('index') != index and not regrouped:
             raise ValueError('运行记录中的容器顺序或元素不一致')
         step, results = raw.get('step'), raw.get('results')
         if type(step) is not int or not 0 <= step <= len(steps) or not isinstance(results, list) or len(results) != step:
@@ -102,10 +200,148 @@ def restore_rows(data, spec, plan, fingerprint, skill_source=''):
                     raise ValueError('人工完成节点缺少结论')
                 require_verified_prefix([dict(item=item,results=[completion])])
         row = deepcopy(raw)
+        row['index'] = index
         row.update(status='ai_done' if step == len(steps) else 'pending', run_id='', generation=0,
                    in_flight=False, error='', recheck=bool(raw.get('recheck') or raw.get('in_flight') or raw['status'] == 'failed'))
         restored.append(row)
     return restored
+
+
+def rows_with_status(data, spec, plan, fingerprint, skill_source=''):
+    """Validated rows in the current item order, keeping what the record actually says.
+
+    ``restore_rows`` normalizes status to 已完成 / 未完成 and clears run ids and errors,
+    which is right for execution and wrong for display. The recorded status, error and
+    run id are copied back onto each validated row here, paired by item name so a
+    container that gained or lost items never mixes one item's progress with another's.
+    """
+    restored = restore_rows(data, spec, plan, fingerprint, skill_source)
+    recorded = _align_rows(data.get('rows'), spec.ordered_items)
+    merged = []
+    for previous, current in zip(recorded, restored):
+        if not isinstance(previous, dict):
+            merged.append(current)
+            continue
+        merged.append(dict(previous, index=current['index'], step=current['step'],
+                           status=current['status'] if previous.get('status') == 'ai_done' else previous.get('status')))
+    return merged
+
+
+def fresh_rows(spec):
+    return [dict(item=item, index=i+1, status='pending', step=0, results=[], session_id='')
+            for i, item in enumerate(spec.ordered_items)]
+
+
+def _same_definition_but_editable(old, new):
+    """True when two definitions differ at most in what the user may edit in place
+    (items, concurrency, execution body); such a record may still fit and is read in
+    full. A record of another prompt, target or container type can never fit."""
+    canonical = lambda value: json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return (isinstance(old, dict) and isinstance(new, dict)
+            and canonical(_definition(old, ignore=EDITABLE)) == canonical(_definition(new, ignore=EDITABLE)))
+
+
+def _read(path):
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+
+
+def _settled(rows):
+    """A process that died mid-run leaves rows marked running; nothing is in flight any
+    more, so they read 已停止. Rows that never started stay 未开始."""
+    return [dict(r, status='cancelled', in_flight=False,
+                 recheck=bool(r.get('recheck') or r.get('in_flight'))) if r['status'] == 'running' else r
+            for r in rows]
+
+
+def latest_record(paths, spec, plan, skill_source=''):
+    """(path, data, rows) of the newest record whose progress still fits the definition.
+
+    The newest record is not always that one: it may have been written for a prompt or
+    an execution body that was changed again since (the definition was changed and put
+    back), so the recent records are searched, newest first, for one that still fits.
+    Only a few are searched: older ones are superseded by a newer record of the same
+    definition.
+    """
+    fingerprint = plan_fingerprint(spec, plan, skill_source)
+    for path in paths[:LOOKBACK_RECORDS]:
+        if not _same_definition_but_editable(_definition_of(path), spec.definition):
+            continue
+        data = _read(path)
+        if data is None:
+            continue
+        try:
+            return path, data, _settled(rows_with_status(data, spec, plan, fingerprint, skill_source))
+        except (ValueError, TypeError, KeyError):
+            continue
+    return None, None, None
+
+
+def carry_earlier(data, rows):
+    """Keep conclusions written for another prompt / execution body on items that have none.
+
+    Display only: ``restore_rows`` does not look at ``earlier`` and nothing in it counts
+    as progress. Items are paired by name, so each keeps its own earlier conclusions.
+    """
+    if not isinstance(data, dict):
+        return rows
+    for raw, row in zip(_align_rows(data.get('rows'), [row['item'] for row in rows]), rows):
+        if not isinstance(raw, dict) or not isinstance(raw.get('results'), list) or not raw['results'] or row.get('results'):
+            continue
+        row['earlier'] = deepcopy(raw['results'])
+        if raw.get('last_completed_at'):
+            row['last_completed_at'] = raw['last_completed_at']
+    return rows
+
+
+def display_rows(root, spec, plan, skill_source='', paths=None):
+    """What the loop block shows while nothing is in flight: (rows, note).
+
+    Progress comes from the newest record that still fits the current definition. When
+    every recent record was written for another prompt or execution body, nothing counts
+    as done (the work has to be done again under the new requirements) but the items
+    line up by name and keep those conclusions as reference — the loop is still the same
+    loop and its earlier results must not vanish from the block (2026-12-04 用户原话
+    「不管怎么修改，都要保持关联」).
+    """
+    rows = fresh_rows(spec)
+    paths = history_paths(root, spec) if paths is None else paths
+    if not paths:
+        return rows, NOTE_NOT_RUN
+    path, data, kept = latest_record(paths, spec, plan, skill_source)
+    if path is not None:
+        return kept, NOTE_LOADED
+    newest = _read(paths[0])
+    if isinstance(newest, dict) and newest.get('version') == 2 and isinstance(newest.get('rows'), list):
+        return carry_earlier(newest, rows), NOTE_CHANGED
+    return rows, NOTE_UNUSABLE
+
+
+def record_to_extend(paths, spec, plan, skill_source=''):
+    """What a manual status change or a fresh run builds on: (path, data, rows).
+
+    The newest record that still fits the definition; or, when the recent records were all
+    written for another prompt / execution body, no record and fresh rows that keep those
+    conclusions as reference (``earlier``). Either way the earlier results stay attached
+    to the loop instead of disappearing at the first edit after a definition change.
+    """
+    path, data, rows = latest_record(paths, spec, plan, skill_source)
+    if path is not None:
+        return path, data, rows
+    return None, {}, carry_earlier(_read(paths[0]) if paths else None, fresh_rows(spec))
+
+
+def skill_source_of(spec):
+    """Skill-executor loops count the skill template in their fingerprint."""
+    if spec.executor != 'skill':
+        return ''
+    from core.ai_module.skills import get_skill_registry
+    skill = get_skill_registry().get(spec.target)
+    if not skill:
+        raise ValueError(f'找不到技能：{spec.target}，请先在 AI 配置中添加')
+    return getattr(skill, 'template', '')
 
 
 def node_states(row, steps):

@@ -1,0 +1,20 @@
+{
+  "name": "worknode-import-verify-c419f0f91a1a417b860be819fc087ee5.png",
+  "commands": [
+    {
+      "kind": "push",
+      "output": "FileTransfer finish, Size:68, File count = 1, time:3385ms rate:0.02kB/s"
+    },
+    {
+      "kind": "path",
+      "output": "find 1 result\r\npath\r\n/storage/cloud/100/files/Photo/9/IMG_1792218931_121.png"
+    },
+    {
+      "kind": "uri",
+      "output": "find 1 result\r\nuri\r\n\"file://media/Photo/163/IMG_1792218931_121/worknode-import-verify-c419f0f91a1a417b860be819fc087ee5.png\""
+    }
+  ],
+  "verificationError": "设备端命令失败（255）：[FAIL] recv target invalid: /storage/cloud/100/files/Photo/9/IMG_1792218931_121.png",
+  "ownedAssetDeleteOutput": "[SUCCESS] delete success.",
+  "ownedAssetRemoved": true
+}

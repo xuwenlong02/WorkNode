@@ -47,6 +47,12 @@ class ProductReviewUITests(unittest.TestCase):
         payload.update(fields)
         self.review.handle_action(json.dumps(payload))
 
+    def check(self, path):
+        for row in range(self.page.file_list.count()):
+            item = self.page.file_list.item(row)
+            if item.data(Qt.ItemDataRole.UserRole) == str(path):
+                item.setCheckState(Qt.CheckState.Checked)
+
     def test_add_delete_reopen_and_file_switch_keep_notes_bound_to_original_file(self):
         self.send()
         self.assertEqual(len(self.review.comments), 1)
@@ -82,6 +88,7 @@ class ProductReviewUITests(unittest.TestCase):
 
     def test_only_explicit_send_starts_ai_with_current_file_reviews_and_model_configuration(self):
         self.send()
+        self.check(self.first)
         self.page.ai_assistant.request_execution = Mock()
         self.page.btn_generate.click()
         self.assertFalse(hasattr(self.runner, 'request'))
@@ -100,44 +107,48 @@ class ProductReviewUITests(unittest.TestCase):
         self.assertEqual(len(self.review.comments), 1)
         self.assertIsNone(self.review.comments[0]['location'])
 
-    def test_one_ai_button_selects_generation_or_current_file_reviews(self):
-        self.assertEqual([b.text() for b in self.page.header.findChildren(QPushButton) if 'AI' in b.text()], ['✨ AI'])
+    def test_one_ai_entry_uses_the_same_dialog_with_or_without_reviews(self):
+        self.assertEqual(self.page.btn_generate.text(), '✨ AI')
         self.assertFalse(any('AI' in b.text() for b in self.review.bar.findChildren(QPushButton)))
-        with patch.object(self.page, '_on_generate') as generate, patch.object(self.review, 'request_ai') as review:
+        with patch.object(self.page, '_on_generate') as generate:
             self.page.btn_generate.click()
             generate.assert_called_once()
             self.send()
+            self.check(self.first)
             self.assertIn('1 条评审意见', self.page.btn_generate.toolTip())
             self.page.btn_generate.click()
-            review.assert_called_once()
             self.page._open_file(str(self.second))
             self.page.btn_generate.click()
-            self.assertEqual(generate.call_count, 2)
+            self.assertEqual(generate.call_count, 3)
 
-    def test_ai_button_stays_disabled_during_a_run_and_on_review_load_error(self):
+    def test_ai_entry_accepts_queued_tasks_and_review_errors_do_not_block_it(self):
         self.send()
         self.runner.is_running = True
         self.page._on_runner_state(True)
-        self.assertFalse(self.page.btn_generate.isEnabled())
+        self.assertTrue(self.page.btn_generate.isEnabled())
         self.runner.is_running = False
         self.page._on_runner_state(False)
         self.assertTrue(self.page.btn_generate.isEnabled())
         self.review.error = 'broken record'
         self.review.sync_state()
-        self.assertFalse(self.page.btn_generate.isEnabled())
+        self.assertTrue(self.page.btn_generate.isEnabled())
 
-    def test_file_switch_while_ai_dialog_is_open_prevents_dispatch_to_another_document(self):
+    def test_preview_switch_while_ai_dialog_is_open_keeps_the_checked_target(self):
         self.send()
+        self.check(self.first)
         self.page.ai_assistant.request_execution = Mock()
-        self.review.request_ai()
+        self.page._on_ai()
         callback = self.page.ai_assistant.request_execution.call_args.args[1]
         self.page._open_file(str(self.second))
         callback('', 'acceptEdits', {})
-        self.assertFalse(hasattr(self.runner, 'request'))
+        tail = self.runner.request['prompt'].split('## 勾选的文件', 1)[1].split('\n', 1)[1]
+        self.assertEqual(json.JSONDecoder().raw_decode(tail)[0], [str(self.first)])
+        self.assertIn('Clarify protocol.', self.runner.request['prompt'])
 
     def test_ai_completion_preserves_newer_file_selection_and_failed_run_preserves_reviews(self):
         self.send()
-        self.review.run_ai(str(self.root), str(self.first), '', 'acceptEdits', {})
+        self.check(self.first)
+        self.page._on_generate_confirmed('', 'acceptEdits', {})
         finished = self.runner.request['on_finished']
         self.page._open_file(str(self.second))
         finished(1, 'failed')

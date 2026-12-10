@@ -62,7 +62,7 @@ def main():
             QFontDatabase.addApplicationFont(str(font))
             app.setFont(QFont('Microsoft YaHei',10))
         cfg = AIProjectConfig(mcp_servers=[dict(name='QA_fixture',**entry)])
-        for name in ('enable_hypium','enable_harmony_docs','enable_user_tool','enable_ask_user','enable_history','enable_actions','enable_code_analysis'):
+        for name in ('enable_hypium','enable_harmony_docs','enable_user_tool','enable_ask_user','enable_history','enable_actions','enable_code_analysis','enable_agent_memory'):
             setattr(cfg,name,False)
         dialog = McpTestDialog(folder,cfg,preview_factory=NativePreview,session_factory=IdleSession)
         for operation in operations:

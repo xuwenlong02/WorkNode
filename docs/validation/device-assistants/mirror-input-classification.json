@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "source": "previous device layout capture; not a live inspection",
+  "deviceInputWrites": 0,
+  "reportedInputTypes": 1,
+  "confirmedEditable": 0,
+  "excludedReadonlyOrUnconfirmed": 1,
+  "classifications": [
+    {
+      "type": "TextInput",
+      "editable": false,
+      "nativeSurface": true,
+      "click": "false",
+      "longClick": "true"
+    }
+  ]
+}

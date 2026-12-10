@@ -1,0 +1,2052 @@
+[
+  {
+    "path": "analysis.md",
+    "bytes": 11312,
+    "sha256": "fa50065d58f0fa9c0f21222bc9233dc7312330df1d58302f972e3d6352de840f"
+  },
+  {
+    "path": "application-classes.jar",
+    "bytes": 383102,
+    "sha256": "8466811af10cfff6711bed6c270e321336b4fb44aed8ad7851f0ede95dad863e"
+  },
+  {
+    "path": "application-members.txt",
+    "bytes": 10613,
+    "sha256": "7376f3db1cbcaf04dd1719023af5703064f3efa822530dd87113ef7273f2a7bf"
+  },
+  {
+    "path": "cfr-run.json",
+    "bytes": 551,
+    "sha256": "5eafd7015b25b05f7bde8589d980ea9c0d66f951d42549c9a38a8aab4ba903e1"
+  },
+  {
+    "path": "classes/com/ohos/entity/InForm.class",
+    "bytes": 1241,
+    "sha256": "76e9f0c5af8c6e60ef669b06ea2e4bfd8b1b9b548500d8ece29603a1afef744a"
+  },
+  {
+    "path": "classes/com/ohos/entity/Mode.class",
+    "bytes": 1194,
+    "sha256": "cf49d335266b7f6a93959fd2ee75daa4c43cb1c1d1c643c726950c5516030716"
+  },
+  {
+    "path": "classes/com/ohos/entity/Parameters.class",
+    "bytes": 249,
+    "sha256": "4b75769d70845a6b6b38ad995e50842934c85196ae2d7f3c6302926b747f767b"
+  },
+  {
+    "path": "classes/com/ohos/entity/ProFileSigned.class",
+    "bytes": 1233,
+    "sha256": "df532780933699061f558367835920e7638815ca01701fa5bd835a90c7b881fc"
+  },
+  {
+    "path": "classes/com/ohos/entity/ReSignEnterpriseAppParameters.class",
+    "bytes": 1720,
+    "sha256": "3d92bf370714a1a9a40afd77b19dd39958686bcbab8b642659f00ed7911e8c3f"
+  },
+  {
+    "path": "classes/com/ohos/entity/RetMsg.class",
+    "bytes": 950,
+    "sha256": "dda40e40ceacecb243a621d1761310b8b6f1a8d87e389bbe8148366965b7eeb5"
+  },
+  {
+    "path": "classes/com/ohos/entity/SignAppParameters.class",
+    "bytes": 6680,
+    "sha256": "5469ef7f1f2281bbba4bb395d541d70d3ed0c072a34841ca38ac22e7f72ba838"
+  },
+  {
+    "path": "classes/com/ohos/entity/SignCode.class",
+    "bytes": 1193,
+    "sha256": "e2a0081166a9b5e145097c5e5521e251c5a1ef409144511817d371c6a8a5fc1b"
+  },
+  {
+    "path": "classes/com/ohos/entity/SignProfileParameters.class",
+    "bytes": 3130,
+    "sha256": "4db7e2eae2b7db03bb9fcbaadd8fe0a9bdd0ea8265977ef948656ae829badd85"
+  },
+  {
+    "path": "classes/com/ohos/entity/VerifyAppParameters.class",
+    "bytes": 1942,
+    "sha256": "a4859d4d3d063644ae92da83d2ab5f6b92a7718ca7b59f3e3de4ddfa39f49b1f"
+  },
+  {
+    "path": "classes/com/ohos/entity/VerifyProfileParameters.class",
+    "bytes": 1298,
+    "sha256": "2ffc68fbfcd120ebdbabb4b286fe26f6efae0c9e3e137734103d7e3aef31aa6d"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/adapter/LocalizationAdapter.class",
+    "bytes": 9509,
+    "sha256": "2f8010165c3c5394a6a6983914468ee3ea470b49b5eac61337187214f2c3d629"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/api/CertTools.class",
+    "bytes": 6187,
+    "sha256": "cd3e0c83cb29a23a4643322b1035c3e24d722b08fe97ca794e01819c9b2ed949"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/api/ServiceApi.class",
+    "bytes": 435,
+    "sha256": "563d9cbe1975366f203d5303e1e8e0c71a00b25a4d4839b73e1906dbcfc4e94d"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/api/SignToolServiceImpl.class",
+    "bytes": 12294,
+    "sha256": "776ac2d8dd700fd8680cb3ff0af23cf1faf897e15fcbe39099e0494a3b32c33f"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/cert/CertBuilder.class",
+    "bytes": 9182,
+    "sha256": "f8a91c920155cbdc3cd3e76c549f15a9a5ca66b6ea7d4c95096b3ef80e78cd07"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/cert/CertLevel.class",
+    "bytes": 1087,
+    "sha256": "180b7298d0290779d6ed028cc7c20984ddd536b65c1f73517c56bd4ad62c56ec"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/CodeSignBlock.class",
+    "bytes": 7794,
+    "sha256": "a7a6268210b2a8236a70e0cfbdba5766e950df86476109b6ccab683df4bdc88e"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/CodeSignBlockHeader$1.class",
+    "bytes": 299,
+    "sha256": "4d41d0f818b5758a02b984b8aea6ab97240b837cfca2ff73d08a8bd9ce05ebf7"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/CodeSignBlockHeader$Builder.class",
+    "bytes": 2605,
+    "sha256": "3c5cb456c59afdaa7c9009c15bceb5d7c5aec5f6ee26b3da2a91079549046499"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/CodeSignBlockHeader.class",
+    "bytes": 5189,
+    "sha256": "a69770feaab4773577832d14f0a09ffe58232ac38ef02f4cc5ad3711133d53d8"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/ElfSignBlock.class",
+    "bytes": 4200,
+    "sha256": "2483d38cf91338d2ab754950bfd2e74be7e09db3fc6ca91e366f61cb59992732"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/Extension.class",
+    "bytes": 1607,
+    "sha256": "98a387b0556424361ad683819a554140336e863b5437d41deb61baa6d43035e5"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/FsVerityInfoSegment.class",
+    "bytes": 3384,
+    "sha256": "b43aa992baedc21ebb7005fb4a61ffff8607741251f431a237548a2c0797a6f4"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/HapInfoSegment.class",
+    "bytes": 3520,
+    "sha256": "388405f956a6348bf083d17139df0156a864e895cb53525afcd11c864aa53979"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/MerkleTreeExtension.class",
+    "bytes": 3097,
+    "sha256": "f78f7ddca8df86d0d1e624db78d9c3f4c16767065a158fde003bc329ef3a0c9f"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/NativeLibInfoSegment$1.class",
+    "bytes": 302,
+    "sha256": "b05bf34da5126a6e814551118fc2bc59a96364998fb84b605d5a8f4c1baa076c"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/NativeLibInfoSegment$Builder.class",
+    "bytes": 3746,
+    "sha256": "4e82cb7b456899ccbf02831087823ed8242b19d71cefe8a8510cbabb9fa64445"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/NativeLibInfoSegment.class",
+    "bytes": 9191,
+    "sha256": "b022f50234881ac349b41b53958d223d951fce1e2a1b299e258dd705fabffd86"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/PageInfoExtension.class",
+    "bytes": 5135,
+    "sha256": "cbad2e920bddeba21d8aea4821f2c46c712ccfd9f2277519b99d68029dd9cfd1"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/SegmentHeader.class",
+    "bytes": 3134,
+    "sha256": "8e46444e1818f2e2d530be6950c2dd99d347344918b5d60284f47f7d26dd81c6"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/SignedFilePos.class",
+    "bytes": 2339,
+    "sha256": "04002309241b8c7d64e1bf5ffb9faf525dcb819973ba0b8df42306905c6014a3"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/SignInfo$1.class",
+    "bytes": 266,
+    "sha256": "be87f2dc53116a311634efc0607924eafae98af3018d91e9833726be36230776"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/SignInfo$SignInfoBuilder.class",
+    "bytes": 3854,
+    "sha256": "87288ff91266eb7e462d94ca98a7611ed05f0e83b950e190b5cd01a71b3edb6e"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/datastructure/SignInfo.class",
+    "bytes": 9632,
+    "sha256": "c7d3d1e304d9d4dbf45d3fbd810451741802f076bd1a881b2310b20d6501baba"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/elf/ElfDefine.class",
+    "bytes": 501,
+    "sha256": "8bdff326cca2c527cb561545f00d23c287c6e028d7e94d4605c502cca205df96"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/elf/ElfFile.class",
+    "bytes": 3001,
+    "sha256": "3bab80a6c8c897e8a4b7c16af61688fa2549259e730f0616479a39e4c7204fe4"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/elf/ElfHeader.class",
+    "bytes": 3334,
+    "sha256": "b60ec8695d1f514f4292c697af39c760ab08132049246de45bae1217ea77551b"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/elf/ElfProgramHeader.class",
+    "bytes": 2492,
+    "sha256": "9b4ea3dac37b073e493b860cb95dcf84b08dd6fcf2dfcd0615e817d65c7ad279"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/exception/CodeSignErrMsg.class",
+    "bytes": 5199,
+    "sha256": "d510d2b1722947febbd00d708341602aaeb3a43c9eb2a11c624e7770593bfd74"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/exception/CodeSignException.class",
+    "bytes": 667,
+    "sha256": "28df0c913fbcb0a868b3d251de066c1987c6f7d5a4f4521ea4eebde62e2c7e07"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/exception/ElfFormatException.class",
+    "bytes": 606,
+    "sha256": "3d5bd4bcc00c2aadb3b87ee0b22c685da1704f1c3d9851e61aadec99933f1a2d"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/exception/FsVerityDigestException.class",
+    "bytes": 685,
+    "sha256": "90eaeea73f91c25bcc8c760e7f15c953773ef8090c0bde9f03cda505910333d1"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/exception/PageInfoException.class",
+    "bytes": 667,
+    "sha256": "da34515f3caa6b33ee2575416c62e71d21a4aec5400bf7a6706e32d6a3d282bd"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/exception/VerifyCodeSignException.class",
+    "bytes": 685,
+    "sha256": "f35e91e17c201e42aac004256775957dd1541b9cc3aa4108795df2bfaca6f036"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/fsverity/FsVerityDescriptor$1.class",
+    "bytes": 286,
+    "sha256": "c42f415b89166ca762a2d0bb38fdc733ae064680343a08a2728c1fd60528a1ad"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/fsverity/FsVerityDescriptor$Builder.class",
+    "bytes": 3701,
+    "sha256": "f7c5ccbae5cf3291eb7cdaaf67c44b3d191ac0de189699ec399f96e5d7f15ed0"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/fsverity/FsVerityDescriptor.class",
+    "bytes": 6924,
+    "sha256": "1a0a6e3763478261d648f6f4d685737e5f8fa591f48c812ac5fdb38e72dd3376"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/fsverity/FsVerityDescriptorWithSign.class",
+    "bytes": 2022,
+    "sha256": "b9f3889e607623bb19c2ed5f32c5f1315c6132196721b6281158a64c1201ac73"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/fsverity/FsVerityDigest.class",
+    "bytes": 1240,
+    "sha256": "18d2dbff40bda682d77e785fda21e60f421ce6b599e554d1af787e5c6b40fe9f"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/fsverity/FsVerityGenerator.class",
+    "bytes": 6079,
+    "sha256": "76cd1f19ca5614188a7e38cf8b093124772f59f2520d692ea6403de1a49df471"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/fsverity/FsVerityHashAlgorithm.class",
+    "bytes": 1749,
+    "sha256": "01b16a872eb058e448d1a449e542d68df088d18833644c785f136938947a8288"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/fsverity/MerkleTree.class",
+    "bytes": 644,
+    "sha256": "456c93bf7056a2df08f836053cc39fca769dff3053fbf2627f81d9783585b1a6"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/fsverity/MerkleTreeBuilder.class",
+    "bytes": 10720,
+    "sha256": "4924e876c451016f2c5922f6de7c98156ad8d508189826d5ef1f0215362d3f72"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/sign/BcSignedDataGenerator.class",
+    "bytes": 14511,
+    "sha256": "b5ef989eb0c61eb83a6836a1606dcd7ae4fa05e1060054b0204db7ec086792dd"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/sign/CodeSigning.class",
+    "bytes": 25338,
+    "sha256": "cf9adc549c72a744b8451abe20ebb040270baecb802a31a056782074199300cd"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/sign/PageInfoGenerator$ExcSegment.class",
+    "bytes": 1067,
+    "sha256": "e34618a9c37a19a0e03dd0ce088b4d73703d49a11ec11687510599f72fe83b6c"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/sign/PageInfoGenerator.class",
+    "bytes": 7979,
+    "sha256": "c5cf1713388bf3b4400dc1dff46636112e8e4dfaa54ae6066a041901e0ec5b60"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/sign/SignedDataGenerator.class",
+    "bytes": 664,
+    "sha256": "d14fd46af54e1ab4acce3be9393cfaa394d3825e59f6486d98905655bef94fd7"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/sign/VerifyCodeSignature.class",
+    "bytes": 19444,
+    "sha256": "aa3fa9fdd9d6d1f2de3764e77b87d514ba6f76fbb8b66693d3494a62b02b43e0"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/utils/CmsUtils.class",
+    "bytes": 4559,
+    "sha256": "72759471c1e12f3f9a976cd5fe82fd7d3c4765b3ed98c732027e2006de9aa43e"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/utils/DigestUtils.class",
+    "bytes": 802,
+    "sha256": "d503c65bc22cf977638a3cef0112d0ffc5e1852e1cd68ca5314b384d3ca34f05"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/utils/HapUtils.class",
+    "bytes": 11661,
+    "sha256": "06dcabf66b9acb1951650d87d0e2a18e92d2703b9a18fc0e54fc7d7c42f0cea2"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/codesigning/utils/NumberUtils.class",
+    "bytes": 476,
+    "sha256": "215a7012758bbba511c2c99710c58a260c6bfd1850e84a451da9d1a2f00f95d0"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/entity/ContentDigestAlgorithm.class",
+    "bytes": 1607,
+    "sha256": "6f90c16cff540f62b00b9247754e73e060df1bd79f8c429080afd160628c42b6"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/entity/Options.class",
+    "bytes": 5799,
+    "sha256": "0df41253d59cfeeddd4440dcac4e97c31b98bafb0375c7d417a151494888a8f9"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/entity/Pair.class",
+    "bytes": 2116,
+    "sha256": "220149456f5063568932c8005b541ea93c4a80fa149cd94da37338fd788567b0"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/entity/ParamConstants$PermissionSigningFlag.class",
+    "bytes": 1533,
+    "sha256": "f5f3841dbc635de0f851238220b26ba1ae8504305db3c47bf68b516aec9d5f34"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/entity/ParamConstants$ProfileSignFlag.class",
+    "bytes": 1530,
+    "sha256": "b757d7d902a7cde5eb28b39afe7abc3663730c52452cd9a0b3565e0e626d22e7"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/entity/ParamConstants$SignCodeFlag.class",
+    "bytes": 1517,
+    "sha256": "799f5a1baa6eb1d2ae4938be89d84a21292a0394e7952de73551d12a04b3b3ae"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/entity/ParamConstants.class",
+    "bytes": 3482,
+    "sha256": "47a5b2633ffc0dd6ba775a491dd5f52341e2d1630670b5c57e5d57f302f22346"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/entity/SignatureAlgorithm.class",
+    "bytes": 4487,
+    "sha256": "327c07e17a14f4ed0d1620454ec31d330dea22ca7a012e38dd22b99c57a5f69d"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/CustomException.class",
+    "bytes": 1092,
+    "sha256": "79af26246774242bd8c26bee66437474ab2a7979ef2c5dbd7a8cd1afa98c9319"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/ERROR.class",
+    "bytes": 2387,
+    "sha256": "ab7a8288a172db390af7817a437480ab45d79bde3517332aa49b6c6bad470d8c"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/ErrorMsg$Builder.class",
+    "bytes": 1894,
+    "sha256": "10bd6bc497e6ba0948873a452efe769a266fed783dca3003091298f29da9226b"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/ErrorMsg$MoreInfo.class",
+    "bytes": 451,
+    "sha256": "c4356426c1f63ffdb266dc073ba4370530c901cb0a22a925afe9695f76b6e509"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/ErrorMsg.class",
+    "bytes": 3344,
+    "sha256": "9bb293f8c36769185cd4ba2b7fbad086ab62bd48cfaff2085ff605f63fe28078"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/HapFormatException.class",
+    "bytes": 982,
+    "sha256": "1d2e4796fcbb681e26e4f33901cedad36613b321b4d1fa0531c289edef9b44b4"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/InvalidParamsException.class",
+    "bytes": 586,
+    "sha256": "f2f88bc16d58a82e34245da835441700cbffd9972b4b4cd85ca4c312ff3cfc50"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/LogConfigException.class",
+    "bytes": 400,
+    "sha256": "6b3119f4d81f879f18eaf1f4f7bc204bbb46a2847b3bf8ccbe9b31310ad703a8"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/MissingParamsException.class",
+    "bytes": 586,
+    "sha256": "4bbd2554705fdb6dd9801e2dfce80f3a11596b9ec5571f1de191baee56bc7be5"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/ParamException.class",
+    "bytes": 761,
+    "sha256": "fdf53f310a9ba6daf85ea1bb8c9b2fe691b531fe228ceacc15e63febad816ad5"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/ProfileException.class",
+    "bytes": 568,
+    "sha256": "456ebd74b8851ad2b79bc018d3fce004e6b3ca2cd14f332a540177a94a1385f1"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/SignatureException.class",
+    "bytes": 1412,
+    "sha256": "d4e3da5f8b6d816ffce940a99b5cc00318e0bac3bcd1b1fe56bdeaa88a63711c"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/SignatureNotFoundException.class",
+    "bytes": 662,
+    "sha256": "5c27c5c6c167be88f290269202e589da3c2440f9ae0b14456d132f5b41be47e5"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/SignToolErrMsg.class",
+    "bytes": 8819,
+    "sha256": "921b006f20ebb2fae34560fb7f124954e05795c2dd4a45ce26dea794d5f5ad45"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/VerifyCertificateChainException.class",
+    "bytes": 613,
+    "sha256": "9ac968d72afeadbfbe03ff01f41e8384b7026b73e794aa0b854d9b6fbeff6019"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/VerifyException.class",
+    "bytes": 391,
+    "sha256": "b5f77edabc5c2468ef7511ab75a23183c1a8031e09730eaeb0140a15e0252c69"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/error/ZipException.class",
+    "bytes": 597,
+    "sha256": "f32e6f826bf4cf9063fef7d1aa00ee676002dc35c1ef83c92b8126875a7bc574"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/config/SignerConfig.class",
+    "bytes": 4042,
+    "sha256": "194f508541597d15a9cf2c41adfcf7e9888b5f22732f2cd03e5015b6dd37711f"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/entity/BlockHead.class",
+    "bytes": 1395,
+    "sha256": "cd8945a5ff94908575f634371a27f9a841417b8efc018c721102d903cff6d81a"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/entity/ElfBlockData.class",
+    "bytes": 786,
+    "sha256": "56282425ef2841112b2f4f2916977e7b45cb6368a28967ef834fd4b06a2e65bf"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/entity/PermissionDigestItem.class",
+    "bytes": 1194,
+    "sha256": "5ac8b028f6bbf1884b363fb8e8fdd8d7aedfc30c136e5a091e2b011f85291877"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/entity/PermissionSignBlock.class",
+    "bytes": 2186,
+    "sha256": "9784f0ce5bdd32ec23c2feaf68232bc2c4b67e610123e28bea159152d039da5a"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/entity/SignatureBlockTags.class",
+    "bytes": 1105,
+    "sha256": "27c5dc088a7ca03639642a6da5f4632bf7395dd8950db409e9f0e0f7455de2f9"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/entity/SignatureBlockTypes.class",
+    "bytes": 821,
+    "sha256": "03bb502355aab1a678c5611dbd4dc291bca5d104fd75d15fc94928a61de2cba8"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/entity/SignBlockData.class",
+    "bytes": 1969,
+    "sha256": "bb2bc1ecefc12f11487722e781a5b9d545adbb2e1bc8c0cd3f3fa19c8b41cd21"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/entity/SignContentHash.class",
+    "bytes": 699,
+    "sha256": "6fbdcc7b39a0409843ea71ff7981d7af5a986ff59229365140d6f74a83a9d3e9"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/entity/SignContentInfo.class",
+    "bytes": 2275,
+    "sha256": "f9cf5d2c825d88bac833ee37c50226bfb622ba77ed39073c14f1391529557e70"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/entity/SignHead.class",
+    "bytes": 2167,
+    "sha256": "a32266069b2db5d42d58a1d0ccc40380025e171f94f356c9ce2c480e7139a47a"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/entity/SigningBlock.class",
+    "bytes": 944,
+    "sha256": "ae14be0636ea20cf55895bbc88bf06888ddbe20d52cf0dbc36f0779f8fb48321"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/provider/LocalJKSSignProvider.class",
+    "bytes": 5097,
+    "sha256": "1ec0cd60d751870bc134b956ee4a25ba501b0cdefe3189e5ff3bf13b2933ed3b"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/provider/RemoteSignProvider.class",
+    "bytes": 1030,
+    "sha256": "9b3394a55783cd6634b6f886e4e675232c75f4004987e0ea4ce5198ded1dfbe6"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/provider/SignProvider.class",
+    "bytes": 39134,
+    "sha256": "f18cc831cefd2f3fb27452e028b41ba4abf3380c7aef7206d79f0d41249848a3"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/sign/BcPkcs7Generator.class",
+    "bytes": 14507,
+    "sha256": "3a6d94b571f1de3ff33ed20911d00ff2722977e8cfb99c6e789b53fde65284d6"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/sign/Pkcs7Generator.class",
+    "bytes": 605,
+    "sha256": "5d4f7ce49dd7c1e73f9340403e51d596a3a59753a468b09637fa836064ac094e"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/sign/SignBin.class",
+    "bytes": 8401,
+    "sha256": "072810cdb5708f3e300c220a7cd029ffdcb2f36b66fb6f55777b702535377018"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/sign/SignElf.class",
+    "bytes": 11439,
+    "sha256": "1e5cb99b7abe90f89b3e7084947bfdd865f47e90a0232037d7e6c6c95078651e"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/sign/SignHap$PermissionSignContent.class",
+    "bytes": 1033,
+    "sha256": "64c26ac35acd1a9c6acb5441e82f98bfaaa89e5c68cdfa5d0b1e082ffd6df903"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/sign/SignHap.class",
+    "bytes": 12125,
+    "sha256": "e2c90bf485c3872bf174d1990e1c15c2bdbfc3b1d537beac5acbb6e7994498ce"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/utils/HapUtils$HapSignBlockInfo.class",
+    "bytes": 905,
+    "sha256": "37e735aeee92b2f2f191df5a23dbe3053a2931d0120f65c68bdf9915cd3686b3"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/utils/HapUtils.class",
+    "bytes": 25153,
+    "sha256": "9b5d31faf9bb63bf9640e3e091246c6297fc4b44a7ec38dff0acaacce2d009bb"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/verify/HapVerify$VerifyHapException.class",
+    "bytes": 694,
+    "sha256": "a377eae429f699ec5cc4bd8192ecfcf5af57782303f83f733cab8d703a7c7c5d"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/verify/HapVerify.class",
+    "bytes": 26060,
+    "sha256": "c25f58f6c711b8534625daa42aaba0aa1d2660b1359da98ad467acd3d5cd08df"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/verify/VerifyAndParseProvision.class",
+    "bytes": 4091,
+    "sha256": "06f907d7934d4293d932e74da8bf8deb968bdae3b6bf82bf6bebdc95c4ed6bda"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/verify/VerifyElf.class",
+    "bytes": 12286,
+    "sha256": "2b6612f753c4880f7ab0fccbffe96e19e1dfa2ebd58d667908b542f79fd355f7"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/verify/VerifyHap$1.class",
+    "bytes": 239,
+    "sha256": "7c66d3f486f56629267c89160d3d0cb8ffb6c96f4e6161844f1ca3371fa1d146"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/verify/VerifyHap$PermissionVerifyInfo.class",
+    "bytes": 1973,
+    "sha256": "7104b3787e3f7120fab302323120cdc4ad0e740917d18b1b99ad5de8eae0cab3"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/verify/VerifyHap.class",
+    "bytes": 33624,
+    "sha256": "ae38735297f2d6d10208ccbae3166e16914689004efd9ed2c074b64fd2ebc06e"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/verify/VerifyResult.class",
+    "bytes": 5860,
+    "sha256": "822ca1f611abf12ae407a9afd8174973c0f99b9b66ed03fb34ed20950796ddda"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/verify/VerifyUtils.class",
+    "bytes": 5911,
+    "sha256": "4684587dbb7bd64f6da26d53fbe159db83fa2d6fe273cd966df5635388f70d78"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/hap/verify/X509CertificateSelector.class",
+    "bytes": 1331,
+    "sha256": "55ddf2871cb457cedb0db5357ca440def89f163297da54d724208460246b14af"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/HapSignTool.class",
+    "bytes": 15926,
+    "sha256": "f52a78e6709192c1a4c20dc05a207ccb82a0a7993c508d2de4828e00d66e4fc8"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/profile/IProvisionVerifier.class",
+    "bytes": 370,
+    "sha256": "6919211a0a6d4e154415e537bed2af7533dc54a08da7f8d7720b2aa722620694"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/profile/model/Acls.class",
+    "bytes": 888,
+    "sha256": "a0db0e1685a3ebb689c287039c10ebbef0fe5e187d768d60763b13274f353b53"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/profile/model/BundleInfo.class",
+    "bytes": 2749,
+    "sha256": "3fdb4a5c7b659e270bdb5f2b32a97c5345fc524766bf65694f31431df7c9649c"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/profile/model/DebugInfo.class",
+    "bytes": 2412,
+    "sha256": "34539410ccebc68d008168a34992e65a39b918f142bfb1abd020ba99491b5715"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/profile/model/Permissions.class",
+    "bytes": 1270,
+    "sha256": "f3a4826f780641b0699939ded8f15663537d89d34d77d1dab316fa6b82b30621"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/profile/model/Provision.class",
+    "bytes": 7903,
+    "sha256": "2e5230146edebb6b96a5bc1658dc61db4d9e2a28e0907db8f6be148c59290536"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/profile/model/Validity.class",
+    "bytes": 914,
+    "sha256": "b4e7bc1b44b5f213285e2f84670c62e6173b30e87fe98bba1aac444452ca0314"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/profile/model/VerificationResult.class",
+    "bytes": 1146,
+    "sha256": "42dd626a1b3cee54859647c7e07a00ae5ef45c85dba0ba64887135357ba1a3e4"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/profile/ProfileSignTool.class",
+    "bytes": 10323,
+    "sha256": "76cb3a927dba6ed175f42b81e4d4c9ca7a90af7d7e85e1aa4097ce2b0bf646c8"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/profile/VerifyHelper.class",
+    "bytes": 9897,
+    "sha256": "b02c738717ddfc17545ba317a47944486c2f5e202dd217309c7b0d7a417c9c49"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/signer/ISigner.class",
+    "bytes": 656,
+    "sha256": "a86f046170a924b632e6ba674b6f2d82ed1fddcad3a85f5ce88f44df26c684fe"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/signer/LocalSigner.class",
+    "bytes": 3086,
+    "sha256": "8a51fb1d5cb51da035486fb6c644f0555582c156cbdadb1a2005de496482c66b"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/signer/RemoteSigner.class",
+    "bytes": 1331,
+    "sha256": "3776b1400c00ed80086fdb12d220fdcfa2237ebb710206254c97b9f47acea635"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/signer/SignerFactory.class",
+    "bytes": 8738,
+    "sha256": "801a3fdf197b5fc343408d64347fd8e6a21a66aa86d43510cfc72e4bebbbe84e"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/ByteArrayUtils.class",
+    "bytes": 1575,
+    "sha256": "4aceac3203a272094f02b561d47ee36ac2d3a75de7f8385e39be155c659cb3a5"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/CertChainUtils.class",
+    "bytes": 7007,
+    "sha256": "786ca10af3713cd9e89b8b65af8f076c2b49f45bf5fae4cee3ef9822dc4979c4"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/CertificateUtils.class",
+    "bytes": 4046,
+    "sha256": "1034c1496274feaeb9122b7d48a17402a8f360fd92991c441b5203d85718a121"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/CertUtils.class",
+    "bytes": 9550,
+    "sha256": "655b252d5479237009917d00a2027f752a0b807ba661318c7044df78b73a92cf"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/DigestUtils.class",
+    "bytes": 4101,
+    "sha256": "ce41511217e26e82b6d5192ba834a69e07400441ef8d8ebd6393f2c1c502fa9e"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/EnterPassword$1.class",
+    "bytes": 1871,
+    "sha256": "7afe7b06950c45a08544afdb81a25798a0531fa99c37955e699a7d6fd0977fc5"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/EnterPassword.class",
+    "bytes": 5204,
+    "sha256": "5f073068ff354018cb749c21f236b19b2b84b05c54bdb1bbeda43cb56fe9c522"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/EscapeCharacter.class",
+    "bytes": 1545,
+    "sha256": "830f01caf7b4ac8757d7ba7520d1f36a19cb6eeb5376ae8bad8dbb4341e1e6e4"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/FileUtils.class",
+    "bytes": 13070,
+    "sha256": "f7922ad07cb3b3c0555631318ff95e37efc661398e814701416df7eea694145f"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/HashUtils$HashAlgs.class",
+    "bytes": 762,
+    "sha256": "f70f3f1a25edbd68327788c6330a8b4fe143ae479ed36d19fa538a8a80f3ed27"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/HashUtils.class",
+    "bytes": 4174,
+    "sha256": "28546ee28f8367ce805dde6b652e33d5b16a3a362d7cac09f4742a625df74dc5"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/KeyPairTools.class",
+    "bytes": 4663,
+    "sha256": "ee64909f331b814028d1e4bdacab9e81c9f47bbfb3840f3d7f36f013d2f0be98"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/KeyStoreHelper.class",
+    "bytes": 11499,
+    "sha256": "a8671c9e841fe94ac02c33dab06701319135615a19abd0181f765fe2f285760e"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/LogFormatter.class",
+    "bytes": 1234,
+    "sha256": "4028a0260e7c119bb767c0d753db892a0165ee818dd23c230308c772ec9f4308"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/LogUtils.class",
+    "bytes": 13296,
+    "sha256": "53bf8e6798e4c9ae9ea693dc221cd9812a6252613000f535c2a0585c4926d7c4"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/ParamProcessUtil.class",
+    "bytes": 3037,
+    "sha256": "21fd4a1d0dff53a95d307744fe285bbf8b734b8a69dd7a6451e5df5deb646faa"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/StringUtils.class",
+    "bytes": 918,
+    "sha256": "ea60cc0a60d6a69b75c9d3c479adab9d064377e3e1817972d027f71eb9b12c0b"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/utils/ValidateUtils.class",
+    "bytes": 910,
+    "sha256": "f4f580ad0401178e514034953fdc1c214e3611eeed85cdde0e576cc776b4f69c"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/ByteBufferZipDataInput.class",
+    "bytes": 3091,
+    "sha256": "da5bfebaa5d99c4909150eac121d52ec97ea5d28d972075fac70c9dafff17489"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/CentralDirectory.class",
+    "bytes": 6970,
+    "sha256": "45922c4dd96b21bf8b214ad7ac4b361fa0a65ff3297c3fc6ce2636878c29d40a"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/DataDescriptor.class",
+    "bytes": 2309,
+    "sha256": "8278e0dce616c47af1cf260e1b22d96379d26a6d8ddd586fd804910217f3f2b7"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/EndOfCentralDirectory.class",
+    "bytes": 4329,
+    "sha256": "d8906b5083744d9c543b363a2ea31f710ae8f2be4be1bdc18416c97db3268775"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/EntryType.class",
+    "bytes": 1091,
+    "sha256": "469e4fe8ca932fb1aefd542236918a1e256a36e7b71554a48570e6524de13cc0"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/MessageDigestZipDataOutput.class",
+    "bytes": 1274,
+    "sha256": "d761f1a5daa2b80cf33f09511fda05f650a104398daca62e7489dab212e8bd80"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/RandomAccessFileZipDataInput.class",
+    "bytes": 4460,
+    "sha256": "d11e488ef373db7bdfb071a5d704d0a354bab524960320d3705cfb2b5b14e4d8"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/RandomAccessFileZipDataOutput.class",
+    "bytes": 2404,
+    "sha256": "32945e9c7d483ca3b809c5a3e53eeecb308708c4bb82032ad0883d255388ab5c"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/UnsignedDecimalUtil.class",
+    "bytes": 1316,
+    "sha256": "1d6a0b336991bb50e3988aa4ab6fe7320a0b31a519b23d75efab7599d5d7c71d"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/Zip.class",
+    "bytes": 13344,
+    "sha256": "fba69278888659a86596f134954ad1570c5ec9d29d89efd00591dc471c76dbe8"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/ZipDataInput.class",
+    "bytes": 438,
+    "sha256": "d197f7cdb545708e42113765c978f93b09a6683451f6e47fc21a95df1ed9ba8c"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/ZipDataOutput.class",
+    "bytes": 251,
+    "sha256": "ade9f7ab74b840956db5217702ab7179a4a4dd9d4408f12f8d70e1fb76d06705"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/ZipEntry$Builder.class",
+    "bytes": 4770,
+    "sha256": "24841df08d579b6bc856e0ccfadedf7a9341f9adb9448ea184ef5d23e0a43666"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/ZipEntry.class",
+    "bytes": 3783,
+    "sha256": "c066597006d3b79f32cde878398cfa8a984b152d53f6ca723b4dbf6f63fc3e0e"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/ZipEntryData.class",
+    "bytes": 4842,
+    "sha256": "a2c4bda0f33c370ce882a50d052092d5f52153536c25c63ff05e6f62ebe92c6e"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/ZipEntryHeader.class",
+    "bytes": 5534,
+    "sha256": "3195c7c0d411d53b754a8cd00f56c51c87823dc9421e230198e77325aac5e858"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/ZipFileInfo.class",
+    "bytes": 1115,
+    "sha256": "9a5ba492ee21149905bccddd1280cc78b5ecaed4934c05eb72163ab5d52130d4"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntool/zip/ZipUtils.class",
+    "bytes": 8638,
+    "sha256": "3c4081f72bf87bbc08ea2133dc07b21903c495473c1aecef46709686676ac989"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntoolcmd/CmdUtil$Method.class",
+    "bytes": 1008,
+    "sha256": "12fddfea655e251b8792d8f5dc1bf2eb2dab639f7079c6818c0aa164dfeb6bc6"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntoolcmd/CmdUtil.class",
+    "bytes": 6545,
+    "sha256": "d1a6cd8fcfe138389313f4caa7f6d460d962ecd22b5211e714b9ad438a87d4a1"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntoolcmd/HelpDocument.class",
+    "bytes": 2415,
+    "sha256": "49e49873c2dbc160d4764dc9b537c453951de87734328c62e63ea99c7d04cf03"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntoolcmd/Params.class",
+    "bytes": 1882,
+    "sha256": "d2c21d93e33d1f9be6f62d92c7589ef13ea8a761e65e2813c7c1d9c89314f974"
+  },
+  {
+    "path": "classes/com/ohos/hapsigntoolcmd/ParamsTrustlist.class",
+    "bytes": 5271,
+    "sha256": "7c7df746f54f308273da76e93c7959775684c7a9b59c153fe6e8413ca8eabb7d"
+  },
+  {
+    "path": "decompiled/com/ohos/entity/InForm.java",
+    "bytes": 303,
+    "sha256": "6943ad64c0a878d93c6ed5657d39b4198470bfb3c7ca895f06522558c20ffd12"
+  },
+  {
+    "path": "decompiled/com/ohos/entity/Mode.java",
+    "bytes": 311,
+    "sha256": "27baf7a694db515e8970c05f2fca9c26056ab38252c6a197aabe7310fc648566"
+  },
+  {
+    "path": "decompiled/com/ohos/entity/Parameters.java",
+    "bytes": 245,
+    "sha256": "ce8366d732b554a910be890ce2b2a80f4d426329345c5a4d18d8523f8dc1400d"
+  },
+  {
+    "path": "decompiled/com/ohos/entity/ProFileSigned.java",
+    "bytes": 305,
+    "sha256": "2739f63d56c1cc995ae9926da6bf662839ad7b0ff02ef840b4c17bb1b6720d98"
+  },
+  {
+    "path": "decompiled/com/ohos/entity/ReSignEnterpriseAppParameters.java",
+    "bytes": 1640,
+    "sha256": "dccde405d25b2a7c66358389a1fd6b1f97ec558d3b6fca8a9f21a36f31ba2484"
+  },
+  {
+    "path": "decompiled/com/ohos/entity/RetMsg.java",
+    "bytes": 641,
+    "sha256": "746631e88236f6e552c74cd0b8a9a3745d74e9a7f3ad18d853ecd1b9e8526f94"
+  },
+  {
+    "path": "decompiled/com/ohos/entity/SignAppParameters.java",
+    "bytes": 7812,
+    "sha256": "505889076657edc5833b98d49438d061e135e3b77300b130ac22c2ad29dcc304"
+  },
+  {
+    "path": "decompiled/com/ohos/entity/SignCode.java",
+    "bytes": 290,
+    "sha256": "58dc93cda30a07622b9d66c64a76a9bd26a0ab66851de4847b1ee3ec6bf71747"
+  },
+  {
+    "path": "decompiled/com/ohos/entity/SignProfileParameters.java",
+    "bytes": 3378,
+    "sha256": "98d2c7d1132933ea1fe240da2b6678015f11ef10a093855b9fa8fdd8331a06f9"
+  },
+  {
+    "path": "decompiled/com/ohos/entity/VerifyAppParameters.java",
+    "bytes": 1759,
+    "sha256": "e1c29b5f4bde80cfdcf8838fa2ef46e40bc51bb2f5ccae85d3144232390dee2b"
+  },
+  {
+    "path": "decompiled/com/ohos/entity/VerifyProfileParameters.java",
+    "bytes": 986,
+    "sha256": "428993a290af83c43caa86763b35142f66425b4cfa94fa744623b75975dad0d8"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/adapter/LocalizationAdapter.java",
+    "bytes": 8691,
+    "sha256": "93099ad949d967b67f0120921405f98e5909d8efe9156e4ad1ed36703e38ecb9"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/api/CertTools.java",
+    "bytes": 5024,
+    "sha256": "9b9739293e8c0a8ffed9c0673469d7c608668df7905f5b6263d10f6b1d25a417"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/api/ServiceApi.java",
+    "bytes": 690,
+    "sha256": "83962f401d3e0a4fdc95a73ce23ff7ddd9fb83940f54022c51db751320f89978"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/api/SignToolServiceImpl.java",
+    "bytes": 13251,
+    "sha256": "a8ffba75eb6f04e503c6b3a26f50d3bb6cd0ab0d1cb6818c9618cdf8e99c165d"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/cert/CertBuilder.java",
+    "bytes": 7454,
+    "sha256": "7db51fccd1103a0a831aff654ee084c8ef1bc7597909bd88ab9bab11d56223c7"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/cert/CertLevel.java",
+    "bytes": 142,
+    "sha256": "8ac38958ad58ca777046c800450cf7f3d3ab598c6f98a1455f5c1a95de9325ae"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/datastructure/CodeSignBlock.java",
+    "bytes": 6130,
+    "sha256": "ac8bc6827930d58042d695f4be5282e3ab5a84ff3a3c8664f4cb81152966495e"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/datastructure/CodeSignBlockHeader.java",
+    "bytes": 4680,
+    "sha256": "92d21a27fb4215636fc5bc8584868bdb877c7745f37ee51f1312c0968816399e"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/datastructure/ElfSignBlock.java",
+    "bytes": 4251,
+    "sha256": "9e60a3cc5dd5d83e4edcdc7e78dc396111d8673a7dd0bb41a0bddd395de313cb"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/datastructure/Extension.java",
+    "bytes": 950,
+    "sha256": "8f1fb6e1385e8a585807a876557eb2d04c9436142bbc8a5733261b062c50b6c5"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/datastructure/FsVerityInfoSegment.java",
+    "bytes": 3141,
+    "sha256": "ad9755c4e684a8bd5efe97e532b257e5145eec3ee4ffc9b51aa0beed07b1851d"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/datastructure/HapInfoSegment.java",
+    "bytes": 2749,
+    "sha256": "b8c92a14c499d0c875b52ea58bffea906eecc5a958e88b78e59fc814f44bec52"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/datastructure/MerkleTreeExtension.java",
+    "bytes": 2751,
+    "sha256": "cb09b73173edaf8fe140d747171cd202044f3aaf4aee63759a51f97606f1c46a"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/datastructure/NativeLibInfoSegment.java",
+    "bytes": 8960,
+    "sha256": "8de521a07d82587a04ad73b3efcc5ac15a376071e7cd844972340afa440a3858"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/datastructure/PageInfoExtension.java",
+    "bytes": 5027,
+    "sha256": "d9ba395cb34526be69aad2dff7292e19f3f891288e6feaf049e06ec125121a89"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/datastructure/SegmentHeader.java",
+    "bytes": 2835,
+    "sha256": "29233cebd824074cae0a2e1ef8f23170588804bc0fa7fab0e1c4573f83e47e08"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/datastructure/SignedFilePos.java",
+    "bytes": 1866,
+    "sha256": "fed8ef2dbc0f156077ecf359b025f124619aef39d7158ef80c5298e19770b84f"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/datastructure/SignInfo.java",
+    "bytes": 9902,
+    "sha256": "5e59199a8f3de2563657a2712cac9c383d5be3c480e8a534cb17aa9de43c3b81"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/elf/ElfDefine.java",
+    "bytes": 566,
+    "sha256": "2c6317b695feb33ffdd315ab5540e2ea7e220ac6f9f933d4235e04e06ae7bcf3"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/elf/ElfFile.java",
+    "bytes": 1562,
+    "sha256": "58f4a4f5f269bde6039d18b895705e46fce2c3ad5d07372c79c47373459e47a1"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/elf/ElfHeader.java",
+    "bytes": 3721,
+    "sha256": "f1a6f44702ae8c70e1a94111602adca25825947a4582e18861cdfeaaa80077cc"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/elf/ElfProgramHeader.java",
+    "bytes": 2807,
+    "sha256": "fac227cd669a68d034f911921b65a62b15e43359971c6d72d2b04f312e5b1f1c"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/exception/CodeSignErrMsg.java",
+    "bytes": 5994,
+    "sha256": "fe705e1c29167ca91a9d45addc4f4d5ce0a03deb36262ca8f864a204fbbcf5be"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/exception/CodeSignException.java",
+    "bytes": 395,
+    "sha256": "a832d3c2b8921f0d28a4ca5317bf66220b8c60e1c9940ddc1fffef78a1e07d27"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/exception/ElfFormatException.java",
+    "bytes": 326,
+    "sha256": "dcc4e8cc3791e26277c6e66e27e591bd292f125c97c8d3c5378bb8218277fd86"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/exception/FsVerityDigestException.java",
+    "bytes": 413,
+    "sha256": "f56c2c72edb34c4b7acca31f699197c8d92541ef0e8ace59078a55093d9973ea"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/exception/PageInfoException.java",
+    "bytes": 396,
+    "sha256": "469ea0e0078891b51c2ac0ae3e43919751a166dec651911f35c44c00ba85b34a"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/exception/VerifyCodeSignException.java",
+    "bytes": 414,
+    "sha256": "c1b6463419f224d0cb9652fbb385f7ed54c17ccdb385a9aff318df0c76516a31"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/fsverity/FsVerityDescriptor.java",
+    "bytes": 8655,
+    "sha256": "e630ca2114fca81262fbee4b7877b5753954d53318b0e38080a04e2006453350"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/fsverity/FsVerityDescriptorWithSign.java",
+    "bytes": 1655,
+    "sha256": "cc8ea46e0f0e69dae4ecdf9a3d38cf47614b5dd5eb332fd424a3e0e92aee5347"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/fsverity/FsVerityDigest.java",
+    "bytes": 762,
+    "sha256": "18d739ea3911c4de99d50c44dc9f9c23a21d82b892e8a7ef75533853a93c2380"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/fsverity/FsVerityGenerator.java",
+    "bytes": 4912,
+    "sha256": "618a413e877decd4994cac58c4eca323770f2c1af6135b5fc10c16f130a38573"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/fsverity/FsVerityHashAlgorithm.java",
+    "bytes": 718,
+    "sha256": "a66efa04977dbeef2eb9bcf0fec3a28cf5c3ca123ac6f0aa7c480c31a27f5578"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/fsverity/MerkleTree.java",
+    "bytes": 536,
+    "sha256": "84b099a29fb5f392ab6f32346fd904b08d97932092e937a9db799ad8f46fd62d"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/fsverity/MerkleTreeBuilder.java",
+    "bytes": 11186,
+    "sha256": "ac1e2cda9d013b5e0f7532ff6a55935ad23c3f256aeb9f459993b05ded9f4cc7"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/sign/BcSignedDataGenerator.java",
+    "bytes": 12297,
+    "sha256": "c950b97c8eb3b4ca2b81bba28cac2b67eeab04467875c3de3983b3407df774a0"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/sign/CodeSigning.java",
+    "bytes": 20560,
+    "sha256": "ec5015aea7b2c147e637db75937fbca2a917cf4fa15f8e5388e4db2b51bea4f2"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/sign/PageInfoGenerator.java",
+    "bytes": 5876,
+    "sha256": "b0f33b1bad9ddd7103082ddbd01ef2ec061360d86c5c403f93f80f709b8d0a22"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/sign/SignedDataGenerator.java",
+    "bytes": 513,
+    "sha256": "c11869cbb73c3b211f41bb4f505d677b0836496f172276446613fc6dc2cf1e2a"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/sign/VerifyCodeSignature.java",
+    "bytes": 17094,
+    "sha256": "bf728d1ab4b3e5d2dbef158da10eef0339c9dbdca6bd4112e513b427de2b6c53"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/utils/CmsUtils.java",
+    "bytes": 2480,
+    "sha256": "8c0ec73f8362c23cb250b2da5c2ff2e33e865f59c3c386b81c653a08374391e9"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/utils/DigestUtils.java",
+    "bytes": 454,
+    "sha256": "4b0586537968a8a63a583df232d902c4e0ad685bb1544db824dcf1c99f53c735"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/utils/HapUtils.java",
+    "bytes": 12491,
+    "sha256": "2af66a1c00cd4dc87ad62b11c0acb9a4346dd604b76004b62e6872468299199f"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/codesigning/utils/NumberUtils.java",
+    "bytes": 210,
+    "sha256": "c757a81761ada99b308564fb55d0fafcf903b5517da83ab13a4076cd1a752d2d"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/entity/ContentDigestAlgorithm.java",
+    "bytes": 648,
+    "sha256": "325a65067965cd53a2c290c01b9da7f61627aeff3236d20152f840b3c19cfd97"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/entity/Options.java",
+    "bytes": 5457,
+    "sha256": "52baf2710609bf33b583e75b1aa24853c4fbec4e751acd8626498d83bcfff5e8"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/entity/Pair.java",
+    "bytes": 1329,
+    "sha256": "49a36482b46fc089cbf04beb023fe4ff8444bf4c33be702ee679472d46faf8c0"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/entity/ParamConstants.java",
+    "bytes": 4519,
+    "sha256": "f335c2f03aba9aeca2b7867dd4a47be4510686f1843b0a6867e816626fc15ab9"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/entity/SignatureAlgorithm.java",
+    "bytes": 3054,
+    "sha256": "f78bb1e33ce7e0101622835c30fef5a5679bc88ad078c463ebb75df155ede9c3"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/error/CustomException.java",
+    "bytes": 803,
+    "sha256": "62103116d36b6e2cbd2f487a5e0b60143b4cc440b961f8488935b063c15a2470"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/error/ERROR.java",
+    "bytes": 781,
+    "sha256": "27c327ef3b54e9757de3e2845821c6005dbaf094a6a62e5556f1cae39e8f5b03"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/error/ErrorMsg.java",
+    "bytes": 3894,
+    "sha256": "f50be9938d61ca22b77b105c37cce080b77965fa863605cf3f844ba86401dc8d"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/error/HapFormatException.java",
+    "bytes": 750,
+    "sha256": "f7edb90c01fe7716ae523a5021ac4c0e8ea39927bba15bcec6c242fa9d27d5f9"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/error/InvalidParamsException.java",
+    "bytes": 322,
+    "sha256": "0c34622da6103fb67c098dc509921ccec68b2970d0bae9b85b79e82b2fd7dd2d"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/error/LogConfigException.java",
+    "bytes": 207,
+    "sha256": "217b80820c3d7c12db7fc50003395cec485f0b53daef9c37db2fb48c9063c084"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/error/MissingParamsException.java",
+    "bytes": 322,
+    "sha256": "16419fd3724acd14d71978339995672b7921456bdc101fe15ffb1a823f10a8f9"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/error/ParamException.java",
+    "bytes": 325,
+    "sha256": "c85c9904517a02f987f97b5800236adf664a6965ba93d5ad4e2cabaaef64267f"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/error/ProfileException.java",
+    "bytes": 304,
+    "sha256": "050281d1dbb709e62206a206958bc9194f6ddcab9c9e4a60d7f89d833bbd424e"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/error/SignatureException.java",
+    "bytes": 1017,
+    "sha256": "f3650cfad82921ed281704f0a92afd3a45da187de443ec7f2b7121e2e7176ae1"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/error/SignatureNotFoundException.java",
+    "bytes": 388,
+    "sha256": "cee14b98991cb92000f785b5fd28988b75da9a69e802af7784f470b7fab733df"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/error/SignToolErrMsg.java",
+    "bytes": 11262,
+    "sha256": "ac708e2af410c782fce1e7676e67f5d72c9ca6f74582cf96b7769afe2c8f3b6d"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/error/VerifyCertificateChainException.java",
+    "bytes": 349,
+    "sha256": "4d8a6ba40a537583394d4e2cd6fed3b724e42b13dbfebd7ecd4b464b6059a1bc"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/error/VerifyException.java",
+    "bytes": 201,
+    "sha256": "8f1f4b6e7d54aa955699cb5d2cd4f5776f18e91db5cef04204b906032c67ddbe"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/error/ZipException.java",
+    "bytes": 315,
+    "sha256": "ed66f0fa02778bc9d02435345fd290d839063bd96326ecaa045482319783311b"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/config/SignerConfig.java",
+    "bytes": 3259,
+    "sha256": "9598b072fd0e6262006216d5dfbef1730fd097b7cd5c166c0120ad17c52777c2"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/entity/BlockHead.java",
+    "bytes": 1149,
+    "sha256": "d3e4267a08dbc38cd74b5bead0b403bf386cc4129d698b1c188e59de20b72b9d"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/entity/ElfBlockData.java",
+    "bytes": 601,
+    "sha256": "db4221b72b7d4fe840109f1c3740d9cf51827438e80d9bc4abf0c5442d817e84"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/entity/PermissionDigestItem.java",
+    "bytes": 984,
+    "sha256": "373dc78ebde48ed286913b087077c3bc6c56166f5e2b8150bebb72a778c165b7"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/entity/PermissionSignBlock.java",
+    "bytes": 1750,
+    "sha256": "bc1e961bdfd60dcb41276150fd16e4783d83f01c0ef888f485a5194df3ae6f8f"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/entity/SignatureBlockTags.java",
+    "bytes": 1256,
+    "sha256": "2a2f5d5ec0c442bf54af16941df4cacb6fc1f57afa9ae41d6659091e9e09374e"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/entity/SignatureBlockTypes.java",
+    "bytes": 648,
+    "sha256": "d1e1556d1e41d683f4289a44560cca7b755409df5f0317e498f784b4fb0b2329"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/entity/SignBlockData.java",
+    "bytes": 1619,
+    "sha256": "1fcda20b74c95f3e1655ea1e6e90dda0b6f0776d9a05242a08202b5dff639012"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/entity/SignContentHash.java",
+    "bytes": 595,
+    "sha256": "56d30b6b6608fc856e983d48ed8ce3eb586e453922f546a8f3c9dec65b1bd217"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/entity/SignContentInfo.java",
+    "bytes": 2272,
+    "sha256": "0c020092fff706cbfbc1e3bbd3475e8f11f65e75d1392d1aeba53dd99ca61b6e"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/entity/SignHead.java",
+    "bytes": 2160,
+    "sha256": "49518545634361386384eaa11dd5375d8c545e00a6f10957e0222a29f72fbf46"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/entity/SigningBlock.java",
+    "bytes": 795,
+    "sha256": "08857d25d617d79e4c7770b2d6e0de7f7ff48334eb0eea24ad3953077eeb7800"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/provider/LocalJKSSignProvider.java",
+    "bytes": 3441,
+    "sha256": "33e613106dd41dcded7829602d90087f9d8f9578aa8365a8a0fcd64cb68143e5"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/provider/RemoteSignProvider.java",
+    "bytes": 676,
+    "sha256": "83bce4a810dcc1be82361e68602e0b27a62a41bed563e426a452978c4a914d45"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/provider/SignProvider.java",
+    "bytes": 40119,
+    "sha256": "c4461833dd21e25f85e18d00725718d4671c67408d204b053623c2de4428d77c"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/sign/BcPkcs7Generator.java",
+    "bytes": 11914,
+    "sha256": "3f9e3e7bde2ba64ee4eca7bb52c3a04959c71e6641d8846246906421b2fb6235"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/sign/Pkcs7Generator.java",
+    "bytes": 463,
+    "sha256": "9139c04fabe6cb885247348f0cfd0ace59019b1c5408b4a16a1b264122dd0769"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/sign/SignBin.java",
+    "bytes": 7607,
+    "sha256": "bacbc444b7fb9f9a4e26095305226336c511fa3b3c5b122fd1af4bd25b076182"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/sign/SignElf.java",
+    "bytes": 9916,
+    "sha256": "209a20fa264dce2fefb96ba613011aa5e974972affd199c3ac5c5f8a0fa8a191"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/sign/SignHap.java",
+    "bytes": 11891,
+    "sha256": "22b02351f8f94dd5f5d0c5f4e69cda9c7e056a39ca9299006b19ac92cdc3aea7"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/utils/HapUtils.java",
+    "bytes": 26847,
+    "sha256": "ab8e1c392b03a78892914051b850244d73de39284c6b9034371579cc16826395"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/verify/HapVerify.java",
+    "bytes": 22763,
+    "sha256": "605f851c589971fae504ef4ec4e0e808c9fa323411c3a4ee231e5c6bc9e073ee"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/verify/VerifyAndParseProvision.java",
+    "bytes": 3865,
+    "sha256": "191a1ef3b3608d9b3b8824bf3b8022b6c50d1c8cfbd34e4353c38dca187e4c72"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/verify/VerifyElf.java",
+    "bytes": 11325,
+    "sha256": "e3bc7433ae0cc2fa19449a7b210ce0a1f60b2e85d178c0bab99b272f11718996"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/verify/VerifyHap.java",
+    "bytes": 33110,
+    "sha256": "a0050c4c205045655886409ed67646ac3dab4e80ba29507e77d95a9d8e332599"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/verify/VerifyResult.java",
+    "bytes": 4693,
+    "sha256": "3cad9379fca173a93708dbe1e9e8c1aade2db349b411a72876d72e26d64d6303"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/verify/VerifyUtils.java",
+    "bytes": 3420,
+    "sha256": "dc2f87bbccfcf4f2819a6b907fd9f34a042eec896e153286dc41e2eca621b1d9"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/hap/verify/X509CertificateSelector.java",
+    "bytes": 907,
+    "sha256": "7fe96ef7127b00113eb97445e3833fa299d90333ab5511c81632881237749d5f"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/HapSignTool.java",
+    "bytes": 22698,
+    "sha256": "a851b591d09d94dafe30ab4758e2b37e6bf16938df100e846f2d6aa8e62bf566"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/profile/IProvisionVerifier.java",
+    "bytes": 326,
+    "sha256": "5f92b88e976c7ace31b7efb934de32b925c0b011e65d6ee014c04374e2c7e67f"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/profile/model/Acls.java",
+    "bytes": 449,
+    "sha256": "d9e2a34c19c1052cb9035d1ab47929624e622488067c5e3932e80dd506a8ead0"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/profile/model/BundleInfo.java",
+    "bytes": 2444,
+    "sha256": "3d9883531efa288e46602c918bec5e2df9079b17ab6d7cfe3ef00c65f07e5801"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/profile/model/DebugInfo.java",
+    "bytes": 1482,
+    "sha256": "01177ead73f4e56e5fc54772c6dc06b29b0dc4a08366cd9558521bbf8f2d5320"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/profile/model/Permissions.java",
+    "bytes": 893,
+    "sha256": "69eea1e0d3f0e6802272692020fe9044245db6879aa1a39d90217352058342f4"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/profile/model/Provision.java",
+    "bytes": 6895,
+    "sha256": "0a6b4be39a1eff37ad8331d78cffe5699a882ca95d5d30e2192a3357680857e9"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/profile/model/Validity.java",
+    "bytes": 611,
+    "sha256": "446758a57d2733f2573cfd8c9733a9823f697e6974168cc1cea12f4930c55f9b"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/profile/model/VerificationResult.java",
+    "bytes": 763,
+    "sha256": "44828457fa9fc0b1b05a8b7baace86aa1e3fb8f986f5a58845705b9b9412d808"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/profile/ProfileSignTool.java",
+    "bytes": 7716,
+    "sha256": "b3e3481fa364365faab9ac59891f5e45bc9a12f5a2534a8a90c2940576652d7a"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/profile/VerifyHelper.java",
+    "bytes": 7182,
+    "sha256": "b3688793f2d934de271a573a8b60905e0d9d04f497d3329e4fc68a74e2c4a356"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/signer/ISigner.java",
+    "bytes": 531,
+    "sha256": "a96d4fb8fb2fae0d07e552c2678e95cfad9f7a71ddc7ce07516c296e7361c726"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/signer/LocalSigner.java",
+    "bytes": 2171,
+    "sha256": "6407f0b33d4b916b9e9e649181a980f85f382403bc6420b156d6bdef75cc9f66"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/signer/RemoteSigner.java",
+    "bytes": 886,
+    "sha256": "8c0559e0755911fa4f6dca1c6ae22a28ee4d0eb73d1c8077531b9025d9285214"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/signer/SignerFactory.java",
+    "bytes": 6402,
+    "sha256": "15d7ec53572cf6e7cc65e1d99a452bf28a24f14d68f9cff6f44e5a201b71f551"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/ByteArrayUtils.java",
+    "bytes": 1811,
+    "sha256": "16d9fc305efc9e54001caa7adc4ccaa54152ea5a81a1cf432e3058d6b91cb4f8"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/CertChainUtils.java",
+    "bytes": 4815,
+    "sha256": "20e4f4d61d9ea15725e3ac82c2c7172b84f81717e34eaac66770ee63d65b2ed5"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/CertificateUtils.java",
+    "bytes": 3048,
+    "sha256": "0ebe5a307e9ed435d80dab1b7245dd5e8339b4e0bc6005a767f0a8cc760160ab"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/CertUtils.java",
+    "bytes": 8184,
+    "sha256": "58cc260fed27bb88f6a0733181c29cb1066facc3b142b694864a61d47f340a6d"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/DigestUtils.java",
+    "bytes": 3748,
+    "sha256": "e3567fc950fac5dfa46f3872f6809ba8837cca06d6a050a959b4e3c98577415d"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/EnterPassword.java",
+    "bytes": 4175,
+    "sha256": "6fb1314fd8deb02a3aa4284a359e4c41a8dc322942a3f01dc1117b3543bc07e6"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/EscapeCharacter.java",
+    "bytes": 1478,
+    "sha256": "ce6c8c461ddfd0e93bca01ff279db4b8ae74cb20162666b2da742f1f8fd60be4"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/FileUtils.java",
+    "bytes": 12265,
+    "sha256": "c823ac72ad40bfd198c8a5632c53037d83f057f61cc60abc9f63deac1bb803fd"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/HashUtils.java",
+    "bytes": 3811,
+    "sha256": "57dc5dc0d2a05ecad0e89d1809014d50d7645ed936e3ac3196f78ac2ece1c8c7"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/KeyPairTools.java",
+    "bytes": 4129,
+    "sha256": "b83fbede2f7b9613aac832300bb6bb9016a156e533d1b3f9f03df2bda155f4d3"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/KeyStoreHelper.java",
+    "bytes": 10392,
+    "sha256": "835ac9e5c92bfa254da02c7347b0d78f5c75024e27f03f6b4c419f98f09685b0"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/LogFormatter.java",
+    "bytes": 701,
+    "sha256": "b24d705e881128ce1d4f6c416afe59b4e3cd9d4316f1a5244c6630b009810c99"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/LogUtils.java",
+    "bytes": 8545,
+    "sha256": "a5d417e7fef6c1a4608f3fa02fe56f0580835a590238278f081e35e472013a51"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/ParamProcessUtil.java",
+    "bytes": 2570,
+    "sha256": "676a6d4efc2e6280dd507e1671875940d7ccf1036f893353af905b9e92f6cf91"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/StringUtils.java",
+    "bytes": 553,
+    "sha256": "c9494288c86c03a1a274f9283438bd6ea56353095dc80c6b13f66ebbd6f8ac38"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/utils/ValidateUtils.java",
+    "bytes": 641,
+    "sha256": "b402e54c2215fa7ed472106545857eb19cd767df90c51fed302a6ae3af389371"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/ByteBufferZipDataInput.java",
+    "bytes": 3113,
+    "sha256": "4744f6c6f38836c6ab52a34019535c4601281f9c1a45dfb97c0671fc2efdbdc2"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/CentralDirectory.java",
+    "bytes": 7806,
+    "sha256": "322a0e8291eb572bd84f374968436b8d48afca0fc8367c23b51251b398fec601"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/DataDescriptor.java",
+    "bytes": 2128,
+    "sha256": "fe1289e7b78bbcc863dd865881a8161fd81d56bcc0820089d634702bba08ab94"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/EndOfCentralDirectory.java",
+    "bytes": 4495,
+    "sha256": "a4b19a8ba869747007c28cf18230fbe84a2111edbaf558417d2df21ec83954ae"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/EntryType.java",
+    "bytes": 151,
+    "sha256": "0c9089f3e08eb265a6fc24dd80dfdf1e34d5928f67979a9d1b1a146c8d6efbbd"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/MessageDigestZipDataOutput.java",
+    "bytes": 962,
+    "sha256": "605b69ec70753eed80edf732b919b6da72f6199e37b4e111a743eaac90b538fe"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/RandomAccessFileZipDataInput.java",
+    "bytes": 5064,
+    "sha256": "9c6fba3f006df7b8085fba620c98c8f5dc6ecec01391804404c054a0b18a7b16"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/RandomAccessFileZipDataOutput.java",
+    "bytes": 2299,
+    "sha256": "03757a070814707fa02355b6f201db02b53bef556e7ece27bce130bf4b02750e"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/UnsignedDecimalUtil.java",
+    "bytes": 1048,
+    "sha256": "3d80644d627858878bee940c44886d504d857977e934645005fe0439c6ae2752"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/Zip.java",
+    "bytes": 12760,
+    "sha256": "af5baa9b3b89c25257175464261b0502a53bd2bcd5f0d4ff84a1e16f7d8a632f"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/ZipDataInput.java",
+    "bytes": 538,
+    "sha256": "dca176590e76e6a1c3338f40ca9613584e43614a53dce29a01e2958ddc14bf70"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/ZipDataOutput.java",
+    "bytes": 300,
+    "sha256": "71771b003a128fe1acdc225ad615b20fb77bd89be7364109586bb4436418694e"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/ZipEntry.java",
+    "bytes": 8847,
+    "sha256": "e7e07f835ad4fa03ddeedec5dcd8fe86ca1794250cd891dbd8d8d6d8f01338d0"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/ZipEntryData.java",
+    "bytes": 4397,
+    "sha256": "3c50232d80ffcc2ca87343ec36174e40f7ab5f5d4b4106f55ea730fe82c54853"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/ZipEntryHeader.java",
+    "bytes": 5659,
+    "sha256": "32ab565974eca01403a2ad5c9fde2db57c754c774434509588b7bbb502fcfddc"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/ZipFileInfo.java",
+    "bytes": 1182,
+    "sha256": "8574cf95bbbec103b1d54151a0f7bbd803dbda9ff095661920621c10de706064"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntool/zip/ZipUtils.java",
+    "bytes": 9187,
+    "sha256": "110bf72832f645ff0868a5ec3058806ee3079dd602e0e185d3da3ced52afdf44"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntoolcmd/CmdUtil.java",
+    "bytes": 7092,
+    "sha256": "08aead6b507852ca7cc8e009ba56a73b3bcad6ecde33432e1061a586e4b5d262"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntoolcmd/HelpDocument.java",
+    "bytes": 1245,
+    "sha256": "b7fca5f2de86a767bad37cd8f28399bbbec402cf3f37c911e0c0f0f319d481e5"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntoolcmd/Params.java",
+    "bytes": 1062,
+    "sha256": "320dcf01847866118b52ddee4a9d8093492e3e327dde683260745fb440a8275d"
+  },
+  {
+    "path": "decompiled/com/ohos/hapsigntoolcmd/ParamsTrustlist.java",
+    "bytes": 3176,
+    "sha256": "174747fc0b8d0d187e5fc91a8b2cefcc284bed53405627e1646d9d0f0baa2c4c"
+  },
+  {
+    "path": "decompiled/summary.txt",
+    "bytes": 1073,
+    "sha256": "d18d58a844897e6e6711d9c341a282c17a9c4d1da1048bc3d3ab7e23b265369b"
+  },
+  {
+    "path": "ide-artifact-identity.json",
+    "bytes": 15570,
+    "sha256": "15551597ecff5786d84744d3d798270445ac7bbdc94fe508b00322120cda9961"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/actions/GenerateKeyCSRAction.java",
+    "bytes": 2232,
+    "sha256": "eefd0c1cfeaf904fc603c7143cbd82f0732a663673815acaf3cddca0524aad3b"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/common/CertificateBundle.java",
+    "bytes": 1910,
+    "sha256": "ee41bc1cff7f6dd56c757875277ac95bec62ae058c28f1846761febe0df3b3f6"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/common/CertificateIcons.java",
+    "bytes": 822,
+    "sha256": "7987cad5cb313f5dccddb6c9d259b6e158411370a9ea1a125fb5822b2992f530"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/component/CertificatePathHelper.java",
+    "bytes": 4433,
+    "sha256": "fa46790b19890fdd3ab8baeda0b43a77cb303c3f0ba384fd4b2063fe4ad82a6f"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/component/CertificateRequestFileConfig.java",
+    "bytes": 30861,
+    "sha256": "ebdf14c05912cfbc0fa79231d2e19854f39671d369b461b3340bf7dcc0a54be9"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/component/ChooseExistingPanel.java",
+    "bytes": 10683,
+    "sha256": "9ba4600a36940a6aa2b989b4bfe681bdb5bf362fda29958d01d5878ae957116f"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/component/CommonConfigPanel.java",
+    "bytes": 29967,
+    "sha256": "d21836f6fb939b40fe1e90837e3bc2a4e1585dda104ff7834360e227a833c0be"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/component/DirectoryChooserDialogSelfImpl.java",
+    "bytes": 2645,
+    "sha256": "ef1433c0ae0bf398bbf9ca5bbfe517330bdf9cb634c55504fbb4ea896ee850a7"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/component/GenerateKeyConfigPanel.java",
+    "bytes": 35244,
+    "sha256": "04ff3ecb5c6c24269cc925c1e9a9ff94ad104049056d0d0574229f740e0df2b8"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/component/SaveDirListener.java",
+    "bytes": 4456,
+    "sha256": "926de7e95ab24c48f8cb9975a693929fe655e6387670b3513943a7999daf101d"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/constant/FileConstants.java",
+    "bytes": 216,
+    "sha256": "8a71f99401eb65410db02a2f65f5af12d0c8632e678436a00c3fb10c49df2bb3"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/constant/KeytoolConstant.java",
+    "bytes": 2115,
+    "sha256": "7ed38cdb4d4d553deeaf89500cd1b1a29b9ab418a7471e970466a6324fbeaf31"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/constant/StringConstants.java",
+    "bytes": 482,
+    "sha256": "51e140c29074103e0572782112a3b6e0d3976da9cfeae87e2ab45b1461886c13"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/exception/CertificateException.java",
+    "bytes": 435,
+    "sha256": "1db8d931d36b26e6ba2f5652f465680d3759925855279b75844da49710900dfe"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/manager/CertificateManager.java",
+    "bytes": 9350,
+    "sha256": "22608694eb6a29c9a3c86724c6399a06f94264d6a0e75816e77f85a685f2534d"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/manager/CmdListener.java",
+    "bytes": 165,
+    "sha256": "e26123c0ff2041cd3592adfb1e1f84cc4250c3e3ac117a15bf61b91ab6fc0842"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/util/CryptUtil.java",
+    "bytes": 2969,
+    "sha256": "e177e9cd9b4fa697166934acf9ae561c695a17c2a9931ffe3867213341b2a114"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/util/FilePermissionUtil.java",
+    "bytes": 3347,
+    "sha256": "61a5b4b456571350571c1ec42e09b04dbaacadcbfd15f25782ec5b389c2cfc74"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/util/KeyCSRFileUtil.java",
+    "bytes": 3189,
+    "sha256": "a9b7fd903ceb254ea50042b66cb91c854d7b0e5b699ceed0c9eba2d04b8b7c64"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/util/PasswordUtil.java",
+    "bytes": 2371,
+    "sha256": "d5a78b0883b2f301d905c0c2467686274dd016f9f855787b3c38db875a04aab1"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/util/SecureFileUtil.java",
+    "bytes": 7222,
+    "sha256": "7b69cf8c795d0a6e4a20ebc191720856d7299207e5c98be8f0bece641f30fe77"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/util/StringNormalizer.java",
+    "bytes": 968,
+    "sha256": "7ab8abfaeb5acd01e579926d0ad3475522a662f2c3f496ff10c891bf6926fbdf"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/com/huawei/deveco/certificate/util/TraceUtils.java",
+    "bytes": 1386,
+    "sha256": "0bd49f70a8ce4e84b899aa5c793930078f6522ee301d71bbcfc068543badf4e2"
+  },
+  {
+    "path": "ide-decompiled/ohos-certificate-mgmt-26.0.0.851/summary.txt",
+    "bytes": 142,
+    "sha256": "8d713a6f2e047af25e5765dfd6094a2e8cd6884c6bc281aac455486830003165"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/common/CommonCode.java",
+    "bytes": 498,
+    "sha256": "4b96738aeaea12936b3265c02094791c6ec9fa256fe2ec8f87ee05efd464ab48"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/common/CommonConstants.java",
+    "bytes": 972,
+    "sha256": "57d56654d9bae933a499d0260f52339d7a5b6e0b3a74e4ae62fb6eb53e9cfb63"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/common/ConfigConstant.java",
+    "bytes": 1654,
+    "sha256": "a4189d0572c783227beab8cc0cfee49f5eb1ced667afc085d0afe828c5a1aac2"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/common/OhosSignatureMgmtBundle.java",
+    "bytes": 2407,
+    "sha256": "c1020868ce3f6e141af146f221ebf2349538da4a3491d9b0ad7fb6c457cd6c41"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/common/ParseProfileFileException.java",
+    "bytes": 246,
+    "sha256": "3050874e1fffa82a24b80138f5a68eab226ab89486b6b4bc0cfbae8455f34e8a"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/common/SignCefConstant.java",
+    "bytes": 457,
+    "sha256": "b3e09bcb88b4fdb4940251d7259feda0117bda1d9fbf6bf9f2dd9a0647b40b14"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/common/SignConfigManager.java",
+    "bytes": 2749,
+    "sha256": "313f9f4ab90a8348472c815fd1f4a59c98b0541352a36c14ab07c685143e4852"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/common/SignException.java",
+    "bytes": 3986,
+    "sha256": "34a87295bd0b9754727f0791956a370ea5ddfa2a8eb4b1f61348c305db81909b"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/model/AclList.java",
+    "bytes": 560,
+    "sha256": "c7ede49032eb06b6d57c2f24cf423609cbc597194b4f2e5369be9efabd4b9bf9"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/model/AclPermissionInfo.java",
+    "bytes": 1703,
+    "sha256": "7975da8309de39bf22f8d71fbca8d1467b7b3542709948cf5a7054678644659a"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/model/BundleInfo.java",
+    "bytes": 1888,
+    "sha256": "6ab7ed796ac00a426979d77542b2c34bad184542a5b51919c647870653251d8f"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/model/DebugProvision.java",
+    "bytes": 2915,
+    "sha256": "ca261ac73e48eff3bc521c277aa7e54dd377c73aa196dd06a9b1cf16e51c009b"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/model/ProfileInfo.java",
+    "bytes": 5285,
+    "sha256": "a22d1241c079d53bc1b69b24c5176ea0624978736e8b99eca1d08efec5056cdd"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/model/RestrictedPermission.java",
+    "bytes": 649,
+    "sha256": "c66951614f47b8d1dfeb747f8dbbb3e6836afa2c3e90983d8690d379e8f4b1e6"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/model/SigningConfigItem.java",
+    "bytes": 2853,
+    "sha256": "7959fc81df7bb49ad6ffab6d25c36e7972847001df7df8daf68471a5eb69d206"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/model/SigningConfigsReq.java",
+    "bytes": 1284,
+    "sha256": "ceff445202b44098ac0de822a91d33aaf07f1e193608e495cab2d5c0f14780b8"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/model/Validity.java",
+    "bytes": 713,
+    "sha256": "8d80d68fa898e8b5ecb13dd6f2241649ada870f639b121a9bb288aa50df4c602"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/model/VerificationResult.java",
+    "bytes": 869,
+    "sha256": "c12052973956d67403722ff213130c384ffb18c99283f2c98c58657556fe8cd5"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/service/SignConfigCefHandler.java",
+    "bytes": 9455,
+    "sha256": "2569c5441d2a67315ba8f72ff4cddcd3bd149caf689531561d4673be2c1f0d59"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/service/SignConfigService.java",
+    "bytes": 38635,
+    "sha256": "e98cd8b0f481ca740bb244d66f75b748e260536224587817b5d5a1983d780981"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/utils/AclPermissionConfig.java",
+    "bytes": 13140,
+    "sha256": "a445266fbc3d1afceb8750571152a3cb8222eb6c2ac8edf615b9b564a6e1ef47"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/utils/AutoSignPathUtil.java",
+    "bytes": 18507,
+    "sha256": "f8cecb86e395b47583da85c66c62e394225f5078eb57189b6047fcdcc26e30d6"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/utils/DebugSignConfigFuncUtil.java",
+    "bytes": 19112,
+    "sha256": "333b9114f57943de777945bb88b8a424d0d0947b7eeba73c911bceda3b3d5bd3"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/utils/DebugSignPathUtil.java",
+    "bytes": 3337,
+    "sha256": "ff4de07248bf343da06631271ff5fee0a35c07500ca6a6206c3a20895a0bc4cb"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/utils/ParseProfileUtil.java",
+    "bytes": 33556,
+    "sha256": "300139766dbc0f4ab156ba87b0c791b0e4d5ac3bfdeffddf066c2ef045d8e2be"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/utils/SignConfigFuncUtil.java",
+    "bytes": 38283,
+    "sha256": "ecd7840883bf410c6146c59c8bcf43365273fddcdb78ceaf13e9edb05480755d"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/utils/SignFilePermissionUtil.java",
+    "bytes": 3358,
+    "sha256": "29261088b0d0ca0642d520bbb533329a48b91702dd5654acd1bcefe5e7de6ac5"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/utils/SigningConfigsReqConvertUtil.java",
+    "bytes": 3353,
+    "sha256": "fbab31095a14cfaf7c737cf8010029f050572130e5752c5d43ec76949197f022"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/utils/SignTraceUtil.java",
+    "bytes": 3300,
+    "sha256": "eb2d643c25b42c602c66f2c809d47cf175505b6264b4d55f1ed416508dd92929"
+  },
+  {
+    "path": "ide-decompiled/project-mgmt-26.0.0.851/summary.txt",
+    "bytes": 133,
+    "sha256": "e609131f2d140760ac2cc3bfff3f85ec8b53bcefa21a371a45dc35a03810399d"
+  },
+  {
+    "path": "jar-inventory.json",
+    "bytes": 35966,
+    "sha256": "82ebf621d21dc38a394f6ce9aaec512f47c89d96bf17c02958e866f14043dd0c"
+  },
+  {
+    "path": "ohos-certificate-mgmt-26.0.0.851-cfr-run.json",
+    "bytes": 596,
+    "sha256": "f228453eb9f8359d387b0a7c513019b2f424745c393f2e70d2ab9c99694e8133"
+  },
+  {
+    "path": "ohos-certificate-mgmt-26.0.0.851-selected.jar",
+    "bytes": 74728,
+    "sha256": "1440ff9551cf794207aa4a7688d3ad421b9660062e0c9a3f8cb43a7fce357cab"
+  },
+  {
+    "path": "OpenHarmonyProfileDebug.pem-certificate-summary.txt",
+    "bytes": 3479,
+    "sha256": "0198ccf8908a71c008733590a9a14416aebd53a2797b167ab1def105633c8308"
+  },
+  {
+    "path": "OpenHarmonyProfileRelease.pem-certificate-summary.txt",
+    "bytes": 3481,
+    "sha256": "896c160113efb07163afe0a877256d7a5c54746b1062bddddf9dd39f874d6302"
+  },
+  {
+    "path": "project-mgmt-26.0.0.851-cfr-run.json",
+    "bytes": 569,
+    "sha256": "056a07785f52416a355b6ed4ec98fb523633ab97a988d80eb2c2b7ed3cdecb2c"
+  },
+  {
+    "path": "project-mgmt-26.0.0.851-selected.jar",
+    "bytes": 114097,
+    "sha256": "79c8327e25aac5079b287c2b24d8e8de2b720b59cb700d3a9bc9494303394420"
+  },
+  {
+    "path": "public-certificate-summary.json",
+    "bytes": 1095,
+    "sha256": "59ff66cf0181b4734848013d74640d5b62973d7cc6fdf2f71febcbcac6ee71fe"
+  },
+  {
+    "path": "resource-identity.json",
+    "bytes": 946,
+    "sha256": "710a4096a7d47c582d5ab0b3fa4f1e075c65f1a25f458dc2c73197821d49e2ca"
+  },
+  {
+    "path": "resources/help.txt",
+    "bytes": 22369,
+    "sha256": "8b053a6886129a3f626d9420eeace4c7f7c193971334f7b9bda412daab48b1c9"
+  },
+  {
+    "path": "resources/META-INF/MANIFEST.MF",
+    "bytes": 176,
+    "sha256": "e7955cc959b90dc01a03781bbcfee866f3cad6958e95a44e8cbd326bc59caa43"
+  },
+  {
+    "path": "resources/META-INF/maven/com.ohos/hap_sign_tool/pom.properties",
+    "bytes": 104,
+    "sha256": "111875fecb204da4640f3dbcb27ee6eae264b2e64eb98a85690df3b948ca6a83"
+  },
+  {
+    "path": "resources/META-INF/maven/com.ohos/hap_sign_tool_lib/pom.properties",
+    "bytes": 108,
+    "sha256": "bf20c30a07fb6bbd8b9eafaf4d082020bd50d10bbab8afc711601b030e4af2af"
+  },
+  {
+    "path": "resources/OhosSignatureMgmtBundle.properties",
+    "bytes": 1211,
+    "sha256": "280505b542d4e6c7295423a663b07a6fc12c720a22fe5f97860d43c9e37794b7"
+  },
+  {
+    "path": "resources/UnsgnedDebugProfileTemplate.json",
+    "bytes": 1721,
+    "sha256": "e7793d8501b56137b625e66ae8ff832adbbaf95b6e7c8440282c9423d174d16f"
+  },
+  {
+    "path": "resources/UnsgnedReleasedProfileTemplate.json",
+    "bytes": 1493,
+    "sha256": "5ee5a8ee4cde5586b9ec20dc0405d1ee71a7c7d95cbfdb18926e30418619e343"
+  },
+  {
+    "path": "template-summary.json",
+    "bytes": 1420,
+    "sha256": "a9731a01778e58c7681f03d76fac44d6833bb2c3150caf5eb59f160d5e515147"
+  }
+]

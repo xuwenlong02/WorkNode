@@ -505,8 +505,10 @@ ctxW.panel.ai_assistant = type("A", (), {})()
 ctxW.panel.ai_assistant.tool_placeholder_signal = FakeSignal("tp")
 ctxW.panel.ai_assistant.tool_result_signal = FakeSignal("tr")
 ctxW.panel.ai_assistant.button_state_changed = FakeSignal("button_state_changed")
+ctxW.panel.ai_assistant.button_icon_changed = FakeSignal("button_icon_changed")
 winW = make_win({"projW": ctxW})
 winW._wire_workspace(ctxW)
+assert ctxW.panel.ai_assistant.button_icon_changed.slots[0].args == (ctxW,)
 
 # 面板信号槽必须是 partial 且固定了本 ctx（错绑 ctx = 串台根源）
 for sig in (ctxW.panel.log_signal, ctxW.panel.ai_output_signal):
@@ -728,6 +730,7 @@ class FakeStartWorkPanel:
         self.ai_assistant.tool_placeholder_signal = FakeSignal("tp")
         self.ai_assistant.tool_result_signal = FakeSignal("tr")
         self.ai_assistant.button_state_changed = FakeSignal("button_state_changed")
+        self.ai_assistant.button_icon_changed = FakeSignal("button_icon_changed")
         _created_panels.append(self)
 
     def set_workspace(self, ws):

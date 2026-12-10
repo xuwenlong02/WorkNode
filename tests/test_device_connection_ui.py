@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 
 from PyQt6.QtWidgets import QApplication, QMainWindow
 from core.devices import DeviceRef, DeviceService
+from core.devices.pairing import PairingResult
 from ui.components.device_connect_dialog import DeviceConnectDialog
 from ui.components.device_mirror_panel import DeviceMirrorPanel
 from ui.components.device_status import DeviceStatusBar
@@ -145,6 +146,80 @@ class ConnectionUiTests(unittest.TestCase):
     def test_recovery_is_never_an_implicit_default_button(self):
         self.assertFalse(self.dialog.recover_button.autoDefault())
         self.assertFalse(self.dialog.recover_button.isDefault())
+
+    def test_pairing_tabs_follow_platform_and_validate_code_without_starting_a_job(self):
+        self.assertFalse(self.dialog.pairing.isTabEnabled(1))
+        self.assertFalse(self.dialog.pairing.isTabEnabled(2))
+        self.dialog.platform.setCurrentIndex(1)
+        self.assertTrue(self.dialog.pairing.isTabEnabled(1))
+        self.dialog.pairing.setCurrentIndex(2)
+        self.dialog.pairing.pair_address.setText('192.168.0.7:37001')
+        self.dialog.pairing.code.setText('123')
+        self.dialog.connect_button.click()
+        self.assertFalse(self.jobs)
+        self.assertIn('6 位', self.dialog.status.toPlainText())
+        self.dialog.platform.setCurrentIndex(0)
+        self.assertEqual(self.dialog.pairing.currentIndex(), 0)
+
+    def test_paired_without_connection_can_retry_without_reusing_expired_code(self):
+        self.dialog.platform.setCurrentIndex(1)
+        self.dialog.pairing.setCurrentIndex(2)
+        self.dialog.pairing.pair_address.setText('192.168.0.7:37001')
+        self.dialog.pairing.code.setText('012345')
+        results = []
+        self.dialog.connected.connect(results.append)
+        partial = PairingResult('192.168.0.7:37001', message='配对已成功，尚未连接')
+        with patch('ui.components.device_connect_dialog.pair_device', return_value=partial) as pair:
+            self.dialog.connect_button.click()
+            self.complete()
+        pair.assert_called_once()
+        self.assertFalse(results)
+        self.assertEqual(self.dialog.status.property('state'), 'warning')
+        self.assertEqual(self.dialog.pairing.code.text(), '')
+        self.assertEqual(self.dialog.connect_button.text(), '连接已配对设备')
+        self.dialog.connect_address.setText('192.168.0.7:42001')
+        device = DeviceRef('android', '192.168.0.7:42001')
+        with patch('ui.components.device_connect_dialog.connect_paired',
+                   return_value=PairingResult(partial.endpoint, device)) as connect:
+            self.dialog.connect_button.click()
+            self.complete()
+        connect.assert_called_once()
+        self.assertEqual(results, [device])
+        self.assertEqual(self.dialog.address.text(), device.serial)
+        self.assertEqual(self.dialog.status.property('state'), 'success')
+
+    def test_qr_is_readable_while_waiting_and_closing_cancels_only_its_own_job(self):
+        self.dialog.platform.setCurrentIndex(1)
+        self.dialog.pairing.setCurrentIndex(1)
+        self.dialog.connect_button.click()
+        self.assertTrue(self.dialog.busy)
+        self.assertTrue(self.dialog.pairing.qr_image.isEnabled())
+        self.assertIsNotNone(self.dialog.pairing.qr_image.pixmap())
+        self.assertFalse(self.dialog.pairing.tabBar().isEnabled())
+        self.dialog.reject()
+        self.service.cancel_owner.assert_called_once_with(self.dialog._owner)
+        with patch('ui.components.device_connect_dialog.pair_qr') as pair:
+            self.complete()
+        pair.assert_not_called()
+        self.assertFalse(self.dialog.busy)
+        self.service.restart_hdc.assert_not_called()
+
+    def test_qr_failure_allows_regeneration_with_new_credentials(self):
+        self.dialog.platform.setCurrentIndex(1)
+        self.dialog.pairing.code.setText('012345')  # Switching from code pairing must not overwrite a later QR error.
+        self.dialog.pairing.setCurrentIndex(1)
+        with patch('ui.components.device_connect_dialog.pair_qr', side_effect=RuntimeError('等待扫码已超时')) as pair:
+            self.dialog.connect_button.click()
+            self.complete()
+            first = pair.call_args.args[1]
+            self.assertEqual(self.dialog.status.property('state'), 'error')
+            self.assertIn('已超时', self.dialog.status.toPlainText())
+            self.assertTrue(self.dialog.connect_button.isEnabled())
+            self.dialog.connect_button.click()
+            self.complete()
+            second = pair.call_args.args[1]
+        self.assertNotEqual(first.password, second.password)
+        self.assertNotEqual(first.name, second.name)
 
     def test_page_shutdown_waits_for_its_connection_and_keeps_other_operations(self):
         manager = Mock()

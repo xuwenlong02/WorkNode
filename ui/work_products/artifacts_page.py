@@ -12,8 +12,9 @@ PR 抓取链由 ``PrLoader`` 承载：``set_project`` → ``loader.start`` →
 import os
 
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget
 
+from core.documents.editable_documents import is_editable_document
 from core.project.schedule_parser import extract_outputs_from_schedule
 from ui.pr_review_panel import PRReviewPanel
 from ui.markdown_preview import MarkdownPreview
@@ -28,35 +29,54 @@ class ArtifactsPage(QWidget):
 
     log_signal = pyqtSignal(str)
     status_changed = pyqtSignal(str)
-    vertical_view_requested = pyqtSignal(object)
     directories_changed = pyqtSignal(str)
 
     def refresh_files(self):
         self.doc_page.refresh_files()
 
+    def _open_linked_file(self, target):
+        """预览内本地链接分流：Office/PDF 切到产物文档页用共享编辑器打开；其余走默认链接页。"""
+        path = target.toLocalFile() if target.isLocalFile() else ''
+        if path and is_editable_document(path):
+            self.tabs.setCurrentWidget(self.doc_page)
+            self.doc_page._open_file(path)
+            return None
+        return False
+
     def __init__(self, main_window=None, ai_runner=None, parent=None):
         super().__init__(parent)
         self._project_name = ""
         self._project_dir = ""
+        self._ai_runner = ai_runner
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
 
         self.tabs = QTabWidget()
-        self.btn_vertical = QPushButton('纵向全屏')
-        self.btn_vertical.setToolTip('保持横向布局，Esc 或悬浮按钮还原')
-        self.btn_vertical.clicked.connect(lambda:self.vertical_view_requested.emit(self))
-        self.tabs.setCornerWidget(self.btn_vertical)
+        # 运行产出等预览里的本地 Office/PDF 链接 → 产物文档页共享编辑器打开；
+        # 其余（.md / 网页）返回 False 落回默认链接页。须在 bind_preview_links 之前挂
+        # （接收器绑定时读取一次该属性）。
+        self.tabs.local_file_link_handler = self._open_linked_file
 
         # Tab 1: 产物文档（透传 main_window/ai_runner 给 DocPageWidget）
         self.doc_page = DocPageWidget("artifacts", main_window=main_window,
                                       ai_runner=ai_runner)
-        self.doc_page.btn_vertical.hide()
         self.doc_page.log_signal.connect(self.log_signal.emit)
         self.doc_page.status_changed.connect(self.status_changed.emit)
         self.doc_page.directories_changed.connect(self.directories_changed.emit)
         self.tabs.addTab(self.doc_page, "📄 产物文档")
+        # One shared file-task entry remains available on PR and output tabs too.
+        corner = QWidget()
+        corner_layout = QHBoxLayout(corner)
+        corner_layout.setContentsMargins(0, 0, 0, 0)
+        self.btn_ai = QPushButton('✨ AI')
+        self.btn_ai.setEnabled(False)
+        self.btn_ai.setToolTip('修改产物文档中勾选的文件，或直接指定一个或多个文件；无需评审。')
+        self.btn_ai.clicked.connect(self.doc_page._on_ai)
+        self.doc_page.btn_generate.hide()
+        corner_layout.addWidget(self.btn_ai)
+        self.tabs.setCornerWidget(corner)
 
         # Tab 2: PR 记录
         self.pr_table = PRTableView()
@@ -95,6 +115,7 @@ class ArtifactsPage(QWidget):
         """项目切换：PR 抓取 + 运行产出 + 产物文档，三路刷新"""
         self._project_dir = project_dir or ""
         self._project_name = project_name or ""
+        self.btn_ai.setEnabled(bool(self._project_dir and self._ai_runner))
         self.pr_review_panel.set_project_path(self._project_dir)
         self.output_preview.set_project_path(self._project_dir)
 

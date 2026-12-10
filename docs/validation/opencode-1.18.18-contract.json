@@ -1,0 +1,149 @@
+{
+  "verified_on": "2026-10-20",
+  "scope": "Isolated installed CLI integration probe; no model requests",
+  "version": "1.18.18",
+  "platform": "nt",
+  "schema_sha256": "946e219f81ebf7f3bbe858d616388e8c50e5465d5a4b9b78f2d279e9adff0af9",
+  "checks": [
+    "Windows/native server startup and health",
+    "Pinned OpenAPI permission, question and todo contracts",
+    "SSE connected and session.created delivery",
+    "Session CRUD, empty history, todo and diff",
+    "Two concurrent native servers, shared isolated storage, empty fork and idle abort",
+    "Session persistence across owned server restart",
+    "All three owned processes exited through context cleanup"
+  ],
+  "model_requests": 0,
+  "not_verified": [
+    "Gateway authentication and provider usage",
+    "Live model/tool/question/permission execution",
+    "Long-running stability and performance",
+    "WorkNode UI integration"
+  ],
+  "contract": {
+    "openapi": "3.1.0",
+    "permission": {
+      "path": "/permission/{requestID}/reply",
+      "required": [
+        "reply"
+      ],
+      "values": [
+        "once",
+        "always",
+        "reject"
+      ]
+    },
+    "legacy_permission_deprecated": true,
+    "question": {
+      "path": "/question/{requestID}/reply",
+      "required": [
+        "answers"
+      ],
+      "answers": {
+        "description": "User answers in order of questions (each answer is an array of selected labels)",
+        "items": {
+          "$ref": "#/components/schemas/QuestionAnswer"
+        },
+        "type": "array"
+      }
+    },
+    "message_model": {
+      "additionalProperties": false,
+      "properties": {
+        "modelID": {
+          "type": "string"
+        },
+        "providerID": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "providerID",
+        "modelID"
+      ],
+      "type": "object"
+    },
+    "session_model": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "providerID": {
+          "type": "string"
+        },
+        "variant": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "providerID"
+      ],
+      "type": "object"
+    },
+    "diff_item": {
+      "additionalProperties": false,
+      "properties": {
+        "additions": {
+          "type": "number"
+        },
+        "deletions": {
+          "type": "number"
+        },
+        "file": {
+          "type": "string"
+        },
+        "patch": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "added",
+            "deleted",
+            "modified"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "additions",
+        "deletions"
+      ],
+      "type": "object"
+    },
+    "todo": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "description": "Brief description of the task",
+          "type": "string"
+        },
+        "priority": {
+          "description": "Priority level of the task: high, medium, low",
+          "type": "string"
+        },
+        "status": {
+          "description": "Current status of the task: pending, in_progress, completed, cancelled",
+          "type": "string"
+        }
+      },
+      "required": [
+        "content",
+        "status",
+        "priority"
+      ],
+      "type": "object"
+    },
+    "event_types": {
+      "EventTodoUpdated": "todo.updated",
+      "EventQuestionAsked": "question.asked",
+      "EventPermissionAsked": "permission.asked",
+      "EventMessagePartDelta": "message.part.delta",
+      "EventMessagePartUpdated": "message.part.updated",
+      "EventMessageUpdated": "message.updated",
+      "EventSessionIdle": "session.idle",
+      "EventSessionStatus": "session.status"
+    }
+  }
+}

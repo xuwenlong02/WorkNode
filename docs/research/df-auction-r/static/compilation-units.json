@@ -1,0 +1,464 @@
+[
+  {
+    "dwarf_offset": "0xb",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "AuctionBot.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData/auction"
+  },
+  {
+    "dwarf_offset": "0xa9ce",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "AuctionDictionary.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData/auction/dictionary"
+  },
+  {
+    "dwarf_offset": "0x3426a",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "AuctionDW.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData/auction"
+  },
+  {
+    "dwarf_offset": "0x43d76",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "Auction.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData/auction"
+  },
+  {
+    "dwarf_offset": "0x7da9c",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "AuctionString.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData/auction/dictionary"
+  },
+  {
+    "dwarf_offset": "0x98aba",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "AveragePriceDictionary.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData/auction/dictionary"
+  },
+  {
+    "dwarf_offset": "0xba9d2",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "CharacterDictionary.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData/auction/dictionary"
+  },
+  {
+    "dwarf_offset": "0xda2ac",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "Character.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData"
+  },
+  {
+    "dwarf_offset": "0xf693c",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/../../../../ServerCommon/DNFFileLog.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer"
+  },
+  {
+    "dwarf_offset": "0x114194",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/../../../../ServerCommon/DNFFunctionLib.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer"
+  },
+  {
+    "dwarf_offset": "0x12eb08",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "DNFFunctionLibWrapper.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData"
+  },
+  {
+    "dwarf_offset": "0x12ed7e",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "ExpireTimeDictionary.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData/auction/dictionary"
+  },
+  {
+    "dwarf_offset": "0x14d0ea",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "GameDataPool.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData"
+  },
+  {
+    "dwarf_offset": "0x15f88b",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "HandlerFor_DB_.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/auction_source"
+  },
+  {
+    "dwarf_offset": "0x17ff16",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "HandlerFor_GA_.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/auction_source"
+  },
+  {
+    "dwarf_offset": "0x1a2213",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "HandlerFor_GP_JPN.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/auction_source"
+  },
+  {
+    "dwarf_offset": "0x1c35d6",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "HandlerFor_TE_.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/auction_source"
+  },
+  {
+    "dwarf_offset": "0x1e0580",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "InterHandler.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/auction_source"
+  },
+  {
+    "dwarf_offset": "0x1fda72",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/../../../../../DNFShared/GameScript/RDARScriptAvatarColorInfo.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer"
+  },
+  {
+    "dwarf_offset": "0x21bb87",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/../../../../../DNFShared/GameScript/RDARScriptItemInfo.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer"
+  },
+  {
+    "dwarf_offset": "0x23a839",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "ReliabilityDictionary.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData/auction/dictionary"
+  },
+  {
+    "dwarf_offset": "0x2545fa",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "Search.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData/auction/dictionary"
+  },
+  {
+    "dwarf_offset": "0x281131",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "ServerLibrary2.0.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData"
+  },
+  {
+    "dwarf_offset": "0x2b473a",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/../../../../ServerCommon/ServerXml.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer"
+  },
+  {
+    "dwarf_offset": "0x2d3c79",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "StatisticsCollector.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData"
+  },
+  {
+    "dwarf_offset": "0x2e8b74",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "TeaInitialize.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/auction_source"
+  },
+  {
+    "dwarf_offset": "0x2f8649",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "version.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData"
+  },
+  {
+    "dwarf_offset": "0x2fe4dc",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "Zone.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/Auction/AuctionServer/GameData"
+  },
+  {
+    "dwarf_offset": "0x30b96e",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "ServiceError.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/AppCommon/AuctionCommon"
+  },
+  {
+    "dwarf_offset": "0x312f0c",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "../../Include/Core/SecureStdio.cpp",
+    "comp_dir": "/home/neople/source/Library/Build/Core"
+  },
+  {
+    "dwarf_offset": "0x31513a",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "../../Include/Core/UnicodeConvert.cpp",
+    "comp_dir": "/home/neople/source/Library/Build/Core"
+  },
+  {
+    "dwarf_offset": "0x31ce5b",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "../../Include/Core/Strings.cpp",
+    "comp_dir": "/home/neople/source/Library/Build/Core"
+  },
+  {
+    "dwarf_offset": "0x32d058",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "CommonDataPool.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x338acb",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "DataPool.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x34ff30",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "DBConnection.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x3573b0",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "IArea.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x363138",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "IHandler.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x376f05",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "LinuxService.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x383fe4",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "Method.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x389481",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "NSLDBThread.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x39ef3d",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "Script.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x3a86bd",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "ServiceError.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x3b078b",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "ServiceFactory.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x3d3105",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "Socket.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x3db7b3",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "SocketSystem.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x3e0256",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "System.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x3e4de5",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "TCPDispatcher.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x3f90a2",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "TCPSendThread.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x41103f",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "TCPThread.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x42aa48",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "TCPUser.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x4400ed",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "TEA.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x445772",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "ThreadLock.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x44a3be",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "Thread.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x44f8c7",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "TimerThread.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x45f457",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "Token.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x4641d0",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "TraceLog.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x4700a1",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "WorkThread.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x48d58e",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "DBDispatcher.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x4a352d",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "DefGlobal.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x4a7fb5",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "Exception.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x4ace0e",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "InterDispatcher.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x4c0fe6",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "LogSendThread.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x4d96a1",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "RecvBuffer.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x4eede5",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "SHA.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/basic_source"
+  },
+  {
+    "dwarf_offset": "0x4f40c8",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "TActiveConnect.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  },
+  {
+    "dwarf_offset": "0x50d376",
+    "producer": "GNU C++ 4.4.6 20110731 (Red Hat 4.4.6-3)",
+    "language": "4\t(C++)",
+    "name": "TimeManager.cpp",
+    "comp_dir": "/home/neople/source/DNFServer/GameServer/ServerLab/ServerLib/common_source"
+  }
+]

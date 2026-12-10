@@ -21,6 +21,7 @@ class MirrorTextPanel(QWidget):
         self._query_busy = False
         self._write_count = 0
         self._active = False
+        self._available = False
         self._closed = False
         self._last_synced = ''
         self._last_sync_mode = '手动同步'
@@ -50,6 +51,13 @@ class MirrorTextPanel(QWidget):
         self.refresh_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.refresh_button.clicked.connect(self.refresh)
         row.addWidget(self.refresh_button)
+        self.phone_button = QPushButton('隐藏虚拟设备')
+        self.phone_button.setCheckable(True)
+        self.phone_button.setChecked(True)
+        self.phone_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.phone_button.setToolTip('隐藏虚拟控件区，让真实投屏放大并居中；可随时恢复显示')
+        self.phone_button.toggled.connect(self._sync_phone_visibility)
+        row.addWidget(self.phone_button,0,Qt.AlignmentFlag.AlignRight)
         layout.addWidget(self.toolbar)
         self.phone = VirtualPhone(self)
         self.phone.submitted.connect(self.commit)
@@ -71,12 +79,20 @@ class MirrorTextPanel(QWidget):
         return self._write_count > 0
 
     def _set_available(self, available):
+        self._available = available
         self.toolbar.setVisible(available)
-        self.hint.setVisible(available)
+        self._sync_phone_visibility()
+
+    def _sync_phone_visibility(self):
+        visible = self._available and self.phone_button.isChecked()
+        self.phone_button.setText('隐藏虚拟设备' if self.phone_button.isChecked() else '显示虚拟设备')
+        self.status.setVisible(visible)
+        self.refresh_button.setVisible(visible)
+        self.hint.setVisible(visible)
         if isinstance(self.views, MirrorViews):
-            self.views.set_phone_visible(available)
+            self.views.set_phone_visible(visible)
         else:
-            self.phone.setVisible(available)
+            self.phone.setVisible(visible)
 
     def _update_refresh_button(self):
         self.refresh_button.setEnabled(bool(self.session and self._active and not self._closed

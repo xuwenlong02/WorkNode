@@ -2,7 +2,7 @@
 
 从「开始工作」的「⚙️ AI 配置」按钮打开，编辑 `<项目>/.worknode/settings.yaml`。
 顶部 = 连接状态 + 预设管理 + 应用/重启会话/导出；主体 = 左侧导航 + 右侧详情
-（概览/工具/权限/技能/项目规格/预定义工作流/附加目录/提示词/扩展工具/MCP/模型/环境/会话/高级 14 页）。
+（概览/工具/权限/技能/项目配置/预定义工作流/附加目录/提示词/扩展工具/MCP/模型/环境/会话/高级 14 页）。
 
 「附加目录」页列出【默认目录】（技能库/知识库，来自设置）+ 用户手动添加目录，
 每项带勾选框——勾选 = 加入上下文（注入 SDK add_dirs），取消勾选 = 不加入（与当前工作目录 cwd 区分）。
@@ -246,7 +246,7 @@ class AIConfigDialog(QDialog):
         self.nav.setObjectName("aiConfigNav")
         self.nav.setFixedWidth(130)
         self.nav.setSpacing(6)  # item 上下间距（行与行之间），避免 hover 背景压到下一行
-        self.nav.addItems(["概览", "工具", "权限", "技能", "项目规格", "预定义工作流", "附加目录", "提示词", "扩展工具", "MCP", "模型", "环境", "会话", "高级"])
+        self.nav.addItems(["概览", "工具", "权限", "技能", "项目配置", "预定义工作流", "附加目录", "提示词", "扩展工具", "MCP", "模型", "环境", "会话", "高级"])
         # 固定行高：QSS padding 计算容易不一致导致 hover 串行，改用确定性 sizeHint 撑高，
         # 高度完全由这里决定，响应式缩放也稳定
         for i in range(self.nav.count()):
@@ -335,6 +335,8 @@ class AIConfigDialog(QDialog):
         return wrapper
 
     def _sync_parent_page(self, page):
+        if page == '项目规格':
+            page = '项目配置'
         from core.project.ai_config_sync import read_parent_section
         try:
             parent, values = read_parent_section(self._project_dir, page, self._services.provider)
@@ -423,6 +425,8 @@ class AIConfigDialog(QDialog):
         # Compatibility for old right-click entry points and deep links.
         if label == '预定义任务':
             label = '预定义工作流'
+        if label == '项目规格':
+            label = '项目配置'
         for i in range(self.nav.count()):
             if self.nav.item(i).text() == label:
                 return i
@@ -517,31 +521,38 @@ class AIConfigDialog(QDialog):
 
     # ——— 项目规格 ———
     def _build_spec_page(self) -> None:
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        lay.addWidget(QLabel("项目规格（规格要求与约束）"))
-        tip = QLabel("写本项目必须遵循的规格/约束（编码规范、架构要求、禁止事项、验收标准等）。\n"
-                     "执行 AI 时，这段文字会作为「项目规格」章节注入系统提示词，用于规范本项目。")
-        tip.setWordWrap(True)
-        tip.setStyleSheet("color: gray;")
-        lay.addWidget(tip)
+        from ui.components.project_context_panel import ProjectContextPanel
+        self.project_panel = ProjectContextPanel(self._project_dir)
+        self.spec_text = self.project_panel.documents['ai_spec']['text']
+        self.spec_count = self.project_panel.documents['ai_spec']['count']
+        self.project_panel.changed.connect(self._mark_dirty)
+        self.project_panel.generate_requested.connect(self._generate_project_defaults)
+        self._pages['项目配置'] = self.project_panel
 
-        self.spec_text = QPlainTextEdit()
-        self.spec_text.setPlaceholderText(
-            "例：\n"
-            "# 编码规范\n"
-            "- 遵循项目现有代码风格，模块高内聚低耦合\n"
-            "# 约束\n"
-            "- 禁止直接修改 .worknode/ 下的生成产物\n"
-            "- 提交前必须通过测试\n"
-        )
-        lay.addWidget(self.spec_text, 1)
-
-        self.spec_count = QLabel("0 字符")
-        lay.addWidget(self.spec_count)
-        self.spec_text.textChanged.connect(self._on_spec_changed)
-        self._hook_dirty(self.spec_text)
-        self._pages["项目规格"] = w
+    def _generate_project_defaults(self):
+        from ui.components.project_defaults_dialog import ProjectDefaultsDialog
+        from core.specifications.project_defaults import merge_defaults, scan_revision
+        try:
+            draft = self._collect_all()
+            expected = scan_revision(self._project_dir)
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, '无法生成项目配置', str(error))
+            return
+        dialog = ProjectDefaultsDialog(self._project_dir, draft, self, provider=self._services.provider)
+        try:
+            if not dialog.exec():
+                return
+            if scan_revision(self._project_dir) != expected:
+                raise ValueError('扫描期间项目配置已变化，未应用生成结果；请重新打开配置后扫描')
+            config, updated, preserved = merge_defaults(draft, dialog.generated)
+            self._config.project_context_defaults = config.project_context_defaults
+            self.project_panel.load(config)
+            self.project_panel.status.setText(f'已生成 {len(updated)} 项默认配置，保留 {len(preserved)} 项用户配置。可修改后保存。')
+            self._mark_dirty()
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, '生成结果未应用', str(error))
+        finally:
+            dialog.deleteLater()
 
     def _build_predefined_page(self) -> None:
         page = QWidget()
@@ -564,10 +575,6 @@ class AIConfigDialog(QDialog):
     def _on_workflows_changed(self) -> None:
         self._mark_dirty()
         self.workflow_list.refresh()
-
-    def _on_spec_changed(self) -> None:
-        self.spec_count.setText(f"{len(self.spec_text.toPlainText())} 字符")
-        self._mark_dirty()
 
     # ——— 附加目录 ———
     def _build_add_dirs_page(self) -> None:
@@ -684,7 +691,8 @@ class AIConfigDialog(QDialog):
         from .components.ai_extensions import AIExtensions
         self._extensions = AIExtensions(self, layout)
         if not self._extensions.panels:
-            note = QLabel('尚未发现扩展工具。将插件包解压到 external/mcp 后，重新打开 AI 配置。')
+            from core.ai_module.extensions import package_directory
+            note = QLabel('尚未发现扩展工具。将插件包解压到全局 MCP 包目录后重新打开 AI 配置：' + str(package_directory()))
             note.setWordWrap(True)
             layout.addWidget(note)
         layout.addStretch()
@@ -706,6 +714,7 @@ class AIConfigDialog(QDialog):
         self._builtin_mcp_checks = {}
         self._builtin_mcp_test_buttons = {}
         entries = [
+            ('agentmemory', 'agent_memory_enable', 'enable_agent_memory', '项目记忆（agentmemory）', '记住本项目以往会话的工具操作、决定和结论，新会话自动带入近期记录，运行过程自动记录；按项目隔离、只存本机。需要 Node.js 20+，首次启用时自动安装组件'),
             ('codegraph-mcp', 'code_analysis_enable', 'enable_code_analysis', '代码知识图谱（开发阶段，默认关闭）', '按项目手动启用；符号、调用链、继承和变更影响；在上下文图谱页查看覆盖和验证'),
             ('hypium', 'hypium_enable', 'enable_hypium', '鸿蒙设备测试', '需要本机 hypium / hdc；按用例操作和截图验收'),
             ('harmony_docs', 'harmony_docs_enable', 'enable_harmony_docs', '鸿蒙接口与资料', '查询已安装 SDK 声明和版本；按需检索/读取官方资料，不接入 CodeGenie 私有账号'),
@@ -736,6 +745,18 @@ class AIConfigDialog(QDialog):
         info = QLabel('所有内建服务均按需公开工具定义，无需重复添加。')
         info.setWordWrap(True)
         hb.addWidget(info)
+        # 项目记忆服务的状态：没就绪时这里写明原因（缺 Node.js / 组件安装失败 / 还在启动）
+        self.memory_status = QLabel()
+        self.memory_status.setWordWrap(True)
+        self.memory_status.setObjectName('agentMemoryStatus')
+        memory_check = QPushButton('检查记忆服务')
+        memory_check.setAutoDefault(False)
+        memory_check.clicked.connect(self._refresh_memory_status)
+        memory_row = QHBoxLayout()
+        memory_row.addWidget(self.memory_status, 1)
+        memory_row.addWidget(memory_check)
+        hb.addLayout(memory_row)
+        self._refresh_memory_status()
         lay.addWidget(CollapsibleSection(f'内建 MCP · {len(entries)} 项',hypium_box))
         lay.addSpacing(8)
 
@@ -766,6 +787,34 @@ class AIConfigDialog(QDialog):
         self._hook_dirty(self.user_tool_enable)
         self._hook_dirty(self.code_analysis_enable)
         self._pages["MCP"] = w
+
+    def _refresh_memory_status(self) -> None:
+        """项目记忆服务（agentmemory）此刻的状态；只读进程内的状态，不发起网络请求。"""
+        try:
+            from core.ai_module.mcp.agent_memory.service import memory_service
+            status = memory_service().status()
+        except Exception as exc:  # noqa: BLE001 - 状态只是提示
+            self.memory_status.setText(f'项目记忆服务：状态未知（{exc}）')
+            return
+        state, detail = status['state'], status.get('detail') or ''
+        if state == 'ready':
+            text = f'项目记忆服务：已就绪（{status["url"]}，agentmemory {status["tools"]}，数据在 {status["root"]}）'
+        elif state == 'starting':
+            text = '项目记忆服务：正在安装组件并启动…（首次要下载引擎，一两分钟；完成后新发起的 AI 运行自动带上记忆）'
+        elif state == 'unavailable':
+            text = f'项目记忆服务：不可用 — {detail or "本机缺少 Node.js 20+ 或 npm"}。装好 Node.js 后重启 WorkNode 即可。'
+        elif state == 'error':
+            text = f'项目记忆服务：启动失败 — {detail}'
+        elif state == 'stopping':
+            text = '项目记忆服务：正在停止…'
+        else:
+            text = '项目记忆服务：尚未启动（WorkNode 启动时在后台启动）'
+        self.memory_status.setText(text)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if getattr(self, 'memory_status', None) is not None:
+            self._refresh_memory_status()
 
     def _open_mcp_tester(self, name, *, builtin_field='', external_row=None):
         from copy import deepcopy
@@ -1000,12 +1049,21 @@ class AIConfigDialog(QDialog):
         reset_handoff.setMinimumHeight(32)
         reset_handoff.clicked.connect(lambda: self.auto_handoff_tokens.setValue(DEFAULT_AUTO_HANDOFF_TOKENS))
         handoff_form.addRow('', reset_handoff)
+        self.agent_memory_handoff = QCheckBox('上下文过大时用项目记忆交接（旧会话的记录完整时不生成摘要）')
+        self.agent_memory_handoff.setObjectName('agentMemoryHandoff')
+        self.agent_memory_handoff.setMinimumHeight(32)
+        self.agent_memory_handoff.setToolTip(
+            '开启：旧会话的过程已经记在项目记忆里时，到阈值直接带记忆开新会话，不调模型生成摘要；\n'
+            '记录不完整（功能启用之前的旧会话等）时仍然生成摘要。关闭：一律生成摘要。')
+        handoff_form.addRow(self.agent_memory_handoff)
         hint = QLabel(f'默认 {DEFAULT_AUTO_HANDOFF_TOKENS:,} token；设为 0 关闭。\n'
                       '点击上方“应用”保存到当前项目，下一次请求生效，无需重启。\n'
-                      '已在执行的请求不受影响。交接会调用模型生成摘要，原历史保留；此设置不改变模型的上下文容量。')
+                      '已在执行的请求不受影响。交接会开启新会话，原历史保留；此设置不改变模型的上下文容量。\n'
+                      '「MCP」页的项目记忆开启且旧会话记录完整时，交接直接带记忆、不生成摘要。')
         hint.setWordWrap(True)
         handoff_form.addRow(hint)
         self._hook_dirty(self.auto_handoff_tokens)
+        self._hook_dirty(self.agent_memory_handoff)
         form.addRow(handoff)
         self.max_turns = QSpinBox(); self.max_turns.setRange(0, 999); self.max_turns.setToolTip("0 = 无限")
         form.addRow("max_turns (0=无限):", self.max_turns)
@@ -1094,9 +1152,8 @@ class AIConfigDialog(QDialog):
             self._fill_skills(cfg.skills or [], cfg.skill_descriptions or {})
             self.skill_context_mode.setCurrentIndex(max(0, self.skill_context_mode.findData(cfg.skill_context_mode)))
             self._refresh_archify_status()
-        if page in (None, '项目规格'):
-            self.spec_text.setPlainText(cfg.project_spec)
-            self.spec_count.setText(f'{len(cfg.project_spec)} 字符')
+        if page in (None, '项目配置', '项目规格'):
+            self.project_panel.load(cfg)
         if page in (None, '预定义工作流'):
             self.workflow_list.clear_source_drafts()
             self.predefined_text.setPlainText(cfg.predefined_tasks)
@@ -1147,6 +1204,7 @@ class AIConfigDialog(QDialog):
             self._fill_env(cfg.env_vars)
         if page in (None, '会话'):
             self.auto_handoff_tokens.setValue(cfg.auto_handoff_tokens)
+            self.agent_memory_handoff.setChecked(getattr(cfg, 'agent_memory_handoff', True))
             self.max_turns.setValue(cfg.max_turns if cfg.max_turns else 0)
             self.max_budget.setValue(cfg.max_budget_usd or 0)
             self.continue_cv.setChecked(cfg.continue_conversation)
@@ -1292,13 +1350,14 @@ class AIConfigDialog(QDialog):
         cfg.include_project_tree = self.include_project_tree.isChecked()
         cfg.tool_output_limit = self.tool_output_limit.value()
         cfg.auto_handoff_tokens = self.auto_handoff_tokens.value()
+        cfg.agent_memory_handoff = self.agent_memory_handoff.isChecked()
         cfg.skill_descriptions = {
             name: self._skill_desc_edits[name].text().strip()
             for name in self._skill_checks
             if self._skill_desc_edits[name].text().strip()
         }
         # 项目规格
-        cfg.project_spec = self.spec_text.toPlainText()
+        self.project_panel.collect(cfg)
         cfg.predefined_tasks = self.workflow_list.document_source()
         # 附加目录：默认目录未勾选 → default_dirs_disabled；用户目录仅勾选时入 add_dirs
         user_dirs: list[str] = []
@@ -1367,6 +1426,11 @@ class AIConfigDialog(QDialog):
     # ============================================================
 
     def _validate(self, cfg: AIProjectConfig) -> str | None:
+        from core.ai_module.project_context import validate_paths
+        try:
+            validate_paths(self._project_dir, cfg.project_context)
+        except ValueError as error:
+            return str(error)
         from core.project.predefined_tasks import definitions
         from core.project.workflow_source import validate_source
         try:

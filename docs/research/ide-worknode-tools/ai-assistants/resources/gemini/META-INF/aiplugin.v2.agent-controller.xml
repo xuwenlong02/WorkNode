@@ -1,0 +1,65 @@
+<!--
+  ~ Copyright (C) 2026 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<idea-plugin>
+  <extensionPoints>
+    <extensionPoint qualifiedName="com.android.sml.modelAgnosticReferenceLookupProvider"
+                    interface="com.google.studiobot.controller.querybox.ModelAgnosticReferenceLookupProvider"
+                    dynamic="true" />
+    <extensionPoint qualifiedName="com.google.studiobot.modelOnboarder"
+                    interface="com.google.studiobot.controller.ModelOnboarder"
+                    dynamic="true"/>
+    <extensionPoint qualifiedName="com.google.studiobot.contextSharingSettingProvider"
+                    interface="com.google.studiobot.controller.ContextSharingSettingProvider"
+                    dynamic="true"/>
+     <extensionPoint qualifiedName="com.google.studiobot.timelineBannerProvider"
+        interface="com.google.studiobot.controller.TimelineBannerProvider" dynamic="true" />
+    <extensionPoint qualifiedName="com.google.studiobot.tierBadgePresenter"
+                    interface="com.google.studiobot.controller.TierBadgePresenter"
+                    dynamic="true"/>
+    <extensionPoint qualifiedName="com.google.aiplugin.markdownArtifactCommentingSessionEditor" interface="com.google.studiobot.controller.planning.editor.MarkdownArtifactCommentingSessionEditor" dynamic="true" />
+  </extensionPoints>
+
+  <extensions defaultExtensionNs="com.google.studiobot.agentsdk">
+    <conversationManagerListener implementation="com.google.studiobot.controller.querybox.ChangesDrawerConversationManagerListener" />
+    <conversationManagerListener implementation="com.google.studiobot.controller.planning.PlanningModeConversationManagerListener" />
+  </extensions>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <projectService serviceInterface="com.google.studiobot.ui.api.ChatInteractionService"
+        serviceImplementation="com.google.studiobot.controller.ChatInteractionServiceImpl"/>
+    <applicationService serviceImplementation="com.google.studiobot.controller.settings.StudioBotSettingsImpl"
+        serviceInterface="com.google.studiobot.controller.settings.StudioBotSettings" />
+    <applicationService serviceImplementation="com.google.studiobot.controller.ModelSetManagerImpl"
+        serviceInterface="com.google.studiobot.controller.ModelSetManager" />
+  </extensions>
+
+  <extensions defaultExtensionNs="com.google.studiobot">
+    <toolPayloadRenderer implementation="com.google.studiobot.controller.AskUserToolPayloadRenderer"/>
+    <toolPayloadRenderer implementation="com.google.studiobot.controller.SubAgentToolPayloadRenderer"/>
+    <timelineBannerProvider implementation="com.google.studiobot.controller.GeminiDeprecationBannerProvider"/>
+  </extensions>
+
+  <actions>
+    <group id="studiobot.v2.internal.group" popup="true" internal="true" text="StudioBot V2 Internal">
+      <add-to-group group-id="Internal"/>
+      <action
+          id="studiobot.v2.internal.TriggerChatApi"
+          class="com.google.studiobot.controller.SubmitQueryToAgentToolWindow"
+          internal="true"
+          text="Submit Query to Agent Toolwindow"/>
+    </group>
+  </actions>
+</idea-plugin>

@@ -1,0 +1,17 @@
+{
+  "command": [
+    "D:/ProgramData/DevEco Studio/jbr/bin/java.exe",
+    "-jar",
+    "E:/tools/rea-linux/downloads/cfr-0.152.jar",
+    "E:\\WorkBuddy\\docs\\research\\deveco-autosign\\profile-format\\application-classes.jar",
+    "--extraclasspath",
+    "D:\\ProgramData\\DevEco Studio\\sdk\\default\\openharmony\\toolchains\\lib\\hap-sign-tool.jar",
+    "--outputdir",
+    "E:\\WorkBuddy\\docs\\research\\deveco-autosign\\profile-format\\decompiled",
+    "--silent",
+    "true"
+  ],
+  "exit_code": 0,
+  "stdout": "",
+  "stderr": ""
+}

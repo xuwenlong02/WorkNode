@@ -26,12 +26,19 @@
 - 表单字段定义（``PLUGIN_FORMS``）与围栏生成（``build_fence``）都是本文件的
   纯数据/纯函数，可离屏单测；未配表单的插件回落「直接编辑模板原文」的
   多行框（未来新增插件没配表单也有对话框，不至于退回裸插）。
+- **web 插件带「🧪 测试请求」**（用户原话「我配好了参数之后，我需要测试一下通不通啊，
+  需要调试啊」）：按当前表单参数真发一次，结果占预览区的第三页（源码 / 渲染 / 测试
+  结果）；面板本身在 ``ui/components/web_request_tester.py``，这里只做接线。
+- **web 的「协议」下拉跟地址走**：表单默认 http，而插件要求协议与地址里的写法一致——
+  地址填 ``https://…`` 时下拉自动改成 https（``_sync_web_protocol``），否则插入和测试
+  都被判「参数有误」；地址不带协议（``IP:端口/路径``）才用下拉选的。
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import Qt, pyqtSignal, QSize
 from PyQt6.QtGui import QTextDocument, QPalette, QShortcut, QKeySequence
@@ -43,17 +50,36 @@ from PyQt6.QtWidgets import (
 
 from core.md_plugins.params import format_fence_info
 from core.md_plugins.templates import TEMPLATES, template_for
+from core.md_plugins.web import address_scheme
+
+if TYPE_CHECKING:
+    from core.md_plugins.web import WebRequest
+    from ui.components.web_request_tester import WebRequestTester
 
 # 输入控件/按钮的最小高度（用户要求「控件不要太小，按钮高度至少30」）
 _INPUT_MIN_H = 36
 _MULTILINE_MIN_H = 110
 _BTN_MIN_H = 32
 
+# 预览区的三页：源码 / 渲染 / web 插件的测试结果
+_SOURCE_PAGE, _RENDER_PAGE, _TEST_PAGE = 0, 1, 2
+
 
 def _default_preview():
     """真渲染页的默认工厂（惰性 import：模块加载零 WebEngine 依赖）。"""
     from ui.markdown_preview import MarkdownPreview
     return MarkdownPreview()
+
+
+def _default_tester(parent):
+    """web 测试面板的默认工厂（惰性 import：其它插件不碰执行器，面板第一次点测试才建）。"""
+    from ui.components.web_request_tester import WebRequestTester
+    return WebRequestTester(parent)
+
+
+def _field(values: dict[str, str], key: str) -> str:
+    """表单字段值去首尾空白。"""
+    return (values.get(key) or "").strip()
 
 
 @dataclass(frozen=True)
@@ -90,18 +116,44 @@ PLUGIN_FORMS: dict[str, list[FormField]] = {
     ],
     "gitbash": [
         FormField("command", "要执行的命令", "npm run build", multiline=True),
+        FormField("tag", "常用命令标签（可选，显示在 lesson 标题栏）", "编译", required=False),
         FormField("output", "输出文件路径（可选，命令跑完折叠展示）",
                   ".worknode/output/build.log", required=False),
     ],
     "wsl": [
         FormField("command", "要执行的命令", "ls -la", multiline=True),
+        FormField("tag", "常用命令标签（可选，显示在 lesson 标题栏）", "查看目录", required=False),
         FormField("output", "输出文件路径（可选，命令跑完折叠展示）",
                   ".worknode/output/build.log", required=False),
     ],
     "powershell": [
         FormField("command", "要执行的命令", "Get-ChildItem", multiline=True),
+        FormField("tag", "常用命令标签（可选，显示在 lesson 标题栏）", "查看目录", required=False),
         FormField("output", "输出文件路径（可选，命令跑完折叠展示）",
                   ".worknode/output/build.log", required=False),
+    ],
+    "web": [
+        FormField("protocol", "协议", default="http", choices=("http", "https")),
+        FormField("method", "方法", default="GET",
+                  choices=("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")),
+        FormField("address", "地址（完整的 URL，或 IP:端口/路径）", "192.168.1.100:8080/api/status"),
+        FormField("headers", "请求头（可选，每行一个「名称: 值」）",
+                  "Content-Type: application/json", multiline=True, required=False),
+        FormField("body", "请求体（可选，原样发送）", '{"device": "camera"}', multiline=True,
+                  required=False),
+        FormField("format", "响应格式（可选）", choices=("auto", "json", "csv", "text"),
+                  required=False),
+        FormField("select", "只显示哪一部分（可选，JSONPath，如 $.data）", "$.data", required=False),
+        FormField("fields", "输出字段（可选，每行一个「标签: JSONPath」）",
+                  "名称: $.list[*].name\n状态: $.list[*].status", multiline=True, required=False),
+        FormField("layout", "输出版式（可选：输出字段取到的记录怎么排）", choices=("table", "list", "custom"),
+                  required=False),
+        FormField("template", "条目模板（可选，自定义版式用：每条记录照这几行输出，用 {{标签}} 引用输出字段）",
+                  "- {{名称}}（{{状态}}）", multiline=True, required=False),
+        FormField("cell_width", "表格单元最宽多少列（可选，汉字算 2；0 = 不截断）", "80", required=False),
+        FormField("output", "响应体另存为（可选，项目内相对路径；内容多时留一份完整的）",
+                  ".worknode/output/response.json", required=False),
+        FormField("name", "显示名称（可选，写在块标题里）", required=False),
     ],
     "tasklist": [
         FormField("title", "列表标题", default="任务列表"),
@@ -136,7 +188,7 @@ PLUGIN_FORMS: dict[str, list[FormField]] = {
             "build\ntest", multiline=True, required=False),
     ],
     "lesson": [
-        FormField("lesson_name", "经验名（经验库里的 .md 文件名）", "经验名"),
+        FormField("lesson_name", "经验名（经验库里的同名文件夹）", "经验名"),
         FormField("param", "变量替换（可选，替换文件内 {{project}} 占位）",
                   required=False),
     ],
@@ -173,6 +225,46 @@ def _lines(text: str) -> list[str]:
     return [ln.strip() for ln in text.splitlines() if ln.strip()]
 
 
+@dataclass(frozen=True)
+class WebFormSpec:
+    """「添加插件 ▸ web」表单值的解析结果：参数区 + 可发送的请求（写错了给原因）。"""
+    params: dict
+    request: WebRequest | None     # 参数有误时为 None
+    error: str
+
+
+def web_form_spec(values: dict[str, str]) -> WebFormSpec:
+    """web 表单值 → 参数区 + 请求规格；参数写错时 ``request`` 为 None、``error`` 是原因。
+
+    生成围栏、测试请求、预览里的「参数有误」提示共用这一份映射和校验。
+    """
+    from core.md_plugins.web import parse_web
+    params = {"protocol": _field(values, "protocol") or None,
+              "method": _field(values, "method") or None,
+              "address": _field(values, "address")}
+    if _field(values, "headers"):
+        params["headers"] = _lines(_field(values, "headers"))
+    if _field(values, "fields"):
+        params["fields"] = _lines(_field(values, "fields"))
+    # 输出版式：表格是默认值不写；逐条要自己选；填了条目模板就按自定义（解析端同样以模板为准）。
+    # 模板行首的缩进要保留（Markdown 的续行靠缩进），所以不走会 strip 的 _lines
+    layout, template = _field(values, "layout"), _field(values, "template")
+    template = [line.rstrip() for line in template.splitlines() if line.strip()]
+    if template:
+        params["template"] = template
+        if layout == "list":
+            params["layout"] = "list"      # 两个互相矛盾：交给解析端报「逐条时不用再写 template」
+    elif layout and layout != "table":
+        params["layout"] = layout
+    for key in ("format", "select", "cell_width", "output", "name"):
+        if _field(values, key):
+            params[key] = _field(values, key)
+    try:
+        return WebFormSpec(params, parse_web(_field(values, "body"), params), "")
+    except ValueError as error:
+        return WebFormSpec(params, None, str(error))
+
+
 def build_fence(name: str, values: dict[str, str]) -> tuple[str, str]:
     """按用户填的字段值组装该插件的完整围栏文本（参数区一律新语法）。
 
@@ -183,14 +275,23 @@ def build_fence(name: str, values: dict[str, str]) -> tuple[str, str]:
         ``(fence, anchor)``；必填内容缺失时 ``("", "")``（调用方提示/不插入）。
         anchor 统一为空串——引导表单已让用户填完最终内容，无需插入后选占位符。
     """
-    val = lambda k: (values.get(k) or "").strip()  # noqa: E731
+    val = lambda k: _field(values, k)  # noqa: E731
 
     if name in ("gitbash", "wsl", "powershell"):
         command = "\n".join(_lines(val("command")))
         if not command:
             return "", ""
-        info = format_fence_info(name, {"output": val("output") or None})
+        info = format_fence_info(name, {"tag": val("tag") or None, "output": val("output") or None})
         return f"```{info}\n{command}\n```", ""
+
+    if name == "web":
+        spec = web_form_spec(values)
+        if spec.request is None:
+            return "", ""
+        info = format_fence_info("web", spec.params)
+        body = val("body")
+        mark = "`" * max(3, max((len(run) + 1 for run in re.findall(r"`{3,}", body)), default=3))
+        return f"{mark}{info}\n{body}\n{mark}" if body else f"{mark}{info}\n{mark}", ""
 
     if name == "loopref":
         from core.md_plugins.loop_reference import reference_args
@@ -486,7 +587,7 @@ class TaskItemsEditor(QWidget):
 class PluginInsertDialog(QDialog):
     """「添加插件」引导式填写对话框（左选插件 → 右填字段 → 底部源码/渲染预览）。"""
 
-    def __init__(self, parent=None, plugin_name: str = "", preview_factory=None):
+    def __init__(self, parent=None, plugin_name: str = "", preview_factory=None, tester_factory=None):
         super().__init__(parent)
         self.setWindowTitle("添加插件")
         self.resize(760, 680)
@@ -494,6 +595,9 @@ class PluginInsertDialog(QDialog):
         # 渲染页工厂（测试注入点：传 Fake 桩防 WebEngine；渲染页惰性创建）
         self._preview_factory = preview_factory or _default_preview
         self._render_page = None          # 惰性：首次切渲染页才经工厂创建
+        # web 测试面板工厂（测试注入点：换成带假发送器的面板，离屏验证不联网）
+        self._tester_factory = tester_factory or _default_tester
+        self._tester: WebRequestTester | None = None   # 惰性：web 插件第一次点「测试请求」才建
 
         # 当前选中插件的表单值缓存（切插件再切回来，已填内容不丢）
         self._value_cache: dict[str, dict[str, str]] = {}
@@ -550,6 +654,13 @@ class PluginInsertDialog(QDialog):
         self.preview_label = QLabel("将插入的内容：")
         preview_head.addWidget(self.preview_label)
         preview_head.addStretch()
+        # web 插件专有：按当前参数真发一次，结果占预览区第三页（其它插件不显示）
+        self.test_btn = QPushButton("🧪 测试请求")
+        self.test_btn.setMinimumHeight(_BTN_MIN_H)
+        self.test_btn.setToolTip("按当前参数真发一次请求，结果显示在下方（不会插入围栏）")
+        self.test_btn.clicked.connect(self._on_test_request)
+        self.test_btn.setVisible(False)
+        preview_head.addWidget(self.test_btn)
         self.preview_toggle_btn = QPushButton("👁 渲染")
         self.preview_toggle_btn.setMinimumHeight(_BTN_MIN_H)
         self.preview_toggle_btn.setToolTip("在围栏源码与渲染效果之间切换")
@@ -612,6 +723,7 @@ class PluginInsertDialog(QDialog):
         self.advanced_preview.setVisible(is_tasks)
         for widget in (self.preview_label, self.preview_toggle_btn, self.preview_stack):
             widget.setVisible(advanced)
+        self.test_btn.setVisible(self._form_plugin == 'web')
         self.setWindowTitle('添加任务列表' if is_tasks else '添加插件')
         if is_tasks:
             self.summary_label.setText('把要做的事逐项记下来\nCtrl+Enter 添加下一项 · 点击下方任务修改 · 右键调整顺序')
@@ -651,6 +763,11 @@ class PluginInsertDialog(QDialog):
         输入框彼此对齐、标签不挤占输入宽度。"""
         self._form_built = True
         tpl = self._current_template()
+        # 测试结果是上一个插件（web）的：换插件就回源码页，在飞的测试请求一并停掉
+        if self._tester is not None:
+            self._tester.stop()
+            if self.preview_stack.currentIndex() == _TEST_PAGE:
+                self._show_preview_page(_SOURCE_PAGE)
         # 清掉旧表单（布局条目逐个移除 + 控件删除）
         while self._form_box.count():
             item = self._form_box.takeAt(0)
@@ -835,6 +952,45 @@ class PluginInsertDialog(QDialog):
         else:
             self.preview_stack.setCurrentIndex(0)
             self.preview_toggle_btn.setText("👁 渲染")
+        self.preview_label.setText("将插入的内容：")
+
+    # ---- web 插件：测试请求 ----
+
+    def _tester_page(self) -> WebRequestTester:
+        """测试面板（惰性创建）：建好即作为预览区第三页，忙着/发完了经 busy_changed 通知。"""
+        if self._tester is None:
+            tester = self._tester_factory(self)
+            self.preview_stack.addWidget(tester)
+            tester.busy_changed.connect(self._on_test_busy)
+            self._tester = tester
+        return self._tester
+
+    def _on_test_request(self) -> None:
+        """「🧪 测试请求」：按当前表单参数真发一次；在飞时按钮是「⏹ 停止」。"""
+        tester = self._tester_page()
+        if tester.is_busy():
+            tester.stop()
+            return
+        spec = web_form_spec(self.collect_values())
+        self._show_preview_page(_TEST_PAGE)
+        if spec.request is None:
+            tester.show_error(spec.error)     # 参数写错了：不发请求，把原因摆出来
+        else:
+            tester.start(spec.request)
+
+    def _on_test_busy(self, busy: bool) -> None:
+        self.test_btn.setText("⏹ 停止" if busy else "🧪 测试请求")
+        self.test_btn.setToolTip(
+            "取消在途的测试请求" if busy else
+            "按当前参数真发一次请求，结果显示在下方（不会插入围栏；POST 等会真的执行）")
+
+    def _show_preview_page(self, index: int) -> None:
+        """切预览页并同步标题行：0 源码 / 1 渲染 / 2 测试结果。"""
+        self.preview_stack.setCurrentIndex(index)
+        self.preview_label.setText(
+            "测试结果（按当前参数发送一次，不会插入围栏）：" if index == _TEST_PAGE
+            else "将插入的内容：")
+        self.preview_toggle_btn.setText("📝 源码" if index else "👁 渲染")
 
     def _ensure_render_page(self) -> None:
         """把占位页换成真渲染页（MarkdownPreview）；已建过则复用不重建。"""
@@ -857,8 +1013,30 @@ class PluginInsertDialog(QDialog):
         fence, _anchor = self._current_fence()
         self._render_page.set_markdown(fence)
 
+    def _field_widget(self, key: str):
+        """引导表单里键为 ``key`` 的输入控件（没建表单 / 没这个字段返回 None）。"""
+        for i in range(self._form_box.count()):
+            widget = self._form_box.itemAt(i).widget()
+            if widget is not None and widget.property("wb_field_key") == key:
+                return widget
+        return None
+
+    def _sync_web_protocol(self) -> None:
+        """地址里写了 ``https://``（或 ``http://``）时，「协议」下拉跟着地址走。
+
+        表单默认协议是 http，而插件要求协议与地址里的写法一致——地址填 ``https://…``
+        又没改下拉时，插入和测试都会被判「参数有误」。地址自带协议就以地址为准；
+        地址没写协议（``IP:端口/路径``）才用下拉选的；下拉里没有的协议（暂未实现的）不动。"""
+        combo = self._field_widget("protocol")
+        scheme = address_scheme(self.collect_values().get("address", ""))
+        if (isinstance(combo, QComboBox) and combo.findText(scheme) >= 0
+                and combo.currentText() != scheme):
+            combo.setCurrentText(scheme)    # 触发一次 _refresh_preview；再进来已一致，不会循环
+
     def _refresh_preview(self) -> None:
         """预览 + 必填校验联动（任何输入变化都会走到这里）。"""
+        if self._form_plugin == 'web':
+            self._sync_web_protocol()       # 先于现算围栏：联动后的值才算数
         fence, _anchor = self._current_fence()
         missing = self._missing_required()
         self.insert_btn.setEnabled(bool(fence) and not missing)
@@ -868,14 +1046,20 @@ class PluginInsertDialog(QDialog):
             self.insert_btn.setToolTip('最后一项还在输入框也可以直接插入，会一并保存')
         else:
             self.insert_btn.setText('✅ 插入')
+        problem = ""
         if missing:
-            self.preview_edit.setPlaceholderText(
-                f"必填项还没填完：{'、'.join(missing)}")
-            self.preview_edit.setPlainText(fence if fence else "")
-        else:
-            self.preview_edit.setPlaceholderText("")
-            self.preview_edit.setPlainText(fence)
+            problem = f"必填项还没填完：{'、'.join(missing)}"
+        elif not fence and self._form_plugin == 'web':
+            # 参数写错了（JSONPath 无效、地址不像地址…）：插入是灰的，原因写在这里
+            problem = "参数有误：" + web_form_spec(self.collect_values()).error
+        self.preview_edit.setPlaceholderText(problem)
+        self.preview_edit.setPlainText(fence if fence else "")
         self._push_render_preview()
+
+    def done(self, result: int) -> None:
+        if self._tester is not None:
+            self._tester.shutdown()     # 关对话框时不留还在发的测试请求
+        super().done(result)
 
     def _on_insert(self) -> None:
         fence, anchor = self._current_fence()

@@ -575,7 +575,7 @@ class _FakeSignal:
     def __init__(self):
         self._slots = []
 
-    def connect(self, slot):
+    def connect(self, slot, *_args):
         self._slots.append(slot)
 
 
@@ -599,6 +599,7 @@ class _FakeWeb(QWidget):
         self.loadStarted = _FakeSignal()
         self.loadFinished = _FakeSignal()
         self.renderProcessTerminated = _FakeSignal()
+        self.examples_requested = _FakeSignal()
         self.loaded_html = []
 
     def page(self):
@@ -654,6 +655,9 @@ class TestPreviewCards(unittest.TestCase):
     def setUpClass(cls):
         cls._old_view = mdp.QWebEngineView
         cls._old_channel = mdp.QWebChannel
+        from ui.components import diagram_web_view
+        cls._old_diagram_view = diagram_web_view.DiagramWebView
+        diagram_web_view.DiagramWebView = _FakeWeb
         mdp.QWebEngineView = _FakeWeb
         mdp.QWebChannel = _FakeChannel
         # _init_ui 里 PreviewLinkPage 是真 QWebEnginePage（from ui.preview_link_page
@@ -664,6 +668,8 @@ class TestPreviewCards(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        from ui.components import diagram_web_view
+        diagram_web_view.DiagramWebView = cls._old_diagram_view
         mdp.QWebEngineView = cls._old_view
         mdp.QWebChannel = cls._old_channel
         preview_link_page.PreviewLinkPage = cls._old_link_page

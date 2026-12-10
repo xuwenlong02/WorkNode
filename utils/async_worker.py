@@ -13,6 +13,7 @@
     worker.start()
 """
 
+import asyncio
 from typing import Any, Callable
 
 from PyQt6.QtCore import QThread, QThreadPool, QRunnable, QObject, pyqtSignal
@@ -40,7 +41,9 @@ class AsyncWorker(QThread):
 
     def run(self) -> None:
         """线程入口：新建事件循环运行协程。"""
-        from core.integrations.gitcode_api import run_async
+        # 自己建循环，不借 core.integrations.gitcode_api.run_async：那是 GitCode 集成里的辅助函数，
+        # 工具层不该反过来依赖业务集成（独立投屏包带着本模块，却不带那个集成和它的第三方库）。
+        loop = asyncio.new_event_loop()
         try:
             if self._with_progress:
                 # on_batch 在 worker 线程被调用，通过 progress 信号转发到主线程
@@ -49,10 +52,12 @@ class AsyncWorker(QThread):
                 coro = self._coro_factory(on_batch)
             else:
                 coro = self._coro_factory()
-            result = run_async(coro)
+            result = loop.run_until_complete(coro)
             self.finished.emit(result)
         except Exception as e:
             self.failed.emit(str(e))
+        finally:
+            loop.close()
 
 
 # ———— 纯 CPU 绑定函数的「异步」执行（QThreadPool） ————

@@ -106,6 +106,50 @@ class MetricsTests(unittest.TestCase):
         metrics.observe(AssistantMessage(model='test', content=[]))
         self.assertNotIn('model_requests', metrics.summary())
 
+    def test_output_speed_counts_only_time_waiting_on_the_model(self):
+        from claude_agent_sdk import SystemMessage, TextBlock, UserMessage
+
+        class ResultMessage:  # note() 只认类名：后台等待从这里起算、到下一条用户侧消息为止
+            pass
+
+        clock = [0.0]
+        metrics = RunMetrics(clock=lambda: clock[0])            # 起跑 t=0
+        clock[0] = 4.0
+        metrics.note(SystemMessage(subtype='init', data={'session_id': 's'}))   # CLI 4 秒就绪：不算等模型
+        clock[0] = 14.0                                         # 第一次模型回复 10 秒后到
+        metrics.observe(AssistantMessage(model='test', message_id='one', content=[TextBlock(text='a')],
+                                          usage={'output_tokens': 50}))
+        clock[0] = 14.2                                         # 同一条回复的第二片：不重复计时、不重复计 token
+        metrics.observe(AssistantMessage(model='test', message_id='one',
+                                          content=[ToolUseBlock(id='t1', name='Read', input={})],
+                                          usage={'output_tokens': 50}))
+        clock[0] = 40.0                                         # 工具跑了 26 秒
+        metrics.note(UserMessage(content=[{'type': 'tool_result', 'tool_use_id': 't1', 'content': 'ok'}]))
+        metrics.note(SystemMessage(subtype='status', data={}))   # 生成途中的遥测：不重新起表
+        clock[0] = 45.0                                         # 第二次模型回复 5 秒后到
+        metrics.observe(AssistantMessage(model='test', message_id='two', content=[], usage={'output_tokens': 100}))
+        self.assertEqual(metrics.summary(), {'tool_calls': 1, 'model_requests': 2,
+                                             'model_seconds': 15.0, 'output_tps': 10.0})
+        # 后台任务：ResultMessage 之后等了 5 分钟，任务通知到了模型才接着写——这 5 分钟不算
+        clock[0] = 45.5
+        metrics.note(ResultMessage())
+        clock[0] = 345.5
+        metrics.note(SystemMessage(subtype='task_notification', data={}))
+        clock[0] = 350.5
+        metrics.observe(AssistantMessage(model='test', message_id='three', content=[], usage={'output_tokens': 100}))
+        # 子代理的回复不进主线的计时和 token
+        clock[0] = 351.5
+        metrics.observe(AssistantMessage(model='sub', message_id='sub-1', content=[], usage={'output_tokens': 5000},
+                                          parent_tool_use_id='t1'))
+        self.assertEqual(metrics.summary(), {'tool_calls': 1, 'model_requests': 3,
+                                             'model_seconds': 20.0, 'output_tps': 12.5})
+        self.assertEqual(metrics.summary()['output_tps'], round((50 + 100 + 100) / 20.0, 1))
+        # 没有 message id 就去不了重（同一份 usage 每片带一次）：宁缺勿错，不报速度
+        blind = RunMetrics(clock=lambda: clock[0])
+        blind.observe(AssistantMessage(model='test', content=[], usage={'output_tokens': 300}))
+        self.assertNotIn('output_tps', blind.summary())
+        self.assertNotIn('model_requests', blind.summary())
+
 
 if __name__ == '__main__':
     unittest.main()

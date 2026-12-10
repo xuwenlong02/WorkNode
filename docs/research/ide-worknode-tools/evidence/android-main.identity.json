@@ -1,0 +1,8 @@
+{
+  "source": "android-main.json",
+  "sourceBytes": 102410753,
+  "sourceSha256": "8f6aacdf9da3811bee6586c371c022de5382c41cc4adc1f915a5dc81940705dc",
+  "compressed": "android-main.json.gz",
+  "compressedBytes": 24327734,
+  "compressedSha256": "e781e075e4bf2436ea7767d9c29b65f743397fb08de62c4e0ffbdc466c957d6b"
+}

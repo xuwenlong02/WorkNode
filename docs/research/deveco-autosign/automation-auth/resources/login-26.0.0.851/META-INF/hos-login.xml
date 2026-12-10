@@ -1,0 +1,22 @@
+<idea-plugin>
+    <resource-bundle>messages.OhosActionsBundle</resource-bundle>
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationService serviceImplementation="com.huawei.deveco.common.bean.LoginAccount"/>
+    </extensions>
+    <actions>
+        <!--IDE login-->
+        <action id="Huawei.devecoLogin" class="com.huawei.deveco.hos.login.action.UserCenterAction">
+            <add-to-group group-id="MainToolbarRight" anchor="before" relative-to-action="NewUiRunWidget"/>
+            <add-to-group group-id="NavBarToolBar" anchor="last"></add-to-group>
+            <add-to-group group-id="MainToolBar" anchor="last"></add-to-group>
+        </action>
+    </actions>
+    <extensionPoints>
+        <extensionPoint qualifiedName="com.huawei.postLoginSuccess" interface="com.huawei.deveco.hos.login.extension.LoginActivity" />
+        <extensionPoint qualifiedName="com.huawei.postLogoutSuccess" interface="com.huawei.deveco.hos.login.extension.LogoutActivity" />
+    </extensionPoints>
+    <applicationListeners>
+        <listener class="com.huawei.deveco.hos.login.extension.AutoLoginListener"
+                  topic="com.intellij.ide.AppLifecycleListener"/>
+    </applicationListeners>
+</idea-plugin>

@@ -134,12 +134,29 @@ def main():
         QTest.mouseClick(editor.actions.copy_button,Qt.MouseButton.LeftButton)
         assert app.clipboard().text()==editor.value()
         panel.grab().save(str(args.output_dir/'selected-input.png'))
+        before=canvas.image_rect()
+        draft=editor.value()
+        QTest.mouseClick(panel.phone_button,Qt.MouseButton.LeftButton)
+        QTest.qWait(80)
+        after=canvas.image_rect()
+        assert panel.phone.isHidden() and not panel.views.paired
+        assert panel.phone_button.isVisible() and panel.phone_button.text()=='显示虚拟设备'
+        assert canvas.geometry()==panel.views.rect()
+        assert after.width()*after.height()>before.width()*before.height()
+        assert abs(after.center().x()-canvas.width()/2)<1
+        assert abs(after.center().y()-canvas.height()/2)<1
+        panel.grab().save(str(args.output_dir/'virtual-device-hidden.png'))
+        QTest.mouseClick(panel.phone_button,Qt.MouseButton.LeftButton)
+        QTest.qWait(80)
+        assert panel.phone.isVisible() and editor.value()==draft
+        panel.grab().save(str(args.output_dir/'virtual-device-restored.png'))
         session.replace_control_text.assert_not_called()
         assert all(identity!=threading.get_ident() for identity in inspectors)
         assert len(inspectors)==4
         assert [call.args[0] for call in session.send_input.call_args_list]==['touch_down','touch_up']*4
         result=dict(passed=True,selectedOnly=True,fullUnicodeCopy=True,imageCopy=True,
-            inputActionsPreserved=True,offGuiThread=True,deviceWrites=0,inspections=len(inspectors))
+            inputActionsPreserved=True,offGuiThread=True,deviceWrites=0,inspections=len(inspectors),
+            virtualDeviceToggle=True,previewEnlargedAndCentered=True,localDraftPreserved=True)
         print(json.dumps(result,ensure_ascii=False),flush=True)
     finally:
         panel.shutdown()

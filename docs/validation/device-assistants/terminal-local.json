@@ -1,0 +1,11 @@
+{
+  "persistentEnvironment": true,
+  "persistentDirectory": true,
+  "unicode": true,
+  "unicodeScope": "CJK in local Bash fixture",
+  "ctrlC": true,
+  "repeatedCommands": true,
+  "mode": "local Bash in actual Windows ConPTY; not device evidence",
+  "status": "passed",
+  "leaseReleased": true
+}

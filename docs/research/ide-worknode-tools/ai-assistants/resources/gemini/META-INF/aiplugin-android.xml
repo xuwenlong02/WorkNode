@@ -1,0 +1,221 @@
+<idea-plugin>
+  <depends>org.jetbrains.android</depends>
+  <depends>com.android.tools.gradle.dsl</depends>
+  <depends>com.android.tools.design</depends>
+  <depends>com.intellij.java</depends>
+  <depends>org.jetbrains.kotlin</depends>
+  <depends>Coverage</depends>
+
+
+  <extensionPoints>
+    <extensionPoint qualifiedName="com.android.sml.androidDependencyHandler"
+                    interface="com.android.studio.ml.AndroidDependencyHandler"/>
+    <extensionPoint qualifiedName="com.android.sml.linkedAndroidModuleUtils"
+                    interface="com.android.studio.ml.LinkedAndroidModuleUtils"/>
+    <extensionPoint qualifiedName="com.android.sml.buildsystem.buildService"
+                    interface="com.android.studio.ml.buildsystem.BuildService"
+    />
+  </extensionPoints>
+  <extensions defaultExtensionNs="com.android.studio.ml.journeys.run">
+    <journeyAgentExecutor implementation="com.android.studio.ml.ablue.JourneyAgentExecutorImpl"/>
+  </extensions>
+
+  <extensions defaultExtensionNs="com.android.sml">
+    <authenticator implementation="com.android.studio.ml.GoogleLoginAuthenticator"/>
+    <analyticsOptInProvider implementation="com.android.studio.ml.StudioAnalyticsOptInProvider"/>
+    <metricsReporter implementation="com.android.studio.ml.ClearcutMetricsReporter"/>
+    <metricsReporter implementation="com.android.studio.ml.SupportWindowExpiredNotifier" />
+    <sessionIdProvider implementation="com.android.studio.ml.ClearcutSessionIdProvider"/>
+    <androidPluginServices implementation="com.android.studio.ml.AndroidPluginServicesProvider"/>
+    <studioBotFlags implementation="com.android.studio.ml.bot.AndroidStudioGeminiFlags"/>
+    <productBrandingProvider implementation="com.android.studio.ml.aida.GeminiInStudioBranding" />
+    <aida.backend.flags implementation="com.android.studio.ml.aida.AidaBackendFlagsImpl"/>
+    <projectSearcher implementation="com.android.studio.ml.bot.parse.resolve.AndroidProjectSearcher" />
+    <codeFixer implementation="com.android.studio.ml.bot.parse.JavaCodeFixer" />
+    <codeFixer implementation="com.android.studio.ml.bot.parse.KotlinCodeFixer" />
+    <insertionProcessor id="DefaultAndroidInsertionProcessor" implementation="com.android.studio.ml.bot.action.DefaultAndroidInsertionProcessor" />
+    <insertionProcessor id="XmlResourceInsertionProcessor" implementation="com.android.studio.ml.bot.action.XmlResourceInsertionProcessor" />
+    <testScenarioPromptBuilder id="AndroidTestScenarioPromptBuilder" implementation="com.android.studio.ml.testgeneration.AndroidTestScenarioHelper" />
+    <configurableContributor implementation="com.android.studio.ml.settings.AndroidStudioConfigurableContributor"/>
+    <mimetypeAugmenter implementation="com.android.studio.ml.bot.parse.AndroidMimeTypeAugmenter" />
+    <aiCodeEditingActionListener implementation="com.android.studio.ml.metrics.AndroidAiCodeEditingActionListener" />
+    <geminiApiStatusProvider implementation="com.android.studio.ml.deprecation.StudioGeminiApiStatusProvider" />
+    <modelAgnosticReferenceLookupProvider
+      implementation="com.android.studio.ml.designer.compose.preview.PreviewReferenceProvider"/>
+    <userAgent implementation="com.android.studio.ml.backends.AndroidStudioGcaUserAgent" />
+    <timelineBannerProviderV1 implementation="com.android.studio.ml.ui.compose.timeline.StatusErrorBannerProviderV1"/>
+  </extensions>
+
+  <extensions defaultExtensionNs="com.google.aiplugin">
+    <agentToolsProvider implementation="com.android.studio.ml.device.DeviceToolsProviderV1" />
+    <agentToolsProvider implementation="com.android.studio.ml.debugger.DebuggerToolsProvider" />
+    <searchTargetResolver implementation="com.android.studio.ml.agents.tools.AndroidSearchTargetResolver" />
+    <androidGradleSemanticRootProvider implementation="com.android.studio.ml.agents.tools.AndroidGradleSemanticRootProviderImpl" />
+  </extensions>
+
+  <extensions defaultExtensionNs="com.google.studiobot">
+    <toolPayloadRenderer implementation="com.android.studio.ml.npa.tools.GenerateImageToolPayloadRenderer" />
+    <toolPayloadRenderer implementation="com.android.studio.ml.designer.compose.preview.agents.tools.material.MaterialIconSearchRenderer" />
+    <toolPayloadRenderer implementation="com.android.studio.ml.designer.compose.preview.agents.tools.RenderComposePreviewToolRenderer" />
+    <toolPayloadRenderer implementation="com.android.studio.ml.device.ScreenshotToolPayloadRenderer" />
+    <tierBadgePresenter implementation="com.android.studio.ml.ui.compose.timeline.TierBadgePresenterImpl" />
+  </extensions>
+
+  <extensions defaultExtensionNs="com.google.studiobot.agentsdk">
+    <toolsProvider implementation="com.android.studio.ml.designer.compose.preview.agents.ComposePreviewToolsProvider" />
+    <toolsProvider implementation="com.android.studio.ml.designer.compose.preview.agents.LayoutMigrationToolsProvider" />
+    <toolsProvider implementation="com.android.studio.ml.device.DeviceToolsProvider" />
+    <toolsProvider implementation="com.android.studio.ml.npa.NewProjectAgentToolsProvider" />
+    <toolsProvider implementation="com.android.studio.ml.ablue.JourneyToolsProvider" />
+    <toolsProvider implementation="com.android.studio.ml.npa.import.ImportProjectAgentToolsProvider" />
+    <conversationStoragePathProvider implementation="com.android.studio.ml.location.ConversationLocationProvider" />
+    <androidPathProvider implementation="com.android.studio.ml.agents.tools.AndroidPathProviderImpl" order="first" />
+    <processEnvironmentProvider implementation="com.android.studio.ml.agents.tools.AndroidProcessEnvironmentProvider" />
+    <skillProvider implementation="com.android.studio.ml.bot.skills.BundledSkillsProvider" />
+  </extensions>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <elementDescriptionProvider implementation="com.android.studio.ml.geminiservice.AIDescriptionProvider" order="first"/>
+    <nameSuggestionProvider id="DictionarySuggestionProvider" implementation="com.android.studio.ml.transform.RenameSuggestionProvider" order="last"/>
+    <postStartupActivity implementation="com.android.studio.ml.bot.configuration.SmlConfigReporterActivity" />
+    <postStartupActivity implementation="com.android.studio.ml.StudioServerPushNotificationRenderer"/>
+    <errorQuickFixProvider implementation="com.android.studio.ml.service.AskBotErrorFixProvider" order="last"/>
+    <projectService serviceInterface="com.android.studio.ml.geminiservice.GeminiModelServices"
+                    serviceImplementation="com.android.studio.ml.geminiservice.GeminiModelServicesImpl" />
+    <projectService serviceInterface="com.android.studio.ml.releasenotes.ReleaseNotesContentProvider"
+                    serviceImplementation="com.android.studio.ml.releasenotes.ReleaseNotesContentProviderImpl" />
+    <applicationService serviceInterface="com.android.studio.ml.aida.AidaExperimentUpdater"
+                        serviceImplementation="com.android.studio.ml.aida.AidaExperimentUpdaterImpl"/>
+    <applicationService serviceImplementation="com.android.studio.ml.settings.EditorAiAppSettingsImpl"
+                        serviceInterface="com.android.studio.ml.settings.EditorAiAppSettings" />
+    <applicationService serviceImplementation="com.android.studio.ml.ui.compose.timeline.TierBadgeService"/>
+    <notificationGroup id="com.google.tools.intellij.aiplugin.design" displayType="BALLOON"/>
+    <inlineCompletionConfigurable instance="com.android.studio.ml.settings.InlineCompletionConfigurable" />
+    <search.optionContributor implementation="com.android.studio.ml.settings.GeminiSearchableOptionsContributor" />
+    <projectConfigurable groupId="tools"
+                         instance="com.android.studio.ml.bot.configuration.StudioBotConfigurable"
+                         key="sml.studiobot.settings.title"
+                         bundle="messages.SmlBundle"
+                         id="com.android.studio.ml.bot.mainConfigurable"/>
+    <notificationGroup id="Studio Bot Push Notifications" displayType="STICKY_BALLOON"/>
+    <projectConfigurable id="com.android.studio.ml.editor"
+        groupId="com.android.studio.ml.bot.mainConfigurable"
+        bundle="messages.StudioGeminiBundle"
+        key="studio.gemini.settings.title"
+        provider="com.android.studio.ml.settings.EditorComponentConfigurableProvider" />
+    <editorNotificationProvider implementation="com.android.studio.ml.analysis.MigrationArtifactEditorNotificationProvider"/>
+    <projectService serviceInterface="com.android.studio.ml.designer.compose.preview.agents.roadmap.RoadmapService"
+                    serviceImplementation="com.android.studio.ml.designer.compose.preview.agents.roadmap.RoadmapServiceImpl" />
+    <projectService serviceInterface="com.android.studio.ml.designer.compose.preview.agents.roadmap.data.RoadmapRepository"
+                    serviceImplementation="com.android.studio.ml.designer.compose.preview.agents.roadmap.data.RoadmapRepositoryImpl" />
+    <projectService serviceInterface="com.android.studio.ml.bot.ui.compose.RoadmapComponentProvider"
+                    serviceImplementation="com.android.studio.ml.designer.compose.preview.agents.roadmap.ui.RoadmapComponentProviderImpl" />
+  </extensions>
+
+  <extensions defaultExtensionNs="com.google.studiobot.agentsdk">
+    <conversationManagerListener implementation="com.android.studio.ml.designer.compose.preview.agents.roadmap.RoadmapConversationSyncListener" />
+  </extensions>
+
+  <extensions defaultExtensionNs="com.android.tools.idea">
+    <mendelFlagsProvider implementation="com.android.studio.ml.aida.AidaFlagsProvider"/>
+    <logcat.messages.exceptionMessageRewriter implementation="com.android.studio.ml.logcat.GeminiExceptionMessageRewriter" />
+    <logcat.consoleFilterProvider implementation="com.android.studio.ml.logcat.GeminiLogcatConsoleFilterProvider" />
+    <compose.preview.composeStudioBotActionFactory implementation="com.android.studio.ml.designer.compose.preview.GeminiStudioBotActionFactory" />
+    <run.deployment.liveedit.liveEditStudioBotActionFactory implementation="com.android.studio.ml.deploy.GeminiStudioBotActionFactory" />
+    <run.deployment.liveedit.vibeTransformerProvider implementation="com.android.studio.ml.deploy.GeminiVibeTransformerProvider" />
+    <ml.studioBotExternalFlags implementation="com.android.studio.ml.StudioBotExternalFlagsImpl"/>
+    <gemini.geminiPluginApi implementation="com.android.studio.ml.GeminiInStudio" />
+    <gemini.geminiPluginApiV2 implementation="com.android.studio.ml.GeminiInStudioV2" />
+    <diagnostics.report.logsProvider implementation="com.android.studio.ml.GeminiDiagnosticsProvider" />
+    <insights.ai.fixSuggester implementation="com.android.studio.ml.insights.SmlFixSuggester" />
+    <layoutinspector.recompositions.filterProvider implementation="com.android.studio.ml.layoutinspector.GeminiRecompositionFilterProvider" />
+    <layoutinspector.recompositions.recompositionRewriter implementation="com.android.studio.ml.layoutinspector.RecompositionRewriter" />
+    <insights.ai.agentActionContributor implementation="com.android.studio.ml.aqi.AgentActionContributorImpl" />
+    <insights.ai.aiInsightContributor implementation="com.android.studio.ml.aqi.AiInsightContributorImpl" order="first"/>
+  </extensions>
+
+  <extensions defaultExtensionNs="com.android">
+    <androidProjectEntryProvider implementation="com.android.studio.ml.npa.entry.AiProjectEntryProvider" />
+    <androidProjectEntryProvider implementation="com.android.studio.ml.npa.entry.ImportProjectEntryProvider" />
+  </extensions>
+
+  <actions resource-bundle="messages.SmlBundle">
+    <!-- Other actions-->
+    <group id = "sml.studiobot.ask.android.group">
+      <add-to-group group-id="aiplugin.gemini.editor.group"/>
+      <separator/>
+      <action class="com.android.studio.ml.designer.compose.preview.agents.actions.GenerateComposePreviewAction"
+              id="Android.Designer.GenerateComposePreviewAgentAction">
+        <add-to-group group-id="GenerateGroup"/>
+      </action>
+      <group class="com.android.studio.ml.designer.compose.preview.agents.actions.GenerateSingleComposePreviewForFileAction"
+             id="Android.Designer.GenerateSingleComposePreviewForFileAction"/>
+      <action class="com.android.studio.ml.designer.compose.preview.agents.actions.ScreenshotToCodeAction"
+              id="Android.Designer.ScreenshotToCodeAction">
+        <add-to-group group-id="GenerateGroup" anchor="last"/>
+      </action>
+      <group class="com.android.studio.ml.designer.compose.preview.agents.actions.XmlToComposeMigrationActionGroup"
+             id="Android.Designer.XmlToComposeMigrationGroup"
+             popup="true">
+      </group>
+      <separator/>
+    </group>
+    <action class="com.android.studio.ml.designer.compose.preview.agents.actions.MigrateToComposeAction"
+        id="Android.Designer.MigrateToComposeAction"
+        internal="true" />
+    <action class="com.android.studio.ml.logcat.AskStudioBotAction">
+      <add-to-group group-id="Logcat.PopupActions" />
+    </action>
+
+    <reference ref="sml.SuggestCommitMessageAction">
+      <add-to-group group-id="Vcs.MessageActionGroup" anchor="last"/>
+    </reference>
+
+    <action id="sml.GenerateReadmeAction"
+            class="com.android.studio.ml.analysis.GenerateReadmeAction"
+            text="Generate README"
+            description="Generates a README in markdown for the selected files.">
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="after" relative-to-action="OptimizeImports"/>
+    </action>
+
+    <action id="sml.ResumeMigrationAction"
+            class="com.android.studio.ml.analysis.ResumeMigrationAction"
+            text="Resume Migration"
+            description="Instantly resumes an active automated project conversion using local artifact specifications."
+            icon="StudioIcons.StudioBot.GENERIC_AI_ACTION">
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+    </action>
+
+    <action id="sml.AnalyzeThreadSafety"
+            class="com.android.studio.ml.analysis.AnalyzeThreadSafetyAction"
+            text="Analyze Thread Safety"
+            description="Analyzes the thread safety state for the selected files.">
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="after" relative-to-action="sml.GenerateReadmeAction"/>
+    </action>
+
+    <action id="Android.Designer.ScreenshotToCodeAction.New" class="com.android.studio.ml.designer.compose.preview.agents.actions.ScreenshotToCodeAction" icon="StudioIcons.StudioBot.GENERIC_AI_ACTION">
+      <add-to-group group-id="NewGroup" anchor="before" relative-to-action="Android.CreateResourcesActionGroup"/>
+    </action>
+  </actions>
+
+  <actions resource-bundle="messages.StudioGeminiBundle">
+    <action internal="true"
+            id="com.android.studio.ml.npa.RunNewProjectAgentAction"
+            class="com.android.studio.ml.npa.RunNewProjectAgentAction"
+            text="Run New Project Agent">
+      <add-to-group group-id="sml.studiobot.internal.group"/>
+    </action>
+  </actions>
+
+  <extensions defaultExtensionNs="com.google.gct.login">
+    <googleLoginFeature implementation="com.android.studio.ml.StudioBotLoginFeature"/>
+    <googleLoginFeature implementation="com.android.studio.ml.GiasLoginFeature"/>
+    <googleLoginFeature implementation="com.android.studio.ml.AiCodeLoginFeature"/>
+  </extensions>
+  <extensions defaultExtensionNs="com.android.cliserver">
+    <requestHandler implementation="com.android.studio.ml.designer.compose.preview.agents.androidcli.AndroidCliRenderComposePreviewHandler"/>
+    <requestHandler implementation="com.google.aiplugin.agents.androidcli.CliFindUsagesHandler"/>
+    <requestHandler implementation="com.google.aiplugin.agents.androidcli.AndroidCliFindDeclarationHandler"/>
+    <requestHandler implementation="com.google.aiplugin.agents.androidcli.AndroidCliAnalyzeFileHandler"/>
+  </extensions>
+</idea-plugin>

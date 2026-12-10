@@ -1,0 +1,8 @@
+{
+  "source": "android-profiler.json",
+  "sourceBytes": 5577577,
+  "sourceSha256": "cd13afc02c567492fed27da69ea56a8286a79afaa44a3c95d9930068c8bab470",
+  "compressed": "android-profiler.json.gz",
+  "compressedBytes": 1282426,
+  "compressedSha256": "86efd552377ca1a625911b32c88d5dc46d068544d1a9c8d25152f22ff2d2c81e"
+}

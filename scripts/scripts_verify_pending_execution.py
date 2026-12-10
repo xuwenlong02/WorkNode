@@ -126,6 +126,7 @@ class CardExecutionTests(unittest.TestCase):
                 _hide_card=lambda q: changes.append(('hide', q)),
                 _status_note=PendingQuestionsWindow._status_note,
                 _preview=SimpleNamespace(mark_ask_user_state=lambda *a, **kw: changes.append((a, kw))))
+            panel._scope_records = PendingQuestionsWindow._scope_records.__get__(panel)
             run = CardRun(root, record)
             run.start()
             PendingQuestionsWindow._poll_records(panel)

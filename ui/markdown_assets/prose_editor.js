@@ -1,6 +1,6 @@
 // Rendered prose input, focus and save acknowledgements.
 function wbBeginProseEdit(el, raw, event) {
-    if (document.querySelector('.wb-editing')) return;
+    if (!wbInlineEditingAllowed() || document.querySelector('.wb-editing')) return;
     var idx = el.dataset.wbEdit;
     var gap = el.hasAttribute('data-wb-prose-gap');
     var model = wbProseModel(el, raw);
@@ -12,8 +12,8 @@ function wbBeginProseEdit(el, raw, event) {
     if (gap && model) {
         var richModel = model;
         model = {dispose: richModel.dispose, value: function() {
-            return el._wbProseStructured || el.querySelector('h1,h2,h3,h4,h5,h6,ul,ol,blockquote,table,strong,em,del,code') ?
-                richModel.value() : el.innerText;
+            return el._wbProseStructured || el.querySelector('h1,h2,h3,h4,h5,h6,ul,ol,blockquote,table,strong,em,del,code,a,img') ?
+                richModel.value() : el.innerText;   // 图、链接没有文字：必须走结构序列化，innerText 会把它们丢掉
         }};
     }
     if (!model) el.textContent = raw;

@@ -220,6 +220,7 @@ def _write_placeholder_claude_md(project_dir: str) -> None:
 def ensure_project(
     project_dir: str,
     on_log: Optional[Callable[[str], None]] = None,
+    *, initialize_ai: bool = True,
 ) -> Optional[Project]:
     """把任意目录作为「独立项目空间」打开（幂等，注册进项目列表除外）。
 
@@ -281,29 +282,27 @@ def ensure_project(
         except Exception:
             pass
 
-    # CLAUDE.md 缺失：先写一份同步占位（避免 load_project 重复触发 claude 扫描），
-    # 再调 _init_claude_session 走与「新建项目」完全相同的处理（后台线程写完整
-    # CLAUDE.md + 触发 claude CLI 扫描项目代码）。
-    claude_md_path = os.path.join(project_dir, "CLAUDE.md")
-    if not os.path.exists(claude_md_path):
-        _write_placeholder_claude_md(project_dir)
+    _ensure_project_guidance(project_dir, session_id, on_log, initialize_ai=initialize_ai)
+
+    return load_project(project_dir, on_log=on_log, initialize_ai=initialize_ai)
+
+
+def _ensure_project_guidance(project_dir, session_id, on_log, *, initialize_ai):
+    """Separate file initialization from an optional model scan of the project."""
+    if os.path.exists(os.path.join(project_dir, 'CLAUDE.md')):
+        return
+    _write_placeholder_claude_md(project_dir)
+    if initialize_ai:
         from config.settings import load_settings
         settings = load_settings()
-        _init_claude_session(
-            project_dir,
-            session_id,
-            skill_path=settings.skill_path,
-            knowledge_path=settings.knowledge_path,
-            lesson_path=settings.lesson_path,
-            on_log=on_log,
-        )
-
-    return load_project(project_dir, on_log=on_log)
+        _init_claude_session(project_dir, session_id, skill_path=settings.skill_path,
+            knowledge_path=settings.knowledge_path, lesson_path=settings.lesson_path, on_log=on_log)
 
 
 def load_project(
     project_dir: str,
     on_log: Optional[Callable[[str], None]] = None,
+    *, initialize_ai: bool = True,
 ) -> Optional[Project]:
     """加载已有项目，检查并补齐缺失的 CLAUDE.md、session_id 和 output 目录"""
     name = os.path.basename(project_dir)
@@ -338,19 +337,7 @@ def load_project(
     ensure_dir(output_dir)
     _ensure_product_dirs(wb_dir)
 
-    # 检查 CLAUDE.md 是否存在，不存在则重新执行初始化
-    claude_md_path = os.path.join(project_dir, "CLAUDE.md")
-    if not os.path.exists(claude_md_path):
-        from config.settings import load_settings
-        settings = load_settings()
-        _init_claude_session(
-            project_dir,
-            session_id,
-            skill_path=settings.skill_path,
-            knowledge_path=settings.knowledge_path,
-            lesson_path=settings.lesson_path,
-            on_log=on_log,
-        )
+    _ensure_project_guidance(project_dir, session_id, on_log, initialize_ai=initialize_ai)
 
     project = Project(
         name=name,

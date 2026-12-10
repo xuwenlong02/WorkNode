@@ -1,0 +1,12 @@
+{
+  "date": "2026-10-17",
+  "tool": "Perfetto Trace Processor SQL CLI",
+  "version": "58.2-add693d8b",
+  "source_wrapper": "https://get.perfetto.dev/trace_processor",
+  "source_binary": "https://commondatastorage.googleapis.com/perfetto-luci-artifacts/v58.2/windows-amd64/trace_processor_shell.exe",
+  "binary_sha256": "adfa6bad3d72be3ba9b83fa2b17b69fa13b3ab1cad0f42e52b86188bd5f0f997",
+  "installed_path": "C:\\Users\\myxua\\.local\\share\\perfetto\\prebuilts\\trace_processor_shell-adfa6bad3d72be3b.exe",
+  "size": 14439936,
+  "verification": "Official wrapper pinned SHA-256 checked; real Chrome Trace fixture exported to SQLite and exact slice values queried. No device capture performed.",
+  "fixture": "tests/fixtures/profiling/small.chrome.json"
+}

@@ -2,7 +2,6 @@
 import weakref
 
 from PyQt6.QtCore import QObject, Qt
-from PyQt6.QtWidgets import QApplication, QMenu
 
 
 class EditorTabMenu(QObject):
@@ -30,27 +29,7 @@ class EditorTabMenu(QObject):
         widget = tabs.widget(index)
         if widget is None:
             return None
-        path = panel._tab_path(widget)
-        if path and path not in panel._providers:
-            menu = panel.file_tree.build_file_menu(
-                path, parent=panel,
-                save=lambda: self._save(widget),
-                reload=lambda: self.panel._reload_tab(widget))
-            for action in menu.actions():
-                if action.objectName() == "reload_file":
-                    action.setText("🔄 重新加载")
-                elif action.objectName() == "save_file":
-                    action.setEnabled(path in panel._open_files)
-        else:
-            # Remote resources must never reach local filesystem operations.
-            menu = QMenu(panel)
-            if path:
-                menu.addAction("💾 保存").triggered.connect(lambda: self._save(widget))
-                menu.addAction(" 复制路径").triggered.connect(
-                    lambda: QApplication.clipboard().setText(path))
-            reload = menu.addAction("🔄 重新加载")
-            reload.setEnabled(bool(path) or callable(getattr(widget, "reload", None)))
-            reload.triggered.connect(lambda: self.panel._reload_tab(widget))
+        menu = panel._build_tab_context_menu(widget)
 
         menu.addSeparator()
         for title, side, enabled in (
@@ -64,12 +43,6 @@ class EditorTabMenu(QObject):
             action.triggered.connect(
                 lambda checked=False, side=side: self.close(widget, side))
         return menu
-
-    def _save(self, widget):
-        if self.panel._tab_index_of(widget) >= 0:
-            path = self.panel._tab_path(widget)
-            if path in self.panel._open_files:
-                self.panel.save_file(path)
 
     def close(self, widget, side):
         tabs = self.panel.tab_widget

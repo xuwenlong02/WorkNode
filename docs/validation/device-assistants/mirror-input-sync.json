@@ -1,0 +1,15 @@
+{
+  "status": "passed",
+  "deviceOperations": false,
+  "automaticReads": 0,
+  "manualReads": 4,
+  "preservedNonEmpty": true,
+  "preservedFocusedEmpty": true,
+  "updatedEmptyUnfocused": true,
+  "preservedFocus": true,
+  "noRetryAfterFailure": true,
+  "noReadOnPageReturn": true,
+  "hiddenBeforeStreaming": true,
+  "hiddenAfterDisconnect": true,
+  "boundTextOnly": true
+}

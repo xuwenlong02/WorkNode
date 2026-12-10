@@ -1,0 +1,4326 @@
+{
+  "date": "2026-10-17",
+  "analysis": "static-only",
+  "tool": {
+    "name": "CFR",
+    "version": "0.152",
+    "path": "E:\\tools\\rea-linux\\downloads\\cfr-0.152.jar",
+    "sha256": "f686e8f3ded377d7bc87d216a90e9e9512df4156e75b06c655a16648ae8765b2"
+  },
+  "javap_tool": "WSL OpenJDK 21.0.12.1+1 javap -p -c -s",
+  "artifacts": [
+    {
+      "group": "codegenie-infrastructure",
+      "path": "D:/ProgramData/DevEco Studio/plugins/codegenie-plugin/lib/codegenie-infrastructure-26.0.0.851.jar",
+      "bytes": 1426351,
+      "sha256": "8679c5cb0260da0b33eb3b960ef05a3ba87455cad1f2f3f41a51b25fdb10d1c0"
+    },
+    {
+      "group": "codechat",
+      "path": "D:/ProgramData/DevEco Studio/plugins/codegenie-plugin/lib/CodeChat.jar",
+      "bytes": 14665514,
+      "sha256": "1468b0e3223264bf2a3c4b77a05a32671a95e582c0632b43fd6a90972d5f057f"
+    },
+    {
+      "group": "gemini",
+      "path": "D:/ProgramData/Android Studio/plugins/gemini/lib/aiplugin.jar",
+      "bytes": 35854845,
+      "sha256": "66c5ba7491b48a50ee0fc1a3944bce23c83ccdd0037a8c7ee4ff00f3d06504c9"
+    },
+    {
+      "group": "qaagent",
+      "path": "D:/ProgramData/DevEco Studio/plugins/codegenie-plugin/lib/qaagent-2.0.3.2-SNAPSHOT.jar",
+      "bytes": 121428836,
+      "sha256": "0aee45c61178ee19588f0c751b758cff1aa06bdb2d81d663ccf8d157ae60212d"
+    },
+    {
+      "group": "rag-core",
+      "path": "D:/ProgramData/DevEco Studio/plugins/codegenie-plugin/lib/rag-core-26.0.0.851.jar",
+      "bytes": 255306,
+      "sha256": "4589a91ae519e499e7fc6fe1e0d1267ba655d5cc5cc31108d996ea82868bba71"
+    },
+    {
+      "group": "codegenie-completion",
+      "path": "D:/ProgramData/DevEco Studio/plugins/codegenie-plugin/lib/codegenie-completion.jar",
+      "bytes": 451816,
+      "sha256": "fe1abbe693d0e8d2984a5340b6fed512775d4cbc3e0af173fb2656dda748b034"
+    },
+    {
+      "group": "codegenie-page",
+      "path": "D:/ProgramData/DevEco Studio/plugins/codegenie-plugin/lib/codegenie-page-generation.jar",
+      "bytes": 272777,
+      "sha256": "08ecff4267252675d6b13523a2245708448667fece8df32ead79a5ebcaf61ea1"
+    }
+  ],
+  "source_count": 217,
+  "selected_class_count": 500,
+  "sources": [
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/AbstractAgent.java",
+      "bytes": 6501,
+      "sha256": "6021cc860d46b8cbf328f60bd4b83c451541b0dac59b98c326bc4a1d444818db",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/AbstractAgent.class",
+          "bytes": 8627,
+          "sha256": "a123ada769cf728568c21d208f54e51f8641ba247b474d9b3dd76a5a037cd082"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/AgentChatService.java",
+      "bytes": 14718,
+      "sha256": "bef70410415ef1d47dd859284af1ada8daca3d03a4814244f9d8f95f4f784fc3",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/AgentChatService.class",
+          "bytes": 20669,
+          "sha256": "16366b3d81efaa495386c8b0561ec26d1651b6a266603238ea8e9710f9e2d2a9"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/AgentConfigService.java",
+      "bytes": 5524,
+      "sha256": "5adde51846215a69835f87713ad7b8c520969fd75adeba76f95509bcc5dda024",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/AgentConfigService.class",
+          "bytes": 7436,
+          "sha256": "077dbfe6cc370f347f24ec7d5b5253da4cde4af3e8e78caba3629678b94f31d3"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/BaseAgent.java",
+      "bytes": 429,
+      "sha256": "23667d827bd879e9c0b4fbc83a54d47422545670de1ca04a0069ee8034b8128e",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/BaseAgent.class",
+          "bytes": 575,
+          "sha256": "3d071f6ac757a81cf0ec0782de1e0ae409567fc77ae55b6b4b360e237db58b94"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/chat/response/DefaultStreamingChatResponseHandler.java",
+      "bytes": 10754,
+      "sha256": "695e657ed427e9112a233901e38577e492114c12f6dee0945463b5b8f67b3de9",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/chat/response/DefaultStreamingChatResponseHandler.class",
+          "bytes": 12563,
+          "sha256": "fff4aaef26f180fc50160ad9a31e359a94f5d112cbedb81f04ea05ff311185ce"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/chat/response/DefaultStreamingChatResponseHandler$1.class",
+          "bytes": 1613,
+          "sha256": "018afeb4cfc0d429f57e4dcfc9732ed27001fbc9b49f93dfa7b87500c9c07c0e"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/CustomAgent.java",
+      "bytes": 1166,
+      "sha256": "bca909e55c5c860314457d715c68e6a54e663a8b48e57f6a94f2c2c5d43b565e",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/CustomAgent.class",
+          "bytes": 1816,
+          "sha256": "6cb0a16b202da14a734ad33755fc68027cb3a15355a2ff92e526aaca9bab85c7"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/model/AgentConfig.java",
+      "bytes": 14852,
+      "sha256": "aa5535f3785cbbb32ce3ed69ed4663956fb2173789d3c68a98cef29f45326d28",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/model/AgentConfig.class",
+          "bytes": 10362,
+          "sha256": "55c46bb3d3de60a5a8e51545d82ebbbc6abe427a0a70ba7bedc10b5385908e38"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/model/AgentConfig$AgentConfigBuilder.class",
+          "bytes": 5166,
+          "sha256": "ff071a92c23bfe2f884f99a86fae0fc0e230c03d957dddb2c5521880fd7a8df5"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/model/AgentContext.java",
+      "bytes": 35235,
+      "sha256": "0ec3ce0b48ddd9c83f7129dbec5345d82b1c11e6ea3ad451d45d7d2557fe18fe",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/model/AgentContext$AgentContextBuilder.class",
+          "bytes": 8587,
+          "sha256": "f7b8b1626e0734ef4e4e140fb282a14e4dc8db0331da3dcfd29e3b2d18005e6c"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/model/AgentContext.class",
+          "bytes": 28910,
+          "sha256": "85cb3e8673d3001ae6128f55cdd5be4c998c25fc0daaa45c57d27508b65305ff"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/model/AgentContextParam.java",
+      "bytes": 4655,
+      "sha256": "fed526deaaeb0869718427906b6c66aba77264f845e89ac89b8cd8a7db111820",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/model/AgentContextParam.class",
+          "bytes": 3272,
+          "sha256": "fa0b7aaebbd73a1a3f9880066136b1f8fe35f6ecd4fa5310dabfbab44393a026"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/model/AgentContextParam$AgentContextParamBuilder.class",
+          "bytes": 3815,
+          "sha256": "05b7cd04fb5f6ea9c5df348c4aacebb723a78fae83a703c127cac0df80f47d9f"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/model/dto/AgentChatRequest.java",
+      "bytes": 22805,
+      "sha256": "c1cdc3958bc86f74fc352ad83b1bb1ed210edc7fc4c3e3ee77f00022c8ff2e8e",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/model/dto/AgentChatRequest.class",
+          "bytes": 15429,
+          "sha256": "44e1216256f9fdd069497b8976833f1af874f1dcd732f8ca83568fbce502bea7"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/model/dto/AgentChatRequest$AgentChatRequestBuilder.class",
+          "bytes": 7414,
+          "sha256": "fb3bd227e14fd8c30e2bad049aea88b363cc35f40b4fc252c2ae390dadf8c3b5"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/model/dto/ModifyWhiteListRequest.java",
+      "bytes": 2392,
+      "sha256": "9ea2e3aad91fd68ea1422c0716f53e38e047852f7699622a6ed7387ab9e124cb",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/model/dto/ModifyWhiteListRequest.class",
+          "bytes": 2726,
+          "sha256": "f5b1c7da2d52842fb77c3e0847d2fb92e616815650317d0dc1ba56f8d5843996"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/model/po/AgentMcpServerPo.java",
+      "bytes": 2863,
+      "sha256": "a37f8bbc58b8843c6fc922a4086a3c6fc5c5d698b617e43916979f6772acd6cd",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/model/po/AgentMcpServerPo.class",
+          "bytes": 2999,
+          "sha256": "c1c65340159f4a5e628d7f3bfde74da0dbaa7c18a8d440c825e9d03fc12502fc"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/SessionManager.java",
+      "bytes": 2130,
+      "sha256": "94e853afe4dd277d55fc610d02850de4f405f7d4251991e8ceda27525153df18",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/SessionManager.class",
+          "bytes": 2429,
+          "sha256": "49a768e02773249297e79699afa812524c019f98cb615dcc76c8616dbd4c5491"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/store/AgentConfigStore.java",
+      "bytes": 10803,
+      "sha256": "4eb4047fe337bba7105e8c3014029c02e18ab11b5dcabbd66e26e9c0f5da556c",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/store/AgentConfigStore.class",
+          "bytes": 11704,
+          "sha256": "115b543f0442708366d0513a64b03f9cf4b6fd8ddd29a5ab021f0b824a7cb422"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agent/store/PersistentChatMemoryStore.java",
+      "bytes": 4563,
+      "sha256": "e686661ce93d762c340d0136368cd891144e397afbe67c16c0a080014baa78ae",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agent/store/PersistentChatMemoryStore.class",
+          "bytes": 4442,
+          "sha256": "a2ab551ceea4e8dcf7d55aed1e58afecc0a3ab8acb84725865b3a5ae9a42959b"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agentic/AgentBuilder.java",
+      "bytes": 2465,
+      "sha256": "0a4411e3cb60319fa38c3b50d921c23f388cdb3082f4ac30bfac3548341d0410",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agentic/AgentBuilder$1.class",
+          "bytes": 1140,
+          "sha256": "9c7cfd08b40c6f38789e1214753edd7276ad5d74e355e029d932eff4f3363013"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/agentic/AgentBuilder.class",
+          "bytes": 3858,
+          "sha256": "57dce0a50b9dbf8132bb1f670d408ea5f7b297b4a960b52b58cce860d4e7aaeb"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agentic/executor/AgentExecutor.java",
+      "bytes": 52824,
+      "sha256": "b83c44d57dd15d76577bb7f33d8e97b34c61da89248dd922e436d4a56b6c23e3",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agentic/executor/AgentExecutor$TaskState.class",
+          "bytes": 649,
+          "sha256": "710817ab7d2372cedd705512564ba12aaa9c00744ab9b5301fa8971104b2bf7d"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/agentic/executor/AgentExecutor.class",
+          "bytes": 58181,
+          "sha256": "0719f810bf61b9ea2b7b995899e970587bc8c3c8f12c17945d584e01e3c56144"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/agentic/executor/AgentExecutor$1.class",
+          "bytes": 1277,
+          "sha256": "45aba767f41eec9976868c9f99b49fa8bd53e7e31def46daaf3ae73b23de0f83"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/agentic/executor/CustomAgentBehavior.java",
+      "bytes": 20645,
+      "sha256": "21e4a2b6502639d475fdea1fb49bdb3626b034d828ebcc1d4d2f1a640f69d6f7",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/agentic/executor/CustomAgentBehavior.class",
+          "bytes": 23025,
+          "sha256": "4c7b36e451587cd4395d4b55553101f64006ccd8afa72040678b1abd090a2f76"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/codebase/llm/clients/AbstractLLMClient.java",
+      "bytes": 4009,
+      "sha256": "d80d36d9bf744b1d7f4cd070415561969e0e800173c2cef2e7614cdaf023ba24",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/codebase/llm/clients/AbstractLLMClient$1.class",
+          "bytes": 3210,
+          "sha256": "a802218f180576e9c1b1f9177998f451e6d048ccfc6782e6a6eb62483e669d85"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/codebase/llm/clients/AbstractLLMClient.class",
+          "bytes": 2801,
+          "sha256": "99f5197cef3a1565a1f68496420ae7e2fa5b3ecedca0a79b6e8eb1cc92ca61ba"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/codebase/llm/clients/LLMClient.java",
+      "bytes": 622,
+      "sha256": "7f7be9c57c7ce25a6b369a844cfbb26dddd330802f2e76dc24ff11d1c180e798",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/codebase/llm/clients/LLMClient.class",
+          "bytes": 434,
+          "sha256": "709010119253706f17259b961564b0792e0a5886208fb407b0b6375ba6eae05e"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/codebase/llm/LLMClientManager.java",
+      "bytes": 4757,
+      "sha256": "dbc8cd0b1fe61e1cdc5472c470aff8eda85ec11c6b043220ae5d4c84613507da",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/codebase/llm/LLMClientManager.class",
+          "bytes": 6441,
+          "sha256": "dd68791eb4265c320afae4625ea4e424cdbbfe8218040cdbae90fa99b26908aa"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/codebase/llm/LLMClientManager$1.class",
+          "bytes": 1758,
+          "sha256": "bc1160da8852108be490a5e814bf82a09973dc47e4a88f80ce6d41bbd310d426"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/codebase/llm/LLMClientManager$ModelFactory.class",
+          "bytes": 487,
+          "sha256": "cf4da75461cc9f3871fbf1ed8f95ad509c2abd661d41787d8ff1ba2c80de5d57"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/context/GitSnapshotManager.java",
+      "bytes": 8853,
+      "sha256": "0f554d5b0ec5422a21b2b3717054d1e7a00050386c63a1aae83db630b940459d",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/context/GitSnapshotManager.class",
+          "bytes": 10846,
+          "sha256": "85e2ad680bbb30aeac23320b0496051d786d8d2083d48b9dc3ab96d2cdbac9c2"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/database/AgentConfigMapper.java",
+      "bytes": 5610,
+      "sha256": "77ad77ebab3d942071702283c8d0967c5f05bf871a04eaf9560b24ce757ff06e",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/database/AgentConfigMapper.class",
+          "bytes": 5677,
+          "sha256": "54602c88cace1456da055549c0eeb8c2d7f3c9d85737ef7069fd38970b9d6d16"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/database/MessageContextMapper.java",
+      "bytes": 1878,
+      "sha256": "2ad2bfcaa67789f261563839c86361dcf6f944d10e459369badc2293a2ac5826",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/database/MessageContextMapper.class",
+          "bytes": 1623,
+          "sha256": "2b6c0a9473ae7b8b9c0083598f24599397b595c487b563a121dc74c811a8f67e"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/clients/base/AbstractLLMClient.java",
+      "bytes": 7984,
+      "sha256": "d43408285bf1b6da8ae27f26f3958ebf19167e66eeaf7b120948dbb6e12ab519",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/clients/base/AbstractLLMClient.class",
+          "bytes": 11422,
+          "sha256": "0fdb4fbb02d71c400506f6b4007583a6b2a251f93b5bf76e9c9c1f8b2869bec6"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/clients/base/AnthropicClient.java",
+      "bytes": 4036,
+      "sha256": "b2dc565b147aa394d9b3b921cb42973bbd5ddce0307d30c615390279dad5281b",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/clients/base/AnthropicClient.class",
+          "bytes": 6062,
+          "sha256": "25dc087a3d044fc0609dbbcd4878ca50242a988d87cb628b0acfe51352896d47"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/clients/base/BaseLLMClient.java",
+      "bytes": 1301,
+      "sha256": "b90388964f85f521e7b4ff06d1f2f8097c0853986a26b55016bd3dac0c2a9dfe",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/clients/base/BaseLLMClient.class",
+          "bytes": 1112,
+          "sha256": "2c737d0e12835599ecf164b67b0c377e2cfe5bdce0ad69d61c233f071ccb3a37"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/clients/base/GoogleAiGeminiClient.java",
+      "bytes": 6348,
+      "sha256": "bcb8a65335262d86f7f5219abd3275456725b1eba15d2057a900254d20d56e94",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/clients/base/GoogleAiGeminiClient.class",
+          "bytes": 7696,
+          "sha256": "9e95b39faa417d1db6edd8e9a3d61f6b97d754e48e59eb55710224052e862a08"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/clients/base/InnerClient.java",
+      "bytes": 5805,
+      "sha256": "a206de6ca8bd5ad6e98f1c4f5615de9544d78d457cb1b5dd4b3d038e5802db95",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/clients/base/InnerClient.class",
+          "bytes": 8757,
+          "sha256": "316bf609581d4c916aa965eae2dc6c8b5b77678812095bce94c63097055e9a5a"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/clients/base/OllamaClient.java",
+      "bytes": 2755,
+      "sha256": "f7e3cc82e5b0c4047e5bf1fbd728940271f69995e2cd59eda574a15d6d5c32b7",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/clients/base/OllamaClient.class",
+          "bytes": 3318,
+          "sha256": "326c7c69cf0591d6a500fe492d99d4102025399fc3e784909d9a9f94ad4fbf2f"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/clients/base/OpenAIClient.java",
+      "bytes": 6768,
+      "sha256": "bcde5c9867a44706d1275679485337f9be45a0b3cba94b9f3d8a04972d3bde20",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/clients/base/OpenAIClient.class",
+          "bytes": 10134,
+          "sha256": "fb794182b38a8b9fd71d9b265851ff577fc9c13c0b6a3f79baba9e4c0882611e"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/clients/base/OpenAIClient$1.class",
+          "bytes": 1047,
+          "sha256": "c5721bdad6cff4fcd9d2ebe0531d9d1c64d46c778e7efeb14033de67d77c4eb7"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/clients/base/RagLLMClient.java",
+      "bytes": 4640,
+      "sha256": "e55baebc1c457ea4fe0dae202e354590b3c2db7469c57d243ea615eadb28803e",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/clients/base/RagLLMClient.class",
+          "bytes": 6970,
+          "sha256": "ae4d57410e008b85ecececc602ed108ae56f0f76b1989fadefa5e032db31389d"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/LLMService.java",
+      "bytes": 9401,
+      "sha256": "03bce34b78d72fd09b88bb73334151ac73407f3e7fb699b9ec94053ceb10cf98",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/LLMService.class",
+          "bytes": 14206,
+          "sha256": "7429d60666408a57345527e465885177b8f12513738a1651de570a8ed9a30e91"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/LLMService$1.class",
+          "bytes": 1065,
+          "sha256": "5f23002c563c4d94aaac4fbab7550f5efbdfb38fe0f0915b0ce734440ecbc06f"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/model/bo/MessageContext.java",
+      "bytes": 17890,
+      "sha256": "fc2c5449b80133fd6dfa56bf19cc4248c80ec6c2dbd5e2f366376679ddc00057",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/bo/MessageContext$MessageContextBuilder.class",
+          "bytes": 6358,
+          "sha256": "b85c71fd9a5b2afa7f09b860f55f0bf78e3d13544b02c50359d8cbdef4105846"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/bo/MessageContext.class",
+          "bytes": 10846,
+          "sha256": "e84f8dce8d467f8508ab43326959c013c27386ba561af65a43f7bc88123f6f77"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/model/bo/MessageResponse.java",
+      "bytes": 11852,
+      "sha256": "49d5a3721366917c9aec01d5ffe07aa453fbe4ac82d0ea2d308cf8508dded4f4",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/bo/MessageResponse$MessageResponseBuilder.class",
+          "bytes": 3499,
+          "sha256": "7f8522bead0c745974fdce4ba6c31c61703d8796c36069bf4a6549929a2924d9"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/bo/MessageResponse.class",
+          "bytes": 8642,
+          "sha256": "1ec7158539b6aa5de64b26b7acba261be1e9a8c1fee43d743e1d06494967d381"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/model/bo/ModelParameter.java",
+      "bytes": 21496,
+      "sha256": "7c736aed7b7e8dfbd91641d0237145547836979cf0a00d1cb6307e9845af5274",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelParameter.class",
+          "bytes": 14255,
+          "sha256": "a56e6ff0b735bdfa52e12454eed36de72807d33277c5f03c57fffc3bc98c2f29"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelParameter$ModelParameterBuilder.class",
+          "bytes": 6444,
+          "sha256": "5fed67b5491c9d2f5cdb9e7393d8b7c9095b66e48b40bc58714afdb0792a9cd1"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/model/bo/ModelProviderConfig.java",
+      "bytes": 20739,
+      "sha256": "4a039e174050dfe27fa7d8156620f1db97db3ca11876bc257aa365858991502f",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelProviderConfig$ModelProvider.class",
+          "bytes": 6196,
+          "sha256": "d51bb66c4ced099490d9501797257c347a7f90d7cce3bd337204ad7b3ef5002c"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelProviderConfig$ModelProviderConfigBuilder.class",
+          "bytes": 3028,
+          "sha256": "4f98e1ecf73842b5420a25a199c948fd8d9cf13a49ee83cb88e38e3589743e8d"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelProviderConfig.class",
+          "bytes": 4978,
+          "sha256": "db74f8602ae0499556380b90ad9f65f06589b102e16863321f76b54f517118ee"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelProviderConfig$ModelProvider$ModelProviderBuilder.class",
+          "bytes": 3757,
+          "sha256": "4b8ad6fca7cb5c546c9dc3898a5fdc84da28d27fdf2c79acefbd767502dc8260"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelProviderConfig$ModelConfig$ModelConfigBuilder.class",
+          "bytes": 2991,
+          "sha256": "1aabe588aea4d60607fab9f60c830d6843f4990fb33ac3c25542cf3a614319bb"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/bo/ModelProviderConfig$ModelConfig.class",
+          "bytes": 4993,
+          "sha256": "f4040cee34d7a12fb978436af1a091ac7198eb60688a744f71c3cd38637ed568"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/model/po/CloudProviderConfigPo.java",
+      "bytes": 16004,
+      "sha256": "6f5909c102843902f29230bc74f1c4fc4f56fb8de88d3c20178da5dc5e87f444",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/po/CloudProviderConfigPo.class",
+          "bytes": 7349,
+          "sha256": "7f21b92733c10bb0771da2f89ea0a01c21cf337f9212afaac6a36370375133dd"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/po/CloudProviderConfigPo$CloudProviderConfigPoBuilder.class",
+          "bytes": 4025,
+          "sha256": "43d595f0860cb3b32816a49d03f08ef22ed610a4b90c6505f5a439474113f0f4"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/model/tools/ToolCallBackEventRequest.java",
+      "bytes": 10315,
+      "sha256": "21b1c04e1eb8ddd08dce27f06605cdcd50813c31a2eaf3a771f37b861e6c2d51",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolCallBackEventRequest.class",
+          "bytes": 6871,
+          "sha256": "a8a36f37c60fd46a623367af29e77f706488bad57a2e060f72df7fe4f42acf73"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolCallBackEventRequest$ToolCallBackEventRequestBuilder.class",
+          "bytes": 4160,
+          "sha256": "d577bea39186bbafdd6b471c015ac07f1e2cb0dae1b51171805d7ae16fc1997a"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/model/tools/ToolExecuteRequest.java",
+      "bytes": 10033,
+      "sha256": "0bae727bf6d63853d338b1f69bc4d21babd21846d31237a0ce9f793f726b2c91",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolExecuteRequest.class",
+          "bytes": 6889,
+          "sha256": "3371d6ae548300813baa8d25521b9970c7dcf362d5fa17d8391762505965d1af"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolExecuteRequest$ToolExecuteRequestBuilder.class",
+          "bytes": 3900,
+          "sha256": "8bc739dd7c3b14bb09e6fbcefcc17b5a91161c2126aba89ce44f5cd212452116"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/model/tools/ToolExecuteStatus.java",
+      "bytes": 1286,
+      "sha256": "080a7f28b7559ef0533a0f76413845e59bdd2d93601d747686bfb57a7f618924",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolExecuteStatus.class",
+          "bytes": 2552,
+          "sha256": "6fae371c04fab79215313bc5d7ac0a1d335dbf4a20499647a0168df3eb49b21f"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/model/tools/ToolInvokeRequest.java",
+      "bytes": 10360,
+      "sha256": "58f6aeef2bacf6f115f734b7f15d1617d61fb1f7b94d8be02ad8b01bbd8209b8",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolInvokeRequest$ToolInvokeRequestBuilder.class",
+          "bytes": 3594,
+          "sha256": "6e08eef56cc63f46e72072f897706499553296fbbc8bcf320a3352ab1617276c"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/model/tools/ToolInvokeRequest.class",
+          "bytes": 6953,
+          "sha256": "f943b436a703717cefadc3ed1802840d70e4754c924143eeca2bda29ad0607ba"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/ModelConfigService.java",
+      "bytes": 32652,
+      "sha256": "9d9a96bbd42132ab36d60a6ad30eaacad1405b41714d7888b5e5f1172228ff4b",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/ModelConfigService$1.class",
+          "bytes": 2046,
+          "sha256": "311bdb5d7ab1da70a4ff6c327ee48128021b9844e96e91dc07dfbcc235b70ec5"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/ModelConfigService.class",
+          "bytes": 46706,
+          "sha256": "a863a80074af06e99cfb1858858d1d33a38fdfa8a584728b3b96611e5d77cb90"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/ModelConfigService$2.class",
+          "bytes": 998,
+          "sha256": "7b0081d4794520b0e6047a8847d04f0ab737058b718935ee72ba00f53420f648"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/processor/ToolCallbackProcessor.java",
+      "bytes": 19500,
+      "sha256": "f6cfd3351fd57bc6796824605cde6b71292b546ed76a1f2ebaa43d618a953a18",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/processor/ToolCallbackProcessor$1.class",
+          "bytes": 1605,
+          "sha256": "063a7ac7a3def06ed9e04fcff49f9478d4e61efae8f3e9b641b442b074bd180c"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/processor/ToolCallbackProcessor$LockInfo.class",
+          "bytes": 1128,
+          "sha256": "e699cddabd32af75679bf7eaf225c42591b8b6fd95dfba76a51201804eaf60f8"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/processor/ToolCallbackProcessor.class",
+          "bytes": 25127,
+          "sha256": "0921e2ab5870213c88dd91675e1e14a31ef7b15a0d2fa74180aad8119f4f0e38"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/processor/ToolExecuteProcessor.java",
+      "bytes": 7132,
+      "sha256": "926db92c58d5db1d160617aa5f885a7e9a493bf2cb98705718b5cb0da5083979",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/processor/ToolExecuteProcessor.class",
+          "bytes": 9656,
+          "sha256": "65aaf79bc89c71a46b04ad7a2c8de8ad73eabd19e9f7d4057d45a4b3691f9c86"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/processor/ToolInvokeProcessor.java",
+      "bytes": 2823,
+      "sha256": "f4e117bd75b270d40f6f07ed94d032efbea72cf379bc1b0efbabfdbf942a4e53",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/processor/ToolInvokeProcessor.class",
+          "bytes": 4489,
+          "sha256": "bfac6e2ff441077b99f5374e13c5b43c13f5b4b5359fbcd06f15cc7d3761f4fc"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/llm/store/ModelConfigStore.java",
+      "bytes": 15901,
+      "sha256": "785ac506f0b604984ff9781d368cdd9993c2eb3907157130f552e19564f2c519",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/llm/store/ModelConfigStore.class",
+          "bytes": 15840,
+          "sha256": "39768eb956f671178b63045186fe0ff286b2b5fa71fb0b06c2de263a2feb35e1"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/mcp/McpConfigManager.java",
+      "bytes": 6076,
+      "sha256": "41d6237be60687af16b684471c1ee94023f292ce07748f065a271759d478ac34",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/mcp/McpConfigManager.class",
+          "bytes": 7132,
+          "sha256": "3ce0971bc0ff2e8b39e34582a8a124be2e15e9afbf024137e24b466810b765f2"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/mcp/McpServerConnector.java",
+      "bytes": 16316,
+      "sha256": "3c161b9f76b9670d5c5a029a4d3026683066f20b84c1edc72be2d4a8e85ec257",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/mcp/McpServerConnector.class",
+          "bytes": 20862,
+          "sha256": "81af389e60cd82a08afab4996ac73e7175a1786cc61bf60c0fb7e23aac840dec"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/mcp/McpServerManager.java",
+      "bytes": 22860,
+      "sha256": "243049579b2f7a74d6e608bd019a46a8ded476c3efadbb60a7c1410aab93ec2b",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/mcp/McpServerManager.class",
+          "bytes": 27548,
+          "sha256": "94ec4d3249c167d7abf231729ce8368f811f428056607397bdef6890bb211d96"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/mcp/model/McpServerConfig.java",
+      "bytes": 5038,
+      "sha256": "7c34a4c47af5513f1ab8ff0a564152930b65940551338b13f5a9ff94a8fea1a7",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/mcp/model/McpServerConfig.class",
+          "bytes": 5170,
+          "sha256": "a569c930a0786b4989698cce6f0fbe4d3921fc5c946f06fbf3b9f2e762eb9408"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/mcp/model/McpServerInfo.java",
+      "bytes": 7771,
+      "sha256": "e89e1c91931bfbf98249cd1e61115bd21dcda8a61763ae289ed9f141c0df366c",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/mcp/model/McpServerInfo.class",
+          "bytes": 6739,
+          "sha256": "ad7325ff08b859079d19e3255150f7394e619c12ca72a5a55d700621d9b72042"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/mcp/model/McpServerInfo$McpServerInfoBuilder.class",
+          "bytes": 3684,
+          "sha256": "135960de8d348b16c7566705fb7237f98ca7c889afc6ae73a6648f7232d2dbf0"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/mcp/model/McpServerPo.java",
+      "bytes": 3079,
+      "sha256": "7015bb83e25a6b4a6be0262a74da997a023ac908e7bd2ff83b30a79babdb037c",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/mcp/model/McpServerPo.class",
+          "bytes": 3191,
+          "sha256": "8ff9a1fe220c1cb1038ba465ab1702d8451ec628e46a88d12e419fe5716168f0"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/prompt/RagPromptBuilder.java",
+      "bytes": 975,
+      "sha256": "7a04f315c056ef04a0e208948dc3900f16d62790d90ce7c858067aa3b6fe287b",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/prompt/RagPromptBuilder.class",
+          "bytes": 1807,
+          "sha256": "ec3c495a61cc9ac0e0a1cdcc6fa2df41a9161ec576ac4285969bacd648fd4c02"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/tools/builtin/BuiltinToolConfigService.java",
+      "bytes": 3960,
+      "sha256": "17eee44bf50b4d31080bcb200a29f6afd28105c5f4550a2feccf57ff46a24ba5",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/builtin/BuiltinToolConfigService.class",
+          "bytes": 4198,
+          "sha256": "d98ac0434b23996676e2b86e52b1c14a5eab7a76a46bc305ff99c342a15f5e54"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/tools/builtin/diff/BuiltinDiffManager.java",
+      "bytes": 16949,
+      "sha256": "a9e0ce99b6b6d0eb3be388d2f7d48dad1877f719ce125a531e3b463c15796cf1",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/builtin/diff/BuiltinDiffManager.class",
+          "bytes": 19460,
+          "sha256": "3b30297756125e34882b9ee9d8d89a50e71fdc9e60107b6e8bfe3e3bb9cf2ece"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/tools/builtin/diff/BuiltinDiffService.java",
+      "bytes": 10324,
+      "sha256": "1e6f15447e89f98223a1776a737572f88eea75102dbf345aabc2f5152c17f97e",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/builtin/diff/BuiltinDiffService.class",
+          "bytes": 12055,
+          "sha256": "94899fcf2bdd782e788d01e3e88b922db0e11fa9e1635a925add7aa250dab8cf"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/tools/builtin/parameter/EditFileParameter.java",
+      "bytes": 3784,
+      "sha256": "7e70cd93188ee0eff0a64bec5c2f773039f1c5424bfafc5365643309d33947f0",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/EditFileParameter.class",
+          "bytes": 3665,
+          "sha256": "711fc46fb052105e10dc303ce6e7fd2d44fe9b17e1dc3948e41debcf1b4c00aa"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/tools/builtin/parameter/TerminalParameter.java",
+      "bytes": 2268,
+      "sha256": "e5dea75a9d3ac66960ef8abcc6831cbe92dd4c73129807a7a0c3ad25d1dc4460",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/TerminalParameter.class",
+          "bytes": 2581,
+          "sha256": "6a0ea553f5682e7928eba41b17667c7823512882cdc80eed3b9c3f11458a9025"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/tools/builtin/store/BuiltinConfigStore.java",
+      "bytes": 3773,
+      "sha256": "23ae8c61ff2cbebb5153df8282c9a5cfd326dd5dd00f0d641df0291413c33c05",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/builtin/store/BuiltinConfigStore.class",
+          "bytes": 3963,
+          "sha256": "1a454890b2c1907dc112794f4c2bd0fa385eff2a5f3ed103b2b66713788b5807"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/builtin/store/BuiltinConfigStore$1.class",
+          "bytes": 622,
+          "sha256": "1a14603f1caeace597be57a4a53d8b5e0df766737b8ffd59bfe4eb0f87353893"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/tools/builtin/toolset/EditFileTool.java",
+      "bytes": 7469,
+      "sha256": "69724151f5aa2de1e743d97372754e209c1f6a0977cb645865737cdd30139558",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/EditFileTool.class",
+          "bytes": 10939,
+          "sha256": "09b995749537da903f9b77bae09f7956f2c834247eceb89b3ed22b4b4d770e67"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/tools/builtin/toolset/TerminalTool.java",
+      "bytes": 18373,
+      "sha256": "fa1f17accd3ac2c8cce26f021fc68a2be7d99020db1910b3ccdba7133e763c2f",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/TerminalTool.class",
+          "bytes": 23553,
+          "sha256": "e6931859b6e643d0242e9e0cae47d86cd10d11cad42ba856194fa7940a3e04c2"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/TerminalTool$TextWithOffset.class",
+          "bytes": 1941,
+          "sha256": "20a8baba7858c951b6e4e8550f93a46a0ac491c6ca606de28e45e0d354200444"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-infrastructure/com/huawei/codegenie/infrastructure/tools/BuiltinToolManager.java",
+      "bytes": 11236,
+      "sha256": "b4e7b739edff32b7ca0143ff2518413d470f01a4f3767e7117876fd36b1a1506",
+      "artifact_group": "codegenie-infrastructure",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/BuiltinToolManager.class",
+          "bytes": 16549,
+          "sha256": "b9c428c783d931a8a6c2c40c0de119d731748f0957ccb4f36e02e5406c777f9c"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/BuiltinToolManager$1.class",
+          "bytes": 1591,
+          "sha256": "da0798852931e5fc92203a08e8b84903506a59527801794eab8f3fc4d84cc6cb"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/action/ut/ArkTSUTActionHandler.java",
+      "bytes": 23731,
+      "sha256": "cbfde579c3565ceb9f8f2aca2cc49ba9846086add57320d160ce2bb32a4871e6",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/action/ut/ArkTSUTActionHandler.class",
+          "bytes": 21794,
+          "sha256": "c9b40b4258bcef123bdc26b2e99623a3d855c405285805d37cb3ce1648fe935c"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/action/ut/GenerateUTAction.java",
+      "bytes": 9843,
+      "sha256": "ff32659e065ce6655af0705b27556dddc71b1a69e7451516f1fad81590720df4",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/action/ut/GenerateUTAction$1.class",
+          "bytes": 962,
+          "sha256": "dbbe3bca542d0079b95bcd8553fbc53791ddfffafc4a1deb2429c299f2b40bf3"
+        },
+        {
+          "member": "com/huawei/codegenie/chat/action/ut/GenerateUTAction.class",
+          "bytes": 11913,
+          "sha256": "476fc8ff8c198d3d5564b0564631724751997b78fafbdcf4b51d0388a7f9c323"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/action/ut/UTActionHandler.java",
+      "bytes": 10279,
+      "sha256": "20b362937b72d646783a272f1f2932c661f935e8475c696ae3e410f30a597c96",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/action/ut/UTActionHandler.class",
+          "bytes": 8002,
+          "sha256": "0b404cf1c57eb60d3c8a3d43db8c59c9b3fc28dd1b2b05dfbda1a3b01803ab4c"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/cefrouter/handler/AgentHandler.java",
+      "bytes": 42113,
+      "sha256": "120eda844c38868b293c023078aecaca08612c7306d1e34f6d41333477c20718",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/cefrouter/handler/AgentHandler.class",
+          "bytes": 34217,
+          "sha256": "b85aa56bd1bc0123d0139d703a74c639c81e4d148c16fb1a3b71d62b5a809bcf"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/cefrouter/handler/ChatHandler.java",
+      "bytes": 21302,
+      "sha256": "f22f7f376f06f71c5c862f241069335732aa3509f4ab0c99b4d94e211bed292c",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/cefrouter/handler/ChatHandler$ClearConversationRequest.class",
+          "bytes": 1763,
+          "sha256": "f157691f94fc94011c6cc6b4e5372d405cb58ade251ef19a594dfa1327e080a2"
+        },
+        {
+          "member": "com/huawei/codegenie/chat/cefrouter/handler/ChatHandler.class",
+          "bytes": 14609,
+          "sha256": "661d4ada52013dc0e6295d58cccfce666f891dde035efae3a558da436e084479"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/cefrouter/handler/ContextHandler.java",
+      "bytes": 6829,
+      "sha256": "755ffdbba026ce28d9eca01c25de72637aecf54d3fede6fb35ea7d492b7ce728",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/cefrouter/handler/ContextHandler$1.class",
+          "bytes": 786,
+          "sha256": "8c6c0205937f61b1706877e13e9981c891a71330fa87cdd95ee201a5c4d36184"
+        },
+        {
+          "member": "com/huawei/codegenie/chat/cefrouter/handler/ContextHandler.class",
+          "bytes": 5689,
+          "sha256": "58ae8f7fa4b74c4f01a6d5b7c1ffdfce827d397f260a36de9011584157c008ef"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/cefrouter/handler/FileHandler.java",
+      "bytes": 3304,
+      "sha256": "efd82660135d03b56e95327ac5bad83b5ba7955828e3a9fd2578dc6b636b6de4",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/cefrouter/handler/FileHandler.class",
+          "bytes": 3633,
+          "sha256": "554800f37a78c4c73c6e3385120f88f547dac6077d058852a18d6f2c22966a5e"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/cefrouter/handler/InlineChatHandler.java",
+      "bytes": 25502,
+      "sha256": "1fe834c06fd6eca40f430a86c88b06d710105f0d3ef5c279311158e678690874",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/cefrouter/handler/InlineChatHandler$1.class",
+          "bytes": 1013,
+          "sha256": "0718426f957b0dccfeeaf5a41935238b572ba0e51d2f7f545eaa7bd19684ccd9"
+        },
+        {
+          "member": "com/huawei/codegenie/chat/cefrouter/handler/InlineChatHandler.class",
+          "bytes": 18108,
+          "sha256": "3367c207e988b0d3f53ba3631ed89c4b208fa8dc17e8121aa936cf7d2a598830"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/cefrouter/handler/ModelConfigHandler.java",
+      "bytes": 7905,
+      "sha256": "62aa00eb72931f66011eb445ed91edb18dbc53bb40ede4a31b4caab31d62cee1",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/cefrouter/handler/ModelConfigHandler.class",
+          "bytes": 5358,
+          "sha256": "fec367b19fcc5a130b238405a9d4f315b09bfcb11943547e5cc9f527b447854c"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/cefrouter/handler/RagHandler.java",
+      "bytes": 4600,
+      "sha256": "cfa82465556fa9f7641c583ad434bd94e7cb9c6e5f5b608cd76d0d59055779ad",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/cefrouter/handler/RagHandler$1.class",
+          "bytes": 826,
+          "sha256": "86ea204c8f5d2458d66172ea64fa863ce9da23ce1132ca5cd81e92c9652d4a3f"
+        },
+        {
+          "member": "com/huawei/codegenie/chat/cefrouter/handler/RagHandler.class",
+          "bytes": 3808,
+          "sha256": "10f07a6ba4c6776bd7ee17542ff52774c7a79dda4a6f55c78a9a6779c51bcba9"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/cefrouter/handler/RevertHandler.java",
+      "bytes": 4626,
+      "sha256": "d560178a9f2732d4b0bb5c8f50c091cb25b4009264c4442716c3ecb0a2cf2a54",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/cefrouter/handler/RevertHandler.class",
+          "bytes": 4426,
+          "sha256": "2627bc6769af8a6c91e7f99d500d013fe464ae6d7cefb228aff446d9521e082d"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/cefrouter/MessageDispatcher.java",
+      "bytes": 8680,
+      "sha256": "7e0dacbf020b9b5c52a584ce4b6b591d3847841f6c3308f93f4f384c0f36d201",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/cefrouter/MessageDispatcher$1.class",
+          "bytes": 863,
+          "sha256": "7ec9531ae216207554afc4cdf9b2270d046776d6f0155e6adcef31e3303382d0"
+        },
+        {
+          "member": "com/huawei/codegenie/chat/cefrouter/MessageDispatcher.class",
+          "bytes": 8235,
+          "sha256": "5407740e06bec9dc3e34fc9782235f338bb96ea4ce1432f8d4676cc97792ff1d"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/codebase/request/CodebaseAgentChatRequest.java",
+      "bytes": 8179,
+      "sha256": "a7e22f748c5c985d253ccc92fe7a367018eb0a1d9dc222972e9bc9c15f77dec4",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/codebase/request/CodebaseAgentChatRequest$CodebaseAgentChatRequestBuilder.class",
+          "bytes": 3647,
+          "sha256": "a339f20023fc824a258236a1838dbef865a8ea011356ca9bcb05a8430914c9e9"
+        },
+        {
+          "member": "com/huawei/codegenie/chat/codebase/request/CodebaseAgentChatRequest.class",
+          "bytes": 5730,
+          "sha256": "3801f48511607dc2dbda1ac3c4c37f64508899f375bbbb70e808edb2ef41faa6"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/compilefix/CompileFixToolManager.java",
+      "bytes": 7207,
+      "sha256": "3521ca591b1763ee366326de667e64994cc7241789852bd5421390dcee7e2e22",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/compilefix/CompileFixToolManager.class",
+          "bytes": 7365,
+          "sha256": "6f6602fa7e46e6357a59adc31732a5eb0fd61bc15a76f99d5d565191ffb6646a"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/components/ChatMessageServiceImpl.java",
+      "bytes": 38175,
+      "sha256": "524396ec72effd66d7f6d5efdf8643b3fc5452ea60dc665c43d483926f42952f",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/components/ChatMessageServiceImpl$1.class",
+          "bytes": 3075,
+          "sha256": "7d2c6042aa2ff998d63d4bdc049d3ed3328ec4517d03762dc2c485be625c03d8"
+        },
+        {
+          "member": "com/huawei/codegenie/chat/components/ChatMessageServiceImpl$2.class",
+          "bytes": 1417,
+          "sha256": "dafb733b7ba56e0990280a6eec0d261bdae5a058350a9a33c0d7f72542fed29f"
+        },
+        {
+          "member": "com/huawei/codegenie/chat/components/ChatMessageServiceImpl.class",
+          "bytes": 40027,
+          "sha256": "358848930d825c074ef99515541b056dc1bddf923a519248e4760494c09617f8"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/context/utils/ChatFileUtil.java",
+      "bytes": 1121,
+      "sha256": "e4943f71d71209e81cc30347eadb5b09cd7faceea5f5e65f6cccdc18326942f4",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/context/utils/ChatFileUtil.class",
+          "bytes": 1573,
+          "sha256": "52a430c15971436a7c78a0dcde93e359551a15cacf3933bec03a29b3990aaea2"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/context/utils/ChatKnowledgeBaseUtil.java",
+      "bytes": 2665,
+      "sha256": "41403974c2e8c0744767a0cf81cfced0a7817df5b58f56ebc80bab3ca40cb903",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/context/utils/ChatKnowledgeBaseUtil.class",
+          "bytes": 3441,
+          "sha256": "c24e628b2d8b6bca9609d8708cca9f4bf3eb6a13fb6af743bd565664b4753501"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/inline/InlineChatService.java",
+      "bytes": 24539,
+      "sha256": "aeda5d7c20c3def2356dcd25c4d7131980f7a16859b41a0e50557dfc8e3fb9d2",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/inline/InlineChatService$1.class",
+          "bytes": 2000,
+          "sha256": "34e547e5a7c64d1ecf5b90ec4eda4d6ff5d4b3906209d8aa4a45436b17842c32"
+        },
+        {
+          "member": "com/huawei/codegenie/chat/inline/InlineChatService.class",
+          "bytes": 23515,
+          "sha256": "9337bec74b38abda65e0c45646c001a0bcac80964296988e62dd1c754f17c9f3"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codechat/com/huawei/codegenie/chat/semantic/SemanticIndexService.java",
+      "bytes": 13317,
+      "sha256": "029b857135935871c44113d0b6b72a2fa38f64544eb7082dc93c32e7b77f37f3",
+      "artifact_group": "codechat",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/chat/semantic/SemanticIndexService.class",
+          "bytes": 10412,
+          "sha256": "5dc32077b0d529a813a25ef9d5f85a608b5a1ef781b6f346bf68877b1cf4d861"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/ablue/JourneyAgentExecutorImpl.java",
+      "bytes": 28496,
+      "sha256": "e19ceb77719041d98a9ce226e0a9e4c4a789bb5863e9aa2f34def246571ee7f3",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/ablue/JourneyAgentExecutorImpl.class",
+          "bytes": 10831,
+          "sha256": "00a86e73ca208c60e7228b7d6998ad6fa1792b2feb41eb270fcd1c03bb9808e7"
+        },
+        {
+          "member": "com/android/studio/ml/ablue/JourneyAgentExecutorImpl$runV1Agent$1.class",
+          "bytes": 10537,
+          "sha256": "48e89710769c8546a9ea9630c271199ddd482de7b8c7d55eb9b6d6c0f7abf85d"
+        },
+        {
+          "member": "com/android/studio/ml/ablue/JourneyAgentExecutorImpl$runV2Agent$1.class",
+          "bytes": 9036,
+          "sha256": "477cea404699c2afbafec9d315e15c3df47342ae931d5ade02e776a6d7612dd2"
+        },
+        {
+          "member": "com/android/studio/ml/ablue/JourneyAgentExecutorImpl$runV2Agent$1$result$1.class",
+          "bytes": 5056,
+          "sha256": "5f07dad85c42dd5004ce50c7a06d45614555f40bf187d90da75a9f7fe8c6c575"
+        },
+        {
+          "member": "com/android/studio/ml/ablue/JourneyAgentExecutorImpl$runV2Agent$1$WhenMappings.class",
+          "bytes": 846,
+          "sha256": "421a841b8bd6089444c101852299836e3ff152e4b2f2dba9db62d18fc9ca718a"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/ablue/JourneyAgentExecutorImplKt.java",
+      "bytes": 1237,
+      "sha256": "46affdc6cb0d24b8a2afc318ae6aba8cc8117ffebe7348c041aefd019631448a",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/ablue/JourneyAgentExecutorImplKt.class",
+          "bytes": 1186,
+          "sha256": "48314e163d5846c18da0f2266686a5e3ef67e96ed7a96817570c53d49d81025d"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/aida/AidaBackendFlags.java",
+      "bytes": 5578,
+      "sha256": "281d93121c7422d678967213f50dd3826aefca2f93f380e39b38bcdc6e59f157",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/aida/AidaBackendFlags.class",
+          "bytes": 1202,
+          "sha256": "501af88a310b7007902c26b6d8820c109d13dba85952bec0cfc9e37be30462d1"
+        },
+        {
+          "member": "com/android/studio/ml/aida/AidaBackendFlags$Companion.class",
+          "bytes": 3347,
+          "sha256": "3aae8ae70b0885448d957082e97b51f8b0a7d878af987caabe16d380f2dbb4a2"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/aida/AidaBackendFlagsImpl.java",
+      "bytes": 4126,
+      "sha256": "1311fc5b78eb39c25e75a5f868d864f35ad387de7a14a76af420621b67392a59",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/aida/AidaBackendFlagsImpl.class",
+          "bytes": 2738,
+          "sha256": "3ad3b3dab871073175314b60f8c7949b825032c7be48ec2a8b0cbef01c04a0c1"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/aida/AidaCompletionModel.java",
+      "bytes": 23405,
+      "sha256": "57d4b7a9c48f7d11e5412b590fbeedfd2275ba27d258b8f370d48a0617014349",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/aida/AidaCompletionModel.class",
+          "bytes": 23152,
+          "sha256": "481a3b8f82a3cabb1751e22294138e7604c641dd485a4733f10f010339147232"
+        },
+        {
+          "member": "com/android/studio/ml/aida/AidaCompletionModel$flags$1.class",
+          "bytes": 1171,
+          "sha256": "e3255cbfa0a700266ad40477c67cd0175615d352579d56463e023c0f19b9d1be"
+        },
+        {
+          "member": "com/android/studio/ml/aida/AidaCompletionModel$complete$2.class",
+          "bytes": 3648,
+          "sha256": "dd19acab9f3148a4f88dd65db2d8cc073e9ecbfea0b4455f18a963483f7446d4"
+        },
+        {
+          "member": "com/android/studio/ml/aida/AidaCompletionModel$complete$1.class",
+          "bytes": 1844,
+          "sha256": "363d5a61809c60276e16a676e5819bf2310c7da040f910e07e37e0d4aa3abe32"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/aida/AidaCompletionModelKt.java",
+      "bytes": 4003,
+      "sha256": "b27b9eabb543bf871e1ac86193c1b8cd160b68cd173b530b5acd693c41bd9764",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/aida/AidaCompletionModelKt.class",
+          "bytes": 4066,
+          "sha256": "c8b01205997ec91d52cbf6dbbf5519b0290b7de5fee833769d7715fdc7151c84"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/aida/DefaultAidaBackendFlags.java",
+      "bytes": 2520,
+      "sha256": "d3772d7243900d19fb36bc7f23ef08e7fb79ba7a25a97f6e93d33d9459c6b4c4",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/aida/DefaultAidaBackendFlags.class",
+          "bytes": 1857,
+          "sha256": "0924cdc7076929134c60bf1959f5b0d5fe9eb8c36940f1bd091e172875603400"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/aiexclude/ExcludeFileParser.java",
+      "bytes": 13790,
+      "sha256": "1987cc6b31eae319fa4978daf19228297eb2ff7318a2171d6a5ea385ddb7953b",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/aiexclude/ExcludeFileParser.class",
+          "bytes": 12506,
+          "sha256": "3ae8811d6397388c745fcb5a069df956a30bf43b309934a082c092b32fbee806"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/aiexclude/PathPatternMatcher.java",
+      "bytes": 6850,
+      "sha256": "5debfce3db9ce6e3ee9ede616f586b29260973f743b8e533f8d61e186e5eb3b2",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/aiexclude/PathPatternMatcher.class",
+          "bytes": 6169,
+          "sha256": "e89336e84674f6fd46be906b438edb3b33fa346e73baa7f5838af07f07b0c4ec"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/aistudio/GeminiApiTypeEncoder.java",
+      "bytes": 139203,
+      "sha256": "c540c0af355f49cb61dd4c4469e32a3cb68b765500b8d1e17dcd5ccc7445763f",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder.class",
+          "bytes": 51524,
+          "sha256": "b9e7ce1c86c7c03c83db1d4e69817950cea618823ef4db95ad93ae4a9c17bfa2"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$toGeminiRequestJson$toolsList$1$2.class",
+          "bytes": 929,
+          "sha256": "0cd6ae36df0c430e5794a83aae9a2c138a1c88414ee9b6a77135c99d33eadeea"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$toGeminiRequestJson$toolsList$2$2.class",
+          "bytes": 853,
+          "sha256": "b7c1020b603927bec8a318c929aa889bbf0f17d414305aa228886cc1adecdc94"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$toGeminiMessage$2$argsMapType$1.class",
+          "bytes": 1088,
+          "sha256": "ed2b75cd4ed1ecd04933de6c70c6a37ca4d73632fb9f3d9b85a76fae610c1516"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$toFunctionDeclaration$schemaType$1.class",
+          "bytes": 1217,
+          "sha256": "91899dac110122b0c4789438e99769f9bbea6aeedc89aef39d7b2cdec1e63359"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$toFunctionDeclaration$schemaType$2.class",
+          "bytes": 1223,
+          "sha256": "7cf3ef0b2faea326240c8b8937b0347bf117b6cf4ec4dc0142a305656cf01187"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$GeminiRequest.class",
+          "bytes": 7978,
+          "sha256": "ffb573ff336ec07103e504b4ba74aa376077ffd6184449f5dbe083bf933b1a3a"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$GeminiEmbeddingRequest.class",
+          "bytes": 5534,
+          "sha256": "82d6d2ce818cecc8367602d43d0be98b91a0a891564e180bcedeaae07d0374aa"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$GeminiEmbeddingRequests.class",
+          "bytes": 3577,
+          "sha256": "c6dea0676c85c5377e90700f1f36956d3725c75dfa26972987f8412cab4319bb"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$GeminiTool.class",
+          "bytes": 1289,
+          "sha256": "2cc55f4da483832f88f603c387b802b0481840a3331b95979505ce311b1511ae"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$GoogleSearchTool.class",
+          "bytes": 3003,
+          "sha256": "f3da9b0810a2665881a178771788187191fc6ce2d49b855174f09bbbc27cced9"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$GeminiFunctionTools.class",
+          "bytes": 3796,
+          "sha256": "4dd6aad36bd2d16b9c9978d58e75cc44de207388726b0daa5d51f73dcac4251f"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$FunctionDeclaration.class",
+          "bytes": 5092,
+          "sha256": "6cd9eb330dc84cce4076853aec1fa217f9a53b4f0299413beab13a9124d326a0"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$Parameters.class",
+          "bytes": 4770,
+          "sha256": "1f1b9c94fed53ee4a946109d6638e683902544c4bf08f8b04178d8828336bac8"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$Property.class",
+          "bytes": 6668,
+          "sha256": "d838a97c5cfb2b7847fa31f9febcff6c39fffcf0e9febcbb79ad60e332c57f10"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$GeminiGenerationConfig.class",
+          "bytes": 6653,
+          "sha256": "96352215438c26f255d0a4bf7db3bf2648f874fd08a9d1cce183c1ea1343f62e"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$GeminiThinkingConfig.class",
+          "bytes": 3972,
+          "sha256": "6e17beae6bab23f64bcc452c02cd13572a9fdd42e7b8b244f624f4933648b39c"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$GeminiToolConfig.class",
+          "bytes": 3311,
+          "sha256": "8352752259809a2277a358bbdab972e0d128481cb73ade7236389d3b30e36ee3"
+        },
+        {
+          "member": "com/android/studio/ml/aistudio/GeminiApiTypeEncoder$FunctionCallingConfig.class",
+          "bytes": 3254,
+          "sha256": "621b4e781d3daa22d513f09d44b418bba23a6f65f523c6ca9930344ac2fcf363"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/api/AiExcludeServiceImpl.java",
+      "bytes": 24011,
+      "sha256": "afa06612b9286b3d2e9d394b160530d160a896cacbea1b2d0c39421822f4d8df",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/api/AiExcludeServiceImpl.class",
+          "bytes": 15813,
+          "sha256": "021e59c22455fd9bd1c38abaf6217640ae4ebfd09de001bc861cfd0aa4d36c1d"
+        },
+        {
+          "member": "com/android/studio/ml/api/AiExcludeServiceImpl$getBlockingFiles$$inlined$sortedBy$1.class",
+          "bytes": 2443,
+          "sha256": "f02ca5fe945f5a05068f11009bf1aef663b5cd1a3e58fe3eb9ab43ddbc5af840"
+        },
+        {
+          "member": "com/android/studio/ml/api/AiExcludeServiceImpl$Companion.class",
+          "bytes": 3902,
+          "sha256": "46c23b90cb2c484917d00be6ec5e35aa31edbd7ab0f28428223f1e9096bbd0b5"
+        },
+        {
+          "member": "com/android/studio/ml/api/AiExcludeServiceImpl$WhenMappings.class",
+          "bytes": 883,
+          "sha256": "bae9ae5d0b8bba6b0e08bd66b4e4a2857820853a11157b13fdfcd71cc12508cd"
+        },
+        {
+          "member": "com/android/studio/ml/api/AiExcludeServiceImpl$1.class",
+          "bytes": 2628,
+          "sha256": "f0571bb861bcc4e1211790d8acd0c42bd18928d1864a2ccb8a10ddd4d6aefb3b"
+        },
+        {
+          "member": "com/android/studio/ml/api/AiExcludeServiceImpl$2.class",
+          "bytes": 2485,
+          "sha256": "1071f38deca514cb4aa855757947d303661e0151a7d7f5b39eeb94151095bb83"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/backends/anthropic/AnthropicChatModelProvider.java",
+      "bytes": 44558,
+      "sha256": "2eeefdfd398daa1277ab503a1154a22e06d92ddb61b19445ba15670a6d2744a5",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/backends/anthropic/AnthropicChatModelProvider.class",
+          "bytes": 24888,
+          "sha256": "d0134fd7e69416a78d29d278b64f8b7f11e6b13e5c3df66e9286d4ff4b54e953"
+        },
+        {
+          "member": "com/android/studio/ml/backends/anthropic/AnthropicChatModelProvider$special$$inlined$map$1.class",
+          "bytes": 3424,
+          "sha256": "390580582dd4032d37331ed6430a84b1b7e25086cba0e7d5110078c60a272bf5"
+        },
+        {
+          "member": "com/android/studio/ml/backends/anthropic/AnthropicChatModelProvider$special$$inlined$map$1$2.class",
+          "bytes": 3665,
+          "sha256": "620144bb78c3d0b2fd8d9b67d72369a188e63ce8f96555fce8781056f65ddadc"
+        },
+        {
+          "member": "com/android/studio/ml/backends/anthropic/AnthropicChatModelProvider$special$$inlined$map$1$2$1.class",
+          "bytes": 1669,
+          "sha256": "ea68444ef32437a638abff1f2c83f7ab87f8f6ee6839d160071742f531b32d81"
+        },
+        {
+          "member": "com/android/studio/ml/backends/anthropic/AnthropicChatModelProvider$fetchModels$models$1.class",
+          "bytes": 4167,
+          "sha256": "d96bbb0079a0eff3c79fc87e51de6b2512338d494e3723eceaeb7fd6478bc587"
+        },
+        {
+          "member": "com/android/studio/ml/backends/anthropic/AnthropicChatModelProvider$fetchModels$models$1$1.class",
+          "bytes": 3898,
+          "sha256": "f2adbab4ff2044853b1696a870166f0d318e8d806d59630e2c230c305ef7bdf5"
+        },
+        {
+          "member": "com/android/studio/ml/backends/anthropic/AnthropicChatModelProvider$fetchModels$suspendImpl$$inlined$sortedByDescending$1.class",
+          "bytes": 2750,
+          "sha256": "8df783f18cf3b5cbb1769c10d27fc2a8513d007ee717d4b3d3caffc8258a8fec"
+        },
+        {
+          "member": "com/android/studio/ml/backends/anthropic/AnthropicChatModelProvider$fetchModels$1.class",
+          "bytes": 2102,
+          "sha256": "ae97988ef4dc57678b9615b37833ae7f4837208bbb95e8a5f6955ae03a789a3a"
+        },
+        {
+          "member": "com/android/studio/ml/backends/anthropic/AnthropicChatModelProvider$Companion.class",
+          "bytes": 5858,
+          "sha256": "dc8dbb37ce7664fa8d8fc402a307a213b2a8fdaadfb4d9948ea3333e317c5e5c"
+        },
+        {
+          "member": "com/android/studio/ml/backends/anthropic/AnthropicChatModelProvider$Companion$WhenMappings.class",
+          "bytes": 1746,
+          "sha256": "0b624b14548537728a99b5348f64a9bc146f33315ce9865a711da586f6d2c200"
+        },
+        {
+          "member": "com/android/studio/ml/backends/anthropic/AnthropicChatModelProvider$WhenMappings.class",
+          "bytes": 952,
+          "sha256": "4f395fd6e47ac9e8308d7850f4d17f9f93859692930655c8d7c2167e62463735"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/backends/anthropic/AnthropicChatModelProviderKt.java",
+      "bytes": 1562,
+      "sha256": "d7b5e7dbd5b2cb55fbba8ca7f059a4ff98f4bae48949477b832776e710578c8b",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/backends/anthropic/AnthropicChatModelProviderKt.class",
+          "bytes": 1579,
+          "sha256": "6504af10f06f6aa007130737ba888c4a5d1ce2ba216341a522eceb6547ef29d9"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/backends/anthropic/FakeAnthropicChatModelProvider.java",
+      "bytes": 9796,
+      "sha256": "43a2672026bad7d5189363311e57e337a2378c0bc8981fb44889e4f36b2652f1",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/backends/anthropic/FakeAnthropicChatModelProvider.class",
+          "bytes": 7319,
+          "sha256": "a37df5e06280bbd002f68bea6a9cad0e823fb68d4a0561628096ec091fce6359"
+        },
+        {
+          "member": "com/android/studio/ml/backends/anthropic/FakeAnthropicChatModelProvider$TestClock.class",
+          "bytes": 1843,
+          "sha256": "c642a2bd7c88efb2cde77b3d46e14877af8aa8b8a68d6a6a979063d1c40d8a86"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/backends/local/fakes/FakeLocalChatModelProvider.java",
+      "bytes": 5465,
+      "sha256": "0348c4db3d9eef23e6e8bdf2394fb91b90b8c28e673e7d9fa6dd439ce23f1ad0",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/backends/local/fakes/FakeLocalChatModelProvider.class",
+          "bytes": 5426,
+          "sha256": "982017ae5666dd603699dfdaeac3f38d08996145092b5c212bb7b31e1fbd8ab3"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/backends/local/gemma/GemmaModelApiProvider.java",
+      "bytes": 32806,
+      "sha256": "bc1820fd365af8bf893b4a4f2c3e9fbafd875e63a6c1f07ed18d1b8628fa5651",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/backends/local/gemma/GemmaModelApiProvider.class",
+          "bytes": 23423,
+          "sha256": "41cc1863be749cc3834c86d3ce8645828858c544a529be0da31e7ddae545331a"
+        },
+        {
+          "member": "com/android/studio/ml/backends/local/gemma/GemmaModelApiProvider$2.class",
+          "bytes": 1622,
+          "sha256": "635d71b3b70ca037695a4873674fff965224ddbeac24e8c9b57b88658297ab8d"
+        },
+        {
+          "member": "com/android/studio/ml/backends/local/gemma/GemmaModelApiProvider$modelFilesState$settingFlow$1.class",
+          "bytes": 3379,
+          "sha256": "bde4de833135d889041cd9b5c9844162c4176071c2c5198bb23514d576af9f73"
+        },
+        {
+          "member": "com/android/studio/ml/backends/local/gemma/GemmaModelApiProvider$modelFilesState$1.class",
+          "bytes": 3457,
+          "sha256": "d5c68c29d88f86770e889678bd332346fa87c37989706e145e430c133ef98355"
+        },
+        {
+          "member": "com/android/studio/ml/backends/local/gemma/GemmaModelApiProvider$Companion.class",
+          "bytes": 990,
+          "sha256": "929bfcc36417cf5478a49c08693a7ffdbba2f354a3513ec9d6e863b7469dddab"
+        },
+        {
+          "member": "com/android/studio/ml/backends/local/gemma/GemmaModelApiProvider$5.class",
+          "bytes": 8778,
+          "sha256": "29ab840525a4661a74bcb5d70b7d9e4064e772f87551b6fb5134e5a2f4aad42d"
+        },
+        {
+          "member": "com/android/studio/ml/backends/local/gemma/GemmaModelApiProvider$state$1.class",
+          "bytes": 4128,
+          "sha256": "5821548a3163d32c5b625ad139fce9b14f9f7f88cc89eebe86e1266e6951d443"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/backends/local/LocalChatModelProvider.java",
+      "bytes": 22410,
+      "sha256": "c6d32d8460958f375febf62859f7e64842f4aff33ae8ef1e8ae8d55b6ac59c36",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/backends/local/LocalChatModelProvider.class",
+          "bytes": 18552,
+          "sha256": "b4c963c0551799b6642c36b53f5c8ca14e08c8b2e0698c2e1df00c6bd94d8f0a"
+        },
+        {
+          "member": "com/android/studio/ml/backends/local/LocalChatModelProvider$special$$inlined$map$1.class",
+          "bytes": 3336,
+          "sha256": "a2d8de417732056375874f030600538a2304cf1bad89f63b219588495fec8092"
+        },
+        {
+          "member": "com/android/studio/ml/backends/local/LocalChatModelProvider$special$$inlined$map$1$2.class",
+          "bytes": 3565,
+          "sha256": "5ed48d1267fa44e3b00a01ccceb3ab9e36dc0189e3cbd55a70047fd49427ce80"
+        },
+        {
+          "member": "com/android/studio/ml/backends/local/LocalChatModelProvider$special$$inlined$map$1$2$1.class",
+          "bytes": 1617,
+          "sha256": "4f190185fab9a217f08dc7bcbeef37295b3f77b8e7cb073507748ed5ec8b3cdd"
+        },
+        {
+          "member": "com/android/studio/ml/backends/local/LocalChatModelProvider$Companion.class",
+          "bytes": 948,
+          "sha256": "6b09aa318cfe6a4885d04e3277fe62b9fbbf0d17d2fa62944ac59819b9d20ddd"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/backends/local/LocalChatModelProviderKt.java",
+      "bytes": 4202,
+      "sha256": "08c5e88fbf1df5faa781842b99a46ed423d4a5b8934dea5d26e0028a242b5bba",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/backends/local/LocalChatModelProviderKt.class",
+          "bytes": 4476,
+          "sha256": "2451de0ab16b64029edbf476cfd758c6a76258aae6e0d7858739e0037ce457cb"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/backends/openai/OpenAiChatModelProvider.java",
+      "bytes": 49117,
+      "sha256": "3eeb09a5b9f0d5806f0cd4849bbe5760bcd2c260a375f56e997cea68ecf24fe1",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/backends/openai/OpenAiChatModelProvider.class",
+          "bytes": 26861,
+          "sha256": "0788c4a8bea1c7ebe902815fa18f083e6c60c73e361cab688b2530179d269820"
+        },
+        {
+          "member": "com/android/studio/ml/backends/openai/OpenAiChatModelProvider$special$$inlined$map$1.class",
+          "bytes": 3414,
+          "sha256": "37da4f336bb84919cfd367421b0b7ae66f4d5fa31b80694d30549d955102ce46"
+        },
+        {
+          "member": "com/android/studio/ml/backends/openai/OpenAiChatModelProvider$special$$inlined$map$1$2.class",
+          "bytes": 3520,
+          "sha256": "8662133e46517ff974ccdddd2622f68d8281dd82b271f1bcaa204f6b27a122ae"
+        },
+        {
+          "member": "com/android/studio/ml/backends/openai/OpenAiChatModelProvider$special$$inlined$map$1$2$1.class",
+          "bytes": 1630,
+          "sha256": "bfdc21b794f689ef80c5ded22ca34e09c9ffa43151cf88098ba96b6d049a9eb6"
+        },
+        {
+          "member": "com/android/studio/ml/backends/openai/OpenAiChatModelProvider$fetchModels$$inlined$sortedByDescending$1.class",
+          "bytes": 2431,
+          "sha256": "da3eedcd28940bb28efd5d8e36349681cd6d042f559e0893e8f3f825df6dc786"
+        },
+        {
+          "member": "com/android/studio/ml/backends/openai/OpenAiChatModelProvider$fetchModels$1.class",
+          "bytes": 1939,
+          "sha256": "2a60bff2556261f231352d759b7e03bd0843e5413f1f3a60e24b7c96a350b03e"
+        },
+        {
+          "member": "com/android/studio/ml/backends/openai/OpenAiChatModelProvider$fetchModelData$2.class",
+          "bytes": 5350,
+          "sha256": "d73e33b0318f79215da7c0fdcde9b769a8667612f280265f51f876f6932304fe"
+        },
+        {
+          "member": "com/android/studio/ml/backends/openai/OpenAiChatModelProvider$fetchModelData$2$responsePage$1.class",
+          "bytes": 3858,
+          "sha256": "79566f68bb92faf313bb8d5c47a1bc6d7985a9f36da11a53834dcdc52350e445"
+        },
+        {
+          "member": "com/android/studio/ml/backends/openai/OpenAiChatModelProvider$fetchModelData$2$1.class",
+          "bytes": 3947,
+          "sha256": "6032a46b387aa97e3670b21c774676cda6415f6a29f91d1b74693faa21926b6e"
+        },
+        {
+          "member": "com/android/studio/ml/backends/openai/OpenAiChatModelProvider$fetchModelData$1.class",
+          "bytes": 2135,
+          "sha256": "f8459b7e64257f3757e631d4bf2839124e98d4d8e5d4f23ac0ae2d2c52f1baa1"
+        },
+        {
+          "member": "com/android/studio/ml/backends/openai/OpenAiChatModelProvider$ApiClientParameters.class",
+          "bytes": 3266,
+          "sha256": "782b18556f22521d180b7a829b45bfc728b69d006d1954d7563e9516002ba446"
+        },
+        {
+          "member": "com/android/studio/ml/backends/openai/OpenAiChatModelProvider$Companion.class",
+          "bytes": 1008,
+          "sha256": "ec8fbdf9dce6e2c115a030c6bffe27b2711dce6dd884cfbd1d5f41ef0e1469a7"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/backends/openai/OpenAiChatModelProviderKt.java",
+      "bytes": 2507,
+      "sha256": "2dbc1afdaf12a25a44a1a8292791c7ae0efb6b5d359e325d18d57017494d534a",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/backends/openai/OpenAiChatModelProviderKt.class",
+          "bytes": 2511,
+          "sha256": "3c56e6751d6a91191aef06252ad016cfa1aa24156c676d044693c78179998ff4"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/bot/agents/tools/execute/ComposableSingletons$RunShellCommandToolCallKt.java",
+      "bytes": 1634,
+      "sha256": "f4adfb493569106e6bcee17a13f1b0672107b2f9f69559d60a92bbdc92058db6",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/ComposableSingletons$RunShellCommandToolCallKt.class",
+          "bytes": 1872,
+          "sha256": "8bd25d7e61e0bfcb242843f9c89aa7233d99d10408316c76bce708900cc7908e"
+        },
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/ComposableSingletons$RunShellCommandToolCallKt$lambda$-909942156$1.class",
+          "bytes": 4911,
+          "sha256": "d148bcb5a2d6f6378247d2ec1fed5263810e921f035b3174cbd839d7aaf0ea0f"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/bot/agents/tools/execute/RunShellCommandToolCallKt.java",
+      "bytes": 221934,
+      "sha256": "2978bc74f56bc530659033d0742d961e20ff53a76a8352596d272fd3e01b7af2",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/RunShellCommandToolCallKt.class",
+          "bytes": 118124,
+          "sha256": "d6580a0243724b986f0ec734ad0e5a935e6b7f806ce324e6e6111c4f760eb10b"
+        },
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/RunShellCommandToolCallKt$ActiveRunShellCommandToolCall$1$1.class",
+          "bytes": 6881,
+          "sha256": "a842c849771e686eb9d37675db0204daf92df05bddcbc412754288d1640df94f"
+        },
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/RunShellCommandToolCallKt$RestoredRunShellCommandToolCall$1$1.class",
+          "bytes": 5055,
+          "sha256": "6d57ef2b0c2e8539cb8a7e9485dbf639dfc5ce8c0b84965582b5f86a1e10da46"
+        },
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/RunShellCommandToolCallKt$ShellCommandBottomBar$1$1.class",
+          "bytes": 4234,
+          "sha256": "0997ecf3ec50e3b3f05afa3ee2ac46b8ed0637db51df385b95d8bc8215a847a2"
+        },
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/RunShellCommandToolCallKt$ActiveRunShellCommandToolCall$lambda$14$0$$inlined$onDispose$1.class",
+          "bytes": 2254,
+          "sha256": "1a48d559a6c88867a28b7f72efe8f1f8d9a6c70c4ac235efa71e649d86c60651"
+        },
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/RunShellCommandToolCallKt$ShellCommandBottomBar$2$2$1$1$1$1.class",
+          "bytes": 3958,
+          "sha256": "7cdfc218c959259810ca203e08fcb50b25058a3bb320409ad17a3333997655a2"
+        },
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/RunShellCommandToolCallKt$WhenMappings.class",
+          "bytes": 1049,
+          "sha256": "b393fd0a379a67dc103fb6c9cf62fbaaf5c1e949dff41bce9371840537704812"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/bot/agents/tools/execute/v1/ComposableSingletons$RunShellCommandToolCallV1Kt.java",
+      "bytes": 2073,
+      "sha256": "1928220835f6bffe379b1f04f97038239fec1255ef27f0deeddef505531882c9",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/v1/ComposableSingletons$RunShellCommandToolCallV1Kt.class",
+          "bytes": 2357,
+          "sha256": "15692bf2412cfdd1017295c980f512c288701fd766f64054c03ca35928c33023"
+        },
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/v1/ComposableSingletons$RunShellCommandToolCallV1Kt$lambda$-766553632$1.class",
+          "bytes": 4967,
+          "sha256": "a75c7090b7d718c97158569aa333cc81867dc6393f67ca1a6e404acda34c43ba"
+        },
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/v1/ComposableSingletons$RunShellCommandToolCallV1Kt$lambda$-1229431046$1.class",
+          "bytes": 4990,
+          "sha256": "5770008ba49dba40ead9fcb984c1e71d360fd26856c4f894cda10413ec6de699"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/bot/agents/tools/execute/v1/RunShellCommandToolCallV1Kt.java",
+      "bytes": 191579,
+      "sha256": "7a71a512a109ce530775b742b1543f47de02d5dcdb6903931f7d6fb004763ead",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/v1/RunShellCommandToolCallV1Kt.class",
+          "bytes": 105889,
+          "sha256": "19b30e9e21b31dcf115bb8cdb878dc23acf60ff9787cded08d77fae0397ae708"
+        },
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/v1/RunShellCommandToolCallV1Kt$ActiveRunShellCommandToolCallV1$1$1.class",
+          "bytes": 6691,
+          "sha256": "e2d4f5de8657b5a32f51f4d033f25cb32d82547eb772eb3538936c862e9ae738"
+        },
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/v1/RunShellCommandToolCallV1Kt$ShellCommandBottomBar$1$1.class",
+          "bytes": 4204,
+          "sha256": "ad6b8c256dae9b9effb7e77064fc757d27f913098217f539ea85a24b45b1b58a"
+        },
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/v1/RunShellCommandToolCallV1Kt$ActiveRunShellCommandToolCallV1$lambda$14$0$$inlined$onDispose$1.class",
+          "bytes": 2298,
+          "sha256": "b2bee96acf020fbdf8883a6da494b5fae93da7e45206943d9ab0faf4637f1bb1"
+        },
+        {
+          "member": "com/android/studio/ml/bot/agents/tools/execute/v1/RunShellCommandToolCallV1Kt$WhenMappings.class",
+          "bytes": 1070,
+          "sha256": "61b076a7e4e3c5162b60948c598810e97a9335c46133e3696390dece24c83f55"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/bot/configuration/ContextSharingSettingsProviderImpl.java",
+      "bytes": 3092,
+      "sha256": "0c72f3aa57d50e7e00aba338722ff79a20b2740db5e0f02e6959372e7bf769c6",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/bot/configuration/ContextSharingSettingsProviderImpl.class",
+          "bytes": 4001,
+          "sha256": "c33f5ccf2289b07e085fd8c59ad74588ed7f5e4085a27c17cdda80de5b4c318d"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/bot/ui/compose/onboarding/gemini/ContextSharingSettingsPageKt.java",
+      "bytes": 15421,
+      "sha256": "a8945df4b49059328a7393f05b805ff1cd68527ea6b5c81bf9459b148cfe6a2f",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/bot/ui/compose/onboarding/gemini/ContextSharingSettingsPageKt.class",
+          "bytes": 13262,
+          "sha256": "d048997de95875e82a78015940c6b1500a56feb23ff77d9f10e75a7ed06c8be1"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/bot/ui/compose/payloadrenderer/ReadFileToolPayloadRenderer.java",
+      "bytes": 4631,
+      "sha256": "543ec58e22720a9b791930faf18a196d28ee62b126ab755a8cbb043bc99ee98b",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/bot/ui/compose/payloadrenderer/ReadFileToolPayloadRenderer.class",
+          "bytes": 6165,
+          "sha256": "759b77c7ad7d345194329e77f5a385f63ba47dd094a7e1e79f7f1c99184c2fe1"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/bot/ui/compose/timeline/messages/ComposableSingletons$ReadFileToolCallKt.java",
+      "bytes": 3436,
+      "sha256": "a8b319c1a605ed473924b8c8edf0033a2f273ae2c6c02dfe6e682c5e65c198b5",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/bot/ui/compose/timeline/messages/ComposableSingletons$ReadFileToolCallKt.class",
+          "bytes": 4283,
+          "sha256": "b424b71fd6c379ed26bc64617d20bfaf0914b4202e2bfd68db5fae3584e93276"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/bot/ui/compose/timeline/messages/ReadFileToolCallKt.java",
+      "bytes": 47606,
+      "sha256": "9d70b1c9a33bc77bc2fbd6e5c911c9a9b18d9e7f7a0e21f9cd99f8dcdedd7f01",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/bot/ui/compose/timeline/messages/ReadFileToolCallKt.class",
+          "bytes": 36251,
+          "sha256": "928039fd5eaf5eb998cfe4ff700c0e10cf5cae2d164aa7850fdee59bcf458b61"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/completion/SmlInlineCompletionProvider.java",
+      "bytes": 43942,
+      "sha256": "db2dc2b88943e9ef099b2f44fb0210c37535497863b5515706463b9206864944",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/completion/SmlInlineCompletionProvider.class",
+          "bytes": 29986,
+          "sha256": "86952afabf609671720536ccdb14bdb0c18467f34cc56acf14ad72c146f5f783"
+        },
+        {
+          "member": "com/android/studio/ml/completion/SmlInlineCompletionProvider$getSuggestionDebounced$debounceAfterFetchingJob$1.class",
+          "bytes": 4938,
+          "sha256": "74c6746e30fe63804b6bd024dbd5c7d8444edb2a0bc158a7b1b3e67b7ccc367e"
+        },
+        {
+          "member": "com/android/studio/ml/completion/SmlInlineCompletionProvider$getSuggestionDebounced$1.class",
+          "bytes": 2256,
+          "sha256": "99dad96b36fd132b218d8252cc9865e08ecf3be043efd23d973cfa7b51550e60"
+        },
+        {
+          "member": "com/android/studio/ml/completion/SmlInlineCompletionProvider$createSuggestionFromProvider$1.class",
+          "bytes": 2549,
+          "sha256": "8b4f6b47aa3eb9c4a0f323e650c5d7e6b1ecd5b160c27f30b1cfab7da6921f3f"
+        },
+        {
+          "member": "com/android/studio/ml/completion/SmlInlineCompletionProvider$SmlInlineCompletionProviderPresentation.class",
+          "bytes": 1695,
+          "sha256": "21a5c831d1f9e6a2b72ea63138aa5b45629afda60859efb9c21de0410c38a377"
+        },
+        {
+          "member": "com/android/studio/ml/completion/SmlInlineCompletionProvider$SmlInlineCompletionInsertHandler.class",
+          "bytes": 6157,
+          "sha256": "7cf1a1bf2a539b5b8e50959b8c91bb4da905421505c40eafbce5e7cd1200dee3"
+        },
+        {
+          "member": "com/android/studio/ml/completion/SmlInlineCompletionProvider$SmlInlineCompletionSuggestion.class",
+          "bytes": 2113,
+          "sha256": "8cb32e068c1bde61318c4153339a21e63d6c394bb0199947c48726a3eb2a9fb1"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/completion/SmlInlineCompletionProviderKt.java",
+      "bytes": 17940,
+      "sha256": "39717f7d1b1dc4f97f55b5435e13358ed6513c8584c4d4c0f0fff914f5ee5cf3",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/completion/SmlInlineCompletionProviderKt.class",
+          "bytes": 18567,
+          "sha256": "a0b7389f50cf5fbd66b2a3f2d2cf0dde32df9f393573648421265728cf4819c5"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/CompletionModel.java",
+      "bytes": 21277,
+      "sha256": "e01d6bb9552a5ee8120f6419e78a1f625b8660987610c009824e8733ddcccda5",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/CompletionModel.class",
+          "bytes": 4043,
+          "sha256": "f3ea72ad9c6cefececde2238413d729a099b349a22dd53ada216325290481854"
+        },
+        {
+          "member": "com/android/studio/ml/CompletionModel$flags$1.class",
+          "bytes": 880,
+          "sha256": "2f0b025e508e3f2906bb3b0e2b020708288ce0b5d28daa5a19e6098ae6f42245"
+        },
+        {
+          "member": "com/android/studio/ml/CompletionModel$JavaAdapter.class",
+          "bytes": 4133,
+          "sha256": "85018f1f130dc3c94bd3fab099f6ea473691597d2f6af04de3e7e003a7e65ad1"
+        },
+        {
+          "member": "com/android/studio/ml/CompletionModel$QuotaStatus.class",
+          "bytes": 865,
+          "sha256": "50f51802830747b82bb86ac48c4b0cde3fff63ffbadc9865c73ca2719596b759"
+        },
+        {
+          "member": "com/android/studio/ml/CompletionModel$QuotaStatus$OK.class",
+          "bytes": 1577,
+          "sha256": "e5296b5ebd6504283a077ec15c428a457670e2935d4714584f65f5c6d6b8b5ad"
+        },
+        {
+          "member": "com/android/studio/ml/CompletionModel$QuotaStatus$QuotaLimitReached.class",
+          "bytes": 3462,
+          "sha256": "14ae4199a0a3931c9218ffa34492a8ffd9b026ee874366e32d542ec79265e989"
+        },
+        {
+          "member": "com/android/studio/ml/CompletionModel$NetworkStatus.class",
+          "bytes": 864,
+          "sha256": "529a78cfd479d9cbd9704f5064a609704915e1bdc769b400e3488f78b71b3d4f"
+        },
+        {
+          "member": "com/android/studio/ml/CompletionModel$NetworkStatus$OK.class",
+          "bytes": 1587,
+          "sha256": "1b00ff9f7cc0d0524ea60711644df0ad0999e99965047d79f84b830b0f7a19c4"
+        },
+        {
+          "member": "com/android/studio/ml/CompletionModel$NetworkStatus$NetworkError.class",
+          "bytes": 3443,
+          "sha256": "2033f572cb277a8d169b9cba409c84d03bc7a949ab0c61f21c5407584dfca0fd"
+        },
+        {
+          "member": "com/android/studio/ml/CompletionModel$DefaultImpls.class",
+          "bytes": 1666,
+          "sha256": "e96cfab89d3c157ca740bb717a76f4777fd167f6a318f9494114be59bcf2c6f4"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/designer/compose/preview/agents/GenerateScreenshotTestAgent.java",
+      "bytes": 15511,
+      "sha256": "408a9461e8d7f4e0e67a8729e93cb9c237e2507eeb1f944bd8cf64d0740bd400",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/designer/compose/preview/agents/GenerateScreenshotTestAgent.class",
+          "bytes": 3765,
+          "sha256": "590ce662a5b49974645398b7ed16443cd90cb201e1fd6aeb802c834a8df46759"
+        },
+        {
+          "member": "com/android/studio/ml/designer/compose/preview/agents/GenerateScreenshotTestAgent$ScreenshotTestPromptProvider.class",
+          "bytes": 4628,
+          "sha256": "83a5b1e21d4318c96ebdd1f9bd55231ea88f8190dd583979a593a7892530931b"
+        },
+        {
+          "member": "com/android/studio/ml/designer/compose/preview/agents/GenerateScreenshotTestAgent$Companion.class",
+          "bytes": 8692,
+          "sha256": "8b5580221f9ce17eddcb55f25cae191e1e4bdc514af2c95279110e7afda02af0"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/designer/compose/preview/agents/GenerateScreenshotTestAgentKt.java",
+      "bytes": 2824,
+      "sha256": "76301f93540c8a5754b18bb42cdfffb75f91eed7cd137bdcfc115b9156eef686",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/designer/compose/preview/agents/GenerateScreenshotTestAgentKt.class",
+          "bytes": 3359,
+          "sha256": "ce4c326eb046cfaa3a72e3b2baf966deb7ebd4e0b5ce8c67f9649bd71c3a9df7"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/designer/compose/preview/agents/GenerateScreenshotTestAgentToolArgs.java",
+      "bytes": 9538,
+      "sha256": "f135df24c61459007e7dd9c970d454ad8b83238ead230d05fe1f12a5e1583534",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/designer/compose/preview/agents/GenerateScreenshotTestAgentToolArgs.class",
+          "bytes": 6274,
+          "sha256": "f94f1e8bf4e4f0656da33d0d7caa3899591216432891e42b0b30153596d51947"
+        },
+        {
+          "member": "com/android/studio/ml/designer/compose/preview/agents/GenerateScreenshotTestAgentToolArgs$Companion.class",
+          "bytes": 1807,
+          "sha256": "c021c36d3a4500842c8025d91f44fbb09cec18cb09937cb8132f54a7a3905408"
+        },
+        {
+          "member": "com/android/studio/ml/designer/compose/preview/agents/GenerateScreenshotTestAgentToolArgs$$serializer.class",
+          "bytes": 5784,
+          "sha256": "d91e7bf10b87b19e70725e988488808c87b5d4b496d9f17b8c6f6d70f5334d1f"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/designer/compose/preview/agents/GenerateScreenshotTestAgentV1Tool.java",
+      "bytes": 6557,
+      "sha256": "928d235039b4906707f52adda7fa09d7c883f20252847125d6c40b384c725cb1",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/designer/compose/preview/agents/GenerateScreenshotTestAgentV1Tool.class",
+          "bytes": 3575,
+          "sha256": "e8ba2d3407cbfee255c223b4c3d7d763bf502d6dbe3bdc2a25aae7d3c3e1227a"
+        },
+        {
+          "member": "com/android/studio/ml/designer/compose/preview/agents/GenerateScreenshotTestAgentV1Tool$createHandler$1.class",
+          "bytes": 5544,
+          "sha256": "9617825050f4d0d5b39c1443550e253eebe513d0d174c5ca50389036de4b8843"
+        },
+        {
+          "member": "com/android/studio/ml/designer/compose/preview/agents/GenerateScreenshotTestAgentV1Tool$Companion.class",
+          "bytes": 1035,
+          "sha256": "9f4afdbcfa3de89d7bb070a2696d63f918a7e675c8795a491f9e436cf82905e1"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/designer/compose/preview/agents/ScreenshotToCodeAgent.java",
+      "bytes": 16340,
+      "sha256": "59c9474922794f8f9e384ec4664b641e8187d45b92513353c3986b9cc764efdd",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/designer/compose/preview/agents/ScreenshotToCodeAgent.class",
+          "bytes": 16491,
+          "sha256": "ad196490323ad083aefd17eaa87cd58fcd6319e36518cd18139e9c75ff93f84d"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/device/AdbShellInputToolHandler.java",
+      "bytes": 14873,
+      "sha256": "4e1c3290b258f0ba8e761ad8ea814404968a7733038da40277f0293403412936",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/device/AdbShellInputToolHandler.class",
+          "bytes": 5667,
+          "sha256": "95ac0c7819b38af581823516601ab62333805d8a3005d1207f290f1938b8f292"
+        },
+        {
+          "member": "com/android/studio/ml/device/AdbShellInputToolHandler$run$2.class",
+          "bytes": 6912,
+          "sha256": "ca4552dddbc3c3b9c826145ea18a27fdc492d57e649daeef8121cd3d57d40be1"
+        },
+        {
+          "member": "com/android/studio/ml/device/AdbShellInputToolHandler$run$2$WhenMappings.class",
+          "bytes": 1182,
+          "sha256": "4de19e3d3ee429437516cfe2afc7eeb47a8087577e4b0839ba6cdc9e87e8dfd0"
+        },
+        {
+          "member": "com/android/studio/ml/device/AdbShellInputToolHandler$run$1.class",
+          "bytes": 1933,
+          "sha256": "9c6207d30f68f2da57545d02cb894c4f2fe3f072f2ec894ce9803024b73410fb"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/device/DeviceToolsProvider.java",
+      "bytes": 4627,
+      "sha256": "5c7e0eb43bcf5c6dba3624abf60f095f9de164b80b3b4acdea94bbfae9022e26",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/device/DeviceToolsProvider.class",
+          "bytes": 4074,
+          "sha256": "719d655c6d9c88b73b34dc36c024ec4cfce5c7e8c62ca32b12cdbbf53ca2471f"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/device/DeviceToolsProviderV1.java",
+      "bytes": 5248,
+      "sha256": "1ed0babfcb0acf418c9c65efaf852ac4de87c11c2a61e0f5f9d87fa8a66fbe9f",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/device/DeviceToolsProviderV1.class",
+          "bytes": 4038,
+          "sha256": "e8ca5365afa22c4449b0b082f487694d59b15682c650ce1729e2a942f26c573c"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/device/ScreenshotToolHandler.java",
+      "bytes": 16544,
+      "sha256": "95457b90ca4a981680b0f92c572faabd6340fa2e385fe7ffda5bf6d4c1e398d5",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/device/ScreenshotToolHandler.class",
+          "bytes": 11033,
+          "sha256": "fd47af93189f80ead5e86d1ed14449dc6e079cca240de9dd88793ea051221892"
+        },
+        {
+          "member": "com/android/studio/ml/device/ScreenshotToolHandler$run$2.class",
+          "bytes": 4071,
+          "sha256": "233e5c56a8485bfa009d72ad898fdd566dfc4110b19e8c9ccb48178867a34d69"
+        },
+        {
+          "member": "com/android/studio/ml/device/ScreenshotToolHandler$run$1.class",
+          "bytes": 1889,
+          "sha256": "4f84855be48439fab104f25d3ae08f9dee7761f5115432a94929319d735c932c"
+        },
+        {
+          "member": "com/android/studio/ml/device/ScreenshotToolHandler$handle$1.class",
+          "bytes": 2338,
+          "sha256": "eed141ce7a8dc70cd4b4342b9f896f3f4684a01f11a66c5c03ae5644005a834b"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/journeys/run/JourneyAgentExecutor.java",
+      "bytes": 3268,
+      "sha256": "697edee4472532c36f5c81a4bc30cfab143de2dd7ce37f38d31bf0a46c15492b",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/journeys/run/JourneyAgentExecutor.class",
+          "bytes": 1555,
+          "sha256": "478db23f99eb90af599b73d561ed24824b7a80f8c02c18471c28f44e3aa5f1cb"
+        },
+        {
+          "member": "com/android/studio/ml/journeys/run/JourneyAgentExecutor$Companion.class",
+          "bytes": 1854,
+          "sha256": "421686c4dc67cdbc9b806f51c45bb4ab9c1d58889dc70b5d196d031ab5b82b43"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/npa/logs/LlmAgentLoggerUtilityKt.java",
+      "bytes": 5409,
+      "sha256": "385883c8eaa2d540ab3a365837bac42d6c8d5558aea1500329f1af26f0c75fe5",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/npa/logs/LlmAgentLoggerUtilityKt.class",
+          "bytes": 5266,
+          "sha256": "1e96e3590d45a0c32e57e4b476b05a1e37627c016262b975bb4e84e55729531e"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/studio/ml/vcs/CodeChangeService.java",
+      "bytes": 50916,
+      "sha256": "53b43f1c886fe129cab8f0c119ff5a2aff12e4c6de21d4cf98d90515c91c4efc",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/studio/ml/vcs/CodeChangeService.class",
+          "bytes": 18008,
+          "sha256": "4d14be5b4401f062a3bcced51415bbed9ddbbe0f03da468d0af9f0eb1a29bb41"
+        },
+        {
+          "member": "com/android/studio/ml/vcs/CodeChangeService$fromChanges$2.class",
+          "bytes": 9258,
+          "sha256": "71e5a0f8daa12d5eef030b04309d350148a7f334cd69dc04afbc230f888750f7"
+        },
+        {
+          "member": "com/android/studio/ml/vcs/CodeChangeService$getIncludedFileChanges$unversionedFileChanges$1.class",
+          "bytes": 10256,
+          "sha256": "a3d3f9f1a9f52c4cc96489673522e91332fa58a05c2fc5f105c049c4bce0939d"
+        },
+        {
+          "member": "com/android/studio/ml/vcs/CodeChangeService$getIncludedFileChanges$1.class",
+          "bytes": 1873,
+          "sha256": "37b8c9d3e8f4dc9cb0e19bd9a33ec1e08abaf0c8349e7b9acb15634305a75d3f"
+        },
+        {
+          "member": "com/android/studio/ml/vcs/CodeChangeService$buildDiff$2.class",
+          "bytes": 9882,
+          "sha256": "5869e4cd61014d1deac7245a60984db363a467214c501dbea291c9a865298d7e"
+        },
+        {
+          "member": "com/android/studio/ml/vcs/CodeChangeService$buildDiff$1.class",
+          "bytes": 1722,
+          "sha256": "3e9b85f3eeb66d58db7aba84db91429976acb1b4f763e5270bee83b8751b6d13"
+        },
+        {
+          "member": "com/android/studio/ml/vcs/CodeChangeService$FilteringPatchWriter.class",
+          "bytes": 2373,
+          "sha256": "2926fa9a856a3bc61677a68836e616ee1841313e8de306f085b1520c55f373c7"
+        },
+        {
+          "member": "com/android/studio/ml/vcs/CodeChangeService$ConstrainedBinaryRevision.class",
+          "bytes": 3819,
+          "sha256": "b15ac493e45ab628c9ca06cd7109370294cc2f4d84a3f07183cde9eaca85754e"
+        },
+        {
+          "member": "com/android/studio/ml/vcs/CodeChangeService$Companion.class",
+          "bytes": 2785,
+          "sha256": "a5c109600217ffb51a4dfcda3f5f15dd9eba728e47603ec787dc685490dbf188"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/android/tools/idea/studiobot/configuration/ContextSharingSettingsProvider.java",
+      "bytes": 3311,
+      "sha256": "22b1f521465ff45ff2a463a7fc777aeda2a0181ab2a519491d478c6e8ca93256",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/android/tools/idea/studiobot/configuration/ContextSharingSettingsProvider.class",
+          "bytes": 1117,
+          "sha256": "8bed33f94694695f363267640e1d68d03c0737ea1eed5dac17e9f252df745a00"
+        },
+        {
+          "member": "com/android/tools/idea/studiobot/configuration/ContextSharingSettingsProvider$Companion.class",
+          "bytes": 2557,
+          "sha256": "1d6de08f5032e5a0565db0308ef165a410af9cbf052596c570cd4b7e3768499c"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/AgentContextProvider.java",
+      "bytes": 3085,
+      "sha256": "7b7907888d263414943c952e66ae9e92606ba024e4b447a14ad2cf9791c1ed44",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/AgentContextProvider.class",
+          "bytes": 1537,
+          "sha256": "66fc4b9a51d6977503a538446131c47a70b30aa20701b6f4a172b81416a1390f"
+        },
+        {
+          "member": "com/google/aiplugin/agents/AgentContextProvider$Companion.class",
+          "bytes": 1793,
+          "sha256": "c35f3b265d676b0db41670f0b061dc0a50e05a42942d06551c33f25e260e669c"
+        },
+        {
+          "member": "com/google/aiplugin/agents/AgentContextProvider$DefaultImpls.class",
+          "bytes": 897,
+          "sha256": "6262e3e2167a020f5fb0e36ca4ff13e6c144bcd5abc4b4104712f0b86517920b"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/BuiltinToolsProvider.java",
+      "bytes": 5647,
+      "sha256": "96e1cd05494ac1a63969a4e8bda2b914650908cdfa202f898f232ebb69dbaa00",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/BuiltinToolsProvider.class",
+          "bytes": 4738,
+          "sha256": "78821a50c9b565a06e03bc68e551d23bc5ed605228c625ae1c8ff0b91a293901"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/LlmAgent.java",
+      "bytes": 34011,
+      "sha256": "7c86c94557e15f920edd595d10c7e3b96f93f26e6c1f26a79b4ef974b7efafd3",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/LlmAgent.class",
+          "bytes": 29166,
+          "sha256": "a18e975f41eab03579d8955aad968affbd7e7fa2e26e6e1e2b98ed51afa6031f"
+        },
+        {
+          "member": "com/google/aiplugin/agents/LlmAgent$run$3.class",
+          "bytes": 2910,
+          "sha256": "37c98d31432dc139787039ead6786174785174dcfd16673dc3f6afdb8703c4d8"
+        },
+        {
+          "member": "com/google/aiplugin/agents/LlmAgent$run$1.class",
+          "bytes": 1996,
+          "sha256": "a46f81c61559e2f9cf838f8507fcf9017c8a6bd96988a74e18902046804eadfe"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/LlmAgentKt.java",
+      "bytes": 623,
+      "sha256": "36531fdce7de556093a4cdc035b5bda3ef3aff3214c37f86fbf6c2cfe87a9f29",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/LlmAgentKt.class",
+          "bytes": 504,
+          "sha256": "1765cb402036ca773a32aaf53480803a3b561fdf98182f9793ceff199eaaa8e3"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/LlmAgentTool.java",
+      "bytes": 11319,
+      "sha256": "749c3ed535c1deee35c4d7943f9f50d0d9a5f013a0a6138f2bb6c83d5ae77368",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/LlmAgentTool.class",
+          "bytes": 2876,
+          "sha256": "3b9b1753c4d2ee63ae8d1ccd775ff65cf3028d7ba6d7c6b0b87b106de30d12be"
+        },
+        {
+          "member": "com/google/aiplugin/agents/LlmAgentTool$createHandler$1.class",
+          "bytes": 8885,
+          "sha256": "5fc8d184c3b923501b04605e9e218f3b0a876bb23eb9f4c0b83147a52d91cf92"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/LlmAgentToolArgs.java",
+      "bytes": 3078,
+      "sha256": "28f14d550fb9a738cc761361b1578e1dbfd8895124bb844ccbc18c4eff2776d1",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/LlmAgentToolArgs.class",
+          "bytes": 2658,
+          "sha256": "7db88bf29755783adbf53b250484d8466047abcba497e1d7f5da4af2d24d84a6"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/prompts/IdeStateContextProvider.java",
+      "bytes": 4813,
+      "sha256": "3c37fd7e97791f3ae837c3e874b0a3c1f03fc36eb910d4831eb80a4c9c644e8d",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/prompts/IdeStateContextProvider.class",
+          "bytes": 5961,
+          "sha256": "9b6226211deb73a9baf719349128b03f9ec512078ea135785078c478d5a748c7"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/device/AdbShellInputToolHandlerV1.java",
+      "bytes": 1348,
+      "sha256": "8a431df1035f18df77a3fc0ea289ad1cb35d85bae60277922b29633c75000c7c",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/device/AdbShellInputToolHandlerV1.class",
+          "bytes": 1296,
+          "sha256": "affeec92af092ff8b152dd6a9e3fad90a0cbd15e131a7b6d473ee8778bf2dbb2"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/device/AdbShellInputToolHandlerV1$DefaultImpls.class",
+          "bytes": 1270,
+          "sha256": "69ef3e36cdf6c4a48540d10d8d2006eddc486fcc8326abbba9e19f38dfa70ebf"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/device/ScreenshotToolHandler.java",
+      "bytes": 1325,
+      "sha256": "6fd4146243ea8b5edef6807b640e089b78bf9644312a8f97962c76bc06ed766f",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/device/ScreenshotToolHandler.class",
+          "bytes": 946,
+          "sha256": "f074692ed94967ffbff08bae9dc9f904eadf261e92502d1bf5822883dcd51e14"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/execute/RunShellCommandArgs.java",
+      "bytes": 15026,
+      "sha256": "b232287e45ed01b97cf900cea4cf2cf5c93c86f82bceeb301a1698916d92777a",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/RunShellCommandArgs.class",
+          "bytes": 8669,
+          "sha256": "c76d774e84f67bb44a7b54d93dcb724c81476924a0ac5ec2148376552ebbc3c8"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/RunShellCommandArgs$Companion.class",
+          "bytes": 1607,
+          "sha256": "d68ce1ef9d0021db19e11e82a8fbd5932af720f11ba689831956895733bd0244"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/RunShellCommandArgs$$serializer.class",
+          "bytes": 6163,
+          "sha256": "f98760baa46d94eed93640f8cc5984b56678cf3a9e2321ef363231757ca69477"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/execute/RunShellCommandTool.java",
+      "bytes": 17067,
+      "sha256": "fcce35268b967a8b17c586547621852cb47b6180b0f6af1b9af13b70945ff373",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/RunShellCommandTool.class",
+          "bytes": 13138,
+          "sha256": "cc9f0a091d1538b841a880e58cb6e3e20b3ffde85f82c40f5b389a8e8ba4382f"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/RunShellCommandTool$annotationImpl$com_google_studiobot_agentsdk_tools_ToolDescription$0.class",
+          "bytes": 3248,
+          "sha256": "c88bb9477e501ee6419c904a10b5786b6649a539b1a39859861b023acdddd6e5"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/RunShellCommandTool$annotationImpl$com_google_studiobot_agentsdk_tools_ToolResult$0.class",
+          "bytes": 2135,
+          "sha256": "8f3d0b64bbbfab2a397d023568c0a1f1cc4ba46d055da1cda9e12fcdf58825b1"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/RunShellCommandTool$annotationImpl$com_google_studiobot_agentsdk_tools_ToolArgument$0.class",
+          "bytes": 2143,
+          "sha256": "3a16ca0a33d22aa28fb35c4d9a53a8e1e7b3b3d967c9955e2f7f0ce0d22f2881"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/execute/RunShellCommandToolKt.java",
+      "bytes": 20724,
+      "sha256": "ab3b9497e213bbe8913ead48bc2098aa13be561ceb101632a282a39d36fa0cf2",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/RunShellCommandToolKt.class",
+          "bytes": 14048,
+          "sha256": "858903adaeb6066e17d043186ce70596b934e3754e380b7bb1f9c6eefb5767c1"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/execute/v1/RunShellCommandArgsV1.java",
+      "bytes": 15115,
+      "sha256": "0f3d4f166b73ea56d7f77ea3db6dc08e3a24cd2f6c8c978cd15939394cd238fd",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/v1/RunShellCommandArgsV1.class",
+          "bytes": 8725,
+          "sha256": "c63563c79cfc282ba73058f0df0770537b637632a0c10538d1d0763992374a78"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/v1/RunShellCommandArgsV1$Companion.class",
+          "bytes": 1644,
+          "sha256": "dea2cf7c6efb0616d39c36d9711cc81845ef91121ebf25b6e60c19cef9035f2d"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/v1/RunShellCommandArgsV1$$serializer.class",
+          "bytes": 6215,
+          "sha256": "b0d813f5a3c4ded64debe8bdc7dfd3d6841862884e4a3f8fae75456b60894eec"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/execute/v1/RunShellCommandToolV1.java",
+      "bytes": 19471,
+      "sha256": "f1e2f2a3125f17d14926bebb17401778ce02a3feb9a0d7b764805051884a6a2e",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/v1/RunShellCommandToolV1.class",
+          "bytes": 14930,
+          "sha256": "ed73d63600239d9567eba7908e0ea2de79e346f58cfdad6f79ef7c64986cf200"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/v1/RunShellCommandToolV1$annotationImpl$com_google_aiplugin_agents_tools_ToolDescription$0.class",
+          "bytes": 3287,
+          "sha256": "a2036d287b5a3a5e2bc7e59821da709ae52d1e0298c3d764ae0bf75e76a0f87f"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/v1/RunShellCommandToolV1$annotationImpl$com_google_aiplugin_agents_tools_ToolResult$0.class",
+          "bytes": 2140,
+          "sha256": "158cfa380d8d95454b39a857f9c5f8080bf7bc0a3afd077842d1805f06355caf"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/v1/RunShellCommandToolV1$annotationImpl$com_google_aiplugin_agents_tools_ToolArgument$0.class",
+          "bytes": 2148,
+          "sha256": "4c199f00dcd6b5f8ff6347f7f8175c3a93a15ed639c804b15a04f1613d7d65c3"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/execute/v1/RunShellCommandToolV1Kt.java",
+      "bytes": 21112,
+      "sha256": "03efb1ebde3a9090599633700a7a64cdea201c558895ef0b3b894a2b3df77f64",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/execute/v1/RunShellCommandToolV1Kt.class",
+          "bytes": 14370,
+          "sha256": "17ce3b0249afa974571b6c7fdd9f1617e162e5f32a5b84738d183b873b84a514"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/read/ReadFileTool.java",
+      "bytes": 5031,
+      "sha256": "a28f7a589088efbc9f2efe73c2686f9a4a4e29dced288666e5318bb7eeb04d8e",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/read/ReadFileTool.class",
+          "bytes": 6300,
+          "sha256": "2e11286ce0a2ddeb480c52115287c86b0f9d1f6a8431dcbc42aff17e2510fd67"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/read/ReadFileToolHandler.java",
+      "bytes": 24291,
+      "sha256": "7314cd2170fb013219a1e5c461eb1d1e9a2b9fe040fdf513658c513221c0b9e6",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/read/ReadFileToolHandler.class",
+          "bytes": 19713,
+          "sha256": "d09ad8866f85bb37bdd1cf9257d84c79563888df899f541166e365c3924eee59"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/read/ReadFileToolHandler$run$1.class",
+          "bytes": 2095,
+          "sha256": "fea91d914d2c5f9a8d6d2fc25f36491a3796935caafe08e3502c61d9cde1a71e"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/read/ReadFileToolHandler$readTextFile$1.class",
+          "bytes": 2147,
+          "sha256": "6f3827fa6534f8d27cfbde349a9d69ec97fc9a83a83f38f36b46b4c73bdfc458"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/read/ReadFileToolHandlerV1.java",
+      "bytes": 2761,
+      "sha256": "bc2ddfd624f4a75ec93f04cf9aa2f69cb1e0553f956489bf411e8eb11775fb08",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/read/ReadFileToolHandlerV1.class",
+          "bytes": 2168,
+          "sha256": "851a8933e51422a077e74c4a8f453a598914b115d0c44fd2028039f7e50543a4"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/read/ReadFileToolHandlerV1$DefaultImpls.class",
+          "bytes": 934,
+          "sha256": "85f424aea9f2b48aa598d88adecb4a49d322f44d3ad03524191cd736389ea6f0"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/read/ReadFileToolKt.java",
+      "bytes": 2163,
+      "sha256": "46e6d1aeb1a07c81e95503c19e9fa6d37864aaa651a85faae9e563fe53445c51",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/read/ReadFileToolKt.class",
+          "bytes": 1358,
+          "sha256": "85b3d87d699d3a8cbc4a4c7fd979a5aca9ed0cd5a67d6203f7b7b6a9b43e1851"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/read/ReadFileToolV1.java",
+      "bytes": 20851,
+      "sha256": "53b069b0538c6c9eb1410c384c184a89b61f3392fea3f055471886a9bd954dab",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/read/ReadFileToolV1.class",
+          "bytes": 11462,
+          "sha256": "5a024bb550fdf5f40417c7fa4ebbcdac3839678a9cd3eb080d8a779a3e1145eb"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/read/ReadFileToolV1$restoreHandler$1.class",
+          "bytes": 2152,
+          "sha256": "42d3b978d417b52062f9e9201f7bd0a6b92c5922c3373dd88ba36fed2afab0b1"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/read/ReadFileToolV1$Args.class",
+          "bytes": 6376,
+          "sha256": "0a86eb32ed2e48f9b3f0429b04ad4717cc57bcc6395d008d210d2a81775e08c5"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/read/ReadFileToolV1$Args$Companion.class",
+          "bytes": 1654,
+          "sha256": "30fe08303a79246ee6d9f43e39ddeb792485518916b0368fbaa414897164a5a1"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/read/ReadFileToolV1$Args$$serializer.class",
+          "bytes": 5673,
+          "sha256": "4c03bd6a5679ff18d27902cfda66a4e947f28f40c245687de5c021d987405dab"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/read/ReadFileToolV1Kt.java",
+      "bytes": 1969,
+      "sha256": "b572c82d5d812486093ac41c655f9e7ccb98e99898898b53932163c1107be43e",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/read/ReadFileToolV1Kt.class",
+          "bytes": 1249,
+          "sha256": "2f84f29ceb5ad7b977ea44cb17cf06e4c492c1303a198fcfb4397c9875a8a8bd"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/ActiveReplacementChunkHandler.java",
+      "bytes": 55385,
+      "sha256": "912532502767b6c7a7878eb2f116ae545a821181a6bf3fd1c44bfeedd7aad4ed",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ActiveReplacementChunkHandler.class",
+          "bytes": 39801,
+          "sha256": "8bf758194c7f3f77011eeaa763c702c091defe94e83b9a4f09f8a83c06ce773c"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ActiveReplacementChunkHandler$handle$1.class",
+          "bytes": 1901,
+          "sha256": "3c803339013281bb4436c87785d3bd371000e498e98aeec514a7b1294bc16450"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ActiveReplacementChunkHandler$doHandle$1.class",
+          "bytes": 2939,
+          "sha256": "c8d70e30cadcf2ac2d495fa5d96c30a7d9d96214eb83964bfb4bf1349b77ade8"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/MultiReplaceFileContentTool.java",
+      "bytes": 7264,
+      "sha256": "68638256d488638645ca0aec0c283eb579307fd0e16b6ec4e1fccfa6a481a800",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/MultiReplaceFileContentTool.class",
+          "bytes": 8489,
+          "sha256": "d46720c413ec737460487a1588f2b397befab2bdcff334e3c3799d4180033454"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/MultiReplaceFileContentToolKt.java",
+      "bytes": 683,
+      "sha256": "b0ef8fbd8645ca0dc174f15b714fbd6986ee24147ca111e60da1a5e74c24b705",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/MultiReplaceFileContentToolKt.class",
+          "bytes": 596,
+          "sha256": "44a7fd72547162a2e89752920d40344ae19babe8e832c051f47fb4a9061cfc60"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/MultiReplaceFileContentToolV1.java",
+      "bytes": 9233,
+      "sha256": "b007a282aa781e713074b8dc998172aba0505400823c74e35dbd2b24fca9a8eb",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/MultiReplaceFileContentToolV1.class",
+          "bytes": 10130,
+          "sha256": "e3cd3c2e0ced354c8082aba040f3b44b69f2f4510fc01283b385f97cc063113a"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/ReplaceFileContentTool.java",
+      "bytes": 7757,
+      "sha256": "7772e978be3c62eacbd0b4f5ee49613068dae7224dccfe63a492b0c16d76f551",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplaceFileContentTool.class",
+          "bytes": 8918,
+          "sha256": "5e0cc3f2ba15dabc9094017572913d0c63940e2d10c899a7bb78cbc3a69c9a6a"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/ReplaceFileContentToolKt.java",
+      "bytes": 660,
+      "sha256": "cb581521675e9702ca24f51b08a1c479191445e23624d17d7ca745a424d1e6a5",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplaceFileContentToolKt.class",
+          "bytes": 574,
+          "sha256": "6c48aff4054d75cb9048a4c5d82883c42b95f825dd7360f6f77a1a39eeb102bf"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/ReplaceFileContentToolV1.java",
+      "bytes": 9427,
+      "sha256": "3b15cc878b2290d155e30d73d893f4e270b4df14ecd997658e56a9f66a3efe85",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplaceFileContentToolV1.class",
+          "bytes": 10357,
+          "sha256": "77fc3b05cad2b7878ab858d75b63b17d341104758ca0323a9b47456009633aa4"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/ReplacementChunkArgs.java",
+      "bytes": 10276,
+      "sha256": "7106a84b482fba0c82c992ae94e12ca1cc32675ebad8c3d1136da7a1787bc115",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkArgs.class",
+          "bytes": 7814,
+          "sha256": "590e811e8169259597e179f137f7cbcf2f0a6e8df4e802548925fde94cfa304a"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkArgs$Companion.class",
+          "bytes": 1604,
+          "sha256": "251604e2cff4b12e7331d4613d8cf8d316b5ec74712e3de718d801a347c2d564"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkArgs$$serializer.class",
+          "bytes": 5793,
+          "sha256": "dcf9386e9bbddd4d3cc603e8b5f48226a82e32a6da32a28116283a30c4e98c18"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/ReplacementChunkHandler.java",
+      "bytes": 30596,
+      "sha256": "64c80d09ad1f6521720ebdeb3ea820f8df73ab218cbea2538ec7853c213a953b",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkHandler.class",
+          "bytes": 28525,
+          "sha256": "4ad07e24e52f46559175775148635a9fd0954dd7cf3488747a915c8c94741341"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkHandler$run$1.class",
+          "bytes": 2505,
+          "sha256": "7082c549a1d1708ec973f50e53674604203d596a5e4ba7e68722ccb5a5eab13c"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/ReplacementChunkHandlerKt.java",
+      "bytes": 1009,
+      "sha256": "992b42be6ccae2871efb9307556919dfd48040415a60118ec04d1ed79927f755",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkHandlerKt.class",
+          "bytes": 737,
+          "sha256": "b45f56a7ea67a591ff3b702c4a73bdc6800b33baf67431d3749681e3be916a95"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/ReplacementChunkHandlerV1.java",
+      "bytes": 2256,
+      "sha256": "e8a0c6569764dafb4694e89dd62e3a62bd3cacc6dfb5951527051e6934e8b4b4",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkHandlerV1.class",
+          "bytes": 1941,
+          "sha256": "69f849b66de6a038f118547077ff7a8d187021c25a5657a66424361a7b7815d5"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkHandlerV1$DefaultImpls.class",
+          "bytes": 1267,
+          "sha256": "2998f4c74e157afc2f2d22f723e28a0a18f95ed01d4b2f3fb12bbd424349785a"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/ReplacementChunkHandlerV1Kt.java",
+      "bytes": 1612,
+      "sha256": "174400f5a6d886d2d6fa4aa66b3ce4eec6b9fd65dc47ba5c8d510620153f443f",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkHandlerV1Kt.class",
+          "bytes": 1076,
+          "sha256": "0f0bb25ca6f890fbb20df6e32788eff619118ca83d7b7e4fe38d406fc241228a"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/ReplacementChunkInfo.java",
+      "bytes": 10388,
+      "sha256": "3eee347f492c36a1959256c9db162eee2af67897374529295d92ecc9a0ea0cc6",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkInfo.class",
+          "bytes": 6749,
+          "sha256": "a99a89b814b79f1555338f36d0a27a03ec5e9ba2b91524f6b6569a064445d933"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/ReplacementChunkProcessor.java",
+      "bytes": 36834,
+      "sha256": "616b6f81a01eb879ff89abd44ee247f11b34e8388a3e09310e6564aaa8fad626",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkProcessor.class",
+          "bytes": 1024,
+          "sha256": "1aa08fb946d6bde1e7778c84ba7414e9e845064fcb1d6677669f530506d87deb"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkProcessor$Companion.class",
+          "bytes": 27807,
+          "sha256": "69b7e70f9cb7c3f1244aa949e69078e8615e8a0de0b96f61beb361f4d7635924"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkProcessor$Companion$applyReplacementsToContent$$inlined$sortedByDescending$1.class",
+          "bytes": 2502,
+          "sha256": "721764660f42a1ce96bc1ae01bc68dadf0494c6dc6e8b4974b22cc1fa5c0ae6d"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkProcessor$Companion$WhenMappings.class",
+          "bytes": 1368,
+          "sha256": "25ef3413995341cd95d83ee82353aed86a18574ef247c2c746a2629b221793ae"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/ReplacementChunkSpec.java",
+      "bytes": 14510,
+      "sha256": "da6953ae5365db768c8878c6e0f876d7e5d2fa9ed0b588017cee439e2d787e31",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkSpec.class",
+          "bytes": 8457,
+          "sha256": "7ae3b3f5f697db606f6e37ab903f48ffd00d99c2da9167d75b735c926de398ac"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkSpec$Companion.class",
+          "bytes": 1604,
+          "sha256": "2a1df123ce63346bb87aed20df2701d356609e2a3fdd4200866d468e26cae222"
+        },
+        {
+          "member": "com/google/aiplugin/agents/tools/write/ReplacementChunkSpec$$serializer.class",
+          "bytes": 5996,
+          "sha256": "cc854442eafd36ba2ea0a43b866324629c11ccae59f0915c75e4fc3e8503e023"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/agents/tools/write/RestoredReplacementChunkHandler.java",
+      "bytes": 6461,
+      "sha256": "f3477a8481ed8bd54ccd118403931859248f479fd77c8d25d2b79ac52ec51746",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/agents/tools/write/RestoredReplacementChunkHandler.class",
+          "bytes": 6619,
+          "sha256": "3cfc12386abb3ed8170990483ad63e397c24d25dd13e6af5d622e561b4817793"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/mcp/config/HttpSSEMcpServerConfig.java",
+      "bytes": 19869,
+      "sha256": "c77c33b2d4baf06516c24dd8b87b675147bf54571e4b65668323762a5db71472",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/mcp/config/HttpSSEMcpServerConfig.class",
+          "bytes": 12955,
+          "sha256": "e688378ca7cb4b77f216578069af957c500e4f65e3d94a13701e3183ac9d3c80"
+        },
+        {
+          "member": "com/google/aiplugin/mcp/config/HttpSSEMcpServerConfig$Companion.class",
+          "bytes": 1564,
+          "sha256": "a9162cf319cd321bb5a7a705be070d491f38665a00079810825b5327cc4fd1cf"
+        },
+        {
+          "member": "com/google/aiplugin/mcp/config/HttpSSEMcpServerConfig$$serializer.class",
+          "bytes": 7398,
+          "sha256": "9dad924f90eb8051abcdfb838283bd9069d7bdf97454ea6a69c950527f044f0b"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/mcp/config/LocalMcpServerConfig.java",
+      "bytes": 18583,
+      "sha256": "3017f53c804f0f39105ccb4974dfe186fca4579ab1b4427ed608db3f165b6d7e",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/mcp/config/LocalMcpServerConfig.class",
+          "bytes": 11896,
+          "sha256": "de69869dc621b2d267243f42c41ada8431bd9fc3eeee6a7f48c0e58594e6af97"
+        },
+        {
+          "member": "com/google/aiplugin/mcp/config/LocalMcpServerConfig$Companion.class",
+          "bytes": 1550,
+          "sha256": "29edae6ee2f210d57514201eeea6caff760276ff4b43184f36d96742f284a2a7"
+        },
+        {
+          "member": "com/google/aiplugin/mcp/config/LocalMcpServerConfig$$serializer.class",
+          "bytes": 6676,
+          "sha256": "3b3cb9e222dcddcb3da74fb57cf39912245967eec17e9b28c948302a95be6c98"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/mcp/config/McpClientFactoryImpl.java",
+      "bytes": 4087,
+      "sha256": "37830093d177e0a5edfc038363f5bfd12ddc9863e592bf5e631253c1fa414305",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/mcp/config/McpClientFactoryImpl.class",
+          "bytes": 3468,
+          "sha256": "336d20f4cb7fe24e551f203fb5bdcae3f409099a2ae35b4d54ad036ab605997f"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/mcp/config/McpServerConfig.java",
+      "bytes": 3569,
+      "sha256": "57242c4c87a616da782c7dee65e6a3f1a145bc77a6a57fe5e346bbf672de4fa8",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/mcp/config/McpServerConfig.class",
+          "bytes": 1872,
+          "sha256": "371eef67c6e515443cbbb32d66ebfd8a4fa47e318018170e377eadc8e7c57904"
+        },
+        {
+          "member": "com/google/aiplugin/mcp/config/McpServerConfig$Companion.class",
+          "bytes": 1408,
+          "sha256": "d187f20914706f4952e9865594e73e8cfb5a9ed9af300cd82d1699c95841e7a4"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/mcp/config/McpServerConfigPolymorphicSerializer.java",
+      "bytes": 4597,
+      "sha256": "c0d09ae9aa1f208b39103432db105ad1481b817a41faea8139ace4a1a1fc1844",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/mcp/config/McpServerConfigPolymorphicSerializer.class",
+          "bytes": 5118,
+          "sha256": "af4e4b726a53a4ceba70e16256ab58c0a114de5199bf902f5566b21b16c41cb1"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/mcp/config/StreamableHttpMcpServerConfig.java",
+      "bytes": 20228,
+      "sha256": "8ff11fac3661f2638663440a6f08c2109ec332d92e6cff770c873ed90404b029",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/mcp/config/StreamableHttpMcpServerConfig.class",
+          "bytes": 13051,
+          "sha256": "6ea95e2c639299b843bd10ee883641d6a54434f0f48a9748da769f1307b8d600"
+        },
+        {
+          "member": "com/google/aiplugin/mcp/config/StreamableHttpMcpServerConfig$Companion.class",
+          "bytes": 1613,
+          "sha256": "825f925fdc7bb61b6995f4f63217d69757a2832677c7ae8f0764987ae4e050da"
+        },
+        {
+          "member": "com/google/aiplugin/mcp/config/StreamableHttpMcpServerConfig$$serializer.class",
+          "bytes": 7472,
+          "sha256": "a0dda690866d1cc856852ea1a5f1c1e76c7fdfc94d890756ad5d66398c0027ef"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/mcp/config/UnknownMcpServerConfig.java",
+      "bytes": 4684,
+      "sha256": "64fbf826964670d6d3bdfb8c194471aab6efed698484010be6f290a7cb28d769",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/mcp/config/UnknownMcpServerConfig.class",
+          "bytes": 4024,
+          "sha256": "7e718f01436a4efca65c22acfb69550e03de299e955f53a0a3c18f59ce6da3b5"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/mcp/McpHostImpl.java",
+      "bytes": 27372,
+      "sha256": "9b26445b0a455213e660c35c3e51ec855553a8e84c19357e22d0a550f0df8a31",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/mcp/McpHostImpl.class",
+          "bytes": 8725,
+          "sha256": "dc5465da3220428b129b7aafcb5e8b9969c605597bfafa7f05e9bde4f0e025ee"
+        },
+        {
+          "member": "com/google/aiplugin/mcp/McpHostImpl$getTools$1.class",
+          "bytes": 6804,
+          "sha256": "bac8068cae9d38624bf85331a2f0333caf51663c1b59a6315d77fbec44738793"
+        },
+        {
+          "member": "com/google/aiplugin/mcp/McpHostImpl$getTools$1$1$1.class",
+          "bytes": 10173,
+          "sha256": "415880dc49c7817b55c0d0609f1aa9090e3df96c2aa3789e6782e39fa48b5ee7"
+        },
+        {
+          "member": "com/google/aiplugin/mcp/McpHostImpl$callTool$2.class",
+          "bytes": 5532,
+          "sha256": "a1ed397b30749e3c8c6145af060d64f703e87a4135abdca6f6b7293cd4fd21ca"
+        },
+        {
+          "member": "com/google/aiplugin/mcp/McpHostImpl$StudioBotToolWindowListener.class",
+          "bytes": 2242,
+          "sha256": "a846b8c44f88a69f1e9d76abf17b0f9e39fd060422e1108584c85e68275ea124"
+        },
+        {
+          "member": "com/google/aiplugin/mcp/McpHostImpl$Companion.class",
+          "bytes": 1769,
+          "sha256": "80c8f3c56cb6aad8ec0b729911593e2250199daee70edab1f93200f4502903ba"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/rag/bm25/Bm25SearchToolV1.java",
+      "bytes": 100197,
+      "sha256": "1339a0566b50a7a92ffed362a0d6db4b1ca23d1ba2ef7173e37f91d07114ecac",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/rag/bm25/Bm25SearchToolV1.class",
+          "bytes": 9369,
+          "sha256": "219e56f0bdd25bb1b454e4f0e83bac9fe65dac86309990d8a8f68dc7fcf91db4"
+        },
+        {
+          "member": "com/google/aiplugin/rag/bm25/Bm25SearchToolV1$Args.class",
+          "bytes": 6375,
+          "sha256": "daea86a8ef0c55bc81657c6555427196eeb4eca51b1a870ef756ea5d5d20df5c"
+        },
+        {
+          "member": "com/google/aiplugin/rag/bm25/Bm25SearchToolV1$Args$Companion.class",
+          "bytes": 1593,
+          "sha256": "c7ab96923259fba87fb0cfaf5b876b8a4ef046ed039dc8374922ac719906b48a"
+        },
+        {
+          "member": "com/google/aiplugin/rag/bm25/Bm25SearchToolV1$Args$$serializer.class",
+          "bytes": 5425,
+          "sha256": "c8fa887e2de0247e6a7e9f9163ed4cd6b25a705cb59da5d34a0b261c2460a426"
+        },
+        {
+          "member": "com/google/aiplugin/rag/bm25/Bm25SearchToolV1$Handler.class",
+          "bytes": 27551,
+          "sha256": "142747e4999f126add7ddb5035cab4cd964df3c1529cef40c2996ffb326820ec"
+        },
+        {
+          "member": "com/google/aiplugin/rag/bm25/Bm25SearchToolV1$Handler$handle$1.class",
+          "bytes": 2079,
+          "sha256": "a975a3e66f3131588d24d022afe8182c1fb35c2156fb1dc382ec1b4996f7b710"
+        },
+        {
+          "member": "com/google/aiplugin/rag/bm25/Bm25SearchToolV1$Handler$searchAndRerank$1.class",
+          "bytes": 2150,
+          "sha256": "864fa777d4184a9841e9abe623d20e90cc7471a5a3554de2e14d89ca38d88bcf"
+        },
+        {
+          "member": "com/google/aiplugin/rag/bm25/Bm25SearchToolV1$Handler$processSearchResults$2.class",
+          "bytes": 12235,
+          "sha256": "34818cdca55e9556e86c4bb41da678890d9a88f8268bb2006b38547963b4f7d0"
+        },
+        {
+          "member": "com/google/aiplugin/rag/bm25/Bm25SearchToolV1$Handler$processSearchResults$2$ProcessedItem.class",
+          "bytes": 4643,
+          "sha256": "0451240098898976f3845fa8011117c3ff3a542e4ce56b604c23620999dec1bb"
+        },
+        {
+          "member": "com/google/aiplugin/rag/bm25/Bm25SearchToolV1$Handler$processSearchResults$2$sender$1.class",
+          "bytes": 6115,
+          "sha256": "d044a3d4ea999199c3f7bade399676dd2d93e51c9a346ff49f691e3619f38c9f"
+        },
+        {
+          "member": "com/google/aiplugin/rag/bm25/Bm25SearchToolV1$Handler$processSearchResults$2$2$1.class",
+          "bytes": 10193,
+          "sha256": "7decd4be9666fe51dccbcf9c8cd6d06fbb5e3b8235ec1e959eee0b8e00d738ba"
+        },
+        {
+          "member": "com/google/aiplugin/rag/bm25/Bm25SearchToolV1$Handler$processSearchResults$2$invokeSuspend$$inlined$sortBy$1.class",
+          "bytes": 2410,
+          "sha256": "9783f5db3b7036abdf782b796da1a2a959b0162394d860a6c342f4167e7ed41d"
+        },
+        {
+          "member": "com/google/aiplugin/rag/bm25/Bm25SearchToolV1$Handler$updateSearchResults$1.class",
+          "bytes": 2115,
+          "sha256": "f145d0117a93070904418bb9b19e1d24f755bebf633a442f84d0f589be27fd4c"
+        },
+        {
+          "member": "com/google/aiplugin/rag/bm25/Bm25SearchToolV1$Companion.class",
+          "bytes": 9290,
+          "sha256": "8063921738dc3dbc61ac3a673ae1af68f9695b5cea382056bdf6f214a35f3f7b"
+        },
+        {
+          "member": "com/google/aiplugin/rag/bm25/Bm25SearchToolV1$Companion$reportMetrics$1.class",
+          "bytes": 2285,
+          "sha256": "33a6f2320f3b1af9943c5a4400ce78727bed26f9d36067dee735cd4eec353e84"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/rag/internal/RagIndexerFactory.java",
+      "bytes": 1026,
+      "sha256": "d7d73181ad84c62a3fa9fab460e3b9358140a79a6f44d729dfaa948d96369845",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/rag/internal/RagIndexerFactory.class",
+          "bytes": 796,
+          "sha256": "4fa7ff4818983089b813e78d2e66980bc2058fc1afdeb6cae7a8e3e663758e5a"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/aiplugin/rag/internal/RagInputFilter.java",
+      "bytes": 5525,
+      "sha256": "f38a01b8d098f7e3e3b6ffb90b3c3a15b906f22c32aa1282ea0ed4474a6e3533",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/aiplugin/rag/internal/RagInputFilter.class",
+          "bytes": 4693,
+          "sha256": "281220b2a72cf018ec7bd700c76f2b0b7d6fa3188c32a9b760f2c8c9fe3f248c"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/agentsdk/conversations/AgentEnvironmentImpl.java",
+      "bytes": 25070,
+      "sha256": "7b649347c0ac0b77077da9d38277677ba19ba4ea67a11c34c82055d2f7ecece5",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/AgentEnvironmentImpl.class",
+          "bytes": 14500,
+          "sha256": "6b7bbe62f4224076cdc79bd9c87bbe091a4fbdcdf1e7e8c84274f1953694ff1b"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/AgentEnvironmentImpl$Companion.class",
+          "bytes": 4297,
+          "sha256": "2a4b18d49e867f3713620522ebd6c08ca2403b7b833cc518dc26af40a6562200"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/agentsdk/conversations/BaseConversationImpl.java",
+      "bytes": 39687,
+      "sha256": "452ae2b3122ba9db8ba59742cf05de84ea063fb89bf173c9705219b7be7a333c",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/BaseConversationImpl.class",
+          "bytes": 35090,
+          "sha256": "f6b892d2d38e2c4c5f0b21ce0a1fa863908a9ab6bf6296327ed063e4de790fa7"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/BaseConversationImpl$initializeToolProcessor$1.class",
+          "bytes": 1799,
+          "sha256": "41639880fe0dc8891954456e63ec97ae67c965c380972827200b8f00336110f5"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/BaseConversationImpl$initializeTrajectory$1.class",
+          "bytes": 2399,
+          "sha256": "38ad02367e4a976a98077015d97fa404e3397b2e9027e1262b0b8333dd031efe"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/agentsdk/conversations/BaseConversationImplKt.java",
+      "bytes": 2004,
+      "sha256": "a11d3d033028905b064ece08d887e7a73db80a77afff506c74d96655019c6990",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/BaseConversationImplKt.class",
+          "bytes": 3029,
+          "sha256": "bc3b3099ea79ff98885269d361d5a08e3a3a3f4159064fda4d5e142efde607cb"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/agentsdk/conversations/ConversationManagerImpl.java",
+      "bytes": 145160,
+      "sha256": "ccb57f7e8befd4fe49e8885bb185e98094b4c6fd52e1340031f171355a0b8a3a",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl.class",
+          "bytes": 48980,
+          "sha256": "0af39bbc38b25d1410b5bc62bf5fbf1800cec5814170cc8ca0f487ce91c21aa9"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$getConversationState$1.class",
+          "bytes": 1966,
+          "sha256": "ef2bbf740f2ff4ae74d3cf9990c705da43af12f61efbac6496a29606c48e6a4a"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$retryLoad$1.class",
+          "bytes": 3502,
+          "sha256": "e06d6825bd6e464d9190731cefca90cfae1490c49667be949cb423f8e28087a8"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$delete$1.class",
+          "bytes": 1988,
+          "sha256": "eb5fb36d1f72146523f11d793bc3027cdeb9e8d0a5826aefa089def48d50ea80"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$loadConversations$loaded$1.class",
+          "bytes": 10824,
+          "sha256": "2a2580ee16723251d975072f49da33dc0b7789aa73f8770c78fa234852b78ff8"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$loadConversations$1.class",
+          "bytes": 2152,
+          "sha256": "3c15391f6e0cced79130c5b833a5d7671712ff838c1d6fef759b97744cf86a8b"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$saveConversationBundle$2.class",
+          "bytes": 8485,
+          "sha256": "c07fa75d561faee2401d26790ad719d6dc8c330a9db3391f429e62fe81888551"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$saveConversationBundle$1.class",
+          "bytes": 2014,
+          "sha256": "4bef7a0335160e2780de197bad2225c4e42be611c38f61ad44b78aa49cc5c5f2"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$importConversationBundle$2.class",
+          "bytes": 15148,
+          "sha256": "c19217169d30ef9e57f16c3003cf2f123b939134a07ff42fddc1547908460eca"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$performTeardown$3.class",
+          "bytes": 3717,
+          "sha256": "589310618f1f599201afe0511c42d4e37b31a9cd6223ea6f4a64e5ff31d879d6"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$performTeardown$3$1.class",
+          "bytes": 6103,
+          "sha256": "e82ec67dedde41406e3a102c1305dc35833bc500ea560a86a8149248bdb61fb9"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$performTeardown$3$1$1$1.class",
+          "bytes": 5775,
+          "sha256": "4e2c8d5ef0792df48d2f693a8a0ae8220d7b88082e22d5733f262b2b2b093298"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$performTeardown$1.class",
+          "bytes": 2089,
+          "sha256": "72a784828dcc185364b97ba53c5a86c48e328209da52a42c622daa5bacd770a4"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$tryAcquireStorageLock$2.class",
+          "bytes": 7581,
+          "sha256": "0b9f1dcc8931a932ed33bf34a5fd664535858a6e3d33914485b63cf33a87574c"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$InternalStatus.class",
+          "bytes": 2450,
+          "sha256": "f9f5a2eeccffb2e24bd1f04153b5b2f54dd8e201cb79dd6cbd9df767fd63bd5e"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$proxyListener$1.class",
+          "bytes": 2523,
+          "sha256": "72e01aea7f3f8a6d0804a6c6cf09a8a64750790e83b2a421d7da47ce9905b610"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$2.class",
+          "bytes": 3609,
+          "sha256": "283948a5ba3cd456ae66087631a93e5a8bc23ade7f4463ae7248c8ccdc38fc1f"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$3.class",
+          "bytes": 6332,
+          "sha256": "0341bb598486a4f86b94c3fa2dc368fd99f99033127508e311246b850c0d6d7f"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$4.class",
+          "bytes": 6174,
+          "sha256": "6ae33c870eb05a9c5442a6ae6616e289982d82453a7ef9967bdb1f44aff40d75"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$4$invokeSuspend$lambda$0$0$$inlined$combine$1.class",
+          "bytes": 3547,
+          "sha256": "25197989535ee6d6b88ffb69e34af8c1e7a96bdc6eab8cf3b10f228b9632e2e3"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$4$invokeSuspend$lambda$0$0$$inlined$combine$1$2.class",
+          "bytes": 1986,
+          "sha256": "fbfd3a68c8afa93e8c3009e742b2951ba3c212d42c282408890ed36bf654b00e"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$4$invokeSuspend$lambda$0$0$$inlined$combine$1$3.class",
+          "bytes": 4752,
+          "sha256": "551dde1c68162c04b654d05be8f32e8e732a857556d0795590b2bafcd7b51f39"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$4$invokeSuspend$lambda$0$$inlined$flatMapLatest$1.class",
+          "bytes": 8508,
+          "sha256": "8dec15c74545a5643c24d22970b803081aab39f65763cfc667710d801a015ce5"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$4$invokeSuspend$$inlined$flatMapLatest$1.class",
+          "bytes": 6884,
+          "sha256": "bc8de7835532cce20ac409d444189da5279151189522083b595ea12725099fba"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$4$2.class",
+          "bytes": 2173,
+          "sha256": "5ee6745887c75642a1f743058404a08c8af5e03fb82d291a5eb4d64f5f3f249d"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$4$WhenMappings.class",
+          "bytes": 1247,
+          "sha256": "88eaa54b1b3aefe8acdbd3bfb74555a2df1c8cf19be4d4c9b9c38de658ddce82"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$5.class",
+          "bytes": 4229,
+          "sha256": "0ac850a0221b7195ca53462c3925702f98b1bb8ce530114d47f3ab9b95a2f8cd"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImpl$5$1.class",
+          "bytes": 3528,
+          "sha256": "170a3f11ef568f4ea4a35335b6ea4038a9a4a99780004bf354639e80b251265b"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/agentsdk/conversations/ConversationManagerImplKt.java",
+      "bytes": 3804,
+      "sha256": "f21ffc6547ce3943c195193009ee24fbcd84c035d6f6ea3c86978236eb414e35",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/ConversationManagerImplKt.class",
+          "bytes": 4030,
+          "sha256": "1254c4c6cbcb1d19af43790ab2d51ead63d8ee7d7d8e7e7da205e2fc11ac3783"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/agentsdk/conversations/UserRequestHandlerImpl.java",
+      "bytes": 6946,
+      "sha256": "76a27a1597f1005045632a1de350d4095966f74a7e9eab2197f5cf924ea2383a",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/agentsdk/conversations/UserRequestHandlerImpl.class",
+          "bytes": 7876,
+          "sha256": "830c43179854f0ea1e5e78eb283ea04f93875a354c263f6fed0c0b0083694e56"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/agentsdk/harness/AgentExecutor.java",
+      "bytes": 9587,
+      "sha256": "9fff23c70e52e20ebfcb8c7c470d037e60bd653edc6a4804ce3753de11f3f6b2",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/agentsdk/harness/AgentExecutor.class",
+          "bytes": 7133,
+          "sha256": "2f8908be25b120783cc647317acf33654d2753b1315c720af020eec46c1ee80d"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/harness/AgentExecutor$run$1.class",
+          "bytes": 1763,
+          "sha256": "200b825eeff79263a79715b3df5c0d728766b512894115434e6666d45415279e"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/agentsdk/harness/ToolCallProcessorImpl.java",
+      "bytes": 41921,
+      "sha256": "9177b1730c6ec8cec990da40187207b462c5082fc135356af6bd867c590004a6",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/agentsdk/harness/ToolCallProcessorImpl.class",
+          "bytes": 24757,
+          "sha256": "ca581294bac52e496f9ea5e9279dc9e50deb246aa2e15777ea04eb89fcc1d7e7"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/harness/ToolCallProcessorImpl$handleToolCall$1.class",
+          "bytes": 2184,
+          "sha256": "3440490607d5cf13cf006ce3771acd419f261902e96e578894d536d5b361a0b6"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/harness/ToolCallProcessorImpl$handleToolCallAsync$job$1.class",
+          "bytes": 4576,
+          "sha256": "de020a451e4110c29eb80e1a6031c6bd62512f7987b374715488405f7b2b9f68"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/harness/ToolCallProcessorImpl$handleToolCallAsync$monitorJob$1.class",
+          "bytes": 7949,
+          "sha256": "b15482b25c7c36aeb692076480e561607f34eabfc41222c87af9856ec8653016"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/harness/ToolCallProcessorImpl$runHandler$1.class",
+          "bytes": 2414,
+          "sha256": "152d816e2580a62195f36170e839c8793b0e7278c2e3e84b3f95cda615f24384"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/harness/ToolCallProcessorImpl$Companion.class",
+          "bytes": 14132,
+          "sha256": "79eb1e538607f8a54858a4f454bc09e5ee0e9ff3f726e36a3ababc15b9b75254"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/harness/ToolCallProcessorImpl$Companion$callTool$trajectory$1.class",
+          "bytes": 2264,
+          "sha256": "134b928d77646720f90d3ad00f5f61ff5c1590b7fb90dfa946bf61d4fdcea64f"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/agentsdk/harness/ToolCallProcessorImplKt.java",
+      "bytes": 1787,
+      "sha256": "5833100c0128045ddec34e98ac02d925e173750752dcca468b5b0bf7f05dc073",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/agentsdk/harness/ToolCallProcessorImplKt.class",
+          "bytes": 2024,
+          "sha256": "d5a3682e26ca617b75d245ba180a226615b14b919a46e036782b8aca3e0af05d"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/agentsdk/impl/tools/DefaultToolsProvider.java",
+      "bytes": 2379,
+      "sha256": "30dadf3f1f35f87fb7152b4b3964831241a768690439eb9184b365a9d8ba4a09",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/agentsdk/impl/tools/DefaultToolsProvider.class",
+          "bytes": 3212,
+          "sha256": "6d461b68509ee6fd5682abd78954c1125f4c2dc438f9a70d11e49fd835f07942"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/agentsdk/permissions/AiExcludeServiceKt.java",
+      "bytes": 2450,
+      "sha256": "464db6439b8fa5f9dd3725cb161e7259c919a2db34762fbc7b72883c7ced0835",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/agentsdk/permissions/AiExcludeServiceKt.class",
+          "bytes": 2882,
+          "sha256": "5cc8477dc7c75a0e3c552a47d7bfec20dd7e2c98c3487e936399cb66fa93c1fa"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/agentsdk/permissions/BuiltinPermissionProvider.java",
+      "bytes": 5759,
+      "sha256": "12e343286da9a7ef6e45cd3864744b00a9c9c89ca6ef510d371ac506042816b0",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/agentsdk/permissions/BuiltinPermissionProvider.class",
+          "bytes": 6678,
+          "sha256": "70703065ca43e2d4ff6d082eb0f04386c449478df73b2a6c635523d05833de19"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/agentsdk/permissions/ExcludeFileName.java",
+      "bytes": 2221,
+      "sha256": "36c1f1d2f9d0cedeafeedf719a336ad7832cf1b39d6258c8a2d6eee71bd02fa8",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/agentsdk/permissions/ExcludeFileName.class",
+          "bytes": 2297,
+          "sha256": "d77c3e9817bfeef31f920171bb35cb68ab1967f5b9b726cf4f3cb1373104bc2d"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/agentsdk/permissions/PermissionPersistenceImpl.java",
+      "bytes": 15296,
+      "sha256": "c0e28650446cea7596fa26ccc050c457bd9a637a6a8ad5102d99eaf73645d907",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/agentsdk/permissions/PermissionPersistenceImpl.class",
+          "bytes": 12112,
+          "sha256": "d0fd61656fa1e29d5bdbbca37146a010342ef5b5201ad62cd2085c6de61675b8"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/permissions/PermissionPersistenceImpl$State.class",
+          "bytes": 2631,
+          "sha256": "1dfbb09f26f0e98835e66c9d9c0fb034e2ad92bc71f17391e34bb323c5126d0c"
+        },
+        {
+          "member": "com/google/studiobot/agentsdk/permissions/PermissionPersistenceImpl$Companion.class",
+          "bytes": 1080,
+          "sha256": "4eb1ce01c61541f8b606f1cb7d410aae0638ac89276c8e787a225673ad5757bf"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/ui/api/ReadFileToolPayloadPresenter.java",
+      "bytes": 1142,
+      "sha256": "7c36bc1c567368aa2fda8a474dbae8b1036441327e1ce9a9eea6df377c7767ec",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/ui/api/ReadFileToolPayloadPresenter.class",
+          "bytes": 969,
+          "sha256": "bc8c90887365f5544c977a790ef959c94d024f7e6ead2035555622196123eabb"
+        },
+        {
+          "member": "com/google/studiobot/ui/api/ReadFileToolPayloadPresenter$DefaultImpls.class",
+          "bytes": 825,
+          "sha256": "f920250142c46e0320371bfa9532348001ac472ab2c3bea0f30012fb0cefbbe7"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/studiobot/ui/tools/ReadFileToolKt.java",
+      "bytes": 57025,
+      "sha256": "2a3635b44b88c4497545be2d7ff09f075252b249bb0d70cf1deeb8f53ac768db",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/studiobot/ui/tools/ReadFileToolKt.class",
+          "bytes": 40942,
+          "sha256": "5201d37011cb8f4fd3db4859cf2fa24cd1e560173d4cac34e5f4669fac8127dc"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/gemini/com/google/tools/intellij/aiplugin/AiPluginCompletionModel.java",
+      "bytes": 27838,
+      "sha256": "7f77737804757ab139cb7df4ef48d379f2ab89e00449f21524a3c487e4561af4",
+      "artifact_group": "gemini",
+      "bytecode": [
+        {
+          "member": "com/google/tools/intellij/aiplugin/AiPluginCompletionModel.class",
+          "bytes": 32852,
+          "sha256": "123d8b7c143dcc2cd1f20cdaffb1c76cc2150d6c9293f1531a6eb9d93c7b53e2"
+        },
+        {
+          "member": "com/google/tools/intellij/aiplugin/AiPluginCompletionModel$complete$1.class",
+          "bytes": 2478,
+          "sha256": "5f074e861f5c7b5cb8a1bdc87019c93289b472e46a384c4d2aacf78a57ff0f2b"
+        },
+        {
+          "member": "com/google/tools/intellij/aiplugin/AiPluginCompletionModel$CompleteCodeMetadata.class",
+          "bytes": 8744,
+          "sha256": "f68a8d00182413eb4267dfd0eee800274f4ae61bce31de9e809cb7ef1170b513"
+        },
+        {
+          "member": "com/google/tools/intellij/aiplugin/AiPluginCompletionModel$Companion.class",
+          "bytes": 1756,
+          "sha256": "d54a18a11dde397799d6a9180924ea5dcec15ddd0aaa68a8066b5984b050f099"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/qaagent/com/huawei/bitfun/qaagent/search/SemanticSearchManager.java",
+      "bytes": 4737,
+      "sha256": "7d5d87808b83e390fb71e28931811aba7d763bcdc5d28a8cb1e56dadcd11ebe2",
+      "artifact_group": "qaagent",
+      "bytecode": [
+        {
+          "member": "com/huawei/bitfun/qaagent/search/SemanticSearchManager.class",
+          "bytes": 5596,
+          "sha256": "454730cf9a9029885a490c92acaea0c9c665729b16ad9271cde2977366ee6c37"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/rag-core/com/huawei/deveco/rag/controller/RAGController.java",
+      "bytes": 1181,
+      "sha256": "6abc7014ce06cbe26f53f011e09cd52f32a7c78d0b9e643ecf444f3c18a0058e",
+      "artifact_group": "rag-core",
+      "bytecode": [
+        {
+          "member": "com/huawei/deveco/rag/controller/RAGController.class",
+          "bytes": 1908,
+          "sha256": "e3bfd2bfdc7670f039301b276d41a788b4a2b6d7fd12b73547443d95de8df872"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/rag-core/com/huawei/deveco/rag/core/RAGEngine.java",
+      "bytes": 208,
+      "sha256": "a140c4ae64f8b3874bd24a3ef620be7a7019f2cb079851a9b6cd6bda7ed71082",
+      "artifact_group": "rag-core",
+      "bytecode": [
+        {
+          "member": "com/huawei/deveco/rag/core/RAGEngine.class",
+          "bytes": 404,
+          "sha256": "de7b1013f8ab409df3162c29dc5860dcc128ae59ae578e8cecc25b53c084f0b6"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/rag-core/com/huawei/deveco/rag/model/repository/ONNXConfigurator.java",
+      "bytes": 502,
+      "sha256": "421ab7d4387dfc1cf0e1c8f227f9915d778cea7b8a8ed06d7a1b207f91c28c16",
+      "artifact_group": "rag-core",
+      "bytecode": [
+        {
+          "member": "com/huawei/deveco/rag/model/repository/ONNXConfigurator.class",
+          "bytes": 2273,
+          "sha256": "ab1053d35229e45d66c44e988b18e5217c2dec9870a005f274b89182a16673a0"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/rag-core/com/huawei/deveco/rag/model/vectorization/FileVectorization.java",
+      "bytes": 848,
+      "sha256": "8a06230f2b57c36cd66943253c307af6ce373f8348978494830a239d7c9cdae6",
+      "artifact_group": "rag-core",
+      "bytecode": [
+        {
+          "member": "com/huawei/deveco/rag/model/vectorization/FileVectorization.class",
+          "bytes": 1231,
+          "sha256": "3fa4aa13dd33a2b4a92cdf3dfdf865624be95d4b34312dd1129367a7903287c4"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/rag-core/com/huawei/deveco/rag/service/RAGService.java",
+      "bytes": 7608,
+      "sha256": "c166dd60f8bc616d584a51f0679d045f95533b88489419fde5cea996acbdbee6",
+      "artifact_group": "rag-core",
+      "bytecode": [
+        {
+          "member": "com/huawei/deveco/rag/service/RAGService.class",
+          "bytes": 11619,
+          "sha256": "edaf7e755a50466ce8310bc68a2aa6a682a5b852d21484a65dfbe7d1278b3baa"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/rag-core/com/huawei/deveco/rag/service/repository/core/FileManager.java",
+      "bytes": 4387,
+      "sha256": "018222ca7f3691352b24882ed2f1157af68effa1544a9001c4e1bfb0f7f72d6d",
+      "artifact_group": "rag-core",
+      "bytecode": [
+        {
+          "member": "com/huawei/deveco/rag/service/repository/core/FileManager.class",
+          "bytes": 5746,
+          "sha256": "f281f8daed075cbec38069adb01168b4b0fd5d54116149af41f9e05defcb5bca"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/rag-core/com/huawei/deveco/rag/utils/ONNXConfiguratorFactory.java",
+      "bytes": 2525,
+      "sha256": "0b41a619b4cf5ce1c622e8879c1f274850cfa4772567563968256bc9e267498e",
+      "artifact_group": "rag-core",
+      "bytecode": [
+        {
+          "member": "com/huawei/deveco/rag/utils/ONNXConfiguratorFactory$1.class",
+          "bytes": 885,
+          "sha256": "1077e43554e4e0a2f8ec9e95c4cb58a02334e1f66be84452a74f70a3d9ae40f8"
+        },
+        {
+          "member": "com/huawei/deveco/rag/utils/ONNXConfiguratorFactory.class",
+          "bytes": 2821,
+          "sha256": "0f2d52c31f0da275d885ad6d313dc74c8473220cdbb295bbe50821056dac407e"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-completion/com/huawei/codegenie/continuation/accept/AllAcceptHandler.java",
+      "bytes": 3606,
+      "sha256": "0b9a325c8c9def0c41164580670f2945f2ed1979212af1675276b5586bc14633",
+      "artifact_group": "codegenie-completion",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/continuation/accept/AllAcceptHandler$AllAcceptEditorAction.class",
+          "bytes": 842,
+          "sha256": "8161bb7873f3fa6e8178086fb54d290255fe9fbb4d8dac65749360604c49fd80"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/accept/AllAcceptHandler.class",
+          "bytes": 9144,
+          "sha256": "64f37694070e0602081409e91800dd544e55ff25709fdc963dd32a567c09e783"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-completion/com/huawei/codegenie/continuation/accept/LineAcceptHandler.java",
+      "bytes": 1872,
+      "sha256": "f861e5396a19f386bf92a07c13809f845f181066420900862b313d806d566728",
+      "artifact_group": "codegenie-completion",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/continuation/accept/LineAcceptHandler$LineAcceptEditorAction.class",
+          "bytes": 855,
+          "sha256": "fc2e19448c1f84e2c5eb18dc323db1c41e89a6ee791b20e17ae452116fdb5020"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/accept/LineAcceptHandler.class",
+          "bytes": 2240,
+          "sha256": "af99f5afcbb0c1c3028c649187c5938e20e4d601eadced600ad0bed016f5e29a"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-completion/com/huawei/codegenie/continuation/accept/WordAcceptHandler.java",
+      "bytes": 1658,
+      "sha256": "2db85a81ba2b04b6dec267d38ad0a130d21242826fca9760ce32797eb41e653d",
+      "artifact_group": "codegenie-completion",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/continuation/accept/WordAcceptHandler$WordAcceptEditorAction.class",
+          "bytes": 854,
+          "sha256": "10d157daab6d9586ba7b3fdac7b8149703f2affcba80c2d54e2c6986685fe6ef"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/accept/WordAcceptHandler.class",
+          "bytes": 2710,
+          "sha256": "aed4e5f244077ef08c60fc957776dce40af1692314e605772cd3bb2f30a1290a"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-completion/com/huawei/codegenie/continuation/CodeContinuerManager.java",
+      "bytes": 14193,
+      "sha256": "5948c52ab86f8ffd1adb27d017b8962ee8e225aff31e183428ddd05aa9b45cc1",
+      "artifact_group": "codegenie-completion",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/continuation/CodeContinuerManager$ContinueTask.class",
+          "bytes": 8727,
+          "sha256": "0d9f6b735c8334a93fbbe5b6cc40a46d8375812e8c9338295fa1b9c3336e595f"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/CodeContinuerManager$InlineChatSupportCondition.class",
+          "bytes": 1079,
+          "sha256": "fdfeecaab9cd19fad7f4dbb8bf15f8b0b159872d0484371a5004e543a6e56cb2"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/CodeContinuerManager$SupportCondition.class",
+          "bytes": 365,
+          "sha256": "4cff0c22a24f1d1bd144484fa069a1096ec7cadbffe6daef46da9aa41385cecc"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/CodeContinuerManager.class",
+          "bytes": 14096,
+          "sha256": "c74b0d47509fc1252ca5185f1b738e30a0ba095cddc23d179566232810977714"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-completion/com/huawei/codegenie/continuation/ContinuationConfigManager.java",
+      "bytes": 11065,
+      "sha256": "6ea0095c9b591a913f4d0e696091f02266a3ad7e2891c3b9ecdda325f8eaca9c",
+      "artifact_group": "codegenie-completion",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/continuation/ContinuationConfigManager.class",
+          "bytes": 11457,
+          "sha256": "3cbe6f3dedd336111fe0df78c05f1074b621a312853407337d211be457174703"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-completion/com/huawei/codegenie/continuation/InnerQwen7bProvider.java",
+      "bytes": 25729,
+      "sha256": "2cb707196487f4571bb433297d647e9bf733d1e990e67eb1327df98fc4b7287d",
+      "artifact_group": "codegenie-completion",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/continuation/InnerQwen7bProvider$1.class",
+          "bytes": 3289,
+          "sha256": "84ffe0d92050a15cf35cf585b3298f97a091f736f663261828b84340a171a531"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/InnerQwen7bProvider$FlowEditorRequest.class",
+          "bytes": 8704,
+          "sha256": "669f93494e4212fa0cace673b082a3527a1db3c8e0540219bced188c4e7ae32e"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/InnerQwen7bProvider$PromptBuilder.class",
+          "bytes": 3648,
+          "sha256": "27a1d548cb01655b07d7e2943da3ac04ee2dc7a850b373fba60c874be7d8ad00"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/InnerQwen7bProvider.class",
+          "bytes": 17498,
+          "sha256": "077e51ce1be5f060d433bd4f7076b86081f8b02427034c9569375c3c484d5bf0"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-completion/com/huawei/codegenie/continuation/listener/AutoContinuationEditorChangeListener.java",
+      "bytes": 17037,
+      "sha256": "f40b7c8c2487508e5bff2cc23894b077992815ed2d298e637d37c9e3d28e891c",
+      "artifact_group": "codegenie-completion",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/continuation/listener/AutoContinuationEditorChangeListener$AutoCondition.class",
+          "bytes": 490,
+          "sha256": "b24fd1b4c27aeceda5c23f2a8a66051e85e6c0313382cb30830da78713eb0f55"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/listener/AutoContinuationEditorChangeListener$AutoConditions.class",
+          "bytes": 4641,
+          "sha256": "b9562a22c53fd85ff0f0c12911b069bd3882cf29208428a71adff90759ad792a"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/listener/AutoContinuationEditorChangeListener$AutoContinuationDocumentListener.class",
+          "bytes": 7415,
+          "sha256": "3d3cbcd2889ae3280347757dc3e78d4731c22de3bc9acb565f25ca62c150a640"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/listener/AutoContinuationEditorChangeListener$CompletionCondition.class",
+          "bytes": 1367,
+          "sha256": "01cc1ebd5d23ce02841e7830429dc45f9ec91f28323884f649d07beb2faad3e3"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/listener/AutoContinuationEditorChangeListener$InFunctionCondition.class",
+          "bytes": 2612,
+          "sha256": "1292fd82c102e2b6a8dd7395d0a975ecec44e31326cd792fce472c0b9b2bf63a"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/listener/AutoContinuationEditorChangeListener$KeyWordCondition.class",
+          "bytes": 3035,
+          "sha256": "ec7f58b8e021f435ae15c29b6bafb35146a37b337c2d54fb9e320b481db2a4d8"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/listener/AutoContinuationEditorChangeListener$LanguageCondition.class",
+          "bytes": 1311,
+          "sha256": "3de684c305ffc56968232f82b945070a2bba99b7a23a4952106b34cbed86cb7c"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/listener/AutoContinuationEditorChangeListener$PsiElementChangeCondition.class",
+          "bytes": 6548,
+          "sha256": "eaf93fbd061eb7da352a4f40630146b851316af5748d2565187fc4b11dab601b"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/listener/AutoContinuationEditorChangeListener.class",
+          "bytes": 8145,
+          "sha256": "7f26b4e077680b3de73cb2c8d38d8878a5b281483f8e9767936d53d4362df85c"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-completion/com/huawei/codegenie/continuation/listener/ContinuationConfigListener.java",
+      "bytes": 473,
+      "sha256": "9cba27e91ad8c4fc021b92e7b3671b803703513990e31112619d7275923dfd05",
+      "artifact_group": "codegenie-completion",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/continuation/listener/ContinuationConfigListener.class",
+          "bytes": 689,
+          "sha256": "75da0a933583506bf1f59c5146e3f72a05157fd57da31c23102be3c65c80ce05"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-completion/com/huawei/codegenie/continuation/model/ContinuationConfig.java",
+      "bytes": 12611,
+      "sha256": "2e845c3f02c1ef7a3bb8c05ee736e569be5f9111d97c4ec952edf449b96db11d",
+      "artifact_group": "codegenie-completion",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/continuation/model/ContinuationConfig$Frequency.class",
+          "bytes": 1962,
+          "sha256": "2e35133034c83f41b12b2a7beff50041eae2fa6cf66116ccc080a4269ffb6728"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/model/ContinuationConfig$PromptFormat.class",
+          "bytes": 5018,
+          "sha256": "104d244c7ee3e60327ecf86b899872e3e3751f61aa4cdae438eef749de9e730f"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/model/ContinuationConfig.class",
+          "bytes": 7611,
+          "sha256": "02c8e8076e033610c22877d6150b6ceeec68727a1f81985c9287412375c0e12e"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-completion/com/huawei/codegenie/continuation/setting/CodeContinuationConfigProvider.java",
+      "bytes": 1319,
+      "sha256": "ec6324608ec2f89cf66fd8541331478462bd89ab7080e4986107479fa904ceff",
+      "artifact_group": "codegenie-completion",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/continuation/setting/CodeContinuationConfigProvider.class",
+          "bytes": 1227,
+          "sha256": "00697f516199bb1f9d6de1ffa5a22470374285b56e5511ca221705b170ffc178"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-completion/com/huawei/codegenie/continuation/setting/CodeContinuationConfigurable.java",
+      "bytes": 11020,
+      "sha256": "313f3434f9cca5854adc8313071a8165929ea47ee7d538d437479c8bc5c0c33d",
+      "artifact_group": "codegenie-completion",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/continuation/setting/CodeContinuationConfigurable$1.class",
+          "bytes": 1049,
+          "sha256": "31a6ac8e054273e26d518ad28f46c9768223e16de126be0aafa6331ad8f66b8e"
+        },
+        {
+          "member": "com/huawei/codegenie/continuation/setting/CodeContinuationConfigurable.class",
+          "bytes": 14278,
+          "sha256": "6de644d8af5bbcfb48ad85da9257fa7668886c0e6636ad302b58c6d725d320e1"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-page/com/huawei/codegenie/harmony/page/communication/model/FinalCodeInfo.java",
+      "bytes": 3112,
+      "sha256": "0a3425d6f1ff0c04c7f4f5bf79d21775e441e01cfd54c0d967e8bf1f5b5ddd38",
+      "artifact_group": "codegenie-page",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/harmony/page/communication/model/FinalCodeInfo.class",
+          "bytes": 3258,
+          "sha256": "df3232b129243be525f3a7932e8c649602064348ce5317755406efb9efc2fcb8"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-page/com/huawei/codegenie/harmony/page/communication/model/PageGeneration.java",
+      "bytes": 5375,
+      "sha256": "bbeb1515bbc2cd8604fc4a046bbacb207dc03c258ab92b14a0cb9193108b0fd0",
+      "artifact_group": "codegenie-page",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/harmony/page/communication/model/PageGeneration.class",
+          "bytes": 5135,
+          "sha256": "7923608b27b052e13290c41d9c8649a220efc91b90e90eabdabf912b28ec7e36"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-page/com/huawei/codegenie/harmony/page/communication/model/PageGenerationStopParam.java",
+      "bytes": 1603,
+      "sha256": "0b4a243e82092370b5526a3814422a2cd0ddb35ec5ddc1d5033d9475b65f3cb0",
+      "artifact_group": "codegenie-page",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/harmony/page/communication/model/PageGenerationStopParam.class",
+          "bytes": 1995,
+          "sha256": "e59ebc945d45ae000a498f541784af9f0bf25f89a3a4cea40cdb3cb1b7776a70"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-page/com/huawei/codegenie/harmony/page/communication/model/StoreGeneratedFilesParam.java",
+      "bytes": 8422,
+      "sha256": "9a550e0b94013796cf0e0594158c6718e7da335cb7c29ba1e9c64818d8655eb1",
+      "artifact_group": "codegenie-page",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/harmony/page/communication/model/StoreGeneratedFilesParam$StoreGeneratedFilesParamBuilder.class",
+          "bytes": 4202,
+          "sha256": "8de9c950df802a9adb30ee109d3099ab43ededfa27b0009444e50507666ef3fc"
+        },
+        {
+          "member": "com/huawei/codegenie/harmony/page/communication/model/StoreGeneratedFilesParam.class",
+          "bytes": 6215,
+          "sha256": "bf2ca1fe8f67a0c4c9b7d726378e5d16758ecf92315b8d6c7fb4e61178d5b238"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-page/com/huawei/codegenie/harmony/page/communication/model/ThirdMessageContext.java",
+      "bytes": 11609,
+      "sha256": "73093338b85e5d8752d97857490c14b5d5661ac3d033b7c4b93333dc6165758a",
+      "artifact_group": "codegenie-page",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/harmony/page/communication/model/ThirdMessageContext$ThirdMessageContextBuilder.class",
+          "bytes": 4392,
+          "sha256": "51f6885bb429022d79e1b81d9353f5899f5acf333150f27d868f1f4f0bcf1f3a"
+        },
+        {
+          "member": "com/huawei/codegenie/harmony/page/communication/model/ThirdMessageContext.class",
+          "bytes": 7674,
+          "sha256": "9c0dff2840572a86c9fcf03b02f57f266dbb6282e6e2db3d7a90af4e526157ef"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/codegenie-page/com/huawei/codegenie/harmony/page/core/HarmonyPageManagerImpl.java",
+      "bytes": 80352,
+      "sha256": "fffbcc4681fda816fb350d1fb24054ba7f3b7a051964014da2051d2522cc62d6",
+      "artifact_group": "codegenie-page",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/harmony/page/core/HarmonyPageManagerImpl$1.class",
+          "bytes": 1517,
+          "sha256": "899f3bde0acd1465b02a72fb00e2113434da447f39e4125ae60141d4f5771d92"
+        },
+        {
+          "member": "com/huawei/codegenie/harmony/page/core/HarmonyPageManagerImpl.class",
+          "bytes": 78584,
+          "sha256": "1ff1cc71f222d82bee543370b940d357257e4c40995996456a70b9417335a617"
+        }
+      ]
+    }
+  ],
+  "javap": [
+    {
+      "path": "evidence/codegenie-executor.javap.txt",
+      "bytes": 208126,
+      "sha256": "70adf0b2f15d311e6af490c626363f64148ce116e0f379ee4bf2dc0613c16076"
+    },
+    {
+      "path": "evidence/codegenie-llm-service.javap.txt",
+      "bytes": 33588,
+      "sha256": "aa4ba39722e13e45ba9a68cd2255338fff0552bdf313c6dacf1f08842b44e208"
+    },
+    {
+      "path": "evidence/gemini-edit-handler.javap.txt",
+      "bytes": 72109,
+      "sha256": "0569519d18f582cddf00145d43c09018c4bfba374c5c1ae5f926b552ee0df1ed"
+    },
+    {
+      "path": "evidence/gemini-exclude.javap.txt",
+      "bytes": 32038,
+      "sha256": "e61481427bfd087dafb4dc1179d02bf2c7d337f71a73d53db9d9698f3c15e305"
+    },
+    {
+      "path": "evidence/gemini-tool-processor.javap.txt",
+      "bytes": 57685,
+      "sha256": "5d9592136eaf28137fe125ca6c93a9279b20f51ba858b8da9217c1bf587766a0"
+    }
+  ],
+  "limitations": [
+    "Java archive inventory is REA evidence; CFR and javap are supplemental offline JVM decompilation/bytecode evidence.",
+    "Recovered Java is pseudocode, not original source; Kotlin coroutine decompilation is incomplete in marked blocks."
+  ]
+}

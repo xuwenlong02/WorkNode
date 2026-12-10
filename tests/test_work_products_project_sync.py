@@ -170,6 +170,56 @@ class WorkProductsProjectSyncTests(unittest.TestCase):
         self.panel.set_workspace('')
         self.assert_project(self.projects['alpha'])
 
+    def test_both_document_pages_open_configuration_for_their_selected_project(self):
+        window = self.shell()
+        self.panel._main_window = window
+        pages = [self.panel._ensure_page(kind) for kind in ('requirements', 'design')]
+        for page in pages:
+            self.assertFalse(page.btn_ai_config.isEnabled())
+        self.panel.set_workspace(self.projects['alpha'])
+        with patch.object(window, 'open_project_ai_config') as open_config:
+            for name in ('alpha', 'manual', 'beta'):
+                self.choose(name)
+                for page in pages:
+                    self.assertTrue(page.btn_ai_config.isEnabled())
+                    with patch.object(page, '_sync_ai_choices') as sync:
+                        page.btn_ai_config.click()
+                        open_config.assert_called_with(self.projects[name], parent=page)
+                        sync.assert_called_once()
+        with patch('ui.work_products.panel.project_entries', return_value=[]):
+            self.panel._workspace_dir = self.panel._user_project_dir = ''
+            self.panel._load_projects()
+        for page in pages:
+            self.assertFalse(page.btn_ai_config.isEnabled())
+
+    def test_configuration_routes_to_matching_workspace_or_selected_unopened_project(self):
+        window = self.shell()
+        active = Mock()
+        selected = Mock()
+        window._workspaces = {
+            os.path.normcase(self.projects['alpha']): SimpleNamespace(panel=active),
+            os.path.normcase(self.projects['beta']): SimpleNamespace(panel=selected),
+        }
+        window._active_key = os.path.normcase(self.projects['alpha'])
+        for options in ({}, {'initial_page': '项目配置'}):
+            with self.subTest(options=options), \
+                    patch('ui.ai_config_dialog.AIConfigDialog') as dialog_type, \
+                    patch('core.ai_module.main_sessions.clear_main_sessions') as clear:
+                selected.reset_mock()
+                initial_page = options.get('initial_page', '')
+                window.open_project_ai_config(self.projects['beta'], parent=self.panel, **options)
+                selected.open_ai_config.assert_called_once_with(initial_page=initial_page)
+                active.open_ai_config.assert_not_called()
+                dialog_type.assert_not_called()
+                window.open_project_ai_config(self.projects['manual'], parent=self.panel, **options)
+                dialog_type.assert_called_once_with(self.projects['manual'], parent=self.panel, initial_page=initial_page)
+                dialog_type.return_value.exec.assert_called_once()
+                dialog_type.return_value.deleteLater.assert_called_once()
+                restart = dialog_type.return_value.restart_session_requested.connect.call_args.args[0]
+                restart()
+                clear.assert_called_once_with(self.projects['manual'])
+        self.assertEqual(window._active_key, os.path.normcase(self.projects['alpha']))
+
     def test_background_close_does_not_clear_new_project_and_last_tab_close_uses_manual_fallback(self):
         window = self.shell()
         alpha = self.add_tab(window, self.projects['alpha'])

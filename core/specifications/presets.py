@@ -61,7 +61,7 @@ def builtin_preset(key='lean'):
     if key not in ('lean','standard'):
         raise ValueError('未知的内置模板')
     value = json.loads(path.read_text(encoding='utf-8'))
-    commands = {'requirements':'specify','design':'plan','tasks':'tasks','develop':'implement'}
+    commands = {'requirements':'specify','design':'plan','tasks':'tasks','develop':'implement', 'verification':'converge'}
     core = {'requirements':'spec','design':'plan','tasks':'tasks'}
     for kind,stage in value['stages'].items():
         references = []
@@ -141,6 +141,11 @@ def stage_instructions(preset,kind,*,reference=True):
              '本阶段产出结构（示例占位内容须替换为实际内容）：\n'+stage['outline']]
     if reference and stage['reference']:
         parts += ['上游模板/命令仅供流程和内容参考；目录、稳定编号、单文档保存与进度回执以宿主约束为准：\n'+stage['reference']]
+    if kind == 'verification':
+        parts += ['Converge 宿主适配：只借用意图清单、代码证据和缺口分类方法；'
+                  '使用宿主提供的规格、设计和所选任务，不运行上游定位脚本、扩展 hook 或交接命令。'
+                  '不追加、重排或勾选 tasks.md，不直接补代码；缺口写入所选任务回执的结论，'
+                  '后续待办由用户通过规格开发流程确认。实际验证与证据要求以本次宿主任务为准。']
     if kind in RULES:
         parts += ['宿主必需的文档格式：\n'+RULES[kind]]
     return '\n\n'.join(parts)

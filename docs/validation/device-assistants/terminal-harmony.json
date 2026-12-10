@@ -1,0 +1,11 @@
+{
+  "persistentEnvironment": true,
+  "persistentDirectory": true,
+  "unicode": true,
+  "unicodeScope": "CJK; this device shell line editor rejects supplementary characters",
+  "ctrlC": true,
+  "repeatedCommands": true,
+  "mode": "harmony device shell",
+  "status": "passed",
+  "leaseReleased": true
+}

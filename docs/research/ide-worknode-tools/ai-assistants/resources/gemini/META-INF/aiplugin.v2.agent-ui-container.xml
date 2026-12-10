@@ -1,0 +1,63 @@
+<!--
+  ~ Copyright (C) 2026 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<idea-plugin>
+  <extensions defaultExtensionNs="com.intellij">
+    <fileEditorProvider implementation="com.google.studiobot.container.trajectory.TrajectoryFileEditorProvider"/>
+
+    <virtualFileSystem key="trajectory" implementationClass="com.google.studiobot.container.trajectory.TrajectoryFileSystem"/>
+    <problemHighlightFilter implementation="com.google.studiobot.container.trajectory.TrajectoryProblemHighlightFilter"/>
+    <fileIconProvider implementation="com.google.studiobot.container.trajectory.TrajectoryFileIconProvider"/>
+    <fileType name="Trajectory" implementationClass="com.google.studiobot.container.trajectory.TrajectoryFileType"/>
+
+    <actionPromoter implementation="com.google.studiobot.container.trajectory.TrajectoryActionPromoter"/>
+  </extensions>
+
+  <actions resource-bundle="messages.StudioBotV2UiContainerBundle">
+    <action
+        class="com.google.studiobot.container.trajectory.ActivateChatAction"
+        id="com.google.studiobot.container.trajectory.ActivateChatAction"
+        icon="com.google.aiplugin.agents.icons.AgentsCoreIcons.GeminiLogo">
+    </action>
+    <action
+        class="com.google.studiobot.container.trajectory.NewTrajectoryTabAction"
+        id="com.google.studiobot.container.trajectory.NewTrajectoryTabAction"
+        icon="com.google.aiplugin.agents.icons.AgentsCoreIcons.GeminiLogo">
+      <add-to-group group-id="NewGroup" anchor="first"/>
+    </action>
+    <action
+        class="com.google.studiobot.container.trajectory.CycleConversationsAction"
+        id="com.google.studiobot.container.trajectory.CycleConversationsAction">
+      <keyboard-shortcut first-keystroke="alt shift l" keymap="$default"/>
+      <keyboard-shortcut first-keystroke="control l" keymap="Mac OS X" replace-all="true"/>
+      <keyboard-shortcut first-keystroke="control l" keymap="Mac OS X 10.5+" replace-all="true"/>
+    </action>
+    <action
+        class="com.google.studiobot.container.trajectory.MoveToNextConversationAction"
+        id="com.google.studiobot.container.trajectory.MoveToNextConversationAction">
+      <keyboard-shortcut first-keystroke="alt DOWN" keymap="$default"/>
+    </action>
+    <action
+        class="com.google.studiobot.container.trajectory.MoveToPreviousConversationAction"
+        id="com.google.studiobot.container.trajectory.MoveToPreviousConversationAction">
+      <keyboard-shortcut first-keystroke="alt UP" keymap="$default"/>
+    </action>
+    <action
+        class="com.google.studiobot.container.trajectory.CreateNewConversationAction"
+        id="com.google.studiobot.container.trajectory.CreateNewConversationAction"
+        icon="AllIcons.General.Add">
+    </action>
+  </actions>
+</idea-plugin>

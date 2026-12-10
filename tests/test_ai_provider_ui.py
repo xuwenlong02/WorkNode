@@ -157,17 +157,17 @@ class ProviderUITests(unittest.TestCase):
         self.assertEqual(codex.disallowed_tools, config.disallowed_tools)
         self.assertEqual(codex.env_vars, config.env_vars)
 
-    def test_main_sessions_restore_each_service_without_using_branch_history(self):
+    def test_main_session_follows_current_conversation_without_using_branch_history(self):
         with tempfile.TemporaryDirectory() as folder:
             remember_main_session(folder, 'legacy-claude')
             record_session_provider(folder, 'codex-main', 'chatgpt')
             record_session_provider(folder, 'codex-branch', 'chatgpt')
             remember_main_session(folder, 'codex-main', 'chatgpt')
-            self.assertEqual(main_session(folder, 'codex-main', 'claude'), 'legacy-claude')
-            self.assertEqual(main_session(folder, 'legacy-claude', 'chatgpt'), 'codex-main')
+            self.assertEqual(main_session(folder, 'codex-main', 'claude'), 'codex-main')
+            self.assertEqual(main_session(folder, 'legacy-claude', 'chatgpt'), 'legacy-claude')
             self.assertNotEqual(main_session(folder, 'legacy-claude', 'chatgpt'), 'codex-branch')
 
-    def test_start_work_dispatch_switches_to_codex_and_restores_claude_main_session(self):
+    def test_start_work_dispatch_keeps_the_current_conversation_when_switching_services(self):
         with tempfile.TemporaryDirectory() as folder:
             cfg = ai_config.default_config()
             cfg.model, cfg.max_turns, cfg.max_budget_usd = 'glm-project', 10, 1
@@ -192,8 +192,8 @@ class ProviderUITests(unittest.TestCase):
                     holds_session=True, run_options_override={'provider': 'chatgpt'})
                 sent = calls[-1]
                 self.assertEqual(sent['provider'], 'chatgpt')
-                self.assertFalse(sent['resume'])
-                self.assertIsNone(sent['session_id'])
+                self.assertTrue(sent['resume'])
+                self.assertEqual(sent['session_id'], 'legacy-claude')
                 self.assertFalse(sent['model'])
                 self.assertIsNone(sent['max_turns'])
                 self.assertIsNone(sent['allowed_tools'])
@@ -220,7 +220,7 @@ class ProviderUITests(unittest.TestCase):
                     holds_session=True, run_options_override={'provider': 'claude'})
                 sent = calls[-1]
                 self.assertTrue(sent['resume'])
-                self.assertEqual(sent['session_id'], 'legacy-claude')
+                self.assertEqual(sent['session_id'], 'codex-main')
                 self.assertEqual(sent['model'], 'glm-project')
             self.assertEqual(ai_config.load_config(folder).max_turns, 10)
 

@@ -277,7 +277,7 @@ WHERE category = 'boundary_dependency';
 4. 对范围外模块限量读取入口与声明，自动分析公开接口和用法；跳过私有成员，不解析内部调用。PHP / Dart 使用浅层声明扫描并标明部分识别，其他已支持语言使用本机离线 grammar。
 5. 保存到同一 SQLite 图谱，逐条保留来源，另存覆盖、性能与缺口记录。接口节点的来源为 `worknode:public-interface`。
 
-运行依赖为 Node.js 20 或以上、npm、better-sqlite3、PHP WASM 解析器，以及 WorkNode 的 Python/tree-sitter 依赖。首次服务启动在 `core/ai_module/mcp/code_analysis/codegraph-mcp/` 执行 `npm ci` 安装锁文件中的依赖，成功后复用；Node.js 版本或 `package-lock.json` 变化时重新安装。源码只使用当前检出的子模块，不再下载到用户缓存或使用 `externals/codegraph-mcp`。首次准备依赖需要网络；失败显示具体原因，无需选择目录。索引期间不自动下载缺失的语言 grammar。
+运行依赖为 Node.js 20 或以上、npm、better-sqlite3、PHP WASM 解析器，以及 WorkNode 的 Python/tree-sitter 依赖。首次服务启动在 `core/ai_module/mcp/code_analysis/codegraph-mcp/` 执行 `npm ci` 安装锁文件中的依赖，成功后复用；Node.js 版本或 `package-lock.json` 变化时重新安装。内置适配器使用当前检出的 AI 模块子模块；另外维护的独立仓库副本现位于 `externals/mcp/codegraph-mcp`，其 Git 状态和已安装依赖随目录迁移保留。首次准备依赖需要网络；失败显示具体原因，无需选择目录。索引期间不自动下载缺失的语言 grammar。
 
 Dart 当前没有实现深入符号与调用提取规则；黑盒公开接口的部分识别与此独立，页面明确区分。动态接收者、外部目标及不唯一的继承目标也可能缺少关系。上游可产生标为 inferred 的 PHP 节点，核对时应检查原始 metadata。旧原生 crash/ELF 工具未包含在新的代码图谱服务中。
 

@@ -1,0 +1,37 @@
+{
+  "status": "passed",
+  "nativeWidgetsOnly": true,
+  "transport": "mock",
+  "deviceOperations": false,
+  "states": [
+    "verifying",
+    "connected",
+    "timeout"
+  ],
+  "sizes": {
+    "verifying-light": [
+      540,
+      430
+    ],
+    "connected-light": [
+      540,
+      430
+    ],
+    "timeout-light": [
+      540,
+      430
+    ],
+    "verifying-dark": [
+      540,
+      430
+    ],
+    "connected-dark": [
+      540,
+      430
+    ],
+    "timeout-dark": [
+      540,
+      430
+    ]
+  }
+}

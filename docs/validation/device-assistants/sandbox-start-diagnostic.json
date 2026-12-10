@@ -1,0 +1,16 @@
+{
+  "date": "2026-10-17",
+  "bundle": "com.hxa.flutter.flutter_live_motion",
+  "serial": "10.20.199.131:33449",
+  "executionMode": "Stepwise diagnostic commands; this record is not a production automatic cold-start test",
+  "debugApplicationListed": true,
+  "debugMetadataVerified": true,
+  "runningBefore": false,
+  "sandboxBefore": "[Fail][E003001] Invalid bundle name: com.hxa.flutter.flutter_live_motion",
+  "startArguments": ["aa", "start", "-a", "EntryAbility", "-b", "com.hxa.flutter.flutter_live_motion", "-m", "entry"],
+  "startOutput": "start ability successfully.",
+  "sandboxAfter": {"directory": "/data/storage/el2/base", "count": 6, "navigation": false},
+  "forcedStopUsed": false,
+  "fileWritesUsed": false,
+  "privateFileContentsRead": false
+}

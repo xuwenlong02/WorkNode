@@ -1,0 +1,124 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"evidence_id\":\"ev_3ba3b039be699705523950a0dec3987eea9dc06df63d13c0ef3d5d8ad42f6842\",\"subject\":{\"name\":\"android-profilers.jar\",\"digest\":{\"sha256\":\"e18cc92c1eddbaa3d289cb071a199d9f3194f301cabc8cca633f43fbc2cd9936\"},\"local_path\":\"D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar\",\"format\":\"zip\",\"architecture\":null},\"provider\":{\"id\":\"rea-analysis-view\",\"name\":\"REA analysis view projection\",\"version\":\"1\"},\"analysis_profile\":null,\"predicate_type\":\"rea.analysis-view\",\"operation\":\"inspect_analysis_view\",\"parameters\":{\"parent_evidence_id\":\"ev_1cd7b819bd8653aba92171402c07bed1b35fb78177232d2d2a348943c8e17424\",\"view\":{\"kind\":\"summary\"}},\"raw_result\":null,\"normalized_result\":{\"kind\":\"summary\",\"view\":{\"kind\":\"summary\"},\"parent_evidence_id\":\"ev_1cd7b819bd8653aba92171402c07bed1b35fb78177232d2d2a348943c8e17424\",\"parent_operation\":\"inspect_artifact\",\"parent_digest\":\"1cd7b819bd8653aba92171402c07bed1b35fb78177232d2d2a348943c8e17424\",\"view_digest\":\"440f3e63eb0bbe798cfb4d30780bda89d11a5a39d582c28e01a908cc82fe332a\",\"artifact\":{\"path\":\"D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar\",\"sha256\":\"e18cc92c1eddbaa3d289cb071a199d9f3194f301cabc8cca633f43fbc2cd9936\"},\"coverage\":{\"status\":\"complete-within-view\",\"examined\":7106,\"total\":7106,\"next_offset\":null,\"exhausted\":true},\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"unknowns\":[\"Inventory does not establish application runtime behavior or complete format-specific analysis.\"],\"summary\":{\"manifest\":{\"manifest_id\":\"agm_d943ceca7175bd612836ff1b5b001215938cf81589e36437b0162dba84d333dd\",\"root_artifact_id\":\"art_396295f59f28e00fb8c6afc230ec7100b0e0f37f2932feb55b91c43bdcf515dd\",\"root_sha256\":\"e18cc92c1eddbaa3d289cb071a199d9f3194f301cabc8cca633f43fbc2cd9936\",\"root_format\":\"zip\",\"graph_sha256\":\"ae4f5d1afb1354e1941d739d4f2386250681b972413a3b2c331480ebe76c5374\",\"node_count\":2369,\"occurrence_count\":2369,\"edge_count\":2368},\"available_counts\":{\"nodes\":2369,\"occurrences\":2369,\"edges\":2368,\"integrity_contradictions\":0},\"observed_entry_kind_counts\":{\"file\":2182,\"directory\":187,\"symlink\":0,\"slice\":0},\"source_complete\":true,\"inventory_evidence_ids\":[\"ev_9ad7c970a289fb158556a1ee8756c32a18044bb5bbbb581af9fe9d7b43a4ee41\"],\"inspection\":{\"coverage\":{\"status\":\"complete-within-substeps\",\"substeps_completed\":1,\"observations_retained\":1,\"observations_omitted\":0,\"hypotheses_retained\":0,\"hypotheses_omitted\":0,\"unexplored_branches_retained\":0,\"unexplored_branches_omitted\":0,\"next_probes_retained\":0,\"next_probes_omitted\":0},\"unexplored_branches\":[]},\"limitation_count\":2}},\"confidence\":\"derived\",\"authority\":\"shipped-artifact\",\"environment\":null,\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"relationship_coverage\":null,\"locations\":[{\"kind\":\"artifact-path\",\"path\":\"D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar\"}],\"evidence_links\":[\"ev_1cd7b819bd8653aba92171402c07bed1b35fb78177232d2d2a348943c8e17424\"]}"
+    }
+  ],
+  "structuredContent": {
+    "evidence_id": "ev_3ba3b039be699705523950a0dec3987eea9dc06df63d13c0ef3d5d8ad42f6842",
+    "subject": {
+      "name": "android-profilers.jar",
+      "digest": {
+        "sha256": "e18cc92c1eddbaa3d289cb071a199d9f3194f301cabc8cca633f43fbc2cd9936"
+      },
+      "local_path": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "format": "zip",
+      "architecture": null
+    },
+    "provider": {
+      "id": "rea-analysis-view",
+      "name": "REA analysis view projection",
+      "version": "1"
+    },
+    "analysis_profile": null,
+    "predicate_type": "rea.analysis-view",
+    "operation": "inspect_analysis_view",
+    "parameters": {
+      "parent_evidence_id": "ev_1cd7b819bd8653aba92171402c07bed1b35fb78177232d2d2a348943c8e17424",
+      "view": {
+        "kind": "summary"
+      }
+    },
+    "raw_result": null,
+    "normalized_result": {
+      "kind": "summary",
+      "view": {
+        "kind": "summary"
+      },
+      "parent_evidence_id": "ev_1cd7b819bd8653aba92171402c07bed1b35fb78177232d2d2a348943c8e17424",
+      "parent_operation": "inspect_artifact",
+      "parent_digest": "1cd7b819bd8653aba92171402c07bed1b35fb78177232d2d2a348943c8e17424",
+      "view_digest": "440f3e63eb0bbe798cfb4d30780bda89d11a5a39d582c28e01a908cc82fe332a",
+      "artifact": {
+        "path": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+        "sha256": "e18cc92c1eddbaa3d289cb071a199d9f3194f301cabc8cca633f43fbc2cd9936"
+      },
+      "coverage": {
+        "status": "complete-within-view",
+        "examined": 7106,
+        "total": 7106,
+        "next_offset": null,
+        "exhausted": true
+      },
+      "limitations": [
+        "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+        "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+      ],
+      "unknowns": [
+        "Inventory does not establish application runtime behavior or complete format-specific analysis."
+      ],
+      "summary": {
+        "manifest": {
+          "manifest_id": "agm_d943ceca7175bd612836ff1b5b001215938cf81589e36437b0162dba84d333dd",
+          "root_artifact_id": "art_396295f59f28e00fb8c6afc230ec7100b0e0f37f2932feb55b91c43bdcf515dd",
+          "root_sha256": "e18cc92c1eddbaa3d289cb071a199d9f3194f301cabc8cca633f43fbc2cd9936",
+          "root_format": "zip",
+          "graph_sha256": "ae4f5d1afb1354e1941d739d4f2386250681b972413a3b2c331480ebe76c5374",
+          "node_count": 2369,
+          "occurrence_count": 2369,
+          "edge_count": 2368
+        },
+        "available_counts": {
+          "nodes": 2369,
+          "occurrences": 2369,
+          "edges": 2368,
+          "integrity_contradictions": 0
+        },
+        "observed_entry_kind_counts": {
+          "file": 2182,
+          "directory": 187,
+          "symlink": 0,
+          "slice": 0
+        },
+        "source_complete": true,
+        "inventory_evidence_ids": [
+          "ev_9ad7c970a289fb158556a1ee8756c32a18044bb5bbbb581af9fe9d7b43a4ee41"
+        ],
+        "inspection": {
+          "coverage": {
+            "status": "complete-within-substeps",
+            "substeps_completed": 1,
+            "observations_retained": 1,
+            "observations_omitted": 0,
+            "hypotheses_retained": 0,
+            "hypotheses_omitted": 0,
+            "unexplored_branches_retained": 0,
+            "unexplored_branches_omitted": 0,
+            "next_probes_retained": 0,
+            "next_probes_omitted": 0
+          },
+          "unexplored_branches": []
+        },
+        "limitation_count": 2
+      }
+    },
+    "confidence": "derived",
+    "authority": "shipped-artifact",
+    "environment": null,
+    "limitations": [
+      "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+      "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+    ],
+    "relationship_coverage": null,
+    "locations": [
+      {
+        "kind": "artifact-path",
+        "path": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar"
+      }
+    ],
+    "evidence_links": [
+      "ev_1cd7b819bd8653aba92171402c07bed1b35fb78177232d2d2a348943c8e17424"
+    ]
+  }
+}

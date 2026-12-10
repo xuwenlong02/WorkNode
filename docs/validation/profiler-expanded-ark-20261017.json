@@ -1,0 +1,40 @@
+{
+  "date": "2026-10-17",
+  "scope": "Owned HDC Ark port forward and one running signed debug application's main VM; no heap payload retained in this evidence",
+  "first_capture": {
+    "transport": "HDC ark:<pid>@Debugger WebSocket",
+    "commands_sent": ["HeapProfiler.enable", "HeapProfiler.takeHeapSnapshot"],
+    "heap_profiler_enable_result": {"protocols": []},
+    "snapshot_completion_response_received": true,
+    "snapshot_bytes": 18028763,
+    "snapshot_chunks": 177,
+    "analysis_status": "Original Chrome-compatible importer rejected duplicate raw node IDs (SQLite UNIQUE constraint). Object and edge counts were not verified.",
+    "heap_payload_deleted": true,
+    "owned_forward_removed": true
+  },
+  "subsequent_validation": {
+    "second_capture": "Bounded protocol timeout; own forward removed. Repeated capture stability not verified.",
+    "later_probe": "Both DeviceService and direct HDC shell pidof timed out before a further snapshot. A separate hdc shell true probe also timed out after 3 seconds.",
+    "last_forward_listing": "[Empty]",
+    "recovery_actions": "None: no app restart/kill, device daemon restart, HDC server restart, global property change, debugger enable, or resume was performed.",
+    "owned_hanging_host_client": "Only the exact host HDC shell pidof client created by this verification was terminated; shared HDC server left running."
+  },
+  "implementation_verification": {
+    "current_capture_initialization": ["Runtime.enable", "HeapProfiler.enable", "HeapProfiler.takeHeapSnapshot"],
+    "current_initialization_hardware_status": "Runtime.enable initialization added from DevEco ArkRecordService evidence; hardware retry blocked by HDC shell transport timeout before connection.",
+    "ark_duplicate_id_fixture": "Passed: Ark native_size + slicedstring schema uses offset-qualified internal keys, preserves raw_object_id in heap_node_ids, and resolves all references by flattened offsets. Ordinary V8 duplicate IDs remain invalid.",
+    "generated_fixture_tests": 32,
+    "test_command": ".venv\\Scripts\\python.exe -X utf8 -m unittest tests.test_heap_snapshot tests.test_ark_heap_capture"
+  },
+  "official_schema_evidence": {
+    "source": "https://github.com/openharmony/arkcompiler_ets_runtime/blob/master/ecmascript/dfx/hprof/heap_snapshot_json_serializer.cpp",
+    "observed_source_fields": ["native_size", "slicedstring"],
+    "note": "These producer markers were verified in official source, not logged from the user's discarded heap payload."
+  },
+  "boundaries": [
+    "Only local host forwarding conflicts can be enumerated. A matching target PID forward is rejected before creating or opening a connection.",
+    "Only the exact newly created local/remote forwarding tuple is removed; no global fport cleanup.",
+    "Current helper has 512 MiB snapshot / 2 MiB message bounds and timed/cancellable receives.",
+    "First successful stream proves a lawful debug transport path without faultlog access; it does not prove repeat sampling stability on this device."
+  ]
+}

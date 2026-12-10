@@ -1,0 +1,7 @@
+<idea-plugin>
+<!--DevEco Studio登录/登出事件监听-->
+    <extensions defaultExtensionNs="com.huawei">
+        <postLoginSuccess implementation="com.huawei.codegenie.chat.login.deveco.LoginSuccessListener" />
+        <postLogoutSuccess implementation="com.huawei.codegenie.chat.login.deveco.LogoutSuccessListener" />
+    </extensions>
+</idea-plugin>

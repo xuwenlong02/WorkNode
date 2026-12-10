@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "deviceOperations": false,
+  "data": "Generated labeled QA frames; not hardware evidence",
+  "sizes": {
+    "light": {
+      "width": 1280,
+      "height": 880,
+      "minimumWidth": 410,
+      "minimumHeight": 651
+    },
+    "dark": {
+      "width": 1280,
+      "height": 880,
+      "minimumWidth": 410,
+      "minimumHeight": 651
+    }
+  }
+}

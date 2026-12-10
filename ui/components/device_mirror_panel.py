@@ -2,14 +2,22 @@
 from datetime import datetime
 from dataclasses import replace
 from pathlib import Path
+import sys
+import tempfile
 import threading
+import time
 
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QImage
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QSplitter, QComboBox,
     QPushButton, QLabel, QPlainTextEdit, QFileDialog, QGroupBox,
-    QGridLayout, QTabWidget, QSizePolicy)
+    QGridLayout, QMessageBox, QTabWidget, QSizePolicy, QToolButton)
 
 from core.devices import get_device_service
+from core.devices.mirroring.models import REASON_UITEST_OCCUPIED
+from core.devices.mirroring.ownership import (
+    WORKNODE_EXTENSION_PREFIX, is_uitest_occupied_message, list_uitest_daemons, stop_uitest_daemons,
+)
 from utils.async_worker import run_cpu
 from ui.components.device_tools_dialog import DeviceToolsDialog
 from ui.components.device_connect_dialog import DeviceConnectDialog
@@ -22,11 +30,38 @@ from ui.components.menu_icons import menu_icon
 from ui.components.device_picker import DevicePicker
 from ui.components.device_presence import DevicePresence, reconcile_devices, presence_notice
 from ui.components.device_status import DeviceStatusLabel
+from ui.components.screenshot_dialog import ScreenshotDialog
 
 
 class _DeviceEvents(QObject):
     changed = pyqtSignal(object)
     operation = pyqtSignal(object)
+
+
+#: 强制释放后自动重试的投屏在这段时间内又被占用拦下，不再连着弹第二个确认框
+_UITEST_REPROMPT_SECONDS = 30
+
+
+def hypium_session():
+    """本进程的 hypium 会话管理器；这个进程没装载过 hypium 工具（独立投屏窗口）时是 None。
+
+    驱动只可能存在于装载过它的进程里，所以这里不去 import——投屏窗口为一个「有没有
+    连接」的判断把整套 AI 模块拉起来不值当。
+    """
+    module = sys.modules.get('core.ai_module.mcp.hypium_tool.driver_manager')
+    return module.get_driver_manager() if module is not None else None
+
+
+def free_device_uitest(service, device, daemons):
+    """后台线程里执行：先让本进程的 AI 测试（hypium）让出设备，再结束设备上这些进程。
+
+    AI 运行正在使用设备时不动手（返回给界面一句可读的原因）；独立投屏窗口是另一个
+    进程，那边有没有 AI 运行这里看不到，确认框里已经提示过「正在进行的测试会被中断」。
+    """
+    session = hypium_session()
+    if session is not None and not session.release():
+        raise RuntimeError('AI 运行正在通过 hypium 使用这台设备：等它结束或先停止 AI 运行，再强制释放')
+    return stop_uitest_daemons(service, device, daemons)
 
 
 class DeviceMirrorPanel(QWidget):
@@ -56,6 +91,7 @@ class DeviceMirrorPanel(QWidget):
         self._record_stopping = False
         self._frame_lock = threading.Lock()
         self._frames = {}
+        self._uitest_retried_at = 0.0
         self.events = _DeviceEvents(self)
         self.events.changed.connect(self._mirror_event)
         self.events.operation.connect(self._operation_event)
@@ -136,7 +172,7 @@ class DeviceMirrorPanel(QWidget):
         controls_layout = QVBoxLayout(self.controls_panel)
         controls_layout.setContentsMargins(0, 0, 0, 0)
         row = QGridLayout()
-        connect = QPushButton('连接网络设备…')
+        connect = QPushButton('连接 / 配对设备…')
         connect.clicked.connect(self.connect_device)
         row.addWidget(connect, 0, 0)
         self.disconnect_button = QPushButton('断开网络设备')
@@ -149,6 +185,12 @@ class DeviceMirrorPanel(QWidget):
         self.hdc_recover_button.setToolTip('打开连接弹窗，手动重启本机 HDC 服务并重新连接')
         self.hdc_recover_button.clicked.connect(lambda: self.connect_device(recovery=True))
         row.addWidget(self.hdc_recover_button, 1, 1)
+        self.uitest_release_button = QPushButton('强制释放设备…')
+        self.uitest_release_button.setToolTip(
+            '结束设备上占用 UITest 的进程（上一次 AI 测试或 DevEco 留下的 uitest、别的投屏会话），'
+            '之后就能启动投屏；正在进行的 UI 测试或 DevEco 投屏会被中断')
+        self.uitest_release_button.clicked.connect(self.release_uitest)
+        row.addWidget(self.uitest_release_button, 2, 0, 1, 2)
         controls_layout.addLayout(row)
         self.action_tabs = QTabWidget()
         functions = QWidget()
@@ -156,10 +198,16 @@ class DeviceMirrorPanel(QWidget):
         grid = QGridLayout()
         self.mirror_button = QPushButton('启动投屏')
         self.mirror_button.clicked.connect(self.toggle_mirror)
+        # 独立投屏窗口的工具栏同步副本（mirror_button 永远留在侧栏——被工具栏
+        # 抢走会在「更多操作」网格里留一个空位，2026-11-21 用户报的空白洞）
+        self.mirror_button_extra = None
         self.home = QPushButton('主页')
         self.back = QPushButton('返回')
         self.home.clicked.connect(lambda: self._input('key', {'key': 'home'}))
         self.back.clicked.connect(lambda: self._input('key', {'key': 'back'}))
+        self.wake_button = QPushButton('唤醒解锁')
+        self.wake_button.setToolTip('手机锁屏时主页键无效：唤醒屏幕并上滑解除锁屏（无密码锁屏）；设了密码时请在手机上解锁')
+        self.wake_button.clicked.connect(self.wake_unlock)
         self.capture_button = QPushButton('截屏…')
         self.capture_button.clicked.connect(self.capture)
         self.record_button = QPushButton('开始录屏…')
@@ -169,6 +217,11 @@ class DeviceMirrorPanel(QWidget):
         for index, button in enumerate((self.mirror_button, self.record_button, self.capture_button,
                                         self.install_button, self.home, self.back)):
             grid.addWidget(button, index // 2, index % 2)
+        grid.addWidget(self.wake_button, 3, 0, 1, 2)
+        self.hover_button = QToolButton()
+        self.hover_button.setObjectName('deviceHoverMode')
+        self.hover_button.setDefaultAction(self.canvas.device_hover_action)
+        grid.addWidget(self.hover_button, 4, 0, 1, 2)
         functions_layout.addLayout(grid)
         self.record_status = QLabel('录屏保存无声 MP4；投屏中录制设备画面，Android 也可独立录屏。')
         self.record_status.setWordWrap(True)
@@ -187,8 +240,8 @@ class DeviceMirrorPanel(QWidget):
         self.action_tabs.addTab(self.terminal, '终端')
         controls_layout.addWidget(self.action_tabs, 1)
         self.splitter.addWidget(self.controls_panel)
-        self.splitter.setStretchFactor(0, 4)
-        self.splitter.setStretchFactor(1, 2)
+        self.splitter.setStretchFactor(0, 1)
+        self.splitter.setStretchFactor(1, 0)
         self.splitter.setSizes([840, 340])
         layout.addWidget(self.splitter, 1)
         self.status = DeviceStatusLabel('点击刷新，发现已通过 USB / HDC / ADB 连接并授权的本机设备。')
@@ -380,19 +433,27 @@ class DeviceMirrorPanel(QWidget):
         usable = bool(device and device.state == 'device')
         busy = bool(self._session)
         state = getattr(self._session, 'state', 'starting') if busy else ''
-        self.mirror_button.setText('正在停止…' if state == 'stopping' else ('停止投屏' if busy else '启动投屏'))
-        self.mirror_button.setEnabled((usable or busy) and state != 'stopping')
+        text = '正在停止…' if state == 'stopping' else ('停止投屏' if busy else '启动投屏')
+        enabled = (usable or busy) and state != 'stopping'
+        self.mirror_button.setText(text)
+        self.mirror_button.setEnabled(enabled)
+        if self.mirror_button_extra is not None:
+            self.mirror_button_extra.setText(text)
+            self.mirror_button_extra.setEnabled(enabled)
         for button in (self.read_info, self.install_button, self.capture_button):
             button.setEnabled(usable and not self._jobs)
         embedded = bool(busy and getattr(self._session, 'mode', '') == 'embedded' and state == 'streaming')
         self.input_panel.bind(self._session if embedded else None)
         self.home.setEnabled(embedded)
         self.back.setEnabled(embedded)
+        self.wake_button.setEnabled(embedded and not self._jobs)
         try:
             network = bool(device and self.service.endpoint(device.serial))
         except ValueError:
             network = False
         self.disconnect_button.setEnabled(usable and network and not busy and not self._jobs)
+        self.uitest_release_button.setEnabled(
+            bool(usable and device.platform == 'harmony' and not busy and not self._jobs))
         recording = self._recording is not None
         self.record_button.setText('正在保存…' if self._record_stopping else ('停止录屏' if recording else '开始录屏…'))
         self.record_button.setEnabled(not self._record_stopping and (recording or
@@ -586,6 +647,10 @@ class DeviceMirrorPanel(QWidget):
         elif event.state == 'external_window':
             self.canvas.clear('Android 投屏已在独立 scrcpy 窗口打开。请在该窗口操作设备；停止按钮会关闭本会话。')
         self._update_actions()
+        # 失败是随 state 事件送到的（随后的 error 事件到达时会话已摘），在这里接
+        if event.state == 'failed' and (getattr(event, 'reason', '') == REASON_UITEST_OCCUPIED
+                                        or is_uitest_occupied_message(event.message)):
+            self._offer_uitest_release(event)
 
     def _paint_frame(self):
         with self._frame_lock:
@@ -596,7 +661,6 @@ class DeviceMirrorPanel(QWidget):
                     self.canvas.set_frame(frame)
                 if (identity == self._record_session_id and self._recording is not None
                         and hasattr(self._recording, 'update_frame')):
-                    from PyQt6.QtGui import QImage
                     image = QImage(frame.rgb, frame.width, frame.height, frame.stride, QImage.Format.Format_RGB888).copy()
                     self._recording.update_frame(image)
                 self._update_actions()
@@ -612,25 +676,114 @@ class DeviceMirrorPanel(QWidget):
             except Exception as exc:
                 self.status.setText(str(exc))
 
+    def _offer_uitest_release(self, event):
+        """投屏因为设备 UITest 被占用没起来：问一次要不要强制结束后重试。
+
+        刚强制释放过、自动重试还是被拦（占用方立刻又把进程起回来了）就不再连着弹
+        第二个确认框——状态栏的报错文字里已经有「强制释放设备」的指引。
+        """
+        if time.monotonic() - self._uitest_retried_at < _UITEST_REPROMPT_SECONDS:
+            return
+        self.release_uitest(retry=True)
+        self.status.setText(event.message)  # 报错文字留着：取消确认后它还指得出「强制释放设备」
+
+    def release_uitest(self, *, retry=False):
+        """结束设备上占用 UITest 的进程；``retry`` 为真时结束后接着启动投屏。
+
+        投屏与 AI 测试（hypium）、DevEco 的投屏 / Profiler、应用的自动化测试不能同时
+        使用设备的 uitest，而这些进程不会自己退出（宿主关了，设备上的还在）。占用导致
+        启动失败时自动走一遍；也可以随时手动点「强制释放设备…」。
+        """
+        device = self.current_device()
+        if (self._closed or not device or device.state != 'device' or device.platform != 'harmony'
+                or self._session or self._jobs):
+            return
+        self.status.setText('正在检查设备 UITest 占用：' + device.serial)
+
+        def checked(daemons):
+            if daemons and self._confirm_uitest_release(device, daemons, retry=retry):
+                self._stop_uitest(device, daemons, retry=retry)
+            elif not daemons:
+                if retry:
+                    self.start_mirror()
+                else:
+                    self.status.setText('设备上没有占用 UITest 的进程：' + device.serial)
+
+        self._job(lambda: list_uitest_daemons(self.service, device), checked)
+
+    def _confirm_uitest_release(self, device, daemons, *, retry):
+        """列出占用进程请用户确认：强制结束会中断正在跑的测试或别的投屏。"""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle('设备 UITest 被占用')
+        box.setText(f'{device.serial} 上的 UITest 正被这些进程占用，投屏与它们不能同时运行：')
+        box.setInformativeText(
+            '\n'.join('• ' + daemon.description for daemon in daemons[:8])
+            + ('\n…' if len(daemons) > 8 else '')
+            + ('\n\n以 ' + WORKNODE_EXTENSION_PREFIX + '… 开头的，是 WorkNode 自己上一次投屏没退干净留下的。'
+               if any(daemon.extension.startswith(WORKNODE_EXTENSION_PREFIX) for daemon in daemons) else '')
+            + '\n\n这些进程不会自己退出（上一次 AI 测试或 DevEco 留下的会一直占着）。'
+            + ('强制结束后启动投屏？' if retry else '强制结束这些进程？')
+            + '正在进行的 UI 测试或 DevEco 投屏会被中断。')
+        accept = box.addButton('强制结束并启动投屏' if retry else '强制结束',
+                               QMessageBox.ButtonRole.AcceptRole)
+        box.addButton('取消', QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        return box.clickedButton() is accept
+
+    def _stop_uitest(self, device, daemons, *, retry):
+        self.status.setText('正在结束设备上的 UITest 进程：' + device.serial)
+
+        def stopped(result):
+            if result.remaining:
+                self.status.setText('没能全部结束，设备上还占着：'
+                                    + '；'.join(daemon.description for daemon in result.remaining))
+                return
+            self.status.setText(f'已结束 {len(result.stopped)} 个占用 UITest 的进程（'
+                                + '、'.join(daemon.description for daemon in result.stopped) + '）'
+                                + ('，正在启动投屏' if retry else ''))
+            if retry:
+                self._uitest_retried_at = time.monotonic()
+                self.start_mirror()
+
+        self._job(lambda: free_device_uitest(self.service, device, daemons), stopped)
+
+    def wake_unlock(self):
+        session, device = self._session, self.current_device()
+        if not (session and device and session.device.key == device.key):
+            return
+        self.status.setText('正在唤醒并解锁：' + device.serial)
+        self._job(session.wake_unlock, lambda message: self.status.setText(message + ' · ' + device.serial))
+
     def capture(self):
         device = self.current_device()
         if not device:
             return
         initial = Path(self._workspace or str(Path.home())) / ('device-' + datetime.now().strftime('%Y%m%d-%H%M%S') + '.png')
-        path, _ = QFileDialog.getSaveFileName(self, '保存设备截图', str(initial), 'PNG (*.png)')
-        if not path:
-            return
         session = self._session
+        owner = self._workspace or 'device-manager'
         def capture():
-            if session and session.device.key == device.key:
-                session.screenshot(path)
-                return path
-            lease = self.service.acquire(device, self._workspace or 'device-manager', 'screenshot')
-            try:
-                return self.service.screenshot(device, path)
-            finally:
-                self.service.release(lease)
-        self._job(capture, lambda result: self.status.setText('截图已保存：' + str(result)))
+            with tempfile.TemporaryDirectory(prefix='worknode-screenshot-') as temporary:
+                path = str(Path(temporary) / 'screenshot.png')
+                if session and session.device.key == device.key:
+                    session.screenshot(path)
+                else:
+                    lease = self.service.acquire(device, owner, 'screenshot')
+                    try:
+                        self.service.screenshot(device, path)
+                    finally:
+                        self.service.release(lease)
+                image = QImage(path)
+                if image.isNull():
+                    raise ValueError('设备未返回有效截图')
+                return image
+        def show(image):
+            dialog = ScreenshotDialog(image, device.name or device.serial, initial, self)
+            dialog.saved.connect(lambda path: self.status.setText('截图已保存：' + path))
+            dialog.show()
+            self.status.setText('截图已就绪，可在预览窗口保存或复制。')
+        self.status.setText('正在截取设备画面…')
+        self._job(capture, show)
 
     def start_recording(self):
         device = self.current_device()

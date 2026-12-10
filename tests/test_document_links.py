@@ -165,6 +165,24 @@ class DocumentLinkTests(unittest.TestCase):
         self.assertTrue(PreviewLinkPage.consume_rejected_link_load(fake))
         self.assertFalse(PreviewLinkPage.consume_rejected_link_load(fake))
 
+    def test_console_errors_name_their_source_and_line(self):
+        # 默认只打印 `js: <message>`：真机反复出现 "Unexpected token '.'" 却定位不到脚本
+        from PyQt6.QtWebEngineCore import QWebEnginePage
+        from ui.preview_link_page import console_error_text
+        for source_id, expected in (('', 'about:blank'),
+                                    ('data:text/html;charset=UTF-8,%3Chtml', 'page(setHtml)'),
+                                    ('file:///C:/Temp/worknode_aiout_abc.html', 'worknode_aiout_abc.html')):
+            with self.subTest(source_id=source_id):
+                self.assertEqual(console_error_text("Uncaught SyntaxError: Unexpected token '.'", 3, source_id),
+                                 "js: Uncaught SyntaxError: Unexpected token '.'  (@%s:3)" % expected)
+        # 错误级经 qWarning 输出（与 Qt 默认实现同一通道，控制台里仍是 `js:` 开头）；
+        # Chromium 把 runJavaScript 片段的错误记在页面名下，行号是片段内的行
+        with patch('ui.preview_link_page.qWarning') as warn:
+            PreviewLinkPage.javaScriptConsoleMessage(
+                object(), QWebEnginePage.JavaScriptConsoleMessageLevel.ErrorMessageLevel, 'boom', 7,
+                'data:text/html;charset=UTF-8,%3Chtml')
+            warn.assert_called_once_with('js: boom  (@page(setHtml):7)')
+
     def test_rejected_native_navigation_keeps_the_existing_renderer_ready(self):
         page = SimpleNamespace(consume_rejected_link_load=Mock(return_value=True), runJavaScript=Mock())
         view = SimpleNamespace(web=SimpleNamespace(page=lambda: page), _load_count=1, _page_ready=False,

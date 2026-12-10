@@ -98,6 +98,9 @@ def inherit_parent_config(project_dir: str, parent_dir: str | None = None) -> Pa
         raise ValueError('父项目不可用：' + str(parent))
     source = _read(parent / '.worknode/settings.yaml')
     source.pop(_META, None)
+    if source.get('project_context'):
+        from core.ai_module.project_context import rebase_context
+        source['project_context'] = rebase_context(source['project_context'], parent)
     # Available connections are global; activating one is a project decision.
     source['mcp_servers'] = []
     source['selected_mcp_servers'] = []

@@ -1,0 +1,65 @@
+<!--
+  ~ Copyright (C) 2024 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<!--
+The gca-core.xml plugin fragment extracts just the subset of functionality of ij-platform
+so that it can be reused in Android Studio's build of GCA. This plugin fragment is included
+by both Android Studio's GCA build and the regular GCA build published to Jetbrains repository.
+-->
+<idea-plugin>
+  <extensions defaultExtensionNs="com.android.sml">
+    <model implementation="com.google.tools.intellij.aiplugin.AiPluginModelProvider"/>
+    <feedbackSubmitter implementation="com.google.tools.intellij.aiplugin.feedback.AiPluginFeedbackSubmitter"/>
+    <quotaUiController implementation="com.google.tools.intellij.aiplugin.quota.UserQuotaUiController"/>
+  </extensions>
+
+  <extensions defaultExtensionNs="com.google.studiobot.agentsdk.models">
+    <modelApiProvider implementation="com.google.tools.intellij.aiplugin.CCPAModelApiProvider"/>
+  </extensions>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <applicationService serviceImplementation="com.google.tools.intellij.aiplugin.oauth.AiPluginLoginService"/>
+    <applicationService serviceInterface="com.google.tools.intellij.aiplugin.AiPluginApi"
+                        serviceImplementation="com.google.tools.intellij.aiplugin.AiPluginCloudCodePrivateApi"/>
+    <applicationService serviceInterface="com.google.tools.intellij.aiplugin.AiPluginCompletionIndexCounter"
+                        serviceImplementation="com.google.tools.intellij.aiplugin.AiPluginCompletionIndexCounterImpl"/>
+    <applicationService
+      serviceInterface="com.google.tools.intellij.aiplugin.experimentation.ExperimentationFlagsService"
+      serviceImplementation="com.google.tools.intellij.aiplugin.experimentation.ExperimentationFlagsServiceImpl"/>
+    <applicationService serviceInterface="com.google.tools.intellij.aiplugin.CaicProjectService"
+                        serviceImplementation="com.google.tools.intellij.aiplugin.CaicProjectServiceImpl"/>
+    <notificationGroup id="com.google.tools.intellij.aiplugin.general" displayType="BALLOON"
+                       bundle="messages.SmlIjBundle" key="aiplugin.notification.group.general" />
+    <notificationGroup id="com.google.tools.intellij.aiplugin.feedback" displayType="BALLOON"
+                       bundle="messages.SmlIjBundle" key="aiplugin.notification.group.feedback" />
+    <notificationGroup id="com.google.tools.intellij.aiplugin.analytics" displayType="BALLOON"
+                       bundle="messages.SmlIjBundle" key="aiplugin.notification.group.analytics" />
+    <notificationGroup id="com.google.tools.intellij.aiplugin.hats" displayType="BALLOON"
+                       bundle="messages.SmlIjBundle" key="aiplugin.notification.group.hats" />
+    <notificationGroup id="com.google.tools.intellij.aiplugin.login" displayType="BALLOON"
+                       bundle="messages.SmlIjBundle" key="aiplugin.notification.group.login" />
+    <notificationGroup id="com.google.tools.intellij.aiplugin.recitation" displayType="BALLOON"
+                       bundle="messages.SmlIjBundle" key="aiplugin.notification.group.recitation" />
+    <notificationGroup id="com.google.tools.intellij.aiplugin.license" displayType="STICKY_BALLOON"
+                       bundle="messages.SmlIjBundle" key="aiplugin.notification.group.license" />
+    <postStartupActivity implementation="com.google.tools.intellij.aiplugin.enterprise.controls.AdminControlsStartupActivity"/>
+    <applicationInitializedListener implementation="com.google.tools.intellij.aiplugin.quota.UserQuotaInitializationListener"/>
+  </extensions>
+
+  <extensionPoints>
+    <extensionPoint qualifiedName="com.google.tools.ij.aiplugin.metricsIdeNameProvider"
+                    interface="com.google.tools.intellij.aiplugin.analytics.MetricsIdeNameProvider"/>
+  </extensionPoints>
+</idea-plugin>

@@ -1,21 +1,27 @@
 """Parameter settings and content editing for an existing fence plugin."""
 from dataclasses import dataclass
-from pathlib import Path
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QComboBox, QDialog, QDialogButtonBox, QLabel, QLineEdit, QPlainTextEdit,
-    QScrollArea, QTabWidget, QVBoxLayout, QWidget,
+    QPushButton, QScrollArea, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from core.md_plugins.editing import (
     flowchart_directions, plugin_body, plugin_source, update_flowchart_direction, update_plugin,
 )
 from core.md_plugins.params import parse_info_rest
-from core.md_plugins.lesson import BUILD_MODES, DEFAULT_BUILD_MODE, lesson_variables
+from core.md_plugins.lesson import BUILTIN_PARAMETERS, lesson_entry, lesson_parameters, lesson_variables
 from core.md_plugins.plugin import get
 from core.md_plugins.templates import template_for
 from core.md_plugins.content_parameters import content_parameter_names
+from core.md_plugins.web import address_scheme, parse_web
+
+
+def _default_tester(parent):
+    """web「测试请求」面板的默认工厂（惰性 import：其它插件不碰 HTTP 执行器，第一次点测试才建）。"""
+    from .web_request_tester import WebRequestTester
+    return WebRequestTester(parent)
 
 
 @dataclass(frozen=True)
@@ -30,6 +36,7 @@ class ParameterField:
 
 
 _OUTPUT = ParameterField('output', '输出文件路径', '可留空；路径相对项目目录')
+_TAG = ParameterField('tag', '常用命令标签', '可留空；在 lesson 标题栏显示快捷执行按钮')
 _NAME = ParameterField('name', '流水线名称', required=True)
 _TASK = ParameterField('task', '归属任务标题', '留空时自动判断所属任务')
 _PATH = ParameterField('path', '文件路径', '例如 .worknode/output/report.md', required=True)
@@ -37,13 +44,13 @@ _SHOW_TITLE = ParameterField('show_title', '显示标题', choices=(True, False)
 _LESSON_PROJECT = ParameterField(
     'param', '项目目录（替换 {{project}}）', '留空使用当前项目；也可填相对目录，例如 example_auto',
 )
-_LESSON_BUILD_MODE = ParameterField('build_mode', '编译模式', '默认（' + DEFAULT_BUILD_MODE + '）', choices=BUILD_MODES)
-_LESSON_FIELDS = {field.key: field for field in (_LESSON_PROJECT, _LESSON_BUILD_MODE)}
+# build_mode / device 等下拉参数的声明在 core.md_plugins.lesson（内置表 + 经验 front matter）。
+_LESSON_FIELDS = {'param': _LESSON_PROJECT}
 _CONTAINER_LABELS = (('queue', '队列 · 先进先出'), ('stack', '栈 · 后进先出'), ('list', '列表 · 按序遍历'))
 PARAMETER_FIELDS = {
-    'gitbash': (_OUTPUT,),
-    'wsl': (_OUTPUT,),
-    'powershell': (_OUTPUT,),
+    'gitbash': (_TAG, _OUTPUT),
+    'wsl': (_TAG, _OUTPUT),
+    'powershell': (_TAG, _OUTPUT),
     'tasklist': (ParameterField('name', '任务列表标题'),),
     'flowchart': (
         ParameterField('name', '流水线名称'),
@@ -58,8 +65,29 @@ PARAMETER_FIELDS = {
         ParameterField('concurrency', '并发数', '留空沿用模板'),
     ),
     'flow_status': (_NAME, _TASK),
+    # 下拉框的第一项（placeholder）= 不写这个参数；地址自带协议时「协议」自动跟着走（见 _sync_web_protocol）
+    'web': (
+        ParameterField('protocol', '协议', '跟随地址', choices=('http', 'https')),
+        ParameterField('method', '方法', '默认（GET）', choices=('GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS')),
+        ParameterField('address', '地址（完整的 URL，或 IP:端口/路径）', required=True),
+        ParameterField('headers', '请求头（每行一个「名称: 值」）', multiline=True),
+        ParameterField('timeout', '超时（秒）', '默认 30'),
+        ParameterField('verify', 'https 校验证书', '默认（校验）', choices=(True, False)),
+        ParameterField('redirects', '跟随跳转', '默认（跟随）', choices=(True, False)),
+        ParameterField('proxy', '走系统代理', '默认（直连）', choices=(True, False)),
+        ParameterField('format', '响应格式', '默认（按 Content-Type 判断）', choices=('auto', 'json', 'csv', 'text')),
+        ParameterField('select', '只显示哪一部分（JSONPath）', '如 $.data'),
+        ParameterField('fields', '输出字段（每行一个「标签: JSONPath」）', multiline=True),
+        ParameterField('layout', '输出版式', '默认（表格）', choices=('table', 'list', 'custom'),
+                       choice_labels=(('table', '表格'), ('list', '逐条'), ('custom', '自定义'))),
+        ParameterField('template', '条目模板（自定义版式：每条记录照这几行输出，用 {{标签}} 引用输出字段；每行一条）',
+                       '例如：- {{标签}}（{{另一个标签}}）', multiline=True),
+        ParameterField('cell_width', '表格单元最宽多少列', '默认 40（汉字算 2）；0 = 不截断'),
+        ParameterField('output', '响应体另存为', '项目内相对路径，如 .worknode/output/comments.json；留空不另存'),
+        ParameterField('name', '显示名称（写在块标题里）'),
+    ),
     'lesson': (
-        ParameterField('name', '经验名称', '经验库中的 .md 文件名', required=True),
+        ParameterField('name', '经验名称', '经验库里的同名文件夹（文件夹里放同名 .md）', required=True),
         _LESSON_PROJECT,
     ),
     'output': (_PATH, _SHOW_TITLE),
@@ -75,12 +103,14 @@ PARAMETER_FIELDS = {
 
 
 class PluginEditDialog(QDialog):
-    def __init__(self, raw, save_callback, parent=None, *, edit_content=False, lesson_path='', section=''):
+    def __init__(self, raw, save_callback, parent=None, *, edit_content=False, lesson_path='', section='',
+                 tester_factory=None):
         super().__init__(parent)
         match = plugin_source(raw)
         self.raw = raw
         self.params, _ = parse_info_rest(match['args'])
         self.save_callback = save_callback
+        self._tester, self._tester_factory = None, tester_factory or _default_tester
         template = template_for(match['info'])
         self.plugin_name = template.name if template else get(match['info']).name
         self.setWindowTitle(('修改插件内容' if edit_content else '插件设置') + ' · ' + match['info'])
@@ -159,6 +189,17 @@ class PluginEditDialog(QDialog):
         self.tabs.addTab(self.body_edit, '围栏正文' if self.plugin_name == 'loop' else '内容')
         self.tabs.setCurrentIndex(1 if content_error or (edit_content and section != 'prompt') else 0)
         layout.addWidget(self.tabs, 1)
+        if self.plugin_name == 'web':
+            # 标签栏右上角常驻「🧪 测试请求」：按当前输入（含没保存的改动）真发一次，结果占「测试结果」页
+            self.test_btn = QPushButton('🧪 测试请求')
+            self.test_btn.setMinimumHeight(32)
+            self.test_btn.setToolTip(
+                '按当前填的参数真发一次，结果显示在「测试结果」页（不会保存修改；POST 等会真的执行）')
+            self.test_btn.clicked.connect(self._test_request)
+            self.tabs.setCornerWidget(self.test_btn, Qt.Corner.TopRightCorner)
+            for widget in self.inputs.values():
+                changed = (widget.currentIndexChanged if isinstance(widget, QComboBox) else widget.textChanged)
+                changed.connect(self._sync_web_protocol)
         self.error = QLabel(content_error)
         self.error.setWordWrap(True)
         self.error.setTextFormat(Qt.TextFormat.PlainText)
@@ -207,13 +248,20 @@ class PluginEditDialog(QDialog):
     def _refresh_lesson_parameters(self):
         name = self.inputs['name'].text().strip()
         content = None
-        notice = '根据模板变量自动编号；{{lesson_dir}} 由系统填写。'
+        declared = {}
+        notice = '根据模板变量自动编号；{{lesson_dir}}（本经验的文件夹）和 {{library_dir}}（经验库根目录）由系统填写。'
         try:
             if not self._lesson_path:
                 raise ValueError('未配置经验库路径')
-            content = (Path(self._lesson_path) / (name + '.md')).read_text(encoding='utf-8-sig')
+            with open(lesson_entry(self._lesson_path, name), encoding='utf-8-sig') as source:
+                content = source.read()
+            declared = lesson_parameters(content)
         except (OSError, ValueError) as exc:
-            notice = f'无法读取经验模板：{exc}。当前显示已保存参数及项目目录。'
+            if content is None:
+                notice = f'无法读取经验模板：{exc}。当前显示已保存参数及项目目录。'
+            else:
+                # 经验自己的参数声明写坏了：参数仍可编辑，只是退回普通文本框。
+                notice += f'\n经验参数声明无法读取：{exc}。'
 
         # Reuse controls when changing lesson names, retaining both unsaved
         # values and their original comparison baseline (including list/bool).
@@ -227,20 +275,32 @@ class PluginEditDialog(QDialog):
         project_key = 'project' if 'project' in self.params and 'param' not in self.params else 'param'
         variables = lesson_variables(content) if content is not None else ('project',)
         keys = dict.fromkeys(project_key if key == 'project' else key for key in variables if key != 'name')
-        keys.update(dict.fromkeys(key for key in self.params if key not in ('name', 'lesson_dir')))
+        # 经验 front matter 里声明的参数排在最前、按声明顺序（内置声明不参与）。
+        declared_first = [key for key in declared if key not in BUILTIN_PARAMETERS and key in keys]
+        keys = dict.fromkeys(declared_first + [key for key in keys if key not in declared_first])
+        keys.update(dict.fromkeys(key for key in self.params if key not in ('name', 'lesson_dir', 'library_dir')))
         for number, key in enumerate(keys, 1):
-            field = _LESSON_FIELDS.get(key) or ParameterField(
+            # 经验 front matter 的声明（LessonParameter 与 ParameterField 同名属性）
+            # 决定画下拉框还是多行框；未声明的变量是普通文本框。
+            field = _LESSON_FIELDS.get(key) or declared.get(key) or ParameterField(
                 key, key + '（替换 {{' + key + '}}）', '填写 ' + key + ' 的值')
             self.fields[key] = field
             if key not in self._lesson_controls:
                 label, widget = self._add_parameter(self._lesson_form, field, self.params.get(key))
-                self._lesson_controls[key] = label, widget, self.initial[key]
+                self._lesson_controls[key] = label, widget, self.initial[key], field
             else:
-                label, widget, initial = self._lesson_controls[key]
+                label, widget, initial, built = self._lesson_controls[key]
+                if built != field:
+                    # 同名变量在两个经验里的声明不同（下拉选项 / 多行 / 标签变了）：
+                    # 按新声明重建控件，未保存的输入带过去，比较基线仍是已保存值。
+                    unsaved = self._input_value(widget)
+                    label, widget = self._add_parameter(self._lesson_form, field, self.params.get(key))
+                    self._set_input_value(widget, unsaved)
+                    self._lesson_controls[key] = label, widget, initial, field
                 self.inputs[key], self.initial[key] = widget, initial
                 self._lesson_form.addWidget(label)
                 self._lesson_form.addWidget(widget)
-            label.setText(f'参数 {number} · {field.label}')
+            label.setText(f'参数 {number} · {field.label}' + ('（必填）' if field.required else ''))
             label.setObjectName('lessonParameterLabel_' + key)
             label.show()
             widget.show()
@@ -274,6 +334,15 @@ class PluginEditDialog(QDialog):
         return widget
 
     @staticmethod
+    def _set_input_value(widget, value):
+        if isinstance(widget, QComboBox):
+            widget.setCurrentIndex(max(0, widget.findData(value)))
+        elif isinstance(widget, QPlainTextEdit):
+            widget.setPlainText('\n'.join(value) if isinstance(value, list) else str(value or ''))
+        else:
+            widget.setText(str(value) if value is not None else '')
+
+    @staticmethod
     def _input_value(widget):
         if isinstance(widget, QComboBox):
             return widget.currentData()
@@ -284,7 +353,8 @@ class PluginEditDialog(QDialog):
     def updated_source(self):
         return self._updated_source(use_content_settings=self.tabs.currentIndex() == 0)
 
-    def _updated_source(self, *, use_content_settings):
+    def _collected(self):
+        """当前输入对应的 (参数, 正文)：没改过的参数保持原值，改空的删掉；必填没填报错。"""
         params = dict(self.params)
         for key, widget in self.inputs.items():
             value = self._input_value(widget)
@@ -299,7 +369,10 @@ class PluginEditDialog(QDialog):
         for key, field in self.fields.items():
             if field.required and not str(params.get(key, '')).strip():
                 raise ValueError('请填写' + field.label)
-        body = self.body_edit.toPlainText()
+        return params, self.body_edit.toPlainText()
+
+    def _updated_source(self, *, use_content_settings):
+        params, body = self._collected()
         if self.plugin_name == 'flowchart' and self._input_value(self.inputs['direction']) != self.initial['direction']:
             body = update_flowchart_direction(body, params.get('direction'))
         updated = update_plugin(self.raw, params, body)
@@ -311,7 +384,52 @@ class PluginEditDialog(QDialog):
         if self.plugin_name == 'loopref':
             from core.md_plugins.loop_reference import reference_args
             reference_args(params)
+        if self.plugin_name == 'web':
+            parse_web(body, params)          # 参数写错不落盘（与 loop 一致）：原因显示在窗口底部
         return updated
+
+    # ---- web 插件：测试请求（按当前输入真发一次，调试通不通 / 解析配置）----
+
+    def _sync_web_protocol(self, *_):
+        """地址里写了 https:// / http:// 时「协议」下拉跟着改（插件要求两者一致）；
+        没显式选过协议（跟随地址）或下拉里没有的协议不动。"""
+        combo, address = self.inputs.get('protocol'), self.inputs.get('address')
+        scheme = address_scheme(address.text()) if address is not None else ''
+        if (scheme and isinstance(combo, QComboBox) and combo.findData(scheme) >= 0
+                and combo.currentData() not in (None, scheme)):
+            combo.setCurrentIndex(combo.findData(scheme))
+
+    def _test_request(self):
+        """「🧪 测试请求」：按当前输入真发一次；在飞时按钮是「⏹ 停止」。"""
+        tester = self._tester_page()
+        if tester.is_busy():
+            tester.stop()
+            return
+        self.tabs.setCurrentWidget(tester)
+        try:
+            params, body = self._collected()
+            request = parse_web(body, params)
+        except ValueError as exc:
+            tester.show_error(str(exc))     # 参数写错了：不发请求，把原因摆出来
+            return
+        tester.start(request)
+
+    def _tester_page(self):
+        """测试面板（惰性创建）：建好即作为「测试结果」标签页。"""
+        if self._tester is None:
+            tester = self._tester = self._tester_factory(self)
+            tester.busy_changed.connect(self._test_busy)
+            tester.layout().setContentsMargins(12, 12, 12, 12)
+            self.tabs.addTab(tester, '测试结果')
+        return self._tester
+
+    def _test_busy(self, busy):
+        self.test_btn.setText('⏹ 停止' if busy else '🧪 测试请求')
+
+    def done(self, result):
+        if self._tester is not None:
+            self._tester.shutdown()         # 关对话框时不留还在发的测试请求
+        super().done(result)
 
     def save(self):
         try:

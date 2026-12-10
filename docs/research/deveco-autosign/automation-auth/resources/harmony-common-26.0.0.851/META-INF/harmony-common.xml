@@ -1,0 +1,9 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <groupConfigurable id="devecolab" weight="1"
+                           bundle="messages.HarmonyCommonOptions"
+                           descriptionKey="configurable.group.devecolab.settings.description"
+                           displayNameKey="configurable.group.devecolab.settings.display.name"/>
+        <applicationService serviceImplementation="com.huawei.common.setting.DevEcoSettingsApi"/>
+    </extensions>
+</idea-plugin>

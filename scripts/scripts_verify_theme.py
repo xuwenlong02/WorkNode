@@ -100,8 +100,8 @@ for st in ("ok", "warn", "err", "info", "idle"):
 L, D = theme.THEMES["light"], theme.THEMES["dark"]
 assert L.window_bg and L.window_bg in qss_light, "light.window_bg 未落 QSS"
 assert D.window_bg and D.window_bg in qss_dark, "dark.window_bg 未落 QSS"
-assert L.accent == "#4f46e5" and "#4f46e5" in qss_light, "light 主色应为靛蓝 #4f46e5"
-assert D.accent == "#6366f1" and "#6366f1" in qss_dark, "dark 主色应为靛蓝 #6366f1"
+assert L.accent == "#0e6e8c" and "#0e6e8c" in qss_light, "light 主色应为石油蓝 #0e6e8c"
+assert D.accent == "#3bb0c4" and "#3bb0c4" in qss_dark, "dark 主色应为石油蓝 #3bb0c4"
 assert L.card_border in qss_light, "light.card_border 未落 QSS"
 assert "#1a1b26" in qss_dark, "dark 背景 #1a1b26 未落 QSS"
 
@@ -154,7 +154,7 @@ assert app.palette is not None and app.stylesheet is not None
 # 再切一次 light：style 不应重复设置
 theme.apply_theme(app, "light")
 assert app.style_calls == 1, "重复 apply_theme 不应重设 Fusion"
-assert app.stylesheet and "#4f46e5" in app.stylesheet
+assert app.stylesheet and "#0e6e8c" in app.stylesheet
 
 # 持久化：persist=True 应写入 settings.json
 theme.apply_theme(app, "dark", persist=True)

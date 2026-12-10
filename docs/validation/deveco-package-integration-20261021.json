@@ -1,0 +1,42 @@
+{
+  "plugin_ids": [
+    "deveco"
+  ],
+  "provider_registered": true,
+  "isolated_archive_import": true,
+  "docs_exit_code": 0,
+  "docs_output_chars": 304,
+  "docs_log": "E:\\WorkBuddy\\.worknode\\output\\task_4fcc59bd8d554e87aea9b92921331097_0.log",
+  "package": "E:\\WorkBuddy\\.worknode\\output\\mcp\\deveco-0.1.0.zip",
+  "sha256": "06a9f7adae161f4c90019a4639e338df1e70f53d7819ba22c1e0d301e48bfe4a",
+  "file_count": 16,
+  "new_package_environment_tests": 10,
+  "provider_adapter_tool_environment_tests": 52,
+  "skipped_native_opencode": 5,
+  "ui_configuration_package_tests": 39,
+  "native_contract": {
+    "adapter": "worknode-deveco 0.1.0",
+    "model_request": false,
+    "device_operation": false,
+    "health": {
+      "healthy": true,
+      "version": "0.2.4"
+    },
+    "openapi_sha256": "20be318ab017dbf08cc6b065523378fedc2f551792a599d7c764f30af9810801",
+    "paths": 164,
+    "contract_verified": true,
+    "authentication_enforced": true,
+    "unicode_directory": true,
+    "session_read": true,
+    "rename": true,
+    "fork": true,
+    "abort_idle": true,
+    "sse_session_created": true,
+    "host_mcp_connected": true,
+    "sessions_deleted": true,
+    "owned_process_reaped": true
+  },
+  "model_request": false,
+  "device_operation": false,
+  "sdk_build": false
+}

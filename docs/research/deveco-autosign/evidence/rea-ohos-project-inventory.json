@@ -1,0 +1,116 @@
+{
+  "evidence_id": "ev_cb80e74fdfd46d95cb388e0af0170c9466d37b7dd6a7d48de656b5db092e25e1",
+  "subject": {
+    "name": "project-mgmt-26.0.0.851.jar",
+    "digest": {
+      "sha256": "dbb930865c0779a39009fdb1b14c7dd1463e8b0b1834e57a644349509187ca7d"
+    },
+    "local_path": "D:/ProgramData/DevEco Studio/plugins/openharmony/lib/project-mgmt-26.0.0.851.jar",
+    "format": "zip",
+    "architecture": null
+  },
+  "provider": {
+    "id": "rea-analysis-view",
+    "name": "REA analysis view projection",
+    "version": "1"
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.analysis-view",
+  "operation": "inspect_analysis_view",
+  "parameters": {
+    "parent_evidence_id": "ev_60d6adb85d13fddeada4d03aa547f8871d94730b4f797b5171db276b12109d73",
+    "view": {
+      "kind": "summary"
+    }
+  },
+  "raw_result": null,
+  "normalized_result": {
+    "kind": "summary",
+    "view": {
+      "kind": "summary"
+    },
+    "parent_evidence_id": "ev_60d6adb85d13fddeada4d03aa547f8871d94730b4f797b5171db276b12109d73",
+    "parent_operation": "inspect_artifact",
+    "parent_digest": "60d6adb85d13fddeada4d03aa547f8871d94730b4f797b5171db276b12109d73",
+    "view_digest": "6e10dac0516f736471433825b12ac61a5aff1ae2fe903df5075c31cc9a6167f1",
+    "artifact": {
+      "path": "D:/ProgramData/DevEco Studio/plugins/openharmony/lib/project-mgmt-26.0.0.851.jar",
+      "sha256": "dbb930865c0779a39009fdb1b14c7dd1463e8b0b1834e57a644349509187ca7d"
+    },
+    "coverage": {
+      "status": "complete-within-view",
+      "examined": 3809,
+      "total": 3809,
+      "next_offset": null,
+      "exhausted": true
+    },
+    "limitations": [
+      "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+      "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+    ],
+    "unknowns": [
+      "Inventory does not establish application runtime behavior or complete format-specific analysis."
+    ],
+    "summary": {
+      "manifest": {
+        "manifest_id": "agm_8af6c05a8a033bb320b30f6d023b06acaffe99954cc698994ea0e103a4224dda",
+        "root_artifact_id": "art_7fb934131212bc9f6b741bef34a1b859ed74d380fdec303c7fd55d5b68e38c92",
+        "root_sha256": "dbb930865c0779a39009fdb1b14c7dd1463e8b0b1834e57a644349509187ca7d",
+        "root_format": "zip",
+        "graph_sha256": "b3fdcce7e58dcf3e24b9a137959346c359c5aba290ba5ea16976f5534407e1b3",
+        "node_count": 1268,
+        "occurrence_count": 1271,
+        "edge_count": 1270
+      },
+      "available_counts": {
+        "nodes": 1268,
+        "occurrences": 1271,
+        "edges": 1270,
+        "integrity_contradictions": 0
+      },
+      "observed_entry_kind_counts": {
+        "file": 1108,
+        "directory": 163,
+        "symlink": 0,
+        "slice": 0
+      },
+      "source_complete": true,
+      "inventory_evidence_ids": [
+        "ev_320cbd84ec1801b72c6893d6fbec62d70b6431a48286880d5ad8c3a49750568a"
+      ],
+      "inspection": {
+        "coverage": {
+          "status": "complete-within-substeps",
+          "substeps_completed": 1,
+          "observations_retained": 1,
+          "observations_omitted": 0,
+          "hypotheses_retained": 0,
+          "hypotheses_omitted": 0,
+          "unexplored_branches_retained": 0,
+          "unexplored_branches_omitted": 0,
+          "next_probes_retained": 0,
+          "next_probes_omitted": 0
+        },
+        "unexplored_branches": []
+      },
+      "limitation_count": 2
+    }
+  },
+  "confidence": "derived",
+  "authority": "shipped-artifact",
+  "environment": null,
+  "limitations": [
+    "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+    "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+  ],
+  "relationship_coverage": null,
+  "locations": [
+    {
+      "kind": "artifact-path",
+      "path": "D:/ProgramData/DevEco Studio/plugins/openharmony/lib/project-mgmt-26.0.0.851.jar"
+    }
+  ],
+  "evidence_links": [
+    "ev_60d6adb85d13fddeada4d03aa547f8871d94730b4f797b5171db276b12109d73"
+  ]
+}

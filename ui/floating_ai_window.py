@@ -6,10 +6,14 @@ from pathlib import Path
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTextEdit,
     QLabel, QSizePolicy, QApplication, QListWidget, QListWidgetItem, QComboBox,
-    QSlider,
+    QSlider, QMenu,
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QPoint, QSize, QMimeData, QPointF, QRectF
-from PyQt6.QtGui import QFont, QKeyEvent, QColor, QPalette, QPainter, QPainterPath, QPen
+from PyQt6.QtGui import (
+    QFont, QKeyEvent, QColor, QPalette, QPainter, QPainterPath, QPen, QTextCursor,
+)
+
+from ui.quick_prompts import QUICK_PROMPTS, prompt_groups
 
 # 粘贴超过该字符数即吞掉原文、发 long_paste 信号（宿主落盘为文件并回填路径行）。
 # 3000 字符 ≈ 1k+ token，直接进输入框既难编辑也会挤爆提示词预算。
@@ -209,6 +213,7 @@ class AIComposer(QWidget):
 
     # 信号
     execute_requested = pyqtSignal(str)  # 用户请求执行 AI
+    stop_requested = pyqtSignal()
     closed = pyqtSignal()  # 窗口关闭信号
     compress_requested = pyqtSignal()
     provider_changed = pyqtSignal(str)
@@ -225,6 +230,7 @@ class AIComposer(QWidget):
         self._floating = floating
         self._drag_pos: QPoint | None = None
         self._is_minimized = False
+        self._running = False
         # set_run_choices 填充期间不发 skills_applied/tools_applied（程序性勾选 ≠ 用户勾选）
         self._loading = False
         self._provider = 'claude'
@@ -573,12 +579,33 @@ class AIComposer(QWidget):
         self.clear_btn.clicked.connect(self.ai_prompt.clear)
         self.help_btn = QPushButton("命令帮助")
         self.help_btn.clicked.connect(self._show_help)
-        self.default_btn = QPushButton("示例提示")
-        self.default_btn.clicked.connect(self._insert_default_prompt)
-        for button in (self.clear_btn, self.help_btn, self.default_btn):
+        # 固定提示词：菜单里选一条，附加到输入内容末尾（已写的内容保留，可叠加多条）。
+        # 取代旧的「示例提示」——只有一句，而且会覆盖已经输入的内容。按钮文字保持 3 个字：
+        # 加上菜单自带的下拉箭头后与旧按钮同宽（72px），底部一行各状态下的最小宽度不变。
+        self._quick_prompts = ()
+        self._prompt_menu = QMenu(self)
+        self._prompt_menu.setToolTipsVisible(True)
+        self._prompt_menu.triggered.connect(self._on_quick_prompt)
+        self.set_quick_prompts()
+        self.prompt_btn = QPushButton("提示词")
+        self.prompt_btn.setMenu(self._prompt_menu)
+        self.prompt_btn.setToolTip(
+            "固定提示词：选一条附加到当前输入内容后面，已写的内容保留。\n"
+            "上半部分是场景（处理评审意见、按任务解决、中断后续做等），下半部分是附加要求，可以叠加在场景后面。")
+        for button in (self.clear_btn, self.help_btn, self.prompt_btn):
             button.setObjectName("quietAction")
             btn_layout.addWidget(button)
         btn_layout.addStretch()
+        self.append_target = QComboBox()
+        self.append_target.setMaximumWidth(180)
+        self.append_target.setToolTip('选择追加任务所属的执行')
+        self.append_target.hide()
+        btn_layout.addWidget(self.append_target)
+        self.stop_btn = QPushButton('⏹ 停止')
+        self.stop_btn.setObjectName('quietAction')
+        self.stop_btn.clicked.connect(self.stop_requested.emit)
+        self.stop_btn.hide()
+        btn_layout.addWidget(self.stop_btn)
         self.exec_btn = QPushButton("发送  ↗")
         self.exec_btn.setObjectName("primaryAction")
         self.exec_btn.setMinimumWidth(96)
@@ -751,24 +778,54 @@ class AIComposer(QWidget):
 
     # ===== 槽函数 =====
     def _on_execute(self):
-        """执行 AI 请求，然后关闭窗口"""
+        """发送后收起悬浮窗；之后可重新打开追加任务。"""
         text = self.ai_prompt.toPlainText().strip()
-        if self.exec_btn.isEnabled() and (text or getattr(self, '_execution_target', '')):
+        if self.exec_btn.isEnabled() and (text or (not self._running and getattr(self, '_execution_target', ''))):
             self.ai_prompt.clear()
-            if self._floating:
-                self.hide()
             self.execute_requested.emit(text)
             if self._floating:
-                self.closed.emit()
+                self._on_close()
+            else:
+                self.ai_prompt.setFocus()
+
+    def set_append_targets(self, targets):
+        selected = self.append_target.currentData()
+        self.append_target.clear()
+        for run_id, label in targets:
+            self.append_target.addItem(label, run_id)
+        index = self.append_target.findData(selected)
+        self.append_target.setCurrentIndex(index if index >= 0 else len(targets) - 1)
+        self.append_target.setVisible(len(targets) > 1)
+        locked = bool(targets)
+        for group in self._choice_groups.values():
+            group.setEnabled(not locked)
+        for widget in (self._provider_combo, self._model_refresh_btn, self._opencode_row,
+                       self._skills_btn, self._tools_btn, self.codegraph_cb, self.spec_review_cb):
+            widget.setEnabled(not locked)
+        self.use_task_cb.setEnabled(not locked and not getattr(self, '_execution_target', ''))
+        self.use_task_list_cb.setEnabled(not locked and not getattr(self, '_execution_target', ''))
+        if locked:
+            self._run_popup.hide()
+            self._perm_popup.hide()
+        self.hint_label.setText('追加内容会在运行中发送给当前 AI；沿用所选执行的会话和配置。' if locked else
+                                'Enter 发送  ·  Shift + Enter 换行  ·  / 打开命令')
+
+    def set_running(self, running):
+        self._running = bool(running)
+        self.stop_btn.setVisible(self._running)
+        self.exec_btn.setText('追加任务 ↗' if self._running else ('开始执行 ↗' if getattr(self, '_execution_target', '') else '发送 ↗'))
+        self.exec_btn.setToolTip('运行中发送追加内容，不中断当前任务' if self._running else '发送 AI 请求 (Enter)')
+        title = getattr(self, '_execution_target', '')
+        self.subtitle.setText('当前任务继续执行，可追加新的任务。' if self._running else
+                              (f'即将执行：{title}' if title else '描述目标，让 AI 接着处理当前工作'))
+        self.ai_prompt.setPlaceholderText('输入追加任务，当前执行不会中断' if self._running else
+            ('可补充本次执行要求（可留空）' if title else '这次需要做什么？\n\n例如：分析当前任务，先定位问题，再修改并验证。'))
 
     def set_execution_target(self, title: str = "") -> None:
         """围栏已有任务目标，输入框只补充要求，允许留空发送。"""
         self._execution_target = title
         self.subtitle.setText(f"即将执行：{title}" if title else "描述目标，让 AI 接着处理当前工作")
-        self.exec_btn.setText("开始执行 ↗" if title else "发送 ↗")
-        self.ai_prompt.setPlaceholderText(
-            "可补充本次执行要求（可留空）" if title else
-            "这次需要做什么？\n\n例如：分析当前任务，先定位问题，再修改并验证。")
+        self.set_running(self._running)
         # 围栏自身提供目标和上下文，避免把无关步骤或整份计划混入每个节点。
         self.use_task_cb.setEnabled(not title)
         self.use_task_list_cb.setEnabled(not title)
@@ -1369,13 +1426,46 @@ class AIComposer(QWidget):
         if index >= 0:
             self._model_combo.setCurrentIndex(index)
 
-    def _insert_default_prompt(self) -> None:
-        """插入默认提示词"""
-        default = (
-            "请分析上述工作内容，提供详细的实现方案、代码或文档。"
-            "如果有代码需要修改，请给出完整的修改说明和代码片段。"
-        )
-        self.ai_prompt.setPlainText(default)
+    def set_quick_prompts(self, prompts=QUICK_PROMPTS) -> None:
+        """重建「提示词」菜单。默认是通用清单；专项页面可换成自己的清单。"""
+        self._quick_prompts = tuple(prompts)
+        self._prompt_menu.clear()
+        groups = prompt_groups(self._quick_prompts)
+        previous = None
+        for prompt in self._quick_prompts:
+            if prompt.group != previous:
+                if previous is not None:
+                    self._prompt_menu.addSeparator()
+                # 只有一组时不显示分组标题
+                if len(groups) > 1:
+                    self._prompt_menu.addSection(prompt.group)
+                previous = prompt.group
+            action = self._prompt_menu.addAction(prompt.label)
+            action.setData(prompt.key)
+            action.setToolTip(prompt.text)  # 悬停先看全文，再决定要不要附加
+            # 带数据的菜单项默认得到中性圆点图标（ui.components.menu_icons），这里指定各自的图标
+            action.setProperty("menuIconKind", prompt.icon)
+
+    def _on_quick_prompt(self, action) -> None:
+        prompt = next((item for item in self._quick_prompts if item.key == action.data()), None)
+        if prompt is not None:
+            self.append_prompt(prompt.text)
+
+    def append_prompt(self, text: str) -> None:
+        """把一段固定提示词附加到输入内容末尾：已写的内容原样保留，空行隔开。
+
+        同一条已经在输入内容里就不再重复附加；输入框为空时直接写入。
+        """
+        current = self.get_text()
+        if text in current:
+            return
+        cursor = self.ai_prompt.textCursor()
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        if current.strip():
+            # 结尾已有空行就不再补，凑够恰好一个空行
+            cursor.insertText("" if current.endswith("\n\n") else "\n" if current.endswith("\n") else "\n\n")
+        cursor.insertText(text)
+        self.ai_prompt.setTextCursor(cursor)
         self.ai_prompt.setFocus()
 
 

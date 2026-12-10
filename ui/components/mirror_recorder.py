@@ -45,6 +45,8 @@ class MirrorRecorder(QObject):
         if codec is None:
             raise RuntimeError('本机 Qt Multimedia 没有可用的 MP4 视频编码器')
         format.setVideoCodec(codec)
+        self._terminal = self._stopping = self._ever_recording = False
+        self._error, self._accepted = '', 0
         self._capture = QMediaCaptureSession(self)
         self._input = QVideoFrameInput(self)
         self._recorder = QMediaRecorder(self)

@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "browser": "155.0.8059.40",
+  "javascriptErrors": [],
+  "checks": [
+    "six cards",
+    "combined filters",
+    "empty state",
+    "phase switching",
+    "relative links",
+    "desktop and mobile overflow",
+    "mobile cards"
+  ],
+  "relativeLinks": 37,
+  "viewports": [
+    "1440x1000",
+    "390x844"
+  ]
+}

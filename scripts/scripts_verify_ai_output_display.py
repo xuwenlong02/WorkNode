@@ -74,10 +74,14 @@ def make_md():
     obj._lesson_counter = 0
     obj._action_placeholders = {}
     obj._project_path = ""
+    obj._document_path = ""
     obj._last_task_items = []
     obj._last_pipeline_states = {}
     # 当前 run 归组键（并发 run 各归各组），等效真类 __init__ 的默认值
     obj._active_run_id = ""
+    obj._run_labels = {}
+    obj._run_statuses = {}
+    obj._running_phase_runs = set()
     obj._temp_html_path = None
     obj._last_render_token = 0
     obj._html_template = "<html><body>{content}</body></html>"
@@ -130,8 +134,9 @@ assert md._page_ready is True, "全部加载完成后应就绪"
 assert md._rendered_buffer == md._buffer, "显示应与 buffer 一致"
 
 # 页面就绪后再追加 → 走增量 runJavaScript（不再全量重渲）
+js_before = len(md.web._page.js_calls)
 md.append_markdown("新输出A\n")
-assert len(md.web._page.js_calls) == 1, "就绪后应走增量 append"
+assert len(md.web._page.js_calls) == js_before + 1, "就绪后应走增量 append"
 assert len(md.web.html_calls) == 2, "就绪后不应再全量重渲"
 assert md._buffer == "## 旧记录\n初始化消息\n新输出A\n", f"buffer 应完整累积，实际 {md._buffer!r}"
 print("[OK] 场景1：旧内容加载 + 加载期间流式追加延迟统一重渲，内容不丢失")
@@ -168,8 +173,9 @@ assert len(md3.web.html_calls) == 1, "首次 append 应全量渲染"
 assert len(md3.web._page.js_calls) == 0
 # 模拟该次加载完成
 md3._on_web_load_finished(True)
+js_before = len(md3.web._page.js_calls)
 md3.append_markdown("后续文本\n")
-assert len(md3.web._page.js_calls) == 1, "就绪后应走增量"
+assert len(md3.web._page.js_calls) == js_before + 1, "就绪后应走增量"
 print("[OK] 场景4：就绪后增量路径不受影响")
 
 # ── 场景 5：加载期间到达的操作结果 HTML 块（_append_html 直调）不丢失 ──
@@ -192,8 +198,9 @@ md5._on_web_load_started()
 md5._on_web_load_finished(True)
 assert md5._page_ready is True, "全部加载完成应就绪"
 # 就绪后再追加 HTML 块 → 增量 runJavaScript
+js_before = len(md5.web._page.js_calls)
 md5._append_html('<div class="action-result-block">✅ Bash: git log</div>')
-assert len(md5.web._page.js_calls) == 1, "就绪后 HTML 块应走增量"
+assert len(md5.web._page.js_calls) == js_before + 1, "就绪后 HTML 块应走增量"
 print("[OK] 场景5：加载期间 HTML 块按日志延迟统一重放不丢失")
 
 # ── 场景 6：加载期间到达的任务看板快照在加载完成后补渲染 ──
@@ -205,7 +212,7 @@ md6.update_task_list(items)   # 加载中该 runJavaScript 在真实 WebEngine �
 assert md6._last_task_items == items, "看板快照应缓存"
 assert len(md6.web._page.js_calls) == 1, "首次 update_task_list 应调用 runJavaScript"
 md6._on_web_load_finished(True)
-assert len(md6.web._page.js_calls) == 2, "加载完成后应补渲任务看板（幂等）"
+assert sum('task-board-container' in js for js in md6.web._page.js_calls) == 2, "加载完成后应补渲任务看板（幂等）"
 print("[OK] 场景6：加载期间任务看板快照补渲染")
 
 # ── 场景 7：set_markdown 切换项目时清空旧项目任务看板快照 ──
@@ -219,10 +226,10 @@ assert md7._last_task_items == old_items, "A 项目看板快照应已缓存"
 md7.set_markdown("B 项目内容\n")
 assert md7._last_task_items == [], f"set_markdown 应清空旧项目看板快照，实际 {md7._last_task_items}"
 # B 加载完成：不应补渲 A 的看板（无 _last_task_items）
-js_before = len(md7.web._page.js_calls)
+js_before = sum('task-board-container' in js for js in md7.web._page.js_calls)
 md7._on_web_load_started()
 md7._on_web_load_finished(True)
-assert len(md7.web._page.js_calls) == js_before, "切到新项目后不得补渲旧项目看板"
+assert sum('task-board-container' in js for js in md7.web._page.js_calls) == js_before, "切到新项目后不得补渲旧项目看板"
 print("[OK] 场景7：set_markdown 清空旧项目任务看板快照，不注入新页面")
 
 # ── 场景 8：大文档用临时文件 + setUrl(file://)，避免 setHtml 的 data URL 长度限制 ──

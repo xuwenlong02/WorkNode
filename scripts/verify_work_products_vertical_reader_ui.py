@@ -63,6 +63,7 @@ def main():
         host.setWindowTitle('WorkNode · 工作产出')
         host.resize(1440,920)
         toolbar = QToolBar('页面导航',host)
+        toolbar.setObjectName('navigationToolbar')
         for title in ('开始工作','工作产出','仓库管理','SKILL 管理'):
             toolbar.addAction(title)
         host.addToolBar(toolbar)
@@ -75,13 +76,16 @@ def main():
         placeholder.setFixedSize(0,0)
         host.setCentralWidget(placeholder)
         nav = QDockWidget('导航',host)
+        nav.setObjectName('navigationDock')
         nav.setFixedWidth(160)
         nav.setWidget(QLabel('  开始工作\n\n  工作产出\n\n  仓库管理'))
         nav.setTitleBarWidget(QWidget())
         host.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea,nav)
         center = QDockWidget('主视图',host)
+        center.setObjectName('productsDock')
         center.setTitleBarWidget(QWidget())
         panel = WorkProductsPanel(host)
+        panel.display.set_fill(False)
         center.setWidget(panel)
         host.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea,center)
         with patch('ui.work_products.doc_page.run_cpu',return_value=None):
@@ -123,7 +127,9 @@ def main():
             assert not picker._initial_location_pending
             picker.grab().save(str(output/(theme+'-directory-picker.png')))
             picker.reject()
-            QTest.mouseClick(page.btn_vertical,Qt.MouseButton.LeftButton)
+            controls = panel.display_controls
+            controls.show()
+            QTest.mouseClick(controls.vertical_button,Qt.MouseButton.LeftButton)
             QTest.qWait(400)
             expanded = dimensions(host,page)
             assert expanded['height']>before['height']+100,(before,expanded)
@@ -134,7 +140,7 @@ def main():
             assert page.directory_picker.isHidden()
             assert page.preview._buffer==source
             host.grab().save(str(output/(theme+'-expanded.png')))
-            QTest.mouseClick(panel.vertical_reader.restore_button,Qt.MouseButton.LeftButton)
+            QTest.mouseClick(controls.vertical_button,Qt.MouseButton.LeftButton)
             QTest.qWait(300)
             restored = dimensions(host,page)
             assert restored==before,(before,restored)

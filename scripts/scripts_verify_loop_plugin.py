@@ -206,7 +206,7 @@ class HostTests(unittest.TestCase):
             panel._main_window = object()
             panel.editor = SimpleNamespace(document_text=lambda: raw)
             panel._build_system_prompt = lambda *a, **kw: 'constraints'
-            panel.ai_assistant = SimpleNamespace(add_run=lambda t: None, remove_run=lambda t: None)
+            panel.ai_assistant = SimpleNamespace(add_run=lambda *a, **k: None, remove_run=lambda *a, **k: None)
             panel.ai_output_signal = SimpleNamespace(emit=lambda t: None)
             calls = []
             def dispatch(*args, **kwargs):
@@ -246,7 +246,8 @@ class HostTests(unittest.TestCase):
             panel._build_system_prompt = StartWorkPanel._build_system_prompt.__get__(panel)
             panel._mcp_prompt_notes = StartWorkPanel._mcp_prompt_notes.__get__(panel)
             tokens, calls = set(), []
-            panel.ai_assistant = SimpleNamespace(add_run=tokens.add, remove_run=lambda t: tokens.discard(t))
+            # add_run 现在带 scope / stop 关键字参数：假件只认登记号
+            panel.ai_assistant = SimpleNamespace(add_run=lambda t, **k: tokens.add(t), remove_run=lambda t, **k: tokens.discard(t))
             panel.ai_output_signal = SimpleNamespace(emit=lambda text: None)
             def dispatch(*args, **kwargs):
                 self.assertIn('首次循环必须携带的项目约束', args[1])

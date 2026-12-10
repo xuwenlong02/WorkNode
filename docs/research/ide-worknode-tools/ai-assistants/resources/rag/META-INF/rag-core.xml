@@ -1,0 +1,28 @@
+<!-- Plugin Configuration File. Read more: https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html -->
+<idea-plugin>
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.huawei.ohos</depends>
+
+    <!-- Extension points defined by the plugin.
+         Read more: https://plugins.jetbrains.com/docs/intellij/plugin-extension-points.html -->
+    <extensions defaultExtensionNs="com.intellij">
+        <projectConfigurable parentId="com.huawei.codegenie.codeelf"
+                             provider="com.huawei.deveco.rag.ui.RagConfigProvider"
+                             bundle="messages.I18nBundle"  key="internal.rag.setting.display.name"
+                             id="codegenie.internal.rag"
+                             order="last"/>
+
+        <projectConfigurable parentId="codegenie.internal.rag"
+                             provider="com.huawei.deveco.rag.ui.doc.DocConfigProvider"
+                             bundle="messages.I18nBundle"  key="internal.rag.doc.setting.display.name"
+                             id="codegenie.internal.rag.doc"/>
+        <notificationGroup id="Rag" displayType="BALLOON"/>
+    </extensions>
+
+    <applicationListeners>
+        <listener class="com.huawei.deveco.rag.service.ProjectStateListener"
+                  topic="com.intellij.openapi.project.ProjectManagerListener"/>
+    </applicationListeners>
+
+
+</idea-plugin>

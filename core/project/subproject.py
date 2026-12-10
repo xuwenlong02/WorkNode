@@ -1,6 +1,9 @@
 """Create a base-directory workspace with an introduction task and a work task."""
 from pathlib import Path
+import json
 import re
+import shutil
+import tempfile
 
 
 def validate_directory(parent_dir, directory):
@@ -12,7 +15,7 @@ def validate_directory(parent_dir, directory):
     if parent.is_relative_to(target):
         raise ValueError('基准目录不能是当前项目或其上级目录')
     for metadata in ('.worknode', '.workbuddy'):
-        if (target / metadata).is_symlink():
+        if (target / metadata).is_symlink() or not (target / metadata).resolve().is_relative_to(target):
             raise ValueError('此目录的项目配置链接到其他位置，请选择独立的基准目录')
         if (target / metadata / 'schedule.md').exists():
             raise ValueError('此目录已有任务计划，请选择其他基准目录，原有任务不会被覆盖')
@@ -71,11 +74,54 @@ def create_subproject(parent_dir, directory, document, path=(), on_log=None):
     from .config_inheritance import inherit_parent_config
     from .project_manager import ensure_project
     inherit_parent_config(str(target), parent_dir=str(parent_dir))
+    from .task_copy import copy_task_runtime
+    with tempfile.TemporaryDirectory(prefix='.subproject-', dir=target / '.worknode') as temporary:
+        staged = Path(temporary)
+        definitions = copy_task_runtime(Path(parent_dir).resolve(), staged, document, path, text, target, on_log)
+        if definitions:
+            from core.ai_module.ai_config import load_config, save_config
+            from .predefined_tasks import definitions as parse_definitions, replace_definition
+            config = load_config(str(target))
+            for key, raw in definitions.items():
+                old = parse_definitions(config.predefined_tasks).get(key, '')
+                if old != raw:
+                    config.predefined_tasks = replace_definition(config.predefined_tasks, old, raw)
+            save_config(str(target), config)
+        copied_meta = staged / '.worknode'
+        provider_index = copied_meta / 'sessions/.providers.json'
+        providers = json.loads(provider_index.read_text(encoding='utf-8')) if provider_index.is_file() else {}
+        analysis_index = copied_meta / 'source-analysis/index.json'
+        existing_index = target / '.worknode/source-analysis/index.json'
+        if analysis_index.is_file() and existing_index.is_file():
+            old = json.loads(existing_index.read_text(encoding='utf-8'))
+            copied = json.loads(analysis_index.read_text(encoding='utf-8'))
+            if any(key in old and old[key] != value for key, value in copied.items()):
+                raise ValueError('目标目录已有同名任务的 AI 分析记录，未覆盖')
+            analysis_index.write_text(json.dumps(dict(old, **copied), ensure_ascii=False), encoding='utf-8')
+        files = [p for p in copied_meta.rglob('*') if p.is_file()
+                 and p != provider_index and p.suffix != '.lock'] if copied_meta.is_dir() else []
+        for original in files:
+            copied = target / '.worknode' / original.relative_to(copied_meta)
+            if copied.exists() and original != analysis_index:
+                raise ValueError('目标目录已有工作记录，未覆盖：' + str(copied))
+        for original in files:
+            copied = target / '.worknode' / original.relative_to(copied_meta)
+            copied.parent.mkdir(parents=True, exist_ok=True)
+            if original == analysis_index:
+                from core.ai_module.file_snapshots import _atomic_write
+                _atomic_write(copied, original.read_bytes())
+            else:
+                with original.open('rb') as src, copied.open('xb') as dst:
+                    shutil.copyfileobj(src, dst)
+                shutil.copystat(original, copied)
+        from core.ai_module.session_providers import record_session_provider
+        for sid, provider in providers.items():
+            record_session_provider(str(target), sid, provider)
     schedule = target / '.worknode/schedule.md'
     # Exclusive creation also protects against a project created after validation.
     with schedule.open('x', encoding='utf-8', newline='') as stream:
         stream.write(text)
-    project = ensure_project(str(target), on_log=on_log)
+    project = ensure_project(str(target), on_log=on_log, initialize_ai=False)
     if project is None:
         raise ValueError('子项目初始化失败，任务已保存在：' + str(schedule))
     register_subproject(parent_dir, target, document, path)

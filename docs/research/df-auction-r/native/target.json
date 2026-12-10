@@ -1,0 +1,9 @@
+{
+  "result": {
+    "path": "/mnt/e/WorkBuddy/df_auction_r",
+    "format": "elf",
+    "kind": "executable",
+    "sha256": "b31eafd5068b450929133365f071fc2d0dedc7a8a5b80f9c81da44ce4008290c",
+    "architecture": "x86"
+  }
+}

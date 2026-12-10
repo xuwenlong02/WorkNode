@@ -1,0 +1,338 @@
+{
+  "title": "DevEco Studio automatic signing and Profile generation",
+  "analysis_date": "2026-10-16",
+  "target": {
+    "name": "DevEco Studio",
+    "version": "26.0.0.851",
+    "build": "261.23567.138.36.2600851",
+    "path": "D:\\ProgramData\\DevEco Studio"
+  },
+  "status": "client_paths_and_sdk_format_explained_statically",
+  "method": {
+    "rea": "Archive identity, complete member inventory and retained Evidence for four JARs",
+    "cfr": "0.152, selected JVM classes only",
+    "javap": "Independent disassembly of AutoSigningConfigsService",
+    "runtime_observed": false,
+    "signing_transactions_executed": 0,
+    "credentials_collected": false
+  },
+  "artifacts": [
+    {
+      "label": "hos-project",
+      "path": "D:\\ProgramData\\DevEco Studio\\plugins\\harmony\\lib\\hos-project-mgmt-26.0.0.851.jar",
+      "sha256": "3a29aa17aa32ee3fc91422e82918b3837ade1de8c236299f22042a161235df7d",
+      "bytes": 4132864,
+      "selected_prefix": "com/huawei/deveco/projectmgmt/hos/signature/",
+      "selected_class_count": 117
+    },
+    {
+      "label": "ohos-project",
+      "path": "D:\\ProgramData\\DevEco Studio\\plugins\\openharmony\\lib\\project-mgmt-26.0.0.851.jar",
+      "sha256": "dbb930865c0779a39009fdb1b14c7dd1463e8b0b1834e57a644349509187ca7d",
+      "bytes": 2847269,
+      "selected_prefix": "com/huawei/deveco/projectmgmt/ohos/signature/",
+      "selected_class_count": 44
+    },
+    {
+      "label": "certificate-mgmt",
+      "path": "D:\\ProgramData\\DevEco Studio\\plugins\\openharmony\\lib\\ohos-certificate-mgmt-26.0.0.851.jar",
+      "sha256": "a8553a983c27e1d857247b211abbb9f22374405bd06183c2b792d830cc607b51",
+      "bytes": 92915,
+      "selected_prefix": "com/huawei/deveco/certificate/",
+      "selected_class_count": 35
+    },
+    {
+      "label": "hap-sign-tool",
+      "path": "D:\\ProgramData\\DevEco Studio\\sdk\\default\\openharmony\\toolchains\\lib\\hap-sign-tool.jar",
+      "sha256": "a434b6747e6c5d0b14e73837a46b39f4816ab25b42d1833d6f767bf867cf616d",
+      "bytes": 12660750,
+      "selected_prefix": "com/ohos/hapsigntool/",
+      "selected_class_count": 162
+    }
+  ],
+  "rea_parent_evidence_ids": {
+    "hos": "ev_7af0752354f5a14502e40404b7211e97907c1b180120ef2eed491471869784c7",
+    "ohos": "ev_60d6adb85d13fddeada4d03aa547f8871d94730b4f797b5171db276b12109d73",
+    "certificate": "ev_7eb11bfc13a82174d05bf4efe50691e6c8eb0a715dc94829ec42828ffb945767",
+    "sdk": "ev_b7867696971ddd087fda260e364822e94117cdc9c45b60a4f5a17e871c63d759"
+  },
+  "sources": {
+    "hos_entry": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/HosAutoSigningService.java",
+      "method": "getHosLoadSignConfigData",
+      "line": 144,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "hos_material": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/jcefsign/service/HosAutoSigningService.java",
+      "method": "generateSignConfigs",
+      "line": 193,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "hos_flow": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/sign/service/AutoSigningHandleService.java",
+      "method": "generateAgcAutoSignFile",
+      "line": 154,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "hos_certificate": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/sign/service/AutoSigningHandleService.java",
+      "method": "generateCertificate",
+      "line": 279,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "hos_devices": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/sign/service/AutoSigningHandleService.java",
+      "method": "registerDevice",
+      "line": 440,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "hos_profile": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/sign/service/AutoSigningHandleService.java",
+      "method": "generateTestProfileFile",
+      "line": 384,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "hos_reuse": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/sign/service/AutoSigningHandleService.java",
+      "method": "shouldRegenerateWithProfileContent",
+      "line": 507,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "hos_request": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/sign/service/AutoSigningConfigsService.java",
+      "method": "buildProvisionEntity",
+      "line": 668,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "hos_request_test": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/sign/service/AutoSigningConfigsService.java",
+      "method": "buildTestProvisionMap",
+      "line": 707,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "hos_request_registered": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/sign/service/AutoSigningConfigsService.java",
+      "method": "buildRealProvisionMap",
+      "line": 713,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "hos_response": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/sign/service/AutoSigningConfigsService.java",
+      "method": "parsingProvisionUrl",
+      "line": 546,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "hos_download": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/sign/service/AutoSigningConfigsService.java",
+      "method": "getDownLoadList",
+      "line": 346,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "hos_delete": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/sign/service/AutoSigningConfigsService.java",
+      "method": "deleteProvision",
+      "line": 566,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "hos_headers": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/sign/service/AutoSigningConfigsService.java",
+      "method": "buildHeaderMap",
+      "line": 597,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "hos_path": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/sign/utils/CommonUtil.java",
+      "method": "getAutoSignFilePath",
+      "line": 131,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "hos_domain": {
+      "file": "decompiled/hos/com/huawei/deveco/projectmgmt/hos/signature/sign/utils/CommonUtil.java",
+      "method": "getCloudRequestUrl",
+      "line": 101,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "ohos_template": {
+      "file": "profile-format/ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/utils/SignConfigFuncUtil.java",
+      "method": "writeProfileTemplateFile",
+      "line": 317,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "ohos_debug": {
+      "file": "profile-format/ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/utils/DebugSignConfigFuncUtil.java",
+      "method": "generateDebugProfileFile",
+      "line": 198,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "ohos_udid": {
+      "file": "profile-format/ide-decompiled/project-mgmt-26.0.0.851/com/huawei/deveco/projectmgmt/ohos/signature/utils/DebugSignConfigFuncUtil.java",
+      "method": "modifyDebugProfileTemplate",
+      "line": 231,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "sdk_sign": {
+      "file": "profile-format/decompiled/com/ohos/hapsigntool/profile/ProfileSignTool.java",
+      "method": "signProfile",
+      "line": 73,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    },
+    "sdk_generate": {
+      "file": "profile-format/decompiled/com/ohos/hapsigntool/profile/ProfileSignTool.java",
+      "method": "generateP7b",
+      "line": 58,
+      "authority": "CFR static decompilation of shipped JVM bytecode"
+    }
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "statement": "HarmonyOS automatic signing requests a Profile from a Huawei service and downloads the returned file; it does not locally sign that returned Profile with the application key.",
+      "confidence": "derived-static",
+      "sources": [
+        "hos_profile",
+        "hos_request",
+        "hos_response",
+        "hos_download"
+      ]
+    },
+    {
+      "id": "F2",
+      "statement": "The common request carries certList, packageName, deviceList, provisionName and aclPermissionList. Registered-app mode adds appId, provisionType=1 and reqSource=IDE.",
+      "confidence": "observed-static",
+      "sources": [
+        "hos_request",
+        "hos_request_test",
+        "hos_request_registered"
+      ],
+      "independent_check": "evidence/AutoSigningConfigsService.javap.txt"
+    },
+    {
+      "id": "F3",
+      "statement": "certList and deviceList contain service-side record IDs, while HDC provides UDIDs used during device registration.",
+      "confidence": "observed-static",
+      "sources": [
+        "hos_certificate",
+        "hos_devices"
+      ]
+    },
+    {
+      "id": "F4",
+      "statement": "After downloading a Profile the client calls deleteProvision to clean up its remote Profile record.",
+      "confidence": "observed-static",
+      "sources": [
+        "hos_profile",
+        "hos_delete"
+      ]
+    },
+    {
+      "id": "F5",
+      "statement": "OpenHarmony has an actual local IDE path: replace bundle/application-certificate fields, merge debug UDIDs, invoke SDK sign-profile localSign.",
+      "confidence": "observed-static",
+      "sources": [
+        "ohos_template",
+        "ohos_debug",
+        "ohos_udid"
+      ]
+    },
+    {
+      "id": "F6",
+      "statement": "The SDK writes DER CMS SignedData containing readable JSON, signed attributes, a signature and a certificate chain. Application identity and Profile issuer identity are distinct.",
+      "confidence": "observed-static",
+      "sources": [
+        "sdk_sign",
+        "sdk_generate",
+        "ohos_template",
+        "ohos_debug"
+      ]
+    },
+    {
+      "id": "F7",
+      "statement": "The inspected modern OpenHarmony template-writing path leaves UUID, JSON validity and ACL fields unchanged; installed template dates are already in the past. This does not establish installation success.",
+      "confidence": "observed-static-and-installed-data",
+      "sources": [
+        "ohos_template",
+        "ohos_udid"
+      ],
+      "additional_evidence": "profile-format/template-summary.json"
+    }
+  ],
+  "harmonyos_request": {
+    "domain": "Resolved at runtime from GrsAddress.SPACE_CLOUD; HTTPS required",
+    "headers": [
+      "uid",
+      "teamId",
+      "oauth2Token"
+    ],
+    "endpoints": {
+      "add.cert": "/api/cps/harmony-cert-manage/v1/cert/add",
+      "add.device": "/api/cps/device-manage/v1/device/add",
+      "add.test.provision": "/api/cps/provision-manage/v1/ide/test/provision/add",
+      "add.real.provision": "/api/cps/provision-manage/v1/provision/add",
+      "reapply.url": "/api/amis/app-manage/v1/objects/url/reapply",
+      "delete.provision": "/api/cps/provision-manage/v1/provision/delete"
+    },
+    "common_fields": [
+      "certList",
+      "packageName",
+      "deviceList",
+      "provisionName",
+      "aclPermissionList"
+    ],
+    "registered_app_fields": {
+      "appId": "AGC registered application ID",
+      "provisionType": "1",
+      "reqSource": "IDE"
+    },
+    "conditional_fields": "An atomic-service bundle may supply appId in the unregistered branch. Missing-project fallback uses different fields.",
+    "download_fields": [
+      "provisionFileUrl",
+      "provisionInfo.provisionFileUrl",
+      "urlsInfo[0].newUrl"
+    ]
+  },
+  "unknowns": [
+    {
+      "id": "U1",
+      "question": "Exact HarmonyOS server implementation, actual returned Profile JSON, signer identity, chain and validity policy for a concrete issuance",
+      "rea_unknown_id": "unk_f80b3945e7f0996690c1dea7b55395f9d52f8cbd71c549fa53eca54b85ac90df",
+      "reason": "No server source, authenticated transaction or matching cloud-generated Profile was collected"
+    },
+    {
+      "id": "U2",
+      "question": "Whether a generated Profile is trusted by and installable on a concrete device",
+      "reason": "No device runtime or system trust policy inspection"
+    }
+  ],
+  "limitations": [
+    "CFR declarations of external Huawei/IntelliJ dependencies are unresolved.",
+    "CFR reports a loose catch in processConnectRequest; request construction was cross-checked with javap.",
+    "Local OpenHarmony SDK signing is not proof of offline HarmonyOS commercial Profile issuance.",
+    "Installed templates may have been changed by previous IDE operations.",
+    "This is version-specific static evidence, not observed runtime execution."
+  ],
+  "reports": [
+    "research.md",
+    "profile-format/analysis.md"
+  ],
+  "evidence_manifest": "evidence/analysis-manifest.json",
+  "rea_bundle": {
+    "path": "rea-bundle.json.gz",
+    "bytes": 7977341,
+    "sha256": "d42217b9e0a8774aa89cfdaf6f6c66ed31456344723614dfcba8d7c81e0192cc",
+    "uncompressed_bytes": 31095313,
+    "uncompressed_sha256": "e8f584a0442f05e265540983a09482ccfa8e1869dd4d283c812db8d7a6859aa6",
+    "records": 13,
+    "open_unknowns": 1
+  },
+  "references": [
+    {
+      "title": "Huawei automatic signing documentation",
+      "url": "https://developer.huawei.com/consumer/cn/doc/doccenter-deveco-studio/ide-signing-auto"
+    },
+    {
+      "title": "CFR author distribution",
+      "url": "https://www.benf.org/other/cfr/"
+    }
+  ]
+}

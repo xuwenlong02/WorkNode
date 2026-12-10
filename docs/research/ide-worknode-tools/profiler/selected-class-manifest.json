@@ -1,0 +1,628 @@
+{
+  "classes": [
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/client/ProfilerGrpcClient.class",
+      "class_sha256": "921749ef2a1037e646bea8c7661a78a6b1eceb95712a167eb39fb3a3675dde31",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/client/ProfilerGrpcClient.java",
+      "output_sha256": "d4ad3767e1b57ec4746c0753a709a39d11e7bef24ac003dcad403cbdb38c66e7"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/common/GrpcConstants.class",
+      "class_sha256": "e3580337a7b1792aca8d19c0c0c49729e24deb0e00e2bc61e278decbcc8c34ff",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/common/GrpcConstants.java",
+      "output_sha256": "ae4f59a61e017df6daa8ffee72adbc63121ee42ef77ae46039e62be3a5eb3739"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/factory/GrpcChannelFactory.class",
+      "class_sha256": "4ce660ccd38f5cfd7ba1d46b5d1da1ff3c76c8d70acb90d438ec51a7ff3383cc",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/factory/GrpcChannelFactory.java",
+      "output_sha256": "529bdc24b90c4570fb2e4284c962f993fa423194694f4a21fb6400b493fdfc8c"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/HiProfilerManager.class",
+      "class_sha256": "5836b06f8cdc2aed309901ae6cc1f1a42ecb88a8dcf43bc9001a2a34d1c994a0",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/HiProfilerManager.java",
+      "output_sha256": "2cc2d3f2945b7e067dc8836d3e5fdbd40d1b60e7eb30079122e7a61c63bf3dcd"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/plugin/CpuPluginConfigurator.class",
+      "class_sha256": "5d364f249be2051fc19dd1fc61fb97d27283f312216b77bbf1b627be5a98c09a",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/plugin/CpuPluginConfigurator.java",
+      "output_sha256": "1862df0873365dd9fad5349244ebec4ca7c804e0b46cb3179e73ad697736db78"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/plugin/EnergyPluginConfigurator.class",
+      "class_sha256": "a9e53c5c9f91d8e7c0f0f6d4d3cebcbbf94c999a75a2cd6465af5daec580deff",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/plugin/EnergyPluginConfigurator.java",
+      "output_sha256": "8d65b916615e02ec1a9c473fb655d72ae96ae1775b85d0153b8819b408c1533e"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/plugin/FpsPluginConfigurator.class",
+      "class_sha256": "72c26704e0f6f5579de644787ff1735e33de329faded253c65a4d3c85c55fb49",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/plugin/FpsPluginConfigurator.java",
+      "output_sha256": "42a86193f39b2399f55c29c72db60e5de47f45e98ca5027da7abd5b0948b27e6"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/plugin/FtracePluginConfigurator.class",
+      "class_sha256": "b0229aa65472571f5bb2733caa67e9513d4616ec8def60a968b9e6af7b7b72e2",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/plugin/FtracePluginConfigurator.java",
+      "output_sha256": "108bfbc6d3a077816ae2839a820a44e80fd82fff903e43b8b3133cc4c78a138f"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/plugin/GpuPluginConfigurator.class",
+      "class_sha256": "377826e5e69b209868403c530f1642007f5a2f9f6c5e76f8de86d5cfdbf7e0ff",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/plugin/GpuPluginConfigurator.java",
+      "output_sha256": "80cd3df345add6870be4bee65f2b73c430f220bec45eb6e6add5287ba55cb069"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/plugin/MemoryPluginConfigurator.class",
+      "class_sha256": "f0695cf72d433cd886650a461e6de8fea181a8de16fa1445ed1d02c162674a6c",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/plugin/MemoryPluginConfigurator.java",
+      "output_sha256": "cfa495df618e8f09019681bca389eeee58d54f71fe1e6596fa933093434f6a1d"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/plugin/NativeHookPluginConfigurator.class",
+      "class_sha256": "877ed2faeb920d3315c9ec7986f7d7df89af7dbff03d9addf7598e39aa35df10",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/plugin/NativeHookPluginConfigurator.java",
+      "output_sha256": "a93d74cc2b9aab4e67694406cac316ae8bf0b7ec7dd11c35836cb72344c8c37c"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/plugin/NetworkPluginConfigurator.class",
+      "class_sha256": "9523df44d25b4a1a770d9a1e0254ad8375a99232e693a5c7f4e4872ea90d5822",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/plugin/NetworkPluginConfigurator.java",
+      "output_sha256": "eb819ce772fa7d4c8353ab32a1e0f38eb904bf0aad9108b9a05135401eb46943"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/plugin/NetworkProfilerConfigurator.class",
+      "class_sha256": "5e5077115678d4f9f5f0d2d93cd25eede630c87878d174afad36530ae77127ce",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/plugin/NetworkProfilerConfigurator.java",
+      "output_sha256": "e0858a9535563037c49341a1f3a0967d80c7bf7047ca791647e7ddb7d95843c8"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/plugin/PluginConfigurator.class",
+      "class_sha256": "3867d09e0b1647471f624bf0c24c21a7d5fc5b4c36ad2fd92f52037402ba48b9",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/plugin/PluginConfigurator.java",
+      "output_sha256": "c23a8a0fc8e1f3da8ed82c20a521ba4635523b66560bcdeb3a91303f815628d8"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/plugin/PluginConfiguratorManager.class",
+      "class_sha256": "903f4812aea8eae7e641a66a0bd170a0e0737506ba41fdb251b1cad8467f2028",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/plugin/PluginConfiguratorManager.java",
+      "output_sha256": "b57599d87e7ad6e93af5bc3082e496b5bebd750075505d27f640c0eec7ed6ae9"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/protocol/IProfilerServiceGrpc.class",
+      "class_sha256": "7f7fb3e4c1a85d923d5636ea93eecf710272cf9ad8434d521e01335649831dc2",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/protocol/IProfilerServiceGrpc.java",
+      "output_sha256": "6d5618920e0b806f5b15e0c2e89c3699c80d04a4e41400751eeee8ebe8fc852f"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/grpc/session/SessionConfigurator.class",
+      "class_sha256": "d7ab6308cb54650a4eb5b92b406c22ddd54ac83e67e24a429c7dac5b7df1c48f",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/grpc/session/SessionConfigurator.java",
+      "output_sha256": "b9e65be9d2913d4687725ab32b9eafc65221ce0cd776364ca3b84a7ff2ff77b5"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/persistence/SessionProcessor.class",
+      "class_sha256": "3192fdb8074dea8fc2bd3e54aa7437a9776290aace2ed285662fc65a28a7346f",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/persistence/SessionProcessor.java",
+      "output_sha256": "d6b3a26189bf3269e5ae898c483247a6bfdc9cb5cae1f504a5c2e9cbe5b98bfc"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/trace/TraceFileParser.class",
+      "class_sha256": "39d15c4f945a66de9ae582771bd5d5ee72e6f466b468513790c608101dd1af02",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/ability/trace/TraceFileParser.java",
+      "output_sha256": "7705f2bd70e85674d93829ced965f12e06a708f34659073d584af54ba05d1c7a"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/InsightWindowFactory.class",
+      "class_sha256": "2a6e503922b4eaf6cbdb2cf0751481959f42fa04fe6807231d124d33d3510338",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/InsightWindowFactory.java",
+      "output_sha256": "236db21a916bce8fb3ac927bf3859192f7eca69c5429fb2745b8414238f9b1ed"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/processor/arkheap/ArkProfilerProcessor.class",
+      "class_sha256": "6c2a7549ddac552c583a0618cc022154b4a21a1b556694c0cdf9c00dbdcfa476",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/processor/arkheap/ArkProfilerProcessor.java",
+      "output_sha256": "f455edafe6b2255079208988d31dddb56de1466bc6be7adec37c32e74b8a1b8f"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/processor/DeviceProcessor.class",
+      "class_sha256": "a3fef09069461b4b01628686a96c4958adc0bcfc13678c7568ce553a89125338",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/processor/DeviceProcessor.java",
+      "output_sha256": "284d42e6a37686e96c5d25971c5574e1d5dd45ea4ed017b175d0f6a2264f7474"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/processor/HdcCommandProcessor.class",
+      "class_sha256": "bc1f2cb17bd95d51cdd888336bc1e92676b47bc247ee7889cb6cd0cb9cda86ed",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/processor/HdcCommandProcessor.java",
+      "output_sha256": "b2884f47bd23adbd9a22fe2ccd6275a25bfe7e5ad51e45483006c9459d0ff7d3"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/processor/HiprofilerProcessor.class",
+      "class_sha256": "52a4648c6f6d2c62e0b064fd56034ed7138e60a464b7c708cc5a79d577118a08",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/processor/HiprofilerProcessor.java",
+      "output_sha256": "fb3b3e85f2cf415e7fb9727cd29157963b7fbc7d075da52a06ac0fd7d8569414"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/processor/ProcessProcessor.class",
+      "class_sha256": "0e2e49ed14ef031b3d0a0ff092443cbdf1ca1e5cdf24827aff5245609bc8ff20",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/processor/ProcessProcessor.java",
+      "output_sha256": "4ad0a724774b1490307669c3a596990445c6a7e7570cff3d834c962f31a8f744"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/processor/SessionProcessor.class",
+      "class_sha256": "ee33f9f61ebdc09feff1b178e7fa6acf623f97c19654de0a654f9559db9b059d",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/processor/SessionProcessor.java",
+      "output_sha256": "6e170fb1a6a181dfcb976e0d9712bb864caba297f1c41ee8ae05d051a9b6c04b"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/resourcehandler/controller/RequestDispatcher.class",
+      "class_sha256": "40213778b6c879ee7f2c58531424dba2bbe4a00fa98a74deb1c06d7591b2955a",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/resourcehandler/controller/RequestDispatcher.java",
+      "output_sha256": "2f1c3a9c8add2ea60f7f8d04f97126d6554034d6c0cfe61a7c497d7c55256cb5"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/resourcehandler/InsightRequestHandler.class",
+      "class_sha256": "d9806bb15169a64e46a729aafbf77cdab33ef781607b3dd1f8a33d962c9be961",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/resourcehandler/InsightRequestHandler.java",
+      "output_sha256": "276e84a4254c6689f172eb7b74747beff772d78a5f6c81aefd1dd170a8835481"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/service/ark/ArkConnectService.class",
+      "class_sha256": "189603adc90b6fa019e13c872d2eb52304b4d68510ab299293c7bf51789da8f6",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/service/ark/ArkConnectService.java",
+      "output_sha256": "e257756454d7b2f46583663088d7c05f4c82d834a53a8cb4bef5886f69b1a1ab"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/service/file/ImportService.class",
+      "class_sha256": "e0415b4dd8ef03be50d2e98c5a2e6172fef424411200b409e45d7c20bdbb0a87",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/service/file/ImportService.java",
+      "output_sha256": "dfa39338029cc5353cbba874e6c0443ae8c410b00ae9409bc59f3038988dbb5f"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/service/grpc/HiprofilerService.class",
+      "class_sha256": "b07e226aad7c3a292ba8dabc9441b89b131fcf09f1906fa58502852d643f669e",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/service/grpc/HiprofilerService.java",
+      "output_sha256": "685e93835295c5110cbdfa4bd65232c4fa48c30813d6d7f0d45ed9d5e45f8f3c"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/service/grpc/network/NetworkProfilerService.class",
+      "class_sha256": "a857524ed719a76b454317a306088b4f393c58824f9ed36a0b84f5902066e956",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/service/grpc/network/NetworkProfilerService.java",
+      "output_sha256": "bbf0e83040a8fb672ffda88e71da62c505e7f43287a8de5e13d45fcc875565cb"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/service/trace/TraceFileParseService.class",
+      "class_sha256": "d8821f5f60c60619a1be66a223e34f4dce65ab9a2e69a6d7007138419bdc2e70",
+      "output": "decompiled/deveco/com/huawei/deveco/insight/ohos/service/trace/TraceFileParseService.java",
+      "output_sha256": "eba1cbe1c63536d11e60862f17113da8dbdc2a6f3ed695afeff8f58165244e03"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/connect/devtools/DevToolsServiceWrapper.class",
+      "class_sha256": "7a3b25fddafc1ea62426018dd187985d1ad6ad908002e6a935281fd9b5492ae1",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/ability/connect/devtools/DevToolsServiceWrapper.java",
+      "output_sha256": "52fe34aa5ae39fda63608b7b3440c68487fd3a143b9333906f931a5c55e02df5"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/connect/devtools/DevToolsServiceWrapperManager.class",
+      "class_sha256": "de4d03d402963648d156d4e9823e973881ebb4778bb0ef753c937f2c95c318f5",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/ability/connect/devtools/DevToolsServiceWrapperManager.java",
+      "output_sha256": "34279f4faf35da943bb21f9ad299d926fb6953b676b2cc717395572ae1ea45b7"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/connect/TcpConnector.class",
+      "class_sha256": "dced3055f4d781724425dde41fdafd6d8291997efa66731a25280e093fa70fc6",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/ability/connect/TcpConnector.java",
+      "output_sha256": "aee52616abc51dc8a8d3ba5a8651fff516d55948b9640d85f5fec2279f875433"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/device/IHarmonyDevice.class",
+      "class_sha256": "ffe8c8159b60f11e22dc21d64327fb998e02ab490d90c4df0e73f901eac74f3e",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/ability/device/IHarmonyDevice.java",
+      "output_sha256": "91f4e12db257cbca903b92f806410b503451f2956fb5a3a4dcf52438aabfdc06"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/device/IHarmonyDeviceListener.class",
+      "class_sha256": "4f3f9ee3f8ba5d45b8150f21c5bba9f5069f3f65e1f05d37871ff37bc007f04b",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/ability/device/IHarmonyDeviceListener.java",
+      "output_sha256": "7998273de7e0849781305f733313351c38387314da3196c213f02b8b64a180de"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/device/OpenHarmonyDevice.class",
+      "class_sha256": "1d2c85ef8d3ef62afd029040b91074f8636867fa76c57c567aac83aafe5e7d7f",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/ability/device/OpenHarmonyDevice.java",
+      "output_sha256": "64613c90c87ec139985f4d737a9fa7a803c4c5dedea1d93eb713b582686b0021"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/device/OpenHarmonyDeviceManager.class",
+      "class_sha256": "053f4be95f71b952233be70f5b274918816152e5c0a7c29a9c2be7ea4e32139b",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/ability/device/OpenHarmonyDeviceManager.java",
+      "output_sha256": "2f4e337170a38a98008bb0597ee5dadc9d6c39cf0b3478433a45326be94478e5"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/device/OpenHarmonyDeviceMonitor.class",
+      "class_sha256": "853920ff93d52c418fe1a684d33c53c9668c1616a3f9963f741f45aeacf8bf4c",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/ability/device/OpenHarmonyDeviceMonitor.java",
+      "output_sha256": "7ec93d24e9bb9f6eecafc555707d181dcdd20228bd35c5615b52dad6af1f2e53"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/device/OpenHarmonyDevicesProvider.class",
+      "class_sha256": "03ae2fe2aed9ab349e44363f270f330cac980475089284186242dcc8dd7259d2",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/ability/device/OpenHarmonyDevicesProvider.java",
+      "output_sha256": "77ab980135441944941fd581d8c4ba7f233d8418f64cbabb4f790677e505ca07"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/ability/trace/TraceParser.class",
+      "class_sha256": "cbd14c1d7483587590a0b918a5d82956fb28a2b623cba4a37bc17b45140b5c18",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/ability/trace/TraceParser.java",
+      "output_sha256": "0ba9cddbcde98b5ac09e256147c9ecf87b8479ce7f028309b5ccc25268f23616"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/common/constant/CmdConstants.class",
+      "class_sha256": "bae0f01c23d6946c57ab376fbabc12712fd01a580daedeac5fb1a8ef7b6b2f64",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/common/constant/CmdConstants.java",
+      "output_sha256": "23406686473284bc375a2b8a21613582aa80bf205658f2a12c7ff267fb2dc8d6"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/service/ark/ArkCpuService.class",
+      "class_sha256": "47ac45bd709592c17b42eddbf72cea9a3bdce82054510b39c2417dc16ff80ca5",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/service/ark/ArkCpuService.java",
+      "output_sha256": "c89a6cd94801c71da2c1c33e8995c81f6fc5d5cee341199d6cfd55251ffee5ce"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/service/ark/ArkMemoryService.class",
+      "class_sha256": "d595ab705a73d4ccd9333e9a8175cfe8cb3903c5040948ea7aebf3f767486e46",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/service/ark/ArkMemoryService.java",
+      "output_sha256": "487b404a1a0316d370f62216a36d987cb90d3078becdf94952b5a1b55d7bb9e6"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/service/ark/ArkRecordManager.class",
+      "class_sha256": "d4d252b9ee68e999f3f3f80457e3629e41b904bf09a0cc14a5de49f436b73851",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/service/ark/ArkRecordManager.java",
+      "output_sha256": "927520bbbed7cddf94a879a486b912e4d3aa8ed756c6dcb5fd075d0df224c38c"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/service/ark/ArkRecordService.class",
+      "class_sha256": "f07b91ea9b50ae82d7957db45c0787031cc6a04c06c47afc919ff2c083ab7ad6",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/service/ark/ArkRecordService.java",
+      "output_sha256": "5050dbca8ca289d7b672dc48da3c227305a225f8d5e9cc4ee61e7c3803bec8c0"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/service/common/AppProcessService.class",
+      "class_sha256": "8b7bafc18352610496d1e3048b07b007d64f40416d1ce0ec7f12e0a13dae1baf",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/service/common/AppProcessService.java",
+      "output_sha256": "bbc226ebe86e65314fa7f9f28d1bf42546f2af752e531b5240e7ccec2ec43d6c"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/utils/ExecutableUtils.class",
+      "class_sha256": "df7bdeca98de42a2b027963181839dc536a4d99b7c85941dd45fe7f1bed1abb0",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/utils/ExecutableUtils.java",
+      "output_sha256": "f4549f269603a1e565ed168f6707359e40cff26f882b143816d4761e4431be44"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "member": "com/huawei/deveco/insight/ohos/utils/SystemUtil.class",
+      "class_sha256": "fb6afcada06f4ebecb38dc67a29b9fe449a50a5f36fa8b049319282f252a0024",
+      "output": "decompiled/deveco-foundation/com/huawei/deveco/insight/ohos/utils/SystemUtil.java",
+      "output_sha256": "e067e9f8eb313e066186d4f8f3b28d8535507b3bfe00a64426106f3a55ba8878"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/smartprofiler-26.0.0.851.jar",
+      "member": "com/huawei/smartprofiler/cef/SmartProfilerChatExt.class",
+      "class_sha256": "24059c0d360b54cee2dba235f633b08b1ca6e63f78aa059d5bf89059b8c79242",
+      "output": "decompiled/smartprofiler/com/huawei/smartprofiler/cef/SmartProfilerChatExt.java",
+      "output_sha256": "730c31b55d1ce8d0ff1f56c99c7edcfa3c9cc1c0499eb79fa44b0ef29b4e5d71"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/smartprofiler-26.0.0.851.jar",
+      "member": "com/huawei/smartprofiler/cef/SmartProfilerChatRequestHandler.class",
+      "class_sha256": "91adf0e830c7b246254f39f3d491ec9521916eb95396620328f8383ed9b3de27",
+      "output": "decompiled/smartprofiler/com/huawei/smartprofiler/cef/SmartProfilerChatRequestHandler.java",
+      "output_sha256": "072c52802bf13369cd7f39c9acdb6e652fc327a915e56ce0fe9607fdc64665b2"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/smartprofiler-26.0.0.851.jar",
+      "member": "com/huawei/smartprofiler/cef/SmartProfilerRequestHandler.class",
+      "class_sha256": "4342b805bc71481bfc158388c562660a7c0b5e2b022e98f78e773f8f2c9f9cd4",
+      "output": "decompiled/smartprofiler/com/huawei/smartprofiler/cef/SmartProfilerRequestHandler.java",
+      "output_sha256": "4882d10ab77dbb4475406e49f3eb545f05bfab2e38c9e63a651eb30f88cbde1b"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/smartprofiler-26.0.0.851.jar",
+      "member": "com/huawei/smartprofiler/common/Constants.class",
+      "class_sha256": "2de9362a6d50c1210dbc5c7178baa8695e4765840c626140eab63bc8e64a1595",
+      "output": "decompiled/smartprofiler/com/huawei/smartprofiler/common/Constants.java",
+      "output_sha256": "c83688288b0d3a9c07072b8bb764e047dc7f9ecc93c6176d4461cd6602f2df6d"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/smartprofiler-26.0.0.851.jar",
+      "member": "com/huawei/smartprofiler/controller/FrameController.class",
+      "class_sha256": "fe38fc8754b8ad360ef5eb927de501f21e9369d9a2cedf723fe321a6a2f2b47b",
+      "output": "decompiled/smartprofiler/com/huawei/smartprofiler/controller/FrameController.java",
+      "output_sha256": "aefd6ec694aeff8bc91b3f8feb95c07809b2857144e02b94616ac72a65578079"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/smartprofiler-26.0.0.851.jar",
+      "member": "com/huawei/smartprofiler/controller/SnapshotController.class",
+      "class_sha256": "6b62fd433211af4ad6daa05da9580b776e327de1aff2243ef010f0c90359226a",
+      "output": "decompiled/smartprofiler/com/huawei/smartprofiler/controller/SnapshotController.java",
+      "output_sha256": "fa741395c676afee842fa597daa6a34e2fe915c81c3ec704a39b2a861e4b1033"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/smartprofiler-26.0.0.851.jar",
+      "member": "com/huawei/smartprofiler/handler/SmartProfilerHandler.class",
+      "class_sha256": "1be2a822d859f684a9b156396dd3eca47dc24c2f796ceae6d9fbd22c81705d17",
+      "output": "decompiled/smartprofiler/com/huawei/smartprofiler/handler/SmartProfilerHandler.java",
+      "output_sha256": "9fb528f717b9c5b09b1293ee3e6e74016db9d1959220b20eaa6a9a0a0d474c62"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/smartprofiler-26.0.0.851.jar",
+      "member": "com/huawei/smartprofiler/handler/TokenHandler.class",
+      "class_sha256": "9e90084bbc67dec1c7aef171158bcccd20ea4d02fc54a1aaa13e2bf7f17cce99",
+      "output": "decompiled/smartprofiler/com/huawei/smartprofiler/handler/TokenHandler.java",
+      "output_sha256": "1801bdb7b81f4be35bd825b337d6faa6551fecb05af6cd9356d70a0d0659d42e"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/smartprofiler-26.0.0.851.jar",
+      "member": "com/huawei/smartprofiler/handler/TokenHandlerExt.class",
+      "class_sha256": "c09742df19b8c4a9b8a86ff8a3e5dfa9456856237b7c53aeb665f9c01c839b39",
+      "output": "decompiled/smartprofiler/com/huawei/smartprofiler/handler/TokenHandlerExt.java",
+      "output_sha256": "19f6370337d221334f4df76f349394f017afc070deec4bc8bfd77da819008906"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/smartprofiler-26.0.0.851.jar",
+      "member": "com/huawei/smartprofiler/service/impl/FrameServiceImpl.class",
+      "class_sha256": "3ffd1fb04cc16c50583a1a8aa7275a94547555730d72345bf2d97c927bf62b4f",
+      "output": "decompiled/smartprofiler/com/huawei/smartprofiler/service/impl/FrameServiceImpl.java",
+      "output_sha256": "46dcd437a3717aa8126ffd4a495d3688d970a7bb4979f4dfc12c63f20e609a1d"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/smartprofiler-26.0.0.851.jar",
+      "member": "com/huawei/smartprofiler/service/impl/SnapshotServiceImpl.class",
+      "class_sha256": "47e5462c7b67a1569609b7b283fd3204838a47bc1e4ab00e0229672b90d456f0",
+      "output": "decompiled/smartprofiler/com/huawei/smartprofiler/service/impl/SnapshotServiceImpl.java",
+      "output_sha256": "845a0263370d599f583da304269c21d17ebbc9a0d5a79836e92a065bbb7c6524"
+    },
+    {
+      "artifact": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/smartprofiler-26.0.0.851.jar",
+      "member": "com/huawei/smartprofiler/service/LoginService.class",
+      "class_sha256": "de514c661053eb58afbdf23656df7af0de23caf8e45f06ee07ec075d7723a8b3",
+      "output": "decompiled/smartprofiler/com/huawei/smartprofiler/service/LoginService.java",
+      "output_sha256": "5666cd070337fcc7d407c16e87c186d3fd41ac5e34d618f79f69bf6e92240b31"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/datastore/service/TransportService.class",
+      "class_sha256": "e7fb74c2b8125d4f156ed29ff2e11f86586618907ed3bac4b9c60fe465be99c2",
+      "output": "decompiled/android/com/android/tools/datastore/service/TransportService.java",
+      "output_sha256": "b2881403202a5c21f3c25fb895c30cec33fcdf23ddd6f1a7a488a8f05c2d377a"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/profilers/cpu/CpuProfilerStage.class",
+      "class_sha256": "ff327468492df765718c4060d0edf57e1a0da76a9144a82cee9c7340539ce414",
+      "output": "decompiled/android/com/android/tools/profilers/cpu/CpuProfilerStage.java",
+      "output_sha256": "8bbbd1d404d7343505f20bd68e9c1969e16a0cd59dd151e5f331614c8afe633d"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/profilers/cpu/CpuProfilerStageCpuUsageTooltip.class",
+      "class_sha256": "6fc153326a90ad5112e91ec938084b6a784f0055f6a2316cf0b45a9914ac1654",
+      "output": "decompiled/android/com/android/tools/profilers/cpu/CpuProfilerStageCpuUsageTooltip.java",
+      "output_sha256": "8271b9077e9ea689adb7d2266f7e1322e58e299b27d219185d73b0dae094a87f"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/profilers/cpu/CpuProfilerStageCpuUsageTooltipView.class",
+      "class_sha256": "252b6653b24259308a6eea7d94d1701304a35f20bd09ec5248c91621136b32ea",
+      "output": "decompiled/android/com/android/tools/profilers/cpu/CpuProfilerStageCpuUsageTooltipView.java",
+      "output_sha256": "e4bfa5058f02cf74ce17dbbec41ae70f20492463bf24e8f8b92f4968682e0d77"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/profilers/cpu/CpuProfilerStageView.class",
+      "class_sha256": "a85cf6ef3e3e570e70562c5d0afb65f2886e9d8950060b4d0a771a6262f6f4d0",
+      "output": "decompiled/android/com/android/tools/profilers/cpu/CpuProfilerStageView.java",
+      "output_sha256": "c2549f8fad3abe8098e416d908aad1ca4d60d088840f80d352764304e31eb7df"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/profilers/sessions/SessionsManager.class",
+      "class_sha256": "01ba949a782449073777851de6b60eddd402148a1d7961ddfd611f11ab76b692",
+      "output": "decompiled/android/com/android/tools/profilers/sessions/SessionsManager.java",
+      "output_sha256": "a9272915d002af68ac147f2afa8d24a33586f58189da0d652924d796a8ec66f2"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/profilers/StudioProfilers.class",
+      "class_sha256": "c1d1c28ac28fafb21bcc77d6aedf0d78814f1d46e6dd09ad256df093a6ce7779",
+      "output": "decompiled/android/com/android/tools/profilers/StudioProfilers.java",
+      "output_sha256": "1d79077836bd233c9f69ff2d7db35f5c472fd495b592c4af8fa3429c2065e030"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/profilers/StudioProfilersHomeTabView.class",
+      "class_sha256": "8f6da99bebe2bbf5d2509554dba0d12e667b75178561e4b73ad5245308ddb3da",
+      "output": "decompiled/android/com/android/tools/profilers/StudioProfilersHomeTabView.java",
+      "output_sha256": "e8570bf2f03831b092d298d5b665d09d1f5b4ae3820a74b896f0fe19dff6e9fd"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/profilers/StudioProfilersPastRecordingsTabView.class",
+      "class_sha256": "1c703245794e9436db2065bf23908a08761061138034ce18e89afa6998325faf",
+      "output": "decompiled/android/com/android/tools/profilers/StudioProfilersPastRecordingsTabView.java",
+      "output_sha256": "796adf00ea758d8a0282106d1f0baa7d0db2c4dffc6b9a3a9ccdc0c100eb0827"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/profilers/StudioProfilersView.class",
+      "class_sha256": "dfca13c827f0fed7529518de44fffb919c122a0b121d092493afae2721100990",
+      "output": "decompiled/android/com/android/tools/profilers/StudioProfilersView.java",
+      "output_sha256": "9d19588fdbe522ba85bc063cc8761488eb1f672056c93380275002efa145715d"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/profilers/tasks/ProfilerTaskLauncher.class",
+      "class_sha256": "cb718d6146e3f3386cdfa13ab4a06e08381cd30272d6d166c0f8c5b43d0eeb03",
+      "output": "decompiled/android/com/android/tools/profilers/tasks/ProfilerTaskLauncher.java",
+      "output_sha256": "19322696d429c3e8ee8f435e4c80c2c6fa34466fd701f2178070f822e690375e"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/profilers/tasks/ProfilerTaskType.class",
+      "class_sha256": "e7872b40bb67d7d9a885f5b688edb5ccc69bd0aa7ece2a084deebd8da13a3662",
+      "output": "decompiled/android/com/android/tools/profilers/tasks/ProfilerTaskType.java",
+      "output_sha256": "adf0a6aed52e31bd9f3f4281ef74078d3aa1e23de94e84319c63f803cf824034"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/profilers/tasks/taskhandlers/singleartifact/cpu/SystemTraceTaskHandler.class",
+      "class_sha256": "ba94d5afa682136e7bf61309917e9a9c35502e90da0b26bffeba883a86727255",
+      "output": "decompiled/android/com/android/tools/profilers/tasks/taskhandlers/singleartifact/cpu/SystemTraceTaskHandler.java",
+      "output_sha256": "54ceaf243561673312846747f0a76046a0e2268517592c4b7ebb4c9d9511827a"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/profilers/tasks/taskhandlers/singleartifact/memory/HeapDumpTaskHandler.class",
+      "class_sha256": "8a0407a8da7975744824b4b403b1107099d37b2dca5b80d64e07a79930f07264",
+      "output": "decompiled/android/com/android/tools/profilers/tasks/taskhandlers/singleartifact/memory/HeapDumpTaskHandler.java",
+      "output_sha256": "23e93c0d2b2bdfbcc5914cf80ea25301c6d582aad943cf14ba53a03078f31638"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/profilers/tasks/taskhandlers/singleartifact/memory/NativeAllocationsTaskHandler.class",
+      "class_sha256": "0e0a9bc738b9dbfe35f7d59c67c1fd445f87fc543a69dcbac2bd3dcc35d6a4de",
+      "output": "decompiled/android/com/android/tools/profilers/tasks/taskhandlers/singleartifact/memory/NativeAllocationsTaskHandler.java",
+      "output_sha256": "95f637c67ff468523cc73cedcd65e4f0c37f6ce0f9cdceb13e49aefcb5a6c8f9"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "member": "com/android/tools/profilers/tasks/TaskSupportUtils.class",
+      "class_sha256": "f72e6b7dab78ad9b2ffa3eebbff51c5f005ba7887a5eac5e9b203d65f6c8954f",
+      "output": "decompiled/android/com/android/tools/profilers/tasks/TaskSupportUtils.java",
+      "output_sha256": "f2ba4c302feccd6db5624690ccd8992f22a3d33487d2eecf6981fbb574168373"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android.jar",
+      "member": "com/android/tools/idea/profilers/AndroidProfilerToolWindowFactory.class",
+      "class_sha256": "9d3e982db297f0b52691e75db1a1307d88c6aca5e7501f58f71d3fa775fe7ac1",
+      "output": "decompiled/android-ide/com/android/tools/idea/profilers/AndroidProfilerToolWindowFactory.java",
+      "output_sha256": "b4c7f988d667c69df7390d9c37ee53da925ab24bc3457a8bf995043576220f59"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android.jar",
+      "member": "com/android/tools/idea/profilers/capture/PerfettoCaptureFileType.class",
+      "class_sha256": "e3ed04fd3d90e494a7fc25b2f7b0e60bf32537359d81b8bd19da7ce5fcde5ac1",
+      "output": "decompiled/android-ide/com/android/tools/idea/profilers/capture/PerfettoCaptureFileType.java",
+      "output_sha256": "d536b38dbccd7042de7d1282098a076f35ed6c28b4a362ad0d3b28b833f265e9"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android.jar",
+      "member": "com/android/tools/idea/profilers/capture/unified/PerfettoTraceFormat.class",
+      "class_sha256": "796893419d1c2136e4daca29c1c2bcc8d8f5917fabeadb24bfea4283cfc81384",
+      "output": "decompiled/android-ide/com/android/tools/idea/profilers/capture/unified/PerfettoTraceFormat.java",
+      "output_sha256": "a53fe76a6749cfc7370e50fa1b0030277fca2501ecb5c9faa60823b2f7fb0248"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android.jar",
+      "member": "com/android/tools/idea/profilers/perfetto/ai/GeminiPerfettoAiService.class",
+      "class_sha256": "28b0cb03a2299c8c1f4c899bca713e74cbfe2f810da6fdffbfbbe98e22d8aa51",
+      "output": "decompiled/android-ide/com/android/tools/idea/profilers/perfetto/ai/GeminiPerfettoAiService.java",
+      "output_sha256": "753ecff619cdeddcaf3f4a6c5bc70b2e65e40b34183f9108f573df8780537930"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android.jar",
+      "member": "com/android/tools/idea/profilers/perfetto/traceprocessor/TraceProcessorDaemonClient.class",
+      "class_sha256": "69f770c9c5a25827be7aea4c732545dd9752c4996a52a2458d4ce22129f0e720",
+      "output": "decompiled/android-ide/com/android/tools/idea/profilers/perfetto/traceprocessor/TraceProcessorDaemonClient.java",
+      "output_sha256": "1470b92c336a9a1253e5bc3547afa49fb29108293576d3fc980744c480cecfca"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android.jar",
+      "member": "com/android/tools/idea/profilers/perfetto/traceprocessor/TraceProcessorDaemonManager.class",
+      "class_sha256": "dd6453eb3395eaaac8c0c9f7d71f63cdd005f802ca5cf6a390a7f8a853cc926f",
+      "output": "decompiled/android-ide/com/android/tools/idea/profilers/perfetto/traceprocessor/TraceProcessorDaemonManager.java",
+      "output_sha256": "677e31f8489b51ccec521d3e2fecef34aa130a6cdfb2778894ee8b59e03887d5"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android.jar",
+      "member": "com/android/tools/idea/profilers/perfetto/traceprocessor/TraceProcessorServiceImpl.class",
+      "class_sha256": "da46c69ed40bd66f2e7cfebbfd07470fd4fcb172d081e88bf9c47b8ff20fe538",
+      "output": "decompiled/android-ide/com/android/tools/idea/profilers/perfetto/traceprocessor/TraceProcessorServiceImpl.java",
+      "output_sha256": "7c1ea405ddda0d6f16b66f198ece31fc8d040f482987b4f78cb4c7c268c9e74f"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android.jar",
+      "member": "com/android/tools/idea/transport/TransportDeviceManager.class",
+      "class_sha256": "787d83a423010751f61b517759a45eb9ea81b370df012b16d2bbe7aefa1b1a49",
+      "output": "decompiled/android-ide/com/android/tools/idea/transport/TransportDeviceManager.java",
+      "output_sha256": "e88f31367e82f55ba61a3289fdcf70ba4e8fe4257a2b73c4411f703fe25c402b"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android.jar",
+      "member": "com/android/tools/idea/transport/TransportFileManager.class",
+      "class_sha256": "2e2bc151b81da5f34a5842a734b2c80472148a6565c8c5049de5649355b580a2",
+      "output": "decompiled/android-ide/com/android/tools/idea/transport/TransportFileManager.java",
+      "output_sha256": "e470287a9415d39ff6d4f28bfeb41068573fbac1b9bb9d0346763f6403597a68"
+    },
+    {
+      "artifact": "D:/ProgramData/Android Studio/plugins/android/lib/android.jar",
+      "member": "com/android/tools/idea/transport/TransportServiceImpl.class",
+      "class_sha256": "cad646059a94050492793a3ad79f71c037f8c5a063e7b40413e263a3326b7481",
+      "output": "decompiled/android-ide/com/android/tools/idea/transport/TransportServiceImpl.java",
+      "output_sha256": "0ef17e924ffbda55f97be12f4223350efbf4387584bb22e40dcc52290a1489bc"
+    }
+  ],
+  "unmatched": []
+}

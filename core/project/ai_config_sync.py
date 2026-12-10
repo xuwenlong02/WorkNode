@@ -10,23 +10,25 @@ PAGE_FIELDS = {
     '工具': ('allowed_tools',),
     '权限': ('permission_mode', 'permission_prompt_tool_name', 'disallowed_tools', 'strict'),
     '技能': ('skills', 'skill_descriptions', 'skill_context_mode'),
-    '项目规格': ('project_spec',),
+    '项目配置': ('project_context', 'project_spec', 'project_context_defaults'),
     '预定义工作流': ('predefined_tasks',),
     '附加目录': ('add_dirs', 'add_dirs_note', 'default_dirs_disabled'),
     '提示词': ('system_prompt_preset', 'system_prompt_append'),
     'MCP': ('mcp_servers', 'mcp_prompts', 'enable_hypium', 'enable_user_tool', 'enable_code_analysis',
-            'enable_ask_user', 'enable_history', 'enable_actions', 'enable_harmony_docs'),
+            'enable_ask_user', 'enable_history', 'enable_actions', 'enable_harmony_docs', 'enable_agent_memory'),
     '模型': ('model', 'fallback_model', 'tier_models', 'price_input_per_m', 'price_output_per_m',
            'price_cache_read_per_m', 'price_cache_write_per_m'),
     '环境': ('env_vars',),
     '会话': ('max_turns', 'max_budget_usd', 'continue_conversation', 'max_thinking_tokens', 'thinking',
-           'effort', 'output_format', 'auto_handoff_tokens', 'auto_handoff_policy_version'),
+           'effort', 'output_format', 'auto_handoff_tokens', 'auto_handoff_policy_version', 'agent_memory_handoff'),
     '高级': ('enable_session_store', 'session_store_flush', 'include_project_tree', 'tool_output_limit'),
 }
 
 
 def read_parent_section(project_dir, page, provider='claude'):
     """Read fresh disk data; invalid YAML must never silently reset the child to defaults."""
+    if page == '项目规格':
+        page = '项目配置'
     if page not in PAGE_FIELDS:
         raise ValueError('此页面没有可同步的配置：' + page)
     parent = find_parent_project(project_dir)
@@ -49,6 +51,10 @@ def read_parent_section(project_dir, page, provider='claude'):
               if provider == 'claude' or field not in CLAUDE_DEFAULTS or field in profile_fields(provider)}
     defaults = default_config()
     for field, value in values.items():
+        if field == 'project_context':
+            from core.ai_module.project_context import rebase_context
+            values[field] = rebase_context(value, parent)
+            continue
         default = getattr(defaults, field)
         valid = True
         if isinstance(default, bool):

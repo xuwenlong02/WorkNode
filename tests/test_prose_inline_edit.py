@@ -51,6 +51,17 @@ class VisibleMarkup(HTMLParser):
 
 
 class ProseInlineEditTests(unittest.TestCase):
+    def test_fresh_start_work_panel_opens_and_refreshes_editable_task_bodies(self):
+        """Use the real widget constructor so fixtures cannot invent retired fields."""
+        import sys
+        fixture = Path(__file__).with_name('fixtures') / 'start_work_preview.py'
+        result = subprocess.run([sys.executable, '-X', 'utf8', str(fixture)],
+            cwd=fixture.parents[2], capture_output=True, text=True, encoding='utf-8',
+            env={**os.environ, 'QT_QPA_PLATFORM': 'offscreen', 'QT_OPENGL': 'software',
+                 'QTWEBENGINE_CHROMIUM_FLAGS': '--disable-gpu --disable-gpu-compositing'}, timeout=45)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('PASS: real project task preview', result.stdout)
+
     def test_joined_prose_uses_exact_ranges_and_cannot_cross_plugins(self):
         from core.markdown.prose_join import plan_prose_join
         for eol in ('\n', '\r\n'):
@@ -122,7 +133,6 @@ class ProseInlineEditTests(unittest.TestCase):
         view._edit_sources = []
         view._code_blocks = []
         view._lesson_cache = {}
-        view._lesson_counter = 0
         view._action_placeholders = {}
         view._project_path = ''
         with patch.object(preview_module, 'load_settings', return_value=SimpleNamespace(lesson_path='')):
@@ -541,14 +551,15 @@ def write_browser_fixture(path):
               + '\n' + preview_module._read_asset('prose_editor.js')
               + '\n' + preview_module._read_asset('document_links.js')
               + '\n' + preview_module._read_asset('plugin_actions.js')
-              + '\n' + preview_module._read_asset('inline_edit.js'))
+              + '\n' + preview_module._read_asset('inline_edit.js')
+              + '\n' + preview_module._read_asset('image_paste.js'))
     css = re.sub(r'@@[A-Z_]+@@', '', '\n'.join(re.findall(r'<style>(.*?)</style>', template, re.DOTALL)))
     css = (preview_module._read_asset('github-markdown.min.css')
            + preview_module._read_asset('highlight-github.min.css')
            + preview_module._read_asset('markdown_base.css') + css
            + preview_module._read_asset('flow_nodes.css')
            + preview_module._read_asset('prose_editor.css') + preview_module._read_asset('plugin_actions.css'))
-    bridge = '''window.proseEvents={drafts:[],commits:[],cancels:[],previews:[],contexts:[],pluginContexts:[],links:[],pluginCopies:[]};
+    bridge = '''window.proseEvents={drafts:[],commits:[],cancels:[],previews:[],contexts:[],pluginContexts:[],links:[],pluginCopies:[],imagePastes:[]};
 var bridge={onEditBlockDraft:(...v)=>proseEvents.drafts.push(v),
 onProseJoin:(idx,previous,done)=>done(JSON.stringify(window.proseJoinPlans[idx+':'+previous] || null)),
 onProseJoinAbort:()=>{},
@@ -559,6 +570,7 @@ onEditPreview:(...v)=>proseEvents.previews.push(v),
 onTaskContext:(idx,row,scroll,done)=>{proseEvents.contexts.push([idx,row,scroll]);window.finishContextMenu=done;},
 onPluginContext:(...v)=>proseEvents.pluginContexts.push(v),
 onPluginCopyContent:(raw,done)=>{proseEvents.pluginCopies.push(raw);done(true);},
+onPasteImages:(...v)=>proseEvents.imagePastes.push(v),
 onEditBlock:idx=>wbBeginEdit(idx, '```text\\nkeep\\n```')};
 '''
     command = '```powershell\nWrite-Output keep\n```'

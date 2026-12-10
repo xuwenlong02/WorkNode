@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 
-from tools.packaging.payload import split_requirements, stage
+from tools.packaging.payload import split_requirements, stage, unshipped_dependencies
 from tools.packaging.tooling import tool
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,7 +34,8 @@ def constraints():
 
 
 def compile_locks(uv, release, cache, fresh=False):
-    base, knowledge = split_requirements((ROOT/'requirements.txt').read_text(encoding='utf-8'))
+    requirement = 'requirements-mirror.txt' if release.get('app') == 'mirror' else 'requirements.txt'
+    base, knowledge = split_requirements((ROOT/requirement).read_text(encoding='utf-8'))
     pinned = constraints()
     identity = json.dumps([base,knowledge,pinned,release['python'],release['index_url'],release['uv']],sort_keys=True)
     directory = cache/'locks'/hashlib.sha256(identity.encode()).hexdigest()[:24]
@@ -63,6 +64,9 @@ def build(args):
     if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?',args.version or '0.1.0'):
         raise ValueError('版本号需要采用 1.2.3 或 1.2.3.4 格式')
     release = json.loads((SOURCE/'release.json').read_text(encoding='utf-8'))
+    app = getattr(args, 'app', 'worknode')
+    product = 'WorkNodeMirror' if app == 'mirror' else 'WorkNode'
+    release.update(app=app, product=product, entry_point='mirror_main.py' if app == 'mirror' else 'main.py')
     if args.version:
         release['version'] = args.version
     if args.index_url:
@@ -74,9 +78,10 @@ def build(args):
     directory = Path(tempfile.mkdtemp(prefix='release-',dir=cache))
     payload = directory/'payload'
     print('收集发布资源（排除配置、会话、证书、个人技能库和开发依赖）...',flush=True)
-    files = stage(ROOT,payload/'app')
+    files = stage(ROOT,payload/'app',app)
     installer = payload/'installer'
     installer.mkdir(parents=True)
+    (installer/'product.txt').write_text(product, encoding='utf-8')
     for name in ('install-runtime.ps1','launch.py','check_runtime.py'):
         # Windows PowerShell 5.1 needs a BOM for non-ASCII source text.
         text = (SOURCE/name).read_text(encoding='utf-8')
@@ -88,6 +93,14 @@ def build(args):
         target = installer/(profile+'.lock')
         shutil.copyfile(lock_dir/target.name,target)
         release['locks'][profile] = hashlib.sha256(target.read_bytes()).hexdigest()
+    if app == 'mirror':
+        # 独立投屏只带一部分源码：入口能走到的每个模块都得在包里，否则装得上、起不来
+        # （2026-12-05 真机：config/settings.py 顶层 import 了 core.ai_module，装完一启动就 ModuleNotFoundError）
+        runtime_lock = re.findall(r'^([A-Za-z0-9][A-Za-z0-9_.-]*)==', (installer/'runtime.lock').read_text(encoding='utf-8'), re.M)
+        gaps = unshipped_dependencies(ROOT, 'mirror_main', [row['path'] for row in files], runtime_lock)
+        if gaps:
+            raise ValueError('独立投屏启动会用到的模块不在安装包里。补 tools/packaging/payload.py 的 mirror 清单'
+                             '或 requirements-mirror.txt，或者去掉这条依赖：\n'+'\n'.join(gaps))
     release['files'] = files
     release['release_id'] = hashlib.sha256(json.dumps(release,sort_keys=True).encode()).hexdigest()
     (installer/'release.json').write_text(json.dumps(release,ensure_ascii=False,indent=2),encoding='utf-8')
@@ -97,16 +110,19 @@ def build(args):
         raise ValueError('未发现 Windows .NET Framework 4.x C# 编译器：'+str(compiler))
     run([compiler,'/nologo','/target:winexe','/platform:x64','/reference:System.Windows.Forms.dll',
          '/codepage:65001',
-         '/win32icon:'+str(payload/'app/assets/icon.ico'),'/out:'+str(payload/'WorkNode.exe'),SOURCE/'Launcher.cs'])
+         '/win32icon:'+str(payload/'app/assets/icon.ico'),'/out:'+str(payload/(product+'.exe')),SOURCE/'Launcher.cs'])
     nsis = Path(args.makensis).resolve() if args.makensis else tool(release['nsis'],cache/'downloads','nsis','makensis.exe')
     output = Path(args.output_dir).resolve()
     output.mkdir(parents=True,exist_ok=True)
-    name = 'WorkNode-Setup-'+release['version']+'-windows-x64.exe'
+    name = product+'-Setup-'+release['version']+'-windows-x64.exe'
     temporary = directory/name
     nsis_script = directory/'installer.nsi'
     nsis_script.write_text((SOURCE/'installer.nsi').read_text(encoding='utf-8'),encoding='utf-8-sig')
     # Pass defines as native argv; never interpolate untrusted paths into shell code.
-    run([nsis,'/V2','/DVERSION='+release['version'],'/DSTAGE='+str(payload),'/DOUTPUT='+str(temporary),nsis_script])
+    defines = ['/DAPP_ID='+product, '/DAPP_NAME='+product, '/DAPP_EXE='+product+'.exe']
+    if app == 'mirror':
+        defines.append('/DMIRROR_ONLY')
+    run([nsis,'/V2',*defines,'/DVERSION='+release['version'],'/DSTAGE='+str(payload),'/DOUTPUT='+str(temporary),nsis_script])
     target = output/name
     shutil.copyfile(temporary,target)
     report = dict(installer=str(target),sha256=hashlib.sha256(target.read_bytes()).hexdigest(),
@@ -121,6 +137,7 @@ def build(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--app', choices=('worknode', 'mirror'), default='worknode', help='主程序或独立设备投屏')
     parser.add_argument('--version',help='发布版本，如 0.1.0')
     parser.add_argument('--output-dir',default=str(ROOT/'dist'))
     parser.add_argument('--index-url',help='安装时使用的 HTTPS PyPI 镜像')

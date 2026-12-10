@@ -1,0 +1,175 @@
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+  <resource-bundle>messages.SmlIjBundle</resource-bundle>
+
+  <xi:include href="/META-INF/aiplugin-core-primitives.xml"/>
+  <xi:include href="/META-INF/sml-core.xml"/>
+  <xi:include href="/META-INF/gca-core.xml"/>
+
+  <extensions defaultExtensionNs="com.android.sml">
+    <authenticator implementation="com.google.tools.intellij.aiplugin.oauth.AiPluginAuthenticator"/>
+    <analyticsOptInProvider implementation="com.google.tools.intellij.aiplugin.analytics.AiPluginAnalyticsOptInProvider" />
+    <studioBotFlags implementation="com.google.tools.intellij.aiplugin.flag.AiPluginCoreFlags"/>
+    <productBrandingProvider implementation="com.google.tools.intellij.aiplugin.AiPluginProductBrandingProvider"/>
+    <productBrandingProviderFactory implementation="com.google.tools.intellij.aiplugin.AiPluginProductBrandingProviderFactory"/>
+    <loginPageProvider implementation="com.google.tools.intellij.aiplugin.AiPluginUserInfoProvider" />
+    <studioBotTab implementation="com.google.tools.intellij.aiplugin.outlines.ui.StudioBotOutlineTab"/>
+    <nextEditPredictionConfigurableContributor
+        implementation="com.google.tools.intellij.aiplugin.settings.NextEditConfigurableContributor"/>
+    <chatModelProvider implementation="com.google.tools.intellij.aiplugin.model.AiPluginChatModelProvider"/>
+    <userAgent implementation="com.google.tools.intellij.aiplugin.AiPluginUserAgent"/>
+  </extensions>
+
+  <extensions defaultExtensionNs="com.google.studiobot.agentsdk">
+    <conversationStoragePathProvider implementation="com.google.tools.intellij.aiplugin.location.AiPluginConversationLocationProvider" />
+  </extensions>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <notificationGroup displayType="BALLOON" id="com.android.sml.onboarding"/>
+    <postStartupActivity implementation="com.google.tools.intellij.aiplugin.startup.StartupWindowLauncher"/>
+    <postStartupActivity implementation="com.google.tools.intellij.aiplugin.oauth.LoginActivity"/>
+    <postStartupActivity implementation="com.google.tools.intellij.aiplugin.analytics.TestModeNotificationStartupActivity" />
+    <postStartupActivity implementation="com.google.tools.intellij.aiplugin.integration.IntegrationTestStartupActivity"/>
+    <postStartupActivity implementation="com.google.tools.intellij.aiplugin.generation.GenerationShortcutNotifyActivity"/>
+    <postStartupActivity implementation="com.google.tools.intellij.aiplugin.completion.DismissSuggestionsActivity" />
+    <postStartupActivity implementation="com.google.tools.intellij.aiplugin.completion.NextEditStartupActivity" />
+    <postStartupActivity implementation="com.google.tools.intellij.aiplugin.action.AddActionToGroupStartupActivity" />
+    <postStartupActivity implementation="com.google.tools.intellij.aiplugin.outlines.OutlinesStartupActivity" />
+    <postStartupActivity implementation="com.google.tools.intellij.aiplugin.transform.discover.DismissFinishChangesDiscoverabilityEditorInlay" />
+    <postStartupActivity implementation="com.google.tools.intellij.aiplugin.transform.FinishChangesStartupActivity"/>
+    <errorHandler implementation="com.google.tools.intellij.aiplugin.feedback.GoogleFeedbackErrorReporter"/>
+    <editorFactoryListener
+      implementation="com.google.tools.intellij.aiplugin.generation.InlineCompletionGutterActionInlineFactoryListener"/>
+    <editorFactoryListener
+      implementation="com.google.tools.intellij.aiplugin.recitation.RecitationGutterActionFactoryListener"/>
+    <externalAnnotator language="" implementationClass="com.google.tools.intellij.aiplugin.recitation.RecitationExternalAnnotator" />
+    <editorFactoryListener
+      implementation="com.google.tools.intellij.aiplugin.recitation.RecitationTrackingEditorFactoryListener"/>
+    <editorFactoryListener
+      implementation="com.google.tools.intellij.aiplugin.transform.FinishChangesRecentUserActionsFactoryListener"/>
+    <editorFactoryListener
+      implementation="com.google.tools.intellij.aiplugin.transform.discover.FinishChangesDiscoverabilityEditorFactoryListener"/>
+    <projectConfigurable groupId="tools"
+                         instance="com.android.studio.ml.bot.configuration.StudioBotConfigurable"
+                         key="sml.studiobot.settings.title.gemini"
+                         bundle="messages.SmlBundle"
+                         id="com.android.studio.ml.bot.mainConfigurable"/>
+    <editorFloatingToolbarProvider
+      id="aiplugin.FinishChangesFloatingToolbarProvider"
+      implementation="com.google.tools.intellij.aiplugin.transform.FinishChangesFloatingToolbarProvider" />
+
+
+
+    <applicationService
+      serviceInterface="com.android.studio.ml.bot.ChatModelManager"
+      serviceImplementation="com.google.tools.intellij.aiplugin.model.AipluginChatModelManager"
+      overrides="true"/>
+  </extensions>
+
+  <applicationListeners>
+    <listener class="com.google.tools.intellij.aiplugin.analytics.MetricsLogScheduler"
+              topic="com.intellij.ide.AppLifecycleListener"/>
+    <listener class="com.google.tools.intellij.aiplugin.startup.PluginInitializationComponent"
+              topic="com.intellij.ide.AppLifecycleListener"/>
+    <listener class="com.google.tools.intellij.aiplugin.recitation.RecitationBulkFileListener"
+              topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
+  </applicationListeners>
+
+  <actions>
+    <!-- Smart actions placed in the standard Gemini group here -->
+    <group id="sml.studiobot.ask.core.group">
+      <add-to-group group-id="aiplugin.gemini.editor.group"/>
+      <action class="com.google.tools.intellij.aiplugin.transform.AiPluginCustomTransformAction"
+              id="aiplugin.custom.transform"
+              text="Open In-Editor Prompt"
+      >
+        <keyboard-shortcut first-keystroke="control BACK_SLASH" keymap="$default"/>
+      </action>
+      <separator/>
+      <action id="com.google.tools.intellij.aiplugin.generation.GenerateManualInlineCompletionAction"
+              class="com.google.tools.intellij.aiplugin.generation.GenerateManualInlineCompletionAction">
+        <keyboard-shortcut keymap="$default" first-keystroke="alt g"/>
+      </action>
+      <action class="com.google.tools.intellij.aiplugin.transform.AiPluginTransformFinishChangesAction"
+              id="aiplugin.custom.transform.finishchanges"
+              text="Finish Changes">
+        <keyboard-shortcut keymap="$default" first-keystroke="alt f"/>
+      </action>
+      <action class="com.google.tools.intellij.aiplugin.action.OutlinesAction"
+              id="aiplugin.outlines">
+        <keyboard-shortcut first-keystroke="alt o" keymap="$default"/>
+      </action>
+      <action class="com.google.tools.intellij.aiplugin.chat.GenerateUnitTestsAction"
+              id="aiplugin.chat.generateunittests"
+              text="Generate Unit Tests">
+      </action>
+      <action class="com.google.tools.intellij.aiplugin.chat.ExplainThisAction"
+              id="aiplugin.chat.explaintthis"
+              text="Explain This">
+      </action>
+      <action class="com.google.tools.intellij.aiplugin.action.AddToContextAction"
+              id="aiplugin.chat.addtocontext"
+              text="Add Current File to Chat Context">
+        <keyboard-shortcut first-keystroke="control alt x" keymap="$default"/>
+      </action>
+    </group>
+
+    <action class="com.google.tools.intellij.aiplugin.action.OutlinesInEditorAction"
+            id="aiplugin.outlines.editor">
+      <keyboard-shortcut first-keystroke="alt shift o" keymap="$default"/>
+    </action>
+
+    <action id="com.google.tools.intellij.aiplugin.action.SelectGcpProjectAction"
+            class="com.google.tools.intellij.aiplugin.action.SelectGcpProjectAction"
+            text="Select Gemini Code Assist Project..."
+            description="Selects Gemini Code Assist cloud project">
+    </action>
+    <action class="com.google.tools.intellij.aiplugin.recitation.IgnorePromptRecitationAction"
+            id="com.google.tools.intellij.aiplugin.recitation.IgnorePromptRecitationAction"
+            text="Ignore code references">
+    </action>
+    <action id="AcceptSuggestionAction"
+            class="com.google.tools.intellij.aiplugin.completion.AcceptSuggestionAction"
+            text="Accept Selected Suggestion"
+            use-shortcut-of="InsertInlineCompletionAction">
+    </action>
+    <action id="AddToContextAction"
+            class="com.google.tools.intellij.aiplugin.action.AddToContextAction">
+      <keyboard-shortcut first-keystroke="control alt x" keymap="$default"/>
+    </action>
+    <!-- Internal -->
+    <action internal="true"
+            id="aiplugin.hats.hatsSurveyDeveloper"
+            class="com.google.tools.intellij.aiplugin.hats.HatsSurveyDeveloperAction">
+      <add-to-group group-id="ToolsMenu"/>
+    </action>
+    <action internal="true"
+            class="com.google.tools.intellij.aiplugin.analytics.action.internal.SelectMetricsEnvironmentAction"
+            id="aiplugin.analytics.selectMetricsEnvironment">
+      <add-to-group group-id="sml.studiobot.internal.group" anchor="last"/>
+    </action>
+    <action internal="true"
+            id="aiplugin.startTour"
+            class="com.google.tools.intellij.aiplugin.notification.AiPluginGotItToolTipsService$Action"/>
+    <action internal="true"
+            id="aiplugin.model.issue.none"
+            class="com.google.tools.intellij.aiplugin.internal.ClearModelIssueAction"/>
+    <action internal="true"
+            id="aiplugin.model.issue.license"
+            class="com.google.tools.intellij.aiplugin.internal.EmitLicenseIssueAction"/>
+    <action internal="true"
+            id="aiplugin.model.issue.privacy"
+            class="com.google.tools.intellij.aiplugin.internal.EmitPrivacyIssueAction"/>
+    <action internal="true"
+            id="aiplugin.initPluginVersion"
+            class="com.google.tools.intellij.aiplugin.analytics.UsageTrackingManagementService$Action"/>
+    <action internal="true"
+            id="aiplugin.resetSettings"
+            class="com.google.tools.intellij.aiplugin.internal.ResetSettingsAction">
+      <add-to-group group-id="sml.studiobot.internal.group"/>
+    </action>
+    <reference ref="sml.SuggestCommitMessageAction">
+      <add-to-group group-id="Vcs.MessageActionGroup" anchor="last"/>
+    </reference>
+
+  </actions>
+</idea-plugin>

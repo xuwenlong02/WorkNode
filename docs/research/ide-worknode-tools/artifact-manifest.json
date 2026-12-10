@@ -1,0 +1,115 @@
+{
+  "installations": {
+    "deveco": {
+      "home": "D:/ProgramData/DevEco Studio",
+      "productInfoSha256": "387a2726ff3500093dbf167478899d9496068b71b03dee9d6ef38ae3f144f4dd",
+      "name": "DevEco Studio",
+      "version": "26.0.0.851",
+      "versionSuffix": "",
+      "buildNumber": "261.23567.138.36.2600851",
+      "productCode": "DS"
+    },
+    "android": {
+      "home": "D:/ProgramData/Android Studio",
+      "productInfoSha256": "ab221b2f0ab22b583c84e44a01273963cdfd6283c042efb552d33c0cac1c3a26",
+      "name": "Android Studio",
+      "version": "AI-261.25134.95.2612.15822958",
+      "versionSuffix": "",
+      "buildNumber": "261.25134.95.2612.15822958",
+      "productCode": "AI"
+    }
+  },
+  "artifacts": [
+    {
+      "id": "deveco-mirroring",
+      "installation": "deveco",
+      "path": "D:/ProgramData/DevEco Studio/plugins/screen-mirroring/lib/screen-mirroring-26.0.0.851.jar",
+      "bytes": 123682,
+      "sha256": "7dab65dd9931e85b215d72ab89b6b2760b1f3191797c8dbc6f94b068ffd4a1ab",
+      "members": 72,
+      "classes": 49
+    },
+    {
+      "id": "deveco-hosscrcpy",
+      "installation": "deveco",
+      "path": "D:/ProgramData/DevEco Studio/plugins/screen-mirroring/lib/hosScrcpy-1.0.20-beta.jar",
+      "bytes": 4659774,
+      "sha256": "62cba3701b635a9d9c906a70f18cbc43efd60b7bfd61e2bb18fb88b2c7dfb187",
+      "members": 312,
+      "classes": 260
+    },
+    {
+      "id": "deveco-profiler",
+      "installation": "deveco",
+      "path": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/ohos-profiler-26.0.0.851.jar",
+      "bytes": 13851923,
+      "sha256": "38ff945d48bdca7b2ede1b037b03f1554722e3a660baf4ee978f349c171345c7",
+      "members": 1809,
+      "classes": 1600
+    },
+    {
+      "id": "deveco-profiler-common",
+      "installation": "deveco",
+      "path": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "bytes": 2539757,
+      "sha256": "4a81f9196385eae5a6ea10565e7a97f0969ed9f41e65693219dad483044e48d9",
+      "members": 1210,
+      "classes": 1176
+    },
+    {
+      "id": "deveco-codechat",
+      "installation": "deveco",
+      "path": "D:/ProgramData/DevEco Studio/plugins/codegenie-plugin/lib/CodeChat.jar",
+      "bytes": 14665514,
+      "sha256": "1468b0e3223264bf2a3c4b77a05a32671a95e582c0632b43fd6a90972d5f057f",
+      "members": 844,
+      "classes": 535
+    },
+    {
+      "id": "deveco-codegenie-infrastructure",
+      "installation": "deveco",
+      "path": "D:/ProgramData/DevEco Studio/plugins/codegenie-plugin/lib/codegenie-infrastructure-26.0.0.851.jar",
+      "bytes": 1426351,
+      "sha256": "8679c5cb0260da0b33eb3b960ef05a3ba87455cad1f2f3f41a51b25fdb10d1c0",
+      "members": 583,
+      "classes": 574
+    },
+    {
+      "id": "android-main",
+      "installation": "android",
+      "path": "D:/ProgramData/Android Studio/plugins/android/lib/android.jar",
+      "bytes": 68075264,
+      "sha256": "76bb57a7ffcfe5fecf055c1d2ffd16e24821369da08162d32b9ec2ced3708856",
+      "members": 32978,
+      "classes": 20495
+    },
+    {
+      "id": "android-profiler",
+      "installation": "android",
+      "path": "D:/ProgramData/Android Studio/plugins/android/lib/android-profilers.jar",
+      "bytes": 5042986,
+      "sha256": "e18cc92c1eddbaa3d289cb071a199d9f3194f301cabc8cca633f43fbc2cd9936",
+      "members": 2181,
+      "classes": 2150
+    },
+    {
+      "id": "android-transport",
+      "installation": "android",
+      "path": "D:/ProgramData/Android Studio/plugins/android/lib/transport_java_proto.jar",
+      "bytes": 3664392,
+      "sha256": "6f51e46cb610781c1bd1b5b0459006c65ce22d0389268cd126980de5fded29db",
+      "members": 1546,
+      "classes": 1545
+    },
+    {
+      "id": "android-gemini",
+      "installation": "android",
+      "path": "D:/ProgramData/Android Studio/plugins/gemini/lib/aiplugin.jar",
+      "bytes": 35854845,
+      "sha256": "66c5ba7491b48a50ee0fc1a3944bce23c83ccdd0037a8c7ee4ff00f3d06504c9",
+      "members": 12751,
+      "classes": 11967
+    }
+  ],
+  "scope": "Installed binaries and packaged public resources only; no user credentials or running IDE state."
+}

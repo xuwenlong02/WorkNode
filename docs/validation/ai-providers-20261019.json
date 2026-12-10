@@ -1,0 +1,60 @@
+{
+  "date": "2026-10-19",
+  "scope": "ai_module 公共层拆分、Claude 兼容和 ChatGPT/Codex 后端",
+  "offline_suite": {
+    "command": ".venv\\Scripts\\python.exe -X utf8 -m unittest tests.test_ai_providers tests.test_mcp_testing tests.test_mcp_testing_ui tests.test_harmony_docs tests.test_task_prompt_privacy",
+    "passed": 70,
+    "failed": 0,
+    "coverage": [
+      "旧配置默认值、入口参数、惰性导入和输出字典",
+      "真实本地 JSON-RPC 子进程：会话、续接、分叉、压缩、问答、权限、用量",
+      "协议损坏、断开、初始化超时、失败和非阻塞停止",
+      "并发任务按 run 和 workspace 隔离停止",
+      "内建 MCP、外部 stdio/HTTP/SSE、按需网关及拒绝规则",
+      "ChatGPT 本地转录、结论提炼和后端归属",
+      "任务提示词的插件及隐私过滤"
+    ]
+  },
+  "legacy_scripts_passed": [
+    "core_structure", "ai_config", "options_builder", "permission_tool",
+    "prompt_length", "session_store", "session_results", "session_mainline",
+    "session_callback_thread", "context_budget", "ai_execution_policy",
+    "lazy_context", "hypium_mcp", "sdk_message_compat", "session_handoff",
+    "session_creation", "session_context", "multi_client", "sdk_cleanup",
+    "background_keepalive", "system_message", "session_capture", "code_changes",
+    "run_execution"
+  ],
+  "live_codex": {
+    "cli_version": "codex-cli 0.162.0-alpha.17.2",
+    "protocol": "app-server stdio JSON-RPC; experimental dynamicTools schema",
+    "checks": ["initialize + model/list", "通过公共 run_ai 的真实模型调用"],
+    "prompt": "极小的标记回复请求，临时目录、只读、不启用工具、不写项目文件",
+    "model": "gpt-6.1-sol",
+    "assistant_reply": "WORKNODE_CODEX_OK",
+    "result_reply": "WORKNODE_CODEX_OK",
+    "exit_codes": [0],
+    "error": [],
+    "session_callback": true,
+    "usage_callback": true,
+    "tool_calls": 0,
+    "api_key": "API Key 路径通过本地协议 fixture 验证，未调用付费 Key 服务"
+  },
+  "packaging": {
+    "wheel": "ai_module-0.3.0-py3-none-any.whl",
+    "result": "构建成功；检查公共层、claude/chatgpt/custom、MCP 和 codegraph 运行源码均入包"
+  },
+  "known_check": {
+    "script": "scripts/scripts_verify_pipeline_runner.py",
+    "passed": 131,
+    "failed": 1,
+    "case": "14s 步骤正文剥离 flow_status 清单",
+    "detail": "源码断言仍查找 ui/start_work.py 内的 strip_flow_state_fences(text)，现有实现已使用公共 filter_plugin_content。此次后端改动未修改该提示词过滤实现；tests.test_task_prompt_privacy 的行为检查通过。"
+  },
+  "boundaries": [
+    "本次只接入模块层，项目 AI 配置界面尚未提供后端选择",
+    "custom 为预留，选择时明确返回未实现错误",
+    "Codex 不支持等价映射的 Claude 专属限制时明确报错",
+    "Codex 独立模型交接摘要尚未实现，可用原生 compact 或本地结论提炼",
+    "Codex 动态工具图片目前仅返回人工验收说明"
+  ]
+}

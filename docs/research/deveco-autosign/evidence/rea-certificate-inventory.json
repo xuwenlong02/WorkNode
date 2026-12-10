@@ -1,0 +1,116 @@
+{
+  "evidence_id": "ev_4ac56f85cbcc129422846430282a98fb0b22885fa758dcec3581267530f8e57b",
+  "subject": {
+    "name": "ohos-certificate-mgmt-26.0.0.851.jar",
+    "digest": {
+      "sha256": "a8553a983c27e1d857247b211abbb9f22374405bd06183c2b792d830cc607b51"
+    },
+    "local_path": "D:/ProgramData/DevEco Studio/plugins/openharmony/lib/ohos-certificate-mgmt-26.0.0.851.jar",
+    "format": "zip",
+    "architecture": null
+  },
+  "provider": {
+    "id": "rea-analysis-view",
+    "name": "REA analysis view projection",
+    "version": "1"
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.analysis-view",
+  "operation": "inspect_analysis_view",
+  "parameters": {
+    "parent_evidence_id": "ev_7eb11bfc13a82174d05bf4efe50691e6c8eb0a715dc94829ec42828ffb945767",
+    "view": {
+      "kind": "summary"
+    }
+  },
+  "raw_result": null,
+  "normalized_result": {
+    "kind": "summary",
+    "view": {
+      "kind": "summary"
+    },
+    "parent_evidence_id": "ev_7eb11bfc13a82174d05bf4efe50691e6c8eb0a715dc94829ec42828ffb945767",
+    "parent_operation": "inspect_artifact",
+    "parent_digest": "7eb11bfc13a82174d05bf4efe50691e6c8eb0a715dc94829ec42828ffb945767",
+    "view_digest": "ca553a3cd620bf16a3b1421c7314aebeeec60de5005ead630f258a797be0ddc0",
+    "artifact": {
+      "path": "D:/ProgramData/DevEco Studio/plugins/openharmony/lib/ohos-certificate-mgmt-26.0.0.851.jar",
+      "sha256": "a8553a983c27e1d857247b211abbb9f22374405bd06183c2b792d830cc607b51"
+    },
+    "coverage": {
+      "status": "complete-within-view",
+      "examined": 194,
+      "total": 194,
+      "next_offset": null,
+      "exhausted": true
+    },
+    "limitations": [
+      "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+      "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+    ],
+    "unknowns": [
+      "Inventory does not establish application runtime behavior or complete format-specific analysis."
+    ],
+    "summary": {
+      "manifest": {
+        "manifest_id": "agm_0182229a88be0c6ec11bdfcd4c18d25502757c0160f7bb49513c2365d3d8f3ba",
+        "root_artifact_id": "art_ed279288b665574af8de3b68d978e4213b1fc7deaa1985291c66feed09527819",
+        "root_sha256": "a8553a983c27e1d857247b211abbb9f22374405bd06183c2b792d830cc607b51",
+        "root_format": "zip",
+        "graph_sha256": "ac58e3c8cee362a6066f0937643c12d931f34f1b84bb8aba2bf8ca79f8bbce1b",
+        "node_count": 65,
+        "occurrence_count": 65,
+        "edge_count": 64
+      },
+      "available_counts": {
+        "nodes": 65,
+        "occurrences": 65,
+        "edges": 64,
+        "integrity_contradictions": 0
+      },
+      "observed_entry_kind_counts": {
+        "file": 51,
+        "directory": 14,
+        "symlink": 0,
+        "slice": 0
+      },
+      "source_complete": true,
+      "inventory_evidence_ids": [
+        "ev_e71a80c51e457f86d76319d79df021b2b6ee199970f6be2788d5e3963aaf9931"
+      ],
+      "inspection": {
+        "coverage": {
+          "status": "complete-within-substeps",
+          "substeps_completed": 1,
+          "observations_retained": 1,
+          "observations_omitted": 0,
+          "hypotheses_retained": 0,
+          "hypotheses_omitted": 0,
+          "unexplored_branches_retained": 0,
+          "unexplored_branches_omitted": 0,
+          "next_probes_retained": 0,
+          "next_probes_omitted": 0
+        },
+        "unexplored_branches": []
+      },
+      "limitation_count": 2
+    }
+  },
+  "confidence": "derived",
+  "authority": "shipped-artifact",
+  "environment": null,
+  "limitations": [
+    "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+    "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+  ],
+  "relationship_coverage": null,
+  "locations": [
+    {
+      "kind": "artifact-path",
+      "path": "D:/ProgramData/DevEco Studio/plugins/openharmony/lib/ohos-certificate-mgmt-26.0.0.851.jar"
+    }
+  ],
+  "evidence_links": [
+    "ev_7eb11bfc13a82174d05bf4efe50691e6c8eb0a715dc94829ec42828ffb945767"
+  ]
+}

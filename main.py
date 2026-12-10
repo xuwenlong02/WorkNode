@@ -6,6 +6,8 @@ import os
 # 确保项目根目录在 path 中
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from ui.app_identity import _app_icon, _set_windows_app_user_model_id
+
 def _ensure_worknode_dir() -> str:
     """确保 .worknode 共享配置目录存在，返回其路径"""
     from config.runtime_paths import state_dir
@@ -17,47 +19,54 @@ def _ensure_worknode_dir() -> str:
     return wb_dir
 
 
-def _app_icon(logger=None):
-    """Decode and retain icon pixels before passing them to native windows."""
-    from PyQt6.QtGui import QIcon
-    base = os.path.dirname(os.path.abspath(__file__))
-    for name in ("icon.ico", "logo.png"):
-        path = os.path.join(base, "assets", name)
-        source = QIcon(path)
-        icon = QIcon()
-        for size in (16, 24, 32, 48, 64, 128, 256):
-            pixmap = source.pixmap(size, size)
-            if not pixmap.isNull():
-                icon.addPixmap(pixmap)
-        if not icon.isNull():
-            if logger:
-                logger.info('app_icon_loaded path=%s sizes=%s', path,
-                            [(s.width(), s.height()) for s in icon.availableSizes()])
-            return icon
-        if logger:
-            logger.warning('app_icon_unavailable path=%s', path)
-    return QIcon()
+def _release_device_on_exit(startup) -> None:
+    """退出前让 AI 测试（hypium）连着的设备放干净。
 
-
-def _set_windows_app_user_model_id(logger=None) -> None:
-    """在 QApplication 创建前设置稳定的 Windows 任务栏分组标识。
-
-    分组标识和窗口图标是两件事；Qt 图标及原生 HWND 图标另外设置。
+    设备上的 uitest 守护进程不会自己退出：留着它，下一次投屏就被「UITest 正被占用」
+    拦住（2026-12-02 真机反复出现）。只在本进程装载过 hypium 工具时才有事可做；
+    限时执行，失败不影响退出。
     """
-    if sys.platform == "win32":
-        try:
-            import ctypes
-            register = ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID
-            register.argtypes = [ctypes.c_wchar_p]
-            register.restype = ctypes.c_long
-            result = register("WorkNode.App.1")
-            if result < 0:
-                raise OSError(f'SetCurrentProcessExplicitAppUserModelID HRESULT={result:#x}')
-            if logger:
-                logger.info('windows_app_id_ready id=WorkNode.App.1')
-        except Exception as exc:
-            if logger:
-                logger.warning('windows_app_id_failed error=%s', exc)
+    module = sys.modules.get('core.ai_module.mcp.hypium_tool.driver_manager')
+    if module is None:
+        return
+    try:
+        startup.info('hypium_release_begin')
+        done = module.release_on_exit()
+        startup.info('hypium_release_done finished=%s', done)
+    except Exception as error:  # noqa: BLE001
+        startup.info('hypium_release_failed error=%r', error)
+
+
+def _start_agent_memory(startup) -> None:
+    """后台启动项目记忆服务（agentmemory）：所有项目默认带记忆，服务随应用启动拉起。
+
+    安装 / 启动都在后台线程里做，不等待；没装 Node.js、组件下载失败都只是「记忆不可用」，
+    不影响应用启动——原因在「AI 配置 → MCP」页的项目记忆状态里能看到。
+    """
+    try:
+        from config.runtime_paths import state_dir
+        from core.ai_module.mcp.agent_memory import runtime
+        from core.ai_module.mcp.agent_memory.service import memory_service
+        runtime.set_managed_root_resolver(lambda: state_dir() / 'agentmemory')
+        startup.info('agent_memory_start_scheduled')
+        # 让窗口先出来：服务热启动约 5 秒、首次要下载引擎，都不该和界面初始化抢
+        from PyQt6.QtCore import QTimer
+        QTimer.singleShot(2000, memory_service().start)
+    except Exception as error:  # noqa: BLE001
+        startup.info('agent_memory_start_failed error=%r', error)
+
+
+def _stop_agent_memory(startup) -> None:
+    """退出前让项目记忆服务收尾：停机要等引擎落盘（约一分钟），放成脱离的子进程，不拖住退出。"""
+    module = sys.modules.get('core.ai_module.mcp.agent_memory.service')
+    if module is None:
+        return
+    try:
+        startup.info('agent_memory_stop_begin')
+        module.memory_service().stop(wait=False)
+        startup.info('agent_memory_stop_dispatched')
+    except Exception as error:  # noqa: BLE001
+        startup.info('agent_memory_stop_failed error=%r', error)
 
 
 def main() -> None:
@@ -74,6 +83,8 @@ def main() -> None:
     # WebEngine must be imported before QApplication; capture failures during imports too.
     from PyQt6.QtWidgets import QApplication
     from PyQt6.QtCore import QTimer, QT_VERSION_STR
+    # Bind global extension paths before provider discovery during UI imports.
+    from config.settings import load_settings
     from ui.main_window import MainWindow
     startup.info('ui_import_complete qt=%s', QT_VERSION_STR)
 
@@ -81,7 +92,6 @@ def main() -> None:
     _ensure_worknode_dir()
 
     # 注入用户配置的环境变量（在当前进程内生效）
-    from config.settings import load_settings
     from utils.env_manager import apply_env_vars
     settings = load_settings()
     apply_env_vars(settings.env_vars)
@@ -96,6 +106,13 @@ def main() -> None:
     app = QApplication(sys.argv)
     startup.info('qapplication_ready')
     app.setApplicationName("WorkNode")
+
+    # UI 线程卡死监视：事件循环停跳 >5s 自动把全线程栈落 .worknode/logs/ui-freeze.log
+    # （真机事故 2026-11-18「按模板生成文件」界面卡死无栈可查；timer/watchdog
+    # 持引用防 GC，随进程存活）
+    from utils.ui_freeze_watchdog import start_ui_freeze_watchdog
+    from config.runtime_paths import state_dir
+    _freeze_watchdog, _freeze_timer = start_ui_freeze_watchdog(state_dir() / 'logs')
 
     # 应用图标（任务栏/窗口标题栏；QApplication 级默认图标对所有顶层窗口生效）
     icon = _app_icon(startup)
@@ -118,6 +135,8 @@ def main() -> None:
         window.setWindowIcon(icon)   # 主窗口显式再设一份（防未来某窗口级默认覆盖）
     window.show()
     startup.info('window_show_returned')
+    # 项目记忆服务（agentmemory）：后台启动，所有项目默认带记忆
+    _start_agent_memory(startup)
     def event_loop_ready():
         startup.info('event_loop_ready')
         print('[startup] UI event loop is running; diagnostics: .worknode/logs/startup.log', flush=True)
@@ -129,6 +148,8 @@ def main() -> None:
     startup.info('event_loop_enter')
     exit_code = app.exec()
     startup.info('event_loop_exit code=%s', exit_code)
+    _stop_agent_memory(startup)
+    _release_device_on_exit(startup)
     from utils.qt_shutdown import dispose_windows
     dispose_windows(app, startup)
     sys.exit(exit_code)

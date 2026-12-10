@@ -76,7 +76,7 @@ class SyncTests(unittest.TestCase):
             with self.subTest(page=page):
                 dialog = self.dialog()
                 # An unrelated draft must survive every page-specific synchronization.
-                if page != '项目规格':
+                if page != '项目配置':
                     dialog.spec_text.setPlainText('unsaved child draft')
                 else:
                     dialog.model_edit.setText('unsaved child model')

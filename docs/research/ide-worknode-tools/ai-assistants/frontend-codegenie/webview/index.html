@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- 置于 head 最顶部！早于任何脚本/样式 -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="
+        script-src 'self';
+        base-uri 'self';
+        form-action 'none';
+        object-src 'none';
+        frame-src 'none';
+        worker-src 'none';
+      "
+    />
+    <!-- 补充安全头（meta 可生效） -->
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+    <meta http-equiv="Referrer-Policy" content="no-referrer" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CodeGenie</title>
+    <script type="module" crossorigin src="/assets/index-50576bcc.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/vendor-react-05113dd5.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-mobx-039ca909.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-antd-55a76662.js">
+    <link rel="stylesheet" href="/assets/index-53dc3f45.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    
+  </body>
+</html>

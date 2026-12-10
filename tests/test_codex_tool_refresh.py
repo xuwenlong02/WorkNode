@@ -4,15 +4,24 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from core.ai_module.chatgpt.thread_tools import catalog_key, history_excerpt, reconcile_tools, rollout_tools, HISTORY_CHARS
+try:
+    from compression import zstd
+except ImportError:
+    from backports import zstd
+
+from core.ai_module.chatgpt.thread_state import catalog_key, history_excerpt, reconcile_thread, rollout_tools, HISTORY_BYTES, HISTORY_CHARS
+from core.ai_module.project_context import build_project_context
 
 
-def write_rollout(path, specs):
+def write_rollout(path, specs, instructions=''):
     rows = [{'type': 'session_meta', 'payload': {'dynamic_tools': specs}},
             {'type': 'response_item', 'payload': {'type': 'message', 'role': 'user',
                 'content': [{'type': 'input_text', 'text': 'Keep the existing requirement.'}]}},
             {'type': 'response_item', 'payload': {'type': 'message', 'role': 'assistant',
                 'content': [{'type': 'output_text', 'text': 'Previous conclusion, not verified.'}]}}]
+    if instructions:
+        rows.insert(1, {'type': 'response_item', 'payload': {'type': 'message', 'role': 'developer',
+            'content': [{'type': 'input_text', 'text': instructions}]}})
     path.write_text('\n'.join(json.dumps(row) for row in rows), encoding='utf-8')
 
 
@@ -41,7 +50,7 @@ class RefreshTests(unittest.IsolatedAsyncioTestCase):
                 with self.subTest(mode=mode, old=old, new=new):
                     write_rollout(self.path, old)
                     original = self.path.read_bytes()
-                    method, params, prompt, migrated = await reconcile_tools(self.server, mode, self.params, new, 'Current question')
+                    method, params, prompt, migrated = await reconcile_thread(self.server, mode, self.params, new, 'Current question')
                     self.assertTrue(migrated)
                     self.assertEqual(method, 'thread/start')
                     self.assertEqual(params['dynamicTools'], new)
@@ -57,23 +66,116 @@ class RefreshTests(unittest.IsolatedAsyncioTestCase):
         second = {**self.spec, 'name': 'other'}
         write_rollout(self.path, [second, {**self.spec, 'type': 'function'}])
         for mode in ('thread/resume', 'thread/fork'):
-            method, params, prompt, migrated = await reconcile_tools(self.server, mode, self.params, [self.spec, second], 'Continue')
+            method, params, prompt, migrated = await reconcile_thread(self.server, mode, self.params, [self.spec, second], 'Continue')
             self.assertFalse(migrated)
             self.assertEqual(method, mode)
             self.assertEqual(params, self.params)
             self.assertEqual(prompt, 'Continue')
 
     async def test_new_session_does_not_read_or_inherit_an_old_thread(self):
-        method, params, prompt, migrated = await reconcile_tools(self.server, 'thread/start', {}, [self.spec], 'Start')
+        method, params, prompt, migrated = await reconcile_thread(self.server, 'thread/start', {}, [self.spec], 'Start')
         self.assertFalse(migrated)
         self.assertEqual(self.requests, [])
         self.assertEqual(params['dynamicTools'], [self.spec])
         self.assertEqual(prompt, 'Start')
 
+    async def test_updated_or_legacy_project_constraints_migrate_without_changing_source_history(self):
+        previous = build_project_context(self.temp.name, {'code_roots': ['.']}, 'Previous project requirement')
+        current = build_project_context(self.temp.name, {'code_roots': ['.']}, 'Current project requirement')
+        params = {**self.params, 'developerInstructions': current['text']}
+        for instructions in (previous['text'], 'Legacy fixed constraints without a version'):
+            for mode in ('thread/resume', 'thread/fork'):
+                with self.subTest(mode=mode, instructions=instructions[:50]):
+                    write_rollout(self.path, [self.spec], instructions)
+                    original = self.path.read_bytes()
+                    method, options, prompt, migrated = await reconcile_thread(
+                        self.server, mode, params, [self.spec], 'Retry the current node')
+                    self.assertTrue(migrated)
+                    self.assertEqual(method, 'thread/start')
+                    self.assertEqual(options['developerInstructions'], current['text'])
+                    self.assertIn('Keep the existing requirement.', prompt)
+                    self.assertTrue(prompt.endswith('Retry the current node'))
+                    self.assertNotIn('threadId', options)
+                    self.assertEqual(self.path.read_bytes(), original)
+
+    async def test_unchanged_project_contract_keeps_native_resume_and_fork(self):
+        context = build_project_context(self.temp.name, {'code_roots': ['.']}, 'Current project requirement')
+        write_rollout(self.path, [self.spec], context['text'])
+        params = {**self.params, 'developerInstructions': context['text']}
+        for mode in ('thread/resume', 'thread/fork'):
+            method, options, prompt, migrated = await reconcile_thread(self.server, mode, params, [self.spec], 'Continue')
+            self.assertFalse(migrated)
+            self.assertEqual(method, mode)
+            self.assertEqual(options, params)
+            self.assertEqual(prompt, 'Continue')
+
     async def test_unreadable_metadata_does_not_silently_drop_existing_history(self):
         self.path.write_text('broken', encoding='utf-8')
         with self.assertRaisesRegex(RuntimeError, '原会话保留'):
-            await reconcile_tools(self.server, 'thread/resume', self.params, [], 'Continue')
+            await reconcile_thread(self.server, 'thread/resume', self.params, [], 'Continue')
+
+    async def test_compressed_history_reconciles_tools_and_contracts_without_materializing_source(self):
+        context = build_project_context(self.temp.name, {'code_roots': ['.']}, 'Current requirement')
+        params = {**self.params, 'developerInstructions': context['text']}
+        plain = self.path
+        compressed = plain.with_suffix('.jsonl.zst')
+        for advertised in (plain, compressed):
+            for mode in ('thread/resume', 'thread/fork'):
+                for changed in ('none', 'tools', 'context'):
+                    with self.subTest(path=advertised.name, mode=mode, changed=changed):
+                        write_rollout(plain, [self.spec], '' if changed == 'context' else context['text'])
+                        compressed.write_bytes(zstd.compress(plain.read_bytes()))
+                        plain.unlink()
+                        original = compressed.read_bytes()
+                        self.path = advertised
+                        specs = [] if changed == 'tools' else [self.spec]
+                        method, options, prompt, migrated = await reconcile_thread(
+                            self.server, mode, params, specs, 'Continue')
+                        self.assertEqual(migrated, changed != 'none')
+                        if migrated:
+                            self.assertEqual(method, 'thread/start')
+                            self.assertEqual(options['dynamicTools'], specs)
+                            self.assertEqual(options['developerInstructions'], context['text'])
+                            self.assertNotIn('threadId', options)
+                            self.assertIn('Keep the existing requirement.', prompt)
+                            self.assertIn('Previous conclusion, not verified.', prompt)
+                            self.assertIn(str(compressed), prompt)
+                            self.assertTrue(prompt.endswith('Continue'))
+                        else:
+                            self.assertEqual((method, options, prompt), (mode, params, 'Continue'))
+                        self.assertFalse(plain.exists())
+                        self.assertEqual(compressed.read_bytes(), original)
+
+    async def test_missing_or_corrupt_compressed_history_does_not_start_an_empty_thread(self):
+        compressed = self.path.with_suffix('.jsonl.zst')
+        for content in (None, b'not a zstd stream', zstd.compress(b'broken json'), zstd.compress(b'broken json')[:-2]):
+            with self.subTest(content=content):
+                if content is not None:
+                    compressed.write_bytes(content)
+                with self.assertRaisesRegex(RuntimeError, '原会话保留'):
+                    await reconcile_thread(self.server, 'thread/resume', self.params, [], 'Continue')
+
+    def test_existing_plain_history_takes_priority_over_compressed_sibling(self):
+        write_rollout(self.path, [self.spec])
+        self.path.with_suffix('.jsonl.zst').write_bytes(b'invalid stale compressed sibling')
+        self.assertEqual(rollout_tools(self.path), [self.spec])
+
+    def test_compressed_excerpt_seeks_to_bounded_tail_across_multiple_frames(self):
+        write_rollout(self.path, [])
+        compressed = self.path.with_suffix('.jsonl.zst')
+        padding = json.dumps({'type': 'event_msg', 'payload': {'text': 'x' * 8192}}).encode() + b'\n'
+        latest = json.dumps({'type': 'response_item', 'payload': {'type': 'message', 'role': 'user',
+            'content': [{'text': 'LATEST REQUIREMENT 最新要求'}]}}, ensure_ascii=False).encode()
+        compressed.write_bytes(zstd.compress(self.path.read_bytes() + b'\n')
+            + zstd.compress(padding * (HISTORY_BYTES // len(padding) + 1))
+            + zstd.compress(latest + b'\n'))
+        self.path.unlink()
+        excerpt = history_excerpt(self.path, 'source')
+        self.assertIn('LATEST REQUIREMENT 最新要求', excerpt)
+        self.assertIn(str(compressed), excerpt)
+        self.assertIn('近期摘录', excerpt)
+        self.assertNotIn('Keep the existing requirement.', excerpt)
+        self.assertLess(len(excerpt), HISTORY_CHARS + 1000)
 
     def test_excerpt_is_bounded_and_retains_latest_messages_and_source(self):
         write_rollout(self.path, [])

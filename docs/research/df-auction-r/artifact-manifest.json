@@ -1,0 +1,378 @@
+{
+  "decompile_rea.py": {
+    "bytes": 13285,
+    "sha256": "f1e95c3e18f87d91053dc1caa0e19d14bf072d42b5d7983c4e49726eb0f81933"
+  },
+  "inspect_elf.py": {
+    "bytes": 4347,
+    "sha256": "17aa35aa26758a0acdc202cc251ea55440bcb4e8f417e253d516071983a8bca4"
+  },
+  "native/analysis-snapshot.json": {
+    "bytes": 43458132,
+    "sha256": "9271803d6b9e62239b2c5685bd641d783355ac673e84f5c51db54ee3deee71a6"
+  },
+  "native/close-result.json": {
+    "bytes": 218,
+    "sha256": "323fdc15e09a033e7ca788e81ba1be80215c52d55f22186ca678a3a5c18b77f9"
+  },
+  "native/df_auction_r.cpp": {
+    "bytes": 10324211,
+    "sha256": "8f747c0fa47ed5174e3aa0d6d3bdbc681e557883c916e35e2dce0626313959ff"
+  },
+  "native/diagnostics.csv": {
+    "bytes": 429507,
+    "sha256": "664184a9d4ff481835ee7b5e8b0991d60b6b06c4e4b09da78ce2c2012227ba3c"
+  },
+  "native/evidence-bundle-summary.json": {
+    "bytes": 5158218,
+    "sha256": "a20c7ee10cfe13a43e7ad4831b32b3e2e239250fc4863ecdfea7217eed3b20ed"
+  },
+  "native/evidence-inspection-input.json": {
+    "bytes": 111,
+    "sha256": "4cca04f62ab9097f9ee127cbb48ccb7f3563e920db7806d1c2e74bb0a810856e"
+  },
+  "native/function-evidence.jsonl": {
+    "bytes": 42090573,
+    "sha256": "55c84befacffedbbe3f32c3ebb7b0b3c78b440e17e0900cd22559ed943b80eac"
+  },
+  "native/functions.csv": {
+    "bytes": 9273949,
+    "sha256": "86e701ffc0b5aad97b0cbb3f60a78cb9edc695c0eec39728a03d92b0ffb10b95"
+  },
+  "native/modules/Auction.cpp": {
+    "bytes": 83913,
+    "sha256": "cbedf51010df79f5a44d563ca82094b41b9a3dae900295581d831e384e7ec294"
+  },
+  "native/modules/AuctionDictionary.cpp": {
+    "bytes": 169581,
+    "sha256": "507b60c3a0c6b33a136edcaf39f2a524c3ddf96c3466b60a18fde5811ba9a6d6"
+  },
+  "native/modules/AuctionDW.cpp": {
+    "bytes": 2678,
+    "sha256": "b558ada42a0464e6597a48219454868a5757e45117eda7ab4b5e4e40c8600c70"
+  },
+  "native/modules/AuctionString.cpp": {
+    "bytes": 4037,
+    "sha256": "e2920be464333e643c376896c6e832d0a9923995a69b493317f5361cb29bab19"
+  },
+  "native/modules/AveragePriceDictionary.cpp": {
+    "bytes": 48723,
+    "sha256": "cb54dc689b14a22774273b76376ff8eb451f76bafdf4b7a0d5c28a2edd456b84"
+  },
+  "native/modules/Character.cpp": {
+    "bytes": 12484,
+    "sha256": "c62af380117406642fc03b9f4960953e5124eff1717f8846a9d487af0808b75d"
+  },
+  "native/modules/CharacterDictionary.cpp": {
+    "bytes": 19715,
+    "sha256": "642999165a433a4e44e3c43ccf58a8d9b69fc0b7bbcfbc15d477e89e152279fc"
+  },
+  "native/modules/CommonDataPool.cpp": {
+    "bytes": 12223,
+    "sha256": "090d75031a32750a012e15ee90a848490d978aa88f7591f374cf9abda4641c5f"
+  },
+  "native/modules/DataPool.cpp": {
+    "bytes": 13231,
+    "sha256": "05eec4cb4755df63daa3b23de1cc0bd3a8558f810985861f0be2edd14e478c30"
+  },
+  "native/modules/DBConnection.cpp": {
+    "bytes": 17112,
+    "sha256": "f5ef1eaa19a267d63012dcec0f638ed8a06bb08be0203ed0134521b097ca1f61"
+  },
+  "native/modules/DBDispatcher.cpp": {
+    "bytes": 5377,
+    "sha256": "e80ed58b855d14450c3af5afb64557f43968082bfd1a08518e2b6bd9153ff7b7"
+  },
+  "native/modules/DefGlobal.cpp": {
+    "bytes": 1219,
+    "sha256": "594e88283cb00dea772bc89216bb8391377b478ebda951c66417b548f52ad2dd"
+  },
+  "native/modules/DNFFileLog.cpp": {
+    "bytes": 36348,
+    "sha256": "5d61a59d13a0b7d9546720dc31569cdf85197dc69e74805e77c7a69bbafd974c"
+  },
+  "native/modules/DNFFunctionLib.cpp": {
+    "bytes": 21211,
+    "sha256": "b164980ff78a3f345b8ac8945b3b49abf25a36b95c194e7d347f6759c504bc88"
+  },
+  "native/modules/DNFFunctionLibWrapper.cpp": {
+    "bytes": 3125,
+    "sha256": "af10d1970ca1e7028c1119bdc00f6775e3927d6389eec616449542c350275548"
+  },
+  "native/modules/Exception.cpp": {
+    "bytes": 4758,
+    "sha256": "0b7c1ed8ae66672787ae2aefb0838a57adf7eab5524dff1f78c58c83fbec9635"
+  },
+  "native/modules/ExpireTimeDictionary.cpp": {
+    "bytes": 9520,
+    "sha256": "699fb5879cf59ae6787d9f3e6cb09eae7a565ab0e89589abd29021eacb082b2e"
+  },
+  "native/modules/GameDataPool.cpp": {
+    "bytes": 11546,
+    "sha256": "e0cd3467081e51bac4a6c0f42adf277b6ce6182b45b0b2ecfa53e964f294ac3b"
+  },
+  "native/modules/HandlerFor_DB_.cpp": {
+    "bytes": 101027,
+    "sha256": "3de4a988bae5a76e18929ed624050eaf9d06b206f6687b2a31ea0d44921bad88"
+  },
+  "native/modules/HandlerFor_GA_.cpp": {
+    "bytes": 70933,
+    "sha256": "c23f93071daab19c9cbe918d53ef76156897b8bda338571942cfdd9746bd3b9b"
+  },
+  "native/modules/HandlerFor_GP_JPN.cpp": {
+    "bytes": 57867,
+    "sha256": "32d54d73ab5b1e100cab03f69e967ba5dcd6df34e6173e0b2e012c112e239159"
+  },
+  "native/modules/HandlerFor_TE_.cpp": {
+    "bytes": 21573,
+    "sha256": "98ee32d1d75523b1c368619799038e2979201d4a68f67599c61c6f9202c0e66a"
+  },
+  "native/modules/IArea.cpp": {
+    "bytes": 12924,
+    "sha256": "730dda8f761c16169d4a166c08b5d50296ab589594544e7da06259326f025582"
+  },
+  "native/modules/IHandler.cpp": {
+    "bytes": 4155,
+    "sha256": "4121b131dfd54d3f356f0cf6a92113242b9a8124abaf0cf08fe8ae977a1dc4fa"
+  },
+  "native/modules/InterDispatcher.cpp": {
+    "bytes": 4815,
+    "sha256": "4eeb8621b54d483c55003a0b569b28100f39307cde1edeedf9ac6ef7cd29be82"
+  },
+  "native/modules/InterHandler.cpp": {
+    "bytes": 14673,
+    "sha256": "d1c2d74045328afb2e006fead24d5f0f49d5abbdb59e5f59bec26dd7c5b09b2d"
+  },
+  "native/modules/library_templates.cpp": {
+    "bytes": 5826855,
+    "sha256": "ce66de43dd7b886069883c3e7100ee7f79a4d0b8333a65ade92215f180a5f661"
+  },
+  "native/modules/LinuxService.cpp": {
+    "bytes": 35760,
+    "sha256": "03304183235c82ae27ab5867c7c03f51e25590402d39864e847707c78c61b7cf"
+  },
+  "native/modules/LogSendThread.cpp": {
+    "bytes": 10349,
+    "sha256": "32dd031ede123eb001588895d98a547c0b0ea8c29ac8df9629d1c584656a1220"
+  },
+  "native/modules/Method.cpp": {
+    "bytes": 12922,
+    "sha256": "7d5ad1f2ce705a74c54fc85ffc01d202191e35f63b008242b8256736374707a1"
+  },
+  "native/modules/NSLDBThread.cpp": {
+    "bytes": 7009,
+    "sha256": "807ffc6e1b96bcb8237fdf5f28ab7b1ba439459abffea9b9254da7063ea1a795"
+  },
+  "native/modules/RDARScriptAvatarColorInfo.cpp": {
+    "bytes": 17831,
+    "sha256": "8e755133a14efaa3e53763c36d6dc31336f2cf176ba1d5bdf9020291df60739a"
+  },
+  "native/modules/RDARScriptItemInfo.cpp": {
+    "bytes": 24326,
+    "sha256": "3991bcbf05d2438a71d50a42cb5d306fecda2a27e8cbed956d5a3082ec724d1c"
+  },
+  "native/modules/RecvBuffer.cpp": {
+    "bytes": 14290,
+    "sha256": "3393660da0755195cac99c64b2503fb9570249d1a5fac4768aafc61ed756b84d"
+  },
+  "native/modules/ReliabilityDictionary.cpp": {
+    "bytes": 3205,
+    "sha256": "be5dcd4174bee1fea0b4e5acfb132d4c28f5a51a7b633f2d79fcdb6ba1e67935"
+  },
+  "native/modules/runtime_unknown.cpp": {
+    "bytes": 2691102,
+    "sha256": "d13c78ec5a27c465eb49b1aa9382174b71281dc52cdf61311f0cf82b9fe4606e"
+  },
+  "native/modules/Script.cpp": {
+    "bytes": 21198,
+    "sha256": "04028874730352a7e93346ca30ef2e5b3eb76db2d166d0f9d994fce75ea163d7"
+  },
+  "native/modules/Search.cpp": {
+    "bytes": 220911,
+    "sha256": "74a43900087bf99c775a9dc880cbfc8f465bb360cba8b9b8745392157a0757a2"
+  },
+  "native/modules/SecureStdio.cpp": {
+    "bytes": 9760,
+    "sha256": "92e18dbd6f5c3a015ea823e8e507b54accf536de681a50f17bbb1410d6c353b4"
+  },
+  "native/modules/ServerLibrary2.0.cpp": {
+    "bytes": 6758,
+    "sha256": "376fbc2956c12d7fc9e1542c96605e45be399fbfdd2c5186abc78db385a255e5"
+  },
+  "native/modules/ServerXml.cpp": {
+    "bytes": 47446,
+    "sha256": "c3bff96633e1c6936bc805e4be0670f6344d2de0895adae8f2ebe7eedb8bfc5d"
+  },
+  "native/modules/ServiceError.cpp": {
+    "bytes": 98852,
+    "sha256": "39da77151b9a75d967f35697ab2843bb480c3f30f379ccccdea390f0dd6cd4b4"
+  },
+  "native/modules/ServiceFactory.cpp": {
+    "bytes": 30152,
+    "sha256": "028672d6ba7328bf0665ef677f8bcbda334b2053b18583dfbc622cde1b81fff4"
+  },
+  "native/modules/SHA.cpp": {
+    "bytes": 29412,
+    "sha256": "4cdb32bade9c304bb21ea21efb56afb3a289db10178b3d36109f4cb7067b3b20"
+  },
+  "native/modules/Socket.cpp": {
+    "bytes": 37599,
+    "sha256": "f6259b0def3cc6d7c637e51c299bb98e09985f10ece8e55f0107d9b9d7996050"
+  },
+  "native/modules/SocketSystem.cpp": {
+    "bytes": 1857,
+    "sha256": "2ed32eea3cde817908459ba517e5d7313b43855df612119872373ec0da7e9e80"
+  },
+  "native/modules/StatisticsCollector.cpp": {
+    "bytes": 20575,
+    "sha256": "5d994bc1df8f7469e7f7a34b8fd7e5124f661af14f2a3017f9a5e9b40087d265"
+  },
+  "native/modules/Strings.cpp": {
+    "bytes": 195197,
+    "sha256": "aa89ce66bc2de91bc6dca6713179ac0c924bb557fb314c5a0e56bf18bca4887d"
+  },
+  "native/modules/System.cpp": {
+    "bytes": 2957,
+    "sha256": "ccb3fce03b70ebc9c2376da3d0e3cc7ed6ff96c7074ef2d8b94b5c37360677a8"
+  },
+  "native/modules/TActiveConnect.cpp": {
+    "bytes": 15307,
+    "sha256": "c305d28eb7924690f2ce6595955c8327d9d523a7bbc24ad2d0ad29fe39cfef6d"
+  },
+  "native/modules/TCPDispatcher.cpp": {
+    "bytes": 6460,
+    "sha256": "6e2f237a73a47f7d1bfa55c7910f5043aba394ebfc420f479fef62a12be53998"
+  },
+  "native/modules/TCPSendThread.cpp": {
+    "bytes": 11852,
+    "sha256": "4e2b07c9befb9bc0ca51fdc4f5d06c6fab25f23eaba4585e0f6a37620a56ac9a"
+  },
+  "native/modules/TCPThread.cpp": {
+    "bytes": 17779,
+    "sha256": "c6215bec367437f4e74f706b3a470cfe4bcb8dbb9d5b9b1bb5c3fd217ab6bd11"
+  },
+  "native/modules/TCPUser.cpp": {
+    "bytes": 30643,
+    "sha256": "323a76512c37ac7637a6382df9299849a4a242837f41ef4bcf92315511e99d3a"
+  },
+  "native/modules/TEA.cpp": {
+    "bytes": 16555,
+    "sha256": "908dcbdd347cf54f8fa62a63c8b98bcd69597de33cd09dc8295d4750ce0cc055"
+  },
+  "native/modules/TeaInitialize.cpp": {
+    "bytes": 5094,
+    "sha256": "bb0d289fea3cf27bd3f3916ed55f3056c675458232255037bccd347513248ebe"
+  },
+  "native/modules/Thread.cpp": {
+    "bytes": 5738,
+    "sha256": "0e54d9cfb89034322922334da1e026abf2a2e4a74d77cf3c2c31cc47340d192a"
+  },
+  "native/modules/ThreadLock.cpp": {
+    "bytes": 2818,
+    "sha256": "2221d58e4f184d4467e5b0f7ead353c61d4cd3ad4e69e0b426b3277e87845a9d"
+  },
+  "native/modules/TimeManager.cpp": {
+    "bytes": 9115,
+    "sha256": "a203ba12e680f7915cfdec871d1eaf6164a25f04a851266667b7c0e57f2db504"
+  },
+  "native/modules/TimerThread.cpp": {
+    "bytes": 7796,
+    "sha256": "56cf131fc5aa8b7c2603812d430965d4f50f4ac7ed9720bfb81c9a4f5ab609ff"
+  },
+  "native/modules/Token.cpp": {
+    "bytes": 5533,
+    "sha256": "f2e4a5c420c5393270c78c29000316ec680b10ce7d98cbb5edac24155f5bd4cd"
+  },
+  "native/modules/TraceLog.cpp": {
+    "bytes": 23002,
+    "sha256": "1dc910af70bd961d736bb4ff0eb6657ffcb4c9877c4cd846a59b3c843f9d62d1"
+  },
+  "native/modules/UnicodeConvert.cpp": {
+    "bytes": 27250,
+    "sha256": "14b3359e4ab9f19d9ed3ab5eb320b55283826c63e7fb48b00705d53ce2af4ed9"
+  },
+  "native/modules/version.cpp": {
+    "bytes": 2014,
+    "sha256": "c82ff02eab3b44fb0ebae1e57836b1a8c5a318073260e62bbfcffb85c63b2f7a"
+  },
+  "native/modules/WorkThread.cpp": {
+    "bytes": 16490,
+    "sha256": "ecd71abebf05328b4f3976413ae55ef4002aaf361f4a0677103aa85f20b596a4"
+  },
+  "native/modules/Zone.cpp": {
+    "bytes": 4624,
+    "sha256": "322dd024c6e44ba7d102f2417215a5202d2a99db8b1d27f57476951a117fc039"
+  },
+  "native/overview-evidence.json": {
+    "bytes": 13155,
+    "sha256": "94f27f02ffb65127035638cb9ef8d0c210efa3dcc052dd1d883ec61b49a00318"
+  },
+  "native/procedure-inventory-evidence.json": {
+    "bytes": 4069671,
+    "sha256": "bff4250bb6815dcc352b0bcf4edc820842fee6a17d447de36830138f1e6a33dc"
+  },
+  "native/progress.json": {
+    "bytes": 149,
+    "sha256": "2f740944aa7d095178ed343a79407e44b2a929874028b9b6b2948ae0261f7b06"
+  },
+  "native/rea-native-evidence.json": {
+    "bytes": 43447283,
+    "sha256": "b7fc48da3a079340abb65db2eefbc35b008534442fd6ab3ee9f2421022f61c7b"
+  },
+  "native/rea-server.log": {
+    "bytes": 1454440,
+    "sha256": "316c3f87f91a3523c6b3364fc060e852ce13c2d10bd9cf3fb69102fc67d38479"
+  },
+  "native/summary.json": {
+    "bytes": 3576,
+    "sha256": "79de7bc685db430b86f5acb49392afa61071190858b425f3e07f056dcc79f858"
+  },
+  "native/symbol-coverage.json": {
+    "bytes": 108,
+    "sha256": "bf4cce2b2380e71da981f258052e130ab63c51ef0632f7c7b5ec5a4ac1a9e20d"
+  },
+  "native/target.json": {
+    "bytes": 222,
+    "sha256": "61a8cde5778b1d9fbdd3acb21578c9e79bc7bc2f68713289a48588bb0fd2894e"
+  },
+  "native/verification.json": {
+    "bytes": 809,
+    "sha256": "a6e334fcde450746dea08478d8dabeeaee6188b7ff8c9b91b31c292527116739"
+  },
+  "prepare_tools.py": {
+    "bytes": 6400,
+    "sha256": "3b59877dd35b2e0d52086bbb985388661d64d44300859e2ff9ba7efce7d76387"
+  },
+  "rea-artifact-evidence.json": {
+    "bytes": 11611,
+    "sha256": "9738bb0d148c1e4e1434947dbe322a70f66bd2f8c28a44cb76c7846293dbbc3b"
+  },
+  "static/compilation-units.json": {
+    "bytes": 17508,
+    "sha256": "2b0e111e9bc20c2db55862523dfd29dd9a884c1f2ec12360f64ebae8284d4e55"
+  },
+  "static/disassembly.asm": {
+    "bytes": 18764704,
+    "sha256": "8224df0fcd650331bd2c8a9450b85b0137ba319142df15deacc13f431b2aa080"
+  },
+  "static/elf-layout.txt": {
+    "bytes": 7534,
+    "sha256": "8a0ca94ae011b5ed8dd90501f512182a48b39b469102a301dc912efaf6cd2055"
+  },
+  "static/functions.csv": {
+    "bytes": 3573755,
+    "sha256": "4e56564b760f2e1771bb00afa992cb187f41f0ca29b8d7849705846ccc808b83"
+  },
+  "static/static-summary.json": {
+    "bytes": 560,
+    "sha256": "24c17b5ee2066e563d27013e9845777d775306e624d01f2f4fd4c6dad3649254"
+  },
+  "static/symbols.txt": {
+    "bytes": 1826250,
+    "sha256": "b901ead46a75bfa71f86e62e53affbf09e25b606f6ed393c5e4e97330f3e228a"
+  },
+  "status.txt": {
+    "bytes": 5737,
+    "sha256": "34267e19facceb155beb493f525f0cbf87790e3d3b5c897cf0760867b4ee24f4"
+  }
+}

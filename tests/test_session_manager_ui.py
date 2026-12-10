@@ -90,6 +90,18 @@ class SessionManagerTests(unittest.TestCase):
                 return
         self.fail('Session not present: ' + sid)
 
+    def test_shared_session_preview_includes_other_services_latest_messages(self):
+        from core.ai_module.config import AIConfig
+        from core.ai_module.shared_conversations import prepare_conversation
+        _, _, conversation = prepare_conversation('Continue in ChatGPT', AIConfig(
+            cwd=self.project, provider='chatgpt', session_id=self.sid, resume=True))
+        conversation.bind('codex-shared')
+        conversation.append('assistant', 'Latest shared result from ChatGPT')
+        self.dialog._load_session_messages(self.sid)
+        text = self.dialog.messages_preview._buffer
+        self.assertIn('History '+self.sid, text)
+        self.assertIn('Latest shared result from ChatGPT', text)
+
     def test_clear_preserves_empty_row_across_reload_and_native_refresh(self):
         old_generation = self.dialog._native_generation
         self.dialog.clear_btn.click()

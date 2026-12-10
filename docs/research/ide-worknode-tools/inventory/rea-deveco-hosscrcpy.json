@@ -1,0 +1,126 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"evidence_id\":\"ev_302eb77ea5eaa8f50683caf9b2ab145474c476a76ff56da69f5c1f1839195961\",\"subject\":{\"name\":\"hosScrcpy-1.0.20-beta.jar\",\"digest\":{\"sha256\":\"62cba3701b635a9d9c906a70f18cbc43efd60b7bfd61e2bb18fb88b2c7dfb187\"},\"local_path\":\"D:/ProgramData/DevEco Studio/plugins/screen-mirroring/lib/hosScrcpy-1.0.20-beta.jar\",\"format\":\"zip\",\"architecture\":null},\"provider\":{\"id\":\"rea-analysis-view\",\"name\":\"REA analysis view projection\",\"version\":\"1\"},\"analysis_profile\":null,\"predicate_type\":\"rea.analysis-view\",\"operation\":\"inspect_analysis_view\",\"parameters\":{\"parent_evidence_id\":\"ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33\",\"view\":{\"kind\":\"summary\"}},\"raw_result\":null,\"normalized_result\":{\"kind\":\"summary\",\"view\":{\"kind\":\"summary\"},\"parent_evidence_id\":\"ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33\",\"parent_operation\":\"inspect_artifact\",\"parent_digest\":\"0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33\",\"view_digest\":\"fcb3e9897f22e0a01456a90425d5fc3134b934623167bd4ad382deb6fdb92d93\",\"artifact\":{\"path\":\"D:/ProgramData/DevEco Studio/plugins/screen-mirroring/lib/hosScrcpy-1.0.20-beta.jar\",\"sha256\":\"62cba3701b635a9d9c906a70f18cbc43efd60b7bfd61e2bb18fb88b2c7dfb187\"},\"coverage\":{\"status\":\"complete-within-view\",\"examined\":937,\"total\":937,\"next_offset\":null,\"exhausted\":true},\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"Logical archive names collide under English (en-US) Unicode case folding; a case-insensitive destination cannot store both spellings. This comparison is not a filesystem observation.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"unknowns\":[\"Inventory does not establish application runtime behavior or complete format-specific analysis.\"],\"summary\":{\"manifest\":{\"manifest_id\":\"agm_4f0408a0f14a3a0fcea3358ceb31760e453f9ce24dfd8607c1e7b8baf5a40296\",\"root_artifact_id\":\"art_eda05725d0cfadb4bd46b67c0bcefc8991d9794a6e5efdab8314e63d904d49e8\",\"root_sha256\":\"62cba3701b635a9d9c906a70f18cbc43efd60b7bfd61e2bb18fb88b2c7dfb187\",\"root_format\":\"zip\",\"graph_sha256\":\"da4108c3018b3e8d8b358e65983fb19ec659c255e7a579c32d74e12d693cc5b9\",\"node_count\":312,\"occurrence_count\":313,\"edge_count\":312},\"available_counts\":{\"nodes\":312,\"occurrences\":313,\"edges\":312,\"integrity_contradictions\":0},\"observed_entry_kind_counts\":{\"file\":313,\"directory\":0,\"symlink\":0,\"slice\":0},\"source_complete\":true,\"inventory_evidence_ids\":[\"ev_989f48f7cc398718d57236f8e58802ae9d8cc57d1b2aa0a3054f377472452abd\"],\"inspection\":{\"coverage\":{\"status\":\"complete-within-substeps\",\"substeps_completed\":1,\"observations_retained\":1,\"observations_omitted\":0,\"hypotheses_retained\":0,\"hypotheses_omitted\":0,\"unexplored_branches_retained\":0,\"unexplored_branches_omitted\":0,\"next_probes_retained\":0,\"next_probes_omitted\":0},\"unexplored_branches\":[]},\"limitation_count\":3}},\"confidence\":\"derived\",\"authority\":\"shipped-artifact\",\"environment\":null,\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"Logical archive names collide under English (en-US) Unicode case folding; a case-insensitive destination cannot store both spellings. This comparison is not a filesystem observation.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"relationship_coverage\":null,\"locations\":[{\"kind\":\"artifact-path\",\"path\":\"D:/ProgramData/DevEco Studio/plugins/screen-mirroring/lib/hosScrcpy-1.0.20-beta.jar\"}],\"evidence_links\":[\"ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33\"]}"
+    }
+  ],
+  "structuredContent": {
+    "evidence_id": "ev_302eb77ea5eaa8f50683caf9b2ab145474c476a76ff56da69f5c1f1839195961",
+    "subject": {
+      "name": "hosScrcpy-1.0.20-beta.jar",
+      "digest": {
+        "sha256": "62cba3701b635a9d9c906a70f18cbc43efd60b7bfd61e2bb18fb88b2c7dfb187"
+      },
+      "local_path": "D:/ProgramData/DevEco Studio/plugins/screen-mirroring/lib/hosScrcpy-1.0.20-beta.jar",
+      "format": "zip",
+      "architecture": null
+    },
+    "provider": {
+      "id": "rea-analysis-view",
+      "name": "REA analysis view projection",
+      "version": "1"
+    },
+    "analysis_profile": null,
+    "predicate_type": "rea.analysis-view",
+    "operation": "inspect_analysis_view",
+    "parameters": {
+      "parent_evidence_id": "ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33",
+      "view": {
+        "kind": "summary"
+      }
+    },
+    "raw_result": null,
+    "normalized_result": {
+      "kind": "summary",
+      "view": {
+        "kind": "summary"
+      },
+      "parent_evidence_id": "ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33",
+      "parent_operation": "inspect_artifact",
+      "parent_digest": "0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33",
+      "view_digest": "fcb3e9897f22e0a01456a90425d5fc3134b934623167bd4ad382deb6fdb92d93",
+      "artifact": {
+        "path": "D:/ProgramData/DevEco Studio/plugins/screen-mirroring/lib/hosScrcpy-1.0.20-beta.jar",
+        "sha256": "62cba3701b635a9d9c906a70f18cbc43efd60b7bfd61e2bb18fb88b2c7dfb187"
+      },
+      "coverage": {
+        "status": "complete-within-view",
+        "examined": 937,
+        "total": 937,
+        "next_offset": null,
+        "exhausted": true
+      },
+      "limitations": [
+        "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+        "Logical archive names collide under English (en-US) Unicode case folding; a case-insensitive destination cannot store both spellings. This comparison is not a filesystem observation.",
+        "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+      ],
+      "unknowns": [
+        "Inventory does not establish application runtime behavior or complete format-specific analysis."
+      ],
+      "summary": {
+        "manifest": {
+          "manifest_id": "agm_4f0408a0f14a3a0fcea3358ceb31760e453f9ce24dfd8607c1e7b8baf5a40296",
+          "root_artifact_id": "art_eda05725d0cfadb4bd46b67c0bcefc8991d9794a6e5efdab8314e63d904d49e8",
+          "root_sha256": "62cba3701b635a9d9c906a70f18cbc43efd60b7bfd61e2bb18fb88b2c7dfb187",
+          "root_format": "zip",
+          "graph_sha256": "da4108c3018b3e8d8b358e65983fb19ec659c255e7a579c32d74e12d693cc5b9",
+          "node_count": 312,
+          "occurrence_count": 313,
+          "edge_count": 312
+        },
+        "available_counts": {
+          "nodes": 312,
+          "occurrences": 313,
+          "edges": 312,
+          "integrity_contradictions": 0
+        },
+        "observed_entry_kind_counts": {
+          "file": 313,
+          "directory": 0,
+          "symlink": 0,
+          "slice": 0
+        },
+        "source_complete": true,
+        "inventory_evidence_ids": [
+          "ev_989f48f7cc398718d57236f8e58802ae9d8cc57d1b2aa0a3054f377472452abd"
+        ],
+        "inspection": {
+          "coverage": {
+            "status": "complete-within-substeps",
+            "substeps_completed": 1,
+            "observations_retained": 1,
+            "observations_omitted": 0,
+            "hypotheses_retained": 0,
+            "hypotheses_omitted": 0,
+            "unexplored_branches_retained": 0,
+            "unexplored_branches_omitted": 0,
+            "next_probes_retained": 0,
+            "next_probes_omitted": 0
+          },
+          "unexplored_branches": []
+        },
+        "limitation_count": 3
+      }
+    },
+    "confidence": "derived",
+    "authority": "shipped-artifact",
+    "environment": null,
+    "limitations": [
+      "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+      "Logical archive names collide under English (en-US) Unicode case folding; a case-insensitive destination cannot store both spellings. This comparison is not a filesystem observation.",
+      "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+    ],
+    "relationship_coverage": null,
+    "locations": [
+      {
+        "kind": "artifact-path",
+        "path": "D:/ProgramData/DevEco Studio/plugins/screen-mirroring/lib/hosScrcpy-1.0.20-beta.jar"
+      }
+    ],
+    "evidence_links": [
+      "ev_0c2c2872701296198c07f1a1ecf9823121c61867f6d116370bd7e72ed7885f33"
+    ]
+  }
+}

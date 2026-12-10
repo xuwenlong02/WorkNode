@@ -1,0 +1,42 @@
+[
+  {
+    "path": "resources/ohos-profiler/config/config.properties",
+    "sha256": "0165d5cac3853bd5ac840d91a7fb34458558e38bb625b410f89700a5585f623f"
+  },
+  {
+    "path": "resources/ohos-profiler/config/import/file_importer_config.xml",
+    "sha256": "74a5fc8ed059688c53fa22032f8b2e56936aba3acc5c06a25c3e043da5663c96"
+  },
+  {
+    "path": "resources/ohos-profiler/database-pool-config.properties",
+    "sha256": "5cf44d3540560912222d2471e602d707ad88f0df4dcecf02cb0ff3e6c84d19c4"
+  },
+  {
+    "path": "resources/ohos-profiler/db.properties",
+    "sha256": "1c22e85124e20f9f2a3ddc6ddb6e03c5a82c1dfd07018b3d500daa95039e9fbe"
+  },
+  {
+    "path": "resources/ohos-profiler/Log.properties",
+    "sha256": "b704a1f489e213ce521371dbb26c7aec5d3bccca1341361bdb8a7943a9770709"
+  },
+  {
+    "path": "resources/ohos-profiler/message/en.properties",
+    "sha256": "f67be86247936bc23280d670eb7c7d0c2fb6c304a305a5a738181411a6e8ee1e"
+  },
+  {
+    "path": "resources/ohos-profiler/message/zh.properties",
+    "sha256": "d81b102d608e9193e3c0e808a9731fba98c398d87ae5baf34281985d5a3f1fc5"
+  },
+  {
+    "path": "resources/ohos-profiler/META-INF/plugin.xml",
+    "sha256": "4fc448a701148707b931c1bdbebf55632b75ae0383b00743af7587175b873a30"
+  },
+  {
+    "path": "resources/smartprofiler/config.properties",
+    "sha256": "49029ca6366d3ca3dccbbff7aab58fc21043203fd8a0296b84cbf8db6a112f96"
+  },
+  {
+    "path": "resources/smartprofiler/META-INF/smartprofiler.xml",
+    "sha256": "5b587f88948edf618f6c9ead0d1f0764cd04908b5fd7596d16f3dc4179ab3d70"
+  }
+]

@@ -1,0 +1,38 @@
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+  <xi:include href="/META-INF/aiplugin.v2.agent-tool-sdk.xml"/>
+
+  <extensionPoints>
+    <extensionPoint qualifiedName="com.google.studiobot.agentsdk.models.modelApiProvider"
+      interface="com.google.studiobot.agentsdk.models.ModelApiProvider" dynamic="true"/>
+    <extensionPoint qualifiedName="com.google.studiobot.agentsdk.commandProvider"
+        interface="com.google.studiobot.agentsdk.conversations.SlashCommandProvider" dynamic="true"/>
+    <extensionPoint qualifiedName="com.google.studiobot.agentsdk.ideContextConnector"
+        interface="com.google.studiobot.agentsdk.conversations.IdeContextConnector" area="IDEA_PROJECT" dynamic="true"/>
+    <extensionPoint qualifiedName="com.google.studiobot.agentsdk.conversationStoragePathProvider"
+        interface="com.google.studiobot.agentsdk.conversations.ConversationStoragePathProvider" dynamic="true"/>
+    <extensionPoint qualifiedName="com.google.studiobot.agentsdk.projectStructureContextProvider"
+      interface="com.google.studiobot.agentsdk.prompt.ProjectStructureContextProvider" dynamic="true"/>
+    <extensionPoint qualifiedName="com.google.studiobot.agentsdk.agentsMdFileProvider"
+                    interface="com.google.studiobot.agentsdk.agentsmd.AgentsMdFileProvider" dynamic="true"/>
+    <extensionPoint qualifiedName="com.google.studiobot.agentsdk.userPromptSectionProvider"
+                    interface="com.google.studiobot.agentsdk.prompt.UserPromptSectionProvider" dynamic="true"/>
+    <extensionPoint qualifiedName="com.google.studiobot.agentsdk.skillProvider"
+                    interface="com.google.studiobot.agentsdk.skills.SkillProvider" dynamic="true"/>
+    <extensionPoint qualifiedName="com.google.studiobot.agentsdk.conversationManagerListener"
+                    interface="com.google.studiobot.agentsdk.conversations.ConversationManagerListener" area="IDEA_PROJECT"/>
+  </extensionPoints>
+
+  <extensions defaultExtensionNs="com.google.studiobot.agentsdk">
+    <toolsProvider implementation="com.google.studiobot.agentsdk.impl.tools.DefaultToolsProvider" />
+    <agentsMdFileProvider implementation="com.google.studiobot.agentsdk.agentsmd.AgentsMdProviderImpl" />
+    <userPromptSectionProvider implementation="com.google.studiobot.agentsdk.prompt.UserPromptSectionProviderImpl" />
+    <skillProvider implementation="com.google.studiobot.agentsdk.skills.UserSkillProvider" />
+  </extensions>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <projectService serviceImplementation="com.google.studiobot.agentsdk.skills.SkillRegistryImpl"
+      serviceInterface="com.google.studiobot.agentsdk.skills.SkillRegistry"/>
+    <projectService serviceImplementation="com.google.studiobot.agentsdk.conversations.ConversationManagerImpl"
+        serviceInterface="com.google.studiobot.agentsdk.conversations.ConversationManager" />
+  </extensions>
+</idea-plugin>

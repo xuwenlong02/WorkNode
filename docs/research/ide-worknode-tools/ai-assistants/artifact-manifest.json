@@ -1,0 +1,69 @@
+[
+  {
+    "key": "codechat",
+    "path": "D:\\ProgramData\\DevEco Studio\\plugins\\codegenie-plugin\\lib\\CodeChat.jar",
+    "bytes": 14665514,
+    "sha256": "1468b0e3223264bf2a3c4b77a05a32671a95e582c0632b43fd6a90972d5f057f",
+    "members": 969,
+    "candidateClasses": 535
+  },
+  {
+    "key": "infrastructure",
+    "path": "D:\\ProgramData\\DevEco Studio\\plugins\\codegenie-plugin\\lib\\codegenie-infrastructure-26.0.0.851.jar",
+    "bytes": 1426351,
+    "sha256": "8679c5cb0260da0b33eb3b960ef05a3ba87455cad1f2f3f41a51b25fdb10d1c0",
+    "members": 695,
+    "candidateClasses": 295
+  },
+  {
+    "key": "common",
+    "path": "D:\\ProgramData\\DevEco Studio\\plugins\\codegenie-plugin\\lib\\codegenie-common-26.0.0.851.jar",
+    "bytes": 618172,
+    "sha256": "de8d174d81d2dc9390e226bf733247adffad99c6344d1479718913e5fb1575ec",
+    "members": 334,
+    "candidateClasses": 66
+  },
+  {
+    "key": "gemini",
+    "path": "D:\\ProgramData\\Android Studio\\plugins\\gemini\\lib\\aiplugin.jar",
+    "bytes": 35854845,
+    "sha256": "66c5ba7491b48a50ee0fc1a3944bce23c83ccdd0037a8c7ee4ff00f3d06504c9",
+    "members": 13526,
+    "candidateClasses": 8303
+  },
+  {
+    "key": "entry",
+    "path": "D:\\ProgramData\\DevEco Studio\\plugins\\codegenie-plugin\\lib\\CodeElfPlugin-26.0.0.851.jar",
+    "bytes": 3129,
+    "sha256": "68d2755c0b633554dea1f7b2ff7e526167a8dfa4f64aecf2993addb490ef74d9",
+    "members": 7
+  },
+  {
+    "key": "completion",
+    "path": "D:\\ProgramData\\DevEco Studio\\plugins\\codegenie-plugin\\lib\\codegenie-completion.jar",
+    "bytes": 451816,
+    "sha256": "fe1abbe693d0e8d2984a5340b6fed512775d4cbc3e0af173fb2656dda748b034",
+    "members": 254
+  },
+  {
+    "key": "rag",
+    "path": "D:\\ProgramData\\DevEco Studio\\plugins\\codegenie-plugin\\lib\\rag-core-26.0.0.851.jar",
+    "bytes": 255306,
+    "sha256": "4589a91ae519e499e7fc6fe1e0d1267ba655d5cc5cc31108d996ea82868bba71",
+    "members": 181
+  },
+  {
+    "key": "localcore",
+    "path": "D:\\ProgramData\\DevEco Studio\\plugins\\codegenie-plugin\\lib\\LocalCore.jar",
+    "bytes": 290158,
+    "sha256": "cc42e90be7d616d2753a1af94738b19081c9ae6b773cfdd675ab91036b085354",
+    "members": 199
+  },
+  {
+    "key": "pagegen",
+    "path": "D:\\ProgramData\\DevEco Studio\\plugins\\codegenie-plugin\\lib\\codegenie-page-generation.jar",
+    "bytes": 272777,
+    "sha256": "08ecff4267252675d6b13523a2245708448667fece8df32ead79a5ebcaf61ea1",
+    "members": 163
+  }
+]

@@ -51,11 +51,16 @@ def control_packet(command, size):
         return b''.join(struct.pack('>BBIII',0,action,29,0,0x1000) for action in (0,1))
     if kind == 'key':
         return b''.join(struct.pack('>BBIII', 0, action, command['key_code'], 0, 0) for action in (0, 1))
+    if kind == 'mouse_hover':
+        # scrcpy v5.0.1 mouse_sdk.c: HOVER_MOVE + POINTER_ID_MOUSE selects
+        # Android SOURCE_MOUSE / TOOL_TYPE_MOUSE, with no buttons held.
+        return struct.pack('>BBQiiHHHII', 2, 7, (1 << 64)-1, command['x'], command['y'],
+                           size[0], size[1], 0xffff, 0, 0)
     action = {'touch_down': 0, 'touch_up': 1, 'touch_move': 2}.get(kind)
     if action is None:
         raise MirrorError('Android 内嵌投屏不支持：' + kind)
-    # Generic finger (-2), coordinates and size refer to the decoded surface.
-    return struct.pack('>BBQiiHHHII', 2, action, (1 << 64) - 2, command['x'], command['y'],
+    # scrcpy's generic (-2) and virtual (-3) fingers remain simultaneously down.
+    return struct.pack('>BBQiiHHHII', 2, action, (1 << 64) - 2 - command.get('finger', 0), command['x'], command['y'],
                        size[0], size[1], 0 if action == 1 else 0xffff, 0, 0)
 
 

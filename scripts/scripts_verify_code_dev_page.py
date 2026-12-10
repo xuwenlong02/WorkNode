@@ -760,17 +760,20 @@ def main() -> int:
           and win2._codedev_btns["ai"].text() == "🤖 AI 协助")
 
     # 8m 真组件：button_state_changed 随运行态翻转（镜像刷新的信号源）；
-    # trigger 与面板按钮同一入口（运行中 → 停止）。实际停 client 走后台
-    # daemon 线程（无在飞 client，安全），断言全走同步属性。
+    # trigger 与面板按钮同一入口（运行中仍打开输入框，不停止任务）。
     ai_widget = AIAssistant()
     states: list[int] = []
     ai_widget.button_state_changed.connect(lambda: states.append(1))
     ai_widget.add_run("r1")
-    check("8m add_run → 运行红「⏹️ 停止 AI」+ 发 button_state_changed",
-          ai_widget.ai_float_btn.text() == "⏹️ 停止 AI" and len(states) == 1)
+    check("8m add_run → 短文案、动画图标 + 发 button_state_changed",
+          ai_widget.ai_float_btn.text() == "AI 协助"
+          and not ai_widget.ai_float_btn.icon().isNull() and len(states) == 1)
+    opened = []
+    ai_widget._toggle_ai_window = lambda: opened.append(True)
     ai_widget.trigger()
-    check("8n trigger（运行中）→ 同一停止入口：按钮回「🤖 AI 协助」并再发信号",
-          ai_widget.ai_float_btn.text() == "🤖 AI 协助" and len(states) == 2)
+    check("8n trigger（运行中）→ 打开追加输入框，保留当前运行",
+          opened == [True] and ai_widget.is_running() and len(states) == 1)
+    ai_widget.clear_runs()
 
     print(f"\n=== code_dev_page: {PASSED} passed, {FAILED} failed ===")
     return 1 if FAILED else 0

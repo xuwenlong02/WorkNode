@@ -1,0 +1,124 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"evidence_id\":\"ev_8796bded5dba13f5f55736cef8a412e332d1672eeadc88be22e7f9a2df268494\",\"subject\":{\"name\":\"CodeChat.jar\",\"digest\":{\"sha256\":\"1468b0e3223264bf2a3c4b77a05a32671a95e582c0632b43fd6a90972d5f057f\"},\"local_path\":\"D:/ProgramData/DevEco Studio/plugins/codegenie-plugin/lib/CodeChat.jar\",\"format\":\"zip\",\"architecture\":null},\"provider\":{\"id\":\"rea-analysis-view\",\"name\":\"REA analysis view projection\",\"version\":\"1\"},\"analysis_profile\":null,\"predicate_type\":\"rea.analysis-view\",\"operation\":\"inspect_analysis_view\",\"parameters\":{\"parent_evidence_id\":\"ev_df9cf00da006f288c90a47ba110c9ca55b008942f5cb5a24973f6d11ce4b1fc2\",\"view\":{\"kind\":\"summary\"}},\"raw_result\":null,\"normalized_result\":{\"kind\":\"summary\",\"view\":{\"kind\":\"summary\"},\"parent_evidence_id\":\"ev_df9cf00da006f288c90a47ba110c9ca55b008942f5cb5a24973f6d11ce4b1fc2\",\"parent_operation\":\"inspect_artifact\",\"parent_digest\":\"df9cf00da006f288c90a47ba110c9ca55b008942f5cb5a24973f6d11ce4b1fc2\",\"view_digest\":\"29fca541977da39f2f7c3acf466e993a6e7b87aebf25fcbba0c6471f7d4568a3\",\"artifact\":{\"path\":\"D:/ProgramData/DevEco Studio/plugins/codegenie-plugin/lib/CodeChat.jar\",\"sha256\":\"1468b0e3223264bf2a3c4b77a05a32671a95e582c0632b43fd6a90972d5f057f\"},\"coverage\":{\"status\":\"complete-within-view\",\"examined\":2906,\"total\":2906,\"next_offset\":null,\"exhausted\":true},\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"unknowns\":[\"Inventory does not establish application runtime behavior or complete format-specific analysis.\"],\"summary\":{\"manifest\":{\"manifest_id\":\"agm_1bec2fd1873d99ce10b7a57f2aa71096d27d8ebcaa419a488d1a678d9b2adfd0\",\"root_artifact_id\":\"art_f8d7d88d2cf25e1fa99d2ae46667b2f1ab1fb8a6e64e87d60d450e78e517313b\",\"root_sha256\":\"1468b0e3223264bf2a3c4b77a05a32671a95e582c0632b43fd6a90972d5f057f\",\"root_format\":\"zip\",\"graph_sha256\":\"b77a336bbc99ed6f28c411f45fd257ca715ba88f513d7b9504c8e158173c3709\",\"node_count\":967,\"occurrence_count\":970,\"edge_count\":969},\"available_counts\":{\"nodes\":967,\"occurrences\":970,\"edges\":969,\"integrity_contradictions\":0},\"observed_entry_kind_counts\":{\"file\":845,\"directory\":125,\"symlink\":0,\"slice\":0},\"source_complete\":true,\"inventory_evidence_ids\":[\"ev_1758795fc2cf9d32e719b2832678b11c05901ae840fc9282b7784dcca634f12a\"],\"inspection\":{\"coverage\":{\"status\":\"complete-within-substeps\",\"substeps_completed\":1,\"observations_retained\":1,\"observations_omitted\":0,\"hypotheses_retained\":0,\"hypotheses_omitted\":0,\"unexplored_branches_retained\":0,\"unexplored_branches_omitted\":0,\"next_probes_retained\":0,\"next_probes_omitted\":0},\"unexplored_branches\":[]},\"limitation_count\":2}},\"confidence\":\"derived\",\"authority\":\"shipped-artifact\",\"environment\":null,\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"relationship_coverage\":null,\"locations\":[{\"kind\":\"artifact-path\",\"path\":\"D:/ProgramData/DevEco Studio/plugins/codegenie-plugin/lib/CodeChat.jar\"}],\"evidence_links\":[\"ev_df9cf00da006f288c90a47ba110c9ca55b008942f5cb5a24973f6d11ce4b1fc2\"]}"
+    }
+  ],
+  "structuredContent": {
+    "evidence_id": "ev_8796bded5dba13f5f55736cef8a412e332d1672eeadc88be22e7f9a2df268494",
+    "subject": {
+      "name": "CodeChat.jar",
+      "digest": {
+        "sha256": "1468b0e3223264bf2a3c4b77a05a32671a95e582c0632b43fd6a90972d5f057f"
+      },
+      "local_path": "D:/ProgramData/DevEco Studio/plugins/codegenie-plugin/lib/CodeChat.jar",
+      "format": "zip",
+      "architecture": null
+    },
+    "provider": {
+      "id": "rea-analysis-view",
+      "name": "REA analysis view projection",
+      "version": "1"
+    },
+    "analysis_profile": null,
+    "predicate_type": "rea.analysis-view",
+    "operation": "inspect_analysis_view",
+    "parameters": {
+      "parent_evidence_id": "ev_df9cf00da006f288c90a47ba110c9ca55b008942f5cb5a24973f6d11ce4b1fc2",
+      "view": {
+        "kind": "summary"
+      }
+    },
+    "raw_result": null,
+    "normalized_result": {
+      "kind": "summary",
+      "view": {
+        "kind": "summary"
+      },
+      "parent_evidence_id": "ev_df9cf00da006f288c90a47ba110c9ca55b008942f5cb5a24973f6d11ce4b1fc2",
+      "parent_operation": "inspect_artifact",
+      "parent_digest": "df9cf00da006f288c90a47ba110c9ca55b008942f5cb5a24973f6d11ce4b1fc2",
+      "view_digest": "29fca541977da39f2f7c3acf466e993a6e7b87aebf25fcbba0c6471f7d4568a3",
+      "artifact": {
+        "path": "D:/ProgramData/DevEco Studio/plugins/codegenie-plugin/lib/CodeChat.jar",
+        "sha256": "1468b0e3223264bf2a3c4b77a05a32671a95e582c0632b43fd6a90972d5f057f"
+      },
+      "coverage": {
+        "status": "complete-within-view",
+        "examined": 2906,
+        "total": 2906,
+        "next_offset": null,
+        "exhausted": true
+      },
+      "limitations": [
+        "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+        "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+      ],
+      "unknowns": [
+        "Inventory does not establish application runtime behavior or complete format-specific analysis."
+      ],
+      "summary": {
+        "manifest": {
+          "manifest_id": "agm_1bec2fd1873d99ce10b7a57f2aa71096d27d8ebcaa419a488d1a678d9b2adfd0",
+          "root_artifact_id": "art_f8d7d88d2cf25e1fa99d2ae46667b2f1ab1fb8a6e64e87d60d450e78e517313b",
+          "root_sha256": "1468b0e3223264bf2a3c4b77a05a32671a95e582c0632b43fd6a90972d5f057f",
+          "root_format": "zip",
+          "graph_sha256": "b77a336bbc99ed6f28c411f45fd257ca715ba88f513d7b9504c8e158173c3709",
+          "node_count": 967,
+          "occurrence_count": 970,
+          "edge_count": 969
+        },
+        "available_counts": {
+          "nodes": 967,
+          "occurrences": 970,
+          "edges": 969,
+          "integrity_contradictions": 0
+        },
+        "observed_entry_kind_counts": {
+          "file": 845,
+          "directory": 125,
+          "symlink": 0,
+          "slice": 0
+        },
+        "source_complete": true,
+        "inventory_evidence_ids": [
+          "ev_1758795fc2cf9d32e719b2832678b11c05901ae840fc9282b7784dcca634f12a"
+        ],
+        "inspection": {
+          "coverage": {
+            "status": "complete-within-substeps",
+            "substeps_completed": 1,
+            "observations_retained": 1,
+            "observations_omitted": 0,
+            "hypotheses_retained": 0,
+            "hypotheses_omitted": 0,
+            "unexplored_branches_retained": 0,
+            "unexplored_branches_omitted": 0,
+            "next_probes_retained": 0,
+            "next_probes_omitted": 0
+          },
+          "unexplored_branches": []
+        },
+        "limitation_count": 2
+      }
+    },
+    "confidence": "derived",
+    "authority": "shipped-artifact",
+    "environment": null,
+    "limitations": [
+      "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+      "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+    ],
+    "relationship_coverage": null,
+    "locations": [
+      {
+        "kind": "artifact-path",
+        "path": "D:/ProgramData/DevEco Studio/plugins/codegenie-plugin/lib/CodeChat.jar"
+      }
+    ],
+    "evidence_links": [
+      "ev_df9cf00da006f288c90a47ba110c9ca55b008942f5cb5a24973f6d11ce4b1fc2"
+    ]
+  }
+}

@@ -20,7 +20,7 @@ def session(platform, serial, width=100, height=200, owner='project'):
     return SimpleNamespace(device=DeviceRef(platform, serial), id=platform+serial,
         latest_frame=Frame(width, height, width*3, b'\x80'*width*height*3),
         mode='embedded', state='streaming', owner=owner, message='ready',
-        send_input=Mock(), stop=Mock())
+        send_input=Mock(), stop=Mock(), flush_inputs=Mock())
 
 
 class GestureTests(unittest.TestCase):

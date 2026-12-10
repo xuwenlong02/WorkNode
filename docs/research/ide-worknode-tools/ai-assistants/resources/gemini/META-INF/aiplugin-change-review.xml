@@ -1,0 +1,31 @@
+<idea-plugin>
+  <actions resource-bundle="messages.ChangeReviewBundle">
+    <action class="com.google.tools.aiplugin.editor.changereview.actions.RunChangeReviewForPendingChangesAction"
+            id="ChangeReview.RunChangeReviewForPendingChangesAction"
+            icon="StudioIcons.StudioBot.CHANGE_REVIEW">
+      <add-to-group group-id="Vcs.MessageActionGroup" anchor="last"/>
+    </action>
+    <action class="com.google.tools.aiplugin.editor.changereview.actions.RunChangeReviewForCommitAction"
+            id="ChangeReview.RunChangeReviewForCommitAction"
+            icon="StudioIcons.StudioBot.CHANGE_REVIEW">
+      <add-to-group group-id="Vcs.Log.Toolbar.RightCorner" anchor="last"/>
+    </action>
+  </actions>
+
+  <extensions defaultExtensionNs="com.android.sml">
+    <changesDrawerReviewLauncher implementation="com.google.tools.aiplugin.editor.changereview.actions.AgentDrawerLauncher" />
+  </extensions>
+
+  <extensions defaultExtensionNs="com.google.studiobot.agentsdk">
+    <toolsProvider implementation="com.google.tools.aiplugin.editor.changereview.agent.tools.ChangeReviewToolsProvider" />
+  </extensions>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <fileEditorProvider implementation="com.google.tools.aiplugin.editor.changereview.editor.ChangeReviewFileEditorProvider"/>
+    <editorTabTitleProvider implementation="com.google.tools.aiplugin.editor.changereview.editor.ChangeReviewFileEditorTabTitleProvider"/>
+    <fileType name="Change Review"
+        implementationClass="com.google.tools.aiplugin.editor.changereview.editor.ChangeReviewFileType"
+        extensions="changereview" />
+    <postStartupActivity implementation="com.google.tools.aiplugin.editor.changereview.session.ChangeReviewStartupActivity"/>
+  </extensions>
+</idea-plugin>

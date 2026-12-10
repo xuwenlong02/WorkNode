@@ -171,9 +171,9 @@ class AIConfigServices(QObject):
         self.providers.setPlainText(json.dumps(options.get('providers', {}), ensure_ascii=False, indent=2))
         self.cli_path.setEnabled(not claude)
         self.timeout.setEnabled(not claude)
-        self.hint.setText('Claude：旧项目配置继续生效。项目规格、技能、MCP、追加提示词与附加目录为公共设置。' if claude else
+        self.hint.setText('Claude：旧项目配置继续生效。项目配置、技能、MCP、追加提示词与附加目录为公共设置。' if claude else
             'ChatGPT（Codex）：模型、权限、推理强度、环境变量和 CLI 设置独立保存；复用本机 Codex 登录。'
-            '置灰选项为 Claude 专有；项目规格、技能、MCP、追加提示词与附加目录共用。')
+            '置灰选项为 Claude 专有；项目配置、技能、MCP、追加提示词与附加目录共用。')
         controls = [dialog.tool_search, dialog.tool_allowed, dialog.permission_prompt_tool,
                     dialog.prompt_preset, dialog.preset_preview, dialog.preset_combo, dialog.preset_btn,
                     dialog.fallback_edit, dialog.model_sync_btn, *dialog.tier_edits.values(),
@@ -282,12 +282,12 @@ class AIConfigServices(QObject):
         import shlex
         def quote(value):
             return "'" + value.replace("'", "''") + "'"
-        from core.ai_module.extensions import manifests
+        from core.ai_module.extensions import manifests, package_directory
         provider = manifests().get(self.provider, {}).get('provider', {})
         if not provider.get('setup_module'):
             return
         from core.ai_module import extension_setup
-        args = [sys.executable, extension_setup.__file__, self.provider,
+        args = [sys.executable, extension_setup.__file__, self.provider, '--packages', str(package_directory()),
                 '--project', self.dialog._project_dir, 'login']
         command = '& ' + ' '.join(quote(arg) for arg in args)
         if os.name != 'nt':

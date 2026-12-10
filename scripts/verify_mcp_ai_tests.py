@@ -58,7 +58,7 @@ def main():
         config = AIProjectConfig(mcp_servers=[dict(name='fixture',type='stdio',command=sys.executable,
             args=['-X','utf8',str(ROOT/'tests/fixtures/mcp_testing_server.py')])])
         for field in ('enable_hypium','enable_harmony_docs','enable_user_tool','enable_ask_user',
-                      'enable_actions','enable_history','enable_code_analysis'):
+                      'enable_actions','enable_history','enable_code_analysis','enable_agent_memory'):
             setattr(config,field,False)
         tool_events = []
         generators = []

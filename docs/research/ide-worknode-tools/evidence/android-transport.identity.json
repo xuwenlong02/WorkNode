@@ -1,0 +1,8 @@
+{
+  "source": "android-transport.json",
+  "sourceBytes": 3656574,
+  "sourceSha256": "5344634c0dc7b3adc61e86d23405b19c9262574a073fcb7355d64cb9232fd602",
+  "compressed": "android-transport.json.gz",
+  "compressedBytes": 789896,
+  "compressedSha256": "8c46504c25f7846abf4f60a3001370b1c73ffb59ff622aa36de660d533a4347b"
+}

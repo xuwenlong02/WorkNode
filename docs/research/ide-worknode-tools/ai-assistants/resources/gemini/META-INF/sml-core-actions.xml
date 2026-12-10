@@ -1,0 +1,95 @@
+<!--
+  ~ Copyright (C) 2024 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<idea-plugin>
+  <extensions defaultExtensionNs="com.intellij">
+    <actionPromoter implementation="com.android.studio.ml.bot.ui.compose.timeline.agent.experimental.changesdrawer.AgentDrawerActionPromoter"/>
+  </extensions>
+  <actions resource-bundle="messages.SmlBundle">
+    <group id = "sml.studiobot.ask.core.group">
+      <add-to-group group-id="aiplugin.gemini.editor.group"/>
+      <action class="com.android.studio.ml.bot.action.UnsupportedVersionAction"
+              id="sml.studiobot.unsupported"/>
+      <action class="com.android.studio.ml.bot.ui.compose.quickedit.QuickEditAction"
+              id="sml.studiobot.quick.edit"
+              text="Quick Edit"
+              description="Open inline AI editor">
+        <keyboard-shortcut first-keystroke="control I" keymap="$default"/>
+        <keyboard-shortcut first-keystroke="control BACK_SLASH" keymap="$default"/>
+      </action>
+      <action class="com.android.studio.ml.bot.action.transform.CustomTransformAction"
+              id="sml.studiobot.custom.transform">
+        <keyboard-shortcut first-keystroke="control BACK_SLASH" keymap="$default"/>
+      </action>
+      <action class="com.android.studio.ml.bot.action.transform.GenerateCodeAction"
+              id="sml.studiobot.generate.code">
+        <keyboard-shortcut first-keystroke="control BACK_SLASH" keymap="$default"/>
+      </action>
+      <action class="com.android.studio.ml.bot.action.transform.DocumentElementAction"
+              id="sml.studiobot.document"/>
+      <separator/>
+      <action class="com.android.studio.ml.bot.action.AddCodeSnippetAction"
+          id="sml.studiobot.add.code.snippet">
+        <keyboard-shortcut first-keystroke="control alt X" keymap="$default"/>
+        <keyboard-shortcut first-keystroke="meta alt X" keymap="Mac OS X" replace-all="true"/>
+        <keyboard-shortcut first-keystroke="meta alt X" keymap="Mac OS X 10.5+" replace-all="true"/>
+        <add-to-group group-id="Floating.CodeToolbar" anchor="after" relative-to-action="aiplugin.gemini.editor.group"/>
+      </action>
+      <action class="com.android.studio.ml.bot.action.ExplainCodeAction"
+              id="sml.studiobot.explain"/>
+      <action class="com.android.studio.ml.bot.action.SuggestImprovementsAction"
+              id="sml.studiobot.improve"/>
+      <action id="sml.KeepAllChanges"
+              class="com.android.studio.ml.bot.ui.compose.timeline.agent.experimental.changesdrawer.AcceptAllAction"
+              text="Keep All"
+              description="Keep all changes in the current file">
+        <keyboard-shortcut first-keystroke="control shift ENTER" keymap="$default"/>
+        <keyboard-shortcut first-keystroke="meta shift ENTER" keymap="Mac OS X" replace-all="true"/>
+        <keyboard-shortcut first-keystroke="meta shift ENTER" keymap="Mac OS X 10.5+" replace-all="true"/>
+      </action>
+      <action id="sml.RevertAllChanges"
+              class="com.android.studio.ml.bot.ui.compose.timeline.agent.experimental.changesdrawer.RejectAllAction"
+              text="Revert All"
+              description="Revert all changes in the current file">
+        <keyboard-shortcut first-keystroke="control shift BACK_SPACE" keymap="$default"/>
+        <keyboard-shortcut first-keystroke="meta shift BACK_SPACE" keymap="Mac OS X" replace-all="true"/>
+        <keyboard-shortcut first-keystroke="meta shift BACK_SPACE" keymap="Mac OS X 10.5+" replace-all="true"/>
+      </action>
+      <action id="sml.KeepChange"
+              class="com.android.studio.ml.bot.ui.compose.timeline.agent.experimental.changesdrawer.AcceptChangeAction"
+              text="Keep"
+              description="Keep this change">
+        <keyboard-shortcut first-keystroke="control ENTER" keymap="$default"/>
+        <keyboard-shortcut first-keystroke="meta ENTER" keymap="Mac OS X" replace-all="true"/>
+        <keyboard-shortcut first-keystroke="meta ENTER" keymap="Mac OS X 10.5+" replace-all="true"/>
+      </action>
+      <action id="sml.RevertChange"
+              class="com.android.studio.ml.bot.ui.compose.timeline.agent.experimental.changesdrawer.RejectChangeAction"
+              text="Revert"
+              description="Revert this change">
+        <keyboard-shortcut first-keystroke="control BACK_SPACE" keymap="$default"/>
+        <keyboard-shortcut first-keystroke="meta BACK_SPACE" keymap="Mac OS X" replace-all="true"/>
+        <keyboard-shortcut first-keystroke="meta BACK_SPACE" keymap="Mac OS X 10.5+" replace-all="true"/>
+      </action>
+    </group>
+    <group id="sml.studiobot.agents.md.generation">
+      <action
+        id="sml.studiobot.generate.agents.md"
+        class="com.android.studio.ml.agentsmd.AgentsMdGeneratingAction"/>
+      <separator/>
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+    </group>
+  </actions>
+</idea-plugin>

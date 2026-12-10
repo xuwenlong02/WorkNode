@@ -5,6 +5,12 @@
 import os
 import sys
 import tempfile
+import atexit
+
+# Keep shared presets/catalogue in an owned temporary data directory.
+_state = tempfile.TemporaryDirectory(prefix='worknode-ai-config-verification-')
+atexit.register(_state.cleanup)
+os.environ['WORKNODE_DATA_DIR'] = _state.name
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -80,7 +86,9 @@ print("[OK] max_turns 0 -> None")
 
 # ── 6. reset_to_default ──
 ac.reset_to_default(proj)
-assert ac.load_config(proj) == ac.default_config()
+expected = ac.default_config()
+expected.selected_mcp_servers = []  # Persisted projects explicitly activate no global MCP connections.
+assert ac.load_config(proj) == expected
 print("[OK] reset_to_default 写回基默认")
 
 # ── 7. 预设 ──

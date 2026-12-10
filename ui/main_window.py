@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
 )
 from typing import Callable, Optional
 from PyQt6.QtCore import Qt, QSize, pyqtSignal, QSettings, QByteArray, QTimer, QUrl
-from PyQt6.QtGui import QAction, QActionGroup, QKeySequence, QTextDocument
+from PyQt6.QtGui import QAction, QActionGroup, QIcon, QKeySequence, QTextDocument
 
 from ui.start_work import StartWorkPanel
 from ui.project_picker import ProjectPickerPage
@@ -74,7 +74,7 @@ import core.ai_module.flow_run_store as flow_run_store
 # 六动作（扫描项目/AI 配置/会话管理/AI 协助/上下文/可用技能）。业务实现只在
 # StartWorkPanel 一份（公开 façade），MainWindow 只路由到**激活 workspace**。
 _CODE_DEV_ACTIONS: list[tuple[str, str, str]] = [
-    ("scan", "🔄 扫描项目", "执行 /init 扫描项目代码并更新 CLAUDE.md"),
+    ("scan", "🔄 扫描项目", "使用 Spec Kit 扫描项目并生成默认项目配置，保留用户修改"),
     ("ai_config", "⚙️ AI 配置", "编辑本项目 AI 配置（模型/工具权限/提示词/环境变量等）"),
     ("session", "📋 会话管理", "管理 Claude 会话：查看、切换历史会话"),
     ("ai", "🤖 AI 协助", "打开 AI 协助悬浮窗口"),
@@ -196,8 +196,8 @@ class MainWindow(QMainWindow):
         self._toast: DesktopToast | None = None
         # 可交互卡片通知（内嵌 MarkdownPreview，可直接在通知上作答）：懒建
         self._card_notif: CardNotificationWindow | None = None
-        # 已弹进通知卡、尚未作答复的 card_id 集合（作答/关闭后清空并隐藏通知窗）
-        self._notif_pending: set[str] = set()
+        # 通知中未决 card_id → 类型；用于同步主窗口与通知里的卡片状态。
+        self._notif_pending: dict[str, str] = {}
         # 非阻塞 AskUserQuestion 卡片：专用窗口（懒建，全局单窗口按项目分组）。
         # 这些卡片**不渲染进 AI 输出面板**——面板是流式追加的，后续消息会把卡片
         # 冲走，用户再也找不到（见 ui/pending_questions_window.py 的模块说明）。
@@ -715,11 +715,28 @@ class MainWindow(QMainWindow):
         elif key == "skills":
             panel.pick_temp_skills()
 
+    def open_project_ai_config(self, project_dir: str, *, parent=None, initial_page: str = "") -> None:
+        """Open the selected project's requested settings page without changing the active tab."""
+        if not project_dir:
+            return
+        key = os.path.normcase(os.path.abspath(project_dir))
+        ctx = self._workspaces.get(key)
+        if ctx is not None and ctx.panel is not None:
+            ctx.panel.open_ai_config(initial_page=initial_page)
+            return
+        from ui.ai_config_dialog import AIConfigDialog
+        from core.ai_module.main_sessions import clear_main_sessions
+
+        dialog = AIConfigDialog(project_dir, parent=parent or self, initial_page=initial_page)
+        dialog.restart_session_requested.connect(lambda: clear_main_sessions(project_dir))
+        dialog.exec()
+        dialog.deleteLater()
+
     def _sync_code_dev_actions(self) -> None:
         """动作条按钮态跟随激活 workspace：有项目才可用；AI 按钮镜像面板按钮。
 
         AI 协助按钮的文案/tooltip/样式直接复制面板 ``ai_assistant.ai_float_btn``
-        的当前值（运行红「⏹️ 停止 AI」/ 悬浮窗开「🤖 AI 协助 ✓」/ 闲置绿），
+        的当前值（运行蓝配动画图标 / 悬浮窗开「🤖 AI 协助 ✓」/ 闲置绿），
         面板按钮变化经 ``button_state_changed`` 通知本函数，两个按钮永远同态；
         无激活项目时回落闲置态字面量。
         """
@@ -780,12 +797,21 @@ class MainWindow(QMainWindow):
         if src_btn is not None:
             ai_btn.setEnabled(src_btn.isEnabled())
             ai_btn.setText(src_btn.text())
+            ai_btn.setIcon(src_btn.icon())
+            ai_btn.setIconSize(src_btn.iconSize())
             ai_btn.setToolTip(src_btn.toolTip())
             ai_btn.setStyleSheet(src_btn.styleSheet())
         else:
             ai_btn.setText("🤖 AI 协助")
+            ai_btn.setIcon(QIcon())
             ai_btn.setToolTip("打开 AI 协助悬浮窗口")
             ai_btn.setStyleSheet(_CODE_DEV_AI_IDLE_QSS)
+
+    def _sync_code_dev_ai_icon(self, ctx: ProjectWorkspace) -> None:
+        """动画帧仅更新当前项目的镜像图标，不触发动作栏重排。"""
+        btn = self.__dict__.get("_codedev_btns", {}).get("ai")
+        if btn is not None and ctx is self._active_workspace():
+            btn.setIcon(ctx.panel.ai_assistant.ai_float_btn.icon())
 
     def _on_output_area_context_changed(self) -> None:
         """输出区显隐的统一收敛点（左导航切页 / 项目 Tab 切换两处共用）。
@@ -998,6 +1024,9 @@ class MainWindow(QMainWindow):
         tools_menu = menu_bar.addMenu("工具(&T)")
         tools_menu.addAction(self.action_refresh)
         tools_menu.addAction(self.action_theme)  # 占位：主题切换，后续复用
+        editor_plugins = QAction('文件编辑器插件管理…', self)
+        editor_plugins.triggered.connect(self.show_file_editor_plugins)
+        tools_menu.addAction(editor_plugins)
 
         # ---- 帮助 ----
         help_menu = menu_bar.addMenu("帮助(&H)")
@@ -1035,6 +1064,19 @@ class MainWindow(QMainWindow):
             "基于 PyQt6 + Claude Agent SDK。<br>"
             "AI 输出 / 终端 / 编辑器 / 日志按项目独立。",
         )
+
+    def show_file_editor_plugins(self) -> None:
+        from core.file_editors.registry import EditorRegistry
+        from ui.file_editors.host import FileEditorHost, release_plugin_editors
+        from ui.file_editors.manager import EditorPluginManager
+        hosts = self.findChildren(FileEditorHost)
+        registry = hosts[0].registry if hosts else EditorRegistry()
+        dialog = EditorPluginManager(registry, self,
+            before_change=lambda plugin_id: all(host.before_plugin_change(plugin_id) for host in hosts),
+            release=lambda plugin_id: release_plugin_editors(hosts, plugin_id))
+        dialog.changed.connect(lambda plugin_id: [host._plugins_changed(plugin_id) for host in hosts])
+        dialog.exec()
+        dialog.deleteLater()
 
     def show_plugin_help(self) -> None:
         """打开围栏插件使用帮助（非模态、可复用）。
@@ -1139,6 +1181,9 @@ class MainWindow(QMainWindow):
         # 发送方（面板）随 workspace 销毁自动断开，切项目互不串台。
         ctx.panel.ai_assistant.button_state_changed.connect(
             self._sync_code_dev_actions
+        )
+        ctx.panel.ai_assistant.button_icon_changed.connect(
+            partial(self._sync_code_dev_ai_icon, ctx)
         )
 
     # ===== 项目 Tab 管理（多项目并行）=====
@@ -2215,11 +2260,20 @@ class MainWindow(QMainWindow):
         会话 id 已知 → 追加进该会话文件；未知（新会话等 init 回传）→ 积压在
         ``rs.file_backlog``，绑定时按序 flush。rs 为 None（run 已结束的留痕
         等路径）→ 按主线会话落盘（空主线 id 落 `_main.md`）。
+        自定义目标声明 ``_ai_output_path`` 时直接写其输出文件，不依赖会话 id。
         """
-        source_path = getattr(rs.target, '_source_analysis_path', '') if rs is not None else ''
-        if source_path and text:
-            with open(source_path, 'a', encoding='utf-8') as stream:
-                stream.write(text)
+        output_path = getattr(rs.target, '_ai_output_path', '') if rs is not None else ''
+        if output_path and text:
+            from core.ai_module.ai_output import append_output_file
+            try:
+                append_output_file(output_path, text)
+            except OSError as exc:
+                message = f'AI 输出保存失败（{output_path}）：{exc}'
+                if getattr(rs, 'output_save_error', '') != message:
+                    rs.output_save_error = message
+                    self.append_log(message + '\n')
+                    if report := getattr(rs.target, '_ai_output_error', None):
+                        report(message)
             return
         if not text or not ctx.ai_out_project_dir:
             return
@@ -2240,7 +2294,7 @@ class MainWindow(QMainWindow):
         ``raise_()`` 对隐藏 Dock 是空操作，不清层等于没提升。用户显式关闭的
         （意图关）不在此恢复：流式输出不覆盖用户意图（见 _on_output_idle_timeout）。
         """
-        if getattr(target, '_source_analysis_path', ''):
+        if getattr(target, '_ai_output_path', ''):
             return
         if not ctx.ai_output_shown and ctx is self._active_workspace():
             if (self.dock_ai_output.isHidden()
@@ -2324,16 +2378,20 @@ class MainWindow(QMainWindow):
         ``<!-- /tasks -->`` / ``<!-- MDPLUGIN_N -->`` 惯例——这样重开项目 Tab
         时 `wrap_run_groups` 能从会话文件零额外状态地复原分组。
 
-        持久化条件与 `_display_ai` 完全一致：只有目标控件是本 ctx 的会话
-        标签（容器 owns 判定）时才写会话文件（SKILL 面板的自定义输出区不落盘）。
+        持久化条件与 `_display_ai` 一致：会话标签写会话文件，声明输出路径的
+        自定义控件写各自文件；其余自定义输出区只显示。
         """
         target = ctx.display_target(rs.run_id)
         if target is None:
             return
+        signal = getattr(target, 'ai_append_requested', None)
+        if signal is not None and not getattr(target, '_wb_append_bound', False):
+            signal.connect(lambda rid, view=target: self._open_append_task(view, rid))
+            target._wb_append_bound = True
         # 轻量 ctx（"_skill"）无 AI 输出容器 → owns 判定恒 False（不持久化，
         # 只走下面 target 自身的分组注入）
         if ((ctx.ai_output is not None and ctx.ai_output.owns(target))
-                or getattr(target, '_source_analysis_path', '')):
+                or getattr(target, '_ai_output_path', '')):
             self._persist_ai_text(ctx, rs, build_run_marker(rs.run_id, rs.label, rs.color_idx))
         if hasattr(target, "begin_run_group"):
             target.begin_run_group(rs.run_id, rs.label, rs.color_idx)
@@ -2343,7 +2401,7 @@ class MainWindow(QMainWindow):
         if target is None:
             return
         if ((ctx.ai_output is not None and ctx.ai_output.owns(target))
-                or getattr(target, '_source_analysis_path', '')):
+                or getattr(target, '_ai_output_path', '')):
             self._persist_ai_text(ctx, rs, build_run_end_marker(state))
         if hasattr(target, "end_run_group"):
             target.end_run_group(run_id, state)
@@ -2351,9 +2409,9 @@ class MainWindow(QMainWindow):
     def _display_ai(self, ctx: ProjectWorkspace, text: str, run_id: str = "") -> None:
         """把 AI 文本输出到该 run 的目标控件（该 run 会话的标签页）。
 
-        目标是本 ctx 的会话标签（容器 owns 判定）→ 持久化到该 run 的会话
-        文件（sid 未知时进 backlog，见 `_persist_ai_text`）；SKILL 等自定义
-        目标只显示到该控件、不落盘。
+        会话标签持久化到该 run 的会话文件（sid 未知时进 backlog，见
+        `_persist_ai_text`）；声明 ``_ai_output_path`` 的自定义目标写独立文件，
+        其余自定义目标只显示。
 
         ``run_id`` 决定这段文本落进哪个输出分组：**必须在 append 之前紧邻
         set_active_run**（同一个 UI 线程槽内连续两句，Qt 信号槽串行投递，
@@ -2371,7 +2429,7 @@ class MainWindow(QMainWindow):
         rs = ctx.run(run_id)
         marker = target.set_active_run(run_id) if hasattr(target, "set_active_run") else ""
         if ((ctx.ai_output is not None and ctx.ai_output.owns(target))
-                or getattr(target, '_source_analysis_path', '')):
+                or getattr(target, '_ai_output_path', '')):
             if marker:
                 self._persist_ai_text(ctx, rs, marker)
             self._persist_ai_text(ctx, rs, text)
@@ -2461,15 +2519,22 @@ class MainWindow(QMainWindow):
         on_usage: Callable[[dict], None] | None = None,
         on_finished: Callable[[int, str], None] | None = None,
         output_widget: MarkdownPreview | None = None,
+        assistant=None,
+        assistant_scope=None,
         workspace_key: str | None = None,
         run_label: str = "",
         session_title: str = "",
         on_output: Callable[[str, str], None] | None = None,
+        on_append: Callable[[str], bool] | None = None,
         report_role: str = '',
         report_parent_session_id: str = '',
         provider: str = 'claude',
         codex_cli_path: str | None = None,
         enable_harmony_docs: bool = True,
+        # 项目记忆（agentmemory）：只有带项目上下文的调用方显式传入项目 AI 配置里的开关；
+        # 技能工作台等无项目语境的 run 不传 = 不接入。
+        enable_agent_memory: bool = False,
+        agent_memory_handoff: bool = True,
         codex_request_timeout: float = 60.0,
         enable_session_store: bool = True,
         tier_models: dict | None = None,
@@ -2479,6 +2544,9 @@ class MainWindow(QMainWindow):
         extensions: dict | None = None,
         specification_context: dict | None = None,
         readonly_task: bool = False,
+        project_root: str | None = None,
+        # 可写范围：非空时这条 run 的 Write/Edit 只能改这些目录里的文件（自动任务划边界用）
+        write_scope: tuple[str, ...] | None = None,
     ) -> str | None:
         """
         统一的 AI 调用接口。
@@ -2541,6 +2609,7 @@ class MainWindow(QMainWindow):
         run_id = rs.run_id
         rs.usage_config = ai_config.load_config(cwd or self._project_dir_of(ctx))
         rs.output_observer = on_output
+        rs.append_handler = on_append
         report_root = self._project_dir_of(ctx)
         rs.report_root = report_root
         rs.report_role = report_role
@@ -2648,9 +2717,11 @@ class MainWindow(QMainWindow):
         from core.ai_path_context import with_path_context
         system_prompt = with_path_context(system_prompt, self._project_dir_of(ctx) or cwd, cwd)
         config = ClaudeConfig(
+            project_root=project_root or (self._project_dir_of(ctx) if not cwd else None),
             provider=provider,
             spec_review_enabled=spec_review_enabled,
             specification_context=specification_context,
+            write_scope=tuple(write_scope or ()),
             opencode_options=opencode_options or {},
             provider_options=provider_options or {},
             extensions=extensions or {},
@@ -2690,6 +2761,8 @@ class MainWindow(QMainWindow):
             enable_history=enable_history,
             enable_actions=enable_actions,
             enable_harmony_docs=enable_harmony_docs,
+            enable_agent_memory=enable_agent_memory,
+            agent_memory_handoff=agent_memory_handoff,
             mcp_prompts=mcp_prompts,
             env_vars=env_vars,
             add_dirs_note=add_dirs_note,
@@ -2708,7 +2781,12 @@ class MainWindow(QMainWindow):
 
         if readonly_task:
             from core.ai_module.readonly import readonly_config
-            config = readonly_config(config,system_prompt or '只读必要资料，在最终答复输出文档，不修改项目文件。')
+            # plan_mode=False：内容生成型只读 run 不进计划工作流（plan 模式会要求
+            # 「退出计划模式等审批」，headless 无审批人 → 无限探索/交付计划而非
+            # JSON；真机事故 2026-11-18/19 两起）。读写约束由 allowed/disallowed
+            # 清单承担，与 plan 模式等强。
+            config = readonly_config(config, system_prompt or '只读必要资料，在最终答复输出文档，不修改项目文件。',
+                                     plan_mode=False)
 
         # 调用底层 run_claude。client_key = "<workspace key>::<run_id>"：
         # - 跨项目：前缀不同 → 各项目独立的 client/TaskQueue/AskUser/权限桥；
@@ -2717,6 +2795,7 @@ class MainWindow(QMainWindow):
         #   的上一轮，不是同项目别的 run）；
         # - 传 workspace key 的既有调用方（stop/查询/关 Tab）经注册表前缀匹配
         #   仍然一次覆盖该项目的全部 run，无需逐处改。
+        rs.run_config = config
         run_claude(
             user_prompt=user_prompt,
             config=config,
@@ -2727,8 +2806,56 @@ class MainWindow(QMainWindow):
             on_usage=_on_usage,
             client_key=run_client_key(ctx.key, run_id),
         )
+        if assistant is not None:
+            rs.assistant = assistant
+            assistant.bind_prompt_run(run_id, scope=assistant_scope if assistant_scope is not None else assistant._submission_scope(),
+                append=lambda text: self.append_ai_task(ctx, run_id, text),
+                stop=lambda: stop_claude(run_client_key(ctx.key, run_id)), label=run_label)
 
         return run_id
+
+    def append_ai_task(self, ctx, run_id, text):
+        """Append to one live conversation, keeping its project and output target unchanged."""
+        rs = self._take_run(ctx, run_id)
+        if rs is None:
+            return False
+        from core.ai_module.client import append_ai_prompt
+        handler = getattr(rs, 'append_handler', None)
+        accepted = handler(text) if handler is not None else append_ai_prompt(run_client_key(ctx.key, run_id), text)
+        if not accepted:
+            return False
+        from core.output_phases import fenced_output
+        rs.result_task = getattr(rs, 'result_task', '') + '\n\n追加任务：\n' + text
+        self._display_ai(ctx, '\n\n**追加内容待送达，当前任务继续执行。**\n' + fenced_output(text), run_id)
+        return True
+
+    def _open_append_task(self, target, run_id):
+        """Every output surface, including skill and device AI, can append to its own live run."""
+        ctx = next((ctx for ctx in self._workspaces.values()
+                    if ctx.run(run_id) is not None and ctx.display_target(run_id) is target), None)
+        if ctx is None:
+            self.append_log('该执行已结束，未追加任务。\n')
+            return
+        rs = ctx.run(run_id)
+        popup = getattr(rs, 'append_assistant', None)
+        if popup is None:
+            from ui.components.ai_assistant import AIAssistant
+            popup = rs.append_assistant = AIAssistant(self)
+            popup.hide()
+            popup.set_scope((ctx.key, run_id))
+            if owner := getattr(rs, 'assistant', None):
+                popup.run_stop_requested.connect(owner.run_stop_requested.emit)
+        popup.request_execution('追加任务 · ' + rs.label,
+            lambda text, _permission, _options: self.append_ai_task(ctx, run_id, text))
+        if config := getattr(rs, 'run_config', None):
+            window = popup._ai_window
+            window.set_service_model_defaults(config.provider, config.model, config.effort, config.permission_mode)
+            window._provider_combo.setCurrentIndex(window._provider_combo.findData(config.provider))
+            popup.set_model_choices(config.model, [config.model] if config.model else [], config.effort)
+            window.spec_review_cb.setChecked(config.spec_review_enabled)
+        popup.bind_prompt_run(run_id, scope=popup._submission_scope(),
+            append=lambda text: self.append_ai_task(ctx, run_id, text),
+            stop=lambda: stop_claude(run_client_key(ctx.key, run_id)), label=rs.label)
 
     # ===== AI 跨线程输出槽（主线程执行，安全操作 Qt 控件；首参 ctx、次参 run_id）=====
     def _take_run(self, ctx: ProjectWorkspace, run_id: str):
@@ -2762,6 +2889,16 @@ class MainWindow(QMainWindow):
                 elif not text and hasattr(target, 'remove_transient'):
                     target.remove_transient(key)
             return
+        if subtype == 'system:waiting':
+            # 等后台任务的进度块：原地刷新、不持久化（首行概况，其余是任务最近的输出；
+            # 空文本 = 收起），见 core/ai_module/claude/background_wait.py
+            target = ctx.display_target(run_id)
+            if target is not None and hasattr(target, 'update_wait_status'):
+                if hasattr(target, 'set_active_run'):
+                    target.set_active_run(run_id)
+                headline, _, tail = text.strip().partition('\n')
+                target.update_wait_status(run_id, headline, tail.strip())
+            return
         if subtype in ('system:status', 'system:progress', 'system:thinking_tokens', 'system:api_retry'):
             line = text.strip()
             if line:
@@ -2794,6 +2931,10 @@ class MainWindow(QMainWindow):
             if text.strip():
                 self._set_output_phase(ctx, run_id, "summary")
                 self._display_ai(ctx, text, run_id)
+        elif subtype == 'code_changes':
+            rs.code_changes_report = text
+            self._set_output_phase(ctx, run_id, 'development')
+            self._display_ai(ctx, text, run_id)
         # 处理操作调用占位符
         elif subtype.startswith("tool_use("):
             action_id = subtype[9:-1]
@@ -2862,6 +3003,8 @@ class MainWindow(QMainWindow):
             self._display_ai(ctx, f"> {line}\n", run_id)
         else:
             if subtype == "assistant":
+                if text.strip():
+                    rs.last_assistant_text = text
                 self._set_output_phase(ctx, run_id, "analysis")
                 self._display_ai(ctx, text, run_id)
             elif subtype == "thinking":
@@ -2936,11 +3079,14 @@ class MainWindow(QMainWindow):
             from core.session_results import append_result
             saved = append_result(getattr(rs, 'result_root', ''), source or ('run-' + run_id), run_id,
                 task=getattr(rs, 'result_task', ''), conclusion=result,
+                changes=getattr(rs, 'code_changes_report', ''),
                 title=rs.label or rs.session_title, status=status,
                 role=getattr(rs, 'report_role', ''), error=rs.error_text)
             if saved:
                 conclusion_path = str(saved)
-                self._display_ai(ctx, f'\n[结果已保存] {saved}\n', run_id)
+                # 路径放进行内代码：Markdown 把 `\.` 当转义，裸写时预览里 `E:\x\.worknode\results`
+                # 显示并被复制成 `E:\x.worknode\results`（少一个反斜杠，按它找不到文件）
+                self._display_ai(ctx, f'\n[结果已保存] `{saved}`\n', run_id)
         except Exception as exc:
             self.append_log(f'[会话结论保存失败] {exc}\n')
         if report_root:
@@ -2952,7 +3098,7 @@ class MainWindow(QMainWindow):
                         status=status,
                         content=result + ('\n错误：' + rs.error_text if rs.error_text else ''),
                         task=getattr(rs, 'result_task', ''),
-                        evidence=conclusion_path or getattr(rs.target, '_source_analysis_path', '') or (os.path.join(report_root, '.worknode', 'ai_out', source + '.md') if source else ''))
+                        evidence=conclusion_path or getattr(rs.target, '_ai_output_path', '') or (os.path.join(report_root, '.worknode', 'ai_out', source + '.md') if source else ''))
                 if succeeded:
                     session_reports.acknowledge(report_root, source, rs.report_ids)
                     if rs.report_role == 'main':
@@ -2981,7 +3127,7 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
             self._pending_permission_meta.pop(request_id, None)
-            self._pop_notif_pending(request_id)
+            self._pop_notif_pending(request_id, "⚠️ 未响应（运行已结束）")
         # 提问卡同款回收：运行结束未作答的也标记 + 清通知待决
         for qid, meta in list(self._pending_ask_meta.items()):
             meta_ctx, meta_run_id, meta_target = meta
@@ -2992,7 +3138,7 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
             self._pending_ask_meta.pop(qid, None)
-            self._pop_notif_pending(qid)
+            self._pop_notif_pending(qid, "⚠️ 未响应（运行已结束）")
         # 非阻塞卡片**不能**这样回收：「未响应」正是它的设计态，它活在专用窗口里，
         # 由用户决定何时处理（新卡片到达也不弹窗，只动工具栏角标）。
         self._refresh_pending_badge()
@@ -3006,6 +3152,13 @@ class MainWindow(QMainWindow):
             if rs.on_finished is not None:
                 rs.on_finished(code, rs.error_text)
         finally:
+            if assistant := getattr(rs, 'assistant', None):
+                assistant.remove_run(run_id)
+            if popup := getattr(rs, 'append_assistant', None):
+                popup.remove_run(run_id)
+                if popup._ai_window:
+                    popup._ai_window._on_close()
+                popup.deleteLater()
             ctx.finish_run(run_id)
             # 收尾标记先持久化（rs 局部引用在 finish_run 后仍存活），再兜底
             # flush——顺序反了的话结束标记会落进已 flush 过的孤儿 backlog，
@@ -3040,6 +3193,24 @@ class MainWindow(QMainWindow):
                 args=(run_client_key(ctx.key, run_id),),
                 daemon=True,
             ).start()
+            self._note_output_sync(ctx, rs)
+
+    def _note_output_sync(self, ctx: ProjectWorkspace, rs) -> None:
+        """改过项目代码的 run 结束了：通知「产出文档同步」（ui/work_products/output_sync.py）。
+
+        哪些文件算「修改代码」由 ``core.documents.output_sync.code_changes`` 判定（产出目录里的文档、
+        .worknode 下的文件不算）。工作产出页自己的 run 和同步 run 跑在 "_products" 轻量工作区里，
+        ``ai_out_project_dir`` 为空，自然跳过。best-effort：触发失败只记日志，不影响收尾。
+        """
+        if not ctx.ai_out_project_dir or not getattr(rs, "changed_files", None):
+            return
+        try:
+            from core.documents.output_sync import SYNC_LABEL
+            panel = self.__dict__.get('work_products_panel')
+            if panel is not None and rs.label != SYNC_LABEL:
+                panel.output_sync.note_run(ctx.ai_out_project_dir, rs.changed_files)
+        except Exception as exc:
+            self.append_log(f'[产出文档同步] 触发失败: {exc}\n')
 
     def _handle_ai_usage(self, ctx: ProjectWorkspace, run_id: str, usage: dict) -> None:
         """主线程槽：处理 AI usage（token 用量等），显示到面板并触发 on_usage 回调。
@@ -3072,34 +3243,47 @@ class MainWindow(QMainWindow):
         if model:
             lines.append(f"- 模型: `{model}`")
         from core.ai_module.providers import provider_family
-        if provider_family(usage.get('provider')) == 'opencode':
+        family = provider_family(usage.get('provider'))
+        if family == 'opencode':
             lines.append('- 统计范围: 当前会话及已发现子会话的可见消息，不含后台请求')
             if usage.get('child_usage_incomplete'):
                 lines.append('- 子会话用量读取不完整，当前统计仅包含已读取部分')
+        # 轮数合并一行：SDK 轮数 · 模型请求次数（opencode） · 工具调用次数
+        round_parts = []
         num_turns = usage.get("num_turns", 0)
         if num_turns:
-            round_label = '调用轮数' if provider_family(usage.get('provider')) == 'opencode' else 'SDK 轮数'
-            lines.append(f"- {round_label}: `{num_turns}`（非用户交互次数）")
-        for key, label in (("model_requests", "模型请求次数"), ("tool_calls", "工具调用次数"),
-                           ("first_request_tokens", "首次请求输入 token（含缓存）"),
+            round_label = '调用轮数' if family == 'opencode' else 'SDK 轮数'
+            round_parts.append(f"{round_label}: `{num_turns}`")
+        if "model_requests" in usage:
+            label = '模型请求次数'
+            if usage.get('model_requests_complete') is False:
+                label = '可见模型回复次数'
+            round_parts.append(f"{label}: `{usage['model_requests']}`")
+        if "tool_calls" in usage:
+            round_parts.append(f"工具调用次数: `{usage['tool_calls']}`")
+        if round_parts:
+            lines.append("- " + " · ".join(round_parts))
+        for key, label in (("first_request_tokens", "首次请求输入 token（含缓存）"),
                            ("last_request_tokens", "末次请求输入 token（含缓存）")):
             if key in usage:
-                if key == 'model_requests' and usage.get('model_requests_complete') is False:
-                    label = '可见模型回复次数'
                 lines.append(f"- {label}: `{usage[key]}`")
+        # token 消耗合并一行：输入（有缓存时附拆分）· 输出
         total_in = inp + cr + cc
-        in_detail = f"`{total_in}`"
+        token_line = f"- token 消耗: 输入 `{total_in}`"
         if cr or cc:
-            in_detail += f"（= `{inp}` 新增 + `{cr}` 缓存命中 + `{cc}` 缓存写入）"
-        lines.append(f"- 输入 tokens: {in_detail}")
-        lines.append(f"- 输出 tokens: `{out}`")
+            token_line += f"（新增 `{inp}` + 缓存命中 `{cr}` + 缓存写入 `{cc}`）"
+        token_line += f" · 输出 `{out}`"
+        lines.append(token_line)
         denom = inp + cr + cc
         if denom > 0 and cr:
             lines.append(f"- 缓存命中率: `{cr / denom * 100:.1f}%`")
         else:
             lines.append("- 缓存命中率: `—`")
+        if usage.get("output_tps") is not None:
+            # 输出 token ÷ 等模型的时间（工具执行、等后台任务不算在内），见 core.ai_module.run_metrics
+            lines.append(f"- 输出速度: `{usage['output_tps']:.1f} token/s`")
         if cost is not None:
-            lines.append(f"- 费用: `${cost:.4f}`（{cost_basis}）")
+            lines.append(f"- 费用: `${cost:.4f}`")
         self._display_ai(ctx, "\n".join(lines) + "\n", run_id)
         # 触发外部 on_usage 回调（用量落盘的唯一入口，见 CLAUDE.md #15）
         if rs.on_usage is not None:
@@ -3160,29 +3344,40 @@ class MainWindow(QMainWindow):
     def _show_card_notif(self, kind: str, card_id: str, payload: dict, title: str) -> None:
         """界面隐藏时把 AI 提问/权限卡渲染进**可交互**通知窗（与面板同一渲染器）。
 
-        kind: "ask" | "perm"。卡片 id 全局唯一，进 ``_notif_pending``；作答后由
-        ``_on_ask_user_answered``/``_on_permission_answered`` 从集合移除并隐藏通知窗。
+        kind: "ask" | "perm"。卡片 id 全局唯一，登记类型到 ``_notif_pending``；
+        作答后同步通知副本的状态，全部处理完则隐藏，下批请求到来时清空旧内容。
         构造失败/渲染异常时降级为纯文本 toast（仍提示，不阻塞）。
         """
         try:
             if self._card_notif is None:
                 self._card_notif = CardNotificationWindow()
                 self._card_notif.connect_answers(self._on_ask_user_answered, self._on_permission_answered)
+            if not self._notif_pending:
+                self._card_notif.clear()
+            if card_id in self._notif_pending:
+                return
             if kind == "perm":
                 self._card_notif.show_permission(card_id, payload)
             else:
                 self._card_notif.show_ask_user(card_id, payload)
-            self._notif_pending.add(card_id)
+            self._notif_pending[card_id] = kind
         except Exception:  # noqa: BLE001 - WebEngine 异常不阻塞主流程
             self._card_notif = None
+            self._notif_pending.clear()
             text = (self._permission_toast_text(payload) if kind == "perm"
                     else self._ask_user_toast_text(payload))
             self._notify_card(title, text)
 
-    def _pop_notif_pending(self, card_id: str) -> None:
-        """作答后从通知待决集合移除；全部处理完则隐藏通知窗。"""
-        self._notif_pending.discard(card_id)
-        if not self._notif_pending and self._card_notif is not None:
+    def _pop_notif_pending(self, card_id: str, note: str = "✅ 已处理") -> None:
+        """同步通知副本的已决状态；全部处理完则隐藏通知窗。"""
+        kind = self._notif_pending.pop(card_id, None)
+        if kind is None or self._card_notif is None:
+            return
+        try:
+            self._card_notif.mark_resolved(kind, card_id, note)
+        except Exception:  # noqa: BLE001
+            pass
+        if not self._notif_pending:
             try:
                 self._card_notif.hide()
             except Exception:  # noqa: BLE001
@@ -3774,22 +3969,22 @@ class MainWindow(QMainWindow):
 
         # 留痕到该请求所属 workspace 的 AI 输出（含 ai_out.md 持久化），
         # 方便回看哪些命令被批准过
+        always_note = "（本次运行内全部允许）" if always else ""
+        state = f"✅ 已允许{always_note}" if allow else "❌ 已拒绝"
         meta = self._pending_permission_meta.pop(request_id, None)
         if meta is not None:
             meta_ctx, meta_run_id, target, tool_name = meta
             if self._ws_alive(meta_ctx):
-                always_note = "（本次运行内全部允许）" if always else ""
-                state = f"✅ 已允许{always_note}" if allow else "❌ 已拒绝"
                 # 留痕落到该请求所属的 run 分组里（run 已结束时 display_target 回退
                 # 到 AI 输出页，仍会持久化到 ai_out.md）
                 self._display_ai(
                     meta_ctx, f"\n> 🔐 权限请求 [{tool_name}] {state}\n", meta_run_id
                 )
         # 通知卡收尾：隐藏通知窗 + 标记隐藏面板里的那张为已决（面板作答时是 no-op）
-        self._pop_notif_pending(request_id)
+        self._pop_notif_pending(request_id, state)
         if meta is not None:
             try:
-                target.mark_permission_state(request_id, "✅ 已在通知中处理")
+                target.mark_permission_state(request_id, state)
             except Exception:  # noqa: BLE001
                 pass
 
@@ -3821,6 +4016,9 @@ class MainWindow(QMainWindow):
         for key in ("file_path", "before", "after", "reason_key"):
             if key not in record:
                 return
+        changed = str(record["file_path"])
+        if changed not in rs.changed_files:
+            rs.changed_files.append(changed)   # run 收尾时交给「产出文档同步」判定算不算改了代码
 
         target = ctx.display_target(run_id)
         if target is None:
@@ -4076,6 +4274,10 @@ class MainWindow(QMainWindow):
             if ctx.editor_panel is not None and not ctx.editor_panel.confirm_close():
                 event.ignore()
                 return
+        products = self.__dict__.get('work_products_panel')
+        if products is not None and not products.confirm_close():
+            event.ignore()
+            return
         # Finish media containers before letting the Qt event loop exit.
         tools_ready = True
         for name in ('device_manager_panel', 'development_assistants_panel', 'repo_manager_panel'):
@@ -4093,6 +4295,13 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(100, self.close)
             return
         # 保存布局
+        if products is not None:
+            products.shutdown()
+        # 编辑器面板（💻 代码视图）同款收尾：还原铺满/纵向全屏再存布局，
+        # 否则铺满态 saveState 会把被隐藏的 Dock 存进布局
+        for ctx in list(self._workspaces.values()):
+            if ctx.editor_panel is not None:
+                ctx.editor_panel.shutdown_display()
         self._save_startup_project()
         self._save_layout()
         # 停止所有 workspace 的 AI 调用与终端进程（此前只停 ps/wsl，漏 GitBash）

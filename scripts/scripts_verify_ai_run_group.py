@@ -148,10 +148,10 @@ def main() -> None:
     html = "<!-- AI_RUN:run001|适配补全|0 -->\n" + body + "<!-- /AI_RUN done -->\n"
     wrapped = wrap_run_groups(html)
     eq("两段被包成恰好 1 个分组", count(wrapped, 'class="ai-run-group"'), 1)
-    eq("分组是 details 且默认展开", count(wrapped, "<details class=\"ai-run-group\""), 1)
-    check("开标签带 open",
+    eq("分组是 details", count(wrapped, "<details class=\"ai-run-group\""), 1)
+    check("开标签带 data-run-id / data-color，已结束的默认折叠（不带 open）",
           'data-run-id="run001"' in wrapped and 'data-color="0"' in wrapped
-          and " open>" in wrapped, wrapped[:200])
+          and 'data-state="done">' in wrapped and " open>" not in wrapped, wrapped[:200])
     eq("data-run-id 正确", count(wrapped, 'data-run-id="run001"'), 1)
     eq("data-color 正确", count(wrapped, 'data-color="0"'), 1)
     eq("结束标记回填 state", count(wrapped, 'data-state="done"'), 1)
@@ -195,6 +195,7 @@ def main() -> None:
     eq("第二组 state=halted", count(iw, 'data-state="halted"'), 1)
     check("第一组内含 A1", "<p>A1</p>" in iw)
     check("第二组内含 B1", "<p>B1</p>" in iw)
+    check("done / halted 两种收尾的组都默认折叠", " open>" not in iw, iw[:300])
     a_open = iw.index('data-run-id="run001"')
     b_open = iw.index('data-run-id="run002"')
     check("A1 落在第一组范围内",
@@ -208,7 +209,8 @@ def main() -> None:
     unclosed = "<p>前</p>\n<!-- AI_RUN:run001|甲|0 -->\n<p>后</p>\n"
     uw = wrap_run_groups(unclosed)
     eq("未闭合 → 1 个分组", count(uw, 'class="ai-run-group"'), 1)
-    check("未闭合组无 state 属性（不谎报）", "data-state" not in uw, uw)
+    check("未闭合（在跑）的组无 state 属性且默认展开",
+          "data-state" not in uw and " open>" in uw, uw)
     check("未闭合组包到文档末尾",
           uw.rstrip().endswith("</details>"), uw[-80:])
     check("未闭合组内仍含后续正文", "<p>后</p>" in uw)

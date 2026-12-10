@@ -53,6 +53,12 @@ def _read_text(path: str) -> str:
         return ""
 
 
+class _AIOutputPreview(MarkdownPreview):
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.scroll_to_bottom()
+
+
 class AIOutputTabs(QTabWidget):
     """AI 输出的会话标签容器（每 workspace 一个，挂进 _ai_output_stack）。"""
 
@@ -68,7 +74,7 @@ class AIOutputTabs(QTabWidget):
         super().__init__(parent)
         self._editor_file_links = editor_file_links
         # preview 工厂默认真 MarkdownPreview；验证脚本注入 Fake 工厂绕开 WebEngine
-        self._factory: Callable[[], Any] = preview_factory or MarkdownPreview
+        self._factory: Callable[[], Any] = preview_factory or _AIOutputPreview
         self._project_dir: Optional[str] = None
         # 主线会话的 key（"sid:<sid>"；项目无主线会话时 "_main"）
         self._mainline_key: str = "_main"

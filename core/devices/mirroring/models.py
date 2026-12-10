@@ -12,6 +12,22 @@ class MirrorError(RuntimeError):
     pass
 
 
+#: ``MirrorEvent.reason``：投屏没起来是因为设备上的 UITest 被别的会话占着
+REASON_UITEST_OCCUPIED = 'uitest_occupied'
+
+
+class UitestOccupiedError(MirrorError):
+    """设备上的 UITest 被别的会话占着，投屏起不来；``daemons`` 是占着它的设备端进程。"""
+    reason = REASON_UITEST_OCCUPIED
+
+    def __init__(self, serial, daemons):
+        self.daemons = tuple(daemons)
+        owner = '；'.join(daemon.description for daemon in self.daemons[:3])
+        super().__init__(f'设备 {serial} 的 UITest 正被占用：{owner}。'
+                         '请等待或先停止对应测试/投屏，再启动 WorkNode 投屏；'
+                         '确认没有测试在跑，可用「强制释放设备」结束它。')
+
+
 @dataclass(frozen=True)
 class MirrorOptions:
     deveco_home: str = ''
@@ -81,6 +97,8 @@ class MirrorEvent:
     state: str = ''
     message: str = ''
     frame: Frame | None = None
+    #: 失败原因的稳定标识（``REASON_*``），界面据此给出对应的处理入口；空串 = 没有
+    reason: str = ''
 
 
 MAX_PACKET = 64 * 1024 * 1024 + 12

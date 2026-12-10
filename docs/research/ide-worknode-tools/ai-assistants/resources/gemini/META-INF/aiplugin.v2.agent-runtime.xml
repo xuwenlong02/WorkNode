@@ -1,0 +1,40 @@
+<!--
+  ~ Copyright (C) 2026 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<idea-plugin>
+  <extensionPoints>
+    <extensionPoint qualifiedName="com.google.studiobot.agentsdk.permissionsProvider"
+                    interface="com.google.studiobot.agentsdk.permissions.PermissionProvider" dynamic="true"/>
+    <extensionPoint qualifiedName="com.google.studiobot.agentsdk.permissionSettingsLauncher"
+                    interface="com.google.studiobot.agentsdk.permissions.PermissionSettingsLauncher" dynamic="true"/>
+    <extensionPoint qualifiedName="com.google.studiobot.agentsdk.androidPathProvider"
+                    interface="com.google.studiobot.agentsdk.permissions.AndroidPathProvider" dynamic="true"/>
+    <extensionPoint qualifiedName="com.google.studiobot.agentsdk.processEnvironmentProvider"
+                    interface="com.google.studiobot.agentsdk.utils.ProcessEnvironmentProvider" dynamic="true"/>
+  </extensionPoints>
+
+  <extensions defaultExtensionNs="com.google.studiobot.agentsdk">
+    <permissionsProvider implementation="com.google.studiobot.agentsdk.permissions.BuiltinPermissionProvider" />
+  </extensions>
+
+  <extensions defaultExtensionNs="com.google.aiplugin.mcp">
+    <commandModifier implementation="com.google.studiobot.agentsdk.sandbox.ShellSandboxMcpCommandModifier"/>
+  </extensions>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <applicationService serviceInterface="com.google.studiobot.agentsdk.permissions.PermissionPersistence"
+                        serviceImplementation="com.google.studiobot.agentsdk.permissions.PermissionPersistenceImpl"/>
+  </extensions>
+</idea-plugin>

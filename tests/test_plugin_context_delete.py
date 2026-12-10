@@ -109,6 +109,31 @@ class PluginContextDeleteTests(unittest.TestCase):
         parent.close()
         skills.close()
 
+    def test_lesson_picker_lists_folder_lessons_by_folder_name(self):
+        import ui.components.schedule_editor as editor_module
+        parent = QWidget()
+        inserted = []
+        parent._insert_at_cursor = inserted.append
+        with tempfile.TemporaryDirectory() as root:
+            # 一个经验一个文件夹：经验名 = 文件夹名；没有入口文件的文件夹（公共脚本、材料）不算经验
+            Path(root, '打包').mkdir()
+            Path(root, '打包', '打包.md').write_text('---\ndescription: 交付件打包流程\n---\n', encoding='utf-8')
+            Path(root, '_tools').mkdir()
+            Path(root, 'keys').mkdir()
+            Path(root, 'loose.md').write_text('# 平铺的旧写法\n', encoding='utf-8')
+            def choose(dialog):
+                lessons = dialog.findChild(QListWidget, 'lessonPickerList')
+                self.assertEqual([lessons.item(row).text() for row in range(lessons.count())], ['loose', '打包'])
+                self.assertEqual(lessons.item(1).toolTip(), '打包\n交付件打包流程')
+                lessons.setCurrentRow(1)
+                dialog.findChild(QLineEdit).setText('project=E:/sample')
+                return QDialog.DialogCode.Accepted
+            with patch.object(editor_module, 'load_settings', return_value=SimpleNamespace(lesson_path=root)), \
+                 patch.object(QDialog, 'exec', choose):
+                ScheduleEditor._show_lessons_menu(parent)
+        self.assertEqual(inserted, ['@LESSON 打包(project=E:/sample)\n'])
+        parent.close()
+
     def test_plugin_menu_accepts_templates_created_before_description_field_was_added(self):
         from ui.components.plugin_menu import add_plugin_menu_item
         menu = QMenu()

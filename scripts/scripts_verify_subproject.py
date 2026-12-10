@@ -62,6 +62,16 @@ class SubprojectTests(unittest.TestCase):
         initializer = patch('core.project.project_manager._init_claude_session')
         initializer.start()
         self.addCleanup(initializer.stop)
+        def immediate(fn, ready, failed):
+            try:
+                value = fn()
+            except Exception as error:
+                failed(str(error))
+            else:
+                ready(value)
+        worker = patch('ui.start_work.run_cpu', side_effect=immediate)
+        worker.start()
+        self.addCleanup(worker.stop)
 
     def test_root_copies_all_task_text_and_creates_independent_workspace(self):
         original = (self.parent / '.worknode/schedule.md').read_bytes()
@@ -227,6 +237,47 @@ class SubprojectTests(unittest.TestCase):
         with patch('ui.components.create_subproject_dialog.CreateSubprojectDialog') as factory:
             StartWorkPanel._on_tree_create_subproject(fake, step)
         factory.assert_not_called()
+
+    def test_deep_copy_runs_in_background_and_captures_original_task_before_switching(self):
+        from ui.start_work import StartWorkPanel
+        step = parse_schedule(str(self.parent / '.worknode/schedule.md')).children[0].children[0]
+        fake = SimpleNamespace(_project=SimpleNamespace(local_path=str(self.parent), name='parent'),
+            _main_window=SimpleNamespace(open_project_dir=Mock()),
+            editor=SimpleNamespace(save_if_modified=lambda: True, current_step=step, document_text=lambda: DOCUMENT),
+            log_signal=SimpleNamespace(emit=Mock()))
+        jobs = []
+        dialog = SimpleNamespace(exec=lambda: QDialog.DialogCode.Accepted, directory=lambda: str(self.target))
+        with patch('ui.components.create_subproject_dialog.CreateSubprojectDialog', return_value=dialog), \
+             patch('ui.start_work.run_cpu', side_effect=lambda fn, ready, failed: jobs.append((fn, ready, failed))):
+            StartWorkPanel._on_tree_create_subproject(fake, step)
+            self.assertTrue(fake._subproject_creation_pending)
+            self.assertFalse((self.target / '.worknode/schedule.md').exists())
+            StartWorkPanel._on_tree_create_subproject(fake, step)
+            self.assertEqual(len(jobs), 1)
+        fake._project = SimpleNamespace(local_path=str(self.root / 'other'), name='other')
+        fake.editor.document_text = lambda: '# Other project\n'
+        jobs[0][1](jobs[0][0]())
+        self.assertFalse(fake._subproject_creation_pending)
+        fake._main_window.open_project_dir.assert_called_once_with(str(self.target))
+        self.assertIn('Keep this comment.', (self.target / '.worknode/schedule.md').read_text(encoding='utf-8'))
+
+    def test_failed_background_copy_reports_error_and_releases_busy_state(self):
+        from ui.start_work import StartWorkPanel
+        step = parse_schedule(str(self.parent / '.worknode/schedule.md'))
+        fake = SimpleNamespace(_project=SimpleNamespace(local_path=str(self.parent), name='parent'),
+            _main_window=SimpleNamespace(open_project_dir=Mock()),
+            editor=SimpleNamespace(save_if_modified=lambda: True, current_step=step, document_text=lambda: DOCUMENT),
+            log_signal=SimpleNamespace(emit=Mock()))
+        jobs = []
+        dialog = SimpleNamespace(exec=lambda: QDialog.DialogCode.Accepted, directory=lambda: str(self.target))
+        with patch('ui.components.create_subproject_dialog.CreateSubprojectDialog', return_value=dialog), \
+             patch('ui.start_work.run_cpu', side_effect=lambda fn, ready, failed: jobs.append((fn, ready, failed))), \
+             patch('ui.start_work.QMessageBox.warning') as warning:
+            StartWorkPanel._on_tree_create_subproject(fake, step)
+            jobs[0][2]('完整会话复制失败')
+        self.assertFalse(fake._subproject_creation_pending)
+        warning.assert_called_once_with(fake, '创建子项目失败', '完整会话复制失败')
+        fake._main_window.open_project_dir.assert_not_called()
 
 
 if __name__ == '__main__':

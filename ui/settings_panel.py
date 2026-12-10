@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, pyqtSignal
 
 from models.data_models import AppSettings
-from config.settings import load_settings, save_settings
+from config.settings import load_settings, save_settings, plugins_directory, mcp_directory
 from ui.components.scroll_wrap import wrap_scroll
 from ui.components.plugin_templates_view import PluginTemplatesView
 
@@ -98,6 +98,21 @@ class SettingsPanel(QWidget):
         lesson_layout.addWidget(self.lesson_path_edit)
         lesson_layout.addWidget(lesson_browse_btn)
         basic_layout.addRow("经验路径:", lesson_layout)
+
+        for attr, title, default, hint in (
+            ('plugin_path', '插件包路径', plugins_directory(), '包含 file-editors 子目录的全局插件包目录'),
+            ('mcp_path', 'MCP 包路径', mcp_directory(), '包含 DevEco 等可选 MCP 包的全局目录；保存后重新打开 AI 配置'),
+        ):
+            row = QHBoxLayout()
+            edit = QLineEdit()
+            edit.setPlaceholderText(str(default))
+            edit.setToolTip(hint)
+            button = QPushButton('浏览...')
+            button.clicked.connect(lambda _checked=False, control=edit, label=title: self._browse_package_path(control, label))
+            row.addWidget(edit)
+            row.addWidget(button)
+            setattr(self, attr + '_edit', edit)
+            basic_layout.addRow(title + ':', row)
 
         layout.addWidget(basic_group)
 
@@ -212,6 +227,11 @@ class SettingsPanel(QWidget):
         if path:
             self.lesson_path_edit.setText(path)
 
+    def _browse_package_path(self, control, title):
+        path = QFileDialog.getExistingDirectory(self, '选择' + title, control.text() or control.placeholderText())
+        if path:
+            control.setText(path)
+
     def _load_values(self) -> None:
         self.workspace_edit.setText(self._settings.workspace_dir)
         self.token_edit.setText(self._settings.gitcode_token)
@@ -220,6 +240,8 @@ class SettingsPanel(QWidget):
         self.skill_path_edit.setText(self._settings.skill_path)
         self.knowledge_path_edit.setText(self._settings.knowledge_path)
         self.lesson_path_edit.setText(self._settings.lesson_path)
+        self.plugin_path_edit.setText(self._settings.plugin_path)
+        self.mcp_path_edit.setText(self._settings.mcp_path)
 
         # 主题下拉
         idx = self.theme_combo.findData(self._settings.theme)
@@ -289,6 +311,8 @@ class SettingsPanel(QWidget):
         self._settings.skill_path = self.skill_path_edit.text().strip()
         self._settings.knowledge_path = self.knowledge_path_edit.text().strip()
         self._settings.lesson_path = self.lesson_path_edit.text().strip()
+        self._settings.plugin_path = self.plugin_path_edit.text().strip()
+        self._settings.mcp_path = self.mcp_path_edit.text().strip()
 
         # 界面主题
         self._settings.theme = self.theme_combo.currentData() or "light"

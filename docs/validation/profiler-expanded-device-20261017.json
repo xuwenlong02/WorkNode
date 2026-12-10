@@ -1,0 +1,242 @@
+[
+  {
+    "mode": "memory",
+    "status": "ready",
+    "error": "",
+    "warnings": [],
+    "format": "process_samples",
+    "tracks": [
+      "rss_bytes",
+      "cpu_percent",
+      "threads"
+    ],
+    "events": 0,
+    "heap_statistics": null,
+    "sample_statistics": {
+      "columns": [
+        "samples",
+        "start_ns",
+        "end_ns"
+      ],
+      "rows": [
+        [
+          2,
+          226163145523900,
+          226165889953900
+        ]
+      ],
+      "truncated": false,
+      "output_bytes": 70,
+      "output_budget": 524288
+    },
+    "frame_analysis": null
+  },
+  {
+    "mode": "native_heap",
+    "status": "ready",
+    "error": "",
+    "warnings": [],
+    "format": "htrace",
+    "tracks": [
+      "native_hook_net_sampled_bytes",
+      "H:[2_d]in_us",
+      "H:[2_d]in_user",
+      "H:[2_d]in_omx",
+      "H:[2_d]in_surface",
+      "H:[2_d]out_us",
+      "H:[2_d]out_user",
+      "H:[2_d]out_omx",
+      "H:[2_d]out_surface",
+      "cpu_idle",
+      "cpu_idle",
+      "cpu_idle"
+    ],
+    "events": 200,
+    "heap_statistics": {
+      "columns": [
+        "recorded_allocations",
+        "allocated_sampled_bytes",
+        "unfreed_sampled_bytes",
+        "unfreed_allocations"
+      ],
+      "rows": [
+        [
+          680,
+          1694168,
+          42496,
+          3
+        ]
+      ],
+      "truncated": false,
+      "output_bytes": 123,
+      "output_budget": 524288
+    },
+    "sample_statistics": null,
+    "frame_analysis": {
+      "source": "frame_slice",
+      "duration_statistics": {
+        "columns": [
+          "frames",
+          "average_duration_ns",
+          "max_duration_ns"
+        ],
+        "rows": [
+          [
+            0,
+            null,
+            null
+          ]
+        ],
+        "truncated": false,
+        "output_bytes": 67,
+        "output_budget": 524288
+      },
+      "limitations": [
+        "按 frame_slice 实际帧记录统计；flag=1 表示实际结束晚于记录的预期截止，不使用固定 16 ms 阈值。",
+        "同一次显示可能含应用帧与 RenderService 帧，需要按进程和 vsync 对照；异常/未知标记不视为卡顿。"
+      ],
+      "per_process": {
+        "columns": [
+          "ipid",
+          "frames",
+          "average_duration_ns",
+          "max_duration_ns"
+        ],
+        "rows": [],
+        "truncated": false,
+        "output_bytes": 60,
+        "output_budget": 524288
+      },
+      "jank_types": {
+        "columns": [
+          "flag",
+          "flag_label",
+          "frames",
+          "total_duration_ns"
+        ],
+        "rows": [],
+        "truncated": false,
+        "output_bytes": 53,
+        "output_budget": 524288
+      }
+    }
+  },
+  {
+    "mode": "frames",
+    "status": "ready",
+    "error": "",
+    "warnings": [],
+    "format": "htrace",
+    "tracks": [
+      "H:DVSyncRsPretime",
+      "H:DVSyncRateManagerPeriod",
+      "H:VSync-rs",
+      "H:ACCUMULATED_BUFFER_COUNT",
+      "H:VSync-app",
+      "H:RME state",
+      "H:ScreenNode",
+      "H:numHwLayers_0",
+      "H:lit_cpu_max_freq",
+      "H:mid_cpu_max_freq",
+      "H:big_cpu_max_freq",
+      "H:Heap size (KB)"
+    ],
+    "events": 200,
+    "heap_statistics": {
+      "columns": [
+        "allocation_sites",
+        "net_sampled_bytes",
+        "allocated_sampled_bytes",
+        "freed_sampled_bytes",
+        "net_allocations"
+      ],
+      "rows": [
+        [
+          0,
+          null,
+          null,
+          null,
+          null
+        ]
+      ],
+      "truncated": false,
+      "output_bytes": 137,
+      "output_budget": 524288
+    },
+    "sample_statistics": null,
+    "frame_analysis": {
+      "source": "frame_slice",
+      "duration_statistics": {
+        "columns": [
+          "frames",
+          "average_duration_ns",
+          "max_duration_ns"
+        ],
+        "rows": [
+          [
+            11,
+            2194933.727272727,
+            3792188
+          ]
+        ],
+        "truncated": false,
+        "output_bytes": 84,
+        "output_budget": 524288
+      },
+      "limitations": [
+        "按 frame_slice 实际帧记录统计；flag=1 表示实际结束晚于记录的预期截止，不使用固定 16 ms 阈值。",
+        "同一次显示可能含应用帧与 RenderService 帧，需要按进程和 vsync 对照；异常/未知标记不视为卡顿。"
+      ],
+      "per_process": {
+        "columns": [
+          "ipid",
+          "frames",
+          "average_duration_ns",
+          "max_duration_ns"
+        ],
+        "rows": [
+          [
+            10,
+            8,
+            2401367.25,
+            3792188
+          ],
+          [
+            2,
+            2,
+            1960937.5,
+            2436459
+          ],
+          [
+            5,
+            1,
+            1011458.0,
+            1011458
+          ]
+        ],
+        "truncated": false,
+        "output_bytes": 140,
+        "output_budget": 524288
+      },
+      "jank_types": {
+        "columns": [
+          "flag",
+          "flag_label",
+          "frames",
+          "total_duration_ns"
+        ],
+        "rows": [
+          [
+            0,
+            "按期结束",
+            11,
+            24144271
+          ]
+        ],
+        "truncated": false,
+        "output_bytes": 86,
+        "output_budget": 524288
+      }
+    }
+  }
+]

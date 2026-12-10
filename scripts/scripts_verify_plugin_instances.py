@@ -98,7 +98,10 @@ class InstanceTests(unittest.TestCase):
             re.findall(r'<marker id="([^"]+)', done),
             re.findall(r'<marker id="([^"]+)', pending),
         )
-        self.assertIn('disabled title="实例状态', done)
+        # 循环里这一项自己的图 / 任务清单：状态下拉框可用，页面按 data-instance-edit="loop" 把修改交给循环块；
+        # 别的实例（流水线节点里的图等）没有这个标记，仍是「实例状态由执行器维护」的只读下拉框
+        self.assertIn('data-instance-edit="loop" data-saved-state="', done)
+        self.assertNotIn('disabled title="实例状态', done)
         self.assertNotIn("onFlowRunClick", done)
 
     def test_local_and_ai_tasks_remain_distinct(self):
@@ -264,7 +267,8 @@ class InstanceTests(unittest.TestCase):
             panel.editor = SimpleNamespace(document_text=lambda: source)
             panel._build_system_prompt = lambda *a, **kw: "constraints"
             panel.ai_assistant = SimpleNamespace(
-                add_run=lambda _: None, remove_run=lambda _: None
+                # add_run 现在带 scope / stop 关键字参数：假件只认登记号
+                add_run=lambda *a, **k: None, remove_run=lambda *a, **k: None
             )
             panel.ai_output_signal = SimpleNamespace(emit=lambda _: None)
             panel._dispatch_ai_run = lambda *a, **kw: self.fail("本地命令不应调用 AI")

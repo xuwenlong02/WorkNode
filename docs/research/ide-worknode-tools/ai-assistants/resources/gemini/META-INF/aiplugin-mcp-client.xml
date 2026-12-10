@@ -1,0 +1,71 @@
+<!--
+  ~ Copyright (C) 2025 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<idea-plugin>
+  <resource-bundle>messages.McpHostBundle</resource-bundle>
+
+  <extensionPoints>
+    <extensionPoint qualifiedName="com.google.aiplugin.mcp.commandModifier" interface="com.google.aiplugin.mcp.config.McpCommandModifier" dynamic="true"/>
+  </extensionPoints>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <notificationGroup id="Mcp Host" displayType="BALLOON" bundle="messages.McpHostBundle" key="mcp.host.notifications.title"/>
+    <notificationGroup id="MCP Login" displayType="BALLOON" bundle="messages.McpHostBundle" key="mcp.auth.title" />
+
+    <applicationConfigurable id="com.android.studio.ml.McpConfigurable"
+                         provider="com.google.aiplugin.mcp.config.McpServersConfigurableProvider"
+                         parentId="com.android.studio.ml.bot.mainConfigurable"
+                         bundle="messages.McpHostBundle"
+                         key="mcp.settings.title"/>
+
+    <applicationService serviceInterface="com.google.aiplugin.mcp.config.GlobalMcpServerRegistry"
+      serviceImplementation="com.google.aiplugin.mcp.config.GlobalMcpServerRegistryImpl"/>
+    <applicationService serviceInterface="com.google.aiplugin.mcp.config.McpHttpClient"
+                        serviceImplementation="com.google.aiplugin.mcp.config.McpHttpClientImpl"/>
+    <applicationService serviceInterface="com.google.aiplugin.mcp.auth.CredentialedMcpServersManager"
+                        serviceImplementation="com.google.aiplugin.mcp.auth.CredentialedMcpServersManagerImpl"/>
+    <applicationService serviceInterface="com.google.aiplugin.mcp.auth.McpAuthService"
+      serviceImplementation="com.google.aiplugin.mcp.auth.McpAuthServiceImpl"/>
+    <applicationService serviceInterface="com.google.aiplugin.mcp.config.McpClientFactory"
+                        serviceImplementation="com.google.aiplugin.mcp.config.McpClientFactoryImpl"/>
+    <applicationService serviceInterface="com.google.aiplugin.mcp.config.McpUi"
+                        serviceImplementation="com.google.aiplugin.mcp.config.McpUiImpl"/>
+    <applicationService serviceInterface="com.google.aiplugin.mcp.auth.DcrService"
+                        serviceImplementation="com.google.aiplugin.mcp.auth.DcrServiceImpl"/>
+    <applicationService serviceInterface="com.google.aiplugin.mcp.auth.McpLoginAuthenticator"
+                        serviceImplementation="com.google.aiplugin.mcp.auth.McpLoginAuthenticatorImpl"/>
+    <applicationService serviceInterface="com.google.aiplugin.mcp.auth.McpSecretStore"
+                        serviceImplementation="com.google.aiplugin.mcp.auth.McpSecretStoreImpl"/>
+    <applicationService serviceInterface="com.google.aiplugin.mcp.auth.McpApplicationSettings"
+                        serviceImplementation="com.google.aiplugin.mcp.auth.McpApplicationSettingsImpl"/>
+
+    <projectService serviceImplementation="com.google.aiplugin.mcp.McpHostImpl"
+                    serviceInterface="com.google.aiplugin.mcp.McpHost" />
+  </extensions>
+
+  <projectListeners>
+    <listener class="com.google.aiplugin.mcp.McpHostImpl$StudioBotToolWindowListener"
+              topic="com.intellij.openapi.wm.ex.ToolWindowManagerListener"/>
+  </projectListeners>
+
+
+  <extensionPoints>
+    <extensionPoint qualifiedName="com.google.tools.ij.aiplugin.mcpServerProvider" interface="com.google.aiplugin.mcp.config.McpServerProvider" dynamic="true"/>
+  </extensionPoints>
+
+  <extensions defaultExtensionNs="com.google.tools.ij.aiplugin">
+      <mcpServerProvider implementation="com.google.aiplugin.mcp.config.LocalFileMcpServerProvider" order="last"/>
+  </extensions>
+</idea-plugin>

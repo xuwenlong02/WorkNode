@@ -63,8 +63,16 @@ class ExplorerUITests(unittest.TestCase):
         page.composer._on_execute()
         self.assertTrue(page.composer.isVisible())
         self.assertTrue(page.composer.ai_prompt.isVisible())
-        self.assertFalse(page.composer.exec_btn.isEnabled())
+        self.assertTrue(page.composer.exec_btn.isEnabled())
         host.run_ai.assert_not_called()
+
+    def test_embedded_composer_offers_only_the_repository_sample_prompt(self):
+        page, *_ = self.page()
+        # 通用清单（检视、中断续做等）是给编码任务用的；仓库问答只留一条示例提问
+        actions = [action for action in page.composer._prompt_menu.actions() if action.data() is not None]
+        self.assertEqual([(action.text(), action.data()) for action in actions], [('示例提问', 'example')])
+        actions[0].trigger()
+        self.assertIn('并引用仓库资料', page.composer.get_text())
 
     def test_retrieval_finishes_before_dispatch_and_reuses_output_widget(self):
         page, host, research, runner = self.page()
@@ -99,6 +107,51 @@ class ExplorerUITests(unittest.TestCase):
         self.assertIn('Gitee 网络错误', page.output.main_preview()._buffer)
         self.assertEqual(page.composer.get_text(), '问题')
 
+    def test_output_header_append_keeps_the_repository_evidence_step(self):
+        page, host, research, runner = self.page()
+        page.send('first')
+        runner.finish()
+        first = host.run_ai.call_args.kwargs
+        self.assertTrue(first['on_append']('header follow-up'))
+        self.assertEqual(research.gather.call_count, 1)
+        first['on_session_id']('same-session')
+        with patch('core.ai_module.append_ai_prompt', return_value=True) as append:
+            runner.finish()
+        host.run_ai.assert_called_once()
+        append.assert_called_once()
+        self.assertEqual(append.call_args.args[0], '_repositories::run-fixture')
+        self.assertIn('header follow-up', append.call_args.args[1])
+        self.assertIn('Verified documentation.', append.call_args.args[1])
+        self.assertEqual(research.gather.call_count, 2)
+        first['on_finished'](0, '')
+        self.assertFalse(first['on_append']('stale window'))
+
+    def test_questions_can_queue_during_retrieval_and_continue_same_session_after_each_research(self):
+        page, host, research, runner = self.page()
+        page.send('first')
+        page.send('second')
+        self.assertEqual(len(page._pending_questions), 1)
+        host.run_ai.assert_not_called()
+        runner.finish()
+        first = host.run_ai.call_args.kwargs
+        first['on_session_id']('session-one')
+        first['on_finished'](0, '')
+        self.app.processEvents()
+        self.assertIsNotNone(page._run)
+        runner.finish()  # Discard retrieval belonging to the already completed run.
+        runner.finish()
+        self.assertEqual(research.gather.call_count, 3)
+        second = host.run_ai.call_args.kwargs
+        self.assertEqual(second['session_id'], 'session-one')
+        self.assertTrue(second['resume'])
+        self.assertIn('second', second['user_prompt'])
+        page.send('discard after stop')
+        page.cancel()
+        self.assertFalse(page._pending_questions)
+        second['on_finished'](0, '')
+        self.app.processEvents()
+        self.assertIsNone(page._run)
+
     def test_cancel_during_retrieval_ignores_late_reply_and_retains_draft(self):
         page, host, _, runner = self.page()
         page.send('问题一')
@@ -129,12 +182,12 @@ class ExplorerUITests(unittest.TestCase):
     def test_workspace_switch_cancels_old_retrieval_and_clears_session(self):
         page, host, _, runner = self.page()
         page.set_workspace('first')
-        page._sessions['claude'] = 'old-session'
+        page._session_id = 'old-session'
         page.send('旧项目问题')
         page.set_workspace('second')
         runner.finish()
         host.run_ai.assert_not_called()
-        self.assertEqual(page._sessions, {})
+        self.assertEqual(page._session_id, '')
         self.assertEqual(page.workspace, 'second')
 
     def test_selected_repository_is_passed_to_research_without_automatic_model_call(self):

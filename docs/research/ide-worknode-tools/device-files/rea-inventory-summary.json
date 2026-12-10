@@ -1,0 +1,116 @@
+{
+  "evidence_id": "ev_ef5610479efb69470260ca95002e6efe87adffe5f3efc5e3855e6b8902eb4b0d",
+  "subject": {
+    "name": "device-file-explorer-26.0.0.851.jar",
+    "digest": {
+      "sha256": "aff76604e356d7ac51f4718445e6e825b7d24971c2a2363435f3a06be8c55d6e"
+    },
+    "local_path": "D:/ProgramData/DevEco Studio/plugins/openharmony/lib/device-file-explorer-26.0.0.851.jar",
+    "format": "zip",
+    "architecture": null
+  },
+  "provider": {
+    "id": "rea-analysis-view",
+    "name": "REA analysis view projection",
+    "version": "1"
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.analysis-view",
+  "operation": "inspect_analysis_view",
+  "parameters": {
+    "parent_evidence_id": "ev_75924f7c6274a3cc265b8959a1a51a6b8e2706121f2dc7b81e408f62c675f17c",
+    "view": {
+      "kind": "summary"
+    }
+  },
+  "raw_result": null,
+  "normalized_result": {
+    "kind": "summary",
+    "view": {
+      "kind": "summary"
+    },
+    "parent_evidence_id": "ev_75924f7c6274a3cc265b8959a1a51a6b8e2706121f2dc7b81e408f62c675f17c",
+    "parent_operation": "inspect_artifact",
+    "parent_digest": "75924f7c6274a3cc265b8959a1a51a6b8e2706121f2dc7b81e408f62c675f17c",
+    "view_digest": "c4ee1b8da743d34f0ba7e136969c9c8982bd9faa585c2305f3b3c01ce4c0e441",
+    "artifact": {
+      "path": "D:/ProgramData/DevEco Studio/plugins/openharmony/lib/device-file-explorer-26.0.0.851.jar",
+      "sha256": "aff76604e356d7ac51f4718445e6e825b7d24971c2a2363435f3a06be8c55d6e"
+    },
+    "coverage": {
+      "status": "complete-within-view",
+      "examined": 380,
+      "total": 380,
+      "next_offset": null,
+      "exhausted": true
+    },
+    "limitations": [
+      "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+      "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+    ],
+    "unknowns": [
+      "Inventory does not establish application runtime behavior or complete format-specific analysis."
+    ],
+    "summary": {
+      "manifest": {
+        "manifest_id": "agm_cf967a8fb45fbf9b7f432433056353944a8e494bbb13b7c2ea4d508ab3f69911",
+        "root_artifact_id": "art_6a96f188127c43dea772cebd7630b9fd1f550e65062a4cbd0990055f1f72a372",
+        "root_sha256": "aff76604e356d7ac51f4718445e6e825b7d24971c2a2363435f3a06be8c55d6e",
+        "root_format": "zip",
+        "graph_sha256": "a80468f678d67b451484f0100978e7f447e12c0e0ac6a7df5d3636f85ead248a",
+        "node_count": 127,
+        "occurrence_count": 127,
+        "edge_count": 126
+      },
+      "available_counts": {
+        "nodes": 127,
+        "occurrences": 127,
+        "edges": 126,
+        "integrity_contradictions": 0
+      },
+      "observed_entry_kind_counts": {
+        "file": 113,
+        "directory": 14,
+        "symlink": 0,
+        "slice": 0
+      },
+      "source_complete": true,
+      "inventory_evidence_ids": [
+        "ev_e9fb1307a7eabbbe150928fc9d6f9c8cbd81d319523cff905ac86e0a807b52e3"
+      ],
+      "inspection": {
+        "coverage": {
+          "status": "complete-within-substeps",
+          "substeps_completed": 1,
+          "observations_retained": 1,
+          "observations_omitted": 0,
+          "hypotheses_retained": 0,
+          "hypotheses_omitted": 0,
+          "unexplored_branches_retained": 0,
+          "unexplored_branches_omitted": 0,
+          "next_probes_retained": 0,
+          "next_probes_omitted": 0
+        },
+        "unexplored_branches": []
+      },
+      "limitation_count": 2
+    }
+  },
+  "confidence": "derived",
+  "authority": "shipped-artifact",
+  "environment": null,
+  "limitations": [
+    "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+    "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+  ],
+  "relationship_coverage": null,
+  "locations": [
+    {
+      "kind": "artifact-path",
+      "path": "D:/ProgramData/DevEco Studio/plugins/openharmony/lib/device-file-explorer-26.0.0.851.jar"
+    }
+  ],
+  "evidence_links": [
+    "ev_75924f7c6274a3cc265b8959a1a51a6b8e2706121f2dc7b81e408f62c675f17c"
+  ]
+}

@@ -16,7 +16,7 @@ def result_path(root, session_id):
     return Path(root) / '.worknode' / 'results' / (name + '.md')
 
 
-def append_result(root, session_id, run_id, *, task, conclusion, title='', status='', role='', error=''):
+def append_result(root, session_id, run_id, *, task, conclusion, title='', status='', role='', error='', changes=''):
     """Atomically append one run; duplicate completion notifications are harmless."""
     if not root or not session_id or not run_id:
         return None
@@ -30,7 +30,7 @@ def append_result(root, session_id, run_id, *, task, conclusion, title='', statu
         entry = (f'\n---\n\n{marker}\n## {title or "AI 任务"}\n\n'
                  f'时间：{datetime.now().astimezone().isoformat(timespec="seconds")}\n\n'
                  f'状态：{status}；会话角色：{role or "独立"}\n\n'
-                 f'### 任务\n\n{task}\n\n### 结论\n\n{conclusion.strip() or "（没有完整结论）"}\n')
+                 f'### 任务\n\n{task}\n\n{changes}\n\n### 结论\n\n{conclusion.strip() or "（没有完整结论）"}\n')
         if error:
             entry += f'\n### 错误\n\n{error}\n'
         path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,7 @@
+Manifest-Version: 1.0
+Archiver-Version: Plexus Archiver
+Built-By: root
+Created-By: Apache Maven 3.8.8
+Build-Jdk: 1.8.0_252
+Main-Class: com.ohos.hapsigntool.HapSignTool
+

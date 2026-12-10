@@ -298,7 +298,8 @@ class EditorTabMenuTests(unittest.TestCase):
             editor = self.panel._open_files[uri]
             menu = self.menu(editor)
             texts = [action.text() for action in menu.actions()]
-            self.assertFalse(any("删除" in text or "重命名" in text or "资源管理器" in text for text in texts))
+            for name in ('delete', 'rename', 'explorer', 'cut', 'copy'):
+                self.assertFalse(next(action for action in menu.actions() if action.objectName() == name).isEnabled())
             self.action(menu, "复制路径").trigger()
             self.assertEqual(QApplication.clipboard().text(), uri)
             editor._monaco.set_text("remote draft")
@@ -315,6 +316,35 @@ class EditorTabMenuTests(unittest.TestCase):
         self.assertEqual(self.widgets(), [])
         self.assertEqual(self.panel._providers, {})
         self.assertEqual(self.panel.documents, {})
+
+    def test_remote_tree_shares_menu_and_invalidates_actions_after_navigation(self):
+        from ui.remote_development import RemoteFilesDialog
+        jobs = []
+        client = Mock()
+        client.hello = {'root': '/srv/project'}
+        client.uri.side_effect = lambda path: 'worknode-remote://host' + path
+        client.call.return_value = [{'name': 'module', 'path': '/srv/project/module', 'directory': True}]
+        with patch('ui.remote_development.run_cpu', side_effect=lambda fn, done, _failed: jobs.append((fn, done))):
+            dialog = RemoteFilesDialog(client)
+            self.addCleanup(dialog.close)
+            fn, done = jobs.pop(0)
+            done(fn())
+            item = dialog.tree.topLevelItem(0).child(0)
+            menu = dialog.build_file_menu(item)
+            self.addCleanup(menu.deleteLater)
+            for name in ('delete', 'rename', 'explorer', 'cut', 'copy', 'new_file'):
+                self.assertFalse(next(action for action in menu.actions() if action.objectName() == name).isEnabled())
+            self.action(menu, '复制相对路径').trigger()
+            self.assertEqual(QApplication.clipboard().text(), 'module')
+            self.action(menu, '设置基目录').trigger()
+            self.assertEqual(dialog._root, '/srv/project/module')
+            QApplication.clipboard().setText('unchanged')
+            self.action(menu, '复制路径').trigger()
+            self.assertEqual(QApplication.clipboard().text(), 'unchanged')
+            current = dialog.build_file_menu(dialog.tree.topLevelItem(0))
+            self.addCleanup(current.deleteLater)
+            self.action(current, '回到根目录').trigger()
+            self.assertEqual(dialog._root, '/srv/project')
 
 
 if __name__ == "__main__":

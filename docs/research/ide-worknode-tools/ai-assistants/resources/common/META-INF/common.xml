@@ -1,0 +1,22 @@
+<!--
+  ~ Copyright (c) Huawei Technologies Co., Ltd. 2020-2025. All rights reserved.
+  -->
+
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+    <xi:include href="/META-INF/common-extension.xml" xpointer="xpointer(/idea-plugin/*)"/>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <postStartupActivity implementation="com.huawei.codegenie.common.activity.CommonStartupActivity"/>
+
+        <notificationGroup id="Code Genie Balloon" displayType="BALLOON"/>
+        <projectService serviceImplementation="com.huawei.codegenie.common.statusbar.header.PsiEditorHeader"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.common.deveco.trace.gitlog.AutoGetGitLogService"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.common.prompt.PromptService"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.common.settings.CodeElfPersistentState"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.common.login.LoginService"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.common.generation.CodeGenerateService"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.common.generation.CodeGenerateTraceScanManager"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.common.util.SetConstants"/>
+        <applicationService serviceImplementation="com.huawei.codegenie.common.settings.panel.tab.CheckTabComponentService"/>
+    </extensions>
+</idea-plugin>

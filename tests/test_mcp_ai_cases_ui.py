@@ -89,7 +89,7 @@ class GeneratedUiTests(unittest.TestCase):
         payload = json.dumps({'cases':[draft()]})
         call.kwargs['on_output'](payload,'assistant')
         call.kwargs['on_output'](payload,'success')
-        with patch('ui.components.mcp_test_generator.remove_client'),patch('ui.components.mcp_test_generator.request_stop_ai'):
+        with patch('ui.components.ai_draft_dialog.remove_client'),patch('ui.components.ai_draft_dialog.request_stop_ai'):
             call.kwargs['on_finished'](0)
             self.app.processEvents()
         self.assertEqual(generator.result(),QDialog.DialogCode.Accepted)
@@ -101,7 +101,7 @@ class GeneratedUiTests(unittest.TestCase):
         generator.start()
         first = run.call_args.kwargs
         first['on_output']('not JSON','assistant')
-        with patch('ui.components.mcp_test_generator.remove_client'),patch('ui.components.mcp_test_generator.request_stop_ai'):
+        with patch('ui.components.ai_draft_dialog.remove_client'),patch('ui.components.ai_draft_dialog.request_stop_ai'):
             first['on_finished'](0)
             self.app.processEvents()
         self.assertFalse(generator.generated)
@@ -113,7 +113,7 @@ class GeneratedUiTests(unittest.TestCase):
         first['on_error']('stale')
         self.app.processEvents()
         self.assertNotIn('stale',generator.status.text())
-        with patch('ui.components.mcp_test_generator.remove_client'),patch('ui.components.mcp_test_generator.request_stop_ai') as stop:
+        with patch('ui.components.ai_draft_dialog.remove_client'),patch('ui.components.ai_draft_dialog.request_stop_ai') as stop:
             generator.reject()
             stop.assert_called_once_with(second['client_key'])
         second['on_output'](json.dumps({'cases':[draft()]}),'success')

@@ -30,7 +30,7 @@ from core.md_plugins.flowchart_ai import (
     reset_flow_progress,
 )
 from core.md_plugins.fences import FenceState as _FenceState
-from core.md_plugins.lesson import lesson_description
+from core.md_plugins.lesson import lesson_description, list_lessons
 from ui.components.described_item_delegate import DescribedItemDelegate, configure_described_list
 from core.md_plugins.task_list import (
     fence_mark_len,
@@ -119,6 +119,8 @@ class ScheduleEditor(QWidget):
     # 本地执行任务「▶ 本地执行」(任务标题)：宿主直接跑任务正文里的命令围栏、
     # 不经 AI（执行编排在面板层，编辑器只转发）
     task_run_requested = pyqtSignal(str)
+    # (任务标题, 追问内容)：💬 追问保存——正文引用块写入文档（不发 AI run）
+    task_followup_save_requested = pyqtSignal(str, str)
     # 视图模式变化（True = 源码 / False = 渲染）。源码/渲染已合并为单页（默认
     # 渲染），切换由宿主的「源码/渲染切换」按钮驱动（放「会话管理」左侧），
     # 编辑器内部切页（如插入插件模板前切到源码页）也经它同步按钮文案。
@@ -195,6 +197,7 @@ class ScheduleEditor(QWidget):
         self.detail_preview.loop_action_requested.connect(self.loop_action_requested)
         # 本地执行任务「▶ 本地执行」→ 同样转发给面板（执行编排在面板层）
         self.detail_preview.task_run_requested.connect(self.task_run_requested)
+        self.detail_preview.task_followup_save_requested.connect(self.task_followup_save_requested)
         # Typora 式就地编辑：预览页双击渲染块直接改源码（见 _on_preview_edit_committed）
         self.detail_preview.enable_inline_edit()
         self.detail_preview.edit_block_drafted.connect(self._on_preview_edit_drafted)
@@ -630,6 +633,33 @@ class ScheduleEditor(QWidget):
         self.detail_preview.update_task_item_status(
             title, status, updated_markdown=updated
         )
+        self.save()
+        return True
+
+    def set_task_followup(self, title: str, followup: str, step_title: str = "") -> bool:
+        """把「💬 追问」写入任务正文末尾（引用块，替换已有追问）并置进行中。
+
+        追问**不发起 AI run**（2026-11-24 用户纠正）：它保存在任务正文里，随
+        下次「勾选任务列表」的 AI 分析一并进入提示词；AI 回填结论时由
+        ``write_task_ai_result`` 自动清除追问块（内容已并入结论）。成功返回 True。
+        """
+        if not title or not (followup or '').strip():
+            return False
+        from core.md_plugins.tasklist_edit import write_task_followup
+
+        def transform(text):
+            return write_task_followup(text, title, followup)
+
+        changed, updated = self._write_document_transform(
+            transform,
+            step_title=step_title,
+        )
+        if not changed:
+            return False
+        if updated is None:
+            return True  # 变化落在其它步骤：文档已写盘，当前步骤界面不动
+        # 整页重渲（正文多了追问引用块，就地更新没有对应 API；保持滚动位置）
+        self.detail_preview.set_markdown(updated, restore_scroll=None)
         self.save()
         return True
 
@@ -1092,14 +1122,11 @@ class ScheduleEditor(QWidget):
             QMessageBox.information(self, "提示", "请先在设置中配置经验路径")
             return
 
-        lessons: list[tuple[str, str]] = []
-        if os.path.isdir(lesson_dir):
-            for f in sorted(os.listdir(lesson_dir)):
-                if f.endswith(".md"):
-                    lessons.append((f[:-3], f))
+        # 一个经验一个文件夹（经验名/经验名.md）；平铺在库根目录的 .md 也列出。
+        lessons: list[tuple[str, str]] = list_lessons(lesson_dir)
 
         if not lessons:
-            QMessageBox.information(self, "提示", "经验路径下未找到 .md 文件")
+            QMessageBox.information(self, "提示", "经验路径下未找到经验（每个经验一个文件夹：经验名/经验名.md）")
             return
 
         dialog = QDialog(self)
@@ -1119,10 +1146,10 @@ class ScheduleEditor(QWidget):
         lw.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         lw.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         lw.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
-        for name, filename in lessons:
+        for name, lesson_file in lessons:
             item = QListWidgetItem(name)
             try:
-                with open(os.path.join(lesson_dir, filename), encoding="utf-8-sig") as source:
+                with open(lesson_file, encoding="utf-8-sig") as source:
                     description = lesson_description(source.read(16384))
             except (OSError, UnicodeError):
                 description = "无法读取描述"

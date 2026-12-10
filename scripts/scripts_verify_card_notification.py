@@ -10,7 +10,7 @@
      show_ask_user / show_permission / _position_bottom_right。
   2. ui/main_window.py：import CardNotificationWindow；_card_notif 惰性属性；_card_ui_hidden 命中时走
      _show_card_notif（而非 _notify_card）；_show_card_notif 内 connect_answers 连到 _on_*_answered；
-     _notif_pending 集合与作答后 _pop_notif_pending 清理；_handle_ai_finished 回收未响应卡。
+     _notif_pending 类型登记与作答后 _pop_notif_pending 同步；_handle_ai_finished 回收未响应卡。
   3. ui/markdown_preview.py：mark_ask_user_state 存在且与 mark_permission_state 同构（ask-{id} + ask-answered-note）。
 """
 import os
@@ -75,7 +75,7 @@ def main():
     check("main_window import CardNotificationWindow",
           "from ui.components.card_notification import CardNotificationWindow" in mw)
     check("main_window _card_notif 惰性属性", "self._card_notif: CardNotificationWindow | None = None" in mw)
-    check("main_window _notif_pending 待决集合", "self._notif_pending: set[str] = set()" in mw)
+    check("main_window _notif_pending 登记未决卡片类型", "self._notif_pending: dict[str, str] = {}" in mw)
     # 元组带 run_id：同项目两条 run 并存时，run A 结束**不得**回收 run B 仍在
     # 等待的卡片（B 的 can_use_tool/ask Future 还挂着 → 按 ctx 过滤会把它标成
     # 「未响应」并把元信息 pop 掉，那条 run 永久卡死）
@@ -94,15 +94,15 @@ def main():
     check("main_window _show_card_notif 降级纯文本 toast",
           "self._notify_card(title, text)" in mw)
     check("main_window _pop_notif_pending 清空后隐藏通知",
-          "def _pop_notif_pending(" in mw and "self._notif_pending.discard(card_id)" in mw
+          "def _pop_notif_pending(" in mw and "self._notif_pending.pop(card_id, None)" in mw
           and "self._card_notif.hide()" in mw)
     check("main_window 作答后 pop 待决 + 标记面板卡已决（ask）",
           "_pop_notif_pending(question_id)" in mw and "target.mark_ask_user_state(question_id" in mw)
     check("main_window 作答后 pop 待决 + 标记面板卡已决（perm）",
-          "_pop_notif_pending(request_id)" in mw and "mark_permission_state(request_id" in mw)
+          "_pop_notif_pending(request_id, state)" in mw and "mark_permission_state(request_id" in mw)
     check("main_window 运行结束回收未响应卡片",
           "mark_ask_user_state(qid, \"⚠️ 未响应（运行已结束）\")" in mw
-          and "_pop_notif_pending(qid)" in mw)
+          and '_pop_notif_pending(qid, "⚠️ 未响应（运行已结束）")' in mw)
 
     # ———— 贴右下角：不再被屏幕边缘切掉（用户报过右/下被遮住）————
     check("card_notification 用共享的贴边几何",

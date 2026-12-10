@@ -18,20 +18,20 @@ w.set_scope(a)
 w.add_run('a', scope=a, stop=lambda: cancelled.append('a'))
 w.add_run('b', scope=b, stop=lambda: cancelled.append('b'))
 w.add_run('child', scope=child, stop=lambda: cancelled.append('child'))
-assert w.ai_float_btn.text() == '\u23f9\ufe0f \u505c\u6b62 AI'
+assert w.ai_float_btn.text() == 'AI 协助' and not w.ai_float_btn.icon().isNull()
 w.set_scope(('step', (2,)))
 assert w.ai_float_btn.text() == '\U0001f916 AI \u534f\u52a9'
 w.set_scope(b)
-assert w.ai_float_btn.text() == '\u23f9\ufe0f \u505c\u6b62 AI'
-w.trigger()
+assert w.ai_float_btn.text() == 'AI 协助' and not w.ai_float_btn.icon().isNull()
+w._stop_ai()
 assert done.wait(3)
 assert cancelled == ['b']
 assert w._active_runs == {'a', 'child'}
 w.set_scope(a)
-assert w.ai_float_btn.text() == '\u23f9\ufe0f \u505c\u6b62 AI'
+assert w.ai_float_btn.text() == 'AI 协助' and not w.ai_float_btn.icon().isNull()
 w.remove_run('a')
 assert w.ai_float_btn.text() == '\U0001f916 AI \u534f\u52a9'
 assert w.is_running()  # The child run must not affect the task button.
 w.set_scope(child)
-assert w.ai_float_btn.text() == '\u23f9\ufe0f \u505c\u6b62 AI'
+assert w.ai_float_btn.text() == 'AI 协助' and not w.ai_float_btn.icon().isNull()
 print('PASS: task switching, isolated stop, independent child AI state')

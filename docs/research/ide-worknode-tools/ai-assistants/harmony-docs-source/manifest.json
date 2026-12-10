@@ -1,0 +1,88 @@
+{
+  "date": "2026-10-17",
+  "mode": "static JVM supplemental decompilation plus explicit official read-only smoke",
+  "rea_archive_parent": "ev_74a26507e0846cdcd22abb761a50141a1ba7fa346366942acf1ce0653e63adbb",
+  "artifact": {
+    "path": "D:\\ProgramData\\DevEco Studio\\plugins\\codegenie-plugin\\lib\\codegenie-infrastructure-26.0.0.851.jar",
+    "sha256": "8679c5cb0260da0b33eb3b960ef05a3ba87455cad1f2f3f41a51b25fdb10d1c0"
+  },
+  "tool": {
+    "name": "CFR",
+    "version": "0.152",
+    "sha256": "f686e8f3ded377d7bc87d216a90e9e9512df4156e75b06c655a16648ae8765b2"
+  },
+  "sources": [
+    {
+      "path": "decompiled/com/huawei/codegenie/infrastructure/factory/HttpRequestFactory.java",
+      "sha256": "25028fa5aa612fe5dc3a8ea901be6bf161162d88190a69bf7959e54feede6b2d",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/factory/HttpRequestFactory.class",
+          "sha256": "b88839680b83605e35ed7e513b32c91cd64773b5ae6ee312c6311730ff5af3b8"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/com/huawei/codegenie/infrastructure/service/XiaoYiRagToolService.java",
+      "sha256": "3c4f10e5ca3fa5c4e83bf921f4b06f42b353bde2f8ebd8b0d71b815f00277c21",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/service/XiaoYiRagToolService$SggLink.class",
+          "sha256": "dd2d2e8201401c951f2badb7e7f160e18033cc5f93eb534376623cbddbb50964"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/service/XiaoYiRagToolService$SggLink$SggLinkBuilder.class",
+          "sha256": "d63ac7e68d5b6e3913b9b017095d4d66b74fafc78672440dc35837bd15ab07ca"
+        },
+        {
+          "member": "com/huawei/codegenie/infrastructure/service/XiaoYiRagToolService.class",
+          "sha256": "3000708328027936993bd11dea0060b127de624dd6018f819ca6fb0916f1c143"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/com/huawei/codegenie/infrastructure/tools/builtin/parameter/RagParameter.java",
+      "sha256": "e4685554119aeb9ad3a563223a52c1f1eaa9ff85bb60449a4f118887d89e965a",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/builtin/parameter/RagParameter.class",
+          "sha256": "14f5fba650e5b432981c390ffe56d20efc29472804ab27921b3d40cfa801b0ec"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/com/huawei/codegenie/infrastructure/tools/builtin/toolset/PreXiaoYiBigSearchTool.java",
+      "sha256": "5f20d4961f136cb677cbea7439fab9a2ef8b2eb925619b5965fc0c4a65fc2306",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/PreXiaoYiBigSearchTool.class",
+          "sha256": "4acba86244a0362dd7a68a725481d8ea1a9947f17752b3d04d8991a428303cdb"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/com/huawei/codegenie/infrastructure/tools/builtin/toolset/RagTool.java",
+      "sha256": "40754b0df6e18c07ba12c8ed9dc412cb0114c98c24d39dc892a8aee87da2e6b3",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/RagTool.class",
+          "sha256": "ca9041f0b30af68f5f2571c6a638c9ba9b0b62f07c1483a9f6d1c7ceea1b7375"
+        }
+      ]
+    },
+    {
+      "path": "decompiled/com/huawei/codegenie/infrastructure/tools/builtin/toolset/XiaoYiBigSearchTool.java",
+      "sha256": "8a385773dd9764c76f5c7b19f9653ada9e3e85d209ad4c953eac0a1e5e5f319b",
+      "bytecode": [
+        {
+          "member": "com/huawei/codegenie/infrastructure/tools/builtin/toolset/XiaoYiBigSearchTool.class",
+          "sha256": "5d20b9f2aa205e2b559360b6d8cd04afdab91db60b52e7f4258d30e03d2b5424"
+        }
+      ]
+    }
+  ],
+  "live_validation": {
+    "path": "live-validation.json",
+    "sha256": "536b6bc251521bb91a1976068c7ea2aeb135e67f3c7eb39a3c799fdf9f478ad6"
+  }
+}

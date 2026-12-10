@@ -87,9 +87,10 @@ class ExecutionPopupTests(unittest.TestCase):
         self.assertEqual(options['skills'], ['skill-a'])
         self.assertEqual(options['tools'], ['Read'])
         self.assertFalse(w.isVisible())
+        self.assertFalse(normal.called)
+        self.assertIsNone(ai._execution_callback)
         self.assertTrue(w.use_task_cb.isEnabled())
         self.assertEqual(w.get_text(), 'unfinished normal request')
-        self.assertFalse(normal.called)
 
     def test_cancel_and_replacement_do_not_leave_a_hidden_fence_request(self):
         ai = self.panel.ai_assistant

@@ -126,6 +126,77 @@ class TaskCompletionTests(unittest.TestCase):
             dict(id=self.second, status='ai_done', conclusion='完成第二项。')) + ' -->'
         self.assertEqual(len(completed_tasks(result, self.receipts)), 2)
 
+    def test_bare_receipts_without_the_comment_shell_are_accepted(self):
+        # 2026-11-28 flutter_webrtc 真机：glm 每轮都把回执写成一行裸的
+        # 「WB_TASK_RESULT {…}」，不带 <!-- -->；此前一律「未收到有效任务回执」。
+        one_line = 'WB_TASK_RESULT ' + json.dumps(
+            dict(id=self.first, status='ai_done', conclusion='根因已定位并修复。'), ensure_ascii=False)
+        pretty = ('WB_TASK_RESULT\n{\n  "id": "%s",\n  "status": "ai_done",\n'
+                  '  "conclusion": "跨行的 JSON 也认。"\n}' % self.second)
+        for result in (one_line + '\n' + pretty, pretty + '\n' + one_line,
+                       '  ' + one_line.replace(' ', '  ', 1).strip() + '\r\n' + '  ' + pretty.replace('\n', '\r\n')):
+            with self.subTest(result=result):
+                report = parse_completion_result(result, self.receipts)
+                self.assertEqual([task.title for task, _ in report.completed], ['标题和结果显示', '清理连接和候选'])
+                self.assertFalse(report.notices)
+        # 注释形态与裸形态各写一份、内容相同：幂等
+        same = self.receipt(self.first, conclusion='根因已定位并修复。')
+        report = parse_completion_result(same + '\n' + one_line, self.receipts)
+        self.assertEqual([task.title for task, _ in report.completed], ['标题和结果显示'])
+        self.assertFalse(any('冲突' in notice or '格式无效' in notice for notice in report.notices), report.notices)
+        # 关键字后面隔了一整段话才出现 `{`：不是回执
+        report = parse_completion_result('WB_TASK_RESULT\n\n先说明一下。\n\n{"id": "' + self.first
+                                         + '", "status": "ai_done", "conclusion": "x"}', self.receipts)
+        self.assertFalse(report.completed)
+
+    def test_bare_receipt_rules_match_the_comment_form(self):
+        good = 'WB_TASK_RESULT ' + json.dumps(
+            dict(id=self.first, status='ai_done', conclusion='已完成。'), ensure_ascii=False)
+        for result in ('```text\n' + good + '\n```',            # 围栏内的示例
+                       '> ' + good,                            # 被引用的示例
+                       '请输出 ' + good,                        # 不在行首
+                       'WB_TASK_RESULT 回执如下：\n{"id": "' + self.first + '"}',  # 关键字后不是 JSON
+                       'WB_TASK_RESULT {"id": "' + self.first + '", "status": "ai_done", "conclusion": }',
+                       'WB_TASK_RESULT {"id": "' + self.first + '", "status": "ai_done", "status": "blocked",'
+                       ' "conclusion": "x"}',                  # 重复键
+                       'WB_TASK_RESULT {"id": "' + self.first + 'x", "status": "ai_done", "conclusion": "y"}'):
+            with self.subTest(result=result):
+                report = parse_completion_result(result, self.receipts)
+                self.assertFalse(report.completed)
+                self.assertTrue(any('标题和结果显示' in notice for notice in report.notices))
+        # 坏回执不拖累同一答复里的其它好回执
+        report = parse_completion_result('WB_TASK_RESULT {broken}\n' + self.receipt(self.second), self.receipts)
+        self.assertEqual([task.title for task, _ in report.completed], ['清理连接和候选'])
+
+    def test_unescaped_quotes_inside_the_conclusion_are_tolerated(self):
+        # 同一份真机记录的另一种坏法：结论里的引号没转义（"Decoder output changed"），严格 JSON 直接报错。
+        loose = ('{"id": "%s", "status": "ai_done", "conclusion": "并抓 hilog 中 "Decoder output changed" '
+                 '一行确认；路径 C:\\\\tmp\\\\a.so，换行\\n下一行。"}' % self.first)
+        want = '并抓 hilog 中 "Decoder output changed" 一行确认；路径 C:\\tmp\\a.so，换行\n下一行。'
+        forms = [
+            'WB_TASK_RESULT ' + loose,
+            '<!-- WB_TASK_RESULT\n' + loose + '\n-->',
+            '<!-- WB_TASK_RESULT ' + loose + ' -->',
+            'WB_TASK_RESULT {\n"conclusion": "说 "好" 了", "id": "%s", "status": "blocked"\n}' % self.second,
+        ]
+        for index, result in enumerate(forms):
+            with self.subTest(form=index):
+                report = parse_completion_result(result, self.receipts)
+                if index < 3:
+                    self.assertEqual([(task.title, conclusion) for task, conclusion in report.completed],
+                                     [('标题和结果显示', want)])
+                else:
+                    self.assertEqual([task.title for task, _ in report.completed], [])
+                    self.assertTrue(any('清理连接和候选' in notice and '阻塞' in notice for notice in report.notices))
+                self.assertFalse(any('格式无效' in notice for notice in report.notices), report.notices)
+        # 宽容解析只放宽引号：对象没闭合、注释形态后面拖东西，照样是坏回执
+        for result in ('WB_TASK_RESULT {"id": "%s", "status": "ai_done", "conclusion": "说 "好"' % self.first,
+                       '<!-- WB_TASK_RESULT ' + loose + ' 多余内容 -->'):
+            with self.subTest(strict=result):
+                report = parse_completion_result(result, self.receipts)
+                self.assertFalse(report.completed)
+                self.assertTrue(any('格式无效' in notice for notice in report.notices))
+
     def test_modified_deleted_or_duplicate_tasks_are_preserved_with_reasons(self):
         expected = self.receipts[self.first]
         for changed, reason in (

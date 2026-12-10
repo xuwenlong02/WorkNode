@@ -1,0 +1,124 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"evidence_id\":\"ev_cbc05a1c4902c3ed4000d351e137013e856f1c9b63b0708efcd6e5ce113ee69c\",\"subject\":{\"name\":\"instrumented-profiler-foundation-common-26.0.0.851.jar\",\"digest\":{\"sha256\":\"4a81f9196385eae5a6ea10565e7a97f0969ed9f41e65693219dad483044e48d9\"},\"local_path\":\"D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar\",\"format\":\"zip\",\"architecture\":null},\"provider\":{\"id\":\"rea-analysis-view\",\"name\":\"REA analysis view projection\",\"version\":\"1\"},\"analysis_profile\":null,\"predicate_type\":\"rea.analysis-view\",\"operation\":\"inspect_analysis_view\",\"parameters\":{\"parent_evidence_id\":\"ev_a239e8b243e26b239bd10941be2a587d1a212826120f707bd406604fb7a1c357\",\"view\":{\"kind\":\"summary\"}},\"raw_result\":null,\"normalized_result\":{\"kind\":\"summary\",\"view\":{\"kind\":\"summary\"},\"parent_evidence_id\":\"ev_a239e8b243e26b239bd10941be2a587d1a212826120f707bd406604fb7a1c357\",\"parent_operation\":\"inspect_artifact\",\"parent_digest\":\"a239e8b243e26b239bd10941be2a587d1a212826120f707bd406604fb7a1c357\",\"view_digest\":\"071312e56ff8e3fae49eeb5a07ac4c8838bbec4cad3c6bff2a5c9171383d6af7\",\"artifact\":{\"path\":\"D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar\",\"sha256\":\"4a81f9196385eae5a6ea10565e7a97f0969ed9f41e65693219dad483044e48d9\"},\"coverage\":{\"status\":\"complete-within-view\",\"examined\":4100,\"total\":4100,\"next_offset\":null,\"exhausted\":true},\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"unknowns\":[\"Inventory does not establish application runtime behavior or complete format-specific analysis.\"],\"summary\":{\"manifest\":{\"manifest_id\":\"agm_5176c073f522af12de6e4f1301f316da68192b0a60cc06eed25fbd526221e372\",\"root_artifact_id\":\"art_5cae94f6516180183113d117bcdfa69a7320485b8e8e1834d9f99dde1ce98bc2\",\"root_sha256\":\"4a81f9196385eae5a6ea10565e7a97f0969ed9f41e65693219dad483044e48d9\",\"root_format\":\"zip\",\"graph_sha256\":\"70be365b968775683c07a4f63c5969551ad725c2532679cb3f52d5333ab85508\",\"node_count\":1367,\"occurrence_count\":1367,\"edge_count\":1366},\"available_counts\":{\"nodes\":1367,\"occurrences\":1367,\"edges\":1366,\"integrity_contradictions\":0},\"observed_entry_kind_counts\":{\"file\":1211,\"directory\":156,\"symlink\":0,\"slice\":0},\"source_complete\":true,\"inventory_evidence_ids\":[\"ev_9d88057f49205e6e69a8bb34b98a7e387eaaf62cc07fab494ba974a9765c6eae\"],\"inspection\":{\"coverage\":{\"status\":\"complete-within-substeps\",\"substeps_completed\":1,\"observations_retained\":1,\"observations_omitted\":0,\"hypotheses_retained\":0,\"hypotheses_omitted\":0,\"unexplored_branches_retained\":0,\"unexplored_branches_omitted\":0,\"next_probes_retained\":0,\"next_probes_omitted\":0},\"unexplored_branches\":[]},\"limitation_count\":2}},\"confidence\":\"derived\",\"authority\":\"shipped-artifact\",\"environment\":null,\"limitations\":[\"Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.\",\"ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences.\"],\"relationship_coverage\":null,\"locations\":[{\"kind\":\"artifact-path\",\"path\":\"D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar\"}],\"evidence_links\":[\"ev_a239e8b243e26b239bd10941be2a587d1a212826120f707bd406604fb7a1c357\"]}"
+    }
+  ],
+  "structuredContent": {
+    "evidence_id": "ev_cbc05a1c4902c3ed4000d351e137013e856f1c9b63b0708efcd6e5ce113ee69c",
+    "subject": {
+      "name": "instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "digest": {
+        "sha256": "4a81f9196385eae5a6ea10565e7a97f0969ed9f41e65693219dad483044e48d9"
+      },
+      "local_path": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+      "format": "zip",
+      "architecture": null
+    },
+    "provider": {
+      "id": "rea-analysis-view",
+      "name": "REA analysis view projection",
+      "version": "1"
+    },
+    "analysis_profile": null,
+    "predicate_type": "rea.analysis-view",
+    "operation": "inspect_analysis_view",
+    "parameters": {
+      "parent_evidence_id": "ev_a239e8b243e26b239bd10941be2a587d1a212826120f707bd406604fb7a1c357",
+      "view": {
+        "kind": "summary"
+      }
+    },
+    "raw_result": null,
+    "normalized_result": {
+      "kind": "summary",
+      "view": {
+        "kind": "summary"
+      },
+      "parent_evidence_id": "ev_a239e8b243e26b239bd10941be2a587d1a212826120f707bd406604fb7a1c357",
+      "parent_operation": "inspect_artifact",
+      "parent_digest": "a239e8b243e26b239bd10941be2a587d1a212826120f707bd406604fb7a1c357",
+      "view_digest": "071312e56ff8e3fae49eeb5a07ac4c8838bbec4cad3c6bff2a5c9171383d6af7",
+      "artifact": {
+        "path": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar",
+        "sha256": "4a81f9196385eae5a6ea10565e7a97f0969ed9f41e65693219dad483044e48d9"
+      },
+      "coverage": {
+        "status": "complete-within-view",
+        "examined": 4100,
+        "total": 4100,
+        "next_offset": null,
+        "exhausted": true
+      },
+      "limitations": [
+        "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+        "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+      ],
+      "unknowns": [
+        "Inventory does not establish application runtime behavior or complete format-specific analysis."
+      ],
+      "summary": {
+        "manifest": {
+          "manifest_id": "agm_5176c073f522af12de6e4f1301f316da68192b0a60cc06eed25fbd526221e372",
+          "root_artifact_id": "art_5cae94f6516180183113d117bcdfa69a7320485b8e8e1834d9f99dde1ce98bc2",
+          "root_sha256": "4a81f9196385eae5a6ea10565e7a97f0969ed9f41e65693219dad483044e48d9",
+          "root_format": "zip",
+          "graph_sha256": "70be365b968775683c07a4f63c5969551ad725c2532679cb3f52d5333ab85508",
+          "node_count": 1367,
+          "occurrence_count": 1367,
+          "edge_count": 1366
+        },
+        "available_counts": {
+          "nodes": 1367,
+          "occurrences": 1367,
+          "edges": 1366,
+          "integrity_contradictions": 0
+        },
+        "observed_entry_kind_counts": {
+          "file": 1211,
+          "directory": 156,
+          "symlink": 0,
+          "slice": 0
+        },
+        "source_complete": true,
+        "inventory_evidence_ids": [
+          "ev_9d88057f49205e6e69a8bb34b98a7e387eaaf62cc07fab494ba974a9765c6eae"
+        ],
+        "inspection": {
+          "coverage": {
+            "status": "complete-within-substeps",
+            "substeps_completed": 1,
+            "observations_retained": 1,
+            "observations_omitted": 0,
+            "hypotheses_retained": 0,
+            "hypotheses_omitted": 0,
+            "unexplored_branches_retained": 0,
+            "unexplored_branches_omitted": 0,
+            "next_probes_retained": 0,
+            "next_probes_omitted": 0
+          },
+          "unexplored_branches": []
+        },
+        "limitation_count": 2
+      }
+    },
+    "confidence": "derived",
+    "authority": "shipped-artifact",
+    "environment": null,
+    "limitations": [
+      "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics.",
+      "ZIP inventory lists central-directory entries only. Non-entry bytes, including an APK Signing Block before the central directory or a ZIP comment after it, are not occurrences."
+    ],
+    "relationship_coverage": null,
+    "locations": [
+      {
+        "kind": "artifact-path",
+        "path": "D:/ProgramData/DevEco Studio/plugins/ohos-profiler/lib/instrumented-profiler-foundation-common-26.0.0.851.jar"
+      }
+    ],
+    "evidence_links": [
+      "ev_a239e8b243e26b239bd10941be2a587d1a212826120f707bd406604fb7a1c357"
+    ]
+  }
+}

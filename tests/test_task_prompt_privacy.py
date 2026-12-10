@@ -40,7 +40,7 @@ SOURCE = ('# Build\npublic_step_prose\n'
 PRIVATE = ('hidden_legacy', 'secret_project', 'hidden_lesson', 'private_project', 'secret_lesson',
            'inner_lesson', 'secret_nested_lesson', 'secret_output', 'secret_shell', 'hidden_task_legacy',
            'secret_local', 'secret_ai_done', 'secret_done', 'secret_container', 'secret_hidden_child',
-           'secret_hidden_body')
+           'secret_hidden_body', 'ai_blocked', 'public_blocked')
 
 
 class TaskPromptPrivacyTests(unittest.TestCase):
@@ -57,12 +57,12 @@ class TaskPromptPrivacyTests(unittest.TestCase):
 
     def test_only_active_square_tasks_and_public_bodies_are_selected(self):
         tasks = tasks_for_ai(SOURCE)
-        self.assertEqual([t.title for t in tasks], ['ai_pending', 'ai_running', 'ai_blocked'])
+        self.assertEqual([t.title for t in tasks], ['ai_pending', 'ai_running'])
         prompt = render_tasks_for_ai(tasks)
         self.assert_private(prompt)
-        for marker in ('public_pending', 'public_running', 'public_blocked', 'ordinary_code', '@decorator'):
+        for marker in ('public_pending', 'public_running', 'ordinary_code', '@decorator'):
             self.assertIn(marker, prompt)
-        # Even a direct formatter call must not expose local/completed tasks.
+        # Even a direct formatter call must not expose local/blocked/completed tasks.
         self.assert_private(render_tasks_for_ai(parse_tasklist_fences(SOURCE)))
 
     def test_all_registered_plugins_and_aliases_are_opaque_including_nested_tasklists(self):
@@ -93,14 +93,25 @@ class TaskPromptPrivacyTests(unittest.TestCase):
         self.assertEqual(task_prose('before\r\n```ps\r\nprivate\r\n```\r\nafter'), 'before\r\nafter')
 
     def test_task_source_filters_every_status_alias(self):
-        allowed = ('', ' ', '▶', '~', '⏳', '!', '⛔')
-        excluded = ('🤖', 'A', 'a', '✓', 'x', 'X', '✔', '√')
+        allowed = ('', ' ', '▶', '~', '⏳')
+        excluded = ('!', '⛔', '🤖', 'A', 'a', '✓', 'x', 'X', '✔', '√')
         for mark in allowed + excluded:
             for local in (False, True):
                 with self.subTest(mark=mark, local=local):
                     brackets = ('(', ')') if local else ('[', ']')
-                    source = f'```tasklist\n- {brackets[0]}{mark}{brackets[1]} item\n```'
-                    self.assertEqual(bool(tasks_for_ai(source)), not local and mark in allowed)
+                    item = f'- {brackets[0]}{mark}{brackets[1]} item\n'
+                    for source in ('```tasklist\n'+item+'```', '#### Tasks\n'+item):
+                        self.assertEqual(bool(tasks_for_ai(source)), not local and mark in allowed)
+
+    def test_blocked_only_lists_are_omitted_even_from_direct_rendering_and_receipts(self):
+        for mark in ('!', '⛔'):
+            source = f'```tasklist\n- [{mark}] wait_for_user\nblocked_body\n```'
+            self.assertFalse(tasks_for_ai(source))
+            prompt = render_tasks_for_ai(parse_tasklist_fences(source))
+            self.assertNotIn('wait_for_user', prompt)
+            self.assertNotIn('blocked_body', prompt)
+            # Even a caller supplying an unfiltered prompt cannot request a receipt.
+            self.assertEqual(completion_request(source, '\n### wait_for_user\n@STATUS 阻塞\nblocked_body'), ({}, ''))
 
     def test_real_prompt_and_preview_share_policy_with_all_task_checkbox_combinations(self):
         settings = SimpleNamespace(skill_path='', lesson_path='private_library')
@@ -140,7 +151,7 @@ class TaskPromptPrivacyTests(unittest.TestCase):
     def test_completion_receipts_keep_original_plugin_bodies_only_for_local_writeback(self):
         prompt = render_tasks_for_ai(tasks_for_ai(SOURCE))
         receipts, instructions = completion_request(SOURCE, prompt)
-        self.assertEqual([task.title for task in receipts.values()], ['ai_pending', 'ai_running', 'ai_blocked'])
+        self.assertEqual([task.title for task in receipts.values()], ['ai_pending', 'ai_running'])
         self.assert_private(instructions)
         task = next(iter(receipts.values()))
         updated = write_task_ai_result(SOURCE, task, '完成并验证。')
@@ -171,7 +182,8 @@ class TaskPromptPrivacyTests(unittest.TestCase):
     def test_ai_inventory_does_not_derive_import_hints_from_hidden_plugins_or_tasks(self):
         source = ('```powershell\nimport private_plugin_module\n```\n'
                   '```tasklist\n- () local\nimport private_local_module\n'
-                  '- [x] done\nimport private_done_module\n- [] current\npublic_task\n```')
+                  '- [x] done\nimport private_done_module\n'
+                  '- [!] blocked\nimport private_blocked_module\n- [] current\npublic_task\n```')
         with tempfile.TemporaryDirectory() as root:
             cfg = SimpleNamespace(skills=[], project_spec='', model='')
             manifest = build_inventory(root, editor_text=source, cfg=cfg, for_ai=True,
@@ -199,16 +211,23 @@ class TaskPromptPrivacyTests(unittest.TestCase):
         self.assertNotIn('private_lesson', prompt)
         self.assertNotIn('secret', prompt)
 
-    def test_compiled_tasklist_skips_completed_items_and_keeps_local_commands_out_of_ai_steps(self):
+    def test_compiled_tasklist_skips_blocked_completed_and_keeps_local_commands_out_of_ai_steps(self):
         source = ('````tasklist\n- [] current\npublic_work\n'
                   '- [x] private_done\nprivate_done_body\n'
                   '- [A] private_ai_done\nprivate_ai_done_body\n'
+                  '- [!] private_blocked\nprivate_blocked_body\n'
+                  '- [⛔] private_blocked_alias\n```powershell\nprivate_blocked_shell\n```\n'
                   '- () local\n```powershell\nprivate_shell\n```\n````')
         plan = compile_document(source, PluginContext())
         ai_bodies = '\n'.join(body for name, body in plan['steps'] if name not in plan['executors'])
         self.assertIn('public_work', ai_bodies)
         self.assertNotIn('private_', ai_bodies)
         self.assertEqual([body for name, body in plan['steps'] if name in plan['executors']], ['private_shell'])
+
+    def test_compiled_blocked_only_list_has_no_runnable_tasks(self):
+        source = '```tasklist\n- [!] blocked\nblocked_body\n- [⛔] also_blocked\n```'
+        with self.assertRaisesRegex(ValueError, '任务列表没有待处理任务'):
+            compile_document(source, PluginContext())
 
 
 if __name__ == '__main__':

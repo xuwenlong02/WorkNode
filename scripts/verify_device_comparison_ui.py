@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import QApplication
 from core.devices import DeviceRef
 from core.devices.mirroring import Frame
 from ui.components.device_compare_page import DeviceComparePage
+from ui.components.device_script_dialog import DeviceScriptDialog, EXAMPLE
 from ui.device_manager import DeviceManagerPanel
 from ui.theme import apply_theme
 
@@ -66,6 +67,8 @@ def main():
     dialog.set_devices([item.device for item in sessions])
     for item in sessions:
         dialog.add_device(item.device)
+    dialog.tiles[sessions[0].device.key][1].device_hover_action.setChecked(True)
+    dialog.tiles[sessions[0].device.key][1].cancel_device_hover()
     dialog.sync.setChecked(True)
     for theme in ('light','dark'):
         apply_theme(app,theme,persist=False)
@@ -78,6 +81,15 @@ def main():
             raise RuntimeError('Failed to save '+str(path))
         result['sizes'][theme] = dict(width=host.width(),height=host.height(),
             minimumWidth=host.minimumSizeHint().width(),minimumHeight=host.minimumSizeHint().height())
+        script = DeviceScriptDialog(str(ROOT), {s.device.key:s for s in sessions}, host)
+        script.set_script(EXAMPLE)
+        script.requirements.setPlainText('向上滑动，等待页面稳定，然后双指捏合缩小，再张开放大。')
+        script.show()
+        script.ensurePolished()
+        script.layout().activate()
+        script.grab().save(str(output/('comparison-script-'+theme+'.png')))
+        script.reject()
+        script.deleteLater()
         host.hide()
     host.shutdown()
     host.deleteLater()

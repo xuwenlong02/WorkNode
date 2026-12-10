@@ -9,6 +9,17 @@ MIN_CONCURRENCY = 1
 MAX_CONCURRENCY = 10
 
 
+def item_directory(root, value):
+    """Resolve an item's execution directory consistently for runs and copied checkpoints."""
+    from pathlib import Path
+    root = Path(root).resolve()
+    candidate = Path(value).expanduser()
+    if not candidate.is_absolute():
+        candidate = root / candidate
+    cwd = candidate.resolve() if '://' not in value and candidate.is_dir() else root
+    return cwd, candidate
+
+
 @dataclass(frozen=True)
 class LoopSpec:
     name: str
@@ -203,6 +214,22 @@ def execution_body_plan(spec, document):
 
 def execution_steps(spec, document):
     return execution_plan(spec, document)['steps']
+
+
+def node_index(plan, ref):
+    """计划里某个节点的位置。``ref`` 是序号，或 ``~名称``。
+
+    循环块里每一项的图 / 任务清单上改状态时带的是节点名（不带 ``execution.join`` 给每个
+    节点加的块序号前缀「1. 」），按名字找到它在计划里的位置；找不到或不唯一就不改。
+    """
+    if not isinstance(ref, str) or not ref.startswith('~'):
+        return int(ref)
+    from urllib.parse import unquote
+    name = unquote(ref[1:])   # 页面用 encodeURIComponent 传名称（节点名里可能有冒号、空格）
+    matches = [n for n, (node, _) in enumerate(plan['steps']) if node == name or node.endswith('. ' + name)]
+    if len(matches) != 1:
+        raise ValueError(f'节点「{name}」在执行计划里' + ('找不到' if not matches else '不唯一') + '，请刷新预览后再改')
+    return matches[0]
 
 
 def render_loop(content, ctx, *, spec=None, reference=False):

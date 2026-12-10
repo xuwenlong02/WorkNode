@@ -2,7 +2,7 @@
 
 研究日期：2026-10-21。状态：**可选工具扩展和独立后端已实现；真实 0.2.4 服务协议验证通过，云模型及 SDK/真机联调待实际配置**。
 
-实施入口见 [可选插件包使用说明](../external/mcp/deveco/README.md)。插件现在位于 external/mcp/deveco，按目录清单动态发现并生成设置界面，无需 pip 安装；工具通过系统环境自动定位，也可选择目录覆盖。实际配置采用 extensions.deveco 的总开关与 tools/agent 分开启用，后端参数保存在 service_profiles.deveco.provider_options；下文保留最初研究依据与架构设计。
+实施入口见 [可选插件包使用说明](../externals/mcp/deveco/README.md)。插件现在位于 externals/mcp/deveco，按目录清单动态发现并生成设置界面，无需 pip 安装；工具通过系统环境自动定位，也可选择目录覆盖。实际配置采用 extensions.deveco 的总开关与 tools/agent 分开启用，后端参数保存在 service_profiles.deveco.provider_options；下文保留最初研究依据与架构设计。
 
 实现差异：语言 MCP 采用按调用独立生命周期，在同一连接内等待初始化后重试，不引入跨轮常驻池。原生可写 Agent 为保证与投屏/Hypium 协调，整轮持有 Harmony 设备域租约。真实发布版的健康、鉴权、中文目录、SSE、空会话读写/分叉/删除、宿主 MCP 和进程回收结果见 [验证记录](validation/deveco-0.2.4-contract.json)。
 
@@ -103,7 +103,7 @@ ai_module/
   providers.py             # 可选注册与发现，不导入 DevEco 运行时
   opencode_protocol/       # 经双方契约验证的公共协议与运行机制
 
-external/mcp/deveco/       # 可独立复制、打包、移除的插件目录
+externals/mcp/deveco/       # 可独立复制、打包、移除的插件目录
   manifest.json            # ID、版本、功能介绍、配置控件与入口描述
   worknode_deveco/
     provider/              # DevEco 特有启动、环境、配置、认证提示

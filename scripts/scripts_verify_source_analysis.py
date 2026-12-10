@@ -132,7 +132,7 @@ class AnalysisTests(unittest.TestCase):
         def assigns(node, name):
             return isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets)
         start = next(i for i, n in enumerate(fn.body) if assigns(n, 'source_owner'))
-        end = next(i for i, n in enumerate(fn.body) if assigns(n, 'reported_tasks'))
+        end = next(i for i, n in enumerate(fn.body) if assigns(n, 'completion_report'))
         panel = SimpleNamespace(ai_output_signal=SimpleNamespace(emit=Mock()), _analysis_log=Mock())
         namespace = dict(self=panel, functools=functools, analysis_owner='', holds_session=True,
                          session_sink=None, receipts={'one': SimpleNamespace(title='First'),
@@ -169,6 +169,27 @@ class AnalysisTests(unittest.TestCase):
             self.assertEqual(ma.target(y).text, 'B1')
             self.assertEqual(mb.target(x).text, 'Other project')
 
+    def test_loop_item_analysis_follows_the_item_not_its_position(self):
+        """循环容器前面插入元素后，原来那项的序号变了：它的 AI 分析记录跟着元素走（2026-12-04）。"""
+        from hashlib import sha256
+        with tempfile.TemporaryDirectory() as root:
+            manager = SourceAnalysis(root, Preview)
+            manager.append(owner_key('loop', 'Build', 4, 'repo-d'), 'done earlier\n')
+            later = owner_key('loop', 'Build', 9, 'repo-d')       # 同一项排到了第 9 位
+            self.assertEqual(manager.target(later).text, 'done earlier\n')
+            self.assertEqual(SourceAnalysis(root, Preview).target(later).text, 'done earlier\n')
+            self.assertEqual(manager.target(owner_key('loop', 'Build', 9, 'repo-e')).text, '')
+            self.assertEqual(manager.target(owner_key('loop', 'Build', 4, 'repo-e')).text, '')
+            self.assertEqual(manager.target(owner_key('loop', 'Other loop', 4, 'repo-d')).text, '')
+        # 改动之前写的记录：文件按带序号的键命名、索引里没有它，换了序号也找得回来
+        with tempfile.TemporaryDirectory() as root:
+            legacy = owner_key('loop', 'Build', 1, 'repo-a')
+            folder = Path(root) / '.worknode/source-analysis'
+            folder.mkdir(parents=True)
+            (folder / (sha256(legacy.encode()).hexdigest() + '.md')).write_text('legacy output\n', encoding='utf-8')
+            self.assertEqual(SourceAnalysis(root, Preview).target(owner_key('loop', 'Build', 3, 'repo-a')).text, 'legacy output\n')
+            self.assertEqual(SourceAnalysis(root, Preview).target(owner_key('loop', 'Build', 3, 'repo-b')).text, '')
+
     def test_multi_task_request_alias_survives_restart(self):
         with tempfile.TemporaryDirectory() as root:
             manager = SourceAnalysis(root, Preview)
@@ -189,7 +210,7 @@ class AnalysisTests(unittest.TestCase):
             host._begin_run_group(ctx, rs)
             host._display_ai(ctx, 'Analysis body', 'r1')
             host._end_run_group(ctx, view, rs, 'r1', 'done')
-            saved = Path(view._source_analysis_path).read_text(encoding='utf-8')
+            saved = Path(view._ai_output_path).read_text(encoding='utf-8')
             self.assertIn('Analysis body', saved)
             self.assertIn(build_run_marker('r1', 'Node', 0), saved)
             self.assertIn(build_run_end_marker('done'), saved)

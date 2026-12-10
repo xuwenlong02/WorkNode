@@ -1,0 +1,33 @@
+{
+  "feature": "Unified predefined flowchart and loop catalogue",
+  "related_tests": {
+    "workflow_sources_drafts_ui_editors_ai_config_and_loop_plugin": 90,
+    "loop_resume": 6,
+    "loop_requeue": 4,
+    "passed": 100
+  },
+  "pipeline_runner_checks": { "passed": 138, "failed": 0 },
+  "native_qt_webengine": {
+    "themes": ["light", "dark"],
+    "mixed_catalogue": true,
+    "single_canvas": true,
+    "selected_canvas_and_source_match": true,
+    "copy_produces_loop_instance": true,
+    "source_unchanged_after_navigation": true,
+    "editor_errors": []
+  },
+  "additional_existing_flowchart_script": {
+    "passed": 506,
+    "failed": 3,
+    "failures": [
+      "Reference header button count",
+      "Local-only workflow run button count",
+      "Static SVG Bezier path assertion"
+    ],
+    "note": "These assertions exercise rendering code unchanged by this feature."
+  },
+  "general_ai_config_dialog_script": {
+    "status": "cancelled",
+    "note": "Did not complete unattended; the targeted AI configuration save/discard tests passed."
+  }
+}
