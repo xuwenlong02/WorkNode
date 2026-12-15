@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
-source = (ROOT / 'ui/markdown_preview.py').read_text(encoding='utf-8')
+source = (ROOT / 'ui/widgets/markdown_preview.py').read_text(encoding='utf-8')
 tree = ast.parse(source)
 widget = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'MarkdownPreview')
 widget.bases = []
@@ -14,7 +14,7 @@ widget.decorator_list = []
 widget.body = [node for node in widget.body if isinstance(node, ast.FunctionDef)
                and node.name in ('update_stream', 'remove_transient', '_inject_transient')]
 namespace = {'json': json, '_html': html}
-exec(compile(ast.Module(body=[widget], type_ignores=[]), str(ROOT / 'ui/markdown_preview.py'), 'exec'), namespace)  # noqa: S102 - Execute only selected repository test methods.
+exec(compile(ast.Module(body=[widget], type_ignores=[]), str(ROOT / 'ui/widgets/markdown_preview.py'), 'exec'), namespace)  # noqa: S102 - Execute only selected repository test methods.
 preview = namespace['MarkdownPreview']()
 scripts = []
 preview.web = SimpleNamespace(page=lambda: SimpleNamespace(runJavaScript=scripts.append))

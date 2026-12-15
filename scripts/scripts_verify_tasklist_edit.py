@@ -9,7 +9,7 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.md_plugins.tasklist_edit import edit_tasklist
 from core.md_plugins.task_list import parse_tasklist_fences
-import ui.markdown_preview as preview_module
+import ui.widgets.markdown_preview as preview_module
 from core.md_plugins.builtins import build_tasklist_html
 from core.ai_module.task_prompt import tasks_for_ai
 from PyQt6.QtWidgets import QApplication, QDialogButtonBox, QMenu

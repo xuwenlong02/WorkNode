@@ -1,10 +1,11 @@
 """Generic MCP test workbench; parameters are discovered, results render Markdown."""
+from ui.i18n import tr
 from copy import deepcopy
 import json
 import html
 from pathlib import Path
 from PyQt6.QtCore import QObject,Qt,QTimer,pyqtSignal
-from PyQt6.QtWidgets import (QApplication,QDialog,QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,
+from ui.widgets.qt import (QApplication,QDialog,QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,
     QComboBox,QSplitter,QTreeWidget,QTreeWidgetItem,QLineEdit,QSpinBox,QFileDialog,
     QMessageBox,QPlainTextEdit,QTabWidget,QTextBrowser)
 
@@ -19,7 +20,7 @@ from ui.components.mcp_test_cases import TestCasesPanel
 
 
 def _preview():
-    from ui.markdown_preview import MarkdownPreview
+    from ui.widgets.markdown_preview import MarkdownPreview
     return MarkdownPreview()
 
 
@@ -67,7 +68,7 @@ class McpTestDialog(QDialog):
         self.resize(min(1400,max(900,available.width()-60)),min(860,max(500,available.height()-80)))
         root = QVBoxLayout(self)
         top = QHBoxLayout()
-        top.addWidget(QLabel('MCP 服务'))
+        top.addWidget(QLabel(tr('MCP 服务')))
         self.servers = QComboBox()
         for target in self.targets:
             self.servers.addItem(target.name+(' · 内建' if target.builtin else ' · '+target.config['type']),target)
@@ -78,18 +79,18 @@ class McpTestDialog(QDialog):
         self.server_name = QLabel(self.targets[0].name)
         self.server_name.setTextFormat(Qt.TextFormat.PlainText)
         top.addWidget(self.server_name,1)
-        self.connect_button = QPushButton('连接并发现接口')
+        self.connect_button = QPushButton(tr('连接并发现接口'))
         self.connect_button.clicked.connect(self.toggle_connection)
         top.addWidget(self.connect_button)
-        self.refresh_button = QPushButton('重新发现')
+        self.refresh_button = QPushButton(tr('重新发现'))
         self.refresh_button.clicked.connect(self.refresh)
         top.addWidget(self.refresh_button)
         root.addLayout(top)
-        self.status = QLabel('从当前 AI 配置读取服务，无需先保存。发现接口不会自动调用业务工具。')
+        self.status = QLabel(tr('从当前 AI 配置读取服务，无需先保存。发现接口不会自动调用业务工具。'))
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         root.addWidget(self.status)
-        storage_hint = QLabel('保存用例会在当前项目 .worknode/mcp-tests/cases.json 保留参数原值；报告隐藏凭证。AI 生成仅创建草稿，接口测试由你点击执行。')
+        storage_hint = QLabel(tr('保存用例会在当前项目 .worknode/mcp-tests/cases.json 保留参数原值；报告隐藏凭证。AI 生成仅创建草稿，接口测试由你点击执行。'))
         storage_hint.setWordWrap(True)
         root.addWidget(storage_hint)
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -97,11 +98,11 @@ class McpTestDialog(QDialog):
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(0,0,0,0)
         self.filter = QLineEdit()
-        self.filter.setPlaceholderText('筛选接口名称或类型')
+        self.filter.setPlaceholderText(tr('筛选接口名称或类型'))
         self.filter.textChanged.connect(self._filter)
         left_layout.addWidget(self.filter)
         self.interfaces = QTreeWidget()
-        self.interfaces.setHeaderLabels(['接口','类型'])
+        self.interfaces.setHeaderLabels([tr('接口'),tr('类型')])
         self.interfaces.setRootIsDecorated(False)
         self.interfaces.currentItemChanged.connect(self._select)
         self.interfaces.itemChanged.connect(self._check_changed)
@@ -116,67 +117,67 @@ class McpTestDialog(QDialog):
         middle = QWidget()
         middle_layout = QVBoxLayout(middle)
         middle_layout.setContentsMargins(0,0,0,0)
-        self.description = QLabel('选择接口查看参数。* 为必填；勾选参数左侧复选框后才会发送该字段。')
+        self.description = QLabel(tr('选择接口查看参数。* 为必填；勾选参数左侧复选框后才会发送该字段。'))
         self.description.setWordWrap(True)
         self.description.setMaximumHeight(110)
         self.description.setTextFormat(Qt.TextFormat.PlainText)
         middle_layout.addWidget(self.description)
         self.editor = ParameterEditor()
         self.case_tabs = QTabWidget()
-        self.case_tabs.addTab(self.editor,'手动测试')
+        self.case_tabs.addTab(self.editor,tr('手动测试'))
         self.generated_cases = TestCasesPanel()
         self.generated_cases.run_requested.connect(self.run_generated)
         self.generated_cases.run_all_requested.connect(lambda:self.run_generated())
-        self.case_tabs.addTab(self.generated_cases,'AI 测试用例')
+        self.case_tabs.addTab(self.generated_cases,tr('AI 测试用例'))
         generation_row = QHBoxLayout()
         self.generation_scope = QComboBox()
-        self.generation_scope.addItem('当前接口','current')
-        self.generation_scope.addItem('勾选接口','checked')
+        self.generation_scope.addItem(tr('当前接口'),'current')
+        self.generation_scope.addItem(tr('勾选接口'),'checked')
         generation_row.addWidget(self.generation_scope)
-        self.generate_button = QPushButton('AI生成测试')
+        self.generate_button = QPushButton(tr('AI生成测试'))
         self.generate_button.setObjectName('generateMcpTests')
         self.generate_button.clicked.connect(self.generate_tests)
         generation_row.addWidget(self.generate_button)
         generation_row.addStretch()
         middle_layout.addLayout(generation_row)
         middle_layout.addWidget(self.case_tabs,1)
-        self.interaction_button = QPushButton('服务交互（0）')
+        self.interaction_button = QPushButton(tr('服务交互（0）'))
         self.interaction_button.clicked.connect(self.show_interaction)
-        self.interaction_button.setToolTip('处理 MCP elicitation 或内建交互回调；不会登记真实待确认卡片')
+        self.interaction_button.setToolTip(tr('处理 MCP elicitation 或内建交互回调；不会登记真实待确认卡片'))
         middle_layout.addWidget(self.interaction_button)
         splitter.addWidget(middle)
         self.result_tabs = QTabWidget()
         self.usage = QTextBrowser()
-        self.usage.setAccessibleName('MCP 使用说明')
+        self.usage.setAccessibleName(tr('MCP 使用说明'))
         self.usage.setOpenLinks(False)
         self.usage.setOpenExternalLinks(False)
-        self.result_tabs.addTab(self.usage,'使用说明')
+        self.result_tabs.addTab(self.usage,tr('使用说明'))
         self.preview = (preview_factory or _preview)()
         from ui.document_links import bind_preview_links
         bind_preview_links(self.preview, self.result_tabs)
         if hasattr(self.preview, 'set_project_path'):
             self.preview.set_project_path(self.project)
-        self.result_tabs.addTab(self.preview,'测试报告')
+        self.result_tabs.addTab(self.preview,tr('测试报告'))
         splitter.addWidget(self.result_tabs)
         splitter.setStretchFactor(2,2)
         splitter.setSizes([210,650,480])
         root.addWidget(splitter,1)
         actions = QHBoxLayout()
-        self.definition_button = QPushButton('验证所有定义')
+        self.definition_button = QPushButton(tr('验证所有定义'))
         self.definition_button.clicked.connect(lambda:self.run(contract=True))
-        self.current_button = QPushButton('测试当前接口')
+        self.current_button = QPushButton(tr('测试当前接口'))
         self.current_button.clicked.connect(lambda:self.run(current=True))
-        self.batch_button = QPushButton('测试勾选接口')
+        self.batch_button = QPushButton(tr('测试勾选接口'))
         self.batch_button.clicked.connect(self.run)
-        self.stop_button = QPushButton('停止测试')
+        self.stop_button = QPushButton(tr('停止测试'))
         self.stop_button.clicked.connect(self.cancel)
-        self.save_button = QPushButton('保存用例')
+        self.save_button = QPushButton(tr('保存用例'))
         self.save_button.clicked.connect(self.save)
-        self.export_button = QPushButton('导出 Markdown')
+        self.export_button = QPushButton(tr('导出 Markdown'))
         self.export_button.clicked.connect(self.export)
         for button in (self.definition_button,self.current_button,self.batch_button,self.stop_button,self.save_button,self.export_button):
             actions.addWidget(button)
-        actions.addWidget(QLabel('单项超时'))
+        actions.addWidget(QLabel(tr('单项超时')))
         self.timeout = QSpinBox()
         self.timeout.setRange(1,600)
         self.timeout.setValue(30)
@@ -211,7 +212,7 @@ class McpTestDialog(QDialog):
 
     def _update(self):
         alive = bool(self.session and not self.session.done.is_set())
-        self.connect_button.setText('断开连接' if alive else '连接并发现接口')
+        self.connect_button.setText(tr('断开连接') if alive else tr('连接并发现接口'))
         self.connect_button.setEnabled(bool(self.target) and not self._closing and not self._disconnecting)
         self.servers.setEnabled(not alive and not self._closing)
         self.refresh_button.setEnabled(self._connected and not self._busy)
@@ -233,7 +234,7 @@ class McpTestDialog(QDialog):
             self._disconnecting = True
             self._connected = False
             self._busy = True
-            self.status.setText('正在断开并清理测试连接…')
+            self.status.setText(tr('正在断开并清理测试连接…'))
             self._update()
             return
         if not self.target or not self._commit():
@@ -248,7 +249,7 @@ class McpTestDialog(QDialog):
         self._loading = True
         self.interfaces.clear()
         self._loading = False
-        self.status.setText('正在进行 MCP 握手与接口发现，最长 60 秒…')
+        self.status.setText(tr('正在进行 MCP 握手与接口发现，最长 60 秒…'))
         def notify(event):
             try:
                 self._events.arrived.emit((generation,event))
@@ -311,13 +312,13 @@ class McpTestDialog(QDialog):
             self._connected = False
             self._busy = False
             self._interactions.clear()
-            self.interaction_button.setText('服务交互（0）')
+            self.interaction_button.setText(tr('服务交互（0）'))
             for dialog in tuple(self._interaction_windows):
                 dialog.reject()
         elif kind=='interaction':
             self._interactions.append(event)
             self.interaction_button.setText(f'服务交互（{len(self._interactions)}）')
-            self.status.setText('服务请求交互，请点击“服务交互”填写答复。测试窗口接收内建回调，不登记真实待确认卡片。')
+            self.status.setText(tr('服务请求交互，请点击“服务交互”填写答复。测试窗口接收内建回调，不登记真实待确认卡片。'))
         self._update()
         self.render_timer.start()
 
@@ -404,7 +405,7 @@ class McpTestDialog(QDialog):
         selected = [self._selected] if current and self._selected else [operation for operation in self.operations
             if contract or self.cases[identity(self.target.name,operation)].get('enabled')]
         if not selected:
-            self.status.setText('请先勾选要测试的接口，或选择“测试当前接口”。')
+            self.status.setText(tr('请先勾选要测试的接口，或选择“测试当前接口”。'))
             return
         cases = [(operation,deepcopy(self.cases[identity(self.target.name,operation)])) for operation in selected]
         self._submit_cases(cases,contract)
@@ -437,7 +438,7 @@ class McpTestDialog(QDialog):
         operations = [self._selected] if self.generation_scope.currentData()=='current' and self._selected else [
             operation for operation in self.operations if self.cases[identity(self.target.name,operation)].get('enabled')]
         if not operations:
-            self.status.setText('请先勾选需要生成测试的接口。')
+            self.status.setText(tr('请先勾选需要生成测试的接口。'))
             return
         if self._generator_factory is None:
             from ui.components.mcp_test_generator import McpTestGenerator
@@ -455,7 +456,7 @@ class McpTestDialog(QDialog):
                 key = identity(self.target.name,operation)
                 new = [case for case in generated if case['kind']==operation['kind'] and case['operation']==operation['name']]
                 if len(self.cases[key].get('generated',[]))+len(new)>60:
-                    self.status.setText('该接口已有较多用例，请先删除不需要的用例（每个接口最多 60 条）。')
+                    self.status.setText(tr('该接口已有较多用例，请先删除不需要的用例（每个接口最多 60 条）。'))
                     return
                 grouped[key] = new
             for key,new in grouped.items():
@@ -486,7 +487,7 @@ class McpTestDialog(QDialog):
     def cancel(self):
         if self.session:
             self.session.cancel()
-            self.status.setText('正在取消请求并标记剩余用例…')
+            self.status.setText(tr('正在取消请求并标记剩余用例…'))
 
     def render_report(self):
         self.markdown = markdown_report(self.target.name if self.target else '未配置',self.operations,self.records,self.connection)
@@ -506,7 +507,7 @@ class McpTestDialog(QDialog):
 
     def export(self):
         self.render_report()
-        path,_ = QFileDialog.getSaveFileName(self,'导出 MCP 测试报告',str(Path(self.project)/'mcp-test-report.md'),'Markdown (*.md)')
+        path,_ = QFileDialog.getSaveFileName(self,tr('导出 MCP 测试报告'),str(Path(self.project)/'mcp-test-report.md'),'Markdown (*.md)')
         if path:
             try:
                 Path(path).write_text(self.markdown,encoding='utf-8')
@@ -516,20 +517,20 @@ class McpTestDialog(QDialog):
 
     def show_interaction(self):
         if not self._interactions:
-            self.status.setText('暂无服务交互请求。')
+            self.status.setText(tr('暂无服务交互请求。'))
             return
         event = self._interactions.pop(0)
         self.interaction_button.setText(f'服务交互（{len(self._interactions)}）')
         dialog = QDialog(self)
-        dialog.setWindowTitle('MCP 服务交互')
+        dialog.setWindowTitle(tr('MCP 服务交互'))
         dialog.resize(640,520)
         layout = QVBoxLayout(dialog)
         payload = QPlainTextEdit(json.dumps(event['payload'],ensure_ascii=False,indent=2))
         payload.setReadOnly(True)
         layout.addWidget(payload)
         if not event.get('blocking',True):
-            layout.addWidget(QLabel('已收到非阻塞通知；本测试窗口不登记真实待确认卡片。'))
-            close = QPushButton('已查看')
+            layout.addWidget(QLabel(tr('已收到非阻塞通知；本测试窗口不登记真实待确认卡片。')))
+            close = QPushButton(tr('已查看'))
             close.clicked.connect(dialog.accept)
             layout.addWidget(close)
             dialog.show()
@@ -538,7 +539,7 @@ class McpTestDialog(QDialog):
             return
         answer = QPlainTextEdit('{"action":"accept","content":{}}' if 'requestedSchema' in event['payload'] else '{"answer":""}')
         layout.addWidget(answer)
-        submit = QPushButton('提交 JSON 答复')
+        submit = QPushButton(tr('提交 JSON 答复'))
         layout.addWidget(submit)
         def send():
             try:
@@ -546,7 +547,7 @@ class McpTestDialog(QDialog):
                 event['reply'](value)
                 dialog.accept()
             except (ValueError,RuntimeError) as exc:
-                QMessageBox.warning(dialog,'答复格式错误',str(exc))
+                QMessageBox.warning(dialog,tr('答复格式错误'),str(exc))
         submit.clicked.connect(send)
         def finished(result):
             if dialog in self._interaction_windows:
@@ -569,7 +570,7 @@ class McpTestDialog(QDialog):
             self._close_result = result
             self._closing = True
             self.session.stop()
-            self.status.setText('正在清理 MCP 测试会话…')
+            self.status.setText(tr('正在清理 MCP 测试会话…'))
             self._update()
             self.close_timer.start()
             return

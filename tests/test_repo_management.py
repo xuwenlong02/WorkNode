@@ -61,7 +61,7 @@ class RepoManagementTests(unittest.TestCase):
         self.assertEqual(panel.pages, {})
         self.assertIs(panel.tabs.currentWidget(), panel.home)
         with patch('ui.github_repositories.GitHubRepositoriesPage.on_show') as show, \
-                patch('ui.markdown_preview.MarkdownPreview', NativeDocumentPreview):
+                patch('ui.widgets.markdown_preview.MarkdownPreview', NativeDocumentPreview):
             page = panel.open_feature('github')
             self.assertIs(page, panel.pages['github'])
             panel.return_home()

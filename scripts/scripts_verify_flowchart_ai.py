@@ -1118,7 +1118,7 @@ def read(rel: str) -> str:
         return f.read()
 
 
-mp = read("ui/markdown_preview.py") + '\n' + read('ui/markdown_assets/flow_nodes.css')
+mp = read("ui/widgets/markdown_preview.py") + '\n' + read('ui/markdown_assets/flow_nodes.css')
 check("JS: onFlowRunClick 支持续跑和重新执行", "function onFlowRunClick(btn, restart)" in mp)
 check("JS: 调 bridge.onFlowRun", "bridge.onFlowRun(owner.name, owner.task," in mp)
 check("JS: flowOwner 按元素自身属性定位（先自身、再 closest）",
@@ -1598,7 +1598,7 @@ print("=" * 70)
 
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    # 必须先于 QApplication 设置该属性，ui.markdown_preview 导入 QtWebEngineWidgets 才不报错
+    # 必须先于 QApplication 设置该属性，ui.widgets.markdown_preview 导入 QtWebEngineWidgets 才不报错
     from PyQt6.QtCore import QCoreApplication, Qt
 
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
@@ -1607,7 +1607,7 @@ try:
     app = QApplication.instance() or QApplication([])
 
     # 只查 _JsBridge（QObject，不建 WebEngine）：沙箱里 setHtml 会崩
-    from ui.markdown_preview import _JsBridge
+    from ui.widgets.markdown_preview import _JsBridge
 
     bridge = _JsBridge()
     got: list[tuple] = []
@@ -1630,7 +1630,7 @@ try:
     # —— 跨步骤定义回查：ctx.document 供给者（__new__ 桩直调渲染，不建 WebEngine）——
     # 复刻真机场景：flowchart 定义在「# 项目任务计划」步骤、flow_status 清单在
     # 「# 7」步骤；步骤文本喂给 set_markdown 时 ctx.document 必须另有整篇来源。
-    import ui.markdown_preview as mdp_mod
+    import ui.widgets.markdown_preview as mdp_mod
 
     class _StubPage:
         def runJavaScript(self, js, *a):

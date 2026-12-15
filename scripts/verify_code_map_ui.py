@@ -55,7 +55,7 @@ def native(project, fixtures, artifacts):
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     from PyQt6.QtWidgets import QApplication
     from PyQt6.QtGui import QFont, QFontDatabase
-    from ui.theme import apply_theme
+    from ui.widgets.theme import apply_theme
     from ui.work_products.code_map_page import CodeMapPage
     app = QApplication(['verify-fixed-code-map'])
     font = Path('C:/Windows/Fonts/msyh.ttc')

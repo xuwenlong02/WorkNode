@@ -1,7 +1,8 @@
 """Human-readable query forms; the real MCP schema remains inspectable."""
+from ui.i18n import tr
 import json
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QWidget, QFormLayout, QLineEdit, QCheckBox, QSpinBox, QComboBox, QPlainTextEdit, QLabel
+from ui.widgets.qt import QWidget, QFormLayout, QLineEdit, QCheckBox, QSpinBox, QComboBox, QPlainTextEdit, QLabel
 
 LABELS = dict(directory='索引项目', qualified_name='目标符号', name='符号名称', type='节点 / 关系类型',
               file_pattern='源码路径包含', count_only='只统计数量', limit='结果上限', edge_type='关系类型',
@@ -41,7 +42,7 @@ class ToolParameterEditor(QWidget):
         if name != 'index_rebuild':
             fields.extend(key for key in properties if key not in fields and key not in ('db_path', 'project'))
         if not fields:
-            hint = QLabel('该能力无需查询参数，点击“执行”即可读取当前项目的图谱信息。')
+            hint = QLabel(tr('该能力无需查询参数，点击“执行”即可读取当前项目的图谱信息。'))
             hint.setWordWrap(True)
             hint.setObjectName('mutedText')
             self._form.addRow(hint)
@@ -71,7 +72,7 @@ class ToolParameterEditor(QWidget):
             else:
                 widget = QLineEdit()
                 widget.setText(json.dumps(value, ensure_ascii=False) if isinstance(value, (list, dict)) else str(value or ''))
-                widget.setPlaceholderText('选填' if key not in (schema or {}).get('required', []) else '必填')
+                widget.setPlaceholderText(tr('选填') if key not in (schema or {}).get('required', []) else tr('必填'))
                 if key == 'directory' and name == 'index_rebuild':
                     widget.setReadOnly(True)
                 widget.textChanged.connect(self._emit_change)

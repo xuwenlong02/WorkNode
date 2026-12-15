@@ -1,10 +1,11 @@
 """步骤编辑器组件 — 编辑/预览双模式，保存/加载 schedule.md 片段"""
 
+from ui.i18n import bind, tr
 import os
 import re
 from collections.abc import Callable
 
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox,
     QTextEdit, QLabel, QTabWidget, QDialog, QListWidget,
     QListWidgetItem, QLineEdit, QMessageBox, QMenu, QFrame,
@@ -31,7 +32,7 @@ from core.md_plugins.flowchart_ai import (
 )
 from core.md_plugins.fences import FenceState as _FenceState
 from core.md_plugins.lesson import lesson_description, list_lessons
-from ui.components.described_item_delegate import DescribedItemDelegate, configure_described_list
+from ui.widgets.described_item_delegate import DescribedItemDelegate, configure_described_list
 from core.md_plugins.task_list import (
     fence_mark_len,
     parse_task_sections,
@@ -155,10 +156,10 @@ class ScheduleEditor(QWidget):
             "font-family: Consolas, monospace; font-size: 13px;"
         )
         edit_layout.addWidget(self.detail_edit)
-        self.detail_tabs.addTab(edit_widget, "📝 源码")
+        self.detail_tabs.addTab(edit_widget, tr("📝 源码"))
 
         # 预览页
-        from ui.markdown_preview import MarkdownPreview
+        from ui.widgets.markdown_preview import MarkdownPreview
         preview_widget = QWidget()
         preview_layout = QVBoxLayout(preview_widget)
         preview_layout.setContentsMargins(0, 0, 0, 0)
@@ -166,7 +167,7 @@ class ScheduleEditor(QWidget):
         from ui.document_links import bind_preview_links
         bind_preview_links(self.detail_preview)
         preview_layout.addWidget(self.detail_preview)
-        self.detail_tabs.addTab(preview_widget, "👁 渲染")
+        self.detail_tabs.addTab(preview_widget, tr("👁 渲染"))
 
         # 源码/渲染合并为单页（用户只看渲染）：标签栏隐藏，切换由宿主放在
         # 「会话管理」左侧的「源码/渲染切换」按钮驱动（toggle_view）。
@@ -227,8 +228,8 @@ class ScheduleEditor(QWidget):
         btn_layout.setSpacing(4)
 
         # 状态按钮（带颜色指示）
-        self.status_btn = QPushButton("🚦 状态")
-        self.status_btn.setToolTip("切换步骤状态")
+        self.status_btn = bind(QPushButton(), "🚦 状态")
+        bind(self.status_btn, "切换步骤状态", 'toolTip')
         self.status_btn.setStyleSheet("padding: 4px 8px;")
         self.status_btn.clicked.connect(self._show_status_menu)
         btn_layout.addWidget(self.status_btn)
@@ -236,29 +237,29 @@ class ScheduleEditor(QWidget):
         # SKILL 按钮
         skills_btn = QPushButton("🛠️ SKILL")
         self.skills_btn = skills_btn
-        skills_btn.setToolTip("选择本次会话使用的技能")
+        bind(skills_btn, "选择本次会话使用的技能", 'toolTip')
         skills_btn.setStyleSheet("padding: 4px 8px;")
         skills_btn.clicked.connect(self._show_skills_menu)
         btn_layout.addWidget(skills_btn)
 
         # LESSON 按钮
         lesson_btn = QPushButton("📚 LESSON")
-        lesson_btn.setToolTip("添加经验")
+        bind(lesson_btn, "添加经验", 'toolTip')
         lesson_btn.setStyleSheet("padding: 4px 8px;")
         lesson_btn.clicked.connect(self._show_lessons_menu)
         btn_layout.addWidget(lesson_btn)
 
         # 上下文镜按钮（打开可编辑的上下文清单对话框，纯本地，不调 AI）
-        ctx_btn = QPushButton("🧭 上下文")
+        ctx_btn = bind(QPushButton(), "🧭 上下文")
         self.context_btn = ctx_btn
-        ctx_btn.setToolTip("查看/编辑上下文清单（项目规格·技能·教训·继承结论·范围文件）；临时或永久生效，不消耗 token")
+        bind(ctx_btn, "查看/编辑上下文清单（项目规格·技能·教训·继承结论·范围文件）；临时或永久生效，不消耗 token", 'toolTip')
         ctx_btn.setStyleSheet("padding: 4px 8px;")
         ctx_btn.clicked.connect(self.context_editor_requested.emit)
         btn_layout.addWidget(ctx_btn)
 
         btn_layout.addStretch()
 
-        save_btn = QPushButton("💾 保存")
+        save_btn = bind(QPushButton(), "💾 保存")
         save_btn.setStyleSheet(
             "background-color: #3498db; color: white; padding: 4px 12px; font-size: 13px;"
         )
@@ -928,7 +929,7 @@ class ScheduleEditor(QWidget):
 
         实现在零 Qt 的 ``core.markdown.prose.find_nth``（与 prose_gap_value
         同居，就地编辑的定位公共底座；``MarkdownPreview.find_nth`` 也委托
-        同一份）。**勿改回经 ``ui.markdown_preview`` 中转**：验证脚本会用桩
+        同一份）。**勿改回经 ``ui.widgets.markdown_preview`` 中转**：验证脚本会用桩
         模块整只替换它，槽里取不到属性就是 RuntimeError 原生中止。
         """
         from core.markdown.prose import find_nth
@@ -1119,18 +1120,18 @@ class ScheduleEditor(QWidget):
         settings = load_settings()
         lesson_dir = settings.lesson_path
         if not lesson_dir:
-            QMessageBox.information(self, "提示", "请先在设置中配置经验路径")
+            QMessageBox.information(self, tr("提示"), tr("请先在设置中配置经验路径"))
             return
 
         # 一个经验一个文件夹（经验名/经验名.md）；平铺在库根目录的 .md 也列出。
         lessons: list[tuple[str, str]] = list_lessons(lesson_dir)
 
         if not lessons:
-            QMessageBox.information(self, "提示", "经验路径下未找到经验（每个经验一个文件夹：经验名/经验名.md）")
+            QMessageBox.information(self, tr("提示"), tr("经验路径下未找到经验（每个经验一个文件夹：经验名/经验名.md）"))
             return
 
         dialog = QDialog(self)
-        dialog.setWindowTitle("选择 LESSON")
+        dialog.setWindowTitle(tr("选择 LESSON"))
         dialog.setMinimumSize(560, 440)
         dialog.resize(680, 580)
         dialog.setSizeGripEnabled(True)
@@ -1161,7 +1162,7 @@ class ScheduleEditor(QWidget):
         dlg_layout.addWidget(lw)
 
         dlg_layout.addWidget(
-            QLabel("变量替换 (可选):")
+            QLabel(tr("变量替换 (可选):"))
         )
         params_edit = QLineEdit()
         params_edit.setPlaceholderText("key1=value1,key2=value2")
@@ -1169,9 +1170,9 @@ class ScheduleEditor(QWidget):
 
         btn_row = QHBoxLayout()
         btn_row.addStretch()
-        ok_btn = QPushButton("确定")
+        ok_btn = QPushButton(tr("确定"))
         ok_btn.setObjectName("primary")
-        cancel_btn = QPushButton("取消")
+        cancel_btn = QPushButton(tr("取消"))
         btn_row.addWidget(ok_btn)
         btn_row.addWidget(cancel_btn)
         dlg_layout.addLayout(btn_row)

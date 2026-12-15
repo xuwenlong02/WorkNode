@@ -7,7 +7,7 @@ from types import SimpleNamespace
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ui.main_window import MainWindow
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 
 statuses, written, observed, scripts = [], [], [], []
 target = SimpleNamespace(update_run_status=lambda *v: statuses.append(v))

@@ -263,6 +263,9 @@ def lesson_entry(lesson_path: str, name: str) -> str:
     两处都没有时返回文件夹写法的路径——错误提示指向推荐位置。
     """
     in_folder = os.path.join(lesson_path, name, name + LESSON_SUFFIX)
+    if (os.path.isfile(os.path.join(lesson_path, name, '.disabled')) or
+            os.path.isfile(os.path.join(lesson_path, name + '.disabled'))):
+        return os.path.join(lesson_path, '.disabled-lessons', name + LESSON_SUFFIX)
     if os.path.isfile(in_folder):
         return in_folder
     flat = os.path.join(lesson_path, name + LESSON_SUFFIX)
@@ -280,11 +283,17 @@ def list_lessons(lesson_path: str) -> list:
     entries = {}
     with os.scandir(lesson_path) as items:
         for item in items:
+            if item.name.startswith(('.', '_')) or item.is_symlink():
+                continue
             if item.is_dir():
+                if os.path.isfile(os.path.join(item.path, '.disabled')):
+                    continue
                 entry = os.path.join(item.path, item.name + LESSON_SUFFIX)
                 if os.path.isfile(entry):
                     entries[item.name] = entry
             elif item.is_file() and item.name.endswith(LESSON_SUFFIX) and item.name != LESSON_SUFFIX:
+                if os.path.isfile(os.path.join(lesson_path, item.name[:-len(LESSON_SUFFIX)] + '.disabled')):
+                    continue
                 entries.setdefault(item.name[:-len(LESSON_SUFFIX)], item.path)
     return sorted(entries.items())
 

@@ -99,11 +99,12 @@ class SyntaxTests(unittest.TestCase):
         self.assertEqual(spec.ordered_items, ('c', 'b', 'a'))
         self.assertEqual(spec.concurrency, 3)
         dialog = PluginInsertDialog(plugin_name='loop', preview_factory=QWidget)
-        for widget in dialog.form_host.findChildren((QLineEdit, QPlainTextEdit, QComboBox)):
+        from ui.widgets.line_items_editor import LineItemsEditor
+        for widget in dialog.form_host.findChildren((QLineEdit, QPlainTextEdit, QComboBox, LineItemsEditor)):
             key = widget.property('wb_field_key')
             if key in values:
                 if isinstance(widget, QComboBox): widget.setCurrentText(values[key])
-                elif isinstance(widget, QPlainTextEdit): widget.setPlainText(values[key])
+                elif isinstance(widget, (QPlainTextEdit, LineItemsEditor)): widget.setPlainText(values[key])
                 else: widget.setText(values[key])
         self.assertEqual(dialog.collect_values()['container'], 'stack')
         self.assertTrue(dialog.insert_btn.isEnabled())

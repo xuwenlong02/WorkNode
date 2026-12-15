@@ -16,9 +16,10 @@
 """
 from __future__ import annotations
 
+from ui.i18n import tr
 from PyQt6.QtCore import QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QPainter, QPainterPath
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QApplication, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
 )
 
@@ -71,7 +72,7 @@ class DesktopToast(QWidget):
         self._icon_label = QLabel("🔔")
         self._icon_label.setFont(QFont("Segoe UI Emoji", 14))
         title_row.addWidget(self._icon_label)
-        self._title_label = QLabel("通知")
+        self._title_label = QLabel(tr("通知"))
         self._title_label.setFont(QFont("Microsoft YaHei", 10, QFont.Weight.Bold))
         self._title_label.setStyleSheet("color: #ffffff;")
         title_row.addWidget(self._title_label, 1)
@@ -97,7 +98,7 @@ class DesktopToast(QWidget):
         # 操作行：只看（→ 调回前台）
         action_row = QHBoxLayout()
         action_row.addStretch()
-        view_btn = QPushButton("查看")
+        view_btn = QPushButton(tr("查看"))
         view_btn.setObjectName("toastView")
         view_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         view_btn.clicked.connect(self._on_view_clicked)

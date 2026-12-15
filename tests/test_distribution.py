@@ -81,6 +81,8 @@ class PayloadTests(unittest.TestCase):
         self.file('externals/plugins/file-editors/onlyoffice/plugin.json')
         self.file('externals/plugins/file-editors/onlyoffice/__init__.py')
         self.file('externals/plugins/file-editors/onlyoffice/compose.yaml')
+        self.file('externals/plugins/workbench/my-button/plugin.json')
+        self.file('externals/plugins/workbench/my-button/plugin.py')
         rows={path.as_posix() for path in inventory(self.root)}
         self.assertFalse(rows.intersection(secrets))
         self.assertIn('docs/使用帮助.md',rows)
@@ -90,6 +92,8 @@ class PayloadTests(unittest.TestCase):
         self.assertIn('docs/development-workbench.html',rows)
         self.assertIn('externals/plugins/file-editors/onlyoffice/plugin.json',rows)
         self.assertIn('externals/plugins/file-editors/onlyoffice/compose.yaml',rows)
+        self.assertIn('externals/plugins/workbench/my-button/plugin.json',rows)
+        self.assertIn('externals/plugins/workbench/my-button/plugin.py',rows)
 
     def test_stage_hashes_exact_current_source_and_resources(self):
         self.file('core/example.py','current uncommitted change')

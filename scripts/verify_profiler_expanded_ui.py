@@ -13,7 +13,7 @@ from PyQt6.QtGui import QFont, QFontDatabase
 from PyQt6.QtWidgets import QApplication
 from core.profiling import ProfilerService
 from ui.components.profiler_panel import ProfilerPanel
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 from tests.test_heap_snapshot import json_heap
 from tests.test_profiler_expanded import TSAN
 from tests.test_profiling import FakeDevices

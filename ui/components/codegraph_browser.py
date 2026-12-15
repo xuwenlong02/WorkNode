@@ -1,11 +1,12 @@
 """Project graph exploration, coverage evidence and real MCP interface checks."""
+from ui.i18n import tr
 import json
 from pathlib import Path
 from time import perf_counter
 from datetime import datetime
 
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtWidgets import QWidget, QTableWidgetItem, QPushButton, QProgressBar, QDialog
+from ui.widgets.qt import QWidget, QTableWidgetItem, QPushButton, QProgressBar, QDialog
 from core.context_mirror.codegraph import GraphStore, configured_server, database_path, source_evidence, node_data
 from core.ai_module.mcp.code_analysis.client import run_server
 from ui.components.codegraph_layout import GraphWorkspaceLayout
@@ -45,7 +46,7 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
         self._build_workspace()
         import weakref
         from PyQt6 import sip
-        from ui.theme import on_theme_apply
+        from ui.widgets.theme import on_theme_apply
         reference = weakref.ref(self)
         def repaint_dependencies(theme):
             widget = reference()
@@ -67,24 +68,24 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
         self._selected = None
         self._nodes, self._search_nodes, self._edges, self._stats = {}, {}, [], None
         self._last_trace = None
-        self._issue_buttons['call'].setText('未解析调用')
-        self._issue_buttons['inheritance'].setText('未解析继承')
-        self._project_title.setText(Path(project).name if project else '尚未选择项目')
+        self._issue_buttons['call'].setText(tr('未解析调用'))
+        self._issue_buttons['inheritance'].setText(tr('未解析继承'))
+        self._project_title.setText(Path(project).name if project else tr('尚未选择项目'))
         self._project_title.setToolTip(project)
         self._symbols.setRowCount(0)
         self._relations.setRowCount(0)
         self._graph.set_graph_data({}, [])
         self._evidence.clear()
         self._source_view.clear()
-        self._selection_title.setText('选择符号，核对它的理解')
+        self._selection_title.setText(tr('选择符号，核对它的理解'))
         self._selection_meta.clear()
         self._deepen_button.hide()
         self._coverage.clear()
         self._query.clear()
         self._node_type.clear()
-        self._node_type.addItem('全部节点类型', '')
+        self._node_type.addItem(tr('全部节点类型'), '')
         self._edge_type.clear()
-        self._edge_type.addItem('全部关系类型', '')
+        self._edge_type.addItem(tr('全部关系类型'), '')
         self._database.setText(database_path(project) if project else '')
         self._languages.setRowCount(0)
         self._diagnostics.setRowCount(0)
@@ -92,20 +93,20 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
         self._diagnostic_query.clear()
         self._diagnostic_evidence.clear()
         self._gap_source.clear()
-        self._gap_detail.setText('选择一条记录，核对原因与源码。')
+        self._gap_detail.setText(tr('选择一条记录，核对原因与源码。'))
         self._gap_count.clear()
         self._dependency_rows = []
         self._dependency_table.setRowCount(0)
         self._dependency_detail.clear()
-        self._dependency_summary.setText('重建索引后自动核对重点代码的依赖；已有索引可点击“重新核对资料”。')
+        self._dependency_summary.setText(tr('重建索引后自动核对重点代码的依赖；已有索引可点击“重新核对资料”。'))
         self._dependency_query.clear()
         self._tool_schemas = {}
         self._tool_result.clear()
         self._tool_summary.clear()
         self._tool_results_table.setRowCount(0)
         self._tool_display_rows = []
-        self._understanding.setText('重建索引后展示当前项目的实际解析范围。')
-        self._tool_timing.setText('真实 MCP 调用会分别记录服务启动和接口响应时间。')
+        self._understanding.setText(tr('重建索引后展示当前项目的实际解析范围。'))
+        self._tool_timing.setText(tr('真实 MCP 调用会分别记录服务启动和接口响应时间。'))
         for metric in self._metrics.values():
             metric.setText('—')
         self._tool_changed()
@@ -118,10 +119,10 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
 
     def _job(self, work, done, message, synchronize=True):
         if not self.project:
-            self._status.setText('当前没有项目。')
+            self._status.setText(tr('当前没有项目。'))
             return
         if self._busy:
-            self._status.setText('正在处理，请等待当前操作完成。')
+            self._status.setText(tr('正在处理，请等待当前操作完成。'))
             return
         self._set_busy(True)
         generation = self._generation
@@ -172,7 +173,7 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
     def _service(self, rebuild=False, scope=None):
         entry = configured_server(self.project) if self.project else None
         if not entry:
-            self._status.setText('当前没有项目。')
+            self._status.setText(tr('当前没有项目。'))
             return
         project = self.project
         self._database.setText(database_path(project, entry))
@@ -211,7 +212,7 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
         node = self._nodes.get(self._selected) or {}
         relative = node.get('raw', {}).get('boundary_path')
         if not relative:
-            self._status.setText('请先选中一个黑盒模块或黑盒文件。')
+            self._status.setText(tr('请先选中一个黑盒模块或黑盒文件。'))
             return
         from core.context_mirror.codegraph_scope import load_scope
         from core.context_mirror.codegraph_dependency_sources import is_artifact
@@ -221,7 +222,7 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
             self._rebuild(edit_sources=True)
             return
         if is_artifact(self.project, relative, scope):
-            self._status.setText('此目录属于已声明产物。请先调整产物范围，再选择需要深入的源码目录。')
+            self._status.setText(tr('此目录属于已声明产物。请先调整产物范围，再选择需要深入的源码目录。'))
             self._rebuild(edit_sources=True)
             return
         path = (Path(self.project) / relative).resolve()
@@ -256,13 +257,13 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
                 else:
                     self._coverage.setText('旧索引尚未记录重点范围，请重建并选择重点目录。\n' + self._coverage.text())
             else:
-                self._coverage.setText('当前索引尚未包含本地覆盖明细；重建后可查看语言覆盖与未解析记录。')
+                self._coverage.setText(tr('当前索引尚未包含本地覆盖明细；重建后可查看语言覆盖与未解析记录。'))
             self._node_type.clear()
-            self._node_type.addItem('全部节点类型', '')
+            self._node_type.addItem(tr('全部节点类型'), '')
             for kind, count in result['nodes'].items():
                 self._node_type.addItem(f'{kind} ({count})', kind)
             self._edge_type.clear()
-            self._edge_type.addItem('全部关系类型', '')
+            self._edge_type.addItem(tr('全部关系类型'), '')
             for kind, count in result['edges'].items():
                 self._edge_type.addItem(f'{kind} ({count})', kind)
             self._evidence.setPlainText(json.dumps(result, ensure_ascii=False, indent=2))
@@ -283,8 +284,8 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
         languages = extraction.get('languages') or {}
         parsed = sum(row['parsed_files'] for row in languages.values())
         total = sum(row.get('focused_files', row['files']) for row in languages.values())
-        self._metrics['coverage'].setText(f'{parsed}/{total}' if languages else '待重建')
-        self._metrics['coverage'].setToolTip('本地适配器生成语法树的文件数 / 本地重点文件数；黑盒不计入分母，不等于语义完整率，PHP 由上游另行解析')
+        self._metrics['coverage'].setText(f'{parsed}/{total}' if languages else tr('待重建'))
+        self._metrics['coverage'].setToolTip(tr('本地适配器生成语法树的文件数 / 本地重点文件数；黑盒不计入分母，不等于语义完整率，PHP 由上游另行解析'))
         self._languages.setRowCount(len(languages))
         for index, (language, row) in enumerate(sorted(languages.items(), key=lambda item: (-item[1]['parsed_files'], item[0]))):
             for col, value in enumerate([language, row.get('focused_files', row['files']), row.get('blackbox_files', 0), row['parsed_files'], row['symbol_files'], row['symbols'], row['ast_depth']]):
@@ -294,7 +295,7 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
             bar.setRange(0, max(1, count))
             bar.setValue(row['parsed_files'])
             bar.setFormat(f'{row["parsed_files"]} / {count}')
-            bar.setToolTip('生成语法树的文件数 / 扫描文件数')
+            bar.setToolTip(tr('生成语法树的文件数 / 扫描文件数'))
             self._languages.setCellWidget(index, 3, bar)
         inventory_total = sum(row['files'] for row in languages.values())
         if result['nodes'].get('File', 0) > inventory_total and languages:
@@ -364,7 +365,7 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
             self._status.setText(f'解析记录共 {result["total"]} 条，当前展示 {len(result["rows"])} 条。')
             self._gap_source.clear()
             self._diagnostic_evidence.clear()
-            self._gap_detail.setText('选择一条记录，核对原因与源码。')
+            self._gap_detail.setText(tr('选择一条记录，核对原因与源码。'))
             if result['rows']:
                 self._diagnostics.setCurrentCell(0, 0)
         self._job(lambda: store.diagnostics(category, query), done, '正在读取解析记录…')
@@ -402,7 +403,7 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
             return
         store = self._store()
         if not store or not Path(self._database.text()).is_file():
-            self._dependency_summary.setText('尚无索引，请先重建并选择重点目录。')
+            self._dependency_summary.setText(tr('尚无索引，请先重建并选择重点目录。'))
             return
         query, status = self._dependency_query.text().strip(), self._dependency_filter.currentData()
         def done(result):
@@ -442,8 +443,8 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
 
     def _paint_dependency_rows(self, theme=None):
         from PyQt6.QtGui import QBrush, QColor
-        from PyQt6.QtWidgets import QApplication
-        from ui.theme import THEMES
+        from ui.widgets.qt import QApplication
+        from ui.widgets.theme import THEMES
         theme = theme or THEMES['dark' if QApplication.palette().window().color().lightness() < 128 else 'light']
         for index, item in enumerate(self._dependency_rows):
             for column in range(self._dependency_table.columnCount()):
@@ -472,7 +473,7 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
             return
         item = self._dependency_rows[row]
         if not item.get('resolved_file'):
-            self._status.setText('此依赖未建立项目内实现节点，请在右侧核对来源目录、接口资料或标准接口依据。')
+            self._status.setText(tr('此依赖未建立项目内实现节点，请在右侧核对来源目录、接口资料或标准接口依据。'))
             return
         self._query.setText(item['resolved_file'])
         self._node_type.setCurrentIndex(0)
@@ -596,7 +597,7 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
             self._relations.setRowCount(0)
             self._fill_symbols(result['nodes'])
             self._graph.set_graph_data({}, [])
-            self._selection_title.setText('选择符号，查看关系与源码')
+            self._selection_title.setText(tr('选择符号，查看关系与源码'))
             self._selection_meta.clear()
             self._deepen_button.hide()
             self._source_view.clear()
@@ -675,7 +676,7 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
             return
         item = self._tool_display_rows[row]
         if item.get('id') is None or not item.get('qualified_name') or not item.get('type'):
-            self._status.setText('这条结果没有符号 ID，可在协议记录中核对完整数据。')
+            self._status.setText(tr('这条结果没有符号 ID，可在协议记录中核对完整数据。'))
             return
         node = node_data(item)
         self._nodes[node['id']] = node
@@ -747,7 +748,7 @@ class CodeGraphBrowser(GraphWorkspaceLayout, QWidget):
         if self._busy:
             return
         if self._selected is None:
-            self._status.setText('请先选择一个符号。')
+            self._status.setText(tr('请先选择一个符号。'))
             return
         store, selected = self._store(), self._selected
         direction, kind, depth = self._direction.currentData(), self._edge_type.currentData() or '', self._depth.value()

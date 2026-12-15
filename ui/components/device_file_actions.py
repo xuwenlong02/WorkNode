@@ -1,16 +1,17 @@
 """Device-file context menus and dialogs; the panel supplies scoped asynchronous I/O."""
+from ui.i18n import tr
 from pathlib import Path
 import posixpath
 
 from PyQt6.QtCore import QObject, Qt
-from PyQt6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QMessageBox
+from ui.widgets.qt import QApplication, QFileDialog, QInputDialog, QMenu, QMessageBox
 
 from core.devices.files import local_name, topmost_entries
 from core.devices.file_navigation import APPLICATION_BASES
 from core.devices.media_import import PHOTO_IMPORT_ROOT
 from core.devices.media_files import is_media_path
 from ui.components.device_file_preview import DeviceFilePreview, fetch_copy
-from ui.components.file_menu import build_file_menu
+from ui.widgets.file_menu import build_file_menu
 from utils.system_file_open import open_local_file
 
 
@@ -68,7 +69,7 @@ class DeviceFileActions(QObject):
                                             else '上传本机文件到此目录；同名文件覆盖前确认'))
             else:
                 opened = action('打开', lambda: self.open(entry), regular)
-                opened.setToolTip('下载本地副本后，使用系统按后缀名关联的应用打开')
+                opened.setToolTip(tr('下载本地副本后，使用系统按后缀名关联的应用打开'))
                 if posixpath.splitext(entry.path)[1].lower() != '.md':
                     action('内部预览', lambda: self.preview(entry), regular)
         action('保存为…', lambda: self.save(entries), regular and actual)
@@ -100,11 +101,11 @@ class DeviceFileActions(QObject):
         if panel.busy or not panel.device or entry.kind != 'directory':
             return
         if entry.virtual or entry.read_only:
-            panel.status.setText('导航目录或只读目录不能新建文件，请选择可写目录')
+            panel.status.setText(tr('导航目录或只读目录不能新建文件，请选择可写目录'))
             return
         context, device = panel.context(), panel.device
         title = '新建设备目录' if directory else '新建设备文件'
-        name, ok = QInputDialog.getText(panel, title, '名称（单层，不覆盖已有文件）')
+        name, ok = QInputDialog.getText(panel, title, tr('名称（单层，不覆盖已有文件）'))
         if not ok or not name or context != panel.context():
             return
         operation = panel.files.mkdir if directory else panel.files.new_file
@@ -120,7 +121,7 @@ class DeviceFileActions(QObject):
         context, device, files = panel.context(), panel.device, panel.files
         importing = device.platform == 'harmony' and not panel.bundle and entry.path == PHOTO_IMPORT_ROOT
         source, _ = QFileDialog.getOpenFileName(panel,
-            '导入图片或视频到设备相册' if importing else '上传文件到 ' + entry.path, panel.workspace)
+            tr('导入图片或视频到设备相册') if importing else '上传文件到 ' + entry.path, panel.workspace)
         if not source or context != panel.context():
             return
         target = posixpath.join(entry.path, Path(source).name)
@@ -204,18 +205,18 @@ class DeviceFileActions(QObject):
         if not device or panel.busy or not entries:
             return
         if any(e.virtual for e in entries):
-            panel.status.setText('导航目录不能直接保存，请选择实际可访问的子目录')
+            panel.status.setText(tr('导航目录不能直接保存，请选择实际可访问的子目录'))
             return
         context, entries = panel.context(), topmost_entries(entries)
         if len(entries) == 1 and entries[0].kind == 'file':
             entry = entries[0]
-            destination, _ = QFileDialog.getSaveFileName(panel, '保存设备文件',
+            destination, _ = QFileDialog.getSaveFileName(panel, tr('保存设备文件'),
                 str(Path(panel.workspace or str(Path.home())) / local_name(entry.name)))
             if destination and context == panel.context():
                 panel.operate(lambda: files.download(device, entry.path, destination),
                               lambda path: panel.status.setText('已保存：' + path), message='正在保存…')
             return
-        directory = QFileDialog.getExistingDirectory(panel, '选择保存位置（目录保留原层级）', panel.workspace)
+        directory = QFileDialog.getExistingDirectory(panel, tr('选择保存位置（目录保留原层级）'), panel.workspace)
         if not directory or context != panel.context():
             return
         existing = [str(Path(directory) / local_name(e.name)) for e in entries if (Path(directory) / local_name(e.name)).exists()]
@@ -238,14 +239,14 @@ class DeviceFileActions(QObject):
         if not device or panel.busy or not entries:
             return
         if any(e.virtual for e in entries):
-            panel.status.setText('导航目录不能删除')
+            panel.status.setText(tr('导航目录不能删除'))
             return
         if any(e.read_only for e in entries):
-            panel.status.setText('媒体服务只读，不能删除')
+            panel.status.setText(tr('媒体服务只读，不能删除'))
             return
         context, entries = panel.context(), topmost_entries(entries)
         if any(e.path == '/' for e in entries):
-            panel.status.setText('不能删除设备根目录')
+            panel.status.setText(tr('不能删除设备根目录'))
             return
         message = f'删除设备上的 {len(entries)} 项？目录包含全部子项。\n' + '\n'.join(e.path for e in entries[:12])
         if not self._confirm('删除设备文件', message) or context != panel.context():

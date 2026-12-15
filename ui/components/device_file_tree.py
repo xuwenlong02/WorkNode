@@ -1,9 +1,10 @@
 """Lazy directory rows; reconcile listings without destroying expanded children."""
+from ui.i18n import tr
 from datetime import datetime
 from dataclasses import replace
 
 from PyQt6.QtCore import Qt, pyqtSignal, QItemSelectionModel
-from PyQt6.QtWidgets import QAbstractItemView, QHeaderView, QStyle, QTreeWidget, QTreeWidgetItem
+from ui.widgets.qt import QAbstractItemView, QHeaderView, QStyle, QTreeWidget, QTreeWidgetItem
 
 from core.devices.files import DeviceFile
 
@@ -15,7 +16,7 @@ class DeviceFileTree(QTreeWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setHeaderLabels(['名称', '权限', '修改时间', '大小'])
+        self.setHeaderLabels([tr('名称'), tr('权限'), tr('修改时间'), tr('大小')])
         self.setRootIsDecorated(True)
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.setUniformRowHeights(True)

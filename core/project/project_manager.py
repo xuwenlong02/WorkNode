@@ -53,19 +53,9 @@ def _ensure_product_dirs(wb_dir: str) -> None:
         pass
 
 
-# 基目录项目缺省 schedule.md（原始代码目录可能没有 WorkNode 计划，给个起始模板）
-_DEFAULT_SCHEDULE_MD = """# 项目任务计划
-
-## 步骤 1: 了解项目
-@STATUS 未开始
-
-> 该目录已作为独立项目空间打开。请根据实际需求编辑 schedule.md，规划你的工作步骤。
-
-## 步骤 2: 开始工作
-@STATUS 未开始
-
-> 从相关文件入手，逐步推进。
-"""
+def default_schedule():
+    """A notebook starts with the user's ideas, without a prescribed development process."""
+    return '# 我的笔记\n\n写下想法，添加任务，或插入一条可以执行的 Lesson。\n'
 
 
 def _get_claude_cmd() -> list[str]:
@@ -121,10 +111,10 @@ def create_project(
     with open(session_file, "w", encoding="utf-8") as f:
         f.write(session_id)
 
-    # 写入 schedule.md
+    # Keep the user's notebook as written; workflows are an optional project setting.
     schedule_path = os.path.join(wb_dir, "schedule.md")
     with open(schedule_path, "w", encoding="utf-8") as f:
-        f.write(schedule_content)
+        f.write(schedule_content if schedule_content.strip() else default_schedule())
 
     # 异步初始化 Claude 会话
     from config.settings import load_settings
@@ -258,7 +248,7 @@ def ensure_project(
     if not os.path.exists(schedule_path):
         try:
             with open(schedule_path, "w", encoding="utf-8") as f:
-                f.write(_DEFAULT_SCHEDULE_MD)
+                f.write(default_schedule())
         except Exception:
             pass
 
@@ -331,6 +321,14 @@ def load_project(
                 f.write(session_id)
         except Exception:
             pass
+
+    from core.ai_module.ai_config import load_config
+    from core.project.workflow_policy import sync_project_schedule
+    try:
+        sync_project_schedule(schedule_path, load_config(project_dir).project_context)
+    except (OSError, ValueError) as error:
+        if on_log:
+            on_log(f'项目流程未同步到任务树：{error}')
 
     # 确保 output 目录存在
     output_dir = os.path.join(wb_dir, "output")
@@ -426,7 +424,7 @@ def _init_claude_session(
         lines.extend([
             "## WorkNode 标记说明",
             "",
-            "本项目使用 `schedule.md` 管理开发工作流。AI 在协助处理时，请注意以下标记规则：",
+            "本工作空间使用 `schedule.md` 保存笔记、任务和可执行经验。AI 在协助处理时，请注意以下标记规则：",
             "",
             "| 标记 | 含义 | 处理方式 |",
             "|---|---|---|",

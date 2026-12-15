@@ -1,9 +1,10 @@
 """Keep wireless connection progress and its verified outcome in the dialog."""
+from ui.i18n import tr
 import threading
 import uuid
 
 from PyQt6.QtCore import QSignalBlocker, pyqtSignal
-from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QLabel, QComboBox, QLineEdit,
+from ui.widgets.qt import (QDialog, QVBoxLayout, QLabel, QComboBox, QLineEdit,
                              QDialogButtonBox, QProgressBar, QPlainTextEdit, QWidget, QFormLayout)
 
 from core.devices import get_device_service
@@ -30,26 +31,26 @@ class DeviceConnectDialog(QDialog):
         self._revision = 0
         self._verified = False
         self._paired_endpoint = ''
-        self.setWindowTitle('连接与配对设备')
+        self.setWindowTitle(tr('连接与配对设备'))
         self.resize(560, 620)
         layout = QVBoxLayout(self)
         layout.setSpacing(8)
-        layout.addWidget(QLabel('设备平台'))
+        layout.addWidget(QLabel(tr('设备平台')))
         self.platform = QComboBox()
         self.platform.addItem('HarmonyOS / OpenHarmony', 'harmony')
         self.platform.addItem('Android', 'android')
         layout.addWidget(self.platform)
         self.address = QLineEdit()
-        self.address.setPlaceholderText('例如 192.168.1.100:33449')
+        self.address.setPlaceholderText(tr('例如 192.168.1.100:33449'))
         self.pairing = DevicePairingWidget(self.address)
         layout.addWidget(self.pairing)
         self.connect_address_row = QWidget()
         form = QFormLayout(self.connect_address_row)
         form.setContentsMargins(0, 0, 0, 0)
         self.connect_address = QLineEdit()
-        self.connect_address.setPlaceholderText('可留空，配对后自动发现；或填写无线调试主页的 IP:端口')
-        self.connect_address.setAccessibleName('配对后的连接地址')
-        form.addRow('连接地址（可选）', self.connect_address)
+        self.connect_address.setPlaceholderText(tr('可留空，配对后自动发现；或填写无线调试主页的 IP:端口'))
+        self.connect_address.setAccessibleName(tr('配对后的连接地址'))
+        form.addRow(tr('连接地址（可选）'), self.connect_address)
         layout.addWidget(self.connect_address_row)
         if device:
             self.platform.setCurrentIndex(self.platform.findData(device.platform))
@@ -63,7 +64,7 @@ class DeviceConnectDialog(QDialog):
         self.status = QPlainTextEdit('等待连接')
         self.status.setObjectName('deviceConnectionStatus')
         self.status.setReadOnly(True)
-        self.status.setAccessibleName('设备连接状态')
+        self.status.setAccessibleName(tr('设备连接状态'))
         self.status.setFixedHeight(80)
         layout.addWidget(self.status)
         self.progress = QProgressBar()
@@ -72,15 +73,15 @@ class DeviceConnectDialog(QDialog):
         self.progress.setTextVisible(False)
         self.progress.hide()
         layout.addWidget(self.progress)
-        self.recovery_note = QLabel('重启 HDC 会断开本机所有 HarmonyOS 连接（包括其他工具）；请先停止投屏、终端、录屏及文件传输。仅点击恢复按钮时执行。')
+        self.recovery_note = QLabel(tr('重启 HDC 会断开本机所有 HarmonyOS 连接（包括其他工具）；请先停止投屏、终端、录屏及文件传输。仅点击恢复按钮时执行。'))
         self.recovery_note.setWordWrap(True)
         layout.addWidget(self.recovery_note)
         self.buttons = QDialogButtonBox()
-        self.recover_button = self.buttons.addButton('重启 HDC 并重连', QDialogButtonBox.ButtonRole.ActionRole)
+        self.recover_button = self.buttons.addButton(tr('重启 HDC 并重连'), QDialogButtonBox.ButtonRole.ActionRole)
         self.recover_button.setAutoDefault(False)
-        self.connect_button = self.buttons.addButton('连接', QDialogButtonBox.ButtonRole.ActionRole)
+        self.connect_button = self.buttons.addButton(tr('连接'), QDialogButtonBox.ButtonRole.ActionRole)
         self.connect_button.setMinimumWidth(self.fontMetrics().horizontalAdvance('连接已配对设备') + 32)
-        self.close_button = self.buttons.addButton('关闭', QDialogButtonBox.ButtonRole.RejectRole)
+        self.close_button = self.buttons.addButton(tr('关闭'), QDialogButtonBox.ButtonRole.RejectRole)
         self.connect_button.setDefault(True)
         self.connect_button.clicked.connect(lambda: self._start(False))
         self.recover_button.clicked.connect(lambda: self._start(True))
@@ -127,7 +128,7 @@ class DeviceConnectDialog(QDialog):
         self.pairing.set_platform(self.platform.currentData())
         pairing = not harmony and self.pairing.currentIndex() != 0
         self.connect_address_row.setVisible(pairing)
-        self.note.setText('请在设备上开启无线调试，并完成设备端授权。当前 HDC 使用地址连接。'
+        self.note.setText(tr('请在设备上开启无线调试，并完成设备端授权。当前 HDC 使用地址连接。')
                           if harmony else ('配对后自动连接，连接成功后可启动投屏（Android 11+）。' if pairing else
                                            '已配对设备填写连接地址；Android 11+ 也可切换到扫码或验证码配对。'))
         self.recover_button.setVisible(harmony)
@@ -142,8 +143,8 @@ class DeviceConnectDialog(QDialog):
         self.connect_button.setEnabled(not self.busy and not self._closed and not self._verified)
         label = ('连接已配对设备' if self._paired_endpoint else
                  '生成二维码' if self.pairing.currentIndex() == 1 else '配对并连接') if pairing else '连接'
-        self.connect_button.setText('已连接' if self._verified else ('正在处理…' if self.busy else label))
-        self.close_button.setText('取消' if self.busy else '关闭')
+        self.connect_button.setText(tr('已连接') if self._verified else ('正在处理…' if self.busy else label))
+        self.close_button.setText(tr('取消') if self.busy else tr('关闭'))
         self.progress.setVisible(self.busy)
         self.pairing.fit_current()
         self.layout().activate()

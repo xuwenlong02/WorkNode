@@ -3,9 +3,10 @@
 包含文件树、编辑器标签页、AI 联动按钮的完整编辑器面板。
 """
 
+from ui.i18n import tr
 import os
 
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QWidget, QVBoxLayout, QHBoxLayout, QSplitter,
     QTabWidget, QLabel, QToolBar,
     QMessageBox, QMenu, QInputDialog, QTreeWidget, QTreeWidgetItem, QToolButton,
@@ -15,7 +16,7 @@ from PyQt6.QtGui import QAction, QFont, QIcon, QKeySequence, QShortcut
 
 from .editor_widget import EditorWidget
 from .file_tree_widget import FileTreeWidget
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.document_links import bind_preview_links, set_preview_document
 from core.documents.editable_documents import is_editable_document
 from core.documents.working_copy import WorkingCopy, SaveConflict, document_uri, read_revision
@@ -127,12 +128,12 @@ class EditorPanel(QWidget):
         toolbar.setMovable(False)
 
         # 当前文件标签
-        self.file_label = QLabel("未选择文件")
+        self.file_label = QLabel(tr("未选择文件"))
         self.file_label.setStyleSheet("padding: 0 10px;")
         self.file_label.setFont(QFont("Microsoft YaHei", 9))
         toolbar.addWidget(self.file_label)
         tools = QToolButton()
-        tools.setText("编辑 ▾")
+        tools.setText(tr("编辑 ▾"))
         tools.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(tools)
         for title, callback in (("转到行… Ctrl+G", self._goto_line),
@@ -143,7 +144,7 @@ class EditorPanel(QWidget):
                                 ("刷新当前文档", self._refresh_current),
                                 ("Python 文件大纲", self._show_outline)):
             menu.addAction(title).triggered.connect(callback)
-        wrap = menu.addAction("自动换行")
+        wrap = menu.addAction(tr("自动换行"))
         wrap.setCheckable(True)
         wrap.toggled.connect(self._set_word_wrap)
         tools.setMenu(menu)
@@ -187,7 +188,7 @@ class EditorPanel(QWidget):
         editor_layout.setContentsMargins(0, 0, 0, 0)
         editor_layout.addWidget(self.tab_widget, 1)
         self.outline_tree = QTreeWidget()
-        self.outline_tree.setHeaderLabels(["Python 大纲（双击跳转）", "行"])
+        self.outline_tree.setHeaderLabels([tr("Python 大纲（双击跳转）"), tr("行")])
         self.outline_tree.setMaximumHeight(190)
         self.outline_tree.hide()
         self.outline_tree.itemDoubleClicked.connect(self._outline_activated)
@@ -222,7 +223,7 @@ class EditorPanel(QWidget):
         self._goto_shortcut.activated.connect(self._goto_line)
 
         # 窗口过小/过宽时包进垂直滚动区：控件高度不被动拉伸/压扁，过小出垂直滚动条
-        from ui.components.scroll_wrap import wrap_scroll
+        from ui.widgets.scroll_wrap import wrap_scroll
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(wrap_scroll(content), 1)
@@ -261,7 +262,7 @@ class EditorPanel(QWidget):
             content = document.text
             line_ending = {"\r\n": "crlf", "\r": "cr"}.get(document.eol, "lf")
         except Exception as e:
-            QMessageBox.warning(self, "错误", f"无法读取文件: {e}")
+            QMessageBox.warning(self, tr("错误"), f"无法读取文件: {e}")
             return
 
         # 创建编辑器
@@ -316,7 +317,7 @@ class EditorPanel(QWidget):
                 document.edit(editor.get_content())
             text = document.text
         except Exception as e:
-            QMessageBox.warning(self, "错误", f"无法读取文件: {e}")
+            QMessageBox.warning(self, tr("错误"), f"无法读取文件: {e}")
             return
 
         preview = self._preview_factory()
@@ -353,7 +354,7 @@ class EditorPanel(QWidget):
             self._document_host.file_actions.renamed.connect(lambda _old, _new: self.file_tree.refresh())
             self._document_host.file_actions.deleted.connect(lambda _path: self.file_tree.refresh())
         if self._tab_index_of(self._document_host) < 0:
-            self.tab_widget.addTab(self._document_host, '📎 文档')
+            self.tab_widget.addTab(self._document_host, tr('📎 文档'))
         return self._document_host
 
     def _on_document_active_changed(self, path: str) -> None:
@@ -463,10 +464,10 @@ class EditorPanel(QWidget):
             document.conflicted = True
             self._update_document_tab(path)
             box = QMessageBox(self)
-            box.setWindowTitle("文件已在外部修改")
-            box.setText("磁盘文件与打开时不同，当前编辑已保留。\n可比较两份内容，或通过刷新重新加载磁盘版本。")
-            compare = box.addButton("比较磁盘版本", QMessageBox.ButtonRole.ActionRole)
-            keep_both = box.addButton("另存副本", QMessageBox.ButtonRole.ActionRole)
+            box.setWindowTitle(tr("文件已在外部修改"))
+            box.setText(tr("磁盘文件与打开时不同，当前编辑已保留。\n可比较两份内容，或通过刷新重新加载磁盘版本。"))
+            compare = box.addButton(tr("比较磁盘版本"), QMessageBox.ButtonRole.ActionRole)
+            keep_both = box.addButton(tr("另存副本"), QMessageBox.ButtonRole.ActionRole)
             box.addButton(QMessageBox.StandardButton.Cancel)
             box.exec()
             if box.clickedButton() is compare:
@@ -475,7 +476,7 @@ class EditorPanel(QWidget):
                 self._save_copy(path)
             return False
         except Exception as e:
-            QMessageBox.warning(self, "错误", f"无法保存文件: {e}")
+            QMessageBox.warning(self, tr("错误"), f"无法保存文件: {e}")
             return False
 
         content = document.text.replace("\n", document.eol)
@@ -558,7 +559,7 @@ class EditorPanel(QWidget):
             if self.documents.get(uri) is document:
                 document.conflicted = "SAVE_CONFLICT" in error
                 self._update_document_tab(uri)
-                QMessageBox.warning(self, "远程保存失败（编辑已保留）", error)
+                QMessageBox.warning(self, tr("远程保存失败（编辑已保留）"), error)
         self._remote_workers[key] = run_cpu(lambda: provider.write(uri, data, expected), saved, failed)
         return False  # close must wait for asynchronous save completion
 
@@ -670,13 +671,13 @@ class EditorPanel(QWidget):
             lambda error: self._remote_error("远程刷新失败", error))
 
     def compare_with_disk(self, path: str):
-        from PyQt6.QtWidgets import QDialog
+        from ui.widgets.qt import QDialog
         try:
             disk = WorkingCopy.open(path).text
         except OSError:
             disk = ""
         dialog = QDialog(self)
-        dialog.setWindowTitle("磁盘版本 ↔ 当前编辑（只读比较）")
+        dialog.setWindowTitle(tr("磁盘版本 ↔ 当前编辑（只读比较）"))
         dialog.resize(1000, 680)
         layout = QVBoxLayout(dialog)
         editor = EditorWidget()
@@ -687,17 +688,17 @@ class EditorPanel(QWidget):
     def _save_copy(self, path):
         from core.documents.working_copy import atomic_write
         stem, extension = os.path.splitext(os.path.basename(path))
-        name, ok = QInputDialog.getText(self, "保留两个版本", "副本名称（保存在同一目录）", text=stem + ".worknode-copy" + extension)
+        name, ok = QInputDialog.getText(self, tr("保留两个版本"), tr("副本名称（保存在同一目录）"), text=stem + ".worknode-copy" + extension)
         if not ok or not name:
             return
         if name != os.path.basename(name) or name in {".", ".."}:
-            QMessageBox.warning(self, "副本名称", "请输入文件名。")
+            QMessageBox.warning(self, tr("副本名称"), tr("请输入文件名。"))
             return
         copy_path = os.path.join(os.path.dirname(path), name)
         try:
             atomic_write(copy_path, self.documents[path].encoded(), "missing")
         except OSError as exc:
-            QMessageBox.warning(self, "副本保存失败", str(exc))
+            QMessageBox.warning(self, tr("副本保存失败"), str(exc))
             return
         self.open_file(copy_path)
 
@@ -713,7 +714,7 @@ class EditorPanel(QWidget):
             if not document or not document.dirty:
                 continue
             choice = QMessageBox.question(
-                self, "未保存的修改", f"保存 {os.path.basename(path)} 的修改？",
+                self, tr("未保存的修改"), f"保存 {os.path.basename(path)} 的修改？",
                 QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
                 | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Save)
             if choice == QMessageBox.StandardButton.Cancel:
@@ -740,14 +741,14 @@ class EditorPanel(QWidget):
     # ---------- 内部方法 ----------
 
     def _build_tab_context_menu(self, widget):
-        from PyQt6.QtWidgets import QApplication
+        from ui.widgets.qt import QApplication
         host = self._document_host
         if host is not None and widget is host:
             # 文档宿主标签用自己的菜单（保存/重载按 FileEditorHost 语义，含只读 PDF 置灰）
             path = host.current_path
             if not path:
                 menu = QMenu(self)
-                menu.addAction('（未打开文档）').setEnabled(False)
+                menu.addAction(tr('（未打开文档）')).setEnabled(False)
                 return menu
             return host.build_file_menu(path, parent=self, widget=host.tab_widget.currentWidget())
         path = self._tab_path(widget)
@@ -759,12 +760,12 @@ class EditorPanel(QWidget):
                                                   reload=lambda: self._reload_tab(widget))
             for action in menu.actions():
                 if action.objectName() == 'reload_file':
-                    action.setText('🔄 重新加载')
+                    action.setText(tr('🔄 重新加载'))
                 elif action.objectName() == 'save_file':
                     action.setEnabled(path in self._open_files)
             return menu
         # Unsupported provider operations stay disabled in the same menu layout.
-        from ui.components.file_menu import build_file_menu
+        from ui.widgets.file_menu import build_file_menu
         menu = build_file_menu(parent=self, is_dir=False, previewable=path.lower().endswith('.md'), callbacks={
             'save': save if path in self._open_files else None,
             'copy_path': (lambda: QApplication.clipboard().setText(path)) if path else None,
@@ -772,7 +773,7 @@ class EditorPanel(QWidget):
         })
         for action in menu.actions():
             if action.objectName() == 'reload_file':
-                action.setText('🔄 重新加载')
+                action.setText(tr('🔄 重新加载'))
         return menu
 
     def _get_current_editor(self) -> EditorWidget | None:
@@ -858,7 +859,7 @@ class EditorPanel(QWidget):
         # Inline previews may have an active edit which has not reached Python yet.
         if dirty or preview is not None:
             ret = QMessageBox.question(
-                self, "重新加载",
+                self, tr("重新加载"),
                 f"重新加载 {os.path.basename(path)} 将丢弃尚未保存的编辑。\n是否继续？",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No)
@@ -1013,7 +1014,7 @@ class EditorPanel(QWidget):
     def _goto_line(self):
         editor = self._get_current_editor()
         if editor:
-            line, ok = QInputDialog.getInt(self, "转到行", "行号", 1, 1, max(1, editor.get_content().count("\n") + 1))
+            line, ok = QInputDialog.getInt(self, tr("转到行"), tr("行号"), 1, 1, max(1, editor.get_content().count("\n") + 1))
             if ok:
                 editor.go_to(line)
 

@@ -1,8 +1,12 @@
 """Parameter settings and content editing for an existing fence plugin."""
+from ui.i18n import tr
 from dataclasses import dataclass
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (
+from ui.widgets.buttons import set_primary
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.line_items_editor import LineItemsEditor
+from ui.widgets.qt import (
     QComboBox, QDialog, QDialogButtonBox, QLabel, QLineEdit, QPlainTextEdit,
     QPushButton, QScrollArea, QTabWidget, QVBoxLayout, QWidget,
 )
@@ -162,7 +166,7 @@ class PluginEditDialog(QDialog):
                         value = directions[-1][2].upper()
                 self._add_parameter(form, field, value)
         if not self.fields:
-            form.addWidget(QLabel('此插件没有可设置的参数，可在“内容”中修改正文。'))
+            form.addWidget(QLabel(tr('此插件没有可设置的参数，可在“内容”中修改正文。')))
         self.content_settings = None
         content_error = ''
         if content_parameter_names(self.plugin_name):
@@ -174,27 +178,28 @@ class PluginEditDialog(QDialog):
                 form.addWidget(self.content_settings)
             except ValueError as exc:
                 content_error = '正文参数暂时无法读取：' + str(exc) + '。请在围栏正文中修正，保存后重新打开设置。'
-            self.resize(820, 820)
+            available = self.screen().availableGeometry()
+            self.resize(min(820, available.width()), min(820, available.height() - 48))
         form.addStretch()
         scroll = self.settings_scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         scroll.setWidget(host)
-        self.tabs.addTab(scroll, '参数设置')
+        self.tabs.addTab(scroll, tr('参数设置'))
         self.body_edit = QPlainTextEdit(plugin_body(raw))
         self.body_edit.setMinimumHeight(160)
-        self.body_edit.setPlaceholderText('插件正文，支持 Markdown 和嵌套围栏')
+        self.body_edit.setPlaceholderText(tr('插件正文，支持 Markdown 和嵌套围栏'))
         if self.plugin_name == 'loopref':
-            self.body_edit.setPlaceholderText('本次补充目标，追加到模板提示词；留空沿用模板。执行节点在 AI 配置中统一编排。')
-        self.tabs.addTab(self.body_edit, '围栏正文' if self.plugin_name == 'loop' else '内容')
+            self.body_edit.setPlaceholderText(tr('本次补充目标，追加到模板提示词；留空沿用模板。执行节点在 AI 配置中统一编排。'))
+        self.tabs.addTab(self.body_edit, tr('围栏正文') if self.plugin_name == 'loop' else tr('内容'))
         self.tabs.setCurrentIndex(1 if content_error or (edit_content and section != 'prompt') else 0)
         layout.addWidget(self.tabs, 1)
         if self.plugin_name == 'web':
             # 标签栏右上角常驻「🧪 测试请求」：按当前输入（含没保存的改动）真发一次，结果占「测试结果」页
-            self.test_btn = QPushButton('🧪 测试请求')
+            self.test_btn = QPushButton(tr('🧪 测试请求'))
             self.test_btn.setMinimumHeight(32)
             self.test_btn.setToolTip(
-                '按当前填的参数真发一次，结果显示在「测试结果」页（不会保存修改；POST 等会真的执行）')
+                tr('按当前填的参数真发一次，结果显示在「测试结果」页（不会保存修改；POST 等会真的执行）'))
             self.test_btn.clicked.connect(self._test_request)
             self.tabs.setCornerWidget(self.test_btn, Qt.Corner.TopRightCorner)
             for widget in self.inputs.values():
@@ -206,9 +211,9 @@ class PluginEditDialog(QDialog):
         layout.addWidget(self.error)
         self.tabs.currentChanged.connect(self._content_tab_changed)
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
-        self.buttons.button(QDialogButtonBox.StandardButton.Save).setText('保存修改')
-        self.buttons.button(QDialogButtonBox.StandardButton.Save).setObjectName('primaryBtn')
-        self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText('取消')
+        self.buttons.button(QDialogButtonBox.StandardButton.Save).setText(tr('保存修改'))
+        set_primary(self.buttons.button(QDialogButtonBox.StandardButton.Save))
+        self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr('取消'))
         for button in self.buttons.buttons():
             button.setMinimumHeight(32)
         self.buttons.accepted.connect(self.save)
@@ -237,7 +242,11 @@ class PluginEditDialog(QDialog):
         label = QLabel(field.label + ('（必填）' if field.required else ''))
         label.setTextFormat(Qt.TextFormat.PlainText)
         form.addWidget(label)
-        widget = self._make_input(field, value)
+        if self.plugin_name == 'loopref' and field.key == 'items':
+            widget = LineItemsEditor(placeholder=field.placeholder)
+            self._set_input_value(widget, value)
+        else:
+            widget = self._make_input(field, value)
         widget.setObjectName('pluginParameter_' + field.key)
         label.setBuddy(widget)
         self.inputs[field.key] = widget
@@ -312,7 +321,7 @@ class PluginEditDialog(QDialog):
     def _make_input(field, value):
         choices = field.choices or ((True, False) if isinstance(value, bool) else ())
         if choices:
-            widget = QComboBox()
+            widget = ChoiceBox()
             widget.addItem(field.placeholder or '默认（不设置）', None)
             for choice in choices:
                 label = dict(field.choice_labels).get(choice, ('是' if choice else '否') if isinstance(choice, bool) else choice)
@@ -337,7 +346,7 @@ class PluginEditDialog(QDialog):
     def _set_input_value(widget, value):
         if isinstance(widget, QComboBox):
             widget.setCurrentIndex(max(0, widget.findData(value)))
-        elif isinstance(widget, QPlainTextEdit):
+        elif isinstance(widget, (QPlainTextEdit, LineItemsEditor)):
             widget.setPlainText('\n'.join(value) if isinstance(value, list) else str(value or ''))
         else:
             widget.setText(str(value) if value is not None else '')
@@ -346,7 +355,7 @@ class PluginEditDialog(QDialog):
     def _input_value(widget):
         if isinstance(widget, QComboBox):
             return widget.currentData()
-        if isinstance(widget, QPlainTextEdit):
+        if isinstance(widget, (QPlainTextEdit, LineItemsEditor)):
             return widget.toPlainText()
         return widget.text()
 
@@ -360,7 +369,7 @@ class PluginEditDialog(QDialog):
             value = self._input_value(widget)
             if value == self.initial[key]:
                 continue
-            if isinstance(widget, QPlainTextEdit):
+            if isinstance(widget, (QPlainTextEdit, LineItemsEditor)):
                 value = [line for line in value.splitlines() if line.strip()]
             if value is None or value == '' or value == []:
                 params.pop(key, None)
@@ -420,11 +429,11 @@ class PluginEditDialog(QDialog):
             tester = self._tester = self._tester_factory(self)
             tester.busy_changed.connect(self._test_busy)
             tester.layout().setContentsMargins(12, 12, 12, 12)
-            self.tabs.addTab(tester, '测试结果')
+            self.tabs.addTab(tester, tr('测试结果'))
         return self._tester
 
     def _test_busy(self, busy):
-        self.test_btn.setText('⏹ 停止' if busy else '🧪 测试请求')
+        self.test_btn.setText(tr('⏹ 停止') if busy else tr('🧪 测试请求'))
 
     def done(self, result):
         if self._tester is not None:

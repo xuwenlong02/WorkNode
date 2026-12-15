@@ -18,7 +18,7 @@ from core.devices import get_device_service
 from core.devices.files import DeviceFiles
 from ui.components.device_file_locations import DeviceFileLocations
 from ui.components.device_files_panel import DeviceFilesPanel
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 OUTPUT = ROOT / 'docs/validation/device-assistants'
 

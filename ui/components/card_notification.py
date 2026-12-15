@@ -21,14 +21,15 @@
 
 from __future__ import annotations
 
+from ui.i18n import tr
 import math
 
 from PyQt6.QtCore import QSize, Qt, QTimer
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
 )
 
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.document_links import bind_preview_links
 from ui.components.notification_placement import bottom_right_position, fit_size
 
@@ -83,7 +84,7 @@ class CardNotificationWindow(QWidget):
         bar = QHBoxLayout()
         bar.setContentsMargins(12, 8, 8, 8)
         bar.setSpacing(6)
-        self._title_label = QLabel("🤖 AI 需要您的确认")
+        self._title_label = QLabel(tr("🤖 AI 需要您的确认"))
         self._title_label.setStyleSheet("color: #ffffff; font-size: 12px; font-weight: bold;")
         bar.addWidget(self._title_label, 1)
         close_btn = QPushButton("✕")
@@ -112,13 +113,13 @@ class CardNotificationWindow(QWidget):
 
     def show_ask_user(self, question_id: str, payload: dict) -> None:
         """追加渲染一条 AI 提问卡片并弹到屏幕右下角。"""
-        self._title_label.setText("🤖 AI 提问")
+        self._title_label.setText(tr("🤖 AI 提问"))
         self._preview.append_ask_user(question_id, payload)
         self._show()
 
     def show_permission(self, request_id: str, payload: dict) -> None:
         """追加渲染一条权限确认卡片并弹到屏幕右下角。"""
-        self._title_label.setText("🔐 权限请求")
+        self._title_label.setText(tr("🔐 权限请求"))
         self._preview.append_permission(request_id, payload)
         self._show()
 

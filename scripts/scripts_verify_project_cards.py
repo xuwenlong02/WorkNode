@@ -318,7 +318,7 @@ def main() -> int:
           card_b._progress.text() == "3/5" and card_b._bar.value() == 3
           and card_b._bar.maximum() == 5,
           (card_b._progress.text(), card_b._bar.value(), card_b._bar.maximum()))
-    from ui.theme import project_icon_stylesheet
+    from ui.widgets.theme import project_icon_stylesheet
     check("2q 图标样式 = 稳定渐变（同名同、异名异、含 qlineargradient）",
           "qlineargradient" in project_icon_stylesheet("alpha")
           and project_icon_stylesheet("alpha") == project_icon_stylesheet("alpha")
@@ -484,7 +484,7 @@ def main() -> int:
 
     mw = read_src("ui/main_window.py")
     check("4a Tab 标题已改「🏠 首页」",
-          'addTab(self.project_picker, "🏠 首页")' in mw)
+          'addTab(self.project_picker, tr("🏠 首页"))' in mw)
     check("4b 旧标题不在 addTab 行",
           'addTab(self.project_picker, "📁 项目")' not in mw)
     pk = read_src("ui/project_picker.py")

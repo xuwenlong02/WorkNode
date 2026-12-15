@@ -7,12 +7,13 @@
   复制与打开动作的日志经 ``log_signal`` 上抛，宿主接 Log Dock。
 """
 
+from ui.i18n import tr
 import webbrowser
 from typing import Optional
 
 from PyQt6.QtCore import Qt, pyqtSignal, QAbstractTableModel, QModelIndex
 from PyQt6.QtGui import QColor, QFont, QKeySequence, QShortcut
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QAbstractItemView,
     QApplication,
     QHBoxLayout,
@@ -151,7 +152,7 @@ class PRTableView(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
-        layout.addWidget(QLabel("PR 列表"))
+        layout.addWidget(QLabel(tr("PR 列表")))
 
         self.table = QTableView()
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -185,10 +186,10 @@ class PRTableView(QWidget):
         # 底部操作栏
         bottom_layout = QHBoxLayout()
         bottom_layout.setSpacing(8)
-        self.copy_btn = QPushButton("📋 复制选中行")
+        self.copy_btn = QPushButton(tr("📋 复制选中行"))
         self.copy_btn.clicked.connect(self._copy_selected)
         bottom_layout.addWidget(self.copy_btn)
-        self.copy_all_btn = QPushButton("📋 复制全部")
+        self.copy_all_btn = QPushButton(tr("📋 复制全部"))
         self.copy_all_btn.clicked.connect(self._copy_all)
         bottom_layout.addWidget(self.copy_all_btn)
         bottom_layout.addStretch()
@@ -238,11 +239,11 @@ class PRTableView(QWidget):
         cell_text = self._model.data(index, Qt.ItemDataRole.DisplayRole) or ""
 
         menu = QMenu(self.table)
-        act_copy_cell = menu.addAction("复制单元格") if cell_text else None
-        act_copy_row = menu.addAction("复制整行")
+        act_copy_cell = menu.addAction(tr("复制单元格")) if cell_text else None
+        act_copy_row = menu.addAction(tr("复制整行"))
         menu.addSeparator()
-        act_copy_url = menu.addAction("复制 PR 地址") if pr.url else None
-        act_open = menu.addAction("在浏览器打开") if pr.url else None
+        act_copy_url = menu.addAction(tr("复制 PR 地址")) if pr.url else None
+        act_open = menu.addAction(tr("在浏览器打开")) if pr.url else None
 
         action = menu.exec(self.table.viewport().mapToGlobal(pos))
 
@@ -271,7 +272,7 @@ class PRTableView(QWidget):
             selected_rows.add(index.row())
 
         if not selected_rows:
-            QMessageBox.information(self, "提示", "请先选择要复制的行")
+            QMessageBox.information(self, tr("提示"), tr("请先选择要复制的行"))
             return
 
         lines = []
@@ -284,7 +285,7 @@ class PRTableView(QWidget):
     def _copy_all(self) -> None:
         """复制所有 PR 信息到剪贴板"""
         if not self._model._prs:
-            QMessageBox.information(self, "提示", "当前没有可复制的 PR 信息")
+            QMessageBox.information(self, tr("提示"), tr("当前没有可复制的 PR 信息"))
             return
 
         lines = []

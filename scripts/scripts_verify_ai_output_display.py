@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from PyQt6.QtCore import QUrl
 
-import ui.markdown_preview as mdp
+import ui.widgets.markdown_preview as mdp
 
 
 class FakeSignal:

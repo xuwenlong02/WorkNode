@@ -1,9 +1,10 @@
 """Configure arbitrary shell executables without adding a terminal strategy."""
+from ui.i18n import tr
 import json
 import uuid
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
     QHBoxLayout, QLabel, QLineEdit, QListWidget, QMessageBox,
     QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
@@ -15,12 +16,12 @@ from core.terminal.profiles import profile_from_dict, profile_to_dict
 class TerminalProfilesDialog(QDialog):
     def __init__(self, profiles, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("自定义终端")
+        self.setWindowTitle(tr("自定义终端"))
         self.resize(660, 500)
         self.profiles = [dict(item) for item in profiles]
         self._selected = -1
         layout = QVBoxLayout(self)
-        note = QLabel("已安装的常见终端会自动显示在 ➕ 菜单。此处可添加其他终端，保存后新建标签即可使用。")
+        note = QLabel(tr("已安装的常见终端会自动显示在 ➕ 菜单。此处可添加其他终端，保存后新建标签即可使用。"))
         note.setWordWrap(True)
         layout.addWidget(note)
         body = QHBoxLayout()
@@ -31,8 +32,8 @@ class TerminalProfilesDialog(QDialog):
         left.addWidget(self.list)
         actions = QHBoxLayout()
         left.addLayout(actions)
-        add = QPushButton("新增")
-        remove = QPushButton("删除")
+        add = QPushButton(tr("新增"))
+        remove = QPushButton(tr("删除"))
         actions.addWidget(add)
         actions.addWidget(remove)
         add.clicked.connect(self._add)
@@ -45,27 +46,27 @@ class TerminalProfilesDialog(QDialog):
         self.path = QLineEdit()
         picker = QHBoxLayout()
         picker.addWidget(self.path)
-        browse = QPushButton("浏览…")
+        browse = QPushButton(tr("浏览…"))
         picker.addWidget(browse)
         browse.clicked.connect(self._browse)
         self.args = QPlainTextEdit()
-        self.args.setPlaceholderText("每行一个参数，例如：\n--login\n-i")
+        self.args.setPlaceholderText(tr("每行一个参数，例如：\n--login\n-i"))
         self.args.setMaximumHeight(100)
         self.family = QComboBox()
         for label, value in (("通用", "generic"), ("PowerShell", "powershell"),
                              ("命令提示符", "cmd"), ("Bash / POSIX", "bash"), ("WSL", "wsl")):
             self.family.addItem(label, value)
         self.env = QPlainTextEdit()
-        self.env.setPlaceholderText('{"MY_VAR": "value"}；留空则继承环境')
+        self.env.setPlaceholderText(tr('{"MY_VAR": "value"}；留空则继承环境'))
         self.env.setMaximumHeight(90)
-        fields.addRow("名称", self.name)
-        fields.addRow("可执行文件", picker)
-        fields.addRow("启动参数", self.args)
-        fields.addRow("Shell 类型", self.family)
-        fields.addRow("环境变量（JSON）", self.env)
+        fields.addRow(tr("名称"), self.name)
+        fields.addRow(tr("可执行文件"), picker)
+        fields.addRow(tr("启动参数"), self.args)
+        fields.addRow(tr("Shell 类型"), self.family)
+        fields.addRow(tr("环境变量（JSON）"), self.env)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
-        buttons.button(QDialogButtonBox.StandardButton.Save).setText("保存")
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("取消")
+        buttons.button(QDialogButtonBox.StandardButton.Save).setText(tr("保存"))
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("取消"))
         layout.addWidget(buttons)
         buttons.accepted.connect(self._save)
         buttons.rejected.connect(self.reject)
@@ -115,7 +116,7 @@ class TerminalProfilesDialog(QDialog):
             self._reload(min(row, len(self.profiles) - 1))
 
     def _browse(self):
-        path, _ = QFileDialog.getOpenFileName(self, "选择终端程序", self.path.text(), "程序 (*.exe *.com *.cmd *.bat);;所有文件 (*)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("选择终端程序"), self.path.text(), "程序 (*.exe *.com *.cmd *.bat);;所有文件 (*)")
         if path:
             self.path.setText(path)
 
@@ -130,7 +131,7 @@ class TerminalProfilesDialog(QDialog):
                     raise ValueError("请填写终端名称")
                 result.append(profile_to_dict(profile_from_dict(data)))
         except (ValueError, TypeError) as error:
-            QMessageBox.warning(self, "终端配置有误", f"第 {index + 1} 个终端：{error}")
+            QMessageBox.warning(self, tr("终端配置有误"), f"第 {index + 1} 个终端：{error}")
             return
         self.profiles = result
         self.accept()

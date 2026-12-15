@@ -1,6 +1,7 @@
 """Choose an existing code directory as the new child workspace root."""
+from ui.i18n import tr
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QFileDialog, QStyle
+from ui.widgets.qt import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QFileDialog, QStyle
 from core.project.subproject import validate_directory
 
 
@@ -8,7 +9,7 @@ class CreateSubprojectDialog(QDialog):
     def __init__(self, parent_dir, task_title, whole_project=False, parent=None):
         super().__init__(parent)
         self.parent_dir = parent_dir
-        self.setWindowTitle('创建子项目')
+        self.setWindowTitle(tr('创建子项目'))
         self.resize(720, 260)
         layout = QVBoxLayout(self)
         scope = '整份任务计划' if whole_project else '当前任务及全部下级任务'
@@ -19,12 +20,12 @@ class CreateSubprojectDialog(QDialog):
         hint.setTextFormat(Qt.TextFormat.PlainText)
         hint.setWordWrap(True)
         layout.addWidget(hint)
-        layout.addWidget(QLabel('子项目基准目录'))
+        layout.addWidget(QLabel(tr('子项目基准目录')))
         row = QHBoxLayout()
         self.directory_edit = QLineEdit()
-        self.directory_edit.setPlaceholderText('选择存放子项目代码的目录')
+        self.directory_edit.setPlaceholderText(tr('选择存放子项目代码的目录'))
         row.addWidget(self.directory_edit, 1)
-        browse = QPushButton('选择目录')
+        browse = QPushButton(tr('选择目录'))
         browse.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_DirOpenIcon))
         browse.setAutoDefault(False)
         browse.clicked.connect(self._browse)
@@ -47,7 +48,7 @@ class CreateSubprojectDialog(QDialog):
         layout.addLayout(row)
 
     def _browse(self):
-        directory = QFileDialog.getExistingDirectory(self, '选择子项目基准目录', self.directory_edit.text() or self.parent_dir)
+        directory = QFileDialog.getExistingDirectory(self, tr('选择子项目基准目录'), self.directory_edit.text() or self.parent_dir)
         if directory:
             self.directory_edit.setText(directory)
 

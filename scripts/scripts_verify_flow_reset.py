@@ -19,7 +19,7 @@ browser = next((p for p in (
     Path('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'),
 ) if p.exists()), None)
 assert browser, 'Browser required for this regression'
-source = (ROOT / 'ui/markdown_preview.py').read_text(encoding='utf-8')
+source = (ROOT / 'ui/widgets/markdown_preview.py').read_text(encoding='utf-8')
 owner_js = source[source.index('function flowOwner('):source.index('// 输出归属：')]
 popover_js = source[source.index('var flowPopover = null;'):source.index('function onFlowNodeLeave(')]
 page = '''<!doctype html><div class="flow-block" data-flow-name="review" data-flow-task="task-B">

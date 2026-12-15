@@ -1,10 +1,11 @@
 """Owned AI drafting dialog; callbacks cross into Qt and stale runs are ignored."""
+from ui.i18n import tr
 from copy import deepcopy
 import threading
 from uuid import uuid4
 
 from PyQt6.QtCore import Qt,pyqtSignal
-from PyQt6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QFormLayout,QLabel,
+from ui.widgets.qt import (QDialog,QVBoxLayout,QHBoxLayout,QFormLayout,QLabel,
                             QComboBox,QPlainTextEdit,QPushButton)
 
 from core.ai_module import run_ai,request_stop_ai,remove_client
@@ -49,32 +50,32 @@ class AIDraftDialog(QDialog):
         for name in available_providers(config):
             self.provider.addItem(SPECS[name].label, name)
         self.provider.setCurrentIndex(max(0,self.provider.findData(provider)))
-        form.addRow('AI 服务',self.provider)
+        form.addRow(tr('AI 服务'),self.provider)
         self.model_choice = ConfigModelChoice()
-        form.addRow('模型',self.model_choice)
+        form.addRow(tr('模型'),self.model_choice)
         layout.addLayout(form)
         model_row = QHBoxLayout()
         self.model_status = QLabel()
         self.model_status.setWordWrap(True)
         model_row.addWidget(self.model_status,1)
-        self.refresh_models = QPushButton('刷新模型')
+        self.refresh_models = QPushButton(tr('刷新模型'))
         model_row.addWidget(self.refresh_models)
         layout.addLayout(model_row)
-        layout.addWidget(QLabel('补充要求（可选）'))
+        layout.addWidget(QLabel(tr('补充要求（可选）')))
         self.requirements = QPlainTextEdit()
-        self.requirements.setPlaceholderText('输入生成要求…')
+        self.requirements.setPlaceholderText(tr('输入生成要求…'))
         self.requirements.setMaximumHeight(110)
         layout.addWidget(self.requirements)
-        self.status = QLabel('复用所选 AI 服务的项目配置和本机登录，生成后可查看修改。')
+        self.status = QLabel(tr('复用所选 AI 服务的项目配置和本机登录，生成后可查看修改。'))
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         layout.addWidget(self.status,1)
         row = QHBoxLayout()
         row.addStretch()
-        self.cancel_button = QPushButton('取消')
+        self.cancel_button = QPushButton(tr('取消'))
         self.cancel_button.clicked.connect(self.reject)
         row.addWidget(self.cancel_button)
-        self.generate_button = QPushButton('AI 生成')
+        self.generate_button = QPushButton(tr('AI 生成'))
         self.generate_button.clicked.connect(self.start)
         row.addWidget(self.generate_button)
         layout.addLayout(row)
@@ -115,24 +116,24 @@ class AIDraftDialog(QDialog):
             selected = self.model_choice.text()
             self.model_choice.choices = list(choices)
             self.model_choice.setText(selected)
-            self.model_status.setText('' if choices else '未返回模型列表，可使用已配置模型或服务默认模型。')
+            self.model_status.setText('' if choices else tr('未返回模型列表，可使用已配置模型或服务默认模型。'))
             self.refresh_models.setEnabled(self._key is None)
 
     def set_model_catalog_loading(self,provider):
         if provider==self.provider.currentData():
-            self.model_status.setText('正在读取模型列表…')
+            self.model_status.setText(tr('正在读取模型列表…'))
             self.refresh_models.setEnabled(False)
 
     def set_model_catalog_error(self,provider,error):
         if provider==self.provider.currentData():
-            self.model_status.setText('模型列表读取失败，可保留当前模型并生成，或刷新重试。')
+            self.model_status.setText(tr('模型列表读取失败，可保留当前模型并生成，或刷新重试。'))
             self.model_status.setToolTip(error)
             self.refresh_models.setEnabled(self._key is None)
 
     def _set_busy(self,busy):
         for control in (self.provider,self.model_choice,self.requirements,self.generate_button,self.refresh_models,*self.extra_controls):
             control.setEnabled(not busy)
-        self.cancel_button.setText('停止生成并关闭' if busy else '取消')
+        self.cancel_button.setText(tr('停止生成并关闭') if busy else tr('取消'))
 
     def start(self):
         if self._key or self._closed:
@@ -151,7 +152,7 @@ class AIDraftDialog(QDialog):
         self._chunks,self._final,self._error,self._size = [],'','',0
         key = self._key = 'ai-draft:'+uuid4().hex
         self._set_busy(True)
-        self.status.setText('AI 正在生成…')
+        self.status.setText(tr('AI 正在生成…'))
         def emit(kind,*data):
             try:
                 self.arrived.emit((key,kind,data))

@@ -13,7 +13,8 @@ MarkdownPreview / QWebEngine**：渲染重，且 Bash 沙箱 / 离屏环境里 `
 
 from __future__ import annotations
 
-from PyQt6.QtWidgets import (
+from ui.i18n import bind, language, tr
+from ui.widgets.qt import (
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -41,7 +42,7 @@ class PluginTemplatesView(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
 
-        tip = QLabel("右键任务树「🧩 添加插件」插入的就是这些原文（插入后可直接改）。")
+        tip = bind(QLabel(), "右键任务树「🧩 添加插件」插入的就是这些原文（插入后可直接改）。")
         tip.setWordWrap(True)
         lay.addWidget(tip)
 
@@ -50,9 +51,8 @@ class PluginTemplatesView(QWidget):
         self.template_list.setAlternatingRowColors(True)
         self.template_list.setMinimumWidth(240)
         for tpl in TEMPLATES:
-            item = QListWidgetItem(f"{tpl.name} — {tpl.summary}")
+            item = QListWidgetItem()
             item.setData(Qt.ItemDataRole.UserRole, tpl.name)
-            item.setToolTip(tpl.summary)
             self.template_list.addItem(item)
         self.template_list.currentRowChanged.connect(self._on_selection_changed)
         splitter.addWidget(self.template_list)
@@ -74,8 +74,18 @@ class PluginTemplatesView(QWidget):
         splitter.setStretchFactor(1, 1)
         lay.addWidget(splitter, 1)
 
+        language.changed.connect(self._retranslate)
+        self._retranslate()
         if self.template_list.count():
             self.template_list.setCurrentRow(0)
+
+    def _retranslate(self):
+        for row, tpl in enumerate(TEMPLATES):
+            item = self.template_list.item(row)
+            item.setText(f"{tpl.name} — {tr(tpl.summary)}")
+            item.setToolTip(tr(tpl.summary))
+        if self.template_list.currentRow() >= 0:
+            self.summary_label.setText(self.template_list.currentItem().text())
 
     # ---- 公共接口 ----
 
@@ -102,5 +112,5 @@ class PluginTemplatesView(QWidget):
             self.summary_label.setText("")
             self.preview_edit.setPlainText("")
             return
-        self.summary_label.setText(f"{tpl.name} — {tpl.summary}")
+        self.summary_label.setText(self.template_list.currentItem().text())
         self.preview_edit.setPlainText(tpl.fence)

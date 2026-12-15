@@ -12,7 +12,7 @@ from PyQt6.QtCore import QCoreApplication, Qt, QTimer
 QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 from PyQt6.QtWidgets import QApplication
 from ui.preview_link_page import PreviewLinkPage
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.markdown_review import PreviewReview
 
 errors = []

@@ -1,5 +1,5 @@
 """A read-only Markdown preview tab sharing the application's document renderer."""
-from PyQt6.QtWidgets import QLabel, QVBoxLayout
+from ui.widgets.qt import QLabel, QVBoxLayout
 from core.documents.text_files import read_text_file
 from ui.document_links import bind_preview_links, set_preview_document
 from .api import FileEditor
@@ -9,7 +9,7 @@ class MarkdownFilePreview(FileEditor):
     def __init__(self, parent, *, factory=None, project='', open_link=None):
         super().__init__(parent)
         if factory is None:
-            from ui.markdown_preview import MarkdownPreview
+            from ui.widgets.markdown_preview import MarkdownPreview
             factory = MarkdownPreview
         self.preview = factory()
         self.preview.set_project_path(project)

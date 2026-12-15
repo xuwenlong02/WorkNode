@@ -19,7 +19,7 @@ from core.devices import DeviceRef
 from core.devices.controls import Control
 from core.devices.mirroring import Frame, MirrorEvent, MirrorManager
 from ui.device_manager import DeviceManagerPanel
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 
 class NavigationHost(QMainWindow):

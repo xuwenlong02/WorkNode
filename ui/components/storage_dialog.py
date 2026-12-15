@@ -6,10 +6,11 @@
 """
 from __future__ import annotations
 
+from ui.i18n import tr
 import os
 
 from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QAbstractItemView,
     QDialog,
     QHBoxLayout,
@@ -61,7 +62,7 @@ class StorageDialog(QDialog):
         self._busy = False
         self._job = None   # 持有后台任务的信号对象，别让 GC 提前回收
         self._notice = ""  # 清理结果，等重新统计完成后显示
-        self.setWindowTitle("占用与清理 — .worknode")
+        self.setWindowTitle(tr("占用与清理 — .worknode"))
         self.resize(1000, 560)
         self.setMinimumSize(760, 420)
         self._build_ui()
@@ -75,7 +76,7 @@ class StorageDialog(QDialog):
             return
         self._busy = True
         self._sync_buttons()
-        self.status_label.setText("正在统计各项目 .worknode 的占用…")
+        self.status_label.setText(tr("正在统计各项目 .worknode 的占用…"))
         self._progress = _Progress()
         self._progress.step.connect(self._on_scan_progress)
         self._job = self._run(worknode_storage.scan, self._on_scanned, self._on_failed,
@@ -88,7 +89,7 @@ class StorageDialog(QDialog):
             return
         projects = self.selected_projects()
         if not projects:
-            self.status_label.setText("请先勾选要清理的项目。")
+            self.status_label.setText(tr("请先勾选要清理的项目。"))
             return
         keep_days = self.keep_days.value()
         text = f"将永久删除 {len(projects)} 个项目的 AI 辅助文件和临时目录残留"
@@ -101,7 +102,7 @@ class StorageDialog(QDialog):
         if keep_days:
             text += f"\n保留最近 {keep_days} 天内修改的内容。"
         answer = QMessageBox.question(
-            self, "确认清理", text,
+            self, tr("确认清理"), text,
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -197,8 +198,8 @@ class StorageDialog(QDialog):
         root.setContentsMargins(12, 12, 12, 12)
         root.setSpacing(8)
 
-        intro = QLabel("统计每个项目 .worknode 的占用。可清理的是 AI 辅助文件（草稿、命令输出、日志、"
-                       "修改前备份）和续接会话留下的临时目录；会话、输出等运行数据不在这里删除。")
+        intro = QLabel(tr("统计每个项目 .worknode 的占用。可清理的是 AI 辅助文件（草稿、命令输出、日志、"
+                       "修改前备份）和续接会话留下的临时目录；会话、输出等运行数据不在这里删除。"))
         intro.setObjectName("mutedText")
         intro.setWordWrap(True)
         root.addWidget(intro)
@@ -228,15 +229,15 @@ class StorageDialog(QDialog):
         root.addWidget(self.detail_label)
 
         options = QHBoxLayout()
-        options.addWidget(QLabel("保留最近"))
+        options.addWidget(QLabel(tr("保留最近")))
         self.keep_days = QSpinBox()
         self.keep_days.setRange(0, 365)
         self.keep_days.setValue(0)
         self.keep_days.setSuffix(" 天")
-        self.keep_days.setToolTip("0 = 全部删除；大于 0 时保留这段时间内修改过的内容"
-                                  "（AI 可能还在用的草稿、最近的日志）")
+        self.keep_days.setToolTip(tr("0 = 全部删除；大于 0 时保留这段时间内修改过的内容"
+                                  "（AI 可能还在用的草稿、最近的日志）"))
         options.addWidget(self.keep_days)
-        options.addWidget(QLabel("天内修改的内容"))
+        options.addWidget(QLabel(tr("天内修改的内容")))
         options.addStretch()
         root.addLayout(options)
 
@@ -246,12 +247,12 @@ class StorageDialog(QDialog):
         root.addWidget(self.status_label)
 
         buttons = QHBoxLayout()
-        self.refresh_btn = QPushButton("🔄 重新统计")
+        self.refresh_btn = QPushButton(tr("🔄 重新统计"))
         self.refresh_btn.clicked.connect(self.refresh)
-        self.clean_btn = QPushButton("🧹 清理所选")
-        self.clean_btn.setToolTip("删除勾选项目的 AI 辅助文件和临时目录残留（不进回收站）")
+        self.clean_btn = QPushButton(tr("🧹 清理所选"))
+        self.clean_btn.setToolTip(tr("删除勾选项目的 AI 辅助文件和临时目录残留（不进回收站）"))
         self.clean_btn.clicked.connect(self.clean)
-        close_btn = QPushButton("关闭")
+        close_btn = QPushButton(tr("关闭"))
         close_btn.clicked.connect(self.accept)
         buttons.addWidget(self.refresh_btn)
         buttons.addWidget(self.clean_btn)

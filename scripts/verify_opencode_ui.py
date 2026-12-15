@@ -22,7 +22,7 @@ QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 from core.ai_module.model_catalog import ModelChoice
 from ui.ai_config_dialog import AIConfigDialog
 from ui.floating_ai_window import FloatingAIWindow
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 
 def main():

@@ -40,14 +40,69 @@ class ProjectContextUiTests(unittest.TestCase):
             self.dialog.deleteLater()
         self.addCleanup(close)
 
+    def test_settings_navigation_has_separate_rows_and_a_clear_selection(self):
+        from PyQt6.QtGui import QColor
+        from ui.widgets.theme import apply_theme
+
+        nav = self.dialog.nav
+        try:
+            for mode in ('light', 'dark'):
+                theme = apply_theme(self.app, mode, persist=False)
+                nav.resize(130, 560)
+                nav.ensurePolished()
+                nav.doItemsLayout()
+                row = nav.visualItemRect(nav.currentItem())
+                previous = nav.visualItemRect(nav.item(nav.currentRow() - 1))
+                self.assertGreaterEqual(row.height(), 38)
+                self.assertGreaterEqual(row.top() - previous.bottom() - 1, 2)
+                pixmap = nav.viewport().grab()
+                dpr = pixmap.devicePixelRatio()
+                selected = pixmap.toImage().pixelColor(round((row.right() - 14) * dpr), round(row.center().y() * dpr))
+                self.assertEqual(selected, QColor(theme.badge_info_bg))
+                self.assertEqual(nav.currentItem().text(), '项目配置')
+        finally:
+            apply_theme(self.app, 'light', persist=False)
+        nav.setCurrentRow(0)
+        self.assertEqual(self.dialog.stack.currentIndex(), 0)
+
     def test_old_spec_is_preserved_on_the_merged_page(self):
         self.assertEqual(self.dialog.nav.currentItem().text(), '项目配置')
         self.assertEqual(self.dialog.spec_text.toPlainText(), 'Existing AI specification')
         self.assertNotIn('项目规格', self.dialog._pages)
-        self.assertEqual(self.dialog.project_panel.tabs.count(), 5)
+        tabs = self.dialog.project_panel.tabs
+        self.assertEqual(tabs.count(), 6)
+        self.assertEqual(tabs.tabText(5), '开发流程')
+        self.assertIn('自由笔记', self.dialog.project_panel.workflow.summary.text())
         self.assertEqual(self.dialog.project_panel.code_roots.item(0).text(), '.')
         self.assertIn('不限制其他目录的读写权限', self.dialog.project_panel.code_roots.toolTip())
         self.assertFalse(self.dialog._changes.refresh())
+
+    def test_flowchart_save_appends_only_missing_stages_and_notifies_host(self):
+        schedule = self.root / '.worknode/schedule.md'
+        original = '# 需求分析 [已完成]\n需求保留\n## 确认接口\n旧内容\n'
+        schedule.write_bytes(original.encode())
+        flow = self.dialog.project_panel.workflow
+        custom = ('```flowchart { name: "我的流程" }\n'
+                  '[] 需求分析: 核对依据\n[] 验收: 确认结果\n'
+                  '需求分析 --> 验收\n验收 -.-> 需求分析\n```')
+        with patch('ui.components.flowchart_editor.FlowchartEditorDialog') as editor:
+            editor.return_value.exec.return_value = QDialog.DialogCode.Accepted
+            editor.return_value.result_fence.return_value = (custom, '')
+            flow._edit_canvas()
+            self.assertTrue(editor.call_args.kwargs['project_policy'])
+        self.assertEqual(schedule.read_bytes(), original.encode())
+        notifications = []
+        self.dialog.project_schedule_changed.connect(lambda: notifications.append(True))
+        self.assertTrue(self.dialog._save_changes())
+        self.assertEqual(load_config(str(self.root)).project_context['workflow'], custom)
+        self.assertEqual(schedule.read_bytes().decode(), original + '\n# 验收 [未开始]\n')
+        self.assertTrue(self.dialog._save_changes())
+        self.assertEqual(notifications, [True])
+        flow.set_draft(custom.replace('-.->', '-->'))
+        with patch('ui.ai_config_dialog.QMessageBox.warning') as warn:
+            self.assertFalse(self.dialog._save_changes())
+        self.assertIn('循环依赖', warn.call_args.args[2])
+        self.assertEqual(load_config(str(self.root)).project_context['workflow'], custom)
 
     def test_directory_and_reference_pickers_start_at_project_root(self):
         panel = self.dialog.project_panel

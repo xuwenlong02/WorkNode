@@ -1,9 +1,11 @@
 """Paste, discover, review and add MCP connections; no server is started here."""
+from ui.i18n import tr
 from copy import deepcopy
 from collections import Counter
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
+from ui.widgets.buttons import set_primary
+from ui.widgets.qt import (QApplication, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
     QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QPlainTextEdit, QPushButton, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget)
 
@@ -22,7 +24,7 @@ def plain_label(text=''):
 class McpSetupDialog(QDialog):
     def __init__(self, parent=None, *, existing=(), entry=None, resolver=None, npm_resolver=None):
         super().__init__(parent)
-        self.setWindowTitle('编辑 MCP' if entry else '添加 MCP')
+        self.setWindowTitle(tr('编辑 MCP') if entry else tr('添加 MCP'))
         self.resize(820,760)
         self.setMinimumSize(650,540)
         self.existing, self.entries = deepcopy(list(existing)), []
@@ -34,11 +36,11 @@ class McpSetupDialog(QDialog):
         self.finished.connect(self._finished)
         layout = QVBoxLayout(self)
         layout.setSpacing(10)
-        self.input_group = QGroupBox('粘贴 MCP 地址、命令、JSON 或 GitHub 项目地址')
+        self.input_group = QGroupBox(tr('粘贴 MCP 地址、命令、JSON 或 GitHub 项目地址'))
         source_layout = QVBoxLayout(self.input_group)
         self.source = QPlainTextEdit()
         self.source.setObjectName('mcpSetupSource')
-        self.source.setPlaceholderText('https://example.com/mcp\nnpx -y 包名 或 npm install -g 包名\n{"mcpServers": { ... }}\nhttps://github.com/owner/repository')
+        self.source.setPlaceholderText(tr('https://example.com/mcp\nnpx -y 包名 或 npm install -g 包名\n{"mcpServers": { ... }}\nhttps://github.com/owner/repository'))
         self.source.setMinimumHeight(80)
         self.source.setMaximumHeight(120)
         self.source.textChanged.connect(self._source_changed)
@@ -50,13 +52,13 @@ class McpSetupDialog(QDialog):
             button.clicked.connect(callback)
             shortcuts.addWidget(button)
         shortcuts.addStretch()
-        self.inspect_button = QPushButton('识别并填入')
-        self.inspect_button.setObjectName('primaryBtn')
+        self.inspect_button = QPushButton(tr('识别并填入'))
+        set_primary(self.inspect_button)
         self.inspect_button.clicked.connect(self.inspect)
         shortcuts.addWidget(self.inspect_button)
         source_layout.addLayout(shortcuts)
         layout.addWidget(self.input_group)
-        self.notice = plain_label('先识别连接信息，再确认名称和参数。')
+        self.notice = plain_label(tr('先识别连接信息，再确认名称和参数。'))
         self.notice.setObjectName('mcpSetupNotice')
         layout.addWidget(self.notice)
         self.review = QSplitter(Qt.Orientation.Horizontal)
@@ -78,7 +80,7 @@ class McpSetupDialog(QDialog):
         form.addRow(self.install_hint)
         self.name = QLineEdit()
         self.name.setObjectName('mcpSetupName')
-        self.name.setPlaceholderText('服务名称，如 my-mcp')
+        self.name.setPlaceholderText(tr('服务名称，如 my-mcp'))
         self.kind = QComboBox()
         for label,value in (('本地启动（stdio）','stdio'),('远程 HTTP','http'),('远程 SSE','sse')):
             self.kind.addItem(label,value)
@@ -88,12 +90,12 @@ class McpSetupDialog(QDialog):
         self.args = McpValueEditor(['启动参数（每行一个参数）'])
         self.env = McpValueEditor(['环境变量名称','值'])
         self.headers = McpValueEditor(['请求头名称','值'])
-        form.addRow('名称',self.name)
-        form.addRow('连接方式',self.kind)
+        form.addRow(tr('名称'),self.name)
+        form.addRow(tr('连接方式'),self.kind)
         form.addRow(self.target_label,self.target)
         form.addRow(self.args)
         self.advanced_button = QToolButton()
-        self.advanced_button.setText('环境变量与请求头')
+        self.advanced_button.setText(tr('环境变量与请求头'))
         self.advanced_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.advanced_button.setArrowType(Qt.ArrowType.RightArrow)
         self.advanced_button.setCheckable(True)
@@ -116,20 +118,20 @@ class McpSetupDialog(QDialog):
         self.review.setSizes([170,610])
         layout.addWidget(self.review,1)
         self.review.hide()
-        layout.addWidget(plain_label('添加后随 AI 配置一起保存；服务在连接测试或 AI 调用时启动。'))
+        layout.addWidget(plain_label(tr('添加后随 AI 配置一起保存；服务在连接测试或 AI 调用时启动。')))
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.add_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-        self.add_button.setText('添加到配置')
-        self.add_button.setObjectName('primaryBtn')
+        self.add_button.setText(tr('添加到配置'))
+        set_primary(self.add_button)
         self.add_button.setEnabled(False)
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText('取消')
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr('取消'))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
         if entry is not None:
             self.input_group.hide()
             self.set_candidates([dict(entry=entry,source='当前配置')])
-            self.add_button.setText('保存修改')
+            self.add_button.setText(tr('保存修改'))
 
     def _finished(self, _):
         self._closed = True
@@ -138,7 +140,7 @@ class McpSetupDialog(QDialog):
     def _source_changed(self):
         self._generation += 1
         self.inspect_button.setEnabled(True)
-        self.inspect_button.setText('读取项目安装信息' if self.source.toPlainText().strip().startswith('https://github.com/') else '识别并填入')
+        self.inspect_button.setText(tr('读取项目安装信息') if self.source.toPlainText().strip().startswith('https://github.com/') else tr('识别并填入'))
         self._candidates, self._selected = [], -1
         self.review.hide()
         self.add_button.setEnabled(False)
@@ -149,7 +151,7 @@ class McpSetupDialog(QDialog):
 
     def read_file(self):
         from pathlib import Path
-        path,_ = QFileDialog.getOpenFileName(self,'读取 MCP 配置','','JSON (*.json);;所有文件 (*)')
+        path,_ = QFileDialog.getOpenFileName(self,tr('读取 MCP 配置'),'','JSON (*.json);;所有文件 (*)')
         if path:
             try:
                 if Path(path).stat().st_size > 1_000_000:
@@ -277,8 +279,8 @@ class McpSetupDialog(QDialog):
         local = self.kind.currentData()=='stdio'
         candidate = self._candidates[self._selected] if self._selected >= 0 else {}
         self.install_hint.set_command(candidate.get('install_command', '') if local else '')
-        self.target_label.setText('启动程序' if local else '服务器地址')
-        self.target.setPlaceholderText('如 npx、uvx、python 或程序完整路径' if local else 'https://example.com/mcp')
+        self.target_label.setText(tr('启动程序') if local else tr('服务器地址'))
+        self.target.setPlaceholderText(tr('如 npx、uvx、python 或程序完整路径') if local else 'https://example.com/mcp')
         self.args.setVisible(local)
         self.env.setVisible(local)
         self.headers.setVisible(not local)
@@ -290,7 +292,7 @@ class McpSetupDialog(QDialog):
     def _update_count(self, *_):
         count = sum(self.choices.item(index).checkState()==Qt.CheckState.Checked for index in range(self.choices.count()))
         self.add_button.setEnabled(count>0)
-        self.add_button.setText('保存修改' if self._editing else (f'添加 {count} 个 MCP' if count>1 else '添加到配置'))
+        self.add_button.setText(tr('保存修改') if self._editing else (f'添加 {count} 个 MCP' if count>1 else '添加到配置'))
 
     def accept(self):
         try:

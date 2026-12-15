@@ -1,9 +1,10 @@
 """Thread-safe, upload-scoped progress; stale workers cannot update a new view."""
+from ui.i18n import tr
 from pathlib import Path
 import uuid
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QLabel, QProgressBar
+from ui.widgets.qt import QWidget, QVBoxLayout, QLabel, QProgressBar
 
 
 def file_size(value):
@@ -46,7 +47,7 @@ class DeviceUploadProgress(QWidget):
         self._transferred = 0
         self.title.setText('正在上传：' + Path(source).name)
         self.title.setToolTip(str(source))
-        self.detail.setText('正在准备上传…')
+        self.detail.setText(tr('正在准备上传…'))
         self.bar.setRange(0, 0)
         self.show()
         def report(value):

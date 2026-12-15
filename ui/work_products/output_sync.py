@@ -11,6 +11,7 @@
 - 记录：每次同步的触发原因和结论追加到 ``<项目>/.worknode/ai_out/products/output-sync.md``，
   「同步记录」窗口读的就是它。
 """
+from ui.i18n import tr
 import os
 from datetime import datetime
 from pathlib import Path
@@ -212,10 +213,10 @@ class OutputSyncController(QObject):
         show() 重新显示（真机诊断：窗口一直是空白）。
         """
         if self._window is None:
-            from PyQt6.QtWidgets import QDialog, QVBoxLayout
-            from ui.markdown_preview import MarkdownPreview
+            from ui.widgets.qt import QDialog, QVBoxLayout
+            from ui.widgets.markdown_preview import MarkdownPreview
             self._window = QDialog(self._host)
-            self._window.setWindowTitle('产出文档同步记录')
+            self._window.setWindowTitle(tr('产出文档同步记录'))
             self._window.resize(820, 600)
             layout = QVBoxLayout(self._window)
             layout.setContentsMargins(8, 8, 8, 8)

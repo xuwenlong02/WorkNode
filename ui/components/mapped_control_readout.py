@@ -1,9 +1,10 @@
 """Read-only device text or image with a local copy action."""
+from ui.i18n import tr
 from dataclasses import dataclass
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QImage, QPixmap
-from PyQt6.QtWidgets import QApplication, QWidget, QLabel, QMenu
+from ui.widgets.qt import QApplication, QWidget, QLabel, QMenu
 
 from ui.components.mapped_input_actions import MappedInputActions
 from ui.components.mapped_text_editor import MappedTextEdit
@@ -19,8 +20,8 @@ class ControlImage(QWidget):
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.actions=MappedInputActions(self,editable=False)
         self.actions.update_state(editable=False,has_text=not self.image.isNull(),composing=False)
-        self.setAccessibleName('只读控件画面')
-        self.setToolTip('此控件没有文字，可复制当前控件画面')
+        self.setAccessibleName(tr('只读控件画面'))
+        self.setToolTip(tr('此控件没有文字，可复制当前控件画面'))
 
     def copy_value(self):
         if not self.image.isNull():
@@ -44,7 +45,7 @@ class ControlImage(QWidget):
 
     def contextMenuEvent(self, event):
         menu=QMenu(self)
-        action=menu.addAction('复制',self.copy_value)
+        action=menu.addAction(tr('复制'),self.copy_value)
         action.setEnabled(not self.image.isNull())
         try:
             menu.exec(event.globalPos())
@@ -64,9 +65,9 @@ class MappedReadout:
         if not control.display_text and frame is not None:
             return cls(control,ControlImage(frame,control,parent))
         editor=MappedTextEdit(parent,editable=False)
-        editor.setAccessibleName('只读控件文字')
-        editor.setToolTip('只读控件 · 复制全部文字')
-        editor.setPlaceholderText('此控件没有可复制的文字')
+        editor.setAccessibleName(tr('只读控件文字'))
+        editor.setToolTip(tr('只读控件 · 复制全部文字'))
+        editor.setPlaceholderText(tr('此控件没有可复制的文字'))
         editor.set_value(control.display_text)
         return cls(control,editor)
 

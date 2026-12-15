@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import ui.markdown_preview as preview_module
+import ui.widgets.markdown_preview as preview_module
 from PyQt6.QtWidgets import QApplication, QDialog, QLineEdit, QListWidget, QMenu, QWidget
 from core.md_plugins.templates import TEMPLATES
 from ui.components.schedule_editor import ScheduleEditor

@@ -13,7 +13,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtWidgets import (
+from ui.i18n import tr
+from ui.widgets.qt import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QTextEdit,
     QLineEdit, QListWidget, QPushButton, QCheckBox, QScrollArea, QWidget,
 )
@@ -47,18 +48,18 @@ class _StringListGroup(QWidget):
         row.addWidget(self._edit)
 
         add_btn = QPushButton("＋")
-        add_btn.setToolTip("添加")
+        add_btn.setToolTip(tr("添加"))
         add_btn.setFixedWidth(32)
         add_btn.clicked.connect(self._on_add)
         row.addWidget(add_btn)
 
         del_btn = QPushButton("－")
-        del_btn.setToolTip("删除选中")
+        del_btn.setToolTip(tr("删除选中"))
         del_btn.setFixedWidth(32)
         del_btn.clicked.connect(self._on_del)
         row.addWidget(del_btn)
 
-        clear_btn = QPushButton("清空")
+        clear_btn = QPushButton(tr("清空"))
         clear_btn.setFixedWidth(48)
         clear_btn.clicked.connect(self._list.clear)
         row.addWidget(clear_btn)
@@ -104,7 +105,7 @@ class CuratedEditorWidget(QWidget):
         form.setSpacing(10)
 
         # 项目规格
-        form.addWidget(QLabel("📐 本次补充规格（不能放宽 AI 配置中的项目固定约束）"))
+        form.addWidget(QLabel(tr("📐 本次补充规格（不能放宽 AI 配置中的项目固定约束）")))
         self._spec_edit = QTextEdit()
         self._spec_edit.setAcceptRichText(False)
         self._spec_edit.setStyleSheet("font-family: Consolas, monospace; font-size: 13px;")
@@ -121,7 +122,7 @@ class CuratedEditorWidget(QWidget):
         form.addWidget(self._lessons)
 
         # 继承结论
-        form.addWidget(QLabel("📄 继承结论（新会话携带的旧结论，仅供背景参考）"))
+        form.addWidget(QLabel(tr("📄 继承结论（新会话携带的旧结论，仅供背景参考）")))
         self._inherit_edit = QTextEdit()
         self._inherit_edit.setAcceptRichText(False)
         self._inherit_edit.setStyleSheet("font-family: Consolas, monospace; font-size: 13px;")
@@ -136,7 +137,7 @@ class CuratedEditorWidget(QWidget):
         form.addWidget(self._in_scope)
 
         # 附加清单报告
-        self._include_report = QCheckBox("把「上下文清单」报告附在 AI 系统提示词里")
+        self._include_report = QCheckBox(tr("把「上下文清单」报告附在 AI 系统提示词里"))
         self._include_report.setChecked(True)
         form.addWidget(self._include_report)
 
@@ -187,7 +188,7 @@ class ContextEditorDialog(QDialog):
 
     def __init__(self, curated: CuratedContext | None, defaults: dict, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("🧭 上下文清单编辑（自行之明）")
+        self.setWindowTitle(tr("🧭 上下文清单编辑（自行之明）"))
         self.resize(620, 680)
 
         self._edited: CuratedContext | None = curated
@@ -196,10 +197,10 @@ class ContextEditorDialog(QDialog):
         root = QVBoxLayout(self)
 
         hint = QLabel(
-            "这里显示「本次 AI 将拥有的上下文」。修改后：\n"
+            tr("这里显示「本次 AI 将拥有的上下文」。修改后：\n"
             "· 【本次生效】只影响本次会话（重启丢失）\n"
             "· 【永久保存】写入 <项目>/.worknode/context.json（AI 每次都会优先读它）\n"
-            "留空 = 从源码重新推导；删空 = 注入时不带该项。"
+            "留空 = 从源码重新推导；删空 = 注入时不带该项。")
         )
         hint.setWordWrap(True)
         hint.setStyleSheet("color: #666; font-size: 12px;")
@@ -215,23 +216,23 @@ class ContextEditorDialog(QDialog):
         btn_row = QHBoxLayout()
         btn_row.setSpacing(8)
 
-        reset_btn = QPushButton("🔄 从源重新提取")
-        reset_btn.setToolTip("丢弃当前编辑，重新用自动推导值填充")
+        reset_btn = QPushButton(tr("🔄 从源重新提取"))
+        reset_btn.setToolTip(tr("丢弃当前编辑，重新用自动推导值填充"))
         reset_btn.clicked.connect(self._form.reset_from_source)
         btn_row.addWidget(reset_btn)
 
         btn_row.addStretch()
 
-        cancel_btn = QPushButton("关闭")
+        cancel_btn = QPushButton(tr("关闭"))
         cancel_btn.clicked.connect(self.reject)
         btn_row.addWidget(cancel_btn)
 
-        temp_btn = QPushButton("▶ 本次生效(临时)")
-        temp_btn.setToolTip("只影响本次会话，不落盘")
+        temp_btn = QPushButton(tr("▶ 本次生效(临时)"))
+        temp_btn.setToolTip(tr("只影响本次会话，不落盘"))
         temp_btn.clicked.connect(lambda: self._finish(False))
         btn_row.addWidget(temp_btn)
 
-        save_btn = QPushButton("💾 永久保存")
+        save_btn = QPushButton(tr("💾 永久保存"))
         save_btn.setStyleSheet("background-color: #3498db; color: white; padding: 4px 12px;")
         save_btn.clicked.connect(lambda: self._finish(True))
         btn_row.addWidget(save_btn)

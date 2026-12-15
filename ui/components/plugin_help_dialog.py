@@ -16,7 +16,7 @@
 场景页 = **源码/渲染双模式**（对齐 ``PluginInsertDialog`` 底部预览的既定
 模式）：源码页是只读 QPlainTextEdit（默认，构造零 WebEngine），渲染页是真正
 的 ``MarkdownPreview``，经 ``preview_factory`` 注入点**惰性创建**——首次切到
-渲染页才建（离屏测试给 Fake 工厂即可）；``from ui.markdown_preview`` 只许
+渲染页才建（离屏测试给 Fake 工厂即可）；``from ui.widgets.markdown_preview`` 只许
 出现在 ``_default_preview`` 工厂体内。「👁 渲染 / 📝 源码」按钮显示**目标
 视图**；渲染页只在可见时才喂 ``set_markdown``。
 
@@ -26,7 +26,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtWidgets import (
+from ui.i18n import tr
+from ui.widgets.qt import (
     QComboBox,
     QDialog,
     QHBoxLayout,
@@ -65,7 +66,7 @@ _BTN_MIN_HEIGHT = 32
 
 def _default_preview():
     """真渲染页的默认工厂（惰性 import：模块加载零 WebEngine 依赖）。"""
-    from ui.markdown_preview import MarkdownPreview
+    from ui.widgets.markdown_preview import MarkdownPreview
     return MarkdownPreview()
 
 
@@ -74,7 +75,7 @@ class PluginHelpDialog(QDialog):
 
     def __init__(self, parent=None, preview_factory=None):
         super().__init__(parent)
-        self.setWindowTitle("围栏插件使用帮助")
+        self.setWindowTitle(tr("围栏插件使用帮助"))
         self.resize(880, 560)
         self.setMinimumSize(640, 420)
         # 渲染页工厂（测试注入点：传 Fake 桩防 WebEngine；渲染页惰性创建）
@@ -97,7 +98,6 @@ class PluginHelpDialog(QDialog):
         self.plugin_list.setMinimumWidth(_LIST_MIN_WIDTH)
         # 行间留隙（用户拍板「行高、间距都要拉大」）：QSS ::item padding 只管
         # 行内高度，相邻行矩形仍紧贴，setSpacing 才是真间隙
-        self.plugin_list.setSpacing(8)
         for tpl in TEMPLATES:
             # 列表只列名称（说明在 tooltip + 右侧详情页，对齐右键子菜单
             # 「菜单标签只有名称」的既定形态）——「名称 — 说明」长文本把
@@ -133,15 +133,15 @@ class PluginHelpDialog(QDialog):
         scene_lay.setContentsMargins(0, 0, 0, 0)
         scene_lay.setSpacing(6)
         head = QHBoxLayout()
-        head.addWidget(QLabel("场景："))
+        head.addWidget(QLabel(tr("场景：")))
         self.scenario_combo = QComboBox()
         self.scenario_combo.setMinimumHeight(_BTN_MIN_HEIGHT)
         self.scenario_combo.currentIndexChanged.connect(self._on_scenario_changed)
         head.addWidget(self.scenario_combo, 1)
         # 按钮显示**目标视图**（对齐 PluginInsertDialog / start_work 惯例）
-        self.scenario_toggle_btn = QPushButton("👁 渲染")
+        self.scenario_toggle_btn = QPushButton(tr("👁 渲染"))
         self.scenario_toggle_btn.setMinimumHeight(_BTN_MIN_HEIGHT)
-        self.scenario_toggle_btn.setToolTip("在场景示例源码与渲染效果之间切换")
+        self.scenario_toggle_btn.setToolTip(tr("在场景示例源码与渲染效果之间切换"))
         self.scenario_toggle_btn.clicked.connect(self._toggle_scenario_view)
         head.addWidget(self.scenario_toggle_btn)
         scene_lay.addLayout(head)
@@ -154,19 +154,19 @@ class PluginHelpDialog(QDialog):
         self._render_placeholder = QWidget()
         self.scenario_stack.addWidget(self._render_placeholder)
         scene_lay.addWidget(self.scenario_stack, 1)
-        self.detail_tabs.addTab(scene_page, "📖 使用场景")
+        self.detail_tabs.addTab(scene_page, tr("📖 使用场景"))
 
         fence_page = QWidget()
         fence_lay = QVBoxLayout(fence_page)
         fence_lay.setContentsMargins(0, 0, 0, 0)
         fence_lay.setSpacing(6)
-        fence_lay.addWidget(QLabel("模板原文（可直接抄写）："))
+        fence_lay.addWidget(QLabel(tr("模板原文（可直接抄写）：")))
         self.fence_edit = QPlainTextEdit()
         self.fence_edit.setReadOnly(True)
         self.fence_edit.setMinimumHeight(_FENCE_MIN_HEIGHT)
         self.fence_edit.setObjectName("pluginHelpFence")
         fence_lay.addWidget(self.fence_edit, 1)
-        self.detail_tabs.addTab(fence_page, "📄 模板原文")
+        self.detail_tabs.addTab(fence_page, tr("📄 模板原文"))
 
         splitter.addWidget(right)
         splitter.setStretchFactor(0, 0)
@@ -175,7 +175,7 @@ class PluginHelpDialog(QDialog):
 
         btn_row = QHBoxLayout()
         btn_row.addStretch()
-        close_btn = QPushButton("关闭")
+        close_btn = QPushButton(tr("关闭"))
         close_btn.setMinimumHeight(_BTN_MIN_HEIGHT)
         close_btn.clicked.connect(self.accept)
         btn_row.addWidget(close_btn)
@@ -285,10 +285,10 @@ class PluginHelpDialog(QDialog):
             # 先切页再喂内容——_push_scenario_preview 以「渲染页可见」为前提
             self.scenario_stack.setCurrentIndex(1)
             self._push_scenario_preview()
-            self.scenario_toggle_btn.setText("📝 源码")
+            self.scenario_toggle_btn.setText(tr("📝 源码"))
         else:
             self.scenario_stack.setCurrentIndex(0)
-            self.scenario_toggle_btn.setText("👁 渲染")
+            self.scenario_toggle_btn.setText(tr("👁 渲染"))
 
     def _ensure_render_page(self) -> None:
         """把占位页换成真渲染页（MarkdownPreview）；已建过则复用不重建。"""

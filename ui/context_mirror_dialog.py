@@ -9,7 +9,8 @@ Token 占用和上下文编辑。代码关系与变更影响统一由 CodeGraphB
 
 from __future__ import annotations
 
-from PyQt6.QtWidgets import (
+from ui.i18n import tr
+from ui.widgets.qt import (
     QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QPlainTextEdit,
     QPushButton, QTabWidget, QWidget, QScrollArea,
 )
@@ -17,7 +18,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 
 from core.context_mirror.snapshot import AIContextSnapshot
 from core.context_mirror.curated import CuratedContext
-from ui.components.scroll_wrap import wrap_scroll
+from ui.widgets.scroll_wrap import wrap_scroll
 from ui.components.context_usage_widget import ContextUsageView
 from ui.components.codegraph_browser import CodeGraphBrowser
 from utils.async_worker import run_cpu
@@ -48,7 +49,7 @@ class ContextMirrorDialog(QDialog):
     def __init__(self, snapshot: AIContextSnapshot, curated: CuratedContext | None,
                  defaults: dict, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("🧭 Context Mirror — 本次将发送给 AI 的完整上下文")
+        self.setWindowTitle(tr("🧭 Context Mirror — 本次将发送给 AI 的完整上下文"))
         # 太窄时「代码图谱」树列 / 配置表单行被挤换行、源码悬停截断 → 放宽并给最小尺寸兜底
         self.resize(1180, 840)
         self.setMinimumSize(980, 640)
@@ -66,8 +67,8 @@ class ContextMirrorDialog(QDialog):
 
         top_row = QHBoxLayout()
         top_row.addStretch()
-        self._recompute_btn = QPushButton("🔄 用当前状态重新计算")
-        self._recompute_btn.setToolTip("重新扫描当前项目/编辑器状态，生成新的「将发送」快照")
+        self._recompute_btn = QPushButton(tr("🔄 用当前状态重新计算"))
+        self._recompute_btn.setToolTip(tr("重新扫描当前项目/编辑器状态，生成新的「将发送」快照"))
         self._recompute_btn.clicked.connect(self.recompute_requested.emit)
         top_row.addWidget(self._recompute_btn)
         top.addLayout(top_row)
@@ -121,7 +122,7 @@ class ContextMirrorDialog(QDialog):
         sy.setContentsMargins(8, 8, 8, 8)
         self._system_edit = _readonly_text(s.system_prompt, 420)
         sy.addWidget(self._system_edit)
-        self._tabs.addTab(self._scroll_tab(sys_w), "🧠 系统提示词")
+        self._tabs.addTab(self._scroll_tab(sys_w), tr("🧠 系统提示词"))
 
         # 2. 配置
         cfg_w = QWidget()
@@ -136,41 +137,41 @@ class ContextMirrorDialog(QDialog):
         def _row(label, val):
             cfg_form.addRow(label, QLabel(str(val) if val not in (None, "") else "—"))
 
-        cfg_form.addRow("模型", QLabel(str(c.get("model") or "—")))
-        cfg_form.addRow("回退模型", QLabel(str(c.get("fallback_model") or "—")))
+        cfg_form.addRow(tr("模型"), QLabel(str(c.get("model") or "—")))
+        cfg_form.addRow(tr("回退模型"), QLabel(str(c.get("fallback_model") or "—")))
         cfg_form.addRow(
-            "上下文窗口",
+            tr("上下文窗口"),
             QLabel(f"{int(c.get('context_window') or s.context_window or DEFAULT_CONTEXT_WINDOW):,} tok"))
-        cfg_form.addRow("工具白名单", QLabel(tools_txt))
-        cfg_form.addRow("禁用工具", QLabel(", ".join(c.get("disallowed_tools") or []) or "—"))
-        cfg_form.addRow("最大轮数", QLabel(str(c.get("max_turns") or "—")))
-        cfg_form.addRow("权限模式", QLabel(str(c.get("permission_mode") or "—")))
-        cfg_form.addRow("思考", QLabel(str(c.get("thinking") or "—")))
+        cfg_form.addRow(tr("工具白名单"), QLabel(tools_txt))
+        cfg_form.addRow(tr("禁用工具"), QLabel(", ".join(c.get("disallowed_tools") or []) or "—"))
+        cfg_form.addRow(tr("最大轮数"), QLabel(str(c.get("max_turns") or "—")))
+        cfg_form.addRow(tr("权限模式"), QLabel(str(c.get("permission_mode") or "—")))
+        cfg_form.addRow(tr("思考"), QLabel(str(c.get("thinking") or "—")))
         cfg_form.addRow("effort", QLabel(str(c.get("effort") or "—")))
-        cfg_form.addRow("思考 token", QLabel(str(c.get("max_thinking_tokens") or "—")))
-        cfg_form.addRow("预算 USD", QLabel(str(c.get("max_budget_usd") or "—")))
-        cfg_form.addRow("输出格式", QLabel(str(c.get("output_format") or "stream-json")))
+        cfg_form.addRow(tr("思考 token"), QLabel(str(c.get("max_thinking_tokens") or "—")))
+        cfg_form.addRow(tr("预算 USD"), QLabel(str(c.get("max_budget_usd") or "—")))
+        cfg_form.addRow(tr("输出格式"), QLabel(str(c.get("output_format") or "stream-json")))
         cfg_form.addRow("init", QLabel(str(c.get("init") or False)))
         cfg_form.addRow("compact", QLabel(str(c.get("compact") or False)))
         cfg_form.addRow("strict", QLabel(str(c.get("strict") or False)))
-        cfg_form.addRow("续对话", QLabel(str(c.get("continue_conversation") or False)))
+        cfg_form.addRow(tr("续对话"), QLabel(str(c.get("continue_conversation") or False)))
         cfg_form.addRow("cwd", QLabel(str(c.get("cwd") or "—")))
         cfg_form.addRow("env", QLabel(str(c.get("env_vars") or "—")))
         cfg_form.addRow("MCP", QLabel("、".join(
             str(x.get("name", x)) for x in (c.get("mcp_servers") or [])) or "—"))
-        cfg_form.addRow("会话存储刷新", QLabel(str(c.get("session_store_flush") or "—")))
+        cfg_form.addRow(tr("会话存储刷新"), QLabel(str(c.get("session_store_flush") or "—")))
         cfg_form.setFieldGrowthPolicy(cfg_form.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         cw.addLayout(cfg_form)
         cw.addStretch()
-        self._tabs.addTab(self._scroll_tab(cfg_w), "⚙️ 配置")
+        self._tabs.addTab(self._scroll_tab(cfg_w), tr("⚙️ 配置"))
 
         # 3. 附加目录 & 技能
         dirs_w = QWidget()
         dw = QVBoxLayout(dirs_w)
         dw.setContentsMargins(8, 8, 8, 8)
-        dw.addWidget(QLabel("附加目录（add_dirs）："))
+        dw.addWidget(QLabel(tr("附加目录（add_dirs）：")))
         dw.addWidget(_readonly_text("\n".join(s.add_dirs) or "—", 80))
-        dw.addWidget(QLabel("技能："))
+        dw.addWidget(QLabel(tr("技能：")))
         try:
             from core.ai_module.skills import get_skill_registry
             names = {x.get("name") for x in get_skill_registry().list_skills()}
@@ -179,15 +180,15 @@ class ContextMirrorDialog(QDialog):
         skill_lines = [f"{sk} {'✅已注册' if sk in names else '⚠️未注册'}" for sk in s.skills] or ["—"]
         dw.addWidget(_readonly_text("\n".join(skill_lines), 80))
         dw.addStretch()
-        self._tabs.addTab(self._scroll_tab(dirs_w), "📎 附加目录 & 技能")
+        self._tabs.addTab(self._scroll_tab(dirs_w), tr("📎 附加目录 & 技能"))
 
         # 4. 技能定义正文
         skill_w = QWidget()
         sw = QVBoxLayout(skill_w)
         sw.setContentsMargins(8, 8, 8, 8)
-        sw.addWidget(QLabel("【技能定义】段（由 SkillRegistry.build_prompt 生成）"))
+        sw.addWidget(QLabel(tr("【技能定义】段（由 SkillRegistry.build_prompt 生成）")))
         sw.addWidget(_readonly_text(s.skill_definition or "（未注入技能）", 420))
-        self._tabs.addTab(self._scroll_tab(skill_w), "🧩 技能定义")
+        self._tabs.addTab(self._scroll_tab(skill_w), tr("🧩 技能定义"))
 
         # 5. 会话续接
         sess_w = QWidget()
@@ -202,28 +203,28 @@ class ContextMirrorDialog(QDialog):
         sess_form.addRow("fork_session", self._fork_label)
         sw.addLayout(sess_form)
         sess_hint = QLabel(
-            "resume 沿用 CLI 的有效会话历史；可能已压缩，并非转录文件全文。\n"
-            "「继承结论（inherited_context）」只携带结论摘要，与 resume 续接历史是两种不同机制。")
+            tr("resume 沿用 CLI 的有效会话历史；可能已压缩，并非转录文件全文。\n"
+            "「继承结论（inherited_context）」只携带结论摘要，与 resume 续接历史是两种不同机制。"))
         sess_hint.setWordWrap(True)
         sess_hint.setStyleSheet("color: #888; font-size: 12px;")
         sw.addWidget(sess_hint)
-        sw.addWidget(QLabel("继承结论（inherited_context）："))
+        sw.addWidget(QLabel(tr("继承结论（inherited_context）：")))
         self._inherited_text = _readonly_text(s.inherited_context or "（无）", 160)
         sw.addWidget(self._inherited_text)
         # —— 按需加载有效历史供查看；不改变 token 估算 ——
         load_row = QHBoxLayout()
-        self._load_session_btn = QPushButton("⏳ 加载有效历史")
+        self._load_session_btn = QPushButton(tr("⏳ 加载有效历史"))
         self._load_session_btn.setToolTip(
-            "读取项目 .worknode/sessions 镜像 / 本地目录里的旧会话消息并展示；\n"
-            "仅供查阅有效历史；展示长度不会覆盖 token 估算。")
+            tr("读取项目 .worknode/sessions 镜像 / 本地目录里的旧会话消息并展示；\n"
+            "仅供查阅有效历史；展示长度不会覆盖 token 估算。"))
         self._load_session_btn.clicked.connect(self._load_session_full)
         load_row.addWidget(self._load_session_btn)
         load_row.addStretch()
         sw.addLayout(load_row)
         self._session_text = _readonly_text("", 220)
-        self._session_text.setPlaceholderText("点击「加载有效历史」查看该会话的历史消息")
+        self._session_text.setPlaceholderText(tr("点击「加载有效历史」查看该会话的历史消息"))
         sw.addWidget(self._session_text, 1)
-        self._tabs.addTab(self._scroll_tab(sess_w), "📚 会话续接")
+        self._tabs.addTab(self._scroll_tab(sess_w), tr("📚 会话续接"))
 
         # 7. Project graph workspace: one navigation shell, no nested legacy graph tabs.
         graph2_w = QWidget()
@@ -231,27 +232,27 @@ class ContextMirrorDialog(QDialog):
         g2.setContentsMargins(8, 8, 8, 8)
         self._codegraph_browser = CodeGraphBrowser(s.project_dir, graph2_w)
         g2.addWidget(self._codegraph_browser, 1)
-        self._tabs.addTab(graph2_w, "🔗 知识图谱 / 代码逻辑图")
+        self._tabs.addTab(graph2_w, tr("🔗 知识图谱 / 代码逻辑图"))
 
         # 8. 上下文各段 token 占用（堆叠横条 + 图例；纯 QtWidgets 无 WebEngine）
         usage_w = QWidget()
         uw = QVBoxLayout(usage_w)
         uw.setContentsMargins(8, 8, 8, 8)
-        hint = QLabel("提示词与有效历史按文本估算，内建 MCP 按本地描述和 Schema 估算。\n"
+        hint = QLabel(tr("提示词与有效历史按文本估算，内建 MCP 按本地描述和 Schema 估算。\n"
                       "CLI/外部工具定义未知时不计入合计；上次请求输入仅作独立参考，不重复相加。\n"
-                      "这些数字不是精确 tokenizer 结果或费用预测；历史可能已被 CLI 压缩，图片成本未计入。")
+                      "这些数字不是精确 tokenizer 结果或费用预测；历史可能已被 CLI 压缩，图片成本未计入。"))
         hint.setWordWrap(True)
         hint.setStyleSheet("color: #888; font-size: 12px;")
         uw.addWidget(hint)
         self._usage_view = ContextUsageView()
-        self._handoff_btn = QPushButton("📦 压缩交接并新建会话")
+        self._handoff_btn = QPushButton(tr("📦 压缩交接并新建会话"))
         self._handoff_btn.clicked.connect(self._prepare_handoff)
         uw.addWidget(self._handoff_btn)
         self._handoff_status = QLabel('')
         self._handoff_status.setWordWrap(True)
         uw.addWidget(self._handoff_status)
         uw.addWidget(self._usage_view, 1)
-        self._tabs.addTab(self._scroll_tab(usage_w), "📊 Token 占用")
+        self._tabs.addTab(self._scroll_tab(usage_w), tr("📊 Token 占用"))
 
         # 8. 编辑上下文
         edit_w = QWidget()
@@ -259,10 +260,10 @@ class ContextMirrorDialog(QDialog):
         ew.setContentsMargins(8, 8, 8, 8)
         # 说明：人工编辑并非多余 —— 改过的字段会写入 context.json 并优先于自动推导
         edit_hint = QLabel(
-            "这里可人工增删改本次 AI 将拥有的上下文（并非纯固定——改动会**优先于自动推导**）：\n"
+            tr("这里可人工增删改本次 AI 将拥有的上下文（并非纯固定——改动会**优先于自动推导**）：\n"
             "· 【本次生效(临时)】 只影响本次会话，重启丢弃\n"
             "· 【永久保存】 写入 <项目>/.worknode/context.json，AI 每次都会优先读它\n"
-            "留空某字段=从源码重新推导；删空该字段=注入时不带该项。")
+            "留空某字段=从源码重新推导；删空该字段=注入时不带该项。"))
         edit_hint.setWordWrap(True)
         edit_hint.setStyleSheet("color: #666; font-size: 12px;")
         ew.addWidget(edit_hint)
@@ -273,18 +274,18 @@ class ContextMirrorDialog(QDialog):
         ew.addWidget(scroll, 1)
         btn_row = QHBoxLayout()
         btn_row.addStretch()
-        reset_btn = QPushButton("🔄 从源重新提取")
+        reset_btn = QPushButton(tr("🔄 从源重新提取"))
         reset_btn.clicked.connect(self._form.reset_from_source)
         btn_row.addWidget(reset_btn)
-        temp_btn = QPushButton("▶ 本次生效(临时)")
+        temp_btn = QPushButton(tr("▶ 本次生效(临时)"))
         temp_btn.clicked.connect(lambda: self._finish_edit(False))
         btn_row.addWidget(temp_btn)
-        save_btn = QPushButton("💾 永久保存")
+        save_btn = QPushButton(tr("💾 永久保存"))
         save_btn.setStyleSheet("background-color: #3498db; color: white; padding: 4px 12px;")
         save_btn.clicked.connect(lambda: self._finish_edit(True))
         btn_row.addWidget(save_btn)
         ew.addLayout(btn_row)
-        self._tabs.addTab(edit_w, "✏️ 编辑上下文")
+        self._tabs.addTab(edit_w, tr("✏️ 编辑上下文"))
 
         # 预填编辑上下文
         self._form.set_context(self._snapshot.curated, self._defaults)

@@ -1,8 +1,9 @@
 """Track the editable AI draft and guard every transition that can leave it."""
+from ui.i18n import tr
 from copy import deepcopy
 
 from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QMessageBox
+from ui.widgets.qt import QMessageBox
 
 from core.ai_module import ai_config
 
@@ -61,12 +62,12 @@ class AIConfigChanges:
 
     def ask(self, action):
         buttons = QMessageBox.StandardButton
-        box = QMessageBox(QMessageBox.Icon.Warning, 'AI 配置未保存',
-                          f'AI 配置有未保存的更改，是否保存后{action}？',
+        box = QMessageBox(QMessageBox.Icon.Warning, tr('AI 配置未保存'),
+                          tr('AI 配置有未保存的更改，是否保存后{action}？').format(action=tr(action)),
                           buttons.Save | buttons.Discard | buttons.Cancel, self.dialog)
-        box.setInformativeText('选择“放弃更改”将恢复上次保存的配置。')
+        box.setInformativeText(tr('选择“放弃更改”将恢复上次保存的配置。'))
         for button, label in ((buttons.Save, '保存'), (buttons.Discard, '放弃更改'), (buttons.Cancel, '取消')):
-            box.button(button).setText(label)
+            box.button(button).setText(tr(label))
         box.setDefaultButton(buttons.Save)
         box.setEscapeButton(buttons.Cancel)
         return box.exec()

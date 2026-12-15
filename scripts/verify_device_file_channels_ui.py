@@ -14,7 +14,7 @@ from core.devices import DeviceRef
 from core.devices.files import DeviceFile, DeviceFiles
 from ui.components.device_file_locations import DeviceFileLocations
 from ui.components.device_files_panel import DeviceFilesPanel
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 
 def main():

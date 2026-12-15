@@ -1,9 +1,10 @@
+from ui.i18n import bind, language, tr
 from core.ai_module.providers import SPECS, provider_family
 """悬浮 AI 协助窗口 - 可拖拽、可关闭、支持快捷键"""
 
 from pathlib import Path
 
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTextEdit,
     QLabel, QSizePolicy, QApplication, QListWidget, QListWidgetItem, QComboBox,
     QSlider, QMenu,
@@ -90,7 +91,7 @@ class _TanghuluSlider(QSlider):
         self.setFixedHeight(30)
         self.setMinimumWidth(120)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setAccessibleName("思考深度")
+        bind(self, "思考深度", 'accessibleName')
         self._default_label = ""   # 宿主推送的配置默认深度（显示名），进第 0 档 tooltip
         self._provider = 'claude'
         self._dragging = False
@@ -156,7 +157,7 @@ class _TanghuluSlider(QSlider):
 
     # ---- 自绘：签 + 空心默认珠 + 五颗糖珠 ----
     def paintEvent(self, event):
-        from ui.theme import LIGHT, DARK
+        from ui.widgets.theme import LIGHT, DARK
         t = DARK if QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128 else LIGHT
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -260,10 +261,10 @@ class AIComposer(QWidget):
 
     def _init_ui(self):
         """A quiet composer with context, input and actions in separate rows."""
-        from PyQt6.QtWidgets import QCheckBox, QFrame, QSizeGrip, QTabWidget
+        from ui.widgets.qt import QCheckBox, QFrame, QSizeGrip, QTabWidget
         if self._floating:
             self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
-            self.setWindowTitle("AI 协助")
+            bind(self, "AI 协助", 'windowTitle')
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
             self.setMinimumSize(520, 460)
             self.resize(620, 680)
@@ -273,7 +274,7 @@ class AIComposer(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         self.main_widget = QWidget(self)
         self.main_widget.setObjectName("mainWidget")
-        from ui.components.scroll_wrap import wrap_scroll
+        from ui.widgets.scroll_wrap import wrap_scroll
         layout.addWidget(wrap_scroll(self.main_widget), 1)
         main_layout = QVBoxLayout(self.main_widget)
         main_layout.setContentsMargins(22, 18, 22, 14)
@@ -282,10 +283,10 @@ class AIComposer(QWidget):
         title_layout = QHBoxLayout()
         heading = QVBoxLayout()
         heading.setSpacing(3)
-        self.title_label = QLabel("AI 协助")
+        self.title_label = bind(QLabel(), "AI 协助")
         self.title_label.setObjectName("assistantTitle")
         heading.addWidget(self.title_label)
-        self.subtitle = QLabel("描述目标，让 AI 接着处理当前工作")
+        self.subtitle = bind(QLabel(), "描述目标，让 AI 接着处理当前工作")
         self.subtitle.setObjectName("muted")
         self.subtitle.setWordWrap(True)
         heading.addWidget(self.subtitle)
@@ -293,13 +294,13 @@ class AIComposer(QWidget):
         self.min_btn = QPushButton("−")
         self.min_btn.setObjectName("windowControl")
         self.min_btn.setFixedSize(30, 30)
-        self.min_btn.setToolTip("最小化")
+        bind(self.min_btn, "最小化", 'toolTip')
         self.min_btn.clicked.connect(self._toggle_minimize)
         title_layout.addWidget(self.min_btn)
         self.close_btn = QPushButton("×")
         self.close_btn.setObjectName("closeBtn")
         self.close_btn.setFixedSize(30, 30)
-        self.close_btn.setToolTip("关闭")
+        bind(self.close_btn, "关闭", 'toolTip')
         self.close_btn.clicked.connect(self._on_close)
         title_layout.addWidget(self.close_btn)
         self.min_btn.setVisible(self._floating)
@@ -313,52 +314,52 @@ class AIComposer(QWidget):
         session_layout.setContentsMargins(14, 12, 14, 12)
         session_copy = QVBoxLayout()
         session_copy.setSpacing(6)
-        caption = QLabel("会话上下文")
+        caption = bind(QLabel(), "会话上下文")
         caption.setObjectName("sectionTitle")
         session_copy.addWidget(caption)
-        self.session_tokens_label = QLabel("正在读取会话占用…")
+        self.session_tokens_label = bind(QLabel(), "正在读取会话占用…")
         self.session_tokens_label.setWordWrap(True)
         self.session_tokens_label.setObjectName("muted")
         session_copy.addWidget(self.session_tokens_label)
         session_layout.addLayout(session_copy, 1)
-        self.compress_session_btn = QPushButton("压缩会话")
+        self.compress_session_btn = bind(QPushButton(), "压缩会话")
         self.compress_session_btn.setObjectName("secondaryAction")
-        self.compress_session_btn.setToolTip("生成交接摘要，确认后下次发送开启新会话；生成摘要会调用模型")
+        bind(self.compress_session_btn, "生成交接摘要，确认后下次发送开启新会话；生成摘要会调用模型", 'toolTip')
         self.compress_session_btn.setEnabled(False)
         self.compress_session_btn.clicked.connect(self.compress_requested.emit)
         session_layout.addWidget(self.compress_session_btn)
         main_layout.addWidget(session_card)
 
         context_row = QHBoxLayout()
-        context_label = QLabel("携带内容")
+        context_label = bind(QLabel(), "携带内容")
         self.context_caption = context_label
         context_label.setObjectName("muted")
         context_row.addWidget(context_label)
-        self.use_task_cb = QCheckBox("当前任务")
+        self.use_task_cb = bind(QCheckBox(), "当前任务")
         self.use_task_cb.setChecked(True)
-        self.use_task_cb.setToolTip("将当前工作步骤作为任务内容；取消后只使用输入内容")
+        bind(self.use_task_cb, "将当前工作步骤作为任务内容；取消后只使用输入内容", 'toolTip')
         context_row.addWidget(self.use_task_cb)
-        self.use_task_list_cb = QCheckBox("任务列表")
+        self.use_task_list_cb = bind(QCheckBox(), "任务列表")
         self.use_task_list_cb.setChecked(True)
-        self.use_task_list_cb.setToolTip("附带工作计划中的任务列表，供 AI 参考进度")
+        bind(self.use_task_list_cb, "附带工作计划中的任务列表，供 AI 参考进度", 'toolTip')
         context_row.addWidget(self.use_task_list_cb)
         context_row.addStretch()
         # 技能/工具临时选择放「携带内容」行右端（同为「往本次 run 里带什么」，
         # 且给下方运行配置行腾出整行宽度——用户拍板配置一行放完）
-        self._skills_btn = QPushButton("技能 0 ▾")
-        self._tools_btn = QPushButton("工具 0 ▾")
+        self._skills_btn = bind(QPushButton(), "技能 0 ▾")
+        self._tools_btn = bind(QPushButton(), "工具 0 ▾")
         self._skills_btn.setObjectName("composerChoice")
         self._tools_btn.setObjectName("composerChoice")
-        self._skills_btn.setToolTip("临时选择本次运行携带的技能（发送时读取，不写配置）")
-        self._tools_btn.setToolTip("临时选择本次运行允许的工具（发送时读取，不写配置）")
+        bind(self._skills_btn, "临时选择本次运行携带的技能（发送时读取，不写配置）", 'toolTip')
+        bind(self._tools_btn, "临时选择本次运行允许的工具（发送时读取，不写配置）", 'toolTip')
         self._skills_btn.clicked.connect(lambda: self._show_run_picker(0))
         self._tools_btn.clicked.connect(lambda: self._show_run_picker(1))
         context_row.addWidget(self._skills_btn)
         context_row.addWidget(self._tools_btn)
         main_layout.addLayout(context_row)
 
-        self.codegraph_cb = QCheckBox("使用代码图谱（开发阶段）")
-        self.codegraph_cb.setToolTip("仅影响本次 AI 执行；勾选后允许 AI 按需查询项目代码图谱，不修改项目配置。")
+        self.codegraph_cb = bind(QCheckBox(), "使用代码图谱（开发阶段）")
+        bind(self.codegraph_cb, "仅影响本次 AI 执行；勾选后允许 AI 按需查询项目代码图谱，不修改项目配置。", 'toolTip')
         main_layout.addWidget(self.codegraph_cb)
 
         self._composer = QFrame()
@@ -366,18 +367,18 @@ class AIComposer(QWidget):
         composer_layout = QVBoxLayout(self._composer)
         composer_layout.setContentsMargins(8, 8, 8, 8)
         service_row = QHBoxLayout()
-        service_row.addWidget(QLabel("AI 服务"))
+        service_row.addWidget(bind(QLabel(), "AI 服务"))
         self._provider_combo = QComboBox()
         self._provider_combo.setObjectName("aiProviderChoice")
-        self._provider_combo.setAccessibleName("AI 服务")
+        bind(self._provider_combo, "AI 服务", 'accessibleName')
         from core.ai_module.providers import SPECS
         for name, spec in SPECS.items():
             self._provider_combo.addItem(spec.label, name)
-        self._provider_combo.setToolTip("仅影响此窗口发送的任务；不同服务使用独立会话，关闭再打开保留本次选择。")
+        bind(self._provider_combo, "仅影响此窗口发送的任务；不同服务使用独立会话，关闭再打开保留本次选择。", 'toolTip')
         service_row.addWidget(self._provider_combo)
-        self._model_refresh_btn = QPushButton('刷新模型')
+        self._model_refresh_btn = bind(QPushButton(), '刷新模型')
         self._model_refresh_btn.setObjectName('quietAction')
-        self._model_refresh_btn.setToolTip('重新读取当前 AI 服务的模型列表，不发送对话请求')
+        bind(self._model_refresh_btn, '重新读取当前 AI 服务的模型列表，不发送对话请求', 'toolTip')
         self._model_refresh_btn.clicked.connect(self.model_refresh_requested.emit)
         service_row.addWidget(self._model_refresh_btn)
         service_row.addStretch()
@@ -387,7 +388,7 @@ class AIComposer(QWidget):
         self._model_status_label.setWordWrap(True)
         self._model_status_label.hide()
         composer_layout.addWidget(self._model_status_label)
-        self._provider_note = QLabel("沿用项目 AI 配置；此处选择不修改项目默认设置。")
+        self._provider_note = bind(QLabel(), "沿用项目 AI 配置；此处选择不修改项目默认设置。")
         self._provider_note.setObjectName("muted")
         self._provider_note.setWordWrap(True)
         composer_layout.addWidget(self._provider_note)
@@ -398,7 +399,7 @@ class AIComposer(QWidget):
         self.ai_prompt.long_paste.connect(self.long_paste.emit)
         self.ai_prompt.setObjectName("aiInput")
         self.ai_prompt.setAcceptRichText(False)
-        self.ai_prompt.setPlaceholderText("这次需要做什么？\n\n例如：分析当前任务，先定位问题，再修改并验证。")
+        bind(self.ai_prompt, "这次需要做什么？\n\n例如：分析当前任务，先定位问题，再修改并验证。", 'placeholderText')
         self.ai_prompt.setMinimumHeight(160)
         self.ai_prompt.installEventFilter(self)
         composer_layout.addWidget(self.ai_prompt, 1)
@@ -433,9 +434,9 @@ class AIComposer(QWidget):
         self._model_combo.setEditable(False)
         self._model_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self._model_combo.setMinimumContentsLength(6)
-        self._model_combo.addItem("默认模型", "")
-        self._model_combo.setToolTip("选择当前 AI 服务的模型；仅临时生效，不修改项目配置")
-        self._model_combo.setAccessibleName("模型")
+        self._model_combo.addItem(tr("默认模型"), "")
+        bind(self._model_combo, "选择当前 AI 服务的模型；仅临时生效，不修改项目配置", 'toolTip')
+        bind(self._model_combo, "模型", 'accessibleName')
         self._model_combo.view().setMinimumWidth(240)
         self._model_combo.currentIndexChanged.connect(self._update_selected_model_tooltip)
         add_choice(self._model_combo, "模型")
@@ -445,8 +446,8 @@ class AIComposer(QWidget):
         self._preset_combo = QComboBox()
         self._preset_combo.setObjectName("composerChoice")
         self._preset_combo.setMinimumWidth(96)
-        self._preset_combo.setAccessibleName("运行预设")
-        self._preset_combo.addItem("标准编码", "claude_code")
+        bind(self._preset_combo, "运行预设", 'accessibleName')
+        self._preset_combo.addItem(tr("标准编码"), "claude_code")
         self._preset_combo.setItemData(
             0, "标准编码预设，仅本次运行生效，不修改项目配置",
             Qt.ItemDataRole.ToolTipRole)
@@ -458,7 +459,7 @@ class AIComposer(QWidget):
         self._thinking_combo = QComboBox()
         self._thinking_combo.setObjectName("composerChoice")
         self._thinking_combo.setMinimumWidth(72)
-        self._thinking_combo.setAccessibleName("扩展思考")
+        bind(self._thinking_combo, "扩展思考", 'accessibleName')
         for label, value, tip in (
             ("随预设", "", "跟随运行预设；预设未设置时沿用项目配置。扩展思考是模式开关，深度是投入档位，两者独立。"),
             ("开启", True, "本次运行开启扩展思考：模型先在内部推理再作答，复杂任务质量更好；"
@@ -474,33 +475,33 @@ class AIComposer(QWidget):
         # 权限模式（用户拍板「权限配置放到输入框里，弹出列表可多选，放下面免得占空间」，
         # 勿回退成主布局整行的「权限设置」按钮 + 内嵌展开卡）：按钮常驻配置行，
         # 多选浮层锚在按钮下方弹出；发送时经 get_selected_permission_mode 读取。
-        self._perm_btn = QPushButton("权限 ▾")
+        self._perm_btn = bind(QPushButton(), "权限 ▾")
         self._perm_btn.setObjectName("composerChoice")
-        self._perm_btn.setAccessibleName("权限模式")
+        bind(self._perm_btn, "权限模式", 'accessibleName')
         self._perm_btn.clicked.connect(self._show_perm_picker)
         add_choice(self._perm_btn, "权限模式")
         composer_layout.addLayout(choice_row)
         self._opencode_row = QWidget()
         native_options = QHBoxLayout(self._opencode_row)
         native_options.setContentsMargins(0, 0, 0, 0)
-        native_options.addWidget(QLabel('工作模式'))
+        native_options.addWidget(bind(QLabel(), '工作模式'))
         self._opencode_agent = QComboBox()
         self._opencode_agent.addItems(['build', 'plan'])
         native_options.addWidget(self._opencode_agent)
-        native_options.addWidget(QLabel('模型档位'))
+        native_options.addWidget(bind(QLabel(), '模型档位'))
         self._opencode_variant = QComboBox()
-        self._opencode_variant.addItem('服务默认', '')
+        self._opencode_variant.addItem(tr('服务默认'), '')
         native_options.addWidget(self._opencode_variant, 1)
         self._opencode_row.hide()
         composer_layout.addWidget(self._opencode_row)
         main_layout.addWidget(self._composer, 1)
-        self.hint_label = QLabel("Enter 发送  ·  Shift + Enter 换行  ·  / 打开命令")
+        self.hint_label = bind(QLabel(), "Enter 发送  ·  Shift + Enter 换行  ·  / 打开命令")
         self.hint_label.setObjectName("muted")
         self.hint_label.setWordWrap(True)
         main_layout.addWidget(self.hint_label)
 
         # ===== 运行配置卡：技能/工具临时选择（对齐权限卡的折叠形态）=====
-        self._config_toggle_btn = QPushButton("运行配置  ›")
+        self._config_toggle_btn = bind(QPushButton(), "运行配置  ›")
         self._config_toggle_btn.setObjectName("permissionToggle")
         self._config_toggle_btn.setCheckable(True)
         self._config_toggle_btn.toggled.connect(self._toggle_config_panel)
@@ -516,19 +517,19 @@ class AIComposer(QWidget):
         self._run_tabs.addTab(
             self._build_run_list_page(
                 self._skills_list, "勾选本次会话要注入的技能（临时生效，重启恢复默认）"),
-            "技能")
+            tr("技能"))
         self._run_tabs.addTab(
             self._build_run_list_page(
                 self._tools_list, "勾选 = 自动放行该工具；全不选 = 回到默认白名单（临时生效）"),
-            "工具")
+            tr("工具"))
         self._skills_list.itemChanged.connect(lambda _item: self._emit_run_choices("skills"))
         self._tools_list.itemChanged.connect(lambda _item: self._emit_run_choices("tools"))
         config_layout.addWidget(self._run_tabs)
         reset_row = QHBoxLayout()
         reset_row.addStretch()
-        self._run_reset_btn = QPushButton("♻ 恢复默认")
+        self._run_reset_btn = bind(QPushButton(), "♻ 恢复默认")
         self._run_reset_btn.setObjectName("quietAction")
-        self._run_reset_btn.setToolTip("清除技能/工具的临时选择，回到项目配置")
+        bind(self._run_reset_btn, "清除技能/工具的临时选择，回到项目配置", 'toolTip')
         self._run_reset_btn.clicked.connect(self._on_run_reset)
         reset_row.addWidget(self._run_reset_btn)
         config_layout.addLayout(reset_row)
@@ -538,7 +539,7 @@ class AIComposer(QWidget):
         popup_layout = QVBoxLayout(self._run_popup)
         popup_layout.setContentsMargins(8, 8, 8, 8)
         popup_layout.addWidget(self._config_frame)
-        self._picker_done_btn = QPushButton("完成")
+        self._picker_done_btn = bind(QPushButton(), "完成")
         self._picker_done_btn.clicked.connect(self._run_popup.hide)
         popup_layout.addWidget(self._picker_done_btn)
         self._update_config_caption()
@@ -554,10 +555,10 @@ class AIComposer(QWidget):
         ]
         self._perm_list = self._make_run_list("runPermList")
         for key, label, default, tip in self._perm_defs:
-            item = QListWidgetItem(label)
+            item = QListWidgetItem(tr(label))
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setData(Qt.ItemDataRole.UserRole, key)
-            item.setData(Qt.ItemDataRole.ToolTipRole, tip)
+            item.setData(Qt.ItemDataRole.ToolTipRole, tr(tip))
             item.setCheckState(Qt.CheckState.Checked if default else Qt.CheckState.Unchecked)
             self._perm_list.addItem(item)
         self._perm_list.itemChanged.connect(self._on_permission_changed)
@@ -567,17 +568,18 @@ class AIComposer(QWidget):
         perm_popup_layout.setContentsMargins(8, 8, 8, 8)
         perm_popup_layout.addWidget(self._build_run_list_page(
             self._perm_list, "可多选；同时勾选多条时按权限最宽的一条生效（发送时读取，不写配置）"))
-        self._perm_done_btn = QPushButton("完成")
+        self._perm_done_btn = bind(QPushButton(), "完成")
         self._perm_done_btn.clicked.connect(self._perm_popup.hide)
         perm_popup_layout.addWidget(self._perm_done_btn)
         self._perm_popup.hide()
         self._update_perm_caption()
+        language.changed.connect(self._retranslate_run_controls)
 
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(6)
-        self.clear_btn = QPushButton("清空")
+        self.clear_btn = bind(QPushButton(), "清空")
         self.clear_btn.clicked.connect(self.ai_prompt.clear)
-        self.help_btn = QPushButton("命令帮助")
+        self.help_btn = bind(QPushButton(), "命令帮助")
         self.help_btn.clicked.connect(self._show_help)
         # 固定提示词：菜单里选一条，附加到输入内容末尾（已写的内容保留，可叠加多条）。
         # 取代旧的「示例提示」——只有一句，而且会覆盖已经输入的内容。按钮文字保持 3 个字：
@@ -587,29 +589,28 @@ class AIComposer(QWidget):
         self._prompt_menu.setToolTipsVisible(True)
         self._prompt_menu.triggered.connect(self._on_quick_prompt)
         self.set_quick_prompts()
-        self.prompt_btn = QPushButton("提示词")
+        self.prompt_btn = bind(QPushButton(), "提示词")
         self.prompt_btn.setMenu(self._prompt_menu)
-        self.prompt_btn.setToolTip(
-            "固定提示词：选一条附加到当前输入内容后面，已写的内容保留。\n"
-            "上半部分是场景（处理评审意见、按任务解决、中断后续做等），下半部分是附加要求，可以叠加在场景后面。")
+        bind(self.prompt_btn, "固定提示词：选一条附加到当前输入内容后面，已写的内容保留。\n"
+            "上半部分是场景（处理评审意见、按任务解决、中断后续做等），下半部分是附加要求，可以叠加在场景后面。", 'toolTip')
         for button in (self.clear_btn, self.help_btn, self.prompt_btn):
             button.setObjectName("quietAction")
             btn_layout.addWidget(button)
         btn_layout.addStretch()
         self.append_target = QComboBox()
         self.append_target.setMaximumWidth(180)
-        self.append_target.setToolTip('选择追加任务所属的执行')
+        bind(self.append_target, '选择追加任务所属的执行', 'toolTip')
         self.append_target.hide()
         btn_layout.addWidget(self.append_target)
-        self.stop_btn = QPushButton('⏹ 停止')
+        self.stop_btn = bind(QPushButton(), '⏹ 停止')
         self.stop_btn.setObjectName('quietAction')
         self.stop_btn.clicked.connect(self.stop_requested.emit)
         self.stop_btn.hide()
         btn_layout.addWidget(self.stop_btn)
-        self.exec_btn = QPushButton("发送  ↗")
+        self.exec_btn = bind(QPushButton(), "发送  ↗")
         self.exec_btn.setObjectName("primaryAction")
         self.exec_btn.setMinimumWidth(96)
-        self.exec_btn.setToolTip("发送 AI 请求 (Enter)")
+        bind(self.exec_btn, "发送 AI 请求 (Enter)", 'toolTip')
         self.exec_btn.clicked.connect(self._on_execute)
         btn_layout.addWidget(self.exec_btn)
         self.resize_grip = QSizeGrip(self)
@@ -635,7 +636,7 @@ class AIComposer(QWidget):
         self._provider_combo.currentIndexChanged.connect(self._on_provider_changed)
 
     def _setup_style(self):
-        from ui.theme import LIGHT, DARK
+        from ui.widgets.theme import LIGHT, DARK
         t = DARK if QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128 else LIGHT
         icons = (Path(__file__).resolve().parent.parent / "assets").as_posix()
         self.setStyleSheet(f"""
@@ -660,8 +661,6 @@ class AIComposer(QWidget):
             QTabBar::tab {{ background: transparent; color: {t.text_muted}; padding: 4px 12px; font-size: 12px; }}
             QTabBar::tab:selected {{ color: {t.accent}; }}
             QListWidget#runSkillsList, QListWidget#runToolsList, QListWidget#runPermList {{ background: transparent; border: none; color: {t.text}; font-size: 12px; outline: none; }}
-            QListWidget#runSkillsList::item, QListWidget#runToolsList::item, QListWidget#runPermList::item {{ padding: 4px 6px; border-radius: 4px; }}
-            QListWidget#runSkillsList::item:selected, QListWidget#runToolsList::item:selected, QListWidget#runPermList::item:selected {{ background: {t.input_bg}; color: {t.text}; }}
             QListWidget#runSkillsList::indicator, QListWidget#runToolsList::indicator, QListWidget#runPermList::indicator {{ width: 18px; height: 18px; }}
             QListWidget#runSkillsList::indicator:unchecked, QListWidget#runToolsList::indicator:unchecked, QListWidget#runPermList::indicator:unchecked {{ image: url("{icons}/choice-unchecked.svg"); }}
             QListWidget#runSkillsList::indicator:checked, QListWidget#runToolsList::indicator:checked, QListWidget#runPermList::indicator:checked {{ image: url("{icons}/choice-checked.svg"); }}
@@ -681,7 +680,7 @@ class AIComposer(QWidget):
         self._fix_input_text_color()
 
     def _fix_input_text_color(self):
-        from ui.theme import LIGHT, DARK
+        from ui.widgets.theme import LIGHT, DARK
         t = DARK if QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128 else LIGHT
         pal = self.ai_prompt.palette()
         pal.setColor(QPalette.ColorRole.Text, QColor(t.text))
@@ -755,11 +754,11 @@ class AIComposer(QWidget):
             if self.windowState() == Qt.WindowState.WindowNoState:
                 self._is_minimized = False
                 self.min_btn.setText("−")
-                self.min_btn.setToolTip("最小化")
+                bind(self.min_btn, "最小化", 'toolTip')
             elif self.windowState() & Qt.WindowState.WindowMinimized:
                 self._is_minimized = True
                 self.min_btn.setText("□")
-                self.min_btn.setToolTip("恢复")
+                bind(self.min_btn, "恢复", 'toolTip')
         super().changeEvent(event)
 
     # ===== 鼠标事件（实现拖拽） =====
@@ -807,32 +806,32 @@ class AIComposer(QWidget):
         if locked:
             self._run_popup.hide()
             self._perm_popup.hide()
-        self.hint_label.setText('追加内容会在运行中发送给当前 AI；沿用所选执行的会话和配置。' if locked else
-                                'Enter 发送  ·  Shift + Enter 换行  ·  / 打开命令')
+        self.hint_label.setText(tr('追加内容会在运行中发送给当前 AI；沿用所选执行的会话和配置。') if locked else
+                                tr('Enter 发送  ·  Shift + Enter 换行  ·  / 打开命令'))
 
     def set_running(self, running):
         self._running = bool(running)
         self.stop_btn.setVisible(self._running)
-        self.exec_btn.setText('追加任务 ↗' if self._running else ('开始执行 ↗' if getattr(self, '_execution_target', '') else '发送 ↗'))
-        self.exec_btn.setToolTip('运行中发送追加内容，不中断当前任务' if self._running else '发送 AI 请求 (Enter)')
+        self.exec_btn.setText(tr('追加任务 ↗') if self._running else ('开始执行 ↗' if getattr(self, '_execution_target', '') else '发送 ↗'))
+        self.exec_btn.setToolTip(tr('运行中发送追加内容，不中断当前任务') if self._running else tr('发送 AI 请求 (Enter)'))
         title = getattr(self, '_execution_target', '')
-        self.subtitle.setText('当前任务继续执行，可追加新的任务。' if self._running else
+        self.subtitle.setText(tr('当前任务继续执行，可追加新的任务。') if self._running else
                               (f'即将执行：{title}' if title else '描述目标，让 AI 接着处理当前工作'))
-        self.ai_prompt.setPlaceholderText('输入追加任务，当前执行不会中断' if self._running else
+        self.ai_prompt.setPlaceholderText(tr('输入追加任务，当前执行不会中断') if self._running else
             ('可补充本次执行要求（可留空）' if title else '这次需要做什么？\n\n例如：分析当前任务，先定位问题，再修改并验证。'))
 
     def set_execution_target(self, title: str = "") -> None:
         """围栏已有任务目标，输入框只补充要求，允许留空发送。"""
         self._execution_target = title
-        self.subtitle.setText(f"即将执行：{title}" if title else "描述目标，让 AI 接着处理当前工作")
+        self.subtitle.setText(f"即将执行：{title}" if title else tr("描述目标，让 AI 接着处理当前工作"))
         self.set_running(self._running)
         # 围栏自身提供目标和上下文，避免把无关步骤或整份计划混入每个节点。
         self.use_task_cb.setEnabled(not title)
         self.use_task_list_cb.setEnabled(not title)
-        self.use_task_cb.setToolTip("由围栏提供当前执行目标和任务正文" if title else
-                                   "将当前工作步骤作为任务内容；取消后只使用输入内容")
-        self.use_task_list_cb.setToolTip("由围栏提供节点任务，不附带整份任务列表" if title else
-                                        "附带工作计划中的任务列表，供 AI 参考进度")
+        self.use_task_cb.setToolTip(tr("由围栏提供当前执行目标和任务正文") if title else
+                                   tr("将当前工作步骤作为任务内容；取消后只使用输入内容"))
+        self.use_task_list_cb.setToolTip(tr("由围栏提供节点任务，不附带整份任务列表") if title else
+                                        tr("附带工作计划中的任务列表，供 AI 参考进度"))
 
     def set_codegraph_default(self, enabled: bool, scope: str = "") -> None:
         """同项目保留临时选择，换项目或配置默认值变化时重新初始化。"""
@@ -962,7 +961,7 @@ class AIComposer(QWidget):
         model = self._selected_model() or self._service_model_defaults.get(self._provider, ('', ''))[0]
         variants = next((entry.variants for entry in self._model_catalogs[self._provider] if entry.id == model), ())
         self._opencode_variant.clear()
-        self._opencode_variant.addItem('服务默认', '')
+        self._opencode_variant.addItem(tr('服务默认'), '')
         for variant in variants:
             self._opencode_variant.addItem(variant, variant)
         if selected and not variants:
@@ -979,7 +978,7 @@ class AIComposer(QWidget):
         self._opencode_defaults = None
         self._opencode_agent.setCurrentText('build')
         self._opencode_variant.clear()
-        self._opencode_variant.addItem('服务默认', '')
+        self._opencode_variant.addItem(tr('服务默认'), '')
         from core.ai_module.providers import SPECS
         self._model_catalogs = {name: [] for name in SPECS}
         self._model_status = {name: ('', '', False) for name in SPECS}
@@ -1036,21 +1035,20 @@ class AIComposer(QWidget):
         self._run_tabs.setTabEnabled(1, claude)
         self.compress_session_btn.setEnabled(False)
         self.compress_session_btn.setToolTip(
-            '生成交接摘要，确认后下次发送开启新会话；生成摘要会调用模型' if claude else
-            'Codex 使用原生压缩：可在发送内容前加 /compact。')
+            tr('生成交接摘要，确认后下次发送开启新会话；生成摘要会调用模型') if claude else
+            tr('Codex 使用原生压缩：可在发送内容前加 /compact。'))
         if not claude:
             self._run_popup.hide()
         self._provider_note.setText(
-            "沿用项目 AI 配置；此处选择不修改项目默认设置。" if claude else
-            "先用 codex login 登录 ChatGPT；或在项目 AI 配置 → 环境中设置 API Key。\n"
-            "使用独立会话和 Codex 模型；Claude 预设、预算及轮数限制不适用。")
-        self._provider_note.setToolTip(
-            "ChatGPT 需要已安装 Codex CLI；可先执行 codex login，或在项目环境配置 CODEX_API_KEY / OPENAI_API_KEY。"
-            "找不到 CLI 时可配置 CODEX_CLI_PATH。原生工具由权限模式控制，推理强度通过思考深度选择。")
+            tr("沿用项目 AI 配置；此处选择不修改项目默认设置。") if claude else
+            tr("先用 codex login 登录 ChatGPT；或在项目 AI 配置 → 环境中设置 API Key。\n"
+            "使用独立会话和 Codex 模型；Claude 预设、预算及轮数限制不适用。"))
+        bind(self._provider_note, "ChatGPT 需要已安装 Codex CLI；可先执行 codex login，或在项目环境配置 CODEX_API_KEY / OPENAI_API_KEY。"
+            "找不到 CLI 时可配置 CODEX_CLI_PATH。原生工具由权限模式控制，推理强度通过思考深度选择。", 'toolTip')
         if provider_family(self._provider) == 'opencode':
             label = SPECS[self._provider].label
             self._provider_note.setText(label + '：使用独立会话；请在项目 AI 配置中设置模型供应商、网关和认证环境变量。')
-            self._provider_note.setToolTip('需要对应服务已验证的 CLI。模型档位 variant、build/plan 和网关在该服务配置中选择。')
+            bind(self._provider_note, '需要对应服务已验证的 CLI。模型档位 variant、build/plan 和网关在该服务配置中选择。', 'toolTip')
             self.compress_session_btn.setToolTip('发送内容前加 /compact，执行 ' + label + ' 原生会话压缩。')
         self.provider_changed.emit(self._provider)
 
@@ -1062,7 +1060,7 @@ class AIComposer(QWidget):
         selected = self._preset_combo.currentData() or ""
         self._preset_combo.blockSignals(True)
         self._preset_combo.clear()
-        self._preset_combo.addItem("沿用项目", "")
+        self._preset_combo.addItem(tr("沿用项目"), "")
         self._preset_combo.setItemData(
             0, "本次运行沿用项目 AI 配置，不套用预设（临时选择，不写配置文件）",
             Qt.ItemDataRole.ToolTipRole)
@@ -1125,7 +1123,7 @@ class AIComposer(QWidget):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 4, 0, 0)
         layout.setSpacing(4)
-        tip = QLabel(tip_text)
+        tip = bind(QLabel(), tip_text)
         tip.setObjectName("muted")
         tip.setWordWrap(True)
         layout.addWidget(tip)
@@ -1194,13 +1192,25 @@ class AIComposer(QWidget):
         self.skills_applied.emit(None)
         self.tools_applied.emit(None)
 
+    def _retranslate_run_controls(self):
+        for row, title in enumerate(('技能', '工具')):
+            self._run_tabs.setTabText(row, tr(title))
+        blocked = self._perm_list.blockSignals(True)
+        for row, (_, label, _, tip) in enumerate(self._perm_defs):
+            item = self._perm_list.item(row)
+            item.setText(tr(label))
+            item.setToolTip(tr(tip))
+        self._perm_list.blockSignals(blocked)
+        self._update_perm_caption()
+        self._update_config_caption()
+
     def _update_config_caption(self) -> None:
-        self._skills_btn.setText(f"技能 {len(self._checked_items(self._skills_list))} ▾")
-        self._tools_btn.setText(f"工具 {len(self._checked_items(self._tools_list))} ▾")
+        skills = f"{tr('技能')} {len(self._checked_items(self._skills_list))}"
+        tools = f"{tr('工具')} {len(self._checked_items(self._tools_list))}"
+        self._skills_btn.setText(skills + " ▾")
+        self._tools_btn.setText(tools + " ▾")
         arrow = "⌄" if self._config_toggle_btn.isChecked() else "›"
-        self._config_toggle_btn.setText(
-            f"运行配置  ·  技能 {len(self._checked_items(self._skills_list))}"
-            f" ·  工具 {len(self._checked_items(self._tools_list))}  {arrow}")
+        self._config_toggle_btn.setText(f"{tr('运行配置')}  ·  {skills} ·  {tools}  {arrow}")
 
     def insert_at_cursor(self, text: str) -> None:
         """在输入框光标处插入文本（长粘贴落盘后的路径行回填）。"""
@@ -1262,13 +1272,12 @@ class AIComposer(QWidget):
     def _update_perm_caption(self) -> None:
         """标签在按钮下方，按钮显示当前生效模式。"""
         key = self.get_selected_permission_mode()
-        self._perm_btn.setText({"default": "询问", "acceptEdits": "接受编辑", "plan": "只读规划",
+        self._perm_btn.setText(tr({"default": "询问", "acceptEdits": "接受编辑", "plan": "只读规划",
                                 "dontAsk": "不询问", "bypassPermissions": "全部允许",
-                                "acceptAll": "全部允许", "rejectAll": "全部拒绝"}.get(key, "默认") + " ▾")
+                                "acceptAll": "全部允许", "rejectAll": "全部拒绝"}.get(key, "默认")) + " ▾")
         label = next((label for mode, label, _, _ in self._perm_defs if mode == key), "自动接受编辑")
-        self._perm_btn.setToolTip(
-            f"本次运行的权限模式（当前生效：{label}）\n"
-            "点击弹出多选列表；同时勾选多条时按权限最宽的一条生效；仅临时生效，不写配置")
+        self._perm_btn.setToolTip(tr('权限模式') + ': ' + tr(label) + '\n' +
+            tr('可多选；同时勾选多条时按权限最宽的一条生效（发送时读取，不写配置）'))
 
     def is_use_task(self) -> bool:
         """返回是否使用当前任务步骤作为提示词核心（默认 True）"""
@@ -1294,12 +1303,12 @@ class AIComposer(QWidget):
             self.showNormal()
             self._is_minimized = False
             self.min_btn.setText("−")
-            self.min_btn.setToolTip("最小化")
+            bind(self.min_btn, "最小化", 'toolTip')
         else:
             self.showMinimized()
             self._is_minimized = True
             self.min_btn.setText("□")
-            self.min_btn.setToolTip("恢复")
+            bind(self.min_btn, "恢复", 'toolTip')
 
     def _show_help(self):
         """显示帮助信息（与 /help 命令行为一致）"""
@@ -1443,7 +1452,7 @@ class AIComposer(QWidget):
             action = self._prompt_menu.addAction(prompt.label)
             action.setData(prompt.key)
             action.setToolTip(prompt.text)  # 悬停先看全文，再决定要不要附加
-            # 带数据的菜单项默认得到中性圆点图标（ui.components.menu_icons），这里指定各自的图标
+            # 带数据的菜单项默认得到中性圆点图标（ui.widgets.menu_icons），这里指定各自的图标
             action.setProperty("menuIconKind", prompt.icon)
 
     def _on_quick_prompt(self, action) -> None:

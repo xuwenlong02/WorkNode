@@ -1,9 +1,11 @@
 """Choose deep-analysis roots; other modules get automatic public API summaries."""
+from ui.i18n import tr
 from pathlib import Path
 from PyQt6 import sip
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QRadioButton,
+from ui.widgets.buttons import set_primary
+from ui.widgets.qt import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QRadioButton,
                             QListWidget, QLineEdit, QPushButton,
                             QGroupBox, QSplitter, QStyle, QTabWidget, QWidget, QAbstractItemView)
 
@@ -20,44 +22,44 @@ class CodeGraphScopeDialog(QDialog):
         self.project = str(Path(project).resolve())
         self._inventory = None
         self._scope = None
-        self.setWindowTitle('重建索引 · 选择重点目录与黑盒边界')
+        self.setWindowTitle(tr('重建索引 · 选择重点目录与黑盒边界'))
         self.resize(880, 650)
         self.setMinimumSize(660, 480)
         layout = QVBoxLayout(self)
-        info = QLabel('重点目录深入解析符号和调用关系；其他模块自动分析公开接口和用法。\n'
-                      '只需选择开发重点，无需填写黑盒约定。之后可随时增加重点目录。')
+        info = QLabel(tr('重点目录深入解析符号和调用关系；其他模块自动分析公开接口和用法。\n'
+                      '只需选择开发重点，无需填写黑盒约定。之后可随时增加重点目录。'))
         info.setWordWrap(True)
         layout.addWidget(info)
         row = QHBoxLayout()
-        self.focus_mode = QRadioButton('重点目录 + 其他部分作为黑盒')
-        self.full_mode = QRadioButton('整个项目深入解析')
+        self.focus_mode = QRadioButton(tr('重点目录 + 其他部分作为黑盒'))
+        self.full_mode = QRadioButton(tr('整个项目深入解析'))
         row.addWidget(self.focus_mode)
         row.addWidget(self.full_mode)
         row.addStretch()
         layout.addLayout(row)
         split = QSplitter(Qt.Orientation.Horizontal)
-        focus_box = QGroupBox('重点目录 · 自动包含子目录')
+        focus_box = QGroupBox(tr('重点目录 · 自动包含子目录'))
         box = QVBoxLayout(focus_box)
         self.directories = QListWidget()
         self.directories.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         box.addWidget(self.directories, 1)
         row = QHBoxLayout()
         self.path_input = QLineEdit()
-        self.path_input.setPlaceholderText('项目相对目录，如 lib、src 或 modules/orders')
+        self.path_input.setPlaceholderText(tr('项目相对目录，如 lib、src 或 modules/orders'))
         self.path_input.returnPressed.connect(self._add_typed)
         row.addWidget(self.path_input, 1)
-        row.addWidget(self._button('添加', QStyle.StandardPixmap.SP_FileDialogNewFolder, self._add_typed))
+        row.addWidget(self._button(tr('添加'), QStyle.StandardPixmap.SP_FileDialogNewFolder, self._add_typed))
         box.addLayout(row)
         row = QHBoxLayout()
-        row.addWidget(self._button('一次选择多个目录', QStyle.StandardPixmap.SP_DirOpenIcon, self._pick_focus))
-        row.addWidget(self._button('移除选中', QStyle.StandardPixmap.SP_TrashIcon, self._remove_focus))
+        row.addWidget(self._button(tr('一次选择多个目录'), QStyle.StandardPixmap.SP_DirOpenIcon, self._pick_focus))
+        row.addWidget(self._button(tr('移除选中'), QStyle.StandardPixmap.SP_TrashIcon, self._remove_focus))
         box.addLayout(row)
         split.addWidget(focus_box)
-        boundary_box = QGroupBox('黑盒接口 · 重建时自动分析')
+        boundary_box = QGroupBox(tr('黑盒接口 · 重建时自动分析'))
         box = QVBoxLayout(boundary_box)
-        hint = QLabel('自动读取包入口、公开导出和声明文件，跟踪再导出，提取参数、返回类型及接口文档。\n\n'
+        hint = QLabel(tr('自动读取包入口、公开导出和声明文件，跟踪再导出，提取参数、返回类型及接口文档。\n\n'
                       '结合 README、包清单和重点代码的调用线索生成用法摘要，并保留文件与行号依据。\n\n'
-                      '不展开内部调用链。生成的调用形式不代表已运行验证；无法确认的接口、语法或动态导出会标明。')
+                      '不展开内部调用链。生成的调用形式不代表已运行验证；无法确认的接口、语法或动态导出会标明。'))
         hint.setWordWrap(True)
         box.addWidget(hint)
         self.boundaries = QListWidget()
@@ -70,11 +72,11 @@ class CodeGraphScopeDialog(QDialog):
         scope_box = QVBoxLayout(scope_page)
         scope_box.setContentsMargins(0, 0, 0, 0)
         scope_box.addWidget(split)
-        self.settings_tabs.addTab(scope_page, '重点范围')
+        self.settings_tabs.addTab(scope_page, tr('重点范围'))
         self.sources_panel = DependencySourcesPanel(self.project)
-        self.settings_tabs.addTab(self.sources_panel, 'SDK / 生成物来源')
+        self.settings_tabs.addTab(self.sources_panel, tr('SDK / 生成物来源'))
         layout.addWidget(self.settings_tabs, 1)
-        self.preview = QLabel('正在统计项目文件范围，不读取实现代码…')
+        self.preview = QLabel(tr('正在统计项目文件范围，不读取实现代码…'))
         self.preview.setWordWrap(True)
         layout.addWidget(self.preview)
         self.error = QLabel()
@@ -82,9 +84,9 @@ class CodeGraphScopeDialog(QDialog):
         layout.addWidget(self.error)
         row = QHBoxLayout()
         row.addStretch()
-        row.addWidget(self._button('取消', QStyle.StandardPixmap.SP_DialogCancelButton, self.reject))
-        start = self._button('开始解析', QStyle.StandardPixmap.SP_MediaPlay, self._accept_scope)
-        start.setObjectName('primaryBtn')
+        row.addWidget(self._button(tr('取消'), QStyle.StandardPixmap.SP_DialogCancelButton, self.reject))
+        start = self._button(tr('开始解析'), QStyle.StandardPixmap.SP_MediaPlay, self._accept_scope)
+        set_primary(start)
         row.addWidget(start)
         layout.addLayout(row)
         try:

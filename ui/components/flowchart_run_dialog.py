@@ -1,6 +1,7 @@
 """A read-only canvas for one invocation, using the host's existing run controls."""
+from ui.i18n import tr
 from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton
+from ui.widgets.qt import QHBoxLayout, QLabel, QPushButton
 
 from core.ai_module.flow_run_store import read_node_conclusion
 from core.md_plugins.flowchart_ai import _find_fences, apply_flow_state, find_flow_state, parse_flowchart_fences
@@ -54,7 +55,7 @@ class FlowchartRunDialog(FlowchartEditorDialog):
                 button.clicked.connect(callback)
                 actions.addWidget(button)
         self.layout().insertLayout(0, actions)
-        self.message.setText('只读运行视图 · AI完成与人工验收完成分别展示；详细分析和文件差异保留在原界面。')
+        self.message.setText(tr('只读运行视图 · AI完成与人工验收完成分别展示；详细分析和文件差异保留在原界面。'))
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.timer.start(1000)

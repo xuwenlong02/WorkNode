@@ -1,10 +1,11 @@
 """One nonmodal card per run for concise, item-by-item specification review."""
+from ui.i18n import tr
 import json
 import math
 import time
 
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QCheckBox,
     QComboBox,
     QDialog,
@@ -20,9 +21,9 @@ from PyQt6.QtWidgets import (
 
 
 def specification_checkbox(parent=None):
-    checkbox = QCheckBox('先确认规格清单（SDD）', parent)
+    checkbox = QCheckBox(tr('先确认规格清单（SDD）'), parent)
     checkbox.setChecked(True)
-    checkbox.setToolTip('AI 先列出简短规格与验收标准，逐条确认后执行。闲置 5 分钟采用未处理条目的默认方案，保留修改和排除；取消勾选则直接执行。')
+    checkbox.setToolTip(tr('AI 先列出简短规格与验收标准，逐条确认后执行。闲置 5 分钟采用未处理条目的默认方案，保留修改和排除；取消勾选则直接执行。'))
     return checkbox
 
 
@@ -36,7 +37,7 @@ class SpecificationCard(QDialog):
         self.deadline = time.monotonic() + max(0, float(payload.get('deadline', time.time() + self.timeout)) - time.time())
         self.finished_review = False
         self.rows = []
-        self.setWindowTitle('确认本次执行规格')
+        self.setWindowTitle(tr('确认本次执行规格'))
         self.setWindowModality(Qt.WindowModality.NonModal)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.resize(680, min(800, 350 + len(payload['items']) * 95))
@@ -44,7 +45,7 @@ class SpecificationCard(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 18)
         layout.setSpacing(12)
-        title = QLabel('先确认规格，再开始执行')
+        title = QLabel(tr('先确认规格，再开始执行'))
         font = title.font()
         font.setPointSize(font.pointSize() + 3)
         font.setBold(True)
@@ -55,7 +56,7 @@ class SpecificationCard(QDialog):
             context.setTextFormat(Qt.TextFormat.PlainText)
             context.setWordWrap(True)
             layout.addWidget(context)
-        note = QLabel('逐条采用、排除或修改。闲置 5 分钟后，仅待确认条目采用默认；已修改和排除的条目保留。')
+        note = QLabel(tr('逐条采用、排除或修改。闲置 5 分钟后，仅待确认条目采用默认；已修改和排除的条目保留。'))
         note.setWordWrap(True)
         layout.addWidget(note)
         area = QScrollArea()
@@ -93,7 +94,7 @@ class SpecificationCard(QDialog):
                 source.setObjectName('mutedText')
                 row_layout.addWidget(source)
             replacement = QPlainTextEdit()
-            replacement.setPlaceholderText('填写你的替代要求和验收方式（替换这一条）')
+            replacement.setPlaceholderText(tr('填写你的替代要求和验收方式（替换这一条）'))
             replacement.setMaximumHeight(68)
             replacement.setAccessibleName(item['id'] + ' 的替代规格')
             replacement.hide()
@@ -106,7 +107,7 @@ class SpecificationCard(QDialog):
         area.setWidget(body)
         layout.addWidget(area, 1)
         self.requirements = QPlainTextEdit()
-        self.requirements.setPlaceholderText('补充要求或整体替代方案（选填）')
+        self.requirements.setPlaceholderText(tr('补充要求或整体替代方案（选填）'))
         self.requirements.setMaximumHeight(80)
         self.requirements.textChanged.connect(self._changed)
         layout.addWidget(self.requirements)
@@ -114,16 +115,16 @@ class SpecificationCard(QDialog):
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
         buttons = QHBoxLayout()
-        cancel = QPushButton('取消任务')
+        cancel = QPushButton(tr('取消任务'))
         cancel.setAutoDefault(False)
         cancel.clicked.connect(self.reject)
         buttons.addWidget(cancel)
         buttons.addStretch()
-        self.defaults = QPushButton('采用剩余默认')
+        self.defaults = QPushButton(tr('采用剩余默认'))
         self.defaults.setAutoDefault(False)
         self.defaults.clicked.connect(self._use_defaults)
         buttons.addWidget(self.defaults)
-        self.execute = QPushButton('按清单执行')
+        self.execute = QPushButton(tr('按清单执行'))
         self.execute.setDefault(False)
         self.execute.setAutoDefault(False)
         self.execute.clicked.connect(self._submit)
@@ -167,7 +168,7 @@ class SpecificationCard(QDialog):
                             + (' · 补充要求过长，请缩短' if too_long else ''))
         self.execute.setEnabled(not pending and not invalid and not too_long)
         all_rejected = all(choice.currentData() == 'reject' for _, choice, _ in self.rows)
-        self.execute.setText('结束本次任务' if all_rejected and not self.requirements.toPlainText().strip() else '按清单执行')
+        self.execute.setText(tr('结束本次任务') if all_rejected and not self.requirements.toPlainText().strip() else tr('按清单执行'))
         self.defaults.setEnabled(not invalid and not too_long)
 
     def _send_draft(self):

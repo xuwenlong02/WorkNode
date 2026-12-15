@@ -201,6 +201,96 @@ class ExecutionPopupTests(unittest.TestCase):
         self.assertEqual(kw['permission_mode'], 'plan')
         self.assertEqual(kw['run_options_override'], pr.run_options)
 
+    def test_same_template_references_can_stop_and_continue_independently(self):
+        from core.md_plugins.loop_reference import new_reference
+        from core.md_plugins.workflow_library import append_library
+        from PyQt6.QtWidgets import QDialog, QTextBrowser
+
+        template = ('```loop {name: batch}\n## 容器\n- repo-a\n## 提示词\n检查\n'
+                    '## 执行\n检查代码\n```')
+        self.source = append_library('\n\n'.join(new_reference('batch', site=site) for site in ('one', 'two')), [template])
+        first, second = [spec.key for spec in find_loops(self.source) if spec.instance_id]
+        panel = self.panel
+        panel._workspace = SimpleNamespace(key='project')
+        panel._build_system_prompt = Mock(return_value='constraints')
+        panel._dispatch_ai_run = Mock(side_effect=['run-A', 'run-B', 'run-A2'])
+        js = Mock()
+        panel.editor.detail_preview = SimpleNamespace(web=SimpleNamespace(page=lambda: SimpleNamespace(runJavaScript=js)))
+        controller = LoopController(panel)
+        queue = []
+        def start(key, action='run'):
+            controller.action(key, action)
+            panel.ai_assistant._ai_window.exec_btn.click()
+            while queue:
+                queue.pop(0)()
+        def entry(key):
+            return controller.runs[(str(self.root.resolve()), key)]
+        def complete(callback, text):
+            callback['on_result']('```loop_result\n' + json.dumps(dict(status='completed', summary=text,
+                remaining=[], checks=[dict(requirement='task', status='passed', evidence='verified')])) + '\n```')
+            callback['on_finished'](0, '')
+            while queue:
+                queue.pop(0)()
+
+        with patch('ui.loop_runner.QTimer.singleShot', side_effect=lambda _, call: queue.append(call)), \
+             patch('ui.loop_controller.threading.Thread') as worker, patch('core.ai_module.stop_claude') as cancel, \
+             patch('ui.loop_controller.QMessageBox.warning') as warning:
+            worker.side_effect = lambda *, target, daemon: SimpleNamespace(start=target)
+            start(first)
+            start(second)
+            self.assertNotEqual(entry(first)['token'], entry(second)['token'])
+            a, b = [call.kwargs for call in panel._dispatch_ai_run.call_args_list]
+            self.assertNotEqual(a['analysis_owner'], b['analysis_owner'])
+            controller.action(first, 'stop')
+            cancel.assert_called_once_with('project::run-A')
+            self.assertEqual(entry(first)['runner'].rows[0]['status'], 'cancelled')
+            self.assertEqual(entry(second)['runner'].rows[0]['status'], 'running')
+            self.assertEqual(controller._run_phase(entry(first)), 'stopping')
+            complete(a, 'late result from A')
+            self.assertEqual(entry(first)['runner'].rows[0]['step'], 0)
+            start(first, 'resume')
+            self.assertTrue(entry(first)['runner'].active)
+            complete(b, 'only result from B')
+            self.assertTrue(entry(first)['runner'].active)
+            controller.action(second, 'result:0')
+            result = next(d for d in panel.findChildren(QDialog) if d.windowTitle().startswith('执行结论'))
+            content = result.findChild(QTextBrowser).toPlainText()
+            self.assertIn('only result from B', content)
+            self.assertNotIn('late result from A', content)
+            result.close()
+            warning.assert_not_called()
+        self.assertTrue(any(f'wbLoopRunState("{first}","stopping")' == call.args[0] for call in js.call_args_list))
+
+    def test_composer_stop_is_scoped_by_invocation_not_display_title(self):
+        ai = self.panel.ai_assistant
+        calls = []
+        first, second = ('loop', 'call-one'), ('loop', 'call-two')
+        ai.request_execution('same title', Mock(), scope=first)
+        ai.add_run('one', scope=ai.get_run_options()['_assistant_scope'], stop=lambda: calls.append('one'), stop_on_ui=True)
+        ai.request_execution('same title', Mock(), scope=second)
+        ai.add_run('two', scope=ai.get_run_options()['_assistant_scope'], stop=lambda: calls.append('two'), stop_on_ui=True)
+        ai._stop_ai()
+        self.assertEqual(calls, ['two'])
+        self.assertEqual(ai._active_runs, {'one'})
+
+    def test_flow_stop_requests_only_its_current_ai_client(self):
+        panel = self.panel
+        panel._workspace = SimpleNamespace(key='project')
+        panel._stop_pipeline_client = StartWorkPanel._stop_pipeline_client.__get__(panel)
+        target = SimpleNamespace(pid='flow-a', node_run_id='node-a', analysis_owner='call-a',
+                                 runner=SimpleNamespace(notify_stop=Mock()))
+        other = SimpleNamespace(pid='flow-b', node_run_id='node-b', analysis_owner='call-b',
+                                runner=SimpleNamespace(notify_stop=Mock()))
+        panel._pipelines = {run.pid: run for run in (target, other)}
+        with patch('core.ai_module.request_stop_claude') as interrupt, patch('ui.start_work.stop_claude') as stop, \
+             patch('threading.Thread') as worker:
+            worker.side_effect = lambda *, target, daemon: SimpleNamespace(start=target)
+            StartWorkPanel.stop_pipeline(panel, pid=target.pid)
+        target.runner.notify_stop.assert_called_once()
+        other.runner.notify_stop.assert_not_called()
+        interrupt.assert_called_once_with('project::node-a')
+        stop.assert_called_once_with('project::node-a')
+
     def test_loop_confirmation_freezes_options_across_nodes(self):
         self.source = ('````loop {name: batch}\n## 容器\n- repo-a\n## 提示词\nkeep API\n'
                        '## 执行\n```flowchart {name: check}\n[] A: inspect\n[] B: verify\nA --> B\n```\n````')

@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 from ui.components.card_notification import CardNotificationWindow
 from ui.main_window import MainWindow
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 
 
 class DesktopNotificationTests(unittest.TestCase):

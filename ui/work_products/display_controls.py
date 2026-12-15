@@ -1,9 +1,9 @@
 """Hover-only display icons, owned by the window so native editors cannot cover them."""
 from PyQt6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer
 from PyQt6.QtGui import QColor, QCursor, QIcon, QPainter
-from PyQt6.QtWidgets import QApplication, QGraphicsDropShadowEffect, QHBoxLayout, QToolButton, QWidget
+from ui.widgets.qt import QApplication, QGraphicsDropShadowEffect, QHBoxLayout, QToolButton, QWidget
 
-from ui.components.menu_icons import menu_icon
+from ui.widgets.menu_icons import menu_icon
 
 
 class _IconButton(QToolButton):

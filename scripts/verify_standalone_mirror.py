@@ -22,7 +22,7 @@ def smoke(directory, output):
     from PyQt6.QtWidgets import QApplication
     from ui.components.device_mirror_panel import DeviceMirrorPanel
     from ui.mirror_window import MirrorWindow
-    from ui.theme import apply_theme
+    from ui.widgets.theme import apply_theme
     import mirror_main
     DeviceMirrorPanel.on_show = lambda self: self.status.setText('界面验证：未连接设备，未执行 ADB/HDC 命令。')
     original = MirrorWindow.__init__

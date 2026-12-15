@@ -20,7 +20,7 @@ from scripts.scripts_verify_code_changes import (
 )
 import ui.preview_link_page as preview_link_page
 from PyQt6.QtWidgets import QApplication
-import ui.markdown_preview as mdp
+import ui.widgets.markdown_preview as mdp
 
 
 class PhaseTests(unittest.TestCase):

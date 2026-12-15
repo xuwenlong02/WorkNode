@@ -390,7 +390,7 @@ class _FakeAssistant:
     def __init__(self):
         self.active = []
 
-    def add_run(self, rid, *, scope=None, stop=None):
+    def add_run(self, rid, *, scope=None, stop=None, stop_on_ui=False):
         self.active.append(rid)
 
     def remove_run(self, rid):

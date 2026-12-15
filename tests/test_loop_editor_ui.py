@@ -45,6 +45,7 @@ class LoopEditorUITests(unittest.TestCase):
         dialog = self.dialog(save_callback=saved.append)
         dialog.name.setText('新循环')
         dialog.items.setPlainText('repo-c\nrepo-d\nrepo-e')
+        dialog.items._move(2, 1)
         dialog.concurrency.setText('2')
         dialog.prompt.setPlainText('验证 {{item}}')
         dialog.canvas.document['nodes'][0]['data']['body'] = '最后一次输入'
@@ -54,7 +55,7 @@ class LoopEditorUITests(unittest.TestCase):
         self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted)
         self.assertEqual(len(saved), 1)
         self.assertEqual(spec(saved[0]).name, '新循环')
-        self.assertEqual(spec(saved[0]).items, ('repo-c', 'repo-d', 'repo-e'))
+        self.assertEqual(spec(saved[0]).items, ('repo-c', 'repo-e', 'repo-d'))
         self.assertEqual(spec(saved[0]).concurrency, 2)
         self.assertIn('B --> A', spec(saved[0]).execution)
         self.assertIn('最后一次输入', spec(saved[0]).execution)
@@ -160,7 +161,7 @@ class LoopEditorUITests(unittest.TestCase):
         self.assertEqual(manager.empty_title.text(), '创建第一个工作流')
 
     def test_loop_context_can_insert_canvas_dialog_result_without_generic_chooser(self):
-        from ui.markdown_preview import MarkdownPreview
+        from ui.widgets.markdown_preview import MarkdownPreview
         raw = source('检查 {{item}}')
         child = loop_edit.canvas_source(source())
         entry = dict(kind='plugin', raw=raw)

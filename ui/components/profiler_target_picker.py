@@ -1,10 +1,11 @@
 """Application and process selection with finite, device-bound background requests."""
+from ui.i18n import tr
 from contextlib import nullcontext
 import threading
 import uuid
 
 from PyQt6.QtCore import QObject, Qt, QSignalBlocker, QStringListModel, pyqtSignal
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                             QComboBox, QCompleter, QSpinBox, QSizePolicy)
 
 from core.profiling.targets import PACKAGE, list_targets, launch_application, process_matches
@@ -27,14 +28,14 @@ class ProfilerTargetPicker(QWidget):
         self._events.completed.connect(self._completed)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(QLabel('应用'))
+        layout.addWidget(QLabel(tr('应用')))
         self.application = QComboBox()
         self.application.setEditable(True)
         self.application.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.application.setMinimumContentsLength(12)
         self.application.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.application.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.application.lineEdit().setPlaceholderText('选择应用或手动输入包名')
+        self.application.lineEdit().setPlaceholderText(tr('选择应用或手动输入包名'))
         # 输入即过滤应用清单（包含匹配、大小写不敏感）；NoInsert 不变，手动输入包名语义不受影响
         self._app_model = QStringListModel([])
         self._app_completer = QCompleter(self._app_model, self)
@@ -45,14 +46,14 @@ class ProfilerTargetPicker(QWidget):
         self.application.currentTextChanged.connect(self._application_changed)
         layout.addWidget(self.application)
         row = QHBoxLayout()
-        self.refresh_button = QPushButton('刷新应用 / 进程')
+        self.refresh_button = QPushButton(tr('刷新应用 / 进程'))
         self.refresh_button.clicked.connect(self.refresh)
-        self.launch_button = QPushButton('启动应用')
+        self.launch_button = QPushButton(tr('启动应用'))
         self.launch_button.clicked.connect(self.launch)
         row.addWidget(self.refresh_button)
         row.addWidget(self.launch_button)
         layout.addLayout(row)
-        layout.addWidget(QLabel('运行进程 / PID'))
+        layout.addWidget(QLabel(tr('运行进程 / PID')))
         row = QHBoxLayout()
         self.process_picker = QComboBox()
         self.process_picker.setMinimumContentsLength(8)
@@ -67,7 +68,7 @@ class ProfilerTargetPicker(QWidget):
         self.pid.valueChanged.connect(self._pid_changed)
         row.addWidget(self.pid)
         layout.addLayout(row)
-        self.status = QLabel('选择在线设备后读取应用和进程；也可手动填写包名与 PID。')
+        self.status = QLabel(tr('选择在线设备后读取应用和进程；也可手动填写包名与 PID。'))
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.status)
@@ -108,7 +109,7 @@ class ProfilerTargetPicker(QWidget):
         if device and device.state == 'device':
             self.refresh()
         else:
-            self.status.setText('设备未在线，可手动填写包名与 PID。')
+            self.status.setText(tr('设备未在线，可手动填写包名与 PID。'))
 
     def refresh(self):
         self._start('refresh', lambda device: list_targets(self.devices, device))
@@ -116,7 +117,7 @@ class ProfilerTargetPicker(QWidget):
     def launch(self):
         application = self.application.currentText().strip()
         if not PACKAGE.fullmatch(application):
-            self.status.setText('请选择或输入有效的应用包名。')
+            self.status.setText(tr('请选择或输入有效的应用包名。'))
             return
         self._start('launch', lambda device: launch_application(self.devices, device, application))
 
@@ -126,7 +127,7 @@ class ProfilerTargetPicker(QWidget):
         device, token, cancelled = self.device, uuid.uuid4().hex, threading.Event()
         owner = 'profiler-targets:' + token
         self._request = dict(token=token, owner=owner, cancel=cancelled, device=device.key)
-        self.status.setText('正在读取应用和运行进程…' if kind == 'refresh' else '正在启动所选应用…')
+        self.status.setText(tr('正在读取应用和运行进程…') if kind == 'refresh' else tr('正在启动所选应用…'))
         self._update_buttons()
 
         def work():
@@ -195,7 +196,7 @@ class ProfilerTargetPicker(QWidget):
         application = self.application.currentText().strip()
         with QSignalBlocker(self.process_picker):
             self.process_picker.clear()
-            self.process_picker.addItem('自动识别 PID / 手动填写', None)
+            self.process_picker.addItem(tr('自动识别 PID / 手动填写'), None)
             for process in self._targets.get('processes', []):
                 # comm 截断容错：设备 ps 的 NAME 列最长 15 字符，长包名只剩前缀
                 if not process_matches(application, process['name']):

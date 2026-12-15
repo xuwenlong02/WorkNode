@@ -37,10 +37,13 @@ class SafeResults(HTMLParser):
         self.parts.append(escape(text))
 
 
-def _conclusion(node, result):
+def _conclusion(node, result, acceptance=None):
     from .loop_completion import task_conclusion
+    prose = task_conclusion(result)
+    if not prose and isinstance(acceptance, dict):
+        prose = str(acceptance.get('summary') or '').strip()
     return ('<h3>' + escape(node) + '</h3>'
-            + markdown_to_html(task_conclusion(result), extensions=['fenced_code', 'tables', 'sane_lists']))
+            + markdown_to_html(prose, extensions=['fenced_code', 'tables', 'sane_lists']))
 
 
 def render_conclusions(row):
@@ -53,7 +56,7 @@ def render_conclusions(row):
         elif change.get('completion'):
             records.setdefault(node, change['completion'])
     for record in records.values():
-        parts.append(_conclusion(record['node'], record['result']))
+        parts.append(_conclusion(record['node'], record['result'], record.get('acceptance')))
     # 提示词或流程改过：本项还没有按新要求得出的结论时，把修改前的结论留作参考（不算进度）
     saved = row.get('earlier')
     if not row.get('results') and isinstance(saved, list):
@@ -65,7 +68,7 @@ def render_conclusions(row):
                 '> **提示词或流程改过**：下面是按修改前的要求得出的结论，仅作参考；本项需要重新执行。',
                 extensions=['fenced_code', 'tables', 'sane_lists']))
             for record in earlier:
-                parts.append(_conclusion(record['node'], record['result']))
+                parts.append(_conclusion(record['node'], record['result'], record.get('acceptance')))
     if row.get('error'):
         parts.append('<p>'+escape(row['error'])+'</p>')
         if row.get('last_attempt'):

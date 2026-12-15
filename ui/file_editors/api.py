@@ -1,6 +1,6 @@
 """API version 1 for installable QWidget file editors."""
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QWidget
+from ui.widgets.qt import QWidget
 
 
 class FileEditor(QWidget):

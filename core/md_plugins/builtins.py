@@ -24,6 +24,7 @@ import re
 import urllib.parse
 
 from core.markdown.rendering import markdown_to_html
+from core.markdown.resources import check_document_resource
 from core.md_plugins.exec_fences import (
     EXEC_TERMINAL_ALIASES,
     extract_exec_fences,
@@ -168,6 +169,7 @@ def build_output_html(filepath: str, project_path: str = "", title: str = "") ->
         abs_path = os.path.join(project_path, filepath)
     if os.path.exists(abs_path):
         try:
+            check_document_resource(abs_path)
             with open(abs_path, "r", encoding="utf-8") as f:
                 content = f.read()
             filepath = abs_path
@@ -1016,6 +1018,7 @@ def render_lesson(content: str, ctx: PluginContext) -> str:
     if not os.path.isfile(file_path):
         return f"\n> [⚠️ 找不到 LESSON 文件: {file_path}（{LESSON_ENTRY_HINT}）]\n"
     try:
+        check_document_resource(file_path)
         with open(file_path, "r", encoding="utf-8") as f:
             content_md = f.read()
     except Exception as e:  # noqa: BLE001

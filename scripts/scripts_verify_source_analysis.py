@@ -112,7 +112,7 @@ class AnalysisTests(unittest.TestCase):
     def test_ordinary_tasks_have_no_analysis_button_in_either_renderer(self):
         from core.md_plugins.builtins import build_tasklist_html
         from core.md_plugins.task_list import TaskEntry
-        from ui.markdown_preview import MarkdownPreview
+        from ui.widgets.markdown_preview import MarkdownPreview
         tasks = [TaskEntry(title='First'), TaskEntry(title='Second')]
         fence_html = build_tasklist_html(tasks)
         prose_html = MarkdownPreview._build_task_list_html(SimpleNamespace(), tasks, {})
@@ -244,7 +244,7 @@ class AnalysisTests(unittest.TestCase):
 
     def test_preview_resolves_step_scope_and_card_project(self):
         from unittest.mock import patch
-        from ui.markdown_preview import MarkdownPreview
+        from ui.widgets.markdown_preview import MarkdownPreview
         preview = SimpleNamespace(_project_path='project', _analysis_source_scope='Step')
         manager = Mock()
         with patch('ui.source_analysis.manager_for', return_value=manager) as factory:

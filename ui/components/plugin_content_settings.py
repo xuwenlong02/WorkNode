@@ -1,6 +1,8 @@
 """Small settings form bound to content fields, sharing one source transaction."""
+from ui.i18n import tr
 from PyQt6.QtCore import QTimer, Qt
-from PyQt6.QtWidgets import QLabel, QPlainTextEdit, QVBoxLayout, QWidget
+from ui.widgets.line_items_editor import LineItemsEditor
+from ui.widgets.qt import QLabel, QPlainTextEdit, QVBoxLayout, QWidget
 
 from core.md_plugins.content_parameters import content_parameters, update_content_parameters
 
@@ -14,14 +16,17 @@ class PluginContentSettings(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
         for key in content_parameters(raw):
-            label = QLabel('循环队列 · 每行一项' if key == 'items' else prompt_label)
+            label = QLabel(tr('循环元素') if key == 'items' else prompt_label)
             label.setTextFormat(Qt.TextFormat.PlainText)
             layout.addWidget(label)
-            control = QPlainTextEdit()
+            if key == 'items':
+                control = LineItemsEditor(placeholder='每行填写一个路径、名称或 URL')
+            else:
+                control = QPlainTextEdit()
+                control.setMinimumHeight(112)
+                control.setPlaceholderText(tr('填写目标和约束；循环支持 {{item}}、{{index}}、{{total}}'))
             control.setObjectName('pluginContent_' + key)
             control.setAccessibleName(label.text())
-            control.setMinimumHeight(130 if key == 'items' else 160)
-            control.setPlaceholderText('每行填写一个路径、名称或 URL' if key == 'items' else '填写目标和约束；循环支持 {{item}}、{{index}}、{{total}}')
             label.setBuddy(control)
             self.inputs[key] = control
             layout.addWidget(control)

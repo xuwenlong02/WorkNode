@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-import ui.markdown_preview as preview_module
+import ui.widgets.markdown_preview as preview_module
 from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QMenu, QWidget, QTextEdit
 
 from core.md_plugins import PluginContext, render_markdown

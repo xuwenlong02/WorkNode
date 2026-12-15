@@ -1,4 +1,4 @@
-"""生成 WorkNode 应用图标（assets/logo.png + assets/icon.ico）。
+"""生成 WorkNode 桌面与 Android 应用图标，共用同一张 logo。
 
 纯 Pillow、零 Qt，可重复运行。设计：圆角方块 + 靛蓝→紫罗兰对角渐变底，
 白色「节点连线」路径（呼应 WorkNode 的节点/流水线隐喻），终点节点琥珀色点睛。
@@ -73,6 +73,16 @@ def make_icon(size: int) -> Image.Image:
     return bg.resize((size, size), Image.LANCZOS)
 
 
+def write_android_icons(logo: Image.Image) -> None:
+    """从桌面 logo 生成 Android 各密度的启动图标，保留透明圆角。"""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    resources = os.path.join(root, 'mobile', 'android', 'app', 'src', 'main', 'res')
+    for density, size in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)):
+        directory = os.path.join(resources, 'mipmap-' + density)
+        os.makedirs(directory, exist_ok=True)
+        logo.resize((size, size), Image.Resampling.LANCZOS).save(os.path.join(directory, 'ic_launcher.png'))
+
+
 def main() -> None:
     out_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
     os.makedirs(out_dir, exist_ok=True)
@@ -86,8 +96,9 @@ def main() -> None:
         ico_path,
         sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
     )
+    write_android_icons(logo)
 
-    print("written:", os.path.relpath(logo_path, ".."), "+", os.path.relpath(ico_path, ".."))
+    print("written:", os.path.relpath(logo_path, ".."), "+", os.path.relpath(ico_path, ".."), "+ Android launcher icons")
 
 
 if __name__ == "__main__":

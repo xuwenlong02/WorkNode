@@ -81,7 +81,7 @@ def main() -> None:
     _set_windows_app_user_model_id(startup)
     startup.info('ui_import_begin')
     # WebEngine must be imported before QApplication; capture failures during imports too.
-    from PyQt6.QtWidgets import QApplication
+    from ui.widgets.qt import QApplication
     from PyQt6.QtCore import QTimer, QT_VERSION_STR
     # Bind global extension paths before provider discovery during UI imports.
     from config.settings import load_settings
@@ -106,6 +106,8 @@ def main() -> None:
     app = QApplication(sys.argv)
     startup.info('qapplication_ready')
     app.setApplicationName("WorkNode")
+    from ui.i18n import apply_language
+    apply_language(app, settings.language)
 
     # UI 线程卡死监视：事件循环停跳 >5s 自动把全线程栈落 .worknode/logs/ui-freeze.log
     # （真机事故 2026-11-18「按模板生成文件」界面卡死无栈可查；timer/watchdog
@@ -122,8 +124,8 @@ def main() -> None:
     install_windows_taskbar_icon(
         app, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets', 'icon.ico'), startup)
 
-    # 全局主题：Fusion style + token QSS（由 ui.theme 生成，可切换、不随系统）
-    from ui.theme import apply_theme, current_theme_name
+    # 全局主题：Fusion style + token QSS（由 ui.widgets.theme 生成，可切换、不随系统）
+    from ui.widgets.theme import apply_theme, current_theme_name
     apply_theme(app, current_theme_name(app), persist=False)
 
     startup.info('main_window_begin')

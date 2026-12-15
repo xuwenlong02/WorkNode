@@ -12,12 +12,13 @@
 
 from __future__ import annotations
 
+from ui.i18n import tr
 import json
 import os
 from copy import deepcopy
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QSize
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QApplication,
     QCheckBox,
     QComboBox,
@@ -50,7 +51,8 @@ from PyQt6.QtWidgets import (
 import core.ai_module.ai_config as ai_config
 from core.ai_module.ai_config import AIProjectConfig
 from core.ai_module.constants import ALL_BUILTIN_TOOLS, DEFAULT_AUTO_HANDOFF_TOKENS
-from ui.components.scroll_wrap import wrap_scroll
+from ui.widgets.list_style import configure_navigation_list
+from ui.widgets.scroll_wrap import wrap_scroll
 
 # 工具页候选 = Claude 自带工具全集（docs/claude-agent-sdk使用.md 工具参考章节）。
 # 含默认白名单的 Bash(git:/npm:/pip:/python:) 作用域变体，勾选后同样写入
@@ -99,11 +101,11 @@ class McpPromptBox(QWidget):
         top = QHBoxLayout()
         self.toggle = QPushButton(f"▸ {label}")
         self.toggle.setCheckable(True)
-        self.toggle.setToolTip("点击展开/收起提示词编辑框")
+        self.toggle.setToolTip(tr("点击展开/收起提示词编辑框"))
         self.toggle.clicked.connect(self._on_toggle)
         top.addWidget(self.toggle)
-        self.reset_btn = QPushButton("恢复默认")
-        self.reset_btn.setToolTip("清除本项目的覆写，回到软件默认提示词（config/mcp_prompt_defaults.yaml）")
+        self.reset_btn = QPushButton(tr("恢复默认"))
+        self.reset_btn.setToolTip(tr("清除本项目的覆写，回到软件默认提示词（config/mcp_prompt_defaults.yaml）"))
         self.reset_btn.clicked.connect(self._on_reset)
         top.addWidget(self.reset_btn)
         top.addStretch(1)
@@ -144,6 +146,7 @@ class AIConfigDialog(QDialog):
 
     # 用户在对话框里点「重启会话」时发出，start_work 借此停掉当前 AI 会话并清 session_id。
     restart_session_requested = pyqtSignal()
+    project_schedule_changed = pyqtSignal()
 
     def __init__(self, project_dir: str, parent=None, initial_page: str = "",
                  workflow_preview_factory=None, mcp_test_factory=None, workflow_canvas_factory=None):
@@ -173,7 +176,7 @@ class AIConfigDialog(QDialog):
         from ui.components.ai_config_services import AIConfigServices
         self._services = AIConfigServices(self)
 
-        self.setWindowTitle(f"AI 配置 — {os.path.basename(project_dir)}")
+        self.setWindowTitle(f"{tr('AI 配置')} — {os.path.basename(project_dir)}")
         self.resize(920, 660)
 
         self._build_ui()
@@ -199,43 +202,43 @@ class AIConfigDialog(QDialog):
         # ——— 顶部 header ———
         header = QHBoxLayout()
         self.status_dot = QLabel("●")
-        self.status_dot.setToolTip("连接状态")
+        self.status_dot.setToolTip(tr("连接状态"))
         header.addWidget(self.status_dot)
-        self.status_label = QLabel("连接状态: 检测中…")
+        self.status_label = QLabel(tr("连接状态: 检测中…"))
         header.addWidget(self.status_label)
         header.addSpacing(16)
 
-        header.addWidget(QLabel("预设:"))
+        header.addWidget(QLabel(tr("预设:")))
         self.preset_combo = QComboBox()
         self.preset_combo.addItems(_PRESET_NAMES)
         header.addWidget(self.preset_combo)
 
         preset_btn = QToolButton()
         self.preset_btn = preset_btn
-        preset_btn.setText("预设 ▾")
+        preset_btn.setText(tr("预设 ▾"))
         menu = QMenu(preset_btn)
-        menu.addAction("载入选中", self._on_preset_load)
-        menu.addAction("存为…", self._on_preset_save)
-        menu.addAction("导入…", self._on_preset_import)
-        menu.addAction("导出…", self._on_preset_export)
+        menu.addAction(tr("载入选中"), self._on_preset_load)
+        menu.addAction(tr("存为…"), self._on_preset_save)
+        menu.addAction(tr("导入…"), self._on_preset_import)
+        menu.addAction(tr("导出…"), self._on_preset_export)
         preset_btn.setMenu(menu)
         header.addWidget(preset_btn)
 
         header.addStretch()
 
         self.dirty_label = QLabel("●")
-        self.dirty_label.setToolTip("有未保存更改")
+        self.dirty_label.setToolTip(tr("有未保存更改"))
         self.dirty_label.setVisible(False)
         header.addWidget(self.dirty_label)
 
-        apply_btn = QPushButton("应用更改")
+        apply_btn = QPushButton(tr("应用更改"))
         apply_btn.clicked.connect(self._on_apply)
         header.addWidget(apply_btn)
-        restart_btn = QPushButton("重启项目会话")
-        restart_btn.setToolTip('停止本项目的 AI 调用，重置各 AI 服务的主会话；历史记录保留。')
+        restart_btn = QPushButton(tr("重启项目会话"))
+        restart_btn.setToolTip(tr('停止本项目的 AI 调用，重置各 AI 服务的主会话；历史记录保留。'))
         restart_btn.clicked.connect(self._on_restart_session)
         header.addWidget(restart_btn)
-        export_btn = QPushButton("导出配置")
+        export_btn = QPushButton(tr("导出配置"))
         export_btn.clicked.connect(self._on_export)
         header.addWidget(export_btn)
         root.addLayout(header)
@@ -244,14 +247,6 @@ class AIConfigDialog(QDialog):
         body = QHBoxLayout()
         self.nav = QListWidget()
         self.nav.setObjectName("aiConfigNav")
-        self.nav.setFixedWidth(130)
-        self.nav.setSpacing(6)  # item 上下间距（行与行之间），避免 hover 背景压到下一行
-        self.nav.addItems(["概览", "工具", "权限", "技能", "项目配置", "预定义工作流", "附加目录", "提示词", "扩展工具", "MCP", "模型", "环境", "会话", "高级"])
-        # 固定行高：QSS padding 计算容易不一致导致 hover 串行，改用确定性 sizeHint 撑高，
-        # 高度完全由这里决定，响应式缩放也稳定
-        for i in range(self.nav.count()):
-            self.nav.item(i).setSizeHint(QSize(0, 38))
-        self.nav.currentRowChanged.connect(self._on_nav_changed)
         body.addWidget(self.nav)
 
         self.stack = QStackedWidget()
@@ -273,9 +268,14 @@ class AIConfigDialog(QDialog):
         # 每个详情页包进垂直滚动区（过小出滚动条，控件高度不变形）；
         # 页面加入 stack 的顺序必须与 nav 行序一致（stack.setCurrentIndex 用行号）
         for k, v in list(self._pages.items()):
+            self.nav.addItem(tr(k))
             v = self._with_parent_sync(k, v)
             self._pages[k] = self._finalize_page(v)
             self.stack.addWidget(self._pages[k])
+        configure_navigation_list(self.nav)
+        width = max(self.nav.fontMetrics().horizontalAdvance(tr(key)) for key in self._pages)
+        self.nav.setFixedWidth(max(142, width + 40))
+        self.nav.currentRowChanged.connect(self._on_nav_changed)
         body.addWidget(self.stack, 1)
         root.addLayout(body, 1)
 
@@ -289,7 +289,7 @@ class AIConfigDialog(QDialog):
             self.nav.blockSignals(blocked)
             return
         self.stack.setCurrentIndex(row)
-        if not self._loading and self.nav.item(row) and self.nav.item(row).text() == '模型':
+        if not self._loading and row == self._nav_row('模型'):
             self._services.refresh_models()
 
     def _finalize_page(self, content: QWidget) -> QWidget:
@@ -311,14 +311,14 @@ class AIConfigDialog(QDialog):
         layout = QVBoxLayout(wrapper)
         layout.setContentsMargins(0, 0, 0, 0)
         row = QHBoxLayout()
-        label = QLabel('父项目：' + str(parent) + '\n仅替换本页，检查后点击“应用更改”保存。' if parent else '未找到父项目（上级目录中没有 .worknode）')
+        label = QLabel('父项目：' + str(parent) + '\n仅替换本页，检查后点击“应用更改”保存。' if parent else tr('未找到父项目（上级目录中没有 .worknode）'))
         if parent is not None and not available:
             label.setText('父项目不可用：' + str(parent) + '\n保留当前子项目配置，暂不能同步。')
         elif parent_error:
             label.setText(parent_error)
         label.setWordWrap(True)
         label.setTextFormat(Qt.TextFormat.PlainText)
-        button = QPushButton('从父项目同步')
+        button = QPushButton(tr('从父项目同步'))
         button.setObjectName('syncParentConfig_' + page)
         button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_BrowserReload))
         button.setAutoDefault(False)
@@ -370,14 +370,14 @@ class AIConfigDialog(QDialog):
         form = QFormLayout()
         self.ov_session = QLabel()
         self.ov_cwd = QLabel(self._project_dir or "(未绑定项目)")
-        self.ov_cli = QLabel("由 claude-agent-sdk 自动探查")
+        self.ov_cli = QLabel(tr("由 claude-agent-sdk 自动探查"))
         self.ov_resume = QLabel()
         self.ov_preset = QLabel()
         form.addRow("session_id:", self.ov_session)
         form.addRow("cwd:", self.ov_cwd)
         form.addRow("cli_path:", self.ov_cli)
         form.addRow("resume:", self.ov_resume)
-        form.addRow("当前预设:", self.ov_preset)
+        form.addRow(tr("当前预设:"), self.ov_preset)
         self._services.build_codex_options(form)
         lay.addLayout(form)
         lay.addStretch()
@@ -388,14 +388,14 @@ class AIConfigDialog(QDialog):
         w = QWidget()
         lay = QVBoxLayout(w)
 
-        lay.addWidget(QLabel("项目允许的工具（来自 Claude 工具全集）"))
-        hint = QLabel("勾选 = 自动放行；未勾选 = AI 仍可调用该工具，但需你确认（拒绝请到「权限」页加规则）。")
+        lay.addWidget(QLabel(tr("项目允许的工具（来自 Claude 工具全集）")))
+        hint = QLabel(tr("勾选 = 自动放行；未勾选 = AI 仍可调用该工具，但需你确认（拒绝请到「权限」页加规则）。"))
         hint.setWordWrap(True)
         hint.setStyleSheet("color: gray;")
         lay.addWidget(hint)
 
         self.tool_search = QLineEdit()
-        self.tool_search.setPlaceholderText("搜索工具名…")
+        self.tool_search.setPlaceholderText(tr("搜索工具名…"))
         self.tool_search.setClearButtonEnabled(True)
         self.tool_search.textChanged.connect(self._on_tool_search)
         lay.addWidget(self.tool_search)
@@ -409,9 +409,9 @@ class AIConfigDialog(QDialog):
         self.tool_allowed.itemChanged.connect(self._on_tool_item_changed)
 
         custom_bar = QHBoxLayout()
-        custom_bar.addWidget(QLabel("自定义工具（python 插件 / MCP 服务）："))
-        custom_btn = QPushButton("管理自定义工具…")
-        custom_btn.setToolTip("python 插件即 type=sdk 的 MCP 服务器，交由右侧「MCP」页管理")
+        custom_bar.addWidget(QLabel(tr("自定义工具（python 插件 / MCP 服务）：")))
+        custom_btn = QPushButton(tr("管理自定义工具…"))
+        custom_btn.setToolTip(tr("python 插件即 type=sdk 的 MCP 服务器，交由右侧「MCP」页管理"))
         custom_btn.clicked.connect(lambda: self.nav.setCurrentRow(self._nav_row("MCP")))
         custom_bar.addWidget(custom_btn)
         custom_bar.addStretch()
@@ -427,10 +427,7 @@ class AIConfigDialog(QDialog):
             label = '预定义工作流'
         if label == '项目规格':
             label = '项目配置'
-        for i in range(self.nav.count()):
-            if self.nav.item(i).text() == label:
-                return i
-        return 0
+        return list(self._pages).index(label) if label in self._pages else 0
 
     def _on_tool_item_changed(self, item) -> None:
         """用户切换工具页勾选：即时更新权威勾选集（加载/过滤期间由 _loading 守卫跳过）。"""
@@ -463,14 +460,14 @@ class AIConfigDialog(QDialog):
         self.permission_mode = QComboBox()
         for val, label in _PERMISSION_MODES:
             self.permission_mode.addItem(label, val)
-        form.addRow("权限模式:", self.permission_mode)
+        form.addRow(tr("权限模式:"), self.permission_mode)
         self.permission_prompt_tool = QLineEdit()
-        form.addRow("权限提示工具名:", self.permission_prompt_tool)
+        form.addRow(tr("权限提示工具名:"), self.permission_prompt_tool)
         lay.addLayout(form)
 
-        lay.addWidget(QLabel("拒绝规则（disallowed_tools，每行一条）:"))
-        tip = QLabel("作用域规则如 Bash(rm *) 会在所有权限模式下拒绝该匹配调用；"
-                     "裸名称如 WebSearch 会把该工具从模型上下文中整个移除（AI 无法使用）。")
+        lay.addWidget(QLabel(tr("拒绝规则（disallowed_tools，每行一条）:")))
+        tip = QLabel(tr("作用域规则如 Bash(rm *) 会在所有权限模式下拒绝该匹配调用；"
+                     "裸名称如 WebSearch 会把该工具从模型上下文中整个移除（AI 无法使用）。"))
         tip.setWordWrap(True)
         tip.setStyleSheet("color: gray;")
         lay.addWidget(tip)
@@ -486,24 +483,24 @@ class AIConfigDialog(QDialog):
     def _build_skill_page(self) -> None:
         w = QWidget()
         lay = QVBoxLayout(w)
-        lay.addWidget(QLabel("本项目使用的技能（勾选 = AI 调用时注入技能模板）"))
-        tip = QLabel("第一行 = 技能名（勾选控制注入）；第二行 = 技能注释，默认取 SKILL.md 简述，"
+        lay.addWidget(QLabel(tr("本项目使用的技能（勾选 = AI 调用时注入技能模板）")))
+        tip = QLabel(tr("第一行 = 技能名（勾选控制注入）；第二行 = 技能注释，默认取 SKILL.md 简述，"
                      "可直接修改，保存后 AI 注入时用你改后的注释。\n"
-                     "来源：设置里的技能库路径（settings.skill_path）。")
+                     "来源：设置里的技能库路径（settings.skill_path）。"))
         tip.setWordWrap(True)
         tip.setStyleSheet("color: gray;")
         lay.addWidget(tip)
         # archify 状态行（run_cpu 后台回填三态：✅就绪 / ⚠️Node 缺或过旧 / ℹ️未装附
         # 安装命令）——只检测提示，绝不自动安装（用户拍板：archify 全局安装自理）。
-        self._archify_label = QLabel("archify 交互图技能：检测中…")
+        self._archify_label = QLabel(tr("archify 交互图技能：检测中…"))
         self._archify_label.setObjectName("mutedText")
         self._archify_label.setWordWrap(True)
         lay.addWidget(self._archify_label)
         self._archify_worker = None  # 持 run_cpu 引用防 GC（对齐 _ping 样板）
         self.skill_list = QListWidget()
         self.skill_context_mode = QComboBox()
-        self.skill_context_mode.addItem("按需加载（仅注入技能说明与文件路径）", "on_demand")
-        self.skill_context_mode.addItem("完整注入（每次发送全部所选技能）", "full")
+        self.skill_context_mode.addItem(tr("按需加载（仅注入技能说明与文件路径）"), "on_demand")
+        self.skill_context_mode.addItem(tr("完整注入（每次发送全部所选技能）"), "full")
         lay.addWidget(self.skill_context_mode)
         self._hook_dirty(self.skill_context_mode)
         self.skill_list.setObjectName("aiConfigSkills")
@@ -511,7 +508,7 @@ class AIConfigDialog(QDialog):
         self.skill_list.setStyleSheet("QListWidget#aiConfigSkills::item { padding: 0px; }")
         self.skill_list.setSpacing(4)
         self.skill_list.setAlternatingRowColors(True)
-        self.skill_list.setToolTip("勾选 = AI 调用时注入该技能模板；第二行注释可编辑")
+        self.skill_list.setToolTip(tr("勾选 = AI 调用时注入该技能模板；第二行注释可编辑"))
         lay.addWidget(self.skill_list, 1)
         # 技能名 → 行内注释编辑框 / 勾选框（setItemWidget 后项自身勾选被覆盖，故用行内控件）
         self._skill_desc_edits: dict[str, QLineEdit] = {}
@@ -522,7 +519,7 @@ class AIConfigDialog(QDialog):
     # ——— 项目规格 ———
     def _build_spec_page(self) -> None:
         from ui.components.project_context_panel import ProjectContextPanel
-        self.project_panel = ProjectContextPanel(self._project_dir)
+        self.project_panel = ProjectContextPanel(self._project_dir, workflow_canvas_factory=self._workflow_canvas_factory)
         self.spec_text = self.project_panel.documents['ai_spec']['text']
         self.spec_count = self.project_panel.documents['ai_spec']['count']
         self.project_panel.changed.connect(self._mark_dirty)
@@ -536,7 +533,7 @@ class AIConfigDialog(QDialog):
             draft = self._collect_all()
             expected = scan_revision(self._project_dir)
         except (OSError, ValueError) as error:
-            QMessageBox.warning(self, '无法生成项目配置', str(error))
+            QMessageBox.warning(self, tr('无法生成项目配置'), str(error))
             return
         dialog = ProjectDefaultsDialog(self._project_dir, draft, self, provider=self._services.provider)
         try:
@@ -550,7 +547,7 @@ class AIConfigDialog(QDialog):
             self.project_panel.status.setText(f'已生成 {len(updated)} 项默认配置，保留 {len(preserved)} 项用户配置。可修改后保存。')
             self._mark_dirty()
         except (OSError, ValueError) as error:
-            QMessageBox.warning(self, '生成结果未应用', str(error))
+            QMessageBox.warning(self, tr('生成结果未应用'), str(error))
         finally:
             dialog.deleteLater()
 
@@ -560,8 +557,8 @@ class AIConfigDialog(QDialog):
         layout.setContentsMargins(8, 8, 8, 8)
         self.predefined_text = QPlainTextEdit()
         self.predefined_text.setPlaceholderText(
-            '统一管理单次（flowchart）与循环（loop）工作流。\n'
-            '通过“新建工作流”选择执行方式，或在这里粘贴完整围栏。')
+            tr('统一管理单次（flowchart）与循环（loop）工作流。\n'
+            '通过“新建工作流”选择执行方式，或在这里粘贴完整围栏。'))
         from ui.components.predefined_workflows import PredefinedWorkflowsList
         self.workflow_list = PredefinedWorkflowsList(
             self.predefined_text.toPlainText, self.predefined_text.setPlainText, self,
@@ -580,36 +577,36 @@ class AIConfigDialog(QDialog):
     def _build_add_dirs_page(self) -> None:
         w = QWidget()
         lay = QVBoxLayout(w)
-        lay.addWidget(QLabel("附加目录（AI 除当前工作目录外可额外访问的文件夹，经 SDK add_dirs 注入）："))
-        tip = QLabel("除当前工作目录（cwd）外，这里勾选的目录 AI 也能读取与执行。"
+        lay.addWidget(QLabel(tr("附加目录（AI 除当前工作目录外可额外访问的文件夹，经 SDK add_dirs 注入）：")))
+        tip = QLabel(tr("除当前工作目录（cwd）外，这里勾选的目录 AI 也能读取与执行。"
                      "默认列出 技能库 / 知识库（来自设置），勾选 = 加入上下文；经验库仅供本地插件使用。"
-                     "取消勾选 = 不加入。也可在下方手动添加其它目录——越少越省上下文。")
+                     "取消勾选 = 不加入。也可在下方手动添加其它目录——越少越省上下文。"))
         tip.setWordWrap(True)
         tip.setStyleSheet("color: gray;")
         lay.addWidget(tip)
 
         self.add_dirs_list = QListWidget()
         self.add_dirs_list.setAlternatingRowColors(True)
-        self.add_dirs_list.setToolTip("勾选 = 加入上下文；未勾选 = 不加入。含设置里的默认目录 + 手动添加目录")
+        self.add_dirs_list.setToolTip(tr("勾选 = 加入上下文；未勾选 = 不加入。含设置里的默认目录 + 手动添加目录"))
         lay.addWidget(self.add_dirs_list, 1)
         # 每个项元数据：UserRole = (kind, path)，kind 为 "default-knowledge_path" 等 或 "user"。
         # 勾选状态驱动 collect：默认目录未勾选 → default_dirs_disabled；用户目录仅勾选时入 cfg.add_dirs。
         self._hook_dirty(self.add_dirs_list)
 
         bar = QHBoxLayout()
-        add_btn = QPushButton("添加目录…")
-        add_btn.setToolTip("选择额外的目录让 AI 可以访问")
+        add_btn = QPushButton(tr("添加目录…"))
+        add_btn.setToolTip(tr("选择额外的目录让 AI 可以访问"))
         add_btn.clicked.connect(self._add_dir_browse)
         bar.addWidget(add_btn)
-        del_btn = QPushButton("删除选中")
+        del_btn = QPushButton(tr("删除选中"))
         del_btn.clicked.connect(self._add_dir_remove)
         bar.addWidget(del_btn)
         bar.addStretch()
         lay.addLayout(bar)
 
-        lay.addWidget(QLabel("注释："))
+        lay.addWidget(QLabel(tr("注释：")))
         self.add_dirs_note_edit = QLineEdit()
-        self.add_dirs_note_edit.setPlaceholderText("这组附加目录的用途说明（随配置保存）")
+        self.add_dirs_note_edit.setPlaceholderText(tr("这组附加目录的用途说明（随配置保存）"))
         lay.addWidget(self.add_dirs_note_edit)
 
         self._hook_dirty(self.add_dirs_note_edit)
@@ -633,7 +630,7 @@ class AIConfigDialog(QDialog):
         self._mark_dirty()
 
     def _add_dir_browse(self) -> None:
-        path = QFileDialog.getExistingDirectory(self, "选择附加目录")
+        path = QFileDialog.getExistingDirectory(self, tr("选择附加目录"))
         if path:
             self._add_dir_path(path)
 
@@ -647,7 +644,7 @@ class AIConfigDialog(QDialog):
     def _build_prompt_page(self) -> None:
         w = QWidget()
         lay = QVBoxLayout(w)
-        lay.addWidget(QLabel("提示词预设:"))
+        lay.addWidget(QLabel(tr("提示词预设:")))
         self.prompt_preset = QComboBox()
         self.prompt_preset.addItems(_PRESET_NAMES)
         lay.addWidget(self.prompt_preset)
@@ -656,15 +653,15 @@ class AIConfigDialog(QDialog):
         self.preset_preview = QPlainTextEdit()
         self.preset_preview.setReadOnly(True)
         self.preset_preview.setMaximumHeight(120)
-        lay.addWidget(QLabel("预设效果预览:"))
+        lay.addWidget(QLabel(tr("预设效果预览:")))
         lay.addWidget(self.preset_preview)
 
-        lay.addWidget(QLabel("追加内容（Markdown，会拼到 AI 系统提示词末尾）:"))
+        lay.addWidget(QLabel(tr("追加内容（Markdown，会拼到 AI 系统提示词末尾）:")))
         self.prompt_append = QPlainTextEdit()
         lay.addWidget(self.prompt_append, 1)
-        self.prompt_count = QLabel("0 字符")
+        self.prompt_count = QLabel(tr("0 字符"))
         lay.addWidget(self.prompt_count)
-        reset_btn = QPushButton("恢复默认（清空追加）")
+        reset_btn = QPushButton(tr("恢复默认（清空追加）"))
         reset_btn.clicked.connect(lambda: self.prompt_append.clear())
         lay.addWidget(reset_btn)
         self.prompt_append.textChanged.connect(self._on_prompt_append_changed)
@@ -676,7 +673,7 @@ class AIConfigDialog(QDialog):
         self._render_preset_preview()
 
     def _on_prompt_append_changed(self) -> None:
-        self.prompt_count.setText(f"{len(self.prompt_append.toPlainText())} 字符")
+        self.prompt_count.setText(tr('{n} 字符').format(n=len(self.prompt_append.toPlainText())))
         self._mark_dirty()
 
     def _render_preset_preview(self) -> None:
@@ -692,7 +689,7 @@ class AIConfigDialog(QDialog):
         self._extensions = AIExtensions(self, layout)
         if not self._extensions.panels:
             from core.ai_module.extensions import package_directory
-            note = QLabel('尚未发现扩展工具。将插件包解压到全局 MCP 包目录后重新打开 AI 配置：' + str(package_directory()))
+            note = QLabel('尚未发现扩展工具。可在「插件设计」开发或安装 AI 工具插件；现有 MCP 包目录：' + str(package_directory()))
             note.setWordWrap(True)
             layout.addWidget(note)
         layout.addStretch()
@@ -725,31 +722,31 @@ class AIConfigDialog(QDialog):
         ]
         for name, attr, field, title, description in entries:
             row = QHBoxLayout()
-            check = QCheckBox('启用')
+            check = QCheckBox(tr('启用'))
             check.setMinimumSize(92, 32)
             check.setStyleSheet('QCheckBox { padding: 4px; spacing: 8px; } QCheckBox::indicator { width: 18px; height: 18px; border: 1px solid #818898; border-radius: 3px; } QCheckBox::indicator:checked { background-color: #6258dd; border-color: #6258dd; }')
-            check.toggled.connect(lambda enabled, widget=check: widget.setText('已启用' if enabled else '已关闭'))
+            check.toggled.connect(lambda enabled, widget=check: widget.setText(tr('已启用') if enabled else tr('已关闭')))
             setattr(self, attr, check)
             self._builtin_mcp_checks[field] = check
             row.addWidget(check)
             text = QLabel(f'{title}  ·  {name}\n{description}')
             text.setWordWrap(True)
             row.addWidget(text, 1)
-            test = QPushButton('MCP测试')
+            test = QPushButton(tr('MCP测试'))
             test.setAutoDefault(False)
             test.clicked.connect(lambda _=False, name=name, field=field: self._open_mcp_tester(name, builtin_field=field))
             self._builtin_mcp_test_buttons[name] = test
             row.addWidget(test)
             hb.addLayout(row)
             self._hook_dirty(check)
-        info = QLabel('所有内建服务均按需公开工具定义，无需重复添加。')
+        info = QLabel(tr('所有内建服务均按需公开工具定义，无需重复添加。'))
         info.setWordWrap(True)
         hb.addWidget(info)
         # 项目记忆服务的状态：没就绪时这里写明原因（缺 Node.js / 组件安装失败 / 还在启动）
         self.memory_status = QLabel()
         self.memory_status.setWordWrap(True)
         self.memory_status.setObjectName('agentMemoryStatus')
-        memory_check = QPushButton('检查记忆服务')
+        memory_check = QPushButton(tr('检查记忆服务'))
         memory_check.setAutoDefault(False)
         memory_check.clicked.connect(self._refresh_memory_status)
         memory_row = QHBoxLayout()
@@ -765,10 +762,10 @@ class AIConfigDialog(QDialog):
         prompt_box = QGroupBox()
         pb = QVBoxLayout(prompt_box)
         pinfo = QLabel(
-            "内建 MCP 按需加载：完整工具描述和使用注意事项在查询具体工具时返回，"
+            tr("内建 MCP 按需加载：完整工具描述和使用注意事项在查询具体工具时返回，"
             "不会全量注入初始系统提示词。\n"
             "默认值在 config/mcp_prompt_defaults.yaml；此处编辑即按项目覆写"
-            "（只保存与默认不同的项），「恢复默认」清除覆写。"
+            "（只保存与默认不同的项），「恢复默认」清除覆写。")
         )
         pinfo.setWordWrap(True)
         pinfo.setStyleSheet("color: gray;")
@@ -779,7 +776,7 @@ class AIConfigDialog(QDialog):
             self.mcp_prompt_boxes[name] = box
             pb.addWidget(box)
             self._hook_dirty(box.edit)
-        lay.addWidget(CollapsibleSection('内建 MCP 使用说明与提示词',prompt_box))
+        lay.addWidget(CollapsibleSection(tr('内建 MCP 使用说明与提示词'),prompt_box))
         lay.addSpacing(8)
 
         lay.addStretch()
@@ -844,7 +841,7 @@ class AIConfigDialog(QDialog):
             dialog = factory(self._project_dir,config,self,selected=name,ai_config=ai_config,
                              ai_provider=self._services.provider)
         except (ValueError,TypeError) as exc:
-            QMessageBox.warning(self,'MCP 测试配置错误',str(exc))
+            QMessageBox.warning(self,tr('MCP 测试配置错误'),str(exc))
             return
         try:
             dialog.exec()
@@ -874,13 +871,13 @@ class AIConfigDialog(QDialog):
         form.addRow("model:", self.model_edit)
         form.addRow("fallback_model:", self.fallback_edit)
         lay.addLayout(form)
-        self.model_refresh_btn = QPushButton('刷新模型列表')
+        self.model_refresh_btn = QPushButton(tr('刷新模型列表'))
         self.model_refresh_btn.clicked.connect(lambda: self._services.refresh_models(force=True))
         lay.addWidget(self.model_refresh_btn)
         self.model_status = QLabel()
         self.model_status.setWordWrap(True)
         lay.addWidget(self.model_status)
-        lay.addWidget(QLabel("各梯度模型（可独立覆盖，留空用默认）:"))
+        lay.addWidget(QLabel(tr("各梯度模型（可独立覆盖，留空用默认）:")))
         grid = QGridLayout()
         self.tier_edits: dict[str, QLineEdit] = {}
         for i, tier in enumerate(["opus", "haiku", "sonnet", "fable"]):
@@ -889,14 +886,14 @@ class AIConfigDialog(QDialog):
             self.tier_edits[tier] = ed
             grid.addWidget(ed, i, 1)
         lay.addLayout(grid)
-        sync_btn = QPushButton("从环境变量同步")
+        sync_btn = QPushButton(tr("从环境变量同步"))
         self.model_sync_btn = sync_btn
         sync_btn.clicked.connect(self._on_sync_model_env)
         lay.addWidget(sync_btn)
 
         # 费用单价（USD/百万 token，留 0 表示未配置→回退网关注）
         lay.addSpacing(10)
-        lay.addWidget(QLabel("模型单价（USD / 百万 token，0 = 未配置）:"))
+        lay.addWidget(QLabel(tr("模型单价（USD / 百万 token，0 = 未配置）:")))
         price_form = QFormLayout()
         self.price_input = QDoubleSpinBox()
         self.price_input.setRange(0, 9999); self.price_input.setDecimals(4)
@@ -906,10 +903,10 @@ class AIConfigDialog(QDialog):
         self.price_cache_read.setRange(0, 9999); self.price_cache_read.setDecimals(4)
         self.price_cache_write = QDoubleSpinBox()
         self.price_cache_write.setRange(0, 9999); self.price_cache_write.setDecimals(4)
-        price_form.addRow("输入:", self.price_input)
-        price_form.addRow("输出:", self.price_output)
-        price_form.addRow("缓存命中:", self.price_cache_read)
-        price_form.addRow("缓存写入:", self.price_cache_write)
+        price_form.addRow(tr("输入:"), self.price_input)
+        price_form.addRow(tr("输出:"), self.price_output)
+        price_form.addRow(tr("缓存命中:"), self.price_cache_read)
+        price_form.addRow(tr("缓存写入:"), self.price_cache_write)
         lay.addLayout(price_form)
 
         lay.addStretch()
@@ -960,7 +957,7 @@ class AIConfigDialog(QDialog):
         self.env_table.setHorizontalHeaderLabels(["key", "value"])
         self.env_table.horizontalHeader().setStretchLastSection(True)
         lay.addWidget(self.env_table, 1)
-        self.secret_toggle = QCheckBox("显示敏感值")
+        self.secret_toggle = QCheckBox(tr("显示敏感值"))
         self.secret_toggle.toggled.connect(self._on_secret_toggled)
         lay.addWidget(self.secret_toggle)
         bar = QHBoxLayout()
@@ -1005,7 +1002,7 @@ class AIConfigDialog(QDialog):
     def _env_copy(self) -> None:
         lines = [f"{e['key']}={e['value']}" for e in self._env_collect()]
         QApplication.clipboard().setText("\n".join(lines))
-        QMessageBox.information(self, "已复制", f"已复制 {len(lines)} 条环境变量")
+        QMessageBox.information(self, tr("已复制"), f"已复制 {len(lines)} 条环境变量")
 
     def _apply_env_echo(self, widget: QLineEdit) -> None:
         # 按对象身份定位所在行，从行首 key 判断是否敏感；敏感且未显示 → 密码框
@@ -1031,7 +1028,7 @@ class AIConfigDialog(QDialog):
     def _build_session_page(self) -> None:
         w = QWidget()
         form = QFormLayout(w)
-        handoff = QGroupBox('自动压缩与交接')
+        handoff = QGroupBox(tr('自动压缩与交接'))
         self.handoff_group = handoff
         handoff_form = QFormLayout(handoff)
         self.auto_handoff_tokens = QSpinBox()
@@ -1042,19 +1039,19 @@ class AIConfigDialog(QDialog):
         self.auto_handoff_tokens.setSuffix(' token')
         self.auto_handoff_tokens.setSpecialValueText('关闭自动交接')
         self.auto_handoff_tokens.setMinimumHeight(36)
-        self.auto_handoff_tokens.setToolTip('达到阈值才自动生成交接摘要并开启新会话；0 表示关闭。')
-        handoff_form.addRow('上下文阈值：', self.auto_handoff_tokens)
-        reset_handoff = QPushButton('恢复默认阈值')
+        self.auto_handoff_tokens.setToolTip(tr('达到阈值才自动生成交接摘要并开启新会话；0 表示关闭。'))
+        handoff_form.addRow(tr('上下文阈值：'), self.auto_handoff_tokens)
+        reset_handoff = QPushButton(tr('恢复默认阈值'))
         reset_handoff.setObjectName('resetHandoffThreshold')
         reset_handoff.setMinimumHeight(32)
         reset_handoff.clicked.connect(lambda: self.auto_handoff_tokens.setValue(DEFAULT_AUTO_HANDOFF_TOKENS))
         handoff_form.addRow('', reset_handoff)
-        self.agent_memory_handoff = QCheckBox('上下文过大时用项目记忆交接（旧会话的记录完整时不生成摘要）')
+        self.agent_memory_handoff = QCheckBox(tr('上下文过大时用项目记忆交接（旧会话的记录完整时不生成摘要）'))
         self.agent_memory_handoff.setObjectName('agentMemoryHandoff')
         self.agent_memory_handoff.setMinimumHeight(32)
         self.agent_memory_handoff.setToolTip(
-            '开启：旧会话的过程已经记在项目记忆里时，到阈值直接带记忆开新会话，不调模型生成摘要；\n'
-            '记录不完整（功能启用之前的旧会话等）时仍然生成摘要。关闭：一律生成摘要。')
+            tr('开启：旧会话的过程已经记在项目记忆里时，到阈值直接带记忆开新会话，不调模型生成摘要；\n'
+            '记录不完整（功能启用之前的旧会话等）时仍然生成摘要。关闭：一律生成摘要。'))
         handoff_form.addRow(self.agent_memory_handoff)
         hint = QLabel(f'默认 {DEFAULT_AUTO_HANDOFF_TOKENS:,} token；设为 0 关闭。\n'
                       '点击上方“应用”保存到当前项目，下一次请求生效，无需重启。\n'
@@ -1065,21 +1062,21 @@ class AIConfigDialog(QDialog):
         self._hook_dirty(self.auto_handoff_tokens)
         self._hook_dirty(self.agent_memory_handoff)
         form.addRow(handoff)
-        self.max_turns = QSpinBox(); self.max_turns.setRange(0, 999); self.max_turns.setToolTip("0 = 无限")
-        form.addRow("max_turns (0=无限):", self.max_turns)
+        self.max_turns = QSpinBox(); self.max_turns.setRange(0, 999); self.max_turns.setToolTip(tr("0 = 无限"))
+        form.addRow(tr("max_turns (0=无限):"), self.max_turns)
         self.max_budget = QDoubleSpinBox(); self.max_budget.setRange(0, 10000); self.max_budget.setDecimals(2)
-        self.max_budget.setSuffix(" USD"); self.max_budget.setToolTip("0 = 不限制")
+        self.max_budget.setSuffix(" USD"); self.max_budget.setToolTip(tr("0 = 不限制"))
         form.addRow("max_budget_usd:", self.max_budget)
         self.continue_cv = QCheckBox("continue_conversation")
         form.addRow("", self.continue_cv)
-        self.max_thinking = QSpinBox(); self.max_thinking.setRange(0, 500000); self.max_thinking.setToolTip("0 = 未设置")
+        self.max_thinking = QSpinBox(); self.max_thinking.setRange(0, 500000); self.max_thinking.setToolTip(tr("0 = 未设置"))
         form.addRow("max_thinking_tokens:", self.max_thinking)
         self.thinking = QCheckBox("thinking")
         form.addRow("", self.thinking)
         self.effort = QComboBox(); self.effort.addItems(["low", "medium", "high"])
         form.addRow("effort:", self.effort)
         self.output_format = QComboBox(); self.output_format.addItems(["stream-json", "text", "json"])
-        self.output_format.setToolTip("stream-json 为流式输出默认，改动可能影响流式渲染")
+        self.output_format.setToolTip(tr("stream-json 为流式输出默认，改动可能影响流式渲染"))
         form.addRow("output_format:", self.output_format)
         for c in [self.max_turns, self.max_budget, self.continue_cv, self.max_thinking, self.thinking,
                   self.effort, self.output_format]:
@@ -1091,25 +1088,24 @@ class AIConfigDialog(QDialog):
         w = QWidget()
         lay = QVBoxLayout(w)
         form = QFormLayout()
-        self.enable_store = QCheckBox("enable_session_store（会话镜像持久化）")
+        self.enable_store = QCheckBox(tr("enable_session_store（会话镜像持久化）"))
         form.addRow("", self.enable_store)
         self.store_flush = QComboBox(); self.store_flush.addItems(["batched", "immediate"])
         form.addRow("session_store_flush:", self.store_flush)
-        self.include_project_tree = QCheckBox("每次附带项目目录树（默认关闭，按需检索）")
+        self.include_project_tree = QCheckBox(tr("每次附带项目目录树（默认关闭，按需检索）"))
         form.addRow("", self.include_project_tree)
         self.tool_output_limit = QSpinBox()
         self.tool_output_limit.setRange(0, 1000000)
         self.tool_output_limit.setSpecialValueText("关闭")
-        form.addRow("工具输出字符上限：", self.tool_output_limit)
+        form.addRow(tr("工具输出字符上限："), self.tool_output_limit)
         self._hook_dirty(self.include_project_tree)
         self._hook_dirty(self.tool_output_limit)
-        handoff_link = QPushButton('设置自动压缩与交接…（会话页）')
+        handoff_link = QPushButton(tr('设置自动压缩与交接…（会话页）'))
         handoff_link.setObjectName('handoffSettingsLink')
-        handoff_link.clicked.connect(lambda: self.nav.setCurrentRow(
-            next(i for i in range(self.nav.count()) if self.nav.item(i).text() == '会话')))
+        handoff_link.clicked.connect(lambda: self.nav.setCurrentRow(self._nav_row('会话')))
         form.addRow('', handoff_link)
         lay.addLayout(form)
-        lay.addWidget(QLabel("— 以下高级字段本期只读展示（不做编辑） —"))
+        lay.addWidget(QLabel(tr("— 以下高级字段本期只读展示（不做编辑） —")))
         for label in ["sandbox: 由 SDK 自动管理", "plugins: 见 SKILL 管理", "hooks.PostToolUse: 任务队列已内置",
                       "enable_file_checkpointing: 由 SDK 自动管理", "load_timeout_ms: 由 SDK 自动管理"]:
             lay.addWidget(QLabel("• " + label))
@@ -1135,9 +1131,10 @@ class AIConfigDialog(QDialog):
             self._extensions.load(self._config)
         cfg = self._services.current_config(self._config)
         if page in (None, '概览'):
-            self.ov_session.setText(ai_config.read_project_session_id(self._project_dir) or '(无)')
-            self.ov_resume.setText('是' if self.ov_session.text() != '(无)' else '否')
-            self.ov_preset.setText(cfg.system_prompt_preset or '(服务默认)')
+            session = ai_config.read_project_session_id(self._project_dir)
+            self.ov_session.setText(session or tr('(无)'))
+            self.ov_resume.setText(tr('是') if session else tr('否'))
+            self.ov_preset.setText(cfg.system_prompt_preset or tr('(服务默认)'))
         if page in (None, '工具'):
             self.tool_search.clear()
             self._fill_checklist(self.tool_allowed, _tool_catalog(cfg), cfg.allowed_tools)
@@ -1182,12 +1179,12 @@ class AIConfigDialog(QDialog):
             self.prompt_preset.setCurrentText(cfg.system_prompt_preset or '')
             self.prompt_append.setPlainText(cfg.system_prompt_append)
             self._render_preset_preview()
-            self.prompt_count.setText(f'{len(cfg.system_prompt_append)} 字符')
+            self.prompt_count.setText(tr('{n} 字符').format(n=len(cfg.system_prompt_append)))
         if page in (None, 'MCP'):
             self._fill_mcp(cfg.mcp_servers)
             for field, check in self._builtin_mcp_checks.items():
                 check.setChecked(getattr(cfg, field, field != 'enable_code_analysis'))
-                check.setText('已启用' if check.isChecked() else '已关闭')
+                check.setText(tr('已启用') if check.isChecked() else tr('已关闭'))
             for name, box in self.mcp_prompt_boxes.items():
                 override = str((cfg.mcp_prompts or {}).get(name, '') or '').strip()
                 box.set_text(override if override else box.default_text)
@@ -1243,14 +1240,14 @@ class AIConfigDialog(QDialog):
     def _on_archify_status(self, status) -> None:
         """三态回填：✅就绪（Node 版本）/ ⚠️已装但 Node 缺或过旧 / ℹ️未装（附安装命令）。"""
         if not isinstance(status, dict):
-            self._archify_label.setText("archify 状态未知（检测异常，不影响其它功能）")
+            self._archify_label.setText(tr("archify 状态未知（检测异常，不影响其它功能）"))
             return
         prefix = "✅" if status.get("ok") else ("⚠️" if status.get("installed") else "ℹ️")
         text = str(status.get("message") or "").strip()
-        self._archify_label.setText(f"{prefix} {text}" if text else "archify 状态未知")
+        self._archify_label.setText(f"{prefix} {text}" if text else tr("archify 状态未知"))
 
     def _on_archify_status_error(self, _err) -> None:
-        self._archify_label.setText("archify 状态检测失败（可选技能，不影响其它功能）")
+        self._archify_label.setText(tr("archify 状态检测失败（可选技能，不影响其它功能）"))
 
     def _fill_skills(self, checked: list[str], descriptions: dict[str, str] | None = None) -> None:
         self.skill_list.clear()
@@ -1265,7 +1262,7 @@ class AIConfigDialog(QDialog):
                 catalog.append(dict(name=name, description='', missing=True))
                 known.add(name)
         if not catalog:
-            item = QListWidgetItem("（未发现技能，请在设置中配置技能库路径）")
+            item = QListWidgetItem(tr("（未发现技能，请在设置中配置技能库路径）"))
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
             self.skill_list.addItem(item)
@@ -1289,7 +1286,7 @@ class AIConfigDialog(QDialog):
             rv.setSpacing(6)
             chk = QCheckBox(name)
             if s.get('missing'):
-                chk.setToolTip('当前技能库中未找到此技能，保留选择与注释；请核对技能库位置或安装该技能。')
+                chk.setToolTip(tr('当前技能库中未找到此技能，保留选择与注释；请核对技能库位置或安装该技能。'))
             chk.setStyleSheet("font-weight: bold;")
             chk.setChecked(name in cset)
             chk.toggled.connect(self._mark_dirty)
@@ -1297,13 +1294,13 @@ class AIConfigDialog(QDialog):
             attach_skill_copy(chk, name)
             title_row = QHBoxLayout()
             title_row.addWidget(chk, 1)
-            copy_btn = QPushButton("复制名称")
+            copy_btn = QPushButton(tr("复制名称"))
             copy_btn.setAutoDefault(False)
             copy_btn.clicked.connect(lambda _checked=False, n=name: copy_skill_name(n))
             title_row.addWidget(copy_btn)
             rv.addLayout(title_row)
             desc = QLineEdit((descriptions or {}).get(name, s.get("description", "")))
-            desc.setPlaceholderText("技能注释…")
+            desc.setPlaceholderText(tr("技能注释…"))
             desc.setMinimumHeight(34)  # 注释行高：字体大/高 DPI 下仍不裁切（用户反馈「文字显示不全」）
             desc.textChanged.connect(self._mark_dirty)
             rv.addWidget(desc)
@@ -1427,8 +1424,13 @@ class AIConfigDialog(QDialog):
 
     def _validate(self, cfg: AIProjectConfig) -> str | None:
         from core.ai_module.project_context import validate_paths
+        from core.ai_module.project_workflow import workflow_source
+        from core.project.workflow_policy import policy_chart
         try:
             validate_paths(self._project_dir, cfg.project_context)
+            source = workflow_source(cfg.project_context)
+            if source:
+                policy_chart(source)
         except ValueError as error:
             return str(error)
         from core.project.predefined_tasks import definitions
@@ -1458,11 +1460,11 @@ class AIConfigDialog(QDialog):
         try:
             cfg = self._collect_all()
         except ValueError as exc:
-            QMessageBox.warning(self, '配置格式错误', str(exc))
+            QMessageBox.warning(self, tr('配置格式错误'), str(exc))
             return False
         err = self._validate(cfg)
         if err:
-            QMessageBox.warning(self, "校验失败", err)
+            QMessageBox.warning(self, tr("校验失败"), err)
             return False
         try:
             from core.ai_module.mcp_catalog import edit_catalog
@@ -1471,7 +1473,7 @@ class AIConfigDialog(QDialog):
                 cfg.mcp_servers = [entry for entry in catalog if entry['name'] in enabled]
                 path = ai_config.save_config(self._project_dir, cfg)
         except Exception as e:  # noqa: BLE001
-            QMessageBox.critical(self, "保存失败", str(e))
+            QMessageBox.critical(self, tr("保存失败"), str(e))
             return False
         cfg.selected_mcp_servers = [entry['name'] for entry in cfg.mcp_servers]
         self._config = cfg
@@ -1480,8 +1482,17 @@ class AIConfigDialog(QDialog):
         self._baseline = ai_config.to_dict(cfg)
         self.workflow_list.accept_source(cfg.predefined_tasks)
         self._changes.checkpoint()
+        from core.project.workflow_policy import project_schedule_path, sync_project_schedule
+        schedule = project_schedule_path(self._project_dir)
+        if schedule.is_file():
+            try:
+                if sync_project_schedule(schedule, cfg.project_context):
+                    self.project_schedule_changed.emit()
+            except (OSError, ValueError) as error:
+                QMessageBox.warning(self, tr('配置已保存，任务树未同步'), f'{error}\n原计划未覆盖，可修正后再次点「应用」。')
+                return True
         if notify:
-            QMessageBox.information(self, "已保存", f"配置已写入:\n{path}")
+            QMessageBox.information(self, tr("已保存"), f"配置已写入:\n{path}")
         return True
 
     def _on_apply(self) -> None:
@@ -1494,7 +1505,7 @@ class AIConfigDialog(QDialog):
         self.accept()
 
     def _on_export(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "导出配置", "ai_config.json",
+        path, _ = QFileDialog.getSaveFileName(self, tr("导出配置"), "ai_config.json",
                                               "JSON (*.json);;YAML (*.yaml)")
         if not path:
             return
@@ -1506,9 +1517,9 @@ class AIConfigDialog(QDialog):
                 import yaml
                 with open(path, "w", encoding="utf-8") as f:
                     yaml.safe_dump(ai_config.to_dict(self._collect_all()), f, allow_unicode=True, sort_keys=False)
-            QMessageBox.information(self, "已导出", f"已导出到:\n{path}")
+            QMessageBox.information(self, tr("已导出"), f"已导出到:\n{path}")
         except Exception as e:  # noqa: BLE001
-            QMessageBox.critical(self, "导出失败", str(e))
+            QMessageBox.critical(self, tr("导出失败"), str(e))
 
     def _on_preset_load(self) -> None:
         if self._services.provider != 'claude':
@@ -1517,8 +1528,8 @@ class AIConfigDialog(QDialog):
         self._reload_config(ai_config.apply_preset(name, self._config))
 
     def _on_preset_save(self) -> None:
-        from PyQt6.QtWidgets import QInputDialog
-        name, ok = QInputDialog.getText(self, "存为预设", "预设名称:")
+        from ui.widgets.qt import QInputDialog
+        name, ok = QInputDialog.getText(self, tr("存为预设"), tr("预设名称:"))
         if not ok or not name.strip():
             return
         ai_config.save_as_preset(name.strip(), self._collect_all())
@@ -1527,7 +1538,7 @@ class AIConfigDialog(QDialog):
         self.preset_combo.setCurrentText(name.strip())
 
     def _on_preset_import(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "导入预设", "", "JSON (*.json);;YAML (*.yaml)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("导入预设"), "", "JSON (*.json);;YAML (*.yaml)")
         if not path:
             return
         try:
@@ -1537,11 +1548,11 @@ class AIConfigDialog(QDialog):
                 ai_config.save_as_preset(os.path.basename(path).rsplit(".", 1)[0], ai_config.from_dict(data))
                 self._refresh_preset_combo()
         except Exception as e:  # noqa: BLE001
-            QMessageBox.warning(self, "导入失败", str(e))
+            QMessageBox.warning(self, tr("导入失败"), str(e))
 
     def _on_preset_export(self) -> None:
         name = self.preset_combo.currentText()
-        path, _ = QFileDialog.getSaveFileName(self, "导出预设", f"{name}.json", "JSON (*.json);;YAML (*.yaml)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("导出预设"), f"{name}.json", "JSON (*.json);;YAML (*.yaml)")
         if not path:
             return
         data = ai_config.load_presets().get(name, {})
@@ -1552,7 +1563,7 @@ class AIConfigDialog(QDialog):
                 else:
                     __import__("yaml").safe_dump(data, f, allow_unicode=True, sort_keys=False)
         except Exception as e:  # noqa: BLE001
-            QMessageBox.warning(self, "导出失败", str(e))
+            QMessageBox.warning(self, tr("导出失败"), str(e))
 
     def _refresh_preset_combo(self) -> None:
         self.preset_combo.clear()
@@ -1616,6 +1627,8 @@ class AIConfigDialog(QDialog):
     def done(self, result: int) -> None:
         if not self._confirm_config_changes('关闭配置窗口'):
             return
+        if not self._extensions.shutdown():
+            return
         self._ping_closed = True
         self._timer.stop()
         self._changes.timer.stop()
@@ -1624,8 +1637,8 @@ class AIConfigDialog(QDialog):
     def _set_status(self, color: str, text: str, tooltip: str) -> None:
         self._last_status = (color, text, tooltip)
         self.status_dot.setStyleSheet(f"color: {color};")
-        self.status_label.setText(f"连接状态: {text}")
-        self.status_label.setToolTip(tooltip)
+        self.status_label.setText(f"{tr('连接状态')}: {tr(text)}")
+        self.status_label.setToolTip(tr(tooltip))
 
     # ============================================================
     # 脏标记

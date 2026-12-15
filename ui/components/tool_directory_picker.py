@@ -1,8 +1,9 @@
 """A directory override with an explicit return to automatic discovery."""
+from ui.i18n import tr
 from pathlib import Path
 
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from ui.widgets.qt import QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 
 class ToolDirectoryPicker(QWidget):
@@ -15,11 +16,11 @@ class ToolDirectoryPicker(QWidget):
         row = QHBoxLayout()
         self.edit = QLineEdit()
         self.edit.setMinimumWidth(0)
-        self.edit.setPlaceholderText('自动定位，无需填写')
+        self.edit.setPlaceholderText(tr('自动定位，无需填写'))
         self.edit.textChanged.connect(self.textChanged.emit)
-        self.browse = QPushButton('选择目录…')
+        self.browse = QPushButton(tr('选择目录…'))
         self.browse.clicked.connect(self.choose_directory)
-        self.reset = QPushButton('恢复自动')
+        self.reset = QPushButton(tr('恢复自动'))
         self.reset.clicked.connect(lambda: self.setText(''))
         row.addWidget(self.edit, 1)
         row.addWidget(self.browse)
@@ -54,6 +55,6 @@ class ToolDirectoryPicker(QWidget):
     def choose_directory(self):
         current = Path(self.text()).expanduser() if self.text() else Path.home()
         initial = current if current.is_dir() else current.parent
-        directory = QFileDialog.getExistingDirectory(self, '选择工具安装目录', str(initial))
+        directory = QFileDialog.getExistingDirectory(self, tr('选择工具安装目录'), str(initial))
         if directory:
             self.setText(directory)

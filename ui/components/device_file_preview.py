@@ -4,7 +4,7 @@ import tempfile
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QImageReader, QPixmap
-from PyQt6.QtWidgets import QDialog, QVBoxLayout, QLabel, QPlainTextEdit, QDialogButtonBox, QScrollArea
+from ui.widgets.qt import QDialog, QVBoxLayout, QLabel, QPlainTextEdit, QDialogButtonBox, QScrollArea
 
 from core.devices.files import local_name
 

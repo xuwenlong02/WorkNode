@@ -42,9 +42,12 @@ def parse_schedule(file_path: str) -> Optional[WorkStep]:
     if not os.path.exists(file_path):
         return None
 
-    with open(file_path, "r", encoding="utf-8") as f:
-        lines = f.readlines()
+    with open(file_path, "r", encoding="utf-8-sig") as f:
+        return parse_schedule_lines(f.readlines())
 
+
+def parse_schedule_lines(lines) -> WorkStep:
+    """Parse the real task tree from a document or an in-memory draft."""
     root = WorkStep(level=0, title="root", source_path=())
     stack: list[WorkStep] = [root]
 

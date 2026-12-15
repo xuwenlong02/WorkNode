@@ -92,7 +92,7 @@ class WebSettingsTests(unittest.TestCase):
                                 'name'])
         self.assertEqual(list(dialog.inputs), keys)
         self.assertEqual([type(dialog.inputs[key]).__name__ for key in ('protocol', 'method', 'address', 'headers')],
-                         ['QComboBox', 'QComboBox', 'QLineEdit', 'QPlainTextEdit'])
+                         ['ChoiceBox', 'ChoiceBox', 'QLineEdit', 'QPlainTextEdit'])
         self.assertEqual([dialog.inputs['protocol'].itemData(i) for i in range(dialog.inputs['protocol'].count())],
                          [None, 'http', 'https'])
         self.assertEqual((dialog.inputs['protocol'].itemText(0), dialog.inputs['protocol'].currentData()),

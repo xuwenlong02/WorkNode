@@ -1,7 +1,7 @@
 """One local-file menu for trees, lists, tabs, and directory pickers."""
 import os
 
-from .file_menu import build_file_menu
+from ui.widgets.file_menu import build_file_menu
 
 PREVIEW_SUFFIXES = {'.md'}
 

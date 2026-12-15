@@ -39,13 +39,17 @@ class ManualProgressTests(unittest.TestCase):
                 html=render_progress(spec,plan,root)
                 self.assertEqual(html.count(f'<span data-loop-count>2/{3 if append else 2}</span>'),2)
 
-    def test_concurrency_change_does_not_bypass_task_or_execution_changes(self):
+    def test_concurrency_change_keeps_prompt_guard_and_reconciles_node_edits(self):
         from dataclasses import replace
-        for spec in (replace(self.spec,concurrency=2,prompt='changed'),
-                     replace(self.spec,concurrency=2,execution=self.spec.execution.replace('inspect','changed'))):
-            plan=execution_plan(spec,'')
-            with self.assertRaises(ValueError):
-                restore_rows(self.data,spec,plan,plan_fingerprint(spec,plan))
+        spec = replace(self.spec, concurrency=2, prompt='changed')
+        plan = execution_plan(spec, '')
+        with self.assertRaises(ValueError):
+            restore_rows(self.data, spec, plan, plan_fingerprint(spec, plan))
+        done = confirm_progress(self.data, 0, 2, 'verified')
+        spec = replace(self.spec, concurrency=2, execution=self.spec.execution.replace('inspect', 'changed'))
+        plan = execution_plan(spec, '')
+        rows = restore_rows(done, spec, plan, plan_fingerprint(spec, plan))
+        self.assertEqual(rows[0]['step'], 0)
 
     def test_container_changes_keep_each_items_own_progress(self):
         """容器增减 / 重排后进度跟着元素走（2026-12-04 真机：跑完 1 项再加几项，已完成的那项变回未完成）。"""
@@ -99,7 +103,7 @@ class ManualProgressTests(unittest.TestCase):
             from core.md_plugins.loop_preview import render_progress
             html = render_progress(grown, execution_plan(grown, ''), root)
             self.assertIn('<span data-loop-count>2/', html)
-            self.assertIn('verified', html)
+            self.assertNotIn('verified', html)
 
     def test_definition_change_keeps_earlier_conclusions_as_reference(self):
         """提示词改过：进度不套用（要重新执行），但修改前的结论还留在各项里当参考，记录也还在历史里
@@ -139,7 +143,7 @@ class ManualProgressTests(unittest.TestCase):
             self.assertNotIn('提示词或流程改过', render_conclusions(done['rows'][0]))  # 正常的结论不带它
             html = render_progress(changed, changed_plan, root)
             self.assertIn(NOTE_CHANGED, html)
-            self.assertIn('verified earlier', html)
+            self.assertNotIn('verified earlier', html)
             self.assertNotIn('<span data-loop-status>已完成</span>', html)
             # 提示词改回去：最近一条对不上时往前找，改之前那条的进度回来
             rows, note = display_rows(root, self.spec, self.plan)
@@ -247,13 +251,16 @@ class ManualProgressTests(unittest.TestCase):
             self.assertIn('<span data-loop-count>2/3</span>',html)
             self.assertIn('<span data-loop-count>0/3</span>',html)
 
-    def test_append_rejects_changed_old_dependencies_executor_and_prompt(self):
+    def test_append_reconciles_changed_dependencies_executor_and_body(self):
         spec=parse_loop(body(execution='### A\ninspect\n### B\ntest\n### C\nreport'),{'name':'manual'})
         plan=execution_plan(spec,'')
+        done = confirm_progress(self.data, 0, 2, 'verified')
         for key,value in [('edges',[('3. C','1. A')]),('executors',{'1. A':{'kind':'local'}}),
                           ('steps',[('1. A','changed'),*plan['steps'][1:]])]:
             changed=dict(plan,**{key:value})
-            with self.assertRaises(ValueError):restore_rows(self.data,spec,changed,plan_fingerprint(spec,changed))
+            rows = restore_rows(done, spec, changed, plan_fingerprint(spec, changed))
+            self.assertEqual(rows[0]['step'], 0)
+            self.assertEqual(rows[0]['status'], 'pending')
 
     def setUp(self):
         self.spec = parse_loop(body(execution='### A\ninspect\n### B\ntest'), {'name':'manual'})
@@ -272,11 +279,11 @@ class ManualProgressTests(unittest.TestCase):
         self.assertEqual(rows[0]['session_id'],'sid')
         require_verified_prefix(rows)
 
-    def test_changed_execution_or_tampered_snapshot_not_migrated(self):
+    def test_changed_execution_reconciles_but_tampered_snapshot_is_rejected(self):
         changed=copy.deepcopy(self.plan)
         changed['steps'][0]=(changed['steps'][0][0],'different requirement')
-        with self.assertRaises(ValueError):
-            restore_rows(self.data,self.spec,changed,plan_fingerprint(self.spec,changed))
+        rows = restore_rows(self.data,self.spec,changed,plan_fingerprint(self.spec,changed))
+        self.assertEqual(rows[0]['step'], 0)
         self.data['fingerprint']='tampered'
         with self.assertRaises(ValueError):
             restore_rows(self.data,self.spec,self.plan,plan_fingerprint(self.spec,self.plan))
@@ -411,29 +418,24 @@ class ManualProgressTests(unittest.TestCase):
                 self.assertEqual(len(sorted((root/'.worknode/loop_runs'/self.spec.key).glob('*.json'))),2)
             panel.close()
 
-    def test_item_shows_its_own_graph_when_folded(self):
-        """折叠时直接显示这一项的流程图（flowchart 怎么显示就怎么显示），不是一排文字下拉；展开后多出
-        任务结论。图里的状态下拉框可用，改了交给循环块（2026-12-04 提要求、12-05 纠正：节点片不是用户要的）。"""
+    def test_item_shows_its_own_graph_without_inline_conclusion(self):
+        """流程图始终可见、节点状态仍可操作；结论走条目放大镜。"""
         import json as _json
         import tempfile
         from pathlib import Path
         from core.md_plugins.loop_preview import render_progress
         from core.md_plugins.instance_render import render_plan
         from core.md_plugins.plugin import PluginContext
-        from core.analysis_owner import owner_key
         chart='```flowchart { name: 每项流程 }\n[] A: 检查 {{item}}\n[] B: 测试\nA --> B\n```'
         spec=parse_loop(body(execution=chart),{'name':'manual'})
         plan=execution_plan(spec,'')
         html=render_progress(spec,plan)
-        heading,rest=html.split('</summary>',1)
-        self.assertIn('<span class="loop-item-index" data-loop-index="1">1</span><span class="loop-item-name">repo-a</span>',heading)
-        self.assertIn('data-analysis-owner="'+owner_key('loop','manual',1,'repo-a').replace('"','&quot;')+'"',html)
-        self.assertIn('<svg class="flow-edges"',heading)                     # 图在 summary 里：折叠时直接看得到
-        self.assertIn('class="flow-node node-status-pending"',heading)
-        self.assertNotIn('data-loop-node-state',html)                       # 不再是文字下拉 / 节点片
-        first=rest.split('</details>')[0]
-        self.assertNotIn('<svg',first)                                       # 展开后没有第二张图
-        self.assertIn('任务结论',first)                                       # 展开后多出来的是结论
+        self.assertIn('<span class="loop-item-index" data-loop-index="1">1</span><span class="loop-item-name">repo-a</span>',html)
+        self.assertIn('data-loop-action="result:0"',html)
+        self.assertIn('class="flow-node node-status-pending"',html)
+        self.assertNotIn('data-loop-node-state',html)
+        self.assertNotIn('<details class="loop-item"',html)
+        self.assertNotIn('data-loop-results',html)
         self.assertEqual(html.count('<svg class="flow-edges"'),2)
         # 图里的状态下拉框：可用、带循环标记和当前状态；别的实例（如流水线节点里的图）仍是只读
         self.assertIn('<select class="flow-toggle" data-node-id="A" aria-label="节点状态" onchange="onFlowStatusChange(this)" data-instance-edit="loop" data-saved-state="pending">',html)

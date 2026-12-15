@@ -12,7 +12,7 @@ os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
 from PyQt6.QtCore import QUrl, pyqtSignal, QEvent, Qt
 from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import QApplication, QWidget
-import ui.markdown_preview as preview_module
+import ui.widgets.markdown_preview as preview_module
 from core.markdown.prose import add_prose_gaps
 from tests.test_developer_ui import FakeMonaco
 from ui.editor.editor_panel import EditorPanel

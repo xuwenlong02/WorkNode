@@ -5,7 +5,10 @@ from unittest.mock import Mock, patch
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from PyQt6.QtCore import QCoreApplication, Qt
-from PyQt6.QtWidgets import QApplication, QDialog, QMenu
+from PyQt6.QtGui import QColor
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication, QDialog, QLineEdit, QMenu
+from ui.widgets.theme import apply_theme
 from core.md_plugins.editing import plugin_body
 from core.md_plugins.loop import find_loops
 from core.md_plugins.loop_reference import new_reference
@@ -41,7 +44,11 @@ class ContentSettingsUITests(unittest.TestCase):
         self.assertEqual(dialog.inputs['container'].currentData(), 'stack')
         self.assertEqual(controls['items'].toPlainText(), 'repo-a\nrepo-b')
         prompt = ('逐项分析 {{item}} 的兼容性并记录验证依据。\n' * 30).strip()
-        controls['items'].setPlainText('repo-c\nrepo-d\nrepo-e')
+        from ui.widgets.line_items_editor import LineItemsEditor
+        self.assertIsInstance(controls['items'], LineItemsEditor)
+        controls['items'].setPlainText('repo-c\nrepo-d')
+        controls['items'].entry.setText('repo-e')
+        controls['items'].add.click()
         controls['prompt'].setPlainText(prompt)
         dialog.inputs['concurrency'].setText('3')
         dialog.save()
@@ -124,6 +131,42 @@ class ContentSettingsUITests(unittest.TestCase):
         self.assertTrue(actual.prompt.endswith('本次仅检查接口'))
         self.assertEqual(parse_info_rest(plugin_source(saved[0])['args'])[0]['id'], '本次')
         self.assertNotIn('repo-c', template)
+
+    def test_loopref_list_has_row_gaps_and_no_nested_focus_box(self):
+        raw = '```loopref { name: "检查", items: ["repo-a", "repo-b", "repo-c", "repo-d"] }\n```'
+        dialog = self.dialog(raw, save_callback=Mock())
+        dialog.resize(700, 720)
+        view = dialog.inputs['items'].items
+        dialog.show()
+        try:
+            for name in ('light', 'dark'):
+                with self.subTest(theme=name):
+                    theme = apply_theme(self.app, name, persist=False)
+                    self.app.setActiveWindow(dialog)
+                    view.setFocus()
+                    view.setCurrentRow(1)
+                    self.app.processEvents()
+                    self.assertTrue(view.hasFocus())
+                    first, second, third = [view.visualItemRect(view.item(i)) for i in range(3)]
+                    self.assertGreaterEqual(second.top() - first.bottom() - 1, 4)
+                    self.assertLess(third.bottom(), view.viewport().height())
+                    pixels = view.viewport().grab()
+                    image, dpr = pixels.toImage(), pixels.devicePixelRatio()
+                    # Sample only to the right of the label. An inner focus box
+                    # paints non-tint pixels here, even though the row is selected.
+                    for y in range(second.top() + 4, second.bottom() - 3):
+                        self.assertEqual(image.pixelColor(round(second.center().x() * dpr), round(y * dpr)),
+                                         QColor(theme.badge_info_bg))
+            self.assertEqual(dialog.updated_source(), raw)
+            QTest.keyClick(view, Qt.Key.Key_F2)
+            cell = view.findChild(QLineEdit)
+            self.assertIsNotNone(cell)
+            cell.setText('repo-edited')
+            QTest.keyClick(cell, Qt.Key.Key_Return)
+            self.app.processEvents()  # Qt queues the delegate's commit on Enter.
+            self.assertIn('repo-edited', dialog.updated_source())
+        finally:
+            apply_theme(self.app, 'light', persist=False)
 
     def test_all_fences_have_parameters_and_content_entries_and_readonly_stays_readonly(self):
         for template in TEMPLATES:

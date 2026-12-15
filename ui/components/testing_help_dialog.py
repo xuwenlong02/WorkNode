@@ -1,14 +1,15 @@
 """应用内批量测试使用说明，与 docs 中的文档共用内容。"""
 
+from ui.i18n import tr
 from pathlib import Path
 
-from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QTextBrowser, QVBoxLayout
+from ui.widgets.qt import QDialog, QDialogButtonBox, QTextBrowser, QVBoxLayout
 
 
 class TestingHelpDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("批量测试与人工验收使用说明")
+        self.setWindowTitle(tr("批量测试与人工验收使用说明"))
         self.resize(860, 680)
         self.setMinimumSize(560, 400)
         layout = QVBoxLayout(self)

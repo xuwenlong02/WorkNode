@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
-import ui.markdown_preview  # noqa: F401  WebEngine 先于 QApplication
+import ui.widgets.markdown_preview  # noqa: F401  WebEngine 先于 QApplication
 from core.ai_module.claude.hooks import attach_write_scope_hook
 from core.ai_module.config import ClaudeConfig
 from core.documents.output_sync import (
@@ -71,7 +71,7 @@ class CodeChangeTests(unittest.TestCase):
 
 class WriteScopeHookTests(unittest.TestCase):
     def test_writes_outside_the_scope_are_denied_before_the_tool_runs(self):
-        import ui.markdown_preview  # noqa: F401  WebEngine 先于 QApplication（本用例不建应用，只为导入顺序稳定）
+        import ui.widgets.markdown_preview  # noqa: F401  WebEngine 先于 QApplication（本用例不建应用，只为导入顺序稳定）
         with tempfile.TemporaryDirectory() as folder:
             scope = os.path.join(folder, 'output')
             config = ClaudeConfig(cwd=folder, write_scope=('output',))
@@ -117,7 +117,7 @@ def synchronous(work, done, failed):
 class OutputSyncControllerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        import ui.markdown_preview  # noqa: F401
+        import ui.widgets.markdown_preview  # noqa: F401
         from PyQt6.QtWidgets import QApplication
         cls.app = QApplication.instance() or QApplication([])
 
@@ -130,7 +130,7 @@ class OutputSyncControllerTests(unittest.TestCase):
         self.runner = _Runner()
         for mocked in (patch('ui.work_products.output_sync.run_cpu', synchronous),
                        patch('core.ai_module.client.is_claude_running', return_value=False),
-                       patch('ui.markdown_preview.MarkdownPreview', FakePreview)):
+                       patch('ui.widgets.markdown_preview.MarkdownPreview', FakePreview)):
             mocked.start()
             self.addCleanup(mocked.stop)
         self.controller = OutputSyncController(lambda: self.runner)
@@ -227,7 +227,7 @@ class OutputSyncControllerTests(unittest.TestCase):
         from ui.work_products.output_sync import log_path
         log_path(self.project).parent.mkdir(parents=True)
         log_path(self.project).write_text('# 记录\n\n- 第一次同步\n', encoding='utf-8')
-        with patch('ui.markdown_preview.MarkdownPreview', FakePreview):
+        with patch('ui.widgets.markdown_preview.MarkdownPreview', FakePreview):
             self.controller.show_output(str(self.project))
             preview = self.controller._window.layout().itemAt(0).widget()
             self.assertEqual(preview.text, '# 记录\n\n- 第一次同步\n')
@@ -237,7 +237,7 @@ class OutputSyncControllerTests(unittest.TestCase):
 class MainWindowWiringTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        import ui.markdown_preview  # noqa: F401
+        import ui.widgets.markdown_preview  # noqa: F401
         from PyQt6.QtWidgets import QApplication
         cls.app = QApplication.instance() or QApplication([])
 
@@ -248,18 +248,19 @@ class MainWindowWiringTests(unittest.TestCase):
         QMainWindow.__init__(window)
         self.addCleanup(window.deleteLater)
         window.append_log = Mock()
-        window.work_products_panel = SimpleNamespace(output_sync=SimpleNamespace(note_run=Mock(return_value=True)))
+        plugin = SimpleNamespace(call=Mock(return_value=True))
+        window._plugin_pages = {'products': plugin}
         project = str(Path(tempfile.gettempdir()))
         ctx = SimpleNamespace(ai_out_project_dir=project)
         MainWindow._note_output_sync(window, ctx, SimpleNamespace(changed_files=['E:/p/src/app.py'], label='任务'))
-        window.work_products_panel.output_sync.note_run.assert_called_once_with(project, ['E:/p/src/app.py'])
+        plugin.call.assert_called_once_with('on_run_finished', project, ['E:/p/src/app.py'], '任务')
         MainWindow._note_output_sync(window, SimpleNamespace(ai_out_project_dir=None),
                                      SimpleNamespace(changed_files=['x.py'], label='任务'))
         MainWindow._note_output_sync(window, ctx, SimpleNamespace(changed_files=[], label='任务'))
         MainWindow._note_output_sync(window, ctx, SimpleNamespace(changed_files=['x.py'], label=SYNC_LABEL))
-        self.assertEqual(window.work_products_panel.output_sync.note_run.call_count, 1,
-                         '工作产出页自己的 run、没改文件的 run、同步 run 自己都不触发')
-        window.work_products_panel.output_sync.note_run.side_effect = RuntimeError('坏了')
+        self.assertEqual(plugin.call.call_count, 2, '无工作空间或没改文件不广播；插件自行过滤同步任务')
+        plugin.call.assert_called_with('on_run_finished', project, ['x.py'], SYNC_LABEL)
+        plugin.call.side_effect = RuntimeError('坏了')
         MainWindow._note_output_sync(window, ctx, SimpleNamespace(changed_files=['x.py'], label='任务'))
         window.append_log.assert_called_once_with('[产出文档同步] 触发失败: 坏了\n')
 

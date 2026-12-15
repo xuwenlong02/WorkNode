@@ -13,7 +13,7 @@ SETTINGS_FILE = str(data_root() / 'settings.json')
 def load_settings() -> AppSettings:
     """加载设置，文件不存在则返回默认值"""
     if not os.path.exists(SETTINGS_FILE):
-        return AppSettings()
+        return AppSettings(lesson_path=str(APP_ROOT / 'externals' / 'lessons'))
     try:
         with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -25,15 +25,16 @@ def load_settings() -> AppSettings:
             personal_org=data.get("personal_org", ""),
             skill_path=data.get("skill_path", ""),
             knowledge_path=data.get("knowledge_path", ""),
-            lesson_path=data.get("lesson_path", ""),
+            lesson_path=data.get("lesson_path", "") or str(APP_ROOT / 'externals' / 'lessons'),
             plugin_path=data.get("plugin_path", ""),
             mcp_path=data.get("mcp_path", ""),
             pr_review_prompt=data.get("pr_review_prompt", AppSettings().pr_review_prompt),
             env_vars=data.get("env_vars", []),
             theme=data.get("theme", "light"),
+            language=data.get("language", "system"),
         )
     except (json.JSONDecodeError, KeyError):
-        return AppSettings()
+        return AppSettings(lesson_path=str(APP_ROOT / 'externals' / 'lessons'))
 
 
 def save_settings(settings: AppSettings) -> None:
@@ -52,6 +53,7 @@ def save_settings(settings: AppSettings) -> None:
         "pr_review_prompt": settings.pr_review_prompt,
         "env_vars": settings.env_vars,
         "theme": settings.theme,
+        "language": settings.language,
     }
     os.makedirs(os.path.dirname(os.path.abspath(SETTINGS_FILE)), exist_ok=True)
     with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
@@ -69,6 +71,10 @@ def plugins_directory():
 
 def mcp_directory():
     return _package_path(load_settings().mcp_path, 'mcp')
+
+
+def lessons_directory():
+    return _package_path(load_settings().lesson_path, 'lessons')
 
 
 # 宿主把自己的全局配置交给 AI 模块（AI 模块保持独立，不反向导入宿主的设置）。

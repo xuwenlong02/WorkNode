@@ -16,7 +16,7 @@ def main():
     # (2026-12-05: config.settings had begun importing the AI module, which is not shipped).
     modules = ('PyQt6.QtWebEngineWidgets','av','winpty','PIL.Image','qrcode','filelock',
                'config.settings','config.terminal_profiles','utils.startup_diagnostics','utils.env_manager',
-               'ui.app_identity','ui.mirror_process','ui.theme','utils.windows_taskbar_icon','utils.qt_shutdown',
+               'ui.app_identity','ui.mirror_process','ui.widgets.theme','utils.windows_taskbar_icon','utils.qt_shutdown',
                'ui.mirror_window','ui.components.device_terminal_widget') if mirror else (
                'PyQt6.QtWebEngineWidgets','qtmonaco','av','winpty','mammoth','markdown_it','PIL.Image','qrcode',
                'tree_sitter_python','core.ai_module','ui.main_window')

@@ -1,5 +1,5 @@
 """Small text tables for arguments, environment variables and request headers."""
-from PyQt6.QtWidgets import QAbstractItemView, QHBoxLayout, QHeaderView, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
+from ui.widgets.qt import QAbstractItemView, QHBoxLayout, QHeaderView, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 
 
 class McpValueEditor(QWidget):

@@ -1,9 +1,10 @@
 """Native mapped text editors and their local value bindings."""
+from ui.i18n import tr
 from dataclasses import dataclass
 
 from PyQt6.QtCore import QEvent, Qt, QSignalBlocker, pyqtSignal
 from PyQt6.QtGui import QTextCursor, QTextOption
-from PyQt6.QtWidgets import QApplication, QLineEdit, QPlainTextEdit, QMenu
+from ui.widgets.qt import QApplication, QLineEdit, QPlainTextEdit, QMenu
 
 from ui.components.mapped_input_actions import MappedInputActions
 
@@ -121,7 +122,7 @@ class _MappedEditor:
         if self.device_editable:
             return super().contextMenuEvent(event)
         menu = QMenu(self)
-        action = menu.addAction('复制',self.copy_value)
+        action = menu.addAction(tr('复制'),self.copy_value)
         action.setEnabled(bool(self.value()))
         try:
             menu.exec(event.globalPos())

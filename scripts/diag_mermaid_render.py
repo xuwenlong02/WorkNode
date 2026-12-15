@@ -12,10 +12,10 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ui.markdown_preview import MarkdownPreview  # WebEngine before QApplication.
+from ui.widgets.markdown_preview import MarkdownPreview  # WebEngine before QApplication.
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 from utils.qt_shutdown import dispose_windows
 
 

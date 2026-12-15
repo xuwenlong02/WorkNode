@@ -21,8 +21,8 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication,QMenu
 from ui.components.diagram_examples_dialog import DiagramExamplesDialog
 from core.markdown.diagram_examples import EXAMPLES
-from ui.markdown_preview import MarkdownPreview
-from ui.theme import apply_theme
+from ui.widgets.markdown_preview import MarkdownPreview
+from ui.widgets.theme import apply_theme
 from utils.qt_shutdown import dispose_windows
 
 

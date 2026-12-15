@@ -19,11 +19,12 @@
 
 from __future__ import annotations
 
+from ui.i18n import tr
 from typing import Optional
 import json
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QComboBox,
     QLineEdit,
     QHBoxLayout,
@@ -34,7 +35,7 @@ from PyQt6.QtWidgets import (
 )
 
 from core.ai_module.pending_questions import read_image_data_url
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.document_links import bind_preview_links
 
 _WINDOW_TITLE = "📋 待确认卡片"
@@ -95,11 +96,11 @@ class PendingQuestionsWindow(QWidget):
         root.setSpacing(6)
 
         bar = QHBoxLayout()
-        self._hint = QLabel("提交后保存人工结论；需要 AI 续办的进入任务队列，其余直接完成。")
+        self._hint = QLabel(tr("提交后保存人工结论；需要 AI 续办的进入任务队列，其余直接完成。"))
         self._hint.setObjectName("mutedText")
         bar.addWidget(self._hint)
         bar.addStretch(1)
-        self._refresh_btn = QPushButton("🔄 刷新")
+        self._refresh_btn = QPushButton(tr("🔄 刷新"))
         bar.addWidget(self._refresh_btn)
         root.addLayout(bar)
 
@@ -107,11 +108,11 @@ class PendingQuestionsWindow(QWidget):
         self._view_filter = QComboBox()
         self._view_filter.addItems([f'{label}（0）' for label in _VIEW_LABELS])
         self._view_filter.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-        self._view_filter.setToolTip('数量按当前项目和搜索条件统计；历史包含所有已提交或已忽略卡片。')
+        self._view_filter.setToolTip(tr('数量按当前项目和搜索条件统计；历史包含所有已提交或已忽略卡片。'))
         self._project_filter = QComboBox()
-        self._project_filter.addItem("全部项目", "")
+        self._project_filter.addItem(tr("全部项目"), "")
         self._search = QLineEdit()
-        self._search.setPlaceholderText("搜索卡片内容、回答或项目")
+        self._search.setPlaceholderText(tr("搜索卡片内容、回答或项目"))
         filters.addWidget(self._view_filter)
         filters.addWidget(self._project_filter)
         filters.addWidget(self._search, 1)
@@ -284,7 +285,7 @@ class PendingQuestionsWindow(QWidget):
         selected = self._project_filter.currentData()
         self._project_filter.blockSignals(True)
         self._project_filter.clear()
-        self._project_filter.addItem("全部项目", "")
+        self._project_filter.addItem(tr("全部项目"), "")
         seen = set()
         for name, directory, records in self._records:
             if directory not in seen:

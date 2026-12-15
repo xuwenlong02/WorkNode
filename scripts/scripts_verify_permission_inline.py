@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from PyQt6.QtCore import QCoreApplication
 
-import ui.markdown_preview as mdp
+import ui.widgets.markdown_preview as mdp
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -136,7 +136,7 @@ assert got == [("rid-x", '{"allow": true, "always": false}')], f"信号应携带
 print("[OK] _JsBridge.onPermissionAnswered 槽正确发射 permission_answered")
 
 # ── 7. 模板与接线（源文件文本断言） ──
-mdp_src = (REPO / "ui" / "markdown_preview.py").read_text(encoding="utf-8")
+mdp_src = (REPO / "ui" / "widgets" / "markdown_preview.py").read_text(encoding="utf-8")
 assert "function onPermissionSelect" in mdp_src, "模板应含 onPermissionSelect JS"
 assert "onPermissionAnswered" in mdp_src, "桥应含 onPermissionAnswered"
 mw_src = (REPO / "ui" / "main_window.py").read_text(encoding="utf-8")

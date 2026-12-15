@@ -1,6 +1,7 @@
 """Native, no-model preview of the same stage rules used by specification runners."""
+from ui.i18n import tr
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QButtonGroup,QHBoxLayout,QLabel,QPlainTextEdit,QPushButton,
+from ui.widgets.qt import (QButtonGroup,QHBoxLayout,QLabel,QPlainTextEdit,QPushButton,
                             QTabWidget,QTextBrowser,QVBoxLayout,QWidget)
 
 from core.specifications.presets import STAGES,stage_instructions
@@ -38,7 +39,7 @@ class SpecificationTemplatePreview(QWidget):
         layout.addWidget(self.traits)
         self.suitable = plain_label()
         layout.addWidget(self.suitable)
-        layout.addWidget(plain_label('开发流程 · 点击阶段查看要求与产出','mutedText'))
+        layout.addWidget(plain_label(tr('开发流程 · 点击阶段查看要求与产出'),'mutedText'))
         flow = QHBoxLayout()
         flow.setSpacing(4)
         self.buttons = {}
@@ -66,13 +67,13 @@ class SpecificationTemplatePreview(QWidget):
         self.outline.setOpenLinks(False)
         self.outline.setOpenExternalLinks(False)
         self.outline.document().setDefaultStyleSheet('h1 {font-size:20px} h2 {font-size:16px} h3 {font-size:14px} p,li {line-height:1.5}')
-        self.tabs.addTab(self.outline,'产出结构示例')
+        self.tabs.addTab(self.outline,tr('产出结构示例'))
         self.rules = QPlainTextEdit()
         self.rules.setReadOnly(True)
         self.rules.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
-        self.tabs.addTab(self.rules,'实际执行规则')
+        self.tabs.addTab(self.rules,tr('实际执行规则'))
         layout.addWidget(self.tabs,1)
-        layout.addWidget(plain_label('示例用于了解结构，生成时会替换为实际内容。六阶段顺序及需求、设计、验收确认由 WorkNode 管理。','mutedText'))
+        layout.addWidget(plain_label(tr('示例用于了解结构，生成时会替换为实际内容。六阶段顺序及需求、设计、验收确认由 WorkNode 管理。'),'mutedText'))
 
     def set_preset(self,preset):
         self.preset = preset

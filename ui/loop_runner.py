@@ -1,12 +1,14 @@
 """Concurrent items, sequential steps within each item; all callbacks run on Qt's thread."""
 from PyQt6.QtCore import QObject, QTimer
 from datetime import datetime
+import time
 from core.md_plugins.loop import substitute
 from core.md_plugins.loop_completion import INSTRUCTION, parse_completion, task_conclusion
 
 
 class LoopRunner(QObject):
-    def __init__(self, spec, steps, *, launch, changed, finished, cancel, parent=None, rows=None):
+    def __init__(self, spec, steps, *, launch, changed, finished, cancel, parent=None, rows=None,
+                 resources=None, pool=None):
         super().__init__(parent)
         self.spec, self.steps = spec, tuple(steps)
         self.launch, self.changed, self.finished, self.cancel = launch, changed, finished, cancel
@@ -17,6 +19,16 @@ class LoopRunner(QObject):
                      for i, value in enumerate(spec.ordered_items)]
         if rows is not None:
             self.rows = rows
+        self.resources = resources or {}
+        if self.resources and pool is None:
+            from core.execution.resources import resource_pool
+            pool = resource_pool()
+        self.pool = pool
+        self._pump_queued = False
+        self._resource_retry = False
+        self._wait_since, self._draining = {}, {}
+        for row in self.rows:
+            row.pop('resource_wait', None)
         self.busy = set()
         self._ended = False
 
@@ -25,22 +37,51 @@ class LoopRunner(QObject):
             return
         self.started = self.active = True
         self.changed()
-        QTimer.singleShot(0, self._pump)
+        self.schedule_pump()
+
+    def schedule_pump(self):
+        """Coalesce completions and concurrency changes into one Qt event."""
+        if self.active and not self._pump_queued:
+            self._pump_queued = True
+            QTimer.singleShot(0, self._pump)
 
     def _pump(self):
+        self._pump_queued = False
         if not self.active:
             return
-        for i in sorted(range(len(self.rows)), key=lambda n: self.rows[n].get('queue_order', n)):
+        blocked = {}
+        changed = False
+        # Continue an item's next step in its reserved slot before filling free slots.
+        order = sorted(range(len(self.rows)), key=lambda n: (n not in self.busy, self.rows[n].get('queue_order', n)))
+        for i in order:
+            if not self.active:
+                return
             row = self.rows[i]
-            if len(self.busy) >= self.spec.concurrency:
-                break
-            if row['status'] == 'pending':
+            if i in self.busy:
+                if row.get('in_flight'):
+                    continue
+            else:
+                if len(self.busy) >= self.spec.concurrency:
+                    break
+                if row['status'] != 'pending' or i in self._draining:
+                    continue
                 row['status'] = 'running'
                 self.busy.add(i)
-                self._step(i)
-        if not self.busy and all(row['status'] != 'pending' for row in self.rows):
+            if self._step(i, blocked):
+                changed = True
+        if changed:
+            self.changed()
+        if not self.active:
+            return
+        if not self.busy and not self._draining and all(row['status'] != 'pending' for row in self.rows):
             self.active = False
             self._finish()
+        elif blocked and not self._resource_retry:
+            self._resource_retry = True
+            def retry():
+                self._resource_retry = False
+                self.schedule_pump()
+            QTimer.singleShot(250, retry)
 
     def enqueue_restart(self, index):
         """Requeue a row in this run; never start another run or exceed its limit."""
@@ -58,11 +99,13 @@ class LoopRunner(QObject):
             return '已加入重跑队列，当前步骤结束后从头执行'
         self._reset_for_restart(index)
         self.changed()
-        QTimer.singleShot(0, self._pump)
+        self.schedule_pump()
         return '已加入重跑队列，按循环并发配置执行'
 
     def _reset_for_restart(self, index):
         row = self.rows[index]
+        self._wait_since.pop(index, None)
+        row.pop('resource_wait', None)
         row.setdefault('superseded_results', []).extend(row.get('results', []))
         orders = [r.get('queue_order', n) for n, r in enumerate(self.rows)]
         order = min(orders) - 1 if self.spec.container == 'stack' else max(orders) + 1
@@ -72,31 +115,67 @@ class LoopRunner(QObject):
         row.pop('last_attempt', None)
         self.busy.discard(index)
 
-    def _step(self, i):
+    def _step(self, i, blocked):
+        """Return true for state changes that can share the pass's final checkpoint."""
         row = self.rows[i]
         if not self.active or row['status'] != 'running':
             return
         if row.get('restart_requested') and not row.get('in_flight'):
             self._reset_for_restart(i)
-            self.changed()
-            QTimer.singleShot(0, self._pump)
-            return
+            self.schedule_pump()
+            return True
         from core.md_plugins.loop_state import advance_manual_nodes
         advance_manual_nodes(row, self.steps)
         if row['step'] == len(self.steps):
             row['status'] = 'ai_done'
             row['last_completed_at'] = datetime.now().astimezone().isoformat(timespec='seconds')
             self.busy.discard(i)
-            self.changed()
-            QTimer.singleShot(0, self._pump)
-            return
+            return True
         manual = row.get('node_overrides', {}).get(self.steps[row['step']][0], {})
         if manual.get('status') in ('in_progress', 'blocked'):
             row.update(status='cancelled', in_flight=False, error='节点由人工处理或已阻塞，请修改状态后再继续')
             self.busy.discard(i)
-            self.changed()
-            QTimer.singleShot(0, self._pump)
-            return
+            return True
+        if manual.get('execution_state') in ('failed', 'interrupted'):
+            row['recheck'] = True
+        node = self.steps[row['step']][0]
+        requests = self.resources.get(node, [])
+        lease = None
+        if requests:
+            requests = [dict(request, name=substitute(request['name'], row['item'], row['index'], len(self.rows)))
+                        for request in requests]
+            # Only names vary within a node. Share denials for this pass, never grants.
+            key = node, tuple(request['name'] for request in requests)
+            waiting = blocked.get(key)
+            if waiting is None:
+                try:
+                    lease, waiting = self.pool.try_acquire(requests, f'{self.spec.name} / {row["item"]} / {node}')
+                except (OSError, ValueError) as exc:
+                    row.pop('resource_wait', None)
+                    row.update(status='failed', error='资源配置或调度失败：' + str(exc))
+                    self.busy.discard(i)
+                    return True
+                if waiting:
+                    blocked[key] = waiting
+            if waiting:
+                since = self._wait_since.setdefault(i, time.monotonic())
+                limits = [request.get('wait_timeout_seconds', 0) for request in requests
+                          if request.get('wait_timeout_seconds', 0)]
+                expired = limits and time.monotonic() - since >= min(limits)
+                message = '等待资源超时：' + waiting if expired else waiting
+                notify = row.get('resource_wait') != message
+                row.update(status='cancelled' if expired else 'pending', in_flight=False, recheck=False)
+                row['resource_wait'] = '' if expired else message
+                if expired:
+                    row['error'] = message
+                self.busy.discard(i)
+                return notify
+        self._wait_since.pop(i, None)
+        row.pop('resource_wait', None)
+        self._launch_step(i, lease)
+
+    def _launch_step(self, i, lease):
+        row = self.rows[i]
         row['in_flight'] = True
         row['generation'] += 1
         generation = row['generation']
@@ -128,6 +207,13 @@ class LoopRunner(QObject):
             if valid() and text and str(text).strip():
                 result[:] = [str(text)]
         def completed(code, error=''):
+            if lease is not None:
+                self.pool.release(lease)
+            if self._draining.get(i) == generation:
+                self._draining.pop(i, None)
+                row['in_flight'] = False
+                self.changed()
+                self.schedule_pump()
             if not valid():
                 return
             if row.get('restart_requested'):
@@ -135,7 +221,7 @@ class LoopRunner(QObject):
                     row.setdefault('superseded_results', []).append(dict(node=node, result=result[0]))
                 self._reset_for_restart(i)
                 self.changed()
-                QTimer.singleShot(0, self._pump)
+                self.schedule_pump()
                 return
             # Invalidate duplicated/late callbacks before scheduling another node.
             row['generation'] += 1
@@ -161,17 +247,37 @@ class LoopRunner(QObject):
                     row['status'] = 'ai_done'
                     row['last_completed_at'] = datetime.now().astimezone().isoformat(timespec='seconds')
                     self.busy.discard(i)
-                else:
-                    QTimer.singleShot(0, lambda: self._step(i))
             self.changed()
-            QTimer.singleShot(0, self._pump)
+            self.schedule_pump()
         try:
             self.changed()
             if not valid():
+                if lease is not None:
+                    self.pool.release(lease)
                 return
             run_id = self.launch(row, node, prompt, received, completed)
             if valid():
                 row['run_id'] = run_id or ''
+                if lease is not None and lease.deadline is not None:
+                    deadline = time.monotonic() + max(0, lease.deadline - self.pool.clock())
+                    def expired():
+                        if not valid():
+                            return
+                        remaining = deadline - time.monotonic()
+                        if remaining > .001:
+                            QTimer.singleShot(max(1, min(2147483647, int(remaining * 1000))), expired)
+                            return
+                        row.update(status='failed', recheck=True, error='资源最长占用时长或可用时段已结束，正在停止节点')
+                        row['generation'] += 1
+                        self._draining[i] = generation
+                        self.busy.discard(i)
+                        try:
+                            self.cancel(row['run_id'])
+                        except Exception as exc:
+                            row['error'] += '；停止失败：' + str(exc)
+                        self.changed()
+                        self.schedule_pump()
+                    QTimer.singleShot(max(1, min(2147483647, int((lease.deadline - self.pool.clock()) * 1000))), expired)
         except Exception as exc:
             completed(1, str(exc))
 
@@ -181,6 +287,7 @@ class LoopRunner(QObject):
         self.active = False  # Before cancel; code=0 from cancellation cannot count as success.
         for row in self.rows:
             row['restart_requested'] = False
+            row.pop('resource_wait', None)
             if row['status'] in ('pending', 'running'):
                 row['recheck'] = bool(row.get('recheck') or row.get('in_flight'))
                 row['in_flight'] = False

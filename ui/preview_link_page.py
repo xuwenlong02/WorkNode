@@ -3,6 +3,12 @@ from PyQt6.QtCore import QUrl, qWarning, pyqtSignal
 from PyQt6.QtWebEngineCore import QWebEnginePage
 
 
+_RESIZE_OBSERVER_NOTICES = frozenset((
+    'ResizeObserver loop completed with undelivered notifications.',
+    'ResizeObserver loop limit exceeded',
+))
+
+
 def console_error_text(message: str, line_number: int, source_id) -> str:
     """JS 控制台错误的一行日志：``js: <message>  (@<来源>:<行号>)``。
 
@@ -27,12 +33,20 @@ class PreviewLinkPage(QWebEnginePage):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._rejected_link_loads = 0
+        self._reported_resize_notices = set()
+        self.loadStarted.connect(self._reported_resize_notices.clear)
         self.newWindowRequested.connect(lambda request: self.link_activated.emit(request.requestedUrl()))
 
     def javaScriptConsoleMessage(self, level, message, line_number, source_id):
-        """错误级消息带来源与行号（见 :func:`console_error_text`）；其余交给 Qt 默认实现。"""
+        """保留错误来源；同一页面重复的尺寸通知只记录首次。"""
         if level == QWebEnginePage.JavaScriptConsoleMessageLevel.ErrorMessageLevel:
-            qWarning(console_error_text(message, line_number, source_id))
+            if message in _RESIZE_OBSERVER_NOTICES:
+                if message in self._reported_resize_notices:
+                    return
+                self._reported_resize_notices.add(message)
+            # PyQt's const-char* conversion uses ASCII for str. Pass UTF-8 bytes;
+            # escape lone JS UTF-16 surrogates rather than failing inside a Qt callback.
+            qWarning(console_error_text(message, line_number, source_id).encode('utf-8', errors='backslashreplace'))
             return
         super().javaScriptConsoleMessage(level, message, line_number, source_id)
 

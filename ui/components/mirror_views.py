@@ -1,6 +1,6 @@
 """Pair live video with a wider virtual control screen."""
 from PyQt6.QtCore import QSize
-from PyQt6.QtWidgets import QWidget, QSizePolicy
+from ui.widgets.qt import QWidget, QSizePolicy
 
 
 class MirrorViews(QWidget):

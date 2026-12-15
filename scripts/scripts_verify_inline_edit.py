@@ -11,7 +11,7 @@
 2. 交互层：`_on_edit_block` 门控与 JS 注入、`editable_source` 越界、
    `_apply_pending_scroll` 一次性恢复、`set_markdown(restore_scroll=…)`、
    `_JsBridge` 新信号（含本地执行任务的 onTaskRun）；
-3. 编辑器接线层（`ui.markdown_preview` 桩注入后构造真 ScheduleEditor）：
+3. 编辑器接线层（`ui.widgets.markdown_preview` 桩注入后构造真 ScheduleEditor）：
    提交信号 → find-and-splice → blockSignals 写回 → save() → 带滚动恢复的
    set_markdown；源码已变化的保守分支（不盲写、提示、刷新预览）。
 """
@@ -29,7 +29,7 @@ sys.path.insert(0, _ROOT)
 os.chdir(_ROOT)
 
 # QtWebEngineWidgets 必须先于 QCoreApplication 导入（真 QApplication 建在后面）
-import ui.markdown_preview as mdp  # noqa: E402
+import ui.widgets.markdown_preview as mdp  # noqa: E402
 
 from PyQt6.QtWidgets import QApplication, QWidget  # noqa: E402
 from PyQt6.QtCore import pyqtSignal  # noqa: E402
@@ -379,11 +379,11 @@ ok(got.get("cancel") == "5", "Esc/未修改还原会通知宿主丢弃草稿")
 ok(got.get("run") == "跑构建", "onTaskRun 转发本地执行任务标题")
 
 # ────────────────────────────────────────────────────────────────
-# 3. 编辑器接线层（桩 ui.markdown_preview 后构造真 ScheduleEditor）
+# 3. 编辑器接线层（桩 ui.widgets.markdown_preview 后构造真 ScheduleEditor）
 # ────────────────────────────────────────────────────────────────
 print("== 10. ScheduleEditor 提交接线 ==")
 
-_mp = types.ModuleType("ui.markdown_preview")
+_mp = types.ModuleType("ui.widgets.markdown_preview")
 
 
 class MarkdownPreviewStub(QWidget):
@@ -452,8 +452,8 @@ class MarkdownPreviewStub(QWidget):
 
 
 _mp.MarkdownPreview = MarkdownPreviewStub
-_real_mp = sys.modules.get("ui.markdown_preview")
-sys.modules["ui.markdown_preview"] = _mp
+_real_mp = sys.modules.get("ui.widgets.markdown_preview")
+sys.modules["ui.widgets.markdown_preview"] = _mp
 try:
     import ui.components.schedule_editor as se_mod  # noqa: E402
 
@@ -561,14 +561,14 @@ try:
         ok('外部追加内容' in f.read(), '未修改时不覆盖外部磁盘更新')
     editor.deleteLater()
 finally:
-    sys.modules["ui.markdown_preview"] = _real_mp
+    sys.modules["ui.widgets.markdown_preview"] = _real_mp
 
 # ────────────────────────────────────────────────────────────────
 # 4. 源码断言（模板 JS/CSS、接线、Tab 改名、core 的 token_spans）
 # ────────────────────────────────────────────────────────────────
 print("== 11. 源码断言 ==")
 
-mp_src = read_src("ui/markdown_preview.py")
+mp_src = read_src("ui/widgets/markdown_preview.py")
 mp_src += read_src("ui/markdown_assets/inline_edit.js")
 for needle, what in [
     ("function wbBeginEdit(", "模板含 wbBeginEdit"),
@@ -625,7 +625,7 @@ with tempfile.TemporaryDirectory() as directory:
     source = "# Task\n\n```tasklist\n- [ ] Original\nbody\n```\n\n```python\nprint('keep')\n```\n"
     with open(filename, "w", encoding="utf-8") as stream:
         stream.write(source)
-    with patch.dict(sys.modules, {"ui.markdown_preview": _mp}):
+    with patch.dict(sys.modules, {"ui.widgets.markdown_preview": _mp}):
         editor = ScheduleEditor()
     editor.set_step(WorkStep(level=1, title="Task"), filename)
     preview = make_md()
@@ -699,7 +699,7 @@ with tempfile.TemporaryDirectory() as directory:
     for source in ('', '# Task\n\nKeep body.\n\n```python\nprint(1)\n```'):
         with open(filename, 'w', encoding='utf-8') as stream:
             stream.write(source)
-        with patch.dict(sys.modules, {'ui.markdown_preview': _mp}):
+        with patch.dict(sys.modules, {'ui.widgets.markdown_preview': _mp}):
             editor = ScheduleEditor()
         editor.set_step(WorkStep(level=0, title='Root'), filename)
         pv = editor.detail_preview
@@ -743,7 +743,7 @@ with tempfile.TemporaryDirectory() as directory:
     source = '# Root\n\nFirst\n' + command + '\n\nSecond\n' + command + '\n\nAfter\n'
     with open(filename, 'w', encoding='utf-8') as stream:
         stream.write(source)
-    with patch.dict(sys.modules, {'ui.markdown_preview': _mp}):
+    with patch.dict(sys.modules, {'ui.widgets.markdown_preview': _mp}):
         editor = ScheduleEditor()
     editor.set_step(WorkStep(level=0, title='Root'), filename)
     pv = editor.detail_preview
@@ -775,7 +775,7 @@ def verify_plugin_settings_persistence(lesson, canonical=None):
         source = '# Root\n\nFirst\n' + lesson + '\n\nSecond\n' + lesson + '\n\nAfter\n'
         with open(filename, 'w', encoding='utf-8') as stream:
             stream.write(source)
-        with patch.dict(sys.modules, {'ui.markdown_preview': _mp}):
+        with patch.dict(sys.modules, {'ui.widgets.markdown_preview': _mp}):
             editor = ScheduleEditor()
         editor.set_step(WorkStep(level=0, title='Root'), filename)
         pv = editor.detail_preview
@@ -821,7 +821,7 @@ with tempfile.TemporaryDirectory() as directory:
     source = '# Root\n\n' + prose + '\n\n' + command + '\n\n' + prose + '\n'
     with open(filename, 'w', encoding='utf-8') as stream:
         stream.write(source)
-    with patch.dict(sys.modules, {'ui.markdown_preview': _mp}):
+    with patch.dict(sys.modules, {'ui.widgets.markdown_preview': _mp}):
         editor = ScheduleEditor()
     editor.set_step(WorkStep(level=0, title='Root'), filename)
     rendered = make_md()
@@ -853,7 +853,7 @@ for source in ('', '# Root\n', '# Root\n\n' + command + '\n\n' + command + '\n')
         filename = os.path.join(directory, 'schedule.md')
         with open(filename, 'w', encoding='utf-8') as stream:
             stream.write(source)
-        with patch.dict(sys.modules, {'ui.markdown_preview': _mp}):
+        with patch.dict(sys.modules, {'ui.widgets.markdown_preview': _mp}):
             editor = ScheduleEditor()
         editor.set_step(WorkStep(level=0, title='Root'), filename)
         renderer = make_md()

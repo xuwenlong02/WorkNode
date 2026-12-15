@@ -1,4 +1,5 @@
 """StartWork adapter for loop fences: isolated sessions, progress and durable results."""
+from ui.i18n import tr
 from datetime import datetime
 from copy import deepcopy
 import json
@@ -8,8 +9,10 @@ from uuid import uuid4
 from core.analysis_owner import owner_key
 
 from PyQt6.QtCore import QObject, QTimer, pyqtSlot
-from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QLabel, QPushButton,
-                            QTableWidget, QTableWidgetItem, QPlainTextEdit, QTextBrowser, QMessageBox, QComboBox)
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.list_style import configure_list_table
+from ui.widgets.qt import (QDialog, QVBoxLayout, QLabel, QPushButton,
+                            QTableWidget, QTableWidgetItem, QPlainTextEdit, QTextBrowser, QMessageBox)
 
 from core.md_plugins.loop import find_loops, loop_for_key, execution_plan
 from core.project.predefined_tasks import project_definition_document
@@ -32,10 +35,9 @@ class LoopController(QObject):
         self.dialogs = []
         # 就地刷新的缓存：按循环记「上次发给页面的内容」「上次的说明行」和盘上记录的 (路径, 修改时间, 大小)
         self._last_payload = {}
-        self._last_note = {}
         self._record_cache = {}
-        self._conclusions = {}
-        self._documents = {'owner': None, 'html': {}}
+        self._last_run_phase = {}
+        self._documents = {}
 
     @property
     def active(self):
@@ -44,6 +46,35 @@ class LoopController(QObject):
     def stop_all(self, reason='用户已停止'):
         for entry in list(self.runs.values()):
             entry['runner'].stop(reason)
+
+    @staticmethod
+    def _run_phase(entry):
+        if entry and getattr(entry['runner'], 'active', False):
+            return 'running'
+        if entry and (entry.get('inflight') or any(not e.is_set() for e in entry.get('cancellations', ()))):
+            return 'stopping'
+        return 'idle'
+
+    def _push_run_phase(self, root, key, entry):
+        preview = getattr(self.panel.editor, 'detail_preview', None)
+        if preview is None or not getattr(preview, '_page_ready', True):
+            return
+        stamp = (getattr(preview, '_last_render_token', 0), self._run_phase(entry))
+        owner = (str(root), key)
+        if self._last_run_phase.get(owner) == stamp:
+            return
+        self._last_run_phase[owner] = stamp
+        preview.web.page().runJavaScript('wbLoopRunState(' + json.dumps(key) + ',' + json.dumps(stamp[1]) + ')')
+
+    def stop(self, root, key):
+        """Stop the runner for this invocation only; worker cancellation never blocks Qt."""
+        entry = self.runs.get((str(root), key))
+        phase = self._run_phase(entry)
+        if phase != 'running':
+            self.feedback(key, '此循环正在停止' if phase == 'stopping' else '此循环未在运行')
+            return False
+        entry['runner'].stop()
+        return True
 
     @pyqtSlot(str, str)
     def action(self, key, action, resume_path=None, *, execution=None):
@@ -58,7 +89,8 @@ class LoopController(QObject):
         }.get(action.split(':')[0], ('循环启动失败', '无法执行循环'))
         try:
             logger.info('Loop action received: key=%s action=%s', key, action)
-            self.feedback(key, '宿主已收到请求，正在校验循环定义…')
+            if action != 'stop' and not action.startswith('result:'):
+                self.feedback(key, '宿主已收到请求，正在校验循环定义…')
             self._action(key, action, resume_path, execution=execution)
         except Exception as exc:
             logger.exception('Loop action failed: key=%s action=%s', key, action)
@@ -94,11 +126,12 @@ class LoopController(QObject):
             # 把各项的最新状态发给页面里的 wbLoopProgress，不整页重渲——重渲会把滚动位置
             # 打回顶部、把展开的项收起来（2026-12-04 用户反馈，任务列表 / 流水线早有同款规则）
             preview = getattr(panel.editor, 'detail_preview', None)
-            if preview is None:
+            if preview is None or not getattr(preview, '_page_ready', True):
                 return
             document = (project_definition_document(panel.editor.document_text(), str(root))
                         if hasattr(panel.editor, 'document_text') else None)
             entry = self.runs.get((str(root), key))
+            self._push_run_phase(root, key, entry)
             if entry is not None:
                 if (getattr(entry['runner'], 'active', False) or document is None
                         or document == entry.get('document', document)):
@@ -126,7 +159,8 @@ class LoopController(QObject):
             if not paths:
                 return
             info = paths[0].stat()
-            stamp = (str(paths[0]), info.st_mtime_ns, info.st_size, spec.key, document)
+            stamp = (getattr(preview, '_last_render_token', 0), str(paths[0]), info.st_mtime_ns,
+                     info.st_size, spec.key, document)
             if self._record_cache.get((str(root), key)) == stamp:
                 return
             rows, note = display_rows(root, spec, plan, self._skill_source(spec), paths)
@@ -148,9 +182,13 @@ class LoopController(QObject):
         """把各项的最新状态就地写进页面上的循环块；内容和上次发的一样就不发。"""
         from core.md_plugins.loop_preview import render_repository, completion_time_label
         from core.md_plugins.plugin import PluginContext
-        if self._documents['owner'] != (spec.key, document):
-            self._documents = {'owner': (spec.key, document), 'html': {}}
-        html = self._documents['html']
+        owner = (str(root), key)
+        cached_document, html = self._documents.get(owner, (None, {}))
+        if cached_document != document:
+            if owner not in self._documents and len(self._documents) >= 8:
+                self._documents.pop(next(iter(self._documents)))
+            html = {}
+            self._documents[owner] = (document, html)
         payload = []
         for row in rows:
             states = tuple(node_states(row, plan['steps']))
@@ -166,38 +204,27 @@ class LoopController(QObject):
                 completed_at=completion_time_label(row),
                 status_label=row_status_label(row, plan['steps'])
                 + (' · 已排队重跑' if row.get('restart_requested') else ''),
-                document=html[cache_key], results_html=self._conclusions_html(row)))
-        # ensure_ascii=False：默认写法把每个汉字转成 \uXXXX，几十万字符的载荷又大又慢
+                document=html[cache_key]))
+        # Conclusions are fetched on demand, not copied into the preview or its polling payloads.
         text = json.dumps(payload, ensure_ascii=False)
-        if text == self._last_payload.get((str(root), key)) and self._last_note.get((str(root), key)) == note:
+        stamp = (getattr(preview, '_last_render_token', 0), text, note)
+        if self._last_payload.get(owner) == stamp:
             return
-        self._last_payload[(str(root), key)] = text
-        self._last_note[(str(root), key)] = note
+        self._last_payload[owner] = stamp
         preview.web.page().runJavaScript('wbLoopProgress(' + json.dumps(key) + ',' + text + ',' + json.dumps(note) + ')')
-
-    def _conclusions_html(self, row):
-        """一项结论区的 HTML；内容没变就用上次的（做完 24 项的循环，每 1.5 秒的轮询重排一遍要 160 ms）。"""
-        results = [r for r in (row.get('results') or []) if isinstance(r, dict)]
-        overrides = [v for v in (row.get('node_overrides') or {}).values() if isinstance(v, dict)]
-        stamp = (row.get('step'), row.get('status'), row.get('error'), len(results),
-                 tuple((r.get('node'), len(r.get('result') or '')) for r in results),
-                 tuple(sorted((v.get('status'), len(v.get('reason') or ''), bool(v.get('completion'))) for v in overrides)),
-                 bool(row.get('last_attempt')), len(row.get('earlier') or ()))
-        cached = self._conclusions.get(id(row))
-        if cached is not None and cached[0] == stamp:
-            return cached[1]
-        if len(self._conclusions) > 256:
-            self._conclusions.clear()
-        text = render_conclusions(row)
-        self._conclusions[id(row)] = (stamp, text)
-        return text
 
     def _host_action(self, key, action, root, resume_path, execution):
         """_action 的后半段：进度窗口、并发数、手动改状态、启动 / 继续 / 重做。"""
         panel = self.panel
+        if action == 'stop':
+            self.stop(root, key)
+            return
         if action == 'status':
             self.show_status(root, key)
             self.feedback(key, '已打开进度 / 历史结果窗口')
+            return
+        if action.startswith('result:'):
+            self.show_item_result(root, key, int(action.split(':', 1)[1]))
             return
         if action.startswith('concurrency:'):
             self.set_concurrency(root, key, int(action.split(':')[1]))
@@ -226,17 +253,17 @@ class LoopController(QObject):
             if current != existing.get('document'):
                 raise ValueError('循环定义已变化，请先结束旧循环，再按新定义执行')
         try:
-            if existing and not existing['runner'].active and (existing.get('inflight') or any(not event.is_set() for event in existing.get('cancellations', []))):
+            if self._run_phase(existing) == 'stopping':
                 raise ValueError('上次运行仍在结束，请等待取消完成后再继续，避免复用仍被占用的会话')
             # Resolve from the current source, never execute a payload supplied by the browser.
             source = panel.editor.document_text()
             document = project_definition_document(source, str(root))
             spec = loop_for_key(source, key, document)
+            scope = ('loop', spec.instance_id or key)
             if spec.instance_id and any(
                     location == str(root) and old_key != key and
                     getattr(state.get('spec'), 'instance_id', '') == spec.instance_id and
-                    (state['runner'].active or state.get('inflight') or
-                     any(not event.is_set() for event in state.get('cancellations', [])))
+                    self._run_phase(state) != 'idle'
                     for (location, old_key), state in self.runs.items()):
                 raise ValueError('此循环引用的旧版本仍在运行或停止中，请等待结束后再执行新配置')
             from core.md_plugins.prompt_context import enclosing_task_prose, task_prose
@@ -249,7 +276,8 @@ class LoopController(QObject):
                 request_plugin_ai(panel, f'循环「{spec.name}」',
                                   lambda text, permission, options: self.action(
                                       key, requested_action, resume_path, execution=(text, permission, options)),
-                                  source_identity=lambda: loop_request_identity(panel, key))
+                                  source_identity=lambda: loop_request_identity(panel, key),
+                                  scope=scope)
                 self.feedback(key, '请在 AI 协助窗口确认本次执行配置')
                 return
             settings = self._execution_settings(root, execution)
@@ -420,10 +448,12 @@ class LoopController(QObject):
 
             def finished():
                 panel.ai_assistant.remove_run(run_token)
+                self._push_run_phase(root, state['spec'].key, state)
                 counts = {s: sum(row['status'] == s for row in state['runner'].rows) for s in LABELS}
                 self.feedback(state['spec'].key, f'循环结束：AI完成 {counts["ai_done"]}，失败 {counts["failed"]}，停止 {counts["cancelled"]}；详情见节点结论和进度窗口。')
 
-            runner = LoopRunner(spec, steps, launch=launch, changed=save, finished=finished, cancel=cancel, parent=self, rows=rows)
+            runner = LoopRunner(spec, steps, launch=launch, changed=save, finished=finished, cancel=cancel,
+                                parent=self, rows=rows, resources=plan.get('resources'))
             if rows is None:
                 try:
                     # 重新执行全部：各项记住上次完成的时间；提示词 / 流程改过时，修改前的结论
@@ -441,19 +471,18 @@ class LoopController(QObject):
             save()
             if state['saving_error']:
                 return
-            panel.ai_assistant.add_run(run_token, scope=settings['options'].get('_assistant_scope'),
-                                       stop=lambda: runner.stop())
+            panel.ai_assistant.add_run(run_token, scope=('request', scope),
+                                       stop=lambda: self.stop(root, state['spec'].key), stop_on_ui=True)
             runner.start()
-            self.feedback(key, f'已启动：{1 if retry_index is not None else len(spec.items)} 项，{len(steps)} 个节点，并发 {spec.concurrency}')
-            if retry_index is None:
-                self.show_status(root, key)
+            self._push_run_phase(root, key, state)
+            if runner.active:
+                self.feedback(key, f'已启动：{1 if retry_index is not None else len(spec.items)} 项，{len(steps)} 个节点，并发 {spec.concurrency}')
         except (ValueError, OSError) as exc:
             self.feedback(key, '无法执行循环：' + str(exc))
-            QMessageBox.warning(panel, '无法执行循环', str(exc))
+            QMessageBox.warning(panel, tr('无法执行循环'), str(exc))
 
     def set_concurrency(self, root, key, value):
         from core.md_plugins.loop import change_concurrency
-        from PyQt6.QtCore import QTimer
         editor = self.panel.editor
         if getattr(editor, '_pending_preview_edit', None):
             raise ValueError('请先保存正在编辑的内容，再调整并发数')
@@ -494,10 +523,11 @@ class LoopController(QObject):
             # 循环标识变了：旧标识下的就地刷新缓存作废
             self._record_cache.pop((str(root), key), None)
             self._last_payload.pop((str(root), key), None)
-            self._last_note.pop((str(root), key), None)
+            self._documents.pop((str(root), key), None)
+            self._last_run_phase.pop((str(root), key), None)
+            self._last_run_phase.pop((str(root), spec.key), None)
             entry['save']()
-            if entry['runner'].active:
-                QTimer.singleShot(0, entry['runner']._pump)
+            entry['runner'].schedule_pump()
         preview = editor.detail_preview
         preview._sync_incremental_markdown(updated)
         preview.web.page().runJavaScript('''(function(oldKey,newKey,value){
@@ -525,8 +555,7 @@ class LoopController(QObject):
         from core.md_plugins.loop_state import set_node_status
         from core.md_plugins.task_list import status_label
         entry = self.runs.get((str(root), key))
-        if entry and (entry['runner'].active or entry.get('inflight') or
-                      any(not e.is_set() for e in entry.get('cancellations', []))):
+        if self._run_phase(entry) != 'idle':
             if entry['runner'].active:
                 raise ValueError('循环还在执行，运行期间不能手动改状态。想重跑这一项：点它旁边的 ↻。'
                                  '想手动改：先停止循环，等任务都停下来再改。')
@@ -556,16 +585,51 @@ class LoopController(QObject):
         self.action(key, 'refresh')
         self.feedback(key, '状态已保存')
 
+    def show_item_result(self, root, key, index):
+        """Read only the selected invocation's conclusion; do not expand or rerender the page."""
+        source = self.panel.editor.document_text()
+        document = project_definition_document(source, str(root))
+        spec = loop_for_key(source, key, document)
+        entry = self.runs.get((str(root), key))
+        if entry and (entry['runner'].active or entry.get('document') == document):
+            rows = entry['runner'].rows
+        else:
+            plan = execution_plan(spec, document)
+            rows, _ = display_rows(root, spec, plan, self._skill_source(spec))
+        if not 0 <= index < len(rows):
+            raise ValueError('容器元素已变化，请刷新预览后重试')
+        row = rows[index]
+        dialog = QDialog(self.panel)
+        dialog.setWindowTitle(f'执行结论 · {spec.name} · {row["item"]}')
+        dialog.resize(720, 540)
+        from PyQt6.QtCore import Qt
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        layout = QVBoxLayout(dialog)
+        detail = QTextBrowser(dialog)
+        detail.setOpenExternalLinks(True)
+        detail.setHtml(render_conclusions(row) or '<p>暂无执行结论。</p>')
+        layout.addWidget(detail, 1)
+        original = QPushButton(tr('查看完整 AI 分析'))
+        def show_analysis():
+            from ui.source_analysis import manager_for
+            manager_for(root).show(owner_key('loop', spec.instance_id or spec.name, row['index'], row['item']))
+        original.clicked.connect(show_analysis)
+        layout.addWidget(original)
+        close = QPushButton(tr('关闭'))
+        close.clicked.connect(dialog.close)
+        layout.addWidget(close)
+        dialog.show()
+
     def show_status(self, root, key, edit_request=None):
         from core.ai_module.logger import logger
         logger.info('Loop status dialog: create key=%s', key)
         dialog = QDialog(self.panel)
         dialog.setWindowIcon(self.panel.windowIcon())
-        dialog.setWindowTitle('循环执行进度 / 历史结果')
+        dialog.setWindowTitle(tr('循环执行进度 / 历史结果'))
         dialog.resize(1000, 820)
         layout = QVBoxLayout(dialog)
-        history = QComboBox()
-        history.addItem('当前 / 最近一次运行', '')
+        history = ChoiceBox()
+        history.addItem(tr('当前 / 最近一次运行'), '')
         folder = root / '.worknode/loop_runs' / key
         current_spec, current_plan = None, None
         if hasattr(self.panel.editor, 'document_text'):
@@ -585,33 +649,35 @@ class LoopController(QObject):
         summary.setWordWrap(True)
         layout.addWidget(summary)
         table = QTableWidget(0, 4)
-        table.setHorizontalHeaderLabels(['序号', '容器元素', '状态', '任务进度'])
+        table.setHorizontalHeaderLabels([tr('序号'), tr('容器元素'), tr('状态'), tr('任务进度')])
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         table.horizontalHeader().setStretchLastSection(True)
+        configure_list_table(table)
         layout.addWidget(table, 1)
-        graph_title = QLabel('选择容器元素查看任务')
+        graph_title = QLabel(tr('选择容器元素查看任务'))
         layout.addWidget(graph_title)
         graph = QTableWidget(0, 3)
-        graph.setHorizontalHeaderLabels(['任务', '状态', '内容'])
+        graph.setHorizontalHeaderLabels([tr('任务'), tr('状态'), tr('内容')])
         graph.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         graph.horizontalHeader().setStretchLastSection(True)
+        configure_list_table(graph)
         graph.setObjectName('loopRepositoryGraph')
         layout.addWidget(graph, 1)
-        layout.addWidget(QLabel('按实际执行内容展示任务；状态与渲染区保持一致'))
+        layout.addWidget(QLabel(tr('按实际执行内容展示任务；状态与渲染区保持一致')))
         detail = QTextBrowser()
         detail.setOpenExternalLinks(True)
-        detail.setPlaceholderText('选择一项查看结论、错误和会话 ID')
+        detail.setPlaceholderText(tr('选择一项查看结论、错误和会话 ID'))
         layout.addWidget(detail, 1)
-        resume = QPushButton('继续所选记录')
+        resume = QPushButton(tr('继续所选记录'))
         layout.addWidget(resume)
-        restart_node = QComboBox()
+        restart_node = ChoiceBox()
         layout.addWidget(restart_node)
-        rework = QPushButton('从所选节点重做当前仓库（沿用会话，保留历史）')
+        rework = QPushButton(tr('从所选节点重做当前仓库（沿用会话，保留历史）'))
         layout.addWidget(rework)
-        manual = QPushButton('手动修正当前仓库进度…')
+        manual = QPushButton(tr('手动修正当前仓库进度…'))
         layout.addWidget(manual)
-        stop = QPushButton('停止此循环')
+        stop = QPushButton(tr('停止此循环'))
         layout.addWidget(stop)
         cache = {'rows': [], 'file_key': None, 'data': {}, 'plan': {}, 'path': None, 'version': 0}
         def refresh():
@@ -667,11 +733,11 @@ class LoopController(QObject):
                     rows, active, title, steps = [], False, '无法读取运行记录', 0
                     cache['plan'], cache['version'] = {}, 0
             cache['rows'], cache['path'] = rows, path
-            busy = bool(entry and (entry['runner'].active or entry.get('inflight') or any(not event.is_set() for event in entry.get('cancellations', []))))
+            busy = self._run_phase(entry) != 'idle'
             resume.setEnabled(bool(rows) and not busy and cache['version'] == 2 and any(r['status'] != 'ai_done' for r in rows))
             rework.setEnabled(bool(rows) and not busy and cache['version'] == 2)
             manual.setEnabled(bool(rows) and bool(cache['plan'].get('steps')) and not busy and cache['version'] == 2)
-            resume.setToolTip('校验定义后从首个未完成节点继续；旧版无快照的记录不支持恢复')
+            resume.setToolTip(tr('校验定义后从首个未完成节点继续；旧版无快照的记录不支持恢复'))
             summary.setText(f'{title} · {"运行中" if active else "已结束"} · {sum(r["status"] == "ai_done" for r in rows)}/{len(rows)} 项已完成\n{path or ""}')
             stop.setEnabled(bool(live and active))
             selected = table.currentRow()
@@ -716,12 +782,10 @@ class LoopController(QObject):
                     detail.setProperty('result_html',html)
             else:
                 detail.clear()
-                graph_title.setText('选择容器元素查看任务')
+                graph_title.setText(tr('选择容器元素查看任务'))
                 graph.setRowCount(0)
         def stop_current():
-            entry = self.runs.get((str(root), key))
-            if entry:
-                entry['runner'].stop()
+            self.stop(root, key)
             refresh()
         def resume_selected():
             if self.panel._project and Path(self.panel._project.local_path).resolve() == root:
@@ -742,23 +806,23 @@ class LoopController(QObject):
             edit = QDialog(dialog)
             edit.setWindowTitle('手动修正：' + cache['rows'][index]['item'])
             form = QVBoxLayout(edit)
-            form.addWidget(QLabel('按节点修改状态并填写结论；保存不会启动任务，原历史保留。进行中、阻塞的节点等待人工处理。'))
-            mode = QComboBox()
+            form.addWidget(QLabel(tr('按节点修改状态并填写结论；保存不会启动任务，原历史保留。进行中、阻塞的节点等待人工处理。')))
+            mode = ChoiceBox()
             mode.setObjectName('loopEditMode')
             mode.addItems(['按节点修改状态', '批量确认完成进度'])
             form.addWidget(mode)
-            progress = QComboBox()
+            progress = ChoiceBox()
             progress.setObjectName('loopCompletedPrefix')
-            progress.addItem('全部未开始', 0)
+            progress.addItem(tr('全部未开始'), 0)
             for i, (node, _) in enumerate(cache['plan']['steps'], 1):
                 progress.addItem('已完成至：' + node, i)
             progress.setCurrentIndex(cache['rows'][index]['step'])
             form.addWidget(progress)
-            node_choice = QComboBox()
+            node_choice = ChoiceBox()
             node_choice.setObjectName('loopEditNode')
             node_choice.addItems([n for n,_ in cache['plan']['steps']])
             form.addWidget(node_choice)
-            status_choice = QComboBox()
+            status_choice = ChoiceBox()
             status_choice.setObjectName('loopEditStatus')
             for status in STATUS_ALL:
                 status_choice.addItem(status_label(status),status)
@@ -770,7 +834,7 @@ class LoopController(QObject):
             mode.currentIndexChanged.connect(change_mode)
             change_mode()
             reason = QPlainTextEdit()
-            reason.setPlaceholderText('填写核对依据、报告路径或调整原因（必填）')
+            reason.setPlaceholderText(tr('填写核对依据、报告路径或调整原因（必填）'))
             form.addWidget(reason)
             def load_node():
                 n = node_choice.currentIndex()
@@ -789,7 +853,7 @@ class LoopController(QObject):
             load_node()
             if isinstance(request,tuple):
                 status_choice.setCurrentIndex(status_choice.findData(request[2]))
-            save_button = QPushButton('保存进度（不执行）')
+            save_button = QPushButton(tr('保存进度（不执行）'))
             form.addWidget(save_button)
             def save_manual():
                 try:
@@ -824,7 +888,7 @@ class LoopController(QObject):
                     self.action(key, 'refresh')
                     edit.accept()
                 except (OSError, ValueError, KeyError, TypeError) as exc:
-                    QMessageBox.warning(edit, '无法保存进度', str(exc))
+                    QMessageBox.warning(edit, tr('无法保存进度'), str(exc))
             save_button.clicked.connect(save_manual)
             edit.resize(650, 330)
             edit.exec()

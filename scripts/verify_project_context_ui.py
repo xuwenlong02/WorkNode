@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import QApplication, QDialog
 from core.ai_module.ai_config import AIProjectConfig, save_config
 from ui.ai_config_dialog import AIConfigDialog
 from ui.components.project_defaults_dialog import ProjectDefaultsDialog
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 
 def main():

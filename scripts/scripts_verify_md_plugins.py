@@ -695,7 +695,7 @@ def main() -> None:
 
     # 6. 源码断言：markdown_preview 已接线
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    mp_path = os.path.join(repo_root, "ui", "markdown_preview.py")
+    mp_path = os.path.join(repo_root, "ui", "widgets", "markdown_preview.py")
     src = open(mp_path, encoding="utf-8").read()
     check("_markdown_to_html 首步调用 extract_plugin_fences",
           "extract_plugin_fences(" in src)

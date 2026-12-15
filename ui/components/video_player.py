@@ -1,10 +1,11 @@
 """Qt media playback on an ordinary widget, safe inside scroll areas and docks."""
+from ui.i18n import tr
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import QColor, QImage, QPainter
 from PyQt6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoSink
-from PyQt6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QPushButton,
+from ui.widgets.qt import (QFileDialog, QHBoxLayout, QLabel, QPushButton,
                             QSizePolicy, QSlider, QVBoxLayout, QWidget)
 
 
@@ -54,7 +55,7 @@ class VideoPlayer(QWidget):
         self.player.errorOccurred.connect(self._error)
         self.player.mediaStatusChanged.connect(lambda _state: self._sync())
         row = QHBoxLayout()
-        self.play_button = QPushButton('▶ 播放')
+        self.play_button = QPushButton(tr('▶ 播放'))
         self.play_button.clicked.connect(self.toggle_play)
         row.addWidget(self.play_button)
         self.seek = QSlider(Qt.Orientation.Horizontal)
@@ -63,7 +64,7 @@ class VideoPlayer(QWidget):
         row.addWidget(self.seek, 1)
         self.time_label = QLabel('00:00 / 00:00')
         row.addWidget(self.time_label)
-        self.open_button = QPushButton('打开视频…')
+        self.open_button = QPushButton(tr('打开视频…'))
         self.open_button.clicked.connect(self.open_video)
         row.addWidget(self.open_button)
         layout.addLayout(row)
@@ -94,8 +95,8 @@ class VideoPlayer(QWidget):
     def _sync(self):
         available = not self.player.source().isEmpty() and self.player.mediaStatus() != QMediaPlayer.MediaStatus.InvalidMedia
         self.play_button.setEnabled(available)
-        self.play_button.setToolTip('播放 / 暂停所选视频' if available else self.media_label.text())
-        self.play_button.setText('⏸ 暂停' if self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState else '▶ 播放')
+        self.play_button.setToolTip(tr('播放 / 暂停所选视频') if available else self.media_label.text())
+        self.play_button.setText(tr('⏸ 暂停') if self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState else tr('▶ 播放'))
         self.seek.setEnabled(available and self.player.isSeekable())
 
     def _duration_changed(self, duration):
@@ -120,7 +121,7 @@ class VideoPlayer(QWidget):
             self.player.play()
 
     def open_video(self):
-        path, _ = QFileDialog.getOpenFileName(self, '打开视频', '', '视频 (*.mp4 *.mov *.mkv *.webm *.avi);;所有文件 (*)')
+        path, _ = QFileDialog.getOpenFileName(self, tr('打开视频'), '', '视频 (*.mp4 *.mov *.mkv *.webm *.avi);;所有文件 (*)')
         if path:
             self.set_source(path)
             self.player.play()

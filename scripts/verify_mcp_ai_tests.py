@@ -18,7 +18,7 @@ from core.ai_module.ai_config import AIProjectConfig
 from core.mcp_testing.store import load_cases,identity
 from ui.components.mcp_test_generator import McpTestGenerator
 from ui.mcp_test_dialog import McpTestDialog
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 
 class Preview(QTextBrowser):

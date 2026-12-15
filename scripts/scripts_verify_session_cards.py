@@ -10,7 +10,7 @@ import json
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ui.main_window import MainWindow
 from ui.pending_questions_window import PendingQuestionsWindow
-from ui.markdown_preview import _JsBridge
+from ui.widgets.markdown_preview import _JsBridge
 
 records = [dict(id='a', session_id='one', status='pending'),
            dict(id='b', session_id='two', status='pending'),

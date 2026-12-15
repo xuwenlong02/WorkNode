@@ -9,10 +9,11 @@ git 冲突式决策（用户拍板）：每条问题一张卡，用户选 ✅采
   采用/修改置灰、仅可忽略——绝不静默写错位置。
 - **静态/外部工具问题**（source != 'ai'）：只读信息卡（file:line），无补丁动作。
 """
+from ui.i18n import tr
 import difflib
 
 from PyQt6.QtCore import pyqtSignal, Qt
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QButtonGroup, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
     QRadioButton, QVBoxLayout,
 )
@@ -149,7 +150,7 @@ class SkillIssueCard(QFrame):
                 loc.setWordWrap(True)
                 box.addWidget(loc)
                 if issue.span is not None:
-                    show = QPushButton('查看原文位置')
+                    show = QPushButton(tr('查看原文位置'))
                     show.clicked.connect(lambda: self.source_requested.emit(*issue.span))
                     box.addWidget(show)
             anchor = QLabel(_elided(issue.anchor, _ANCHOR_DISPLAY_MAX))
@@ -158,7 +159,7 @@ class SkillIssueCard(QFrame):
             anchor.setStyleSheet('font-family: Consolas, monospace; color: #24292f;')
             box.addWidget(anchor)
         if issue.source == 'ai' and issue.span is None:
-            warn = QLabel('⚠ 锚点未在原文命中（原文可能已变化），不能自动应用')
+            warn = QLabel(tr('⚠ 锚点未在原文命中（原文可能已变化），不能自动应用'))
             warn.setStyleSheet('color: #b45309;')
             warn.setWordWrap(True)
             box.addWidget(warn)
@@ -204,13 +205,13 @@ class SkillIssueCard(QFrame):
     def _build_actions(self) -> QHBoxLayout:
         row = QHBoxLayout()
         row.setSpacing(8)
-        self.accept_btn = QPushButton('✅ 采用')
+        self.accept_btn = QPushButton(tr('✅ 采用'))
         self.accept_btn.setMinimumHeight(_BTN_MIN_H)
         self.accept_btn.clicked.connect(self._on_accept_clicked)
-        self.modify_btn = QPushButton('✏️ 采用并修改')
+        self.modify_btn = QPushButton(tr('✏️ 采用并修改'))
         self.modify_btn.setMinimumHeight(_BTN_MIN_H)
         self.modify_btn.clicked.connect(self._on_modify_clicked)
-        self.ignore_btn = QPushButton('❌ 忽略')
+        self.ignore_btn = QPushButton(tr('❌ 忽略'))
         self.ignore_btn.setMinimumHeight(_BTN_MIN_H)
         self.ignore_btn.clicked.connect(self._on_ignore_clicked)
         self.status_label = QLabel('')

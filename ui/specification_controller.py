@@ -1,8 +1,9 @@
 """Coordinate one feature workspace through existing AI-assistant and run interfaces."""
+from ui.i18n import tr
 from pathlib import Path
 
 from PyQt6.QtCore import QObject,Qt
-from PyQt6.QtWidgets import QInputDialog
+from ui.widgets.qt import QInputDialog
 
 from core.ai_module import ai_config
 from core.ai_module.runtime_choices import panel_run_options,project_config_for_run
@@ -91,7 +92,7 @@ class SpecificationController(QObject):
         self.view.set_tasks(parsed,task_states(self.store,feature))
         self.view.set_sources(self.store.metadata(feature)['sources'])
         self.view.bind_button.setEnabled(bool(self.step_binding) and not self.runner.is_running)
-        self.view.bind_button.setText('已关联当前步骤' if self.step_binding and self.store.bound(self.step_binding)==feature else '关联当前步骤')
+        self.view.bind_button.setText(tr('已关联当前步骤') if self.step_binding and self.store.bound(self.step_binding)==feature else tr('关联当前步骤'))
 
     def select(self,feature,kind):
         if not self.view.ensure_saved():
@@ -291,7 +292,7 @@ class SpecificationController(QObject):
     def accept(self):
         if not self.feature:
             return
-        note,ok = QInputDialog.getMultiLineText(self.view,'确认实际验收结果','请核对运行结果与证据，填写实际验收结论：')
+        note,ok = QInputDialog.getMultiLineText(self.view,tr('确认实际验收结果'),tr('请核对运行结果与证据，填写实际验收结论：'))
         if not ok:
             return
         try:

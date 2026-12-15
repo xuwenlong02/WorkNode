@@ -3,7 +3,7 @@
 import sys
 sys.path.insert(0, r'E:\work\RN\WorkNode')
 
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 
 
 def test_tool_markers():

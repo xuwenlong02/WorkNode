@@ -1,7 +1,9 @@
 """Compact workflow library; all changes stay in the AI configuration draft."""
+from ui.i18n import tr
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QKeySequence, QShortcut
-from PyQt6.QtWidgets import (
+from ui.widgets.buttons import set_primary
+from ui.widgets.qt import (
     QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
     QListWidgetItem, QMenu, QPlainTextEdit, QPushButton, QSizePolicy, QSplitter, QStackedWidget,
     QToolButton, QVBoxLayout, QWidget,
@@ -13,9 +15,9 @@ from core.md_plugins.params import parse_info_rest
 from core.project.predefined_tasks import definitions, replace_definition
 from core.project.workflow_source import canvas_source, identity, invocation, new_source
 from core.project.workflow_drafts import WorkflowSourceDrafts
-from .described_item_delegate import configure_described_list
-from .elided_label import ElidedLabel
-from .menu_icons import menu_icon
+from ui.widgets.described_item_delegate import configure_described_list
+from ui.widgets.elided_label import ElidedLabel
+from ui.widgets.menu_icons import menu_icon
 
 
 class PredefinedWorkflowsList(QWidget):
@@ -53,10 +55,10 @@ class PredefinedWorkflowsList(QWidget):
 
     def _build_header(self, layout):
         heading = QHBoxLayout()
-        title = QLabel('预定义工作流')
+        title = QLabel(tr('预定义工作流'))
         title.setObjectName('workflowPageTitle')
         heading.addWidget(title)
-        self.count_label = QLabel('0 个')
+        self.count_label = QLabel(tr('0 个'))
         self.count_label.setObjectName('workflowCount')
         heading.addWidget(self.count_label)
         heading.addStretch()
@@ -72,14 +74,14 @@ class PredefinedWorkflowsList(QWidget):
                 self.mode_group.addButton(button, index)
                 self.mode_buttons.append(button)
                 heading.addWidget(button)
-        self.add_button = QPushButton('新建工作流')
+        self.add_button = QPushButton(tr('新建工作流'))
         self.add_button.setAutoDefault(False)
-        self.add_button.setObjectName('primaryBtn')
-        self.add_button.setToolTip('选择单次执行或循环执行；Ctrl+N 创建单次工作流')
+        set_primary(self.add_button)
+        self.add_button.setToolTip(tr('选择单次执行或循环执行；Ctrl+N 创建单次工作流'))
         self.new_menu = QMenu(self)
         self.new_menu.setToolTipsVisible(True)
-        self.new_menu.addAction('单次工作流', lambda: self.add('flowchart')).setToolTip('按节点依赖执行一次')
-        self.new_menu.addAction('循环工作流', lambda: self.add('loop')).setToolTip('对列表中的每一项执行同一套步骤，可设置并发数')
+        self.new_menu.addAction(tr('单次工作流'), lambda: self.add('flowchart')).setToolTip(tr('按节点依赖执行一次'))
+        self.new_menu.addAction(tr('循环工作流'), lambda: self.add('loop')).setToolTip(tr('对列表中的每一项执行同一套步骤，可设置并发数'))
         self.add_button.setMenu(self.new_menu)
         heading.addWidget(self.add_button)
         layout.addLayout(heading)
@@ -101,9 +103,9 @@ class PredefinedWorkflowsList(QWidget):
         side.setContentsMargins(8, 10, 8, 8)
         side.setSpacing(8)
         self.search = QLineEdit()
-        self.search.setPlaceholderText('搜索工作流')
+        self.search.setPlaceholderText(tr('搜索工作流'))
         self.search.setClearButtonEnabled(True)
-        self.search.setAccessibleName('搜索工作流')
+        self.search.setAccessibleName(tr('搜索工作流'))
         self.search.textChanged.connect(self._filter)
         side.addWidget(self.search)
         self.list = QListWidget()
@@ -127,23 +129,23 @@ class PredefinedWorkflowsList(QWidget):
         self.selected_title = ElidedLabel()
         self.selected_title.setObjectName('workflowSelectedTitle')
         bar.addWidget(self.selected_title, 1)
-        self.edit_button = QPushButton('编辑')
+        self.edit_button = QPushButton(tr('编辑'))
         self.edit_button.setAutoDefault(False)
         self.edit_button.setIcon(menu_icon('edit'))
-        self.edit_button.setToolTip('编辑节点和连线，也可双击工作流打开')
+        self.edit_button.setToolTip(tr('编辑节点和连线，也可双击工作流打开'))
         self.edit_button.clicked.connect(self.edit)
         bar.addWidget(self.edit_button)
         self.more_button = QToolButton()
         self.more_button.setObjectName('workflowMore')
         self.more_button.setText('···')
-        self.more_button.setAccessibleName('更多工作流操作')
-        self.more_button.setToolTip('更多操作')
+        self.more_button.setAccessibleName(tr('更多工作流操作'))
+        self.more_button.setToolTip(tr('更多操作'))
         self.more_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self.more_button)
-        menu.addAction(menu_icon('copy'), '复制工作流', self.copy)
-        self.create_loop_action = menu.addAction('基于此流程创建循环…', self.create_loop)
+        menu.addAction(menu_icon('copy'), tr('复制工作流'), self.copy)
+        self.create_loop_action = menu.addAction(tr('基于此流程创建循环…'), self.create_loop)
         menu.addSeparator()
-        menu.addAction(menu_icon('delete'), '删除工作流', self.remove)
+        menu.addAction(menu_icon('delete'), tr('删除工作流'), self.remove)
         self.more_button.setMenu(menu)
         bar.addWidget(self.more_button)
         card_layout.addWidget(self.selection_header)
@@ -161,11 +163,11 @@ class PredefinedWorkflowsList(QWidget):
         self.content_views.addWidget(self.preview_host)
         self.selected_source = QPlainTextEdit()
         self.selected_source.setObjectName('workflowSource')
-        self.selected_source.setAccessibleName('当前工作流源码')
-        self.selected_source.setPlaceholderText('从左侧选择工作流查看或编辑源码')
+        self.selected_source.setAccessibleName(tr('当前工作流源码'))
+        self.selected_source.setPlaceholderText(tr('从左侧选择工作流查看或编辑源码'))
         self.selected_source.textChanged.connect(self._source_changed)
         self.content_views.addWidget(self.selected_source)
-        self.placeholder = QLabel('没有匹配的工作流')
+        self.placeholder = QLabel(tr('没有匹配的工作流'))
         self.placeholder.setObjectName('workflowPlaceholder')
         self.placeholder.setWordWrap(True)
         self.placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -177,15 +179,15 @@ class PredefinedWorkflowsList(QWidget):
         self.details = QLabel()
         self.details.setObjectName('mutedText')
         footer.addWidget(self.details, 1)
-        self.apply_source_button = QPushButton('应用源码')
+        self.apply_source_button = QPushButton(tr('应用源码'))
         self.apply_source_button.setAutoDefault(False)
         self.apply_source_button.clicked.connect(self.apply_source)
         self.apply_source_button.hide()
         footer.addWidget(self.apply_source_button)
-        self.reference_button = QPushButton('复制调用')
+        self.reference_button = QPushButton(tr('复制调用'))
         self.reference_button.setAutoDefault(False)
         self.reference_button.setIcon(menu_icon('link'))
-        self.reference_button.setToolTip('复制调用代码，粘贴到任务中使用此工作流')
+        self.reference_button.setToolTip(tr('复制调用代码，粘贴到任务中使用此工作流'))
         self.reference_button.clicked.connect(self.copy_reference)
         footer.addWidget(self.reference_button)
         card_layout.addWidget(self.selection_footer)
@@ -203,20 +205,20 @@ class PredefinedWorkflowsList(QWidget):
         self.empty_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty_icon.setPixmap(menu_icon('workflow').pixmap(48, 48))
         empty_layout.addWidget(self.empty_icon)
-        self.empty_title = QLabel('创建第一个工作流')
+        self.empty_title = QLabel(tr('创建第一个工作流'))
         self.empty_title.setObjectName('workflowEmptyTitle')
         self.empty_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         empty_layout.addWidget(self.empty_title)
-        self.empty_description = QLabel('把常用任务编排成流程，在项目中重复使用。')
+        self.empty_description = QLabel(tr('把常用任务编排成流程，在项目中重复使用。'))
         self.empty_description.setObjectName('mutedText')
         self.empty_description.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty_description.setWordWrap(True)
         empty_layout.addWidget(self.empty_description)
         row = QHBoxLayout()
         row.addStretch()
-        self.empty_action = QPushButton('新建工作流')
+        self.empty_action = QPushButton(tr('新建工作流'))
         self.empty_action.setAutoDefault(False)
-        self.empty_action.setObjectName('primaryBtn')
+        set_primary(self.empty_action)
         self.empty_action.setMenu(self.new_menu)
         self.empty_action.clicked.connect(lambda: self.set_source_mode(True) if self._parse_error else self.add())
         row.addWidget(self.empty_action)
@@ -226,12 +228,12 @@ class PredefinedWorkflowsList(QWidget):
 
     def _build_footer(self, layout):
         foot = QHBoxLayout()
-        self.notice = QLabel('修改随 AI 配置一起保存')
+        self.notice = QLabel(tr('修改随 AI 配置一起保存'))
         self.notice.setObjectName('workflowNotice')
         self.notice.setTextFormat(Qt.TextFormat.PlainText)
         self.notice.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         foot.addWidget(self.notice, 1)
-        self.undo_button = QPushButton('撤销删除')
+        self.undo_button = QPushButton(tr('撤销删除'))
         self.undo_button.setAutoDefault(False)
         self.undo_button.setIcon(menu_icon('undo'))
         self.undo_button.clicked.connect(self.undo_remove)
@@ -315,13 +317,13 @@ class PredefinedWorkflowsList(QWidget):
             self._entries.clear()
             self.list.clear()
             self._parse_error = str(exc)
-            self.count_label.setText('格式待修正')
+            self.count_label.setText(tr('格式待修正'))
             self._set_notice(str(exc), error=True)
         finally:
             self.list.blockSignals(False)
-        self.empty_title.setText('源码中有待修正的内容' if self._parse_error else '创建第一个工作流')
-        self.empty_description.setText('切换源码修正后，工作流会自动出现在这里。' if self._parse_error else '统一管理单次与循环工作流，在任务中重复使用。')
-        self.empty_action.setText('查看源码' if self._parse_error else '新建工作流')
+        self.empty_title.setText(tr('源码中有待修正的内容') if self._parse_error else tr('创建第一个工作流'))
+        self.empty_description.setText(tr('切换源码修正后，工作流会自动出现在这里。') if self._parse_error else tr('统一管理单次与循环工作流，在任务中重复使用。'))
+        self.empty_action.setText(tr('查看源码') if self._parse_error else tr('新建工作流'))
         self.empty_action.setMenu(None if self._parse_error else self.new_menu)
         self.views.setCurrentWidget(self.source_editor if self._full_source_mode and self.source_editor is not None else self.browser if self._entries else
                                     self.source_editor if self._source_mode and self.source_editor is not None else self.empty)
@@ -355,8 +357,8 @@ class PredefinedWorkflowsList(QWidget):
         self.details.setText(f"{description} · {len(graph['nodes'])} 个节点 · {len(graph['edges'])} 条依赖")
         self.details.setToolTip(self.details.text())
         self.create_loop_action.setEnabled(not loop)
-        self.reference_button.setText('复制调用')
-        self.reference_button.setToolTip('复制 loopref 引用，粘贴到任务后可独立设置元素、提示词和并发数' if loop else '复制调用代码，粘贴到任务中使用此工作流')
+        self.reference_button.setText(tr('复制调用'))
+        self.reference_button.setToolTip(tr('复制 loopref 引用，粘贴到任务后可独立设置元素、提示词和并发数') if loop else tr('复制调用代码，粘贴到任务中使用此工作流'))
         self.loop_summary.setVisible(bool(loop))
         if loop:
             items = '、'.join(loop['items'].splitlines())

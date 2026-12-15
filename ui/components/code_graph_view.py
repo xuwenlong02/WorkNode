@@ -15,12 +15,13 @@
 """
 from __future__ import annotations
 
+from ui.i18n import tr
 import math
 import random
 
 from PyQt6.QtCore import Qt, QPointF, QRectF, QLineF, pyqtSignal
 from PyQt6.QtGui import QColor, QPen, QBrush, QPainter, QFont, QPolygonF
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QGraphicsView, QGraphicsScene, QGraphicsItem, QGraphicsPathItem,
     QGraphicsTextItem, QWidget, QVBoxLayout, QHBoxLayout, QComboBox, QCheckBox,
     QLineEdit, QPushButton, QLabel,
@@ -460,25 +461,25 @@ def build_graph_view(parent: QWidget | None = None) -> QWidget:
     v.setContentsMargins(4, 4, 4, 4)
     bar = QHBoxLayout()
     mode = QComboBox()
-    mode.addItem("调用·继承（符号）", "symbol")
-    mode.addItem("依赖（文件）", "file")
-    bar.addWidget(QLabel("模式:"))
+    mode.addItem(tr("调用·继承（符号）"), "symbol")
+    mode.addItem(tr("依赖（文件）"), "file")
+    bar.addWidget(QLabel(tr("模式:")))
     bar.addWidget(mode)
-    ck_call = QCheckBox("调用")
+    ck_call = QCheckBox(tr("调用"))
     ck_call.setChecked(True)
-    ck_inherit = QCheckBox("继承")
+    ck_inherit = QCheckBox(tr("继承"))
     ck_inherit.setChecked(True)
-    ck_import = QCheckBox("导入")
+    ck_import = QCheckBox(tr("导入"))
     ck_import.setChecked(True)
     for c in (ck_call, ck_inherit, ck_import):
         bar.addWidget(c)
     search = QLineEdit()
-    search.setPlaceholderText("搜索符号...")
+    search.setPlaceholderText(tr("搜索符号..."))
     search.setClearButtonEnabled(True)
     bar.addWidget(search)
-    only_conn = QCheckBox("仅显示有连接")
+    only_conn = QCheckBox(tr("仅显示有连接"))
     bar.addWidget(only_conn)
-    fit = QPushButton("适配视图")
+    fit = QPushButton(tr("适配视图"))
     bar.addWidget(fit)
     bar.addStretch()
     v.addLayout(bar)

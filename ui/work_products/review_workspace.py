@@ -1,21 +1,22 @@
 """One project review list and human acceptance UI for every work-product page."""
+from ui.i18n import tr
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QInputDialog,
+from ui.widgets.qt import (QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QInputDialog,
                             QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
                             QToolButton, QVBoxLayout, QWidget)
 
 from core.documents.reviews import DocumentReviewStore, file_review_comments, unresolved_comments
 from core.md_plugins.task_list import status_label, status_mark
 from core.md_plugins.task_status import STATUS_ALL, STATUS_BLOCKED, STATUS_PENDING
-from ui.components.menu_icons import menu_icon
+from ui.widgets.menu_icons import menu_icon
 
 
 class ReviewIssueDialog(QDialog):
     def __init__(self, project, document='', parent=None):
         super().__init__(parent)
-        self.setWindowTitle('添加文件评审')
+        self.setWindowTitle(tr('添加文件评审'))
         self.resize(560, 430)
         layout = QVBoxLayout(self)
         form = QFormLayout()
@@ -23,24 +24,24 @@ class ReviewIssueDialog(QDialog):
         self.document = QLineEdit(document)
         self.document.setReadOnly(True)
         row.addWidget(self.document, 1)
-        browse = QPushButton('选择文件…')
+        browse = QPushButton(tr('选择文件…'))
         def choose():
-            path, _ = QFileDialog.getOpenFileName(self, '选择评审文件', document or project, '所有文件 (*)')
+            path, _ = QFileDialog.getOpenFileName(self, tr('选择评审文件'), document or project, '所有文件 (*)')
             if path:
                 self.document.setText(path)
         browse.clicked.connect(choose)
         row.addWidget(browse)
-        form.addRow('文件', row)
+        form.addRow(tr('文件'), row)
         self.location = QLineEdit()
-        self.location.setPlaceholderText('例如：第 2 页、幻灯片 3、Sheet1!B2、类或模块名称；可留空')
-        form.addRow('问题位置', self.location)
+        self.location.setPlaceholderText(tr('例如：第 2 页、幻灯片 3、Sheet1!B2、类或模块名称；可留空'))
+        form.addRow(tr('问题位置'), self.location)
         self.quote = QPlainTextEdit()
-        self.quote.setPlaceholderText('可选：问题对应的原文、数值或对象')
+        self.quote.setPlaceholderText(tr('可选：问题对应的原文、数值或对象'))
         self.quote.setMaximumHeight(80)
-        form.addRow('原文摘录', self.quote)
+        form.addRow(tr('原文摘录'), self.quote)
         self.body = QPlainTextEdit()
-        self.body.setPlaceholderText('填写需要解决的问题与验收要求')
-        form.addRow('评审问题', self.body)
+        self.body.setPlaceholderText(tr('填写需要解决的问题与验收要求'))
+        form.addRow(tr('评审问题'), self.body)
         layout.addLayout(form)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self._accept)
@@ -49,7 +50,7 @@ class ReviewIssueDialog(QDialog):
 
     def _accept(self):
         if not Path(self.document.text()).is_file() or not self.body.toPlainText().strip():
-            QMessageBox.warning(self, '无法添加评审', '请选择存在的文件并填写评审问题。')
+            QMessageBox.warning(self, tr('无法添加评审'), tr('请选择存在的文件并填写评审问题。'))
             return
         self.accept()
 
@@ -104,7 +105,7 @@ class ReviewCard(QFrame):
         head.addWidget(self.range_label, 1)
         self.status = QToolButton()
         self.status.setObjectName('reviewCardStatus')
-        self.status.setToolTip('点击切换评审状态或删除')
+        self.status.setToolTip(tr('点击切换评审状态或删除'))
         self.status.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self.status)
         for value in STATUS_ALL:
@@ -113,7 +114,7 @@ class ReviewCard(QFrame):
             action.triggered.connect(lambda _checked=False, value=value: self.status_chosen.emit(value))
             self._status_actions[value] = action
         menu.addSeparator()
-        menu.addAction('删除评审问题', lambda: self.delete_requested.emit())
+        menu.addAction(tr('删除评审问题'), lambda: self.delete_requested.emit())
         self.status.setMenu(menu)
         head.addWidget(self.status)
         layout.addLayout(head)
@@ -153,7 +154,7 @@ class ReviewCard(QFrame):
             action.setChecked(value == status)
         jumpable = jump_location(note) is not None
         self.setCursor(Qt.CursorShape.PointingHandCursor if jumpable else Qt.CursorShape.ArrowCursor)
-        self.setToolTip('点击跳到文档中的这一段' if jumpable else '')
+        self.setToolTip(tr('点击跳到文档中的这一段') if jumpable else '')
 
     def mousePressEvent(self, event):
         # 卡片不抢键盘焦点；文档里的跳转也不依赖选中态
@@ -181,7 +182,7 @@ class ReviewWorkspace(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 0, 0, 0)
         head = QHBoxLayout()
-        head.addWidget(QLabel('文件评审'))
+        head.addWidget(QLabel(tr('文件评审')))
         head.addStretch()
         for title, icon, callback in (('添加评审', 'add', self.add_issue), ('刷新评审', 'refresh', self.refresh),
                                       ('退出评审', 'close', self.exit_requested.emit)):
@@ -192,7 +193,7 @@ class ReviewWorkspace(QWidget):
             button.clicked.connect(callback)
             head.addWidget(button)
         layout.addLayout(head)
-        self.target = QLabel('选择文件，或点击 + 指定评审文件')
+        self.target = QLabel(tr('选择文件，或点击 + 指定评审文件'))
         self.target.setWordWrap(True)
         layout.addWidget(self.target)
         self.count = QLabel()
@@ -219,8 +220,8 @@ class ReviewWorkspace(QWidget):
         self.list_layout.addStretch(1)
         self.scroll.setWidget(self.list)
         layout.addWidget(self.scroll, 1)
-        self.analyze = QPushButton('✨ AI 分析未解决评审')
-        self.analyze.setToolTip('只提交未解决和进行中项；AI完成等待人工验收，阻塞项需人工重新开放')
+        self.analyze = QPushButton(tr('✨ AI 分析未解决评审'))
+        self.analyze.setToolTip(tr('只提交未解决和进行中项；AI完成等待人工验收，阻塞项需人工重新开放'))
         self.analyze.clicked.connect(self.analyze_requested.emit)
         layout.addWidget(self.analyze)
         self.refresh()
@@ -274,7 +275,7 @@ class ReviewWorkspace(QWidget):
                 counts[note['status']] += 1
                 self._add_card(document, note, {value: status_label(value) for value in STATUS_ALL})
             if not rows:
-                hint = QLabel('还没有评审意见。在正文里点击或框选即可添加；PDF、Office 文件用右上角「添加评审」。')
+                hint = QLabel(tr('还没有评审意见。在正文里点击或框选即可添加；PDF、Office 文件用右上角「添加评审」。'))
                 hint.setObjectName('mutedText')
                 hint.setWordWrap(True)
                 self.list_layout.insertWidget(0, hint)
@@ -303,7 +304,7 @@ class ReviewWorkspace(QWidget):
 
     def set_current_file(self, document):
         self.current_file = str(document) if document and Path(document).is_file() else ''
-        self.target.setText('当前文件：' + Path(self.current_file).name if self.current_file else '选择文件，或点击 + 指定评审文件')
+        self.target.setText('当前文件：' + Path(self.current_file).name if self.current_file else tr('选择文件，或点击 + 指定评审文件'))
         self.target.setToolTip(self.current_file)
 
     def set_problem(self, text):
@@ -323,12 +324,12 @@ class ReviewWorkspace(QWidget):
             self.refresh()
             self.changed.emit(self.project)
         except (OSError, ValueError) as error:
-            QMessageBox.warning(self, '评审未保存', str(error))
+            QMessageBox.warning(self, tr('评审未保存'), str(error))
 
     def set_status(self, document, note_id, status):
         conclusion = None
         if status == STATUS_BLOCKED:
-            conclusion, accepted = QInputDialog.getMultiLineText(self, '标记阻塞', '说明需要人工或外部条件解决的原因：')
+            conclusion, accepted = QInputDialog.getMultiLineText(self, tr('标记阻塞'), tr('说明需要人工或外部条件解决的原因：'))
             if not accepted:
                 return
         try:
@@ -336,14 +337,14 @@ class ReviewWorkspace(QWidget):
             self.refresh()
             self.changed.emit(self.project)
         except (OSError, ValueError) as error:
-            QMessageBox.warning(self, '评审状态未保存', str(error))
+            QMessageBox.warning(self, tr('评审状态未保存'), str(error))
 
     def _delete(self, document, note_id):
-        if QMessageBox.question(self, '删除评审', '删除这条评审问题和处理结论？文件内容保持不变。') != QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, tr('删除评审'), tr('删除这条评审问题和处理结论？文件内容保持不变。')) != QMessageBox.StandardButton.Yes:
             return
         try:
             DocumentReviewStore(self.project).delete(document, note_id)
             self.refresh()
             self.changed.emit(self.project)
         except (OSError, ValueError) as error:
-            QMessageBox.warning(self, '评审未删除', str(error))
+            QMessageBox.warning(self, tr('评审未删除'), str(error))

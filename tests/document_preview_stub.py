@@ -3,7 +3,7 @@ from PyQt6.QtCore import QUrl, pyqtSignal
 from PyQt6.QtWidgets import QTextBrowser
 
 from core.markdown.documents import render_document_markdown
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 
 
 class NativeDocumentPreview(QTextBrowser):

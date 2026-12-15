@@ -21,7 +21,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtWidgets import (
+from ui.i18n import tr
+from ui.widgets.qt import (
     QDialog,
     QHBoxLayout,
     QLabel,
@@ -47,7 +48,7 @@ class StepAIViewDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("查看任务 — 该步骤发给 AI 的内容")
+        self.setWindowTitle(tr("查看任务 — 该步骤发给 AI 的内容"))
         self.resize(940, 620)
         self.setMinimumSize(700, 460)
         self._parts: list[dict] = []
@@ -67,10 +68,6 @@ class StepAIViewDialog(QDialog):
         splitter = QSplitter(Qt.Orientation.Horizontal)
         self.part_list = QListWidget()
         self.part_list.setMinimumWidth(280)
-        # 行间留隙（用户拍板「行高、间距都要拉大」）：QSS ::item padding 只管
-        # 行内高度，相邻行矩形仍紧贴（真机报「都重叠了」），setSpacing 才是真
-        # 间隙——对齐插件帮助/添加插件两个左列清单的既定形态
-        self.part_list.setSpacing(8)
         self.part_list.currentRowChanged.connect(self._on_part_changed)
         splitter.addWidget(self.part_list)
         self.text_edit = QPlainTextEdit()
@@ -83,7 +80,7 @@ class StepAIViewDialog(QDialog):
 
         btn_row = QHBoxLayout()
         btn_row.addStretch()
-        close_btn = QPushButton("关闭")
+        close_btn = QPushButton(tr("关闭"))
         close_btn.clicked.connect(self.accept)
         btn_row.addWidget(close_btn)
         root.addLayout(btn_row)

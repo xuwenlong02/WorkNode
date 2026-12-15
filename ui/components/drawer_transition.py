@@ -2,7 +2,7 @@
 
 from PyQt6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QRectF, Qt
 from PyQt6.QtGui import QPainter, QPalette, QRegion
-from PyQt6.QtWidgets import QLabel, QPushButton, QWidget
+from ui.widgets.qt import QLabel, QPushButton, QWidget
 
 
 class DrawerHandle(QPushButton):

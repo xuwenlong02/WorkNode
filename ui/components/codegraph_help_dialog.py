@@ -1,14 +1,15 @@
 """Application help for the graph workspace, sourced from its Markdown guide."""
+from ui.i18n import tr
 from pathlib import Path
 
-from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QVBoxLayout, QStyle
+from ui.widgets.qt import QDialog, QDialogButtonBox, QVBoxLayout, QStyle
 from .codegraph_document_view import GraphDocumentView
 
 
 class CodeGraphHelpDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle('代码知识图谱使用说明')
+        self.setWindowTitle(tr('代码知识图谱使用说明'))
         self.resize(900, 720)
         self.setMinimumSize(560, 400)
         layout = QVBoxLayout(self)
@@ -17,7 +18,7 @@ class CodeGraphHelpDialog(QDialog):
         layout.addWidget(self.view, 1)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, self)
         close = buttons.button(QDialogButtonBox.StandardButton.Close)
-        close.setText('关闭')
+        close.setText(tr('关闭'))
         close.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_DialogCloseButton))
         buttons.rejected.connect(self.close)
         layout.addWidget(buttons)

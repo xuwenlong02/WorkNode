@@ -172,7 +172,7 @@ class PrefixedFenceTests(unittest.TestCase):
     def test_preview_pipeline_renders_the_diagram_with_and_without_inline_editing(self):
         import os
         os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-        from ui.markdown_preview import MarkdownPreview
+        from ui.widgets.markdown_preview import MarkdownPreview
         document = ('## 步骤\n\n' + in_fence(DIAGRAM) + '\n- 列表项：\n\n' + in_fence(DIAGRAM, 2)
                     + '\n> 引用\n>\n' + in_fence(DIAGRAM, 0, lead='> ') + '\n- outer\n  - inner\n\n' + in_fence(DIAGRAM, 4))
         expected = escape(DIAGRAM, quote=False)

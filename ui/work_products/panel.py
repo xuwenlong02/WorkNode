@@ -10,12 +10,13 @@
   懒构造页首入时用当前上下文补喂。
 """
 
+from ui.i18n import bind, tr
 import os
 from collections import Counter
 from pathlib import Path
 
 from PyQt6.QtCore import QEvent, QSignalBlocker, Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QComboBox,
     QGridLayout,
     QHBoxLayout,
@@ -30,7 +31,7 @@ from PyQt6.QtWidgets import (
 from config.settings import load_settings
 from core.project.project_registry import project_entries
 from ui.components.doc_entry_card import DocEntryCard
-from ui.components.scroll_wrap import wrap_scroll
+from ui.widgets.scroll_wrap import wrap_scroll
 from ui.work_products.ai_runner import ProductsAIRunner
 from ui.work_products.artifacts_page import ArtifactsPage
 from ui.work_products.doc_page import DocPageWidget
@@ -94,28 +95,28 @@ class WorkProductsPanel(QWidget):
         top_layout = QHBoxLayout(self.project_header)
         top_layout.setContentsMargins(0,0,0,0)
         top_layout.setSpacing(8)
-        top_layout.addWidget(QLabel("项目:"))
+        top_layout.addWidget(bind(QLabel(), "项目:"))
 
         self.project_combo = QComboBox()
         self.project_combo.setMinimumWidth(250)
-        self.project_combo.setPlaceholderText("选择项目...")
-        self.project_combo.setToolTip('优先跟随开始工作的当前项目，也可临时选择其他项目查看')
+        bind(self.project_combo, "选择项目...", 'placeholderText')
+        bind(self.project_combo, '优先跟随工作台的当前项目，也可临时选择其他项目查看', 'toolTip')
         self.project_combo.currentIndexChanged.connect(self._on_project_selected)
         self.project_combo.activated.connect(self._remember_project_choice)
         top_layout.addWidget(self.project_combo)
 
-        refresh_btn = QPushButton("🔄 刷新")
-        refresh_btn.setToolTip("重新加载项目列表")
+        refresh_btn = bind(QPushButton(), "🔄 刷新")
+        bind(refresh_btn, "重新加载项目列表", 'toolTip')
         refresh_btn.clicked.connect(self._load_projects)
         top_layout.addWidget(refresh_btn)
 
-        self.btn_review = QPushButton('评审模式')
+        self.btn_review = bind(QPushButton(), '评审模式')
         self.btn_review.setCheckable(True)
-        self.btn_review.setToolTip('所有工作产出页面共用文件评审、AI 结论与人工验收')
+        self.btn_review.setToolTip(tr('所有工作产出页面共用文件评审、AI 结论与人工验收'))
         self.btn_review.toggled.connect(self._toggle_review)
         top_layout.addWidget(self.btn_review)
 
-        self.status_label = QLabel("请选择项目")
+        self.status_label = QLabel(tr("请选择项目"))
         self.status_label.setObjectName("mutedText")
         self.status_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         top_layout.addWidget(self.status_label, 1)
@@ -125,18 +126,18 @@ class WorkProductsPanel(QWidget):
         self.output_sync = OutputSyncController(lambda: self.ai_runner, self)
         self.output_sync.status.connect(self._on_sync_status)
         self.output_sync.settings_changed.connect(self._on_sync_settings)
-        self.btn_auto_sync = QPushButton("自动同步")
+        self.btn_auto_sync = bind(QPushButton(), "自动同步")
         self.btn_auto_sync.setCheckable(True)
-        self.btn_auto_sync.setToolTip('AI 改了项目代码之后，自动按代码现状更新产出目录下的 Markdown 文档'
-                                      '（每次同步是一次 AI 运行，会消耗 token）；点击开关')
+        self.btn_auto_sync.setToolTip(tr('AI 改了项目代码之后，自动按代码现状更新产出目录下的 Markdown 文档'
+                                      '（每次同步是一次 AI 运行，会消耗 token）；点击开关'))
         self.btn_auto_sync.toggled.connect(self._on_auto_sync_toggled)
         top_layout.addWidget(self.btn_auto_sync)
         self.btn_sync_now = QPushButton("🔄")
-        self.btn_sync_now.setToolTip('同步产出文档：现在就按代码现状更新产出目录下的 Markdown 文档')
+        self.btn_sync_now.setToolTip(tr('同步产出文档：现在就按代码现状更新产出目录下的 Markdown 文档'))
         self.btn_sync_now.clicked.connect(self._on_sync_now)
         top_layout.addWidget(self.btn_sync_now)
         self.btn_sync_log = QPushButton("📜")
-        self.btn_sync_log.setToolTip('同步记录：查看每次产出文档同步的触发原因和结论')
+        self.btn_sync_log.setToolTip(tr('同步记录：查看每次产出文档同步的触发原因和结论'))
         self.btn_sync_log.clicked.connect(self._on_sync_log)
         top_layout.addWidget(self.btn_sync_log)
         # 这三个控件要挤进顶栏右边剩下的位置：顶栏一旦比文档页还宽，整页跟着变宽
@@ -182,11 +183,12 @@ class WorkProductsPanel(QWidget):
         layout.setContentsMargins(24, 16, 24, 24)
         layout.setSpacing(16)
 
-        title = QLabel("工作产出")
+        title = bind(QLabel(), "工作产出")
         title.setObjectName("pickerTitle")
         layout.addWidget(title)
 
-        hint = QLabel("选择一个入口进入，项目优先跟随开始工作，也可在上方手动选择")
+        hint = bind(QLabel(), '优先跟随工作台的当前项目，也可临时选择其他项目查看')
+        hint.setWordWrap(True)
         hint.setObjectName("mutedText")
         layout.addWidget(hint)
 
@@ -265,11 +267,11 @@ class WorkProductsPanel(QWidget):
         head = QHBoxLayout(slot.header)
         head.setContentsMargins(0,0,0,0)
         head.setSpacing(8)
-        back_btn = QPushButton("← 返回")
+        back_btn = bind(QPushButton(), "← 返回")
         back_btn.clicked.connect(self._show_cards)
         head.addWidget(back_btn)
 
-        page_title = QLabel(title)
+        page_title = bind(QLabel(), title)
         page_title.setObjectName("pickerTitle")
         head.addWidget(page_title)
         head.addStretch()
@@ -357,7 +359,7 @@ class WorkProductsPanel(QWidget):
         return page
 
     def _toggle_review(self, enabled):
-        self.btn_review.setText('退出评审' if enabled else '评审模式')
+        self.btn_review.setText(tr('退出评审') if enabled else tr('评审模式'))
         self.review_workspace.setVisible(enabled)
         for root in self._pages.values():
             page = root.doc_page if isinstance(root, ArtifactsPage) else root
@@ -593,11 +595,11 @@ class WorkProductsPanel(QWidget):
             self.status_label.setText(error)
             self.log_signal.emit(error + "\n")
         elif directories:
-            self.status_label.setText(f"共 {len(directories)} 个项目")
+            bind(self.status_label, "共 {n} 个项目", n=len(directories))
         elif not settings.workspace_dir:
-            self.status_label.setText("请先设置工作目录")
+            self.status_label.setText(tr("请先设置工作目录"))
         elif not projects:
-            self.status_label.setText("工作目录下没有项目")
+            self.status_label.setText(tr("工作目录下没有项目"))
 
     def _on_project_selected(self, _index: int = -1) -> None:
         self._remember_project_choice()

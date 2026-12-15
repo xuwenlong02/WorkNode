@@ -1,9 +1,10 @@
 """Full-width device file workspace with independently owned workers."""
+from ui.i18n import tr
 import threading
 import uuid
 
 from PyQt6.QtCore import Qt, QSignalBlocker, pyqtSignal
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy
+from ui.widgets.qt import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy
 
 from core.devices import get_device_service
 from utils.async_worker import run_cpu
@@ -30,18 +31,18 @@ class DeviceFileBrowserPage(QWidget):
         self.device_selector = QWidget(self)
         selector = QHBoxLayout(self.device_selector)
         selector.setContentsMargins(0, 0, 0, 0)
-        label = QLabel('当前设备')
+        label = QLabel(tr('当前设备'))
         label.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         selector.addWidget(label)
         self.devices = DevicePicker()
-        self.devices.setAccessibleName('文件浏览设备')
-        self.devices.setPlaceholderText('暂无设备，请刷新')
+        self.devices.setAccessibleName(tr('文件浏览设备'))
+        self.devices.setPlaceholderText(tr('暂无设备，请刷新'))
         self.devices.setMinimumContentsLength(24)
         self.devices.setMinimumWidth(260)
         self.devices.setMaximumWidth(420)
         label.setBuddy(self.devices)
         selector.addWidget(self.devices, 1)
-        self.refresh_button = QPushButton('刷新设备')
+        self.refresh_button = QPushButton(tr('刷新设备'))
         self.refresh_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.refresh_button.clicked.connect(self.refresh_devices)
         selector.addWidget(self.refresh_button)
@@ -130,7 +131,7 @@ class DeviceFileBrowserPage(QWidget):
     def refresh_devices(self):
         if self._closed:
             return
-        self.status.setText('正在发现设备…')
+        self.status.setText(tr('正在发现设备…'))
         self.presence.refresh()
 
     def _discovery_busy(self, busy):

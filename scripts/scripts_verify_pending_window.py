@@ -24,7 +24,7 @@
 8. 卡片 HTML：pending 卡片有动作行 + 状态注记 + 截图；非 pending 卡片**没有**
    pending 相关字样（阻塞式渲染逐字节不变）；answered=True 带 answered 类 +
    点亮「▶」（由 answered 驱动，不嗅探注记文字）。
-9. 工具栏数字气泡（``ui/components/count_badge.py``）：0 隐藏 / >99 显示 99+ /
+9. 工具栏数字气泡（``ui/widgets/count_badge.py``）：0 隐藏 / >99 显示 99+ /
    贴宿主右上角不出界 / 宿主 resize 自动贴角 / 鼠标透明不挡点击 +
    main_window 接线源码断言（常量文案 + set_count，文本后缀只剩兜底分支；
    **到达路径不弹窗**——数字气泡变化就是提示）。
@@ -40,10 +40,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QToolButton, QWidget
 
-import ui.markdown_preview as mdp
+import ui.widgets.markdown_preview as mdp
 import ui.pending_questions_window as pqw
 from core.ai_module.pending_questions import new_record
-from ui.components.count_badge import CountBadge
+from ui.widgets.count_badge import CountBadge
 
 PASSED = 0
 FAILED = 0
@@ -421,7 +421,7 @@ def test_signals():
 # 7. markdown_preview 源码断言
 # ======================================================================
 def test_preview_source():
-    mp = _read(os.path.join(_ROOT, "ui", "markdown_preview.py"))
+    mp = _read(os.path.join(_ROOT, "ui", "widgets", "markdown_preview.py"))
     check("append_ask_user 有 pending/status/resolved_images",
           "pending: bool = False," in mp and "status: str = \"\"," in mp
           and "resolved_images: dict | None = None," in mp)
@@ -468,7 +468,7 @@ def test_preview_source():
 # 8. 卡片 HTML（真 _build_ask_user_html，纯字符串构造）
 # ======================================================================
 def test_card_html():
-    mp_src = _read(os.path.join(_ROOT, "ui", "markdown_preview.py"))
+    mp_src = _read(os.path.join(_ROOT, "ui", "widgets", "markdown_preview.py"))
     md = mdp.MarkdownPreview.__new__(mdp.MarkdownPreview)
     questions = [{"question": "测试结果是否正常？", "header": "结果",
                   "options": [{"label": "正常"}, {"label": "异常"}]}]
@@ -668,7 +668,7 @@ def test_count_badge():
 
     # ---- 源码断言：main_window 接线 ----
     mw = _read(os.path.join(_ROOT, "ui", "main_window.py"))
-    check("接线：import CountBadge", "from ui.components.count_badge import CountBadge" in mw)
+    check("接线：import CountBadge", "from ui.widgets.count_badge import CountBadge" in mw)
     check("接线：气泡挂在工具栏按钮上",
           "self.toolbar.widgetForAction(self.action_pending)" in mw
           and "CountBadge(pending_btn)" in mw)

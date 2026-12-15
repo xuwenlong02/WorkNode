@@ -1,6 +1,6 @@
 """Device messages shared by feature pages and the permanent window status bar."""
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QLabel, QSizePolicy
+from ui.widgets.qt import QLabel, QSizePolicy
 
 
 class DeviceStatusLabel(QLabel):

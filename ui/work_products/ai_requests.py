@@ -1,4 +1,5 @@
 """Shared model/permission configuration and output routing for document AI tasks."""
+from ui.i18n import tr
 from copy import deepcopy
 import os
 
@@ -92,7 +93,7 @@ def ensure_ai_output(page, preview_factory):
                 page._report_ai_status(f'AI 输出历史读取失败（{path}）：{error}')
             page.ai_output.set_markdown(history)
             page._ai_outputs[key] = page.ai_output
-        page.tabs.addTab(page.ai_output, '✨ AI 输出')
+        page.tabs.addTab(page.ai_output, tr('✨ AI 输出'))
     return page.ai_output
 
 

@@ -8,7 +8,8 @@
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QMouseEvent
-from PyQt6.QtWidgets import (
+from ui.i18n import bind
+from ui.widgets.qt import (
     QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
@@ -29,6 +30,7 @@ class DocEntryCard(QWidget):
         super().__init__(parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setObjectName("docEntryCard")
         self.setFixedSize(self.CARD_WIDTH, self.CARD_HEIGHT)
 
@@ -48,13 +50,14 @@ class DocEntryCard(QWidget):
         icon_label = QLabel(icon)
         icon_label.setObjectName("docEntryCardIcon")
         head.addWidget(icon_label)
-        title_label = QLabel(title)
+        title_label = bind(QLabel(), title)
+        title_label.setWordWrap(True)
         title_label.setObjectName("docEntryCardTitle")
         head.addWidget(title_label)
         head.addStretch()
         layout.addLayout(head)
 
-        desc_label = QLabel(desc)
+        desc_label = bind(QLabel(), desc)
         desc_label.setObjectName("docEntryCardDesc")
         desc_label.setWordWrap(True)
         layout.addWidget(desc_label)

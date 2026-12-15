@@ -1,7 +1,7 @@
 """Compact native device picker with a theme-aware chevron and elided label."""
 from PyQt6.QtCore import Qt, QPointF
 from PyQt6.QtGui import QPainter, QPalette, QPen, QPolygonF
-from PyQt6.QtWidgets import QComboBox, QStyle, QStyleOptionComboBox, QStylePainter
+from ui.widgets.qt import QComboBox, QStyle, QStyleOptionComboBox, QStylePainter
 
 
 class DevicePicker(QComboBox):

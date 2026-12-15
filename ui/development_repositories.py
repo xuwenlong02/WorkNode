@@ -6,7 +6,8 @@
 - 右侧：选中仓库的 PR 详情（QTableView + PRTableModel），带状态/关键字过滤
 """
 
-from PyQt6.QtWidgets import (
+from ui.i18n import tr
+from ui.widgets.qt import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox,
     QLabel, QMessageBox, QSplitter, QListView, QTableView,
     QHeaderView, QLineEdit, QAbstractItemView,
@@ -47,13 +48,13 @@ class DevelopmentRepositoriesPage(QWidget):
 
         # ---- 顶部：组织选择 ----
         top_layout = QHBoxLayout()
-        top_layout.addWidget(QLabel("组织:"))
+        top_layout.addWidget(QLabel(tr("组织:")))
 
         self.org_combo = QComboBox()
         self.org_combo.setMinimumWidth(200)
         top_layout.addWidget(self.org_combo)
 
-        self.fetch_btn = QPushButton("获取仓库")
+        self.fetch_btn = QPushButton(tr("获取仓库"))
         self.fetch_btn.clicked.connect(self._fetch_repos)
         top_layout.addWidget(self.fetch_btn)
 
@@ -67,11 +68,11 @@ class DevelopmentRepositoriesPage(QWidget):
         left_widget = QWidget()
         left_layout = QVBoxLayout(left_widget)
         left_layout.setContentsMargins(0, 0, 0, 0)
-        left_layout.addWidget(QLabel("仓库列表"))
+        left_layout.addWidget(QLabel(tr("仓库列表")))
 
         # 仓库搜索框：输入名字实时过滤
         self.repo_search = QLineEdit()
-        self.repo_search.setPlaceholderText("搜索仓库名...")
+        self.repo_search.setPlaceholderText(tr("搜索仓库名..."))
         self.repo_search.setClearButtonEnabled(True)
         self.repo_search.textChanged.connect(self._filter_repos)
         left_layout.addWidget(self.repo_search)
@@ -96,20 +97,20 @@ class DevelopmentRepositoriesPage(QWidget):
         right_layout.setContentsMargins(4, 0, 0, 0)
 
         # 仓库名标题
-        self.repo_title = QLabel("选择左侧仓库查看 PR")
+        self.repo_title = QLabel(tr("选择左侧仓库查看 PR"))
         self.repo_title.setStyleSheet("font-size: 14px; font-weight: bold;")
         right_layout.addWidget(self.repo_title)
 
         # 过滤栏：状态 + 创建者 + 关键字
         filter_layout = QHBoxLayout()
-        filter_layout.addWidget(QLabel("状态:"))
+        filter_layout.addWidget(QLabel(tr("状态:")))
         self.state_filter = QComboBox()
         self.state_filter.addItems(["opened", "all", "merged", "closed"])
         # 状态变化：重新拉取该状态的 PR（数据不全，需重新请求）
         self.state_filter.currentTextChanged.connect(self._on_state_filter_changed)
         filter_layout.addWidget(self.state_filter)
 
-        filter_layout.addWidget(QLabel("创建者:"))
+        filter_layout.addWidget(QLabel(tr("创建者:")))
         self.author_filter = QComboBox()
         self.author_filter.addItem("全部")
         self.author_filter.setMinimumWidth(160)   # 加宽，名称能看全
@@ -118,9 +119,9 @@ class DevelopmentRepositoriesPage(QWidget):
         self.author_filter.currentTextChanged.connect(self._apply_filter)
         filter_layout.addWidget(self.author_filter)
 
-        filter_layout.addWidget(QLabel("搜索:"))
+        filter_layout.addWidget(QLabel(tr("搜索:")))
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("标题关键字...")
+        self.search_edit.setPlaceholderText(tr("标题关键字..."))
         self.search_edit.textChanged.connect(self._apply_filter)
         filter_layout.addWidget(self.search_edit, 1)
         right_layout.addLayout(filter_layout)
@@ -164,7 +165,7 @@ class DevelopmentRepositoriesPage(QWidget):
         right_layout.addWidget(self.pr_table, 1)
 
         # "更多..."按钮：加载下一页 50 条
-        self.more_btn = QPushButton("更多... (加载后续 50 条)")
+        self.more_btn = QPushButton(tr("更多... (加载后续 50 条)"))
         self.more_btn.setVisible(False)
         self.more_btn.clicked.connect(self._load_more_prs)
         right_layout.addWidget(self.more_btn)
@@ -176,7 +177,7 @@ class DevelopmentRepositoriesPage(QWidget):
         layout.addWidget(splitter, 1)
 
         # 窗口过小/过宽时包进垂直滚动区：控件高度不被动拉伸/压扁，过小出垂直滚动条
-        from ui.components.scroll_wrap import wrap_scroll
+        from ui.widgets.scroll_wrap import wrap_scroll
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(wrap_scroll(content), 1)
@@ -197,12 +198,12 @@ class DevelopmentRepositoriesPage(QWidget):
         """获取仓库列表（异步，不阻塞 UI）"""
         settings = load_settings()
         if not settings.gitcode_token:
-            QMessageBox.warning(self, "提示", "请先在设置中配置 GitCode Token")
+            QMessageBox.warning(self, tr("提示"), tr("请先在设置中配置 GitCode Token"))
             return
 
         org = self.org_combo.currentText()
         if not org:
-            QMessageBox.warning(self, "提示", "请选择组织")
+            QMessageBox.warning(self, tr("提示"), tr("请选择组织"))
             return
 
         self._set_loading(True)
@@ -216,7 +217,7 @@ class DevelopmentRepositoriesPage(QWidget):
         """加载状态切换：禁用获取按钮，避免重复点击"""
         self.fetch_btn.setEnabled(not loading)
         self.org_combo.setEnabled(not loading)
-        self.fetch_btn.setText("加载中..." if loading else "获取仓库")
+        self.fetch_btn.setText(tr("加载中...") if loading else tr("获取仓库"))
 
     def _on_repo_selected(self, selected, _deselected) -> None:
         """选择仓库 → 加载该仓库的 PR"""
@@ -303,7 +304,7 @@ class DevelopmentRepositoriesPage(QWidget):
         self.log_signal.emit(f"仓库 '{repo.name}' 已加载 {len(self._all_prs)} 个 PR\n")
         # 恢复"更多..."按钮状态
         self.more_btn.setEnabled(True)
-        self.more_btn.setText("更多... (加载后续 50 条)")
+        self.more_btn.setText(tr("更多... (加载后续 50 条)"))
 
     def _load_more_prs(self) -> None:
         """点击"更多..."：加载下一页 50 条"""
@@ -312,7 +313,7 @@ class DevelopmentRepositoriesPage(QWidget):
         self._pr_page += 1
         self._load_prs(self._current_repo, start_page=self._pr_page)
         self.more_btn.setEnabled(False)
-        self.more_btn.setText("加载中...")
+        self.more_btn.setText(tr("加载中..."))
 
     def _on_repos_loaded(self, org: str, repos: list) -> None:
         """仓库列表加载完成回调"""
@@ -332,7 +333,7 @@ class DevelopmentRepositoriesPage(QWidget):
         self._set_loading(False)
         # 恢复"更多..."按钮
         self.more_btn.setEnabled(True)
-        self.more_btn.setText("更多... (加载后续 50 条)")
+        self.more_btn.setText(tr("更多... (加载后续 50 条)"))
 
     def _apply_filter(self) -> None:
         """关键字本地过滤（不重新请求），刷新表格"""
@@ -406,7 +407,7 @@ class DevelopmentRepositoriesPage(QWidget):
 
     def _show_pr_context_menu(self, pos) -> None:
         """右键菜单：复制单元格 / 复制整行 / 复制PR地址 / 打开链接"""
-        from PyQt6.QtWidgets import QMenu
+        from ui.widgets.qt import QMenu
         from PyQt6.QtGui import QGuiApplication
         index = self.pr_table.indexAt(pos)
         if not index.isValid():
@@ -423,10 +424,10 @@ class DevelopmentRepositoriesPage(QWidget):
 
         menu = QMenu(self.pr_table)
         act_copy_cell = menu.addAction(f"复制单元格") if cell_text else None
-        act_copy_row = menu.addAction("复制整行")
+        act_copy_row = menu.addAction(tr("复制整行"))
         menu.addSeparator()
-        act_copy_url = menu.addAction("复制 PR 地址") if pr.url else None
-        act_open = menu.addAction("在浏览器打开") if pr.url else None
+        act_copy_url = menu.addAction(tr("复制 PR 地址")) if pr.url else None
+        act_open = menu.addAction(tr("在浏览器打开")) if pr.url else None
 
         action = menu.exec(self.pr_table.viewport().mapToGlobal(pos))
 

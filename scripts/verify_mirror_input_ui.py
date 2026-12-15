@@ -18,7 +18,7 @@ from core.devices import DeviceRef
 from core.devices.mirroring import Frame
 from ui.components.device_mirror_panel import DeviceMirrorPanel
 from ui.device_manager import DeviceManagerPanel
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 NAME_VALUE = 'WorkNode 输入测试：较长的输入内容会随输入框宽度自动换行，便于查看和编辑。'
 BODY_VALUE = ('第一行：已有内容\n第二行：复制、粘贴后回填，较长的段落会自动折行。\n'

@@ -10,9 +10,10 @@
 
 from __future__ import annotations
 
+from ui.i18n import tr
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QHeaderView, QLabel, QSizePolicy, QTableWidget, QTableWidgetItem,
     QVBoxLayout, QWidget,
 )
@@ -96,7 +97,7 @@ class ContextUsageView(QWidget):
         v.addWidget(self._total_label)
 
         self._table = QTableWidget(0, 3)
-        self._table.setHorizontalHeaderLabels(["部分", "Token", "来源"])
+        self._table.setHorizontalHeaderLabels([tr("部分"), "Token", tr("来源")])
         self._table.verticalHeader().setVisible(False)
         self._table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)

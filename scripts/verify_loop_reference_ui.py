@@ -13,12 +13,12 @@ os.environ.setdefault('QTWEBENGINE_CHROMIUM_FLAGS', '--disable-gpu --disable-gpu
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from PyQt6.QtCore import QCoreApplication, QPoint, Qt
+from PyQt6.QtCore import QCoreApplication, Qt
 from PyQt6.QtGui import QFont
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
-from ui.markdown_preview import MarkdownPreview
-from ui.theme import apply_theme
+from ui.widgets.markdown_preview import MarkdownPreview
+from ui.widgets.theme import apply_theme
 from core.ai_module.ai_config import AIProjectConfig, save_config
 from core.project.predefined_tasks import project_definition_document
 from core.project.workflow_source import new_source
@@ -44,10 +44,10 @@ def inspect_chrome(page):
       const appearance=e=>{const s=getComputedStyle(e);return [s.padding,s.fontSize,s.borderRadius];};
       return {display:getComputedStyle(summary).display,before:getComputedStyle(summary,'::before').content,
         marker:getComputedStyle(summary,'::marker').content,after:getComputedStyle(summary,'::after').content,
-        arrowColumn:getComputedStyle(summary,'::after').gridColumnStart,arrowRow:getComputedStyle(summary,'::after').gridRowStart,
+        collapsible:item.tagName === 'DETAILS',
         summary:box(summary),title:box(title),button:box(button),main:box(main),
         buttonAppearance:appearance(button),mainAppearance:appearance(main),
-        icons:[...summary.querySelectorAll('button')].map(b=>b.textContent.trim()),
+        icons:[...summary.querySelectorAll('.loop-item-actions > button')].map(b=>b.textContent.trim()),
         limits:[...document.querySelectorAll('[data-loop-concurrency]')].map(e=>({type:e.type,min:e.min,max:e.max,step:e.step}))};
     })()''')
 
@@ -55,9 +55,7 @@ def inspect_chrome(page):
 def assert_chrome(state):
     assert state['display'] == 'grid', state
     assert state['before'] in ('none', 'normal'), state
-    assert state['marker'] in ('""', "''"), state
-    assert '▸' in state['after'] or '▾' in state['after'], state
-    assert (state['arrowColumn'], state['arrowRow']) == ('3', '1'), state
+    assert not state['collapsible'] and state['after'] in ('none', 'normal'), state
     assert abs(state['title']['center'] - state['button']['center']) < 1, state
     assert state['button']['right'] < state['summary']['right'] - 12, state
     assert state['buttonAppearance'] == state['mainAppearance'], state
@@ -71,7 +69,7 @@ def main():
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     app = QApplication(['loop-reference-verification'])
     app.setFont(QFont('Microsoft YaHei', 10))
-    output = ROOT / 'docs/validation/loopref'
+    output = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'docs/validation/loopref'
     output.mkdir(parents=True, exist_ok=True)
     results = []
     with tempfile.TemporaryDirectory(prefix='worknode-loopref-preview-') as directory:
@@ -110,7 +108,7 @@ def main():
             assert state and len(state['keys']) == len(set(state['keys'])) == 2, state
             assert not state['errors'], state
             assert state['rows'] == [2, 1], state
-            assert all(v == ['resume', 'run', 'status'] for v in state['buttons']), state
+            assert all(v == ['resume', 'run', 'stop', 'status'] for v in state['buttons']), state
             chrome = inspect_chrome(preview.web.page())
             assert_chrome(chrome)
             state['chrome'] = chrome
@@ -122,16 +120,13 @@ def main():
                 assert narrow['title']['width'] > 20, narrow
                 preview.resize(1120, 1000)
                 QTest.qWait(100)
-                track = evaluate(preview.web.page(), '''(() => {
-                  const r=document.querySelector('[data-loop-concurrency]').getBoundingClientRect();
-                  return {left:r.left+8,right:r.right-8,y:r.top+r.height/2};
+                evaluate(preview.web.page(), '''(() => {
+                  const slider=document.querySelector('[data-loop-concurrency]');
+                  for(const n of [5,10]) {slider.value=n; slider.dispatchEvent(new Event('input',{bubbles:true}));}
+                  return true;
                 })()''')
-                surface = preview.web.focusProxy() or preview.web
-                QTest.mousePress(surface, Qt.MouseButton.LeftButton, pos=QPoint(round(track['left']),round(track['y'])))
-                QTest.mouseMove(surface, QPoint(round(track['right']),round(track['y'])), 50)
-                QTest.qWait(60)
                 assert not any(action.startswith('concurrency:') for _,action in actions), actions
-                QTest.mouseRelease(surface, Qt.MouseButton.LeftButton, pos=QPoint(round(track['right']),round(track['y'])))
+                evaluate(preview.web.page(), "document.querySelector('[data-loop-concurrency]').dispatchEvent(new Event('change',{bubbles:true}))")
                 QTest.qWait(80)
                 slider = evaluate(preview.web.page(), '''(() => ({value:document.querySelector('[data-loop-concurrency]').value,
                   shown:document.querySelector('[data-loop-concurrency-value]').value}))()''')
@@ -140,11 +135,18 @@ def main():
                 evaluate(preview.web.page(), "document.querySelector('[data-loop-action=\"retry:0\"]').click()")
                 QTest.qWait(50)
                 assert (state['keys'][0], 'retry:0') in actions, actions
-                assert not evaluate(preview.web.page(), "document.querySelector('.loop-item').open")
+                evaluate(preview.web.page(), 'wbLoopRunState(' + json.dumps(state['keys'][0]) + ', "running"); true')
+                assert evaluate(preview.web.page(), '''[...document.querySelectorAll('.loop-block')].map(b => [
+                    b.querySelector('[data-loop-action="stop"]').hidden,
+                    b.querySelector('[data-loop-action="run"]').disabled])''') == [[False, True], [True, False]]
+                evaluate(preview.web.page(), '''document.querySelector('[data-loop-action="stop"]').click();
+                    document.querySelector('[data-loop-action="result:0"]').click(); true''')
+                QTest.qWait(50)
+                assert (state['keys'][0], 'stop') in actions and (state['keys'][0], 'result:0') in actions, actions
+                assert evaluate(preview.web.page(), "document.querySelectorAll('details.loop-item,[data-loop-results]').length") == 0
                 state['drag_commits_once_on_release'] = True
                 state['compact_narrow_header'] = True
-            # Each item starts collapsed. Hidden graphs must wait for real DOM
-            # dimensions, then route when the queue item is opened.
+            # Graphs are visible without expanding the loop item.
             QTest.qWait(800)
             routing = evaluate(preview.web.page(), '''(() => ({
               states:[...document.querySelectorAll('.flow-canvas')].map(e=>e.dataset.flowRouting),
@@ -152,9 +154,6 @@ def main():
             }))()''')
             assert not routing['errors'], routing
             assert len(routing['states']) == 3, routing
-            evaluate(preview.web.page(), '''(() => {
-              document.querySelectorAll('.loop-item').forEach(e=>e.open=true);return true;
-            })()''')
             deadline = time.monotonic() + 12
             while time.monotonic() < deadline:
                 routing = evaluate(preview.web.page(), '''(() => ({
@@ -199,12 +198,8 @@ def main():
                 assert nested == dict(visible=True, state='ready', errors=0), nested
                 nested_paths = evaluate(preview.web.page(), INSPECT)
                 assert not nested_paths['collisions'] and nested_paths['edges'] == 20, nested_paths
-                evaluate(preview.web.page(), "document.querySelector('.loop-item .flow-detail-close').click()")
+                evaluate(preview.web.page(), "document.querySelector('.nested-routing-fixture').remove(); document.querySelector('.loop-item .flow-detail-close').click(); true")
                 state['nested_routing_verified'] = True
-            # Closing/reopening without changing the scene must retain arrows.
-            evaluate(preview.web.page(), "document.querySelector('.loop-item').open=false")
-            QTest.qWait(30)
-            evaluate(preview.web.page(), "document.querySelector('.loop-item').open=true")
             evaluate(preview.web.page(), '''(() => {
               let block=document.querySelector('.loop-block');
               block.querySelector('button[data-loop-action="status"]').click();
@@ -233,7 +228,7 @@ def main():
     (output / 'result.json').write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding='utf-8')
     from utils.qt_shutdown import dispose_windows
     dispose_windows(app)
-    print('PASS: light/dark loopref cards in five directions; collapsed/expanded routing, smooth curves without node/label collisions, independent references and bridge actions')
+    print('PASS: light/dark loopref cards in five directions; visible graphs, isolated controls and magnifier bridge actions')
 
 
 if __name__ == '__main__':

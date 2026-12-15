@@ -1,10 +1,11 @@
 """Schema-driven parameter editing, with lossless JSON fallback for any schema."""
+from ui.i18n import tr
 import json
 import html
 from copy import deepcopy
 from PyQt6.QtCore import Qt,QSize,QRectF
 from PyQt6.QtGui import QPainter,QColor,QPalette
-from PyQt6.QtWidgets import (QWidget,QFormLayout,QHBoxLayout,QVBoxLayout,QLabel,
+from ui.widgets.qt import (QWidget,QFormLayout,QHBoxLayout,QVBoxLayout,QLabel,
     QLineEdit,QCheckBox,QComboBox,QPlainTextEdit,QScrollArea,QTabWidget)
 from core.mcp_testing.schema import resolve,control_schema,parameter_help
 
@@ -60,7 +61,7 @@ class ParameterForm(QWidget):
         properties = resolved.get('properties',{})
         self._extra = {key:deepcopy(value) for key,value in arguments.items() if key not in properties}
         if not properties:
-            hint = QLabel('此接口无简单字段；复杂参数、额外字段可在 JSON 参数页编辑。')
+            hint = QLabel(tr('此接口无简单字段；复杂参数、额外字段可在 JSON 参数页编辑。'))
             hint.setWordWrap(True)
             self.form.addRow(hint)
         for name,original in properties.items():
@@ -75,7 +76,7 @@ class ParameterForm(QWidget):
             layout.setContentsMargins(0,0,0,0)
             used = QCheckBox()
             used.setAccessibleName('发送参数 '+name)
-            used.setToolTip('勾选后发送此参数；未勾选则省略')
+            used.setToolTip(tr('勾选后发送此参数；未勾选则省略'))
             layout.addWidget(used)
             kind = prop.get('type','string')
             choices = prop.get('enum',[prop['const']] if 'const' in prop else None)
@@ -99,7 +100,7 @@ class ParameterForm(QWidget):
                 read = lambda widget=editor:deepcopy(widget.currentData())
             elif kind in ('string','integer','number') and simple_value and not any(k in prop for k in ('oneOf','anyOf')):
                 editor = QLineEdit('' if not present else str(value))
-                editor.setPlaceholderText('输入文本' if kind=='string' else ('输入整数' if kind=='integer' else '输入数字'))
+                editor.setPlaceholderText(tr('输入文本') if kind=='string' else ('输入整数' if kind=='integer' else '输入数字'))
                 if prop.get('examples'):
                     editor.setPlaceholderText('例如：'+str(prop['examples'][0]))
                 if prop.get('writeOnly') or prop.get('format')=='password':
@@ -114,7 +115,7 @@ class ParameterForm(QWidget):
                         return result
             else:
                 editor = QPlainTextEdit(json.dumps(value,ensure_ascii=False,indent=2) if present else '')
-                editor.setPlaceholderText('输入 JSON，例如 ["a", "b"]' if kind=='array' else '输入 JSON 对象，例如 {"key": "value"}')
+                editor.setPlaceholderText(tr('输入 JSON，例如 ["a", "b"]') if kind=='array' else tr('输入 JSON 对象，例如 {"key": "value"}'))
                 editor.setMaximumHeight(110)
                 read = lambda widget=editor:json.loads(widget.toPlainText())
             used.setChecked(present)
@@ -174,16 +175,16 @@ class ParameterEditor(QTabWidget):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setWidget(self.form)
-        self.addTab(scroll,'参数表单')
+        self.addTab(scroll,tr('参数表单'))
         self.json = QPlainTextEdit('{}')
-        self.addTab(self.json,'JSON 参数')
+        self.addTab(self.json,tr('JSON 参数'))
         self.definition = QPlainTextEdit()
         self.definition.setReadOnly(True)
-        self.addTab(self.definition,'接口定义')
+        self.addTab(self.definition,tr('接口定义'))
         self.expect = QPlainTextEdit('{}')
-        self.expect.setPlaceholderText('{"contains":["预期文字"],"json":[{"pointer":"/structuredContent/value","equals":1}]}')
-        self.expect.setToolTip('支持 isError（默认 false）、contains、json（pointer/equals）；JSON 文本内容可加 source:"text" 和 index:0')
-        self.addTab(self.expect,'结果断言')
+        self.expect.setPlaceholderText(tr('{"contains":["预期文字"],"json":[{"pointer":"/structuredContent/value","equals":1}]}'))
+        self.expect.setToolTip(tr('支持 isError（默认 false）、contains、json（pointer/equals）；JSON 文本内容可加 source:"text" 和 index:0'))
+        self.addTab(self.expect,tr('结果断言'))
         self._mode = 0
         self._loading = False
         self._schema = {}

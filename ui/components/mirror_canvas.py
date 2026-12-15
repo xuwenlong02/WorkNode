@@ -1,7 +1,8 @@
 """Native Qt RGB canvas with aspect-preserving device coordinate mapping."""
+from ui.i18n import tr
 from PyQt6.QtCore import Qt, QRectF, QPointF, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QImage, QPainter, QColor, QCursor, QKeySequence
-from PyQt6.QtWidgets import QWidget, QMenu
+from ui.widgets.qt import QWidget, QMenu
 
 from ui.components.device_viewport import device_viewport
 
@@ -35,7 +36,7 @@ class MirrorCanvas(QWidget):
         self._device_hover_timer.setSingleShot(True)
         self._device_hover_timer.setInterval(33)
         self._device_hover_timer.timeout.connect(self._flush_device_hover)
-        self.mapping_action = QAction('映射控件', self)
+        self.mapping_action = QAction(tr('映射控件'), self)
         self.mapping_action.setCheckable(True)
         self.mapping_action.setShortcut(QKeySequence('Ctrl+Shift+M'))
         self.mapping_action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
@@ -44,8 +45,8 @@ class MirrorCanvas(QWidget):
         self.mapping_action.setEnabled(False)
         self.mapping_action.toggled.connect(self._mapping_toggled)
         self.addAction(self.mapping_action)
-        self.device_hover_action = QAction('设备鼠标悬停', self)
-        self.device_hover_action.setToolTip('向手机发送真实鼠标悬停；应用须支持鼠标事件。点按、滑动沿用触摸操作。')
+        self.device_hover_action = QAction(tr('设备鼠标悬停'), self)
+        self.device_hover_action.setToolTip(tr('向手机发送真实鼠标悬停；应用须支持鼠标事件。点按、滑动沿用触摸操作。'))
         self.device_hover_action.setCheckable(True)
         self.device_hover_action.setEnabled(False)
         self.device_hover_action.toggled.connect(self._device_hover_toggled)
@@ -223,7 +224,7 @@ class MirrorCanvas(QWidget):
         if not self.keyboard_enabled or self.image.isNull():
             return super().keyPressEvent(event)
         if event.matches(QKeySequence.StandardKey.Paste):
-            from PyQt6.QtWidgets import QApplication
+            from ui.widgets.qt import QApplication
             text = QApplication.clipboard().text()
             if text:
                 self.keyboard_requested.emit('text',{'text':text})

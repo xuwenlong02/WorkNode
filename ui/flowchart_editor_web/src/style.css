@@ -5,6 +5,7 @@ button,input,textarea,select {font:inherit;color:var(--text);background:var(--pa
 header,.tools {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--panel)} header label {display:flex;align-items:center;gap:8px} header input {width:230px} .hint {font-size:12px;color:var(--muted)} .tools .hint {margin-left:auto}
 .workspace {position:relative;display:flex;flex:1;min-height:0}
 .canvas {position:relative;flex:1;min-width:0;min-height:0}
+.project-feedback-edge svg > g > path:first-child {stroke-dasharray:6 5}
 .details {width:clamp(340px,38vw,430px);flex-shrink:0;padding:16px;overflow:auto;border-left:1px solid var(--border);background:var(--panel);display:flex;flex-direction:column;gap:12px}
 .details label {display:block;margin:0}
 .details input,.details textarea,.details select {display:block;width:100%;margin-top:5px}
@@ -41,3 +42,14 @@ header,.tools {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10
 .preview-fit {position:absolute;right:12px;bottom:12px;z-index:30;font-size:12px;min-height:28px;padding:4px 10px}
 .routing-notice {position:absolute;left:12px;right:12px;bottom:48px;z-index:30;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:12px;color:var(--text)}
 @media(max-width:850px) {.details{width:340px}.tools .hint{width:100%;margin-left:0}header input{width:180px}}
+.node-resources { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.resource-card { margin-top: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+.resource-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
+.resource-grid input { min-width: 0; width: 100%; box-sizing: border-box; }
+.resource-card details { margin-top: 8px; }
+.resource-card summary { cursor: pointer; padding: 5px 0; font-weight: 600; }
+.resource-window { padding: 8px 0; border-top: 1px solid var(--border); }
+.resource-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; margin: 5px 0 8px; }
+.resource-days label { display: flex; align-items: center; justify-content: center; gap: 3px; font-weight: normal; }
+.resource-days input { width: auto; margin: 0; accent-color: var(--accent); }
+.resource-window input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(.5); }

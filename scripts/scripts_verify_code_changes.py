@@ -28,7 +28,7 @@ from core.ai_module.code_changes import (
 
 from PyQt6.QtWidgets import QApplication, QWidget
 from PyQt6.QtCore import QObject
-import ui.markdown_preview as mdp
+import ui.widgets.markdown_preview as mdp
 import ui.preview_link_page as preview_link_page
 import ui.main_window as mw_mod
 from ui.project_workspace import ProjectWorkspace
@@ -748,7 +748,7 @@ class TestPreviewCards(unittest.TestCase):
     def test_format_diff_spans_extracted_shared(self):
         # 四色循环抽成纯函数且 append_action_diff 复用（勿手抄第二份）
         self.assertTrue(hasattr(mdp, "_format_diff_spans"))
-        src = (Path(__file__).resolve().parents[1] / "ui" / "markdown_preview.py"
+        src = (Path(__file__).resolve().parents[1] / "ui" / "widgets" / "markdown_preview.py"
                ).read_text(encoding="utf-8")
         body_src = src[src.index("def append_action_diff"):src.index("def append_action_block")]
         self.assertIn("_format_diff_spans(diff_text)", body_src)
@@ -865,7 +865,7 @@ class TestPreviewCards(unittest.TestCase):
             self.app.clipboard().setText(before)
         # 桥 → 控件信号连接（真构造的预览已连）
         self.assertIn("self._bridge.change_answered.connect(self.change_answered)",
-                      (Path(__file__).resolve().parents[1] / "ui" / "markdown_preview.py"
+                      (Path(__file__).resolve().parents[1] / "ui" / "widgets" / "markdown_preview.py"
                        ).read_text(encoding="utf-8"))
 
 

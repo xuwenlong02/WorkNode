@@ -21,7 +21,7 @@ from ui.components.device_tools_dialog import DeviceToolsDialog
 from ui.components.device_mirror_panel import DeviceMirrorPanel
 from core.devices import get_device_service
 from core.profiling import ProfilerService
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 
 def main():

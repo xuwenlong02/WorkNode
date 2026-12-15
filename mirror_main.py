@@ -16,11 +16,15 @@ def main(argv=None):
     _set_windows_app_user_model_id(logger, 'WorkNode.Mirror.1')
     from PyQt6.QtCore import QCoreApplication, Qt
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
-    from PyQt6.QtWidgets import QApplication, QMessageBox
+    from ui.widgets.qt import QApplication, QMessageBox
     from PyQt6 import QtWebEngineWidgets  # The shared panel can lazily open its device terminal.
     from ui.mirror_process import MirrorInstance
     app = QApplication([sys.argv[0]])
     app.setApplicationName('WorkNode Mirror')
+    from config.settings import load_settings
+    from ui.i18n import apply_language
+    settings = load_settings()
+    apply_language(app, settings.language)
     instance = MirrorInstance()
     if not instance.claim():
         deadline = time.monotonic() + 5
@@ -31,11 +35,9 @@ def main(argv=None):
         QMessageBox.warning(None, '设备投屏', '已有投屏窗口正在启动或结束，请稍后重试。')
         return 1
     try:
-        from config.settings import load_settings
         from utils.env_manager import apply_env_vars
-        from ui.theme import apply_theme, current_theme_name
+        from ui.widgets.theme import apply_theme, current_theme_name
         from ui.mirror_window import MirrorWindow
-        settings = load_settings()
         apply_env_vars(settings.env_vars)
         apply_theme(app, current_theme_name(app), persist=False)
         icon = _app_icon(logger)

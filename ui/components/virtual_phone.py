@@ -1,7 +1,8 @@
 """Native device controls, with a roomy editor for the current selection."""
+from ui.i18n import tr
 from PyQt6.QtCore import Qt, QRectF, QPointF, QSize, QSignalBlocker, pyqtSignal
 from PyQt6.QtGui import QPainter, QPalette, QPen, QFont
-from PyQt6.QtWidgets import QApplication, QWidget, QLineEdit, QMenu
+from ui.widgets.qt import QApplication, QWidget, QLineEdit, QMenu
 
 from core.devices.input_layout import input_context
 from core.devices.control_identity import field_keys
@@ -29,7 +30,7 @@ class VirtualPhone(QWidget):
         self.controls = ()
         self.video_size = (360, 720)
         self.message = '启动投屏后，点击设备控件'
-        self.setAccessibleName('虚拟设备控件区')
+        self.setAccessibleName(tr('虚拟设备控件区'))
 
     @property
     def fields(self):
@@ -108,11 +109,11 @@ class VirtualPhone(QWidget):
             field.latest = control
             field.available = True
             self._style_editor(field.editor)
-            field.editor.setPlaceholderText('密码（不读取设备内容）' if control.password else control.hint or '输入后点击“确认”回传')
+            field.editor.setPlaceholderText(tr('密码（不读取设备内容）') if control.password else control.hint or '输入后点击“确认”回传')
             if isinstance(field.editor,QLineEdit):
                 field.editor.setEchoMode(QLineEdit.EchoMode.Password if control.password else QLineEdit.EchoMode.Normal)
-            field.editor.setToolTip('确认或 Enter 回传 · Shift+Enter 换行 · Esc 采用设备内容' if control.multiline
-                                    else '确认或 Enter 回传 · Esc 采用设备内容')
+            field.editor.setToolTip(tr('确认或 Enter 回传 · Shift+Enter 换行 · Esc 采用设备内容') if control.multiline
+                                    else tr('确认或 Enter 回传 · Esc 采用设备内容'))
         for key,field in tuple(fields.items()):
             if not field.available:
                 self._discard_field(field)
@@ -141,7 +142,7 @@ class VirtualPhone(QWidget):
         if control is None:
             return
         menu = QMenu(self)
-        action = menu.addAction('复制',lambda:QApplication.clipboard().setText(control.display_text))
+        action = menu.addAction(tr('复制'),lambda:QApplication.clipboard().setText(control.display_text))
         action.setEnabled(bool(control.display_text))
         try:
             menu.exec(event.globalPos())

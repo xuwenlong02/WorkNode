@@ -15,7 +15,7 @@ from core.md_plugins.builtins import build_flow_call_site_html
 from core.md_plugins.task_list import STATUS_PENDING
 from ui.components.schedule_editor import ScheduleEditor
 from ui.pipeline_restart import restart_pipeline
-from ui.markdown_preview import MarkdownPreview, _JsBridge
+from ui.widgets.markdown_preview import MarkdownPreview, _JsBridge
 
 
 class RestartTests(unittest.TestCase):
@@ -138,7 +138,7 @@ class RestartTests(unittest.TestCase):
         node = shutil.which('node')
         if not node:
             self.skipTest('Node.js unavailable')
-        source = Path('ui/markdown_preview.py').read_text(encoding='utf-8')
+        source = Path('ui/widgets/markdown_preview.py').read_text(encoding='utf-8')
         click = re.search(r'function onFlowRunClick\(btn, restart\) \{[\s\S]*?\n        \}', source)[0]
         scripts = []
         preview = SimpleNamespace(_last_pipeline_states={}, _page_ready=True,

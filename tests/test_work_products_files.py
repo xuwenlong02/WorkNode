@@ -11,7 +11,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt6.QtCore import QObject, Qt, QUrl, pyqtSignal
 from PyQt6.QtWidgets import QApplication, QListWidget, QMenu, QPushButton, QWidget
 
-import ui.markdown_preview  # noqa: F401
+import ui.widgets.markdown_preview  # noqa: F401
 from core.documents.markdown_files import first_heading, scan_markdown_files
 from core.project import project_registry
 from core.project.product_documents import list_product_documents
@@ -179,7 +179,7 @@ class ProductDocumentsTests(unittest.TestCase):
         self.assertEqual(page._current_file, str(root_file))
 
     def test_plugin_menu_paste_saves_after_the_selected_duplicate_and_reopens(self):
-        from ui.markdown_preview import MarkdownPreview
+        from ui.widgets.markdown_preview import MarkdownPreview
         command = '```powershell\nWrite-Output original\n```'
         child = '```gitbash\necho pasted\n```'
         original = '# Design\n\n' + command + '\n\nKeep text\n\n' + command + '\n\nAfter\n'

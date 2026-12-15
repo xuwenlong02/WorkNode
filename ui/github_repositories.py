@@ -1,10 +1,11 @@
 """Shared repository discovery page with per-source ranking and documentation."""
+from ui.i18n import tr
 import threading
 from datetime import datetime, timezone
 
 from PyQt6.QtCore import QObject, Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QGuiApplication
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QComboBox,
     QHBoxLayout,
     QLabel,
@@ -26,7 +27,7 @@ from ui.components.github_repository_delegate import (
     STATE_ROLE,
     configure_repository_list,
 )
-from ui.components.markdown_document import MarkdownDocument as RepositoryDocument
+from ui.widgets.markdown_document import MarkdownDocument as RepositoryDocument
 from utils.async_worker import run_cpu
 
 
@@ -64,11 +65,11 @@ class RepositoryCatalogPage(QWidget):
         title.setObjectName('repositoryPageTitle')
         top.addWidget(title)
         top.addStretch()
-        self.refresh_btn = QPushButton('刷新榜单')
+        self.refresh_btn = QPushButton(tr('刷新榜单'))
         self.refresh_btn.clicked.connect(lambda: self.load(force=True))
-        self.retry_btn = QPushButton('继续获取介绍')
+        self.retry_btn = QPushButton(tr('继续获取介绍'))
         self.retry_btn.clicked.connect(lambda: self.load())
-        self.stop_btn = QPushButton('停止获取')
+        self.stop_btn = QPushButton(tr('停止获取'))
         self.stop_btn.clicked.connect(self.stop)
         for button in (self.refresh_btn, self.retry_btn, self.stop_btn):
             top.addWidget(button)
@@ -78,7 +79,7 @@ class RepositoryCatalogPage(QWidget):
         self.source_label.setTextFormat(Qt.TextFormat.PlainText)
         self.source_label.setObjectName('repositoryMuted')
         layout.addWidget(self.source_label)
-        self.snapshot_label = QLabel('首次进入自动获取榜单，之后优先使用缓存。')
+        self.snapshot_label = QLabel(tr('首次进入自动获取榜单，之后优先使用缓存。'))
         self.snapshot_label.setWordWrap(True)
         self.snapshot_label.setObjectName('repositoryMuted')
         layout.addWidget(self.snapshot_label)
@@ -87,11 +88,11 @@ class RepositoryCatalogPage(QWidget):
         left.setMinimumWidth(310)
         column = QVBoxLayout(left)
         column.setContentsMargins(0, 0, 6, 0)
-        list_title = QLabel('热门仓库')
+        list_title = QLabel(tr('热门仓库'))
         list_title.setObjectName('repositorySectionTitle')
         column.addWidget(list_title)
         self.search = QLineEdit()
-        self.search.setPlaceholderText('搜索仓库、功能介绍…')
+        self.search.setPlaceholderText(tr('搜索仓库、功能介绍…'))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._filter)
         column.addWidget(self.search)
@@ -103,7 +104,7 @@ class RepositoryCatalogPage(QWidget):
         configure_repository_list(self.repo_list)
         self.repo_list.currentItemChanged.connect(self._selected)
         column.addWidget(self.repo_list, 1)
-        self.count_label = QLabel('等待获取日榜')
+        self.count_label = QLabel(tr('等待获取日榜'))
         self.count_label.setObjectName('repositoryMuted')
         column.addWidget(self.count_label)
         self.splitter.addWidget(left)
@@ -111,7 +112,7 @@ class RepositoryCatalogPage(QWidget):
         right.setMinimumWidth(300)
         details = QVBoxLayout(right)
         details.setContentsMargins(6, 0, 0, 0)
-        self.repo_title = QLabel('选择仓库，查看功能、用法和使用场景')
+        self.repo_title = QLabel(tr('选择仓库，查看功能、用法和使用场景'))
         self.repo_title.setTextFormat(Qt.TextFormat.PlainText)
         self.repo_title.setWordWrap(True)
         self.repo_title.setStyleSheet('font-size:17px; font-weight:600;')
@@ -123,11 +124,11 @@ class RepositoryCatalogPage(QWidget):
         actions = QHBoxLayout()
         self.open_btn = QPushButton('打开 ' + self.source.label)
         self.open_btn.clicked.connect(self._open_repository)
-        self.copy_btn = QPushButton('复制仓库地址')
+        self.copy_btn = QPushButton(tr('复制仓库地址'))
         self.copy_btn.clicked.connect(self._copy_repository)
         actions.addWidget(self.open_btn)
         actions.addWidget(self.copy_btn)
-        self.explore_btn = QPushButton('AI 问答与探索')
+        self.explore_btn = QPushButton(tr('AI 问答与探索'))
         self.explore_btn.clicked.connect(lambda: self.explore_requested.emit(self.current_repo()))
         actions.addWidget(self.explore_btn)
         actions.addStretch()
@@ -135,8 +136,8 @@ class RepositoryCatalogPage(QWidget):
         self.documents = QTabWidget()
         self.overview = RepositoryDocument(preview_factory=self._preview_factory, link_tabs=self.documents)
         self.readme = RepositoryDocument(preview_factory=self._preview_factory, link_tabs=self.documents)
-        self.documents.addTab(self.overview, '功能、用法与场景')
-        self.documents.addTab(self.readme, 'README 原文')
+        self.documents.addTab(self.overview, tr('功能、用法与场景'))
+        self.documents.addTab(self.readme, tr('README 原文'))
         details.addWidget(self.documents, 1)
         self.splitter.addWidget(right)
         self.splitter.setSizes([410, 830])
@@ -144,7 +145,7 @@ class RepositoryCatalogPage(QWidget):
         self.splitter.setStretchFactor(1, 1)
         layout.addWidget(self.splitter, 1)
         footer = QHBoxLayout()
-        self.status = QLabel('就绪')
+        self.status = QLabel(tr('就绪'))
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         footer.addWidget(self.status, 1)
@@ -177,7 +178,7 @@ class RepositoryCatalogPage(QWidget):
         generation = self._generation
         self._cancelled = cancelled = threading.Event()
         self.progress.setRange(0, 0)
-        self.status.setText('正在获取每日热门仓库…')
+        self.status.setText(tr('正在获取每日热门仓库…'))
         self._set_busy(True)
         events = _CatalogEvents()
         self._events = events
@@ -268,7 +269,7 @@ class RepositoryCatalogPage(QWidget):
         self.copy_btn.setEnabled(repo is not None)
         self.explore_btn.setEnabled(repo is not None)
         if repo is None:
-            self.repo_title.setText('选择仓库，查看功能、用法和使用场景')
+            self.repo_title.setText(tr('选择仓库，查看功能、用法和使用场景'))
             self.repo_meta.clear()
             self.overview.clear()
             self.readme.clear()
@@ -329,7 +330,7 @@ class RepositoryCatalogPage(QWidget):
     def stop(self):
         self._cancelled.set()
         self.stop_btn.setEnabled(False)
-        self.status.setText('正在停止获取，已显示的内容会保留。')
+        self.status.setText(tr('正在停止获取，已显示的内容会保留。'))
 
     def shutdown(self):
         self._closed = True

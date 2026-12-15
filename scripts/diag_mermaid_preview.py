@@ -33,13 +33,13 @@ from PyQt6.QtWidgets import QApplication
 app = QApplication(sys.argv)  # 勿改 QApplication([])：空 argv → setHtml 原生中止
 
 from core.markdown.diagram_examples import examples_document  # noqa: E402
-from ui.markdown_preview import MarkdownPreview  # noqa: E402
+from ui.widgets.markdown_preview import MarkdownPreview  # noqa: E402
 
 BROKEN = "flowchart TB\n    A[开始 --> B(没有闭合的括号"
 
 # 12 的全局对象上没有 version()/getVersion()：版本从内置文件里 Mermaid 传给自己渲染器的
 # 那个字面量上读（``X.renderer.draw(r,t,"12.4.1",X)``；文件里还有别的库的 ``version:"0.0.0"``）
-import ui.markdown_preview as _mdp  # noqa: E402
+import ui.widgets.markdown_preview as _mdp  # noqa: E402
 
 _match = re.search(r'renderer\.draw\(\w+,\w+,"(\d+\.\d+\.\d+)"', _mdp._read_asset("mermaid.min.js") or "")
 ASSET_VERSION = _match.group(1) if _match else ""

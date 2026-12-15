@@ -1,5 +1,6 @@
 """Optional executable overrides shared by device and profiling services."""
-from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
+from ui.i18n import tr
+from ui.widgets.qt import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
                              QPushButton, QDialogButtonBox, QFileDialog, QMessageBox, QScrollArea, QWidget)
 from PyQt6.QtCore import QTimer
 
@@ -13,13 +14,13 @@ class DeviceToolsDialog(QDialog):
     def __init__(self, paths, parent=None):
         super().__init__(parent)
         self.paths = paths
-        self.setWindowTitle('自动发现设备与性能工具')
+        self.setWindowTitle(tr('自动发现设备与性能工具'))
         self.resize(800, 650)
         layout = QVBoxLayout(self)
-        note = QLabel('自动读取最新系统环境变量、PATH、SDK 和已安装工具。下方可查看发现结果，备用路径仅在自动发现失败时使用。')
+        note = QLabel(tr('自动读取最新系统环境变量、PATH、SDK 和已安装工具。下方可查看发现结果，备用路径仅在自动发现失败时使用。'))
         note.setWordWrap(True)
         layout.addWidget(note)
-        discover = QPushButton('重新从系统环境变量发现')
+        discover = QPushButton(tr('重新从系统环境变量发现'))
         discover.clicked.connect(self.discover)
         layout.addWidget(discover)
         scroll = QScrollArea()
@@ -40,14 +41,14 @@ class DeviceToolsDialog(QDialog):
         values = paths.overrides()
         for key, label in self.LABELS.items():
             fields_layout.addWidget(QLabel(label))
-            found = QLabel('正在自动发现…')
+            found = QLabel(tr('正在自动发现…'))
             found.setWordWrap(True)
             fields_layout.addWidget(found)
             self.detected[key] = found
             row = QHBoxLayout()
             edit = QLineEdit(values.get(key, ''))
-            edit.setPlaceholderText('备用路径（通常无需填写）')
-            browse = QPushButton('浏览…')
+            edit.setPlaceholderText(tr('备用路径（通常无需填写）'))
+            browse = QPushButton(tr('浏览…'))
             browse.clicked.connect(lambda _=False, k=key: self._browse(k))
             row.addWidget(edit, 1)
             row.addWidget(browse)
@@ -93,6 +94,6 @@ class DeviceToolsDialog(QDialog):
         try:
             self.paths.save({key: field.text() for key, field in self.fields.items()})
         except (ValueError, OSError) as exc:
-            QMessageBox.warning(self, '无法保存工具路径', str(exc))
+            QMessageBox.warning(self, tr('无法保存工具路径'), str(exc))
             return
         self.accept()

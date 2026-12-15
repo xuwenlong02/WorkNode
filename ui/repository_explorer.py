@@ -1,4 +1,5 @@
 """Embedded repository research using the existing composer and AI output view."""
+from ui.i18n import tr
 from hashlib import sha256
 from collections import deque
 from copy import deepcopy
@@ -7,7 +8,7 @@ import threading
 import uuid
 
 from PyQt6.QtCore import Qt, QObject, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
+from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
                             QComboBox, QPushButton, QSplitter)
 
 from config.settings import load_settings
@@ -46,22 +47,22 @@ class RepositoryExplorerPage(QWidget):
         layout = QVBoxLayout(self)
         row = QHBoxLayout()
         self.scope = QComboBox()
-        self.scope.addItem('查询所有仓库来源', 'all')
+        self.scope.addItem(tr('查询所有仓库来源'), 'all')
         for key, source in SOURCES.items():
             self.scope.addItem(source.label, key)
         row.addWidget(self.scope)
         self.query = QLineEdit()
-        self.query.setPlaceholderText('检索关键词（可选；留空从问题提取）')
+        self.query.setPlaceholderText(tr('检索关键词（可选；留空从问题提取）'))
         self.query.setClearButtonEnabled(True)
         row.addWidget(self.query, 1)
-        self.reset_button = QPushButton('新对话')
+        self.reset_button = QPushButton(tr('新对话'))
         self.reset_button.clicked.connect(self.new_conversation)
         row.addWidget(self.reset_button)
-        self.stop_button = QPushButton('停止')
+        self.stop_button = QPushButton(tr('停止'))
         self.stop_button.clicked.connect(self.cancel)
         row.addWidget(self.stop_button)
         layout.addLayout(row)
-        self.context_label = QLabel('输入问题即可查询仓库，也可从仓库详情进入，围绕指定仓库提问。')
+        self.context_label = QLabel(tr('输入问题即可查询仓库，也可从仓库详情进入，围绕指定仓库提问。'))
         self.context_label.setWordWrap(True)
         self.context_label.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.context_label)
@@ -70,8 +71,8 @@ class RepositoryExplorerPage(QWidget):
         self.splitter.addWidget(self.output)
         self.composer = AIComposer()
         self.composer.setMinimumHeight(300)
-        self.composer.title_label.setText('仓库 AI 问答与探索')
-        self.composer.subtitle.setText('发送后先检索仓库与 README，再基于实际资料分析。')
+        self.composer.title_label.setText(tr('仓库 AI 问答与探索'))
+        self.composer.subtitle.setText(tr('发送后先检索仓库与 README，再基于实际资料分析。'))
         self.composer.session_card.hide()
         self.composer.main_widget.layout().setContentsMargins(12, 8, 12, 8)
         self.composer.main_widget.layout().setSpacing(6)
@@ -83,7 +84,7 @@ class RepositoryExplorerPage(QWidget):
             widget.hide()
         self.composer.ai_prompt.setMinimumHeight(90)
         self.composer.ai_prompt.setMaximumHeight(110)
-        self.composer.ai_prompt.setPlaceholderText('例如：查询适合 Flutter 的动画库，比较功能、接入方法和适用场景。')
+        self.composer.ai_prompt.setPlaceholderText(tr('例如：查询适合 Flutter 的动画库，比较功能、接入方法和适用场景。'))
         # 仓库问答只留一条示例提问：通用清单（检视、中断续做等）是给编码任务用的
         self.composer.set_quick_prompts((QuickPrompt(
             'example', '示例提问',
@@ -97,7 +98,7 @@ class RepositoryExplorerPage(QWidget):
         self.splitter.setStretchFactor(0, 3)
         self.splitter.setStretchFactor(1, 2)
         layout.addWidget(self.splitter, 1)
-        self.status = QLabel('就绪 · 沿用当前项目的 AI 配置；未打开项目时使用应用默认配置。')
+        self.status = QLabel(tr('就绪 · 沿用当前项目的 AI 配置；未打开项目时使用应用默认配置。'))
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.status)
@@ -129,7 +130,7 @@ class RepositoryExplorerPage(QWidget):
         self._session_id = ''
         self.focus = None
         self.output.clear()
-        self.context_label.setText('输入问题即可查询仓库，也可从仓库详情进入，围绕指定仓库提问。')
+        self.context_label.setText(tr('输入问题即可查询仓库，也可从仓库详情进入，围绕指定仓库提问。'))
 
     def set_repository(self, repo):
         if self.focus != repo:
@@ -166,11 +167,11 @@ class RepositoryExplorerPage(QWidget):
             return
         if self._run:
             self._pending_questions.append((question, deepcopy(choices or self.composer.get_run_options())))
-            self.status.setText('正在为追加问题检索资料，当前 AI 继续执行…')
+            self.status.setText(tr('正在为追加问题检索资料，当前 AI 继续执行…'))
             self._prepare_next_question()
             return
         if not self.main_window or not hasattr(self.main_window, 'run_ai'):
-            self.status.setText('AI 运行入口不可用')
+            self.status.setText(tr('AI 运行入口不可用'))
             self.composer.set_text(question)
             return
         token = uuid.uuid4().hex
@@ -183,7 +184,7 @@ class RepositoryExplorerPage(QWidget):
         tokens = settings_tokens(load_settings(), config.env_vars)
         self._run.update(providers=providers, query=query, focus=focus, tokens=tokens)
         self._set_busy(True)
-        self.status.setText('正在查询仓库资料…')
+        self.status.setText(tr('正在查询仓库资料…'))
         run = self._run.copy()
         self._jobs[token] = self._runner(lambda: self._gather(question, run, token), lambda evidence: self._prepared(token, evidence),
                                          lambda text: self._failed(token, text))
@@ -217,12 +218,12 @@ class RepositoryExplorerPage(QWidget):
                 from core.ai_module import append_ai_prompt, run_client_key
                 prompt = evidence_prompt(question, evidence)
                 if not append_ai_prompt(run_client_key('_repositories', run['run_id']), prompt):
-                    self.status.setText('原分析正在结束，追加问题将沿用当前会话发送。')
+                    self.status.setText(tr('原分析正在结束，追加问题将沿用当前会话发送。'))
                     return
                 self._pending_questions.popleft()
                 links = '\n'.join(f'- [{row["full_name"]}]({row["url"]})' for row in evidence['repositories'])
                 run['target'].append_markdown('\n\n## 追加问题资料\n\n' + question + '\n\n' + links + '\n\n')
-                self.status.setText('追加问题已完成检索，等待发送给当前 AI；当前任务继续执行。')
+                self.status.setText(tr('追加问题已完成检索，等待发送给当前 AI；当前任务继续执行。'))
             self._prepare_next_question()
 
         self._jobs[job] = self._runner(lambda: self._gather(question, run, token),
@@ -302,7 +303,7 @@ class RepositoryExplorerPage(QWidget):
             self._append_job = None
             self._run = None
             self._set_busy(False)
-            self.status.setText('分析完成，可继续提问；每次发送都会重新查询仓库。')
+            self.status.setText(tr('分析完成，可继续提问；每次发送都会重新查询仓库。'))
             if self._pending_questions:
                 QTimer.singleShot(0, self._next_question)
 
@@ -325,15 +326,15 @@ class RepositoryExplorerPage(QWidget):
                 def done(_=None):
                     self._jobs.pop(job, None)
                 self._jobs[job] = self._runner(lambda: stop_claude(key), done, done)
-            self.status.setText('已停止，已显示的分析内容已保留。')
+            self.status.setText(tr('已停止，已显示的分析内容已保留。'))
         self._set_busy(False)
 
     def new_conversation(self):
         self.cancel()
         self._session_id = ''
         self.focus = None
-        self.context_label.setText('输入问题，查询和探索仓库。')
-        self.status.setText('已开启新对话')
+        self.context_label.setText(tr('输入问题，查询和探索仓库。'))
+        self.status.setText(tr('已开启新对话'))
 
     def close_workspace(self, path):
         if self.workspace == str(path):

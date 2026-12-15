@@ -1,4 +1,5 @@
 """Device management page; discovery and all device I/O run outside the GUI thread."""
+from ui.i18n import tr
 from datetime import datetime
 from dataclasses import replace
 from pathlib import Path
@@ -9,7 +10,7 @@ import time
 
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QImage
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QSplitter, QComboBox,
+from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QSplitter, QComboBox,
     QPushButton, QLabel, QPlainTextEdit, QFileDialog, QGroupBox,
     QGridLayout, QMessageBox, QTabWidget, QSizePolicy, QToolButton)
 
@@ -26,7 +27,7 @@ from ui.components.device_terminal_panel import DeviceTerminalPanel
 from ui.components.mirror_interaction import MirrorInteraction
 from ui.components.mirror_text_panel import MirrorTextPanel
 from core.devices.recording import AndroidRecording
-from ui.components.menu_icons import menu_icon
+from ui.widgets.menu_icons import menu_icon
 from ui.components.device_picker import DevicePicker
 from ui.components.device_presence import DevicePresence, reconcile_devices, presence_notice
 from ui.components.device_status import DeviceStatusLabel
@@ -117,13 +118,13 @@ class DeviceMirrorPanel(QWidget):
         selector = QHBoxLayout(self.device_selector)
         selector.setContentsMargins(0, 0, 0, 0)
         selector.setSpacing(8)
-        label = QLabel('当前设备')
+        label = QLabel(tr('当前设备'))
         label.setObjectName('deviceSelectorLabel')
         selector.addWidget(label)
         self.devices = DevicePicker()
         self.devices.setObjectName('devicePicker')
-        self.devices.setAccessibleName('当前投屏设备')
-        self.devices.setPlaceholderText('暂无设备，请刷新')
+        self.devices.setAccessibleName(tr('当前投屏设备'))
+        self.devices.setPlaceholderText(tr('暂无设备，请刷新'))
         self.devices.setMinimumContentsLength(24)
         self.devices.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.devices.setMinimumWidth(260)
@@ -137,8 +138,8 @@ class DeviceMirrorPanel(QWidget):
         self.refresh_button = QPushButton()
         self.refresh_button.setObjectName('deviceRefresh')
         self.refresh_button.setIcon(menu_icon('refresh'))
-        self.refresh_button.setToolTip('刷新设备')
-        self.refresh_button.setAccessibleName('刷新设备')
+        self.refresh_button.setToolTip(tr('刷新设备'))
+        self.refresh_button.setAccessibleName(tr('刷新设备'))
         self.refresh_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.refresh_button.setFixedSize(36, 36)
         self.refresh_button.clicked.connect(self.refresh_devices)
@@ -148,12 +149,12 @@ class DeviceMirrorPanel(QWidget):
             self.device_selector.hide()
         else:
             layout.addWidget(self.device_selector)
-        self.project_label = QLabel('当前项目：未选择；设备操作仍可使用')
+        self.project_label = QLabel(tr('当前项目：未选择；设备操作仍可使用'))
         self.project_label.setTextFormat(Qt.TextFormat.PlainText)
         self.project_label.setWordWrap(True)
         layout.addWidget(self.project_label)
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
-        self.mirror_group = QGroupBox('设备投屏')
+        self.mirror_group = QGroupBox(tr('设备投屏'))
         preview = QVBoxLayout(self.mirror_group)
         self.canvas = MirrorCanvas()
         self.canvas.input_requested.connect(self._input)
@@ -162,7 +163,7 @@ class DeviceMirrorPanel(QWidget):
         self.input_panel = MirrorTextPanel(self.mirror_group, preview=self.canvas)
         self.input_panel.message.connect(lambda message:self.status.setText(message))
         preview.addWidget(self.input_panel, 1)
-        self.mirror_status = QLabel('可同时投屏多台设备；此处只显示选中的设备。')
+        self.mirror_status = QLabel(tr('可同时投屏多台设备；此处只显示选中的设备。'))
         self.mirror_status.setWordWrap(True)
         self.mirror_status.setTextFormat(Qt.TextFormat.PlainText)
         preview.addWidget(self.mirror_status)
@@ -172,23 +173,23 @@ class DeviceMirrorPanel(QWidget):
         controls_layout = QVBoxLayout(self.controls_panel)
         controls_layout.setContentsMargins(0, 0, 0, 0)
         row = QGridLayout()
-        connect = QPushButton('连接 / 配对设备…')
+        connect = QPushButton(tr('连接 / 配对设备…'))
         connect.clicked.connect(self.connect_device)
         row.addWidget(connect, 0, 0)
-        self.disconnect_button = QPushButton('断开网络设备')
+        self.disconnect_button = QPushButton(tr('断开网络设备'))
         self.disconnect_button.clicked.connect(self.disconnect_device)
         row.addWidget(self.disconnect_button, 0, 1)
-        tools = QPushButton('自动发现工具…')
+        tools = QPushButton(tr('自动发现工具…'))
         tools.clicked.connect(self.configure_tools)
         row.addWidget(tools, 1, 0)
-        self.hdc_recover_button = QPushButton('HDC 恢复…')
-        self.hdc_recover_button.setToolTip('打开连接弹窗，手动重启本机 HDC 服务并重新连接')
+        self.hdc_recover_button = QPushButton(tr('HDC 恢复…'))
+        self.hdc_recover_button.setToolTip(tr('打开连接弹窗，手动重启本机 HDC 服务并重新连接'))
         self.hdc_recover_button.clicked.connect(lambda: self.connect_device(recovery=True))
         row.addWidget(self.hdc_recover_button, 1, 1)
-        self.uitest_release_button = QPushButton('强制释放设备…')
+        self.uitest_release_button = QPushButton(tr('强制释放设备…'))
         self.uitest_release_button.setToolTip(
-            '结束设备上占用 UITest 的进程（上一次 AI 测试或 DevEco 留下的 uitest、别的投屏会话），'
-            '之后就能启动投屏；正在进行的 UI 测试或 DevEco 投屏会被中断')
+            tr('结束设备上占用 UITest 的进程（上一次 AI 测试或 DevEco 留下的 uitest、别的投屏会话），'
+            '之后就能启动投屏；正在进行的 UI 测试或 DevEco 投屏会被中断'))
         self.uitest_release_button.clicked.connect(self.release_uitest)
         row.addWidget(self.uitest_release_button, 2, 0, 1, 2)
         controls_layout.addLayout(row)
@@ -196,23 +197,23 @@ class DeviceMirrorPanel(QWidget):
         functions = QWidget()
         functions_layout = QVBoxLayout(functions)
         grid = QGridLayout()
-        self.mirror_button = QPushButton('启动投屏')
+        self.mirror_button = QPushButton(tr('启动投屏'))
         self.mirror_button.clicked.connect(self.toggle_mirror)
         # 独立投屏窗口的工具栏同步副本（mirror_button 永远留在侧栏——被工具栏
         # 抢走会在「更多操作」网格里留一个空位，2026-11-21 用户报的空白洞）
         self.mirror_button_extra = None
-        self.home = QPushButton('主页')
-        self.back = QPushButton('返回')
+        self.home = QPushButton(tr('主页'))
+        self.back = QPushButton(tr('返回'))
         self.home.clicked.connect(lambda: self._input('key', {'key': 'home'}))
         self.back.clicked.connect(lambda: self._input('key', {'key': 'back'}))
-        self.wake_button = QPushButton('唤醒解锁')
-        self.wake_button.setToolTip('手机锁屏时主页键无效：唤醒屏幕并上滑解除锁屏（无密码锁屏）；设了密码时请在手机上解锁')
+        self.wake_button = QPushButton(tr('唤醒解锁'))
+        self.wake_button.setToolTip(tr('手机锁屏时主页键无效：唤醒屏幕并上滑解除锁屏（无密码锁屏）；设了密码时请在手机上解锁'))
         self.wake_button.clicked.connect(self.wake_unlock)
-        self.capture_button = QPushButton('截屏…')
+        self.capture_button = QPushButton(tr('截屏…'))
         self.capture_button.clicked.connect(self.capture)
-        self.record_button = QPushButton('开始录屏…')
+        self.record_button = QPushButton(tr('开始录屏…'))
         self.record_button.clicked.connect(self.toggle_recording)
-        self.install_button = QPushButton('安装 APK / HAP…')
+        self.install_button = QPushButton(tr('安装 APK / HAP…'))
         self.install_button.clicked.connect(self.install_package)
         for index, button in enumerate((self.mirror_button, self.record_button, self.capture_button,
                                         self.install_button, self.home, self.back)):
@@ -223,21 +224,21 @@ class DeviceMirrorPanel(QWidget):
         self.hover_button.setDefaultAction(self.canvas.device_hover_action)
         grid.addWidget(self.hover_button, 4, 0, 1, 2)
         functions_layout.addLayout(grid)
-        self.record_status = QLabel('录屏保存无声 MP4；投屏中录制设备画面，Android 也可独立录屏。')
+        self.record_status = QLabel(tr('录屏保存无声 MP4；投屏中录制设备画面，Android 也可独立录屏。'))
         self.record_status.setWordWrap(True)
         self.record_status.setTextFormat(Qt.TextFormat.PlainText)
         functions_layout.addWidget(self.record_status)
-        self.read_info = QPushButton('读取设备详情')
+        self.read_info = QPushButton(tr('读取设备详情'))
         self.read_info.clicked.connect(self.read_details)
         functions_layout.addWidget(self.read_info)
         self.details = QPlainTextEdit()
         self.details.setReadOnly(True)
         self.details.setMaximumBlockCount(150)
-        self.details.setPlaceholderText('选中设备查看传输标识、连接状态和会话占用')
+        self.details.setPlaceholderText(tr('选中设备查看传输标识、连接状态和会话占用'))
         functions_layout.addWidget(self.details, 1)
-        self.action_tabs.addTab(functions, '功能')
+        self.action_tabs.addTab(functions, tr('功能'))
         self.terminal = DeviceTerminalPanel(self.service,self)
-        self.action_tabs.addTab(self.terminal, '终端')
+        self.action_tabs.addTab(self.terminal, tr('终端'))
         controls_layout.addWidget(self.action_tabs, 1)
         self.splitter.addWidget(self.controls_panel)
         self.splitter.setStretchFactor(0, 1)
@@ -347,7 +348,7 @@ class DeviceMirrorPanel(QWidget):
     def refresh_devices(self):
         if self._closed:
             return
-        self.status.setText('正在发现设备…')
+        self.status.setText(tr('正在发现设备…'))
         self.presence.refresh()
 
     def _devices_changed(self, discovered, errors, manual):
@@ -413,8 +414,8 @@ class DeviceMirrorPanel(QWidget):
             offline = bool(device and device.state != 'device')
             self.canvas.clear('设备已断开或未授权，请重新连接' if offline else
                               ('选择设备后启动投屏' if device else '请选择设备'))
-            self.mirror_status.setText('当前设备不可操作，请重新连接或完成授权。' if offline else
-                                      '已启动的其他设备仍在投屏；选择设备即可切换画面。')
+            self.mirror_status.setText(tr('当前设备不可操作，请重新连接或完成授权。') if offline else
+                                      tr('已启动的其他设备仍在投屏；选择设备即可切换画面。'))
         if device:
             leases = self.service.leases(device)
             text = [f'名称：{device.name}', f'传输标识：{device.serial}', f'平台：{device.platform}', f'状态：{device.state}']
@@ -429,7 +430,7 @@ class DeviceMirrorPanel(QWidget):
         device = self.current_device()
         self.devices.setEnabled(bool(self.devices.count()) and not self._closed)
         self.devices.setToolTip((self._device_text(device) + '\n' + device.serial)
-            if device else '请刷新并选择已连接的设备')
+            if device else tr('请刷新并选择已连接的设备'))
         usable = bool(device and device.state == 'device')
         busy = bool(self._session)
         state = getattr(self._session, 'state', 'starting') if busy else ''
@@ -455,11 +456,11 @@ class DeviceMirrorPanel(QWidget):
         self.uitest_release_button.setEnabled(
             bool(usable and device.platform == 'harmony' and not busy and not self._jobs))
         recording = self._recording is not None
-        self.record_button.setText('正在保存…' if self._record_stopping else ('停止录屏' if recording else '开始录屏…'))
+        self.record_button.setText(tr('正在保存…') if self._record_stopping else ('停止录屏' if recording else '开始录屏…'))
         self.record_button.setEnabled(not self._record_stopping and (recording or
             (usable and ((device.platform == 'android' and (not busy or self._session.mode != 'embedded'))
                          or (embedded and not self.canvas.image.isNull())))))
-        self.record_button.setToolTip('停止当前录屏' if recording else '保存当前选中设备的无声 MP4')
+        self.record_button.setToolTip(tr('停止当前录屏') if recording else tr('保存当前选中设备的无声 MP4'))
         self.disconnect_button.setEnabled(self.disconnect_button.isEnabled() and not recording)
         for index, reference in enumerate(self.available_devices()):
             self.devices.setItemText(index, self._device_text(reference))
@@ -481,7 +482,7 @@ class DeviceMirrorPanel(QWidget):
         if self._closed:
             return
         if self._connect_dialog and self._connect_dialog.busy:
-            self.status.setText('正在取消上次连接，请稍候…')
+            self.status.setText(tr('正在取消上次连接，请稍候…'))
             return
         device = self.current_device() or self._last_connection
         if recovery and (device is None or device.platform != 'harmony'):
@@ -550,7 +551,7 @@ class DeviceMirrorPanel(QWidget):
             if current and current.key == device.key:
                 self.devices.setItemData(self.devices.currentIndex(), updated)
                 self._selected()
-            self.status.setText('设备详情已更新')
+            self.status.setText(tr('设备详情已更新'))
         self._job(lambda: self.service.details(device), apply)
 
     def start_mirror(self):
@@ -602,8 +603,8 @@ class DeviceMirrorPanel(QWidget):
                 self.stop_recording()
             session.stop()
             self.mirror_button.setEnabled(False)
-            self.mirror_button.setText('正在停止…')
-            self.mirror_status.setText('正在停止并清理本会话…')
+            self.mirror_button.setText(tr('正在停止…'))
+            self.mirror_status.setText(tr('正在停止并清理本会话…'))
 
     def _from_mirror(self, event):
         if self._closed:
@@ -715,7 +716,7 @@ class DeviceMirrorPanel(QWidget):
         """列出占用进程请用户确认：强制结束会中断正在跑的测试或别的投屏。"""
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Warning)
-        box.setWindowTitle('设备 UITest 被占用')
+        box.setWindowTitle(tr('设备 UITest 被占用'))
         box.setText(f'{device.serial} 上的 UITest 正被这些进程占用，投屏与它们不能同时运行：')
         box.setInformativeText(
             '\n'.join('• ' + daemon.description for daemon in daemons[:8])
@@ -725,9 +726,9 @@ class DeviceMirrorPanel(QWidget):
             + '\n\n这些进程不会自己退出（上一次 AI 测试或 DevEco 留下的会一直占着）。'
             + ('强制结束后启动投屏？' if retry else '强制结束这些进程？')
             + '正在进行的 UI 测试或 DevEco 投屏会被中断。')
-        accept = box.addButton('强制结束并启动投屏' if retry else '强制结束',
+        accept = box.addButton(tr('强制结束并启动投屏') if retry else tr('强制结束'),
                                QMessageBox.ButtonRole.AcceptRole)
-        box.addButton('取消', QMessageBox.ButtonRole.RejectRole)
+        box.addButton(tr('取消'), QMessageBox.ButtonRole.RejectRole)
         box.exec()
         return box.clickedButton() is accept
 
@@ -781,8 +782,8 @@ class DeviceMirrorPanel(QWidget):
             dialog = ScreenshotDialog(image, device.name or device.serial, initial, self)
             dialog.saved.connect(lambda path: self.status.setText('截图已保存：' + path))
             dialog.show()
-            self.status.setText('截图已就绪，可在预览窗口保存或复制。')
-        self.status.setText('正在截取设备画面…')
+            self.status.setText(tr('截图已就绪，可在预览窗口保存或复制。'))
+        self.status.setText(tr('正在截取设备画面…'))
         self._job(capture, show)
 
     def start_recording(self):
@@ -790,7 +791,7 @@ class DeviceMirrorPanel(QWidget):
         if not device or self._recording:
             return
         initial = Path(self._workspace or str(Path.home())) / ('record-' + datetime.now().strftime('%Y%m%d-%H%M%S') + '.mp4')
-        path, _ = QFileDialog.getSaveFileName(self, '保存录屏（无声 MP4）', str(initial), 'MP4 (*.mp4)')
+        path, _ = QFileDialog.getSaveFileName(self, tr('保存录屏（无声 MP4）'), str(initial), 'MP4 (*.mp4)')
         if not path:
             return
         if Path(path).suffix.lower() != '.mp4':
@@ -832,7 +833,7 @@ class DeviceMirrorPanel(QWidget):
             self._record_stopping = True
             self._recording.stop()
             if not self._closed:
-                self.record_status.setText('正在完成录屏文件…')
+                self.record_status.setText(tr('正在完成录屏文件…'))
                 self._update_actions()
 
     def _record_finished(self, path, error):
@@ -866,7 +867,7 @@ class DeviceMirrorPanel(QWidget):
         if not device:
             return
         suffix = '*.apk' if device.platform == 'android' else '*.hap'
-        path, _ = QFileDialog.getOpenFileName(self, '选择安装包', self._workspace, '安装包 (' + suffix + ')')
+        path, _ = QFileDialog.getOpenFileName(self, tr('选择安装包'), self._workspace, '安装包 (' + suffix + ')')
         if not path:
             return
         self.status.setText('正在安装：' + path)

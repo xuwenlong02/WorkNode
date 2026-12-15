@@ -3,6 +3,7 @@
 The browser holds a draft only. Python validates and writes the source through the
 host's existing callback; opening, previewing or cancelling never starts a run.
 """
+from ui.i18n import tr
 import json
 from pathlib import Path
 
@@ -10,7 +11,8 @@ from PyQt6.QtCore import QEvent, QObject, Qt, QTimer, QUrl, pyqtSignal, pyqtSlot
 from PyQt6.QtWebChannel import QWebChannel
 from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
 from PyQt6.QtWebEngineWidgets import QWebEngineView
-from PyQt6.QtWidgets import (
+from ui.widgets.buttons import set_primary
+from ui.widgets.qt import (
     QApplication, QCheckBox, QDialog, QDialogButtonBox, QLabel, QPlainTextEdit, QTabWidget,
     QVBoxLayout, QWidget,
 )
@@ -90,7 +92,7 @@ class FlowchartCanvas(QWidget):
         self._push()
 
     def _palette(self):
-        from ui.theme import THEMES, current_theme_name
+        from ui.widgets.theme import THEMES, current_theme_name
         theme = THEMES[current_theme_name(QApplication.instance())]
         return dict(background=theme.window_bg, panel=theme.panel_bg, text=theme.text,
                     muted=theme.text_muted, border=theme.border, accent=theme.accent,
@@ -145,7 +147,7 @@ class VisualPluginEditorDialog(QDialog):
         super().__init__(parent)
         readonly = readonly or running
         self._adapter = adapter
-        self.setWindowTitle(('查看' if readonly else ('编辑' if raw else '创建')) + noun)
+        self.setWindowTitle(tr('查看{kind}' if readonly else ('编辑{kind}' if raw else '创建{kind}')).format(kind=tr(noun)))
         self.resize(1120, 780)
         self.setMinimumSize(800, 580)
         self._base = raw or initial_source or adapter.DEFAULT_SOURCE
@@ -157,16 +159,16 @@ class VisualPluginEditorDialog(QDialog):
         self.tabs = QTabWidget()
         self.canvas = (canvas_factory or FlowchartCanvas)(self)
         self.canvas.editor_context = getattr(adapter, 'EDITOR_CONTEXT', 'workflow')
-        self.tabs.addTab(self.canvas, '流程画布')
+        self.tabs.addTab(self.canvas, tr('流程画布'))
         self.source = QPlainTextEdit(self._base)
         self.source.setReadOnly(readonly)
-        self.tabs.addTab(self.source, '围栏源码')
+        self.tabs.addTab(self.source, tr('围栏源码'))
         layout.addWidget(self.tabs, 1)
-        self.message = QLabel('拖动节点调整位置；拖动端口连线，或在右侧添加、删除依赖。')
+        self.message = QLabel(tr('拖动节点调整位置；拖动端口连线，或在右侧添加、删除依赖。'))
         self.message.setWordWrap(True)
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.message)
-        self.reference = QCheckBox('同时在当前步骤引用，显示流程图与运行入口')
+        self.reference = QCheckBox(tr('同时在当前步骤引用，显示流程图与运行入口'))
         self.reference.setChecked(with_reference and not raw)
         self.reference.setVisible(with_reference and not raw and not readonly)
         layout.addWidget(self.reference)
@@ -175,15 +177,18 @@ class VisualPluginEditorDialog(QDialog):
         buttons.accepted.connect(self.save)
         buttons.rejected.connect(self.reject)
         if not readonly:
-            buttons.button(QDialogButtonBox.StandardButton.Save).setText(('保存' if raw or save_callback else '插入') + noun)
-            buttons.button(QDialogButtonBox.StandardButton.Cancel).setText('取消')
+            save = set_primary(buttons.button(QDialogButtonBox.StandardButton.Save))
+            save.setText(tr('保存{kind}' if raw or save_callback else '插入{kind}').format(kind=tr(noun)))
+            buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr('取消'))
         layout.addWidget(buttons)
         self.canvas.changed.connect(self._changed)
         self.canvas.error.connect(self._error)
         self.tabs.currentChanged.connect(self._tab_changed)
-        self.canvas.set_source(adapter.canvas_source(self._base), readonly)
+        self._set_canvas_source(self._base)
+        if getattr(adapter, 'FEEDBACK', False):
+            self.message.setText(tr('实线是常规顺序，虚线是返工路径，不参与依赖排序。可在画布或围栏源码中调整。'))
         if running:
-            self.message.setText(noun + '正在执行，结构保持只读；停止当前运行后可重新打开编辑。')
+            self.message.setText(tr('{kind}正在执行，结构保持只读；停止当前运行后可重新打开编辑。').format(kind=tr(noun)))
         self.finished.connect(lambda: self.canvas.shutdown() if hasattr(self.canvas, 'shutdown') else None)
 
     def _error(self, message):
@@ -195,7 +200,7 @@ class VisualPluginEditorDialog(QDialog):
         try:
             self._last_snapshot = payload
             self._candidate = self._update_source(self._base, payload)
-            self.message.setText('流程校验通过 · 移动节点只改变布局，连线决定依赖顺序。')
+            self.message.setText(tr('流程校验通过 · 移动节点只改变布局，连线决定依赖顺序。'))
             return True
         except (ValueError, TypeError, KeyError) as exc:
             self._error(str(exc))
@@ -232,19 +237,27 @@ class VisualPluginEditorDialog(QDialog):
     def _update_source(self, raw, payload):
         return self._adapter.update_source(raw, payload)
 
+    def _set_canvas_source(self, raw):
+        graph = self._adapter.canvas_source(raw)
+        if getattr(self._adapter, 'FEEDBACK', False):
+            self.canvas.set_document(canvas_document(graph, feedback=True), self._readonly)
+        else:
+            self.canvas.set_source(graph, self._readonly)
+
     def _load_source(self, raw):
         graph = self._adapter.canvas_source(raw)
-        canvas_document(graph)
+        canvas_document(graph, feedback=getattr(self._adapter, 'FEEDBACK', False))
         self._base = self._candidate = raw
         self._last_snapshot = None
-        self.canvas.set_source(graph, self._readonly)
+        self._set_canvas_source(raw)
 
     def _commit(self, raw):
         try:
             self._adapter.validate_source(raw)
             if self._save_callback:
                 self._save_callback(raw)
-            if self._last_snapshot is not None and self.tabs.currentIndex() == 0:
+            if (self._last_snapshot is not None and self.tabs.currentIndex() == 0
+                    and not getattr(self._adapter, 'FEEDBACK', False)):
                 from .flowchart_view_state import FlowchartViewState
                 FlowchartViewState().save(self._adapter.canvas_source(raw), self._last_snapshot)
             result = raw
@@ -276,11 +289,26 @@ class VisualPluginEditorDialog(QDialog):
         return self._result
 
 
+class _ProjectPolicyAdapter(_FlowchartAdapter):
+    FEEDBACK = True
+    EDITOR_CONTEXT = 'project-policy'
+
+    @staticmethod
+    def update_source(raw, payload):
+        return update_canvas_source(raw, payload, feedback=True)
+
+    @staticmethod
+    def validate_source(raw):
+        from core.project.workflow_policy import policy_chart
+        return policy_chart(raw)
+
+
 class FlowchartEditorDialog(VisualPluginEditorDialog):
     def __init__(self, parent=None, *, raw='', save_callback=None, canvas_factory=None, readonly=False,
-                 with_reference=False, initial_source='', noun='流程'):
+                 with_reference=False, initial_source='', noun='流程', project_policy=False):
         from .plugin_dialogs import flowchart_is_running
-        running = bool(raw) and flowchart_is_running(parent, canvas_document(raw)['name'])
-        super().__init__(parent, adapter=_FlowchartAdapter, raw=raw, save_callback=save_callback,
+        running = bool(raw) and not project_policy and flowchart_is_running(parent, canvas_document(raw)['name'])
+        adapter = _ProjectPolicyAdapter if project_policy else _FlowchartAdapter
+        super().__init__(parent, adapter=adapter, raw=raw, save_callback=save_callback,
                          canvas_factory=canvas_factory, readonly=readonly, running=running, with_reference=with_reference,
                          initial_source=initial_source, noun=noun)

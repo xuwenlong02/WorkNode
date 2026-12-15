@@ -40,14 +40,14 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual(self.data['rows'][1]['status'], 'running')
         self.assertEqual(restored[1]['run_id'], '')
 
-    def test_body_topology_changes_refused_but_reordering_keeps_each_items_progress(self):
-        # 改了节点的执行内容或连线 = 另一套流程，旧进度不能套用
+    def test_body_topology_changes_reset_affected_nodes_and_reordering_keeps_item_progress(self):
         for kind in ('body', 'edges'):
             plan = deepcopy(self.plan)
             if kind == 'body': plan['steps'][0] = ('A', 'different implementation')
             if kind == 'edges': plan['edges'] = [('A', 'C'), ('B', 'C')]
-            with self.assertRaisesRegex(ValueError, '已变化'):
-                restore_rows(self.data, self.spec, plan, plan_fingerprint(self.spec, plan))
+            rows = restore_rows(self.data, self.spec, plan, plan_fingerprint(self.spec, plan))
+            expected = ['pending', 'pending', 'pending'] if kind == 'body' else ['done', 'pending', 'pending']
+            self.assertEqual(node_states(rows[0], plan['steps']), expected)
         # 容器重排（2026-12-04 起不再拒绝）：进度跟着元素走，各是各的
         spec = parse_loop(body(('repo-b', 'repo-a')), {'name': 'x'})
         restored = restore_rows(self.data, spec, self.plan, plan_fingerprint(spec, self.plan))
@@ -174,10 +174,20 @@ class HostRecoveryTests(unittest.TestCase):
                              [status_label('ai_done'), status_label('ai_done')])
             dialog.close()
             save_config(directory, AIProjectConfig(predefined_tasks=chart.replace('inspect', 'changed implementation')))
-            with patch('ui.loop_controller.QMessageBox.warning') as warning:
+            with patch('ui.loop_runner.QTimer.singleShot', pump.later), patch.object(controller, 'show_status'), \
+                    patch('ui.loop_controller.QMessageBox.warning') as warning:
                 controller.action(spec.key, 'resume', execution=('', 'acceptEdits', {}))
-                self.assertIn('已变化', warning.call_args.args[2])
-                self.assertEqual(len(calls), 2)
+                warning.assert_not_called()
+                pump.drain()
+                processed = 2
+                while processed < len(calls):
+                    prompt, options = calls[processed]
+                    processed += 1
+                    options['on_result'](accepted('new implementation verified'))
+                    options['on_finished'](0, '')
+                    pump.drain()
+                self.assertEqual(len(calls), 6)
+                self.assertEqual(sum('changed implementation' in prompt for prompt, _ in calls[2:]), 2)
             panel.close()
 
 

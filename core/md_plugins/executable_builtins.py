@@ -25,6 +25,7 @@ def compile_flow(content, ctx):
     children = []
     boundaries = {}
     executors = {}
+    resources = {}
     for node in ordered:
         plan = compile_document(node.body, ctx)
         if not plan["steps"]:
@@ -35,6 +36,7 @@ def compile_flow(content, ctx):
         }
         steps.extend((names[n], b) for n, b in plan["steps"])
         executors.update({names[n]: v for n, v in plan.get("executors", {}).items()})
+        resources.update({names[n]: v for n, v in plan.get('resources', {}).items()})
         edges.extend((names[a], names[b]) for a, b in plan["edges"])
         incoming = {b for a, b in plan["edges"]}
         outgoing = {a for a, b in plan["edges"]}
@@ -55,7 +57,10 @@ def compile_flow(content, ctx):
             edges.extend(
                 (a, b) for a in boundaries[dep][1] for b in boundaries[node.id][0]
             )
-    return dict(steps=steps, edges=edges, views=children, executors=executors)
+    result = dict(steps=steps, edges=edges, views=children, executors=executors)
+    if resources:
+        result['resources'] = resources
+    return result
 
 
 def compile_ref(content, ctx):

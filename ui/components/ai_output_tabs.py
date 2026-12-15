@@ -33,10 +33,10 @@ from __future__ import annotations
 from typing import Any, Callable, Optional
 
 from PyQt6.QtCore import QUrl, pyqtSignal
-from PyQt6.QtWidgets import QTabWidget, QWidget
+from ui.widgets.qt import QTabWidget, QWidget
 
 from core.ai_module.ai_output import list_session_outputs, read_session_output
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.document_links import bind_preview_links
 
 _EMPTY_PLACEHOLDER = "*暂无 AI 输出记录*"
@@ -397,6 +397,10 @@ class AIOutputTabs(QTabWidget):
         if key in self._widgets:
             return self._materialize(key)
         return None
+
+    def loaded_session_view(self, sid: str) -> Any:
+        """Read an already visible journal without creating a hidden WebEngine."""
+        return self._views.get(sid if sid in ('_main', '_legacy') else self._sid_key(sid))
 
     def main_preview(self) -> Any:
         """主线会话的 preview；无主线回退「通用」/第一个标签（必要时新建）。"""

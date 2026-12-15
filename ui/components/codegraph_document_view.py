@@ -1,11 +1,12 @@
 """Themed, read-only Markdown with a raw view, without a browser process."""
+from ui.i18n import tr
 from pathlib import Path
 import weakref
 from PyQt6 import sip
 from PyQt6.QtCore import Qt, QUrl, QVariant
 from PyQt6.QtGui import QDesktopServices, QTextDocument, QTextCursor
-from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QTabWidget, QTextBrowser, QPlainTextEdit, QDialog, QDialogButtonBox, QStyle
-from ui.theme import THEMES, on_theme_apply, markdown_document_css
+from ui.widgets.qt import QApplication, QWidget, QVBoxLayout, QTabWidget, QTextBrowser, QPlainTextEdit, QDialog, QDialogButtonBox, QStyle
+from ui.widgets.theme import THEMES, on_theme_apply, markdown_document_css
 from .codegraph_documents import code, evidence_markdown
 
 
@@ -39,8 +40,8 @@ class GraphDocumentView(QWidget):
         self.raw.setReadOnly(True)
         self.raw.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.raw.setPlaceholderText(placeholder)
-        self.tabs.addTab(self.browser, '阅读')
-        self.tabs.addTab(self.raw, '原文')
+        self.tabs.addTab(self.browser, tr('阅读'))
+        self.tabs.addTab(self.raw, tr('原文'))
         layout.addWidget(self.tabs)
         reference = weakref.ref(self)
         def apply(theme):
@@ -132,7 +133,7 @@ class GraphDocumentView(QWidget):
         layout.addWidget(view, 1)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         button = buttons.button(QDialogButtonBox.StandardButton.Close)
-        button.setText('关闭')
+        button.setText(tr('关闭'))
         button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_DialogCloseButton))
         buttons.rejected.connect(dialog.close)
         layout.addWidget(buttons)

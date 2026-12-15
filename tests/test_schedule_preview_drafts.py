@@ -9,7 +9,7 @@ from unittest.mock import Mock
 from unittest.mock import patch
 import json
 
-import ui.markdown_preview as preview_module
+import ui.widgets.markdown_preview as preview_module
 from PyQt6.QtWidgets import QApplication, QDialog, QMenu, QTextEdit, QWidget
 from models.data_models import WorkStep
 from ui.components.schedule_editor import ScheduleEditor

@@ -1,9 +1,10 @@
 """Host-owned pages for local documents and web links from Markdown previews."""
+from ui.i18n import tr
 import json
 from pathlib import Path
 
 from PyQt6.QtCore import QObject, Qt, QUrl
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QDialog,
     QHBoxLayout,
     QLabel,
@@ -41,7 +42,7 @@ class LinkDocumentPage(QWidget):
         self.address = QLineEdit(self.target.toDisplayString(QUrl.UrlFormattingOption.PreferLocalFile))
         self.address.setReadOnly(True)
         bar.addWidget(self.address, 1)
-        refresh = QPushButton('重新加载')
+        refresh = QPushButton(tr('重新加载'))
         refresh.clicked.connect(self.reload)
         bar.addWidget(refresh)
         layout.addLayout(bar)
@@ -89,7 +90,7 @@ class LinkDocumentPage(QWidget):
 
     def _markdown(self, text, path):
         if self._preview_factory is None:
-            from ui.markdown_preview import MarkdownPreview
+            from ui.widgets.markdown_preview import MarkdownPreview
             self._preview_factory = MarkdownPreview
         preview = self._preview_factory()
         self.content = preview
@@ -128,7 +129,7 @@ class LinkDocumentPage(QWidget):
 class LinkPagesWindow(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent, Qt.WindowType.Window)
-        self.setWindowTitle('文档与链接')
+        self.setWindowTitle(tr('文档与链接'))
         self.resize(1000, 760)
         layout = QVBoxLayout(self)
         self.tabs = QTabWidget()
@@ -183,8 +184,8 @@ class PreviewLinkReceiver(QObject):
         tabs.setTabToolTip(index, target.toDisplayString(QUrl.UrlFormattingOption.PreferLocalFile))
         close = QToolButton(tabs)
         close.setText('×')
-        close.setToolTip('关闭链接页面')
-        close.setAccessibleName('关闭链接页面')
+        close.setToolTip(tr('关闭链接页面'))
+        close.setAccessibleName(tr('关闭链接页面'))
         close.clicked.connect(lambda: _close_page(tabs, page))
         tabs.tabBar().setTabButton(index, QTabBar.ButtonPosition.RightSide, close)
         tabs.setCurrentWidget(page)

@@ -26,6 +26,8 @@ def join(plans):
         result["executors"].update(
             {names[n]: v for n, v in plan.get("executors", {}).items()}
         )
+        if plan.get('resources'):
+            result.setdefault('resources', {}).update({names[n]: v for n, v in plan['resources'].items()})
         result["edges"].extend((names[a], names[b]) for a, b in plan["edges"])
         for view in plan.get("views", []):
             result["views"].append(
@@ -89,6 +91,8 @@ def compile_plugin(name, body, args, ctx):
 
 def compile_document(text, ctx):
     """One scanner shields all code fences; plugins use the registry."""
+    from .node_resources import split_resources
+    text, resources = split_resources(text)
     parts, prose, title = [], [], ""
 
     def flush():
@@ -155,7 +159,13 @@ def compile_document(text, ctx):
             prose.append(lines[i])
         i += 1
     flush()
-    return join(parts)
+    result = join(parts)
+    if resources:
+        for node, _ in result['steps']:
+            existing = result.setdefault('resources', {}).get(node, [])
+            from core.execution.resources import normalize_requests
+            result['resources'][node] = normalize_requests([*resources, *existing])
+    return result
 
 
 def render_plan(plan, ctx):

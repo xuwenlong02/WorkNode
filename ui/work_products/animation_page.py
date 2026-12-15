@@ -1,4 +1,5 @@
 """Feature explanations: project-owned video jobs, provider usage and native playback."""
+from ui.i18n import tr
 import json
 import os
 from pathlib import Path
@@ -6,14 +7,14 @@ from pathlib import Path
 from PyQt6 import sip
 from PyQt6.QtCore import Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtWidgets import (QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+from ui.widgets.qt import (QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton, QSpinBox, QSplitter,
     QTabWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core.handdraw import jobs, runtime
 from ui.components.ai_assistant import AIAssistant
 from ui.components.video_player import VideoPlayer
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.work_products.ai_runner import ProductsAIRunner
 from ui.work_products.ai_requests import ensure_ai_output, prune_ai_outputs, run_document_ai, sync_assistant_choices
 from utils.async_worker import run_cpu
@@ -47,55 +48,55 @@ class AnimationPage(QWidget):
         form = QFormLayout()
         self.feature = QComboBox()
         self.feature.setEditable(True)
-        self.feature.setPlaceholderText('选择项目功能点，或直接填写主题')
+        self.feature.setPlaceholderText(tr('选择项目功能点，或直接填写主题'))
         self.feature.currentIndexChanged.connect(self._feature_changed)
-        form.addRow('讲解功能', self.feature)
+        form.addRow(tr('讲解功能'), self.feature)
         self.duration = QSpinBox()
         self.duration.setRange(10, 600)
         self.duration.setValue(60)
         self.duration.setSuffix(' 秒左右')
-        form.addRow('目标时长', self.duration)
+        form.addRow(tr('目标时长'), self.duration)
         self.orientation = QComboBox()
         self.orientation.addItems(['横屏 · 功能演示', '竖屏 · 短视频'])
-        form.addRow('画面比例', self.orientation)
+        form.addRow(tr('画面比例'), self.orientation)
         self.voice = QComboBox()
-        self.voice.addItem('系统中文配音（Windows 离线）', 'system')
-        self.voice.addItem('使用已有配音后端 / 现成旁白', 'configured')
+        self.voice.addItem(tr('系统中文配音（Windows 离线）'), 'system')
+        self.voice.addItem(tr('使用已有配音后端 / 现成旁白'), 'configured')
         if os.name != 'nt':
             self.voice.setCurrentIndex(1)
-        form.addRow('旁白', self.voice)
+        form.addRow(tr('旁白'), self.voice)
         controls.addLayout(form)
         self.instructions = QPlainTextEdit()
-        self.instructions.setPlaceholderText('用几句话说明要讲什么、面向谁，以及希望强调的操作或原理。也可粘贴完整内容。')
+        self.instructions.setPlaceholderText(tr('用几句话说明要讲什么、面向谁，以及希望强调的操作或原理。也可粘贴完整内容。'))
         self.instructions.setMinimumHeight(80)
         self.instructions.setMaximumHeight(150)
         controls.addWidget(self.instructions)
         row = QHBoxLayout()
-        reference = QPushButton('添加参考资料…')
+        reference = QPushButton(tr('添加参考资料…'))
         reference.clicked.connect(self._choose_references)
         row.addWidget(reference)
-        self.generate_button = QPushButton('🤖 AI 协助 · 生成动画')
-        self.generate_button.setToolTip('使用本项目 AI 协助的服务、模型和权限配置；发送后自动准备缺少的渲染依赖。')
+        self.generate_button = QPushButton(tr('🤖 AI 协助 · 生成动画'))
+        self.generate_button.setToolTip(tr('使用本项目 AI 协助的服务、模型和权限配置；发送后自动准备缺少的渲染依赖。'))
         self.generate_button.clicked.connect(self.generate)
         row.addWidget(self.generate_button)
-        self.stop_button = QPushButton('停止制作')
-        self.stop_button.setToolTip('有制作任务或等待环境准备的任务时可停止')
+        self.stop_button = QPushButton(tr('停止制作'))
+        self.stop_button.setToolTip(tr('有制作任务或等待环境准备的任务时可停止'))
         self.stop_button.clicked.connect(self._stop)
         row.addWidget(self.stop_button)
         controls.addLayout(row)
-        self.environment_label = QLabel('首次使用请准备生成环境。')
+        self.environment_label = QLabel(tr('首次使用请准备生成环境。'))
         self.environment_label.setWordWrap(True)
         controls.addWidget(self.environment_label)
         row = QHBoxLayout()
-        self.setup_button = QPushButton('准备生成环境')
-        self.setup_button.setToolTip('下载固定版本的原库、独立 Python 依赖及 FFmpeg；不改动 WorkNode 的 Python 环境。')
+        self.setup_button = QPushButton(tr('准备生成环境'))
+        self.setup_button.setToolTip(tr('下载固定版本的原库、独立 Python 依赖及 FFmpeg；不改动 WorkNode 的 Python 环境。'))
         self.setup_button.clicked.connect(self.prepare_environment)
         row.addWidget(self.setup_button)
-        self.check_button = QPushButton('检查环境')
+        self.check_button = QPushButton(tr('检查环境'))
         self.check_button.clicked.connect(self.check_environment)
         row.addWidget(self.check_button)
         controls.addLayout(row)
-        controls.addWidget(QLabel('本项目的动画讲解'))
+        controls.addWidget(QLabel(tr('本项目的动画讲解')))
         self.job_list = QListWidget()
         self.job_list.setMinimumHeight(75)
         self.job_list.currentItemChanged.connect(self._job_selected)
@@ -110,37 +111,37 @@ class AnimationPage(QWidget):
         player_layout.addWidget(self.video_player, 1)
         row = QHBoxLayout()
         row.addStretch()
-        export = QPushButton('导出成片…')
+        export = QPushButton(tr('导出成片…'))
         export.clicked.connect(self._export)
         row.addWidget(export)
-        folder = QPushButton('打开制作目录')
+        folder = QPushButton(tr('打开制作目录'))
         folder.clicked.connect(self._open_folder)
         row.addWidget(folder)
         player_layout.addLayout(row)
-        self.tabs.addTab(player_page, '视频播放')
+        self.tabs.addTab(player_page, tr('视频播放'))
         self.request_preview = QPlainTextEdit()
         self.request_preview.setReadOnly(True)
-        self.tabs.addTab(self.request_preview, '任务与制作记录')
+        self.tabs.addTab(self.request_preview, tr('任务与制作记录'))
         usage_page = QWidget()
         usage_layout = QVBoxLayout(usage_page)
         self.usage_table = QTableWidget(0, 8)
-        self.usage_table.setHorizontalHeaderLabels(['来源', '模型', '阶段', '输入', '输出', '缓存读', '缓存写', '费用 USD'])
+        self.usage_table.setHorizontalHeaderLabels([tr('来源'), tr('模型'), tr('阶段'), tr('输入'), tr('输出'), tr('缓存读'), tr('缓存写'), tr('费用 USD')])
         self.usage_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         usage_layout.addWidget(self.usage_table)
-        usage_layout.addWidget(QLabel('只统计服务实际返回的用量。部分生图、配音服务不提供 token 或费用，不能视为免费。'))
-        self.tabs.addTab(usage_page, 'Token 消耗明细')
+        usage_layout.addWidget(QLabel(tr('只统计服务实际返回的用量。部分生图、配音服务不提供 token 或费用，不能视为免费。')))
+        self.tabs.addTab(usage_page, tr('Token 消耗明细'))
         splitter.addWidget(self.tabs)
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 2)
         splitter.setSizes([390, 850])
-        self.usage_label = QLabel('本次任务：用量尚未报告')
-        self.project_usage_label = QLabel('本项目动画累计：用量尚未报告')
-        self.usage_note = QLabel('脚本、分镜与生图可能分多次调用；服务上报后更新。未返回的额外生图/配音消耗不包含在已报告总数中。')
+        self.usage_label = QLabel(tr('本次任务：用量尚未报告'))
+        self.project_usage_label = QLabel(tr('本项目动画累计：用量尚未报告'))
+        self.usage_note = QLabel(tr('脚本、分镜与生图可能分多次调用；服务上报后更新。未返回的额外生图/配音消耗不包含在已报告总数中。'))
         self.usage_note.setWordWrap(True)
         for widget in (self.usage_label, self.project_usage_label, self.usage_note):
             widget.setWordWrap(True)
             layout.addWidget(widget)
-        self.status = QLabel('选择一个功能点或填写讲解内容，然后生成。')
+        self.status = QLabel(tr('选择一个功能点或填写讲解内容，然后生成。'))
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
         self.ai_assistant = AIAssistant(self)
@@ -184,7 +185,7 @@ class AnimationPage(QWidget):
         self.instructions.clear()
         self.feature.blockSignals(True)
         self.feature.clear()
-        self.feature.addItem('自定义讲解主题', '')
+        self.feature.addItem(tr('自定义讲解主题'), '')
         try:
             for title, content in jobs.feature_choices(project_dir):
                 self.feature.addItem(title, content)
@@ -204,7 +205,7 @@ class AnimationPage(QWidget):
         self.feature.setToolTip(self.feature.currentData() or '也可直接输入要讲解的功能名称')
 
     def _choose_references(self):
-        files, _ = QFileDialog.getOpenFileNames(self, '选择讲解参考资料', self._project_dir)
+        files, _ = QFileDialog.getOpenFileNames(self, tr('选择讲解参考资料'), self._project_dir)
         if files:
             self.instructions.appendPlainText('\n参考资料（只读）：\n' + '\n'.join(files))
 
@@ -444,7 +445,7 @@ class AnimationPage(QWidget):
         if not self._selected_job or not runtime.video_path(self._selected_job).is_file():
             self._report('请先生成并选择一条视频。')
             return
-        target, _ = QFileDialog.getSaveFileName(self, '导出动画讲解', str(Path(self._project_dir) / '动画讲解.mp4'), 'MP4 视频 (*.mp4)')
+        target, _ = QFileDialog.getSaveFileName(self, tr('导出动画讲解'), str(Path(self._project_dir) / '动画讲解.mp4'), 'MP4 视频 (*.mp4)')
         if target:
             import shutil
             try:

@@ -11,7 +11,7 @@ from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QListWidgetItem
 from core.documents.template_outputs import default_output_dir
-from ui.components.checkable_file_list import CheckableFileList
+from ui.widgets.checkable_file_list import CheckableFileList
 from ui.work_products.doc_page import DocPageWidget
 from ui.work_products.code_map_page import CodeMapPage
 from ui.work_products.artifacts_page import ArtifactsPage

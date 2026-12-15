@@ -76,7 +76,7 @@ def main() -> int:
         PAGE_ORDER,
     )
     from ui.main_window import MainWindow
-    from ui import theme as theme_mod
+    from ui.widgets import theme as theme_mod
 
     app = QApplication([])
 
@@ -92,8 +92,8 @@ def main() -> int:
     check("1a objectName navSidebar / menu_list = leftNav",
           sb.objectName() == "navSidebar"
           and sb.menu_list.objectName() == "leftNav")
-    check("1b 7 项且顺序 = PAGE_ORDER（含设备管理和开发助手）",
-          sb.menu_list.count() == 7
+    check("1b 四个固定入口且顺序 = PAGE_ORDER",
+          sb.menu_list.count() == 4
           and [sb.menu_list.item(i).data(Qt.ItemDataRole.UserRole)
                for i in range(len(PAGE_ORDER))] == PAGE_ORDER)
     check("1c 提案定值常量",
@@ -107,7 +107,7 @@ def main() -> int:
           all(sb.menu_list.item(i).text() == NAV_ITEMS[i][1] for i in range(len(PAGE_ORDER)))
           and all(sb.menu_list.item(i).toolTip() == "" for i in range(len(PAGE_ORDER))))
     check("1f emoji 与工具栏同套", [e for _k, _n, e in NAV_ITEMS]
-          == ["🚀", "📦", "📚", "🧩", "📱", "🛠️", "⚙️"])
+          == ["📝", "📂", "🧩", "⚙️"])
     check("1g 折叠按钮初态 ◀ 收起 + NoFocus（点击不抢列表选中）",
           sb._fold_btn.text() == "◀ 收起"
           and sb._fold_btn.focusPolicy() == Qt.FocusPolicy.NoFocus)
@@ -144,19 +144,19 @@ def main() -> int:
 
     # ══════════════════ 3. 每页偏好内存 ══════════════════
     sb2 = NavSidebar()
-    sb2.set_page("products")
+    sb2.set_page("files")
     sb2.toggle()
     check("3a toggle 只翻当前页（products）",
-          sb2.page_prefs() == {"products": True}
-          and sb2.is_collapsed() and sb2.current_key() == "products")
+          sb2.page_prefs() == {"files": True}
+          and sb2.is_collapsed() and sb2.current_key() == "files")
     sb2.set_page("start")
     check("3b 切回 start 仍展开（每页各自记忆）",
           sb2.is_collapsed() is False and sb2.desired_width() == 180)
     sb3 = NavSidebar()
-    sb3.set_page_prefs({"products": True, "bad_key": True, "start": "x",
+    sb3.set_page_prefs({"files": True, "bad_key": True, "start": "x",
                         "settings": False})
     check("3c set_page_prefs 剔非法键 + bool 归一",
-          sb3.page_prefs() == {"products": True, "start": True, "settings": False})
+          sb3.page_prefs() == {"files": True, "start": True, "settings": False})
     sb3.set_expanded_width(50)
     check("3d expanded_width 钳制下限 120", sb3.expanded_width() == 120)
     sb3.set_expanded_width(999)
@@ -169,17 +169,17 @@ def main() -> int:
     # ══════════════════ 4. 信号契约 ══════════════════
     sb4 = NavSidebar()
     c4, h4 = signals_recorder(sb4)
-    sb4.set_page("products")  # 同为展开 → 有效态没翻 → 不发
+    sb4.set_page("files")  # 同为展开 → 有效态没翻 → 不发
     check("4a 同态切页不发 collapsed_changed", c4 == [] and h4 == [])
     sb4.toggle()             # products 折叠 → 发 True
     sb4.set_page("start")    # 折叠页 → 展开页 → 翻转 → 发 False
     check("4b 切页有效态翻转发 collapsed_changed",
           c4 == [True, False], c4)
-    sb4.set_page("products")
+    sb4.set_page("files")
     sb4.set_page("settings")   # products 折叠 → settings 展开：翻转发；再切 products 又翻
     check("4c 往返切页各发一次", len(c4) == 4, c4)
-    sb4.set_page("products")
-    sb4.set_page("products")  # 同键 no-op
+    sb4.set_page("files")
+    sb4.set_page("files")  # 同键 no-op
     check("4d 同键 set_page no-op", len(c4) == 5, c4)
 
     # ══════════════════ 5. 悬停临时展开（直调 handle，离屏确定性） ══════════════════
@@ -190,7 +190,7 @@ def main() -> int:
     check("5a enter → 临时展开（视觉还原但偏好不变）",
           sb5.is_temp_expanded() and sb5.is_effectively_expanded()
           and sb5.page_prefs() == {"start": True}
-          and sb5.menu_list.item(0).text() == "开始工作"
+          and sb5.menu_list.item(0).text() == "工作台"
           and h5 == [True])
     check("5b 临时展开宽度约束解除（120~300）",
           sb5.minimumWidth() == 120 and sb5.maximumWidth() == 300)
@@ -209,7 +209,7 @@ def main() -> int:
           sb5.is_temp_expanded() is False and sb5.is_collapsed()
           and h5 == [True, False] and c5 == [True]
           and sb5.desired_width() == 56
-          and sb5.menu_list.item(0).text() == "🚀")
+          and sb5.menu_list.item(0).text() == "📝")
     sb5._retract()   # 幂等：已收回再收不炸不发
     check("5g 收回幂等", h5 == [True, False])
     check("5h 悬停全程偏好零写入", sb5.page_prefs() == {"start": True})
@@ -380,7 +380,7 @@ def main() -> int:
           and h8 == [True, False])
     sb8.underMouse = lambda: True
     sb8._handle_enter()                       # settings 折叠页再临时展开
-    sb8.set_page("products")                   # 切到展开页：临时态结束、真展开
+    sb8.set_page("files")                   # 切到展开页：临时态结束、真展开
     check("8c 临时展开中切展开页：定时器停、真展开（默认记忆宽 180）、偏好零变化",
           sb8.is_temp_expanded() is False
           and not sb8._retract_timer.isActive()
@@ -419,15 +419,15 @@ def main() -> int:
         w._restore_nav_prefs()
         return w
 
-    w5 = restore_with(json.dumps({"collapsed": {"products": True},
+    w5 = restore_with(json.dumps({"collapsed": {"files": True},
                                   "expanded_width": 240}))
     # offscreen resizeDocks 不生效（dock 实际宽≠240）——桩成记忆宽，切页发射引发
     # 的宿主吸收才幂等；真机上 resizeDocks 已真把 dock 摆到 240，同一语义
     w5.dock_nav.width = lambda: 240
     check("9b 偏好恢复：products 折叠 + 记忆宽 240",
-          w5.nav_sidebar.page_prefs() == {"products": True}
+          w5.nav_sidebar.page_prefs() == {"files": True}
           and w5.nav_sidebar.expanded_width() == 240)
-    w5.nav_sidebar.set_page("products")
+    w5.nav_sidebar.set_page("files")
     check("9c 折叠偏好页 desired 56 / 展开页 desired 240",
           w5.nav_sidebar.desired_width() == 56)
     w5.nav_sidebar.set_page("start")
@@ -453,7 +453,7 @@ def main() -> int:
           and "◀ 收起导航" in src)
     check("10b 整栏显隐无快捷键（原 nav_toggle.setShortcut 已删）",
           "nav_toggle.setShortcut" not in src
-          and 'nav_toggle.setText("切换左侧导航栏")' in src
+          and 'bind(nav_toggle, "切换左侧导航栏")' in src
           and "self.dock_nav.toggleViewAction()" in src)
     check("10c _on_menu_changed 接 _apply_nav_page_state",
           "_apply_nav_page_state(index)" in _func_body(src, "_on_menu_changed"))

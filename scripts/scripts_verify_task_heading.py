@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # GBK 控制台编码不了 📋 等输出里的符号（仓库既有约定，见其他 verify 脚本）
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 
 
 def build():

@@ -338,7 +338,7 @@ with open(os.path.join(_ROOT, "ui", "components", "plugin_insert_dialog.py"),
     dlg_src = f.read()
 check("D5 零 QWebEngine 依赖；markdown_preview 只在 _default_preview 内惰性 import",
       "QWebEngine" not in dlg_src
-      and "from ui.markdown_preview" not in dlg_src.split("def _default_preview")[0])
+      and "from ui.widgets.markdown_preview" not in dlg_src.split("def _default_preview")[0])
 check("D5b preview_factory 注入点存在（构造参数 + 渲染页惰性创建标记）",
       "preview_factory" in dlg_src and "self._render_page = None" in dlg_src)
 

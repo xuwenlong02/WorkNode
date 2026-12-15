@@ -16,8 +16,9 @@ archify CLI 产出的交互图是**自包含 HTML**（内联 js/css、无外部�
 
 from __future__ import annotations
 
+from ui.i18n import tr
 from PyQt6.QtCore import Qt, QUrl
-from PyQt6.QtWidgets import QVBoxLayout, QWidget
+from ui.widgets.qt import QVBoxLayout, QWidget
 from PyQt6.QtWebEngineWidgets import QWebEnginePage, QWebEngineProfile, QWebEngineView
 
 
@@ -26,7 +27,7 @@ class ArchifyViewerWindow(QWidget):
 
     def __init__(self):
         super().__init__(None)
-        self.setWindowTitle("🖼 交互图 — archify")
+        self.setWindowTitle(tr("🖼 交互图 — archify"))
         self.setWindowFlag(Qt.WindowType.Window)
         self.resize(1200, 800)
 

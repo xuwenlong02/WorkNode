@@ -1,9 +1,11 @@
 import { FreeOperationType, HistoryService, TransformData } from '@flowgram.ai/free-layout-editor';
 import { layoutPositions } from './dagre_layout';
 
-function layoutValue(ctx, direction) {
+function layoutValue(ctx, direction, feedback) {
   const nodes = ctx.document.getAllNodes();
-  const positions = layoutPositions(ctx.document.toJSON(),direction);
+  const document = ctx.document.toJSON();
+  if (feedback) document.edges = document.edges.filter(edge => edge.data?.style !== '-.->');
+  const positions = layoutPositions(document,direction);
   const oldValue = nodes.map(node=>{
     const {x,y} = node.getData(TransformData).position;
     return {x,y};
@@ -12,11 +14,11 @@ function layoutValue(ctx, direction) {
   return {ids:nodes.map(node=>node.id),oldValue,value};
 }
 
-export function autoLayoutCanvas(ctx, direction) {
-  ctx.get(HistoryService).pushOperation({type:FreeOperationType.dragNodes,value:layoutValue(ctx,direction)});
+export function autoLayoutCanvas(ctx, direction, feedback=false) {
+  ctx.get(HistoryService).pushOperation({type:FreeOperationType.dragNodes,value:layoutValue(ctx,direction,feedback)});
 }
 
-export function changeCanvasDirection(ctx, oldDirection, direction, applyDirection) {
+export function changeCanvasDirection(ctx, oldDirection, direction, applyDirection, feedback=false) {
   const history=ctx.get(HistoryService),type='worknode-change-direction';
   if(!history.operationRegistry.getOperationMeta(type)) {
     const positions=history.operationRegistry.getOperationMeta(FreeOperationType.dragNodes);
@@ -33,5 +35,5 @@ export function changeCanvasDirection(ctx, oldDirection, direction, applyDirecti
       getLabel:()=> '切换布局方向',
     });
   }
-  history.pushOperation({type,value:{...layoutValue(ctx,direction),oldDirection,direction}});
+  history.pushOperation({type,value:{...layoutValue(ctx,direction,feedback),oldDirection,direction}});
 }

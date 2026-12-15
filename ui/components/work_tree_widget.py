@@ -1,6 +1,6 @@
 """工作树组件 — QTreeView + QStandardItemModel 实现"""
 
-from PyQt6.QtWidgets import QTreeView, QAbstractItemView
+from ui.widgets.qt import QTreeView, QAbstractItemView
 from PyQt6.QtCore import Qt, QModelIndex, pyqtSignal
 from PyQt6.QtGui import QStandardItemModel, QStandardItem
 
@@ -26,6 +26,7 @@ class WorkTreeWidget(QTreeView):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setProperty('widgetRole', 'hierarchy')
         self.setHeaderHidden(True)
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._model = QStandardItemModel()

@@ -213,7 +213,7 @@ def shadow(math):
 
     def test_dependency_ui_filters_gaps_colors_and_global_icons(self):
         from PyQt6.QtWidgets import QApplication, QPushButton
-        from ui.theme import apply_theme, THEMES
+        from ui.widgets.theme import apply_theme, THEMES
         from ui.components.codegraph_browser import CodeGraphBrowser
         from scripts.scripts_verify_codegraph_scope import synchronous
         app = QApplication.instance() or QApplication([])

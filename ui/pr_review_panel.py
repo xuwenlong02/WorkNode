@@ -7,18 +7,19 @@
 4. 评论状态判断：cpf-manager 的评论，如果有用户回复表示已解决，没有则表示未解决
 """
 
+from ui.i18n import tr
 import os
 import threading
 from typing import Optional
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QWidget, QVBoxLayout, QHBoxLayout, QComboBox,
     QPushButton, QLabel, QTextEdit, QMessageBox,
 )
 
 from config.settings import load_settings, save_settings
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.document_links import bind_preview_links
 from core.integrations.gitcode_api import _get_client
 from core.ai_module import run_claude
@@ -52,10 +53,10 @@ class PRReviewPanel(QWidget):
         layout.setContentsMargins(12, 12, 12, 12)
 
         # ---- 1. AI 提示词输入框 ----
-        layout.addWidget(QLabel("AI 提示词:"))
+        layout.addWidget(QLabel(tr("AI 提示词:")))
         self.ai_prompt = QTextEdit()
         self.ai_prompt.setPlaceholderText(
-            "请输入 AI 提示词，用于批量解决 PR 评论..."
+            tr("请输入 AI 提示词，用于批量解决 PR 评论...")
         )
         self.ai_prompt.setMaximumHeight(80)
         # 加载保存的提示词
@@ -68,20 +69,20 @@ class PRReviewPanel(QWidget):
         action_layout = QHBoxLayout()
         action_layout.setSpacing(8)
 
-        action_layout.addWidget(QLabel("选择 PR:"))
+        action_layout.addWidget(QLabel(tr("选择 PR:")))
         self.pr_combo = QComboBox()
         self.pr_combo.setMinimumWidth(300)
-        self.pr_combo.setPlaceholderText("选择要检视的 PR...")
+        self.pr_combo.setPlaceholderText(tr("选择要检视的 PR..."))
         self.pr_combo.currentIndexChanged.connect(self._on_pr_selected)
         action_layout.addWidget(self.pr_combo, 1)
 
-        self.refresh_pr_btn = QPushButton("🔄 更新")
-        self.refresh_pr_btn.setToolTip("重新加载 PR 列表")
+        self.refresh_pr_btn = QPushButton(tr("🔄 更新"))
+        self.refresh_pr_btn.setToolTip(tr("重新加载 PR 列表"))
         self.refresh_pr_btn.clicked.connect(self._on_refresh_pr)
         action_layout.addWidget(self.refresh_pr_btn)
 
-        self.batch_solve_btn = QPushButton("🤖 批量解决")
-        self.batch_solve_btn.setToolTip("使用 AI 批量解决未回复的评论")
+        self.batch_solve_btn = QPushButton(tr("🤖 批量解决"))
+        self.batch_solve_btn.setToolTip(tr("使用 AI 批量解决未回复的评论"))
         self.batch_solve_btn.clicked.connect(self._on_batch_solve)
         action_layout.addWidget(self.batch_solve_btn)
         from ui.components.specification_card import specification_checkbox
@@ -92,19 +93,19 @@ class PRReviewPanel(QWidget):
         layout.addLayout(action_layout)
 
         # ---- 3. 状态标签 ----
-        self.status_label = QLabel("请选择项目并选择 PR")
+        self.status_label = QLabel(tr("请选择项目并选择 PR"))
         self.status_label.setStyleSheet("color: #7f8c8d;")
         layout.addWidget(self.status_label)
 
         # ---- 4. MarkdownPreview 显示评论 ----
-        layout.addWidget(QLabel("PR 评论:"))
+        layout.addWidget(QLabel(tr("PR 评论:")))
         self.comment_preview = MarkdownPreview()
         bind_preview_links(self.comment_preview)
         self.comment_preview.set_project_path("")
         layout.addWidget(self.comment_preview, 1)
 
         # 窗口过小/过宽时包进垂直滚动区：控件高度不被动拉伸/压扁，过小出垂直滚动条
-        from ui.components.scroll_wrap import wrap_scroll
+        from ui.widgets.scroll_wrap import wrap_scroll
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(wrap_scroll(content), 1)
@@ -136,19 +137,19 @@ class PRReviewPanel(QWidget):
         self._comments = []
         self.pr_combo.clear()
         self.comment_preview.set_markdown("*请选择 PR 查看评论*")
-        self.status_label.setText("请选择项目并选择 PR")
+        self.status_label.setText(tr("请选择项目并选择 PR"))
 
     def _on_refresh_pr(self) -> None:
         """刷新 PR 列表"""
         if not self._current_project:
-            self.status_label.setText("请先选择项目")
+            self.status_label.setText(tr("请先选择项目"))
             return
         # 发出信号通知外部重新加载 PR 列表
         self.log_signal.emit(f"刷新项目 '{self._current_project}' 的 PR 列表\n")
         # 这里可以通过信号通知 WorkProductsPanel 重新加载
         # 暂时先清空，等待外部重新设置
         self.pr_combo.clear()
-        self.status_label.setText("PR 列表已刷新，请重新选择项目")
+        self.status_label.setText(tr("PR 列表已刷新，请重新选择项目"))
 
     def _load_prompt(self) -> None:
         """从配置文件加载 AI 提示词"""
@@ -299,23 +300,23 @@ class PRReviewPanel(QWidget):
     def _on_batch_solve(self) -> None:
         """批量解决未解决的评论"""
         if not self._comments:
-            QMessageBox.information(self, "提示", "当前没有评论需要解决")
+            QMessageBox.information(self, tr("提示"), tr("当前没有评论需要解决"))
             return
 
         unresolved = [c for c in self._comments if not c.get("replies")]
         if not unresolved:
-            QMessageBox.information(self, "提示", "所有评论都已解决")
+            QMessageBox.information(self, tr("提示"), tr("所有评论都已解决"))
             return
 
         prompt = self.ai_prompt.toPlainText().strip()
         if not prompt:
-            QMessageBox.information(self, "提示", "请输入 AI 提示词")
+            QMessageBox.information(self, tr("提示"), tr("请输入 AI 提示词"))
             return
 
         # 获取当前选中的 PR
         pr_data = self.pr_combo.currentData()
         if not pr_data:
-            QMessageBox.information(self, "提示", "请先选择 PR")
+            QMessageBox.information(self, tr("提示"), tr("请先选择 PR"))
             return
 
         self.log_signal.emit(f"开始批量解决 {len(unresolved)} 条未解决评论...\n")

@@ -32,5 +32,5 @@ def analysis_markdown(project_dir: str, qid: str) -> str:
     return sync_note + '\n\n' + body
 
 def analysis_html(project_dir: str, qid: str) -> str:
-    from ui.markdown_preview import _ask_md_html
+    from ui.widgets.markdown_preview import _ask_md_html
     return _ask_md_html(analysis_markdown(project_dir, qid))

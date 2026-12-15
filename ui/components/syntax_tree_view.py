@@ -17,11 +17,12 @@
 """
 from __future__ import annotations
 
+from ui.i18n import tr
 import math
 
 from PyQt6.QtCore import Qt, QPointF, QRectF
 from PyQt6.QtGui import QColor, QPen, QBrush, QPainter, QFont, QPainterPath
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QGraphicsView, QGraphicsScene, QGraphicsItem, QGraphicsPathItem,
     QGraphicsTextItem,
 )
@@ -373,16 +374,16 @@ def build_syntax_view(parent=None) -> tuple["SyntaxTreeView", object]:
 
     返回 ``(view, host.signals_stub)`` —— 当前 host 即一个简单容器（模式下拉 + 视图）。
     """
-    from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QComboBox, QLabel
+    from ui.widgets.qt import QWidget, QVBoxLayout, QHBoxLayout, QComboBox, QLabel
 
     host = QWidget(parent)
     v = QVBoxLayout(host)
     v.setContentsMargins(4, 4, 4, 4)
     bar = QHBoxLayout()
-    bar.addWidget(QLabel("显示："))
+    bar.addWidget(QLabel(tr("显示：")))
     mode = QComboBox()
-    mode.addItem("AST（抽象语法树，命名节点）", "ast")
-    mode.addItem("CST（具体语法树，含匿名）", "cst")
+    mode.addItem(tr("AST（抽象语法树，命名节点）"), "ast")
+    mode.addItem(tr("CST（具体语法树，含匿名）"), "cst")
     bar.addWidget(mode)
     bar.addStretch()
     v.addLayout(bar)

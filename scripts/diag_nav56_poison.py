@@ -53,7 +53,7 @@ def _build_and_show(seconds: float, after_show=None, save: bool = False) -> None
     app = QApplication.instance()
     assert app is not None
     import ui.main_window as mw_mod
-    from ui.theme import apply_theme, current_theme_name
+    from ui.widgets.theme import apply_theme, current_theme_name
 
     apply_theme(app, current_theme_name(app), persist=False)
     orig = mw_mod.MainWindow._layout_settings

@@ -40,7 +40,7 @@ os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # WebEngine import 顺序契约：QtWebEngineWidgets 须先于 QApplication import。
 # 本脚本全部走 FakePreview 桩（不实例化真 WebEngine），import 只为满足顺序。
-import ui.markdown_preview  # noqa: F401
+import ui.widgets.markdown_preview  # noqa: F401
 
 from PyQt6.QtCore import Qt, pyqtSignal  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QPushButton, QTabWidget, QWidget  # noqa: E402

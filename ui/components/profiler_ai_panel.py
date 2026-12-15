@@ -1,6 +1,7 @@
 """Explicit, cancellable AI analysis with a native Markdown report viewer."""
 from __future__ import annotations
 
+from ui.i18n import tr
 import copy
 import json
 from pathlib import Path
@@ -9,7 +10,7 @@ import uuid
 
 from PyQt6.QtCore import QObject, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                             QPlainTextEdit, QTextBrowser, QFileDialog, QDialog)
 
 from core.profiling.ai_report import (MAX_REPORT_BYTES, analysis_config, analysis_prompt,
@@ -66,31 +67,31 @@ class ProfilerAIWidget(QWidget):
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
-        note = QLabel('AI 分析当前记录的摘要、诊断与时间线，沿用项目 AI 配置；点击后才发送证据。'
-                      '二进制 Trace 不发送，缺少堆或竞争检测数据时会明确说明。')
+        note = QLabel(tr('AI 分析当前记录的摘要、诊断与时间线，沿用项目 AI 配置；点击后才发送证据。'
+                      '二进制 Trace 不发送，缺少堆或竞争检测数据时会明确说明。'))
         note.setWordWrap(True)
         layout.addWidget(note)
         self.question = QPlainTextEdit()
-        self.question.setPlaceholderText('希望重点分析的问题（可选），如：频繁页面切换后的内存增长')
+        self.question.setPlaceholderText(tr('希望重点分析的问题（可选），如：频繁页面切换后的内存增长'))
         self.question.setMaximumHeight(80)
         layout.addWidget(self.question)
         row = QHBoxLayout()
-        self.analyze_button = QPushButton('AI 分析')
+        self.analyze_button = QPushButton(tr('AI 分析'))
         self.analyze_button.clicked.connect(self.analyze)
-        self.stop_button = QPushButton('停止')
+        self.stop_button = QPushButton(tr('停止'))
         self.stop_button.clicked.connect(self.cancel)
-        self.evidence_button = QPushButton('查看证据')
+        self.evidence_button = QPushButton(tr('查看证据'))
         self.evidence_button.clicked.connect(self.show_evidence)
-        self.open_button = QPushButton('打开报告')
+        self.open_button = QPushButton(tr('打开报告'))
         self.open_button.clicked.connect(self.open_report)
-        self.export_button = QPushButton('导出 Markdown')
+        self.export_button = QPushButton(tr('导出 Markdown'))
         self.export_button.clicked.connect(self.export_report)
         for button in (self.analyze_button, self.stop_button, self.evidence_button,
                        self.open_button, self.export_button):
             row.addWidget(button)
         row.addStretch(1)
         layout.addLayout(row)
-        self.status = QLabel('选择记录后可运行 AI 分析')
+        self.status = QLabel(tr('选择记录后可运行 AI 分析'))
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
@@ -134,7 +135,7 @@ class ProfilerAIWidget(QWidget):
         self._markdown, self._evidence = '', None
         self._saved_report = False
         self.viewer.clear()
-        self.status.setText('点击 AI 分析，仅发送当前记录的有界证据' if new_id else '选择记录后可运行 AI 分析')
+        self.status.setText(tr('点击 AI 分析，仅发送当前记录的有界证据') if new_id else tr('选择记录后可运行 AI 分析'))
         if workspace and new_id:
             try:
                 self._markdown, self._evidence, warning = load_report(workspace, new_id)
@@ -161,7 +162,7 @@ class ProfilerAIWidget(QWidget):
         self._evidence = None
         self._saved_report = False
         self.viewer.clear()
-        self.status.setText('正在核实原始哈希并准备 AI 证据…')
+        self.status.setText(tr('正在核实原始哈希并准备 AI 证据…'))
         self._update_buttons()
 
         def prepare():
@@ -193,7 +194,7 @@ class ProfilerAIWidget(QWidget):
             return
         self._evidence = evidence
         self._run['started'] = True
-        self.status.setText('AI 正在分析；报告中的 E 行号可在“查看证据”中核对')
+        self.status.setText(tr('AI 正在分析；报告中的 E 行号可在“查看证据”中核对'))
         self._update_buttons()
         try:
             runner = self._runner
@@ -219,7 +220,7 @@ class ProfilerAIWidget(QWidget):
         candidate = run['result'] or '\n\n'.join(run['assistant'])
         if len(candidate.encode('utf8')) > MAX_REPORT_BYTES:
             self.cancel()
-            self.status.setText('AI 输出超过 256 KiB 上限，已停止；已有内容保留在界面。')
+            self.status.setText(tr('AI 输出超过 256 KiB 上限，已停止；已有内容保留在界面。'))
             return
         self._markdown = candidate
         if not self._render_timer.isActive():
@@ -247,7 +248,7 @@ class ProfilerAIWidget(QWidget):
             try:
                 path = save_report(run['workspace'], run['record_id'], self._markdown, self._evidence)
                 self._saved_report = True
-                self.status.setText('分析完成，Markdown 与证据已保存到此记录目录')
+                self.status.setText(tr('分析完成，Markdown 与证据已保存到此记录目录'))
                 self.report_saved.emit(str(path))
             except Exception as exc:
                 self.status.setText('报告已显示，但保存失败：' + str(exc))
@@ -275,7 +276,7 @@ class ProfilerAIWidget(QWidget):
             # stop_claude may join an SDK thread, so never run it on the GUI thread.
             self._background(stop)
         self._render()
-        self.status.setText('已停止 AI 分析，迟到的输出不会写入记录')
+        self.status.setText(tr('已停止 AI 分析，迟到的输出不会写入记录'))
         self._update_buttons()
 
     def _release_client(self, run):
@@ -304,7 +305,7 @@ class ProfilerAIWidget(QWidget):
         if self._evidence is None:
             return
         dialog = QDialog(self)
-        dialog.setWindowTitle('AI 分析证据 · E 行号')
+        dialog.setWindowTitle(tr('AI 分析证据 · E 行号'))
         dialog.resize(900, 650)
         layout = QVBoxLayout(dialog)
         view = QPlainTextEdit()
@@ -326,14 +327,14 @@ class ProfilerAIWidget(QWidget):
             if self._saved_report and path and path.is_file():
                 QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
             else:
-                self.status.setText('尚未保存报告，可点击“导出 Markdown”保存界面上的内容')
+                self.status.setText(tr('尚未保存报告，可点击“导出 Markdown”保存界面上的内容'))
         except (ValueError, OSError, RuntimeError) as exc:
             self.status.setText(str(exc))
 
     def export_report(self):
         if not self._markdown:
             return
-        path, _ = QFileDialog.getSaveFileName(self, '导出 AI 性能分析',
+        path, _ = QFileDialog.getSaveFileName(self, tr('导出 AI 性能分析'),
                                              str(Path(self.workspace) / 'profiler-ai-report.md'),
                                              'Markdown (*.md)')
         if path:

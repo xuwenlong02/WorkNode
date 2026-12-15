@@ -60,8 +60,8 @@ def main():
     os.environ.setdefault('QTWEBENGINE_CHROMIUM_FLAGS','--disable-gpu')
     from PyQt6.QtCore import QTimer
     from PyQt6.QtWidgets import QApplication
-    from ui.markdown_preview import MarkdownPreview
-    from ui.theme import apply_theme
+    from ui.widgets.markdown_preview import MarkdownPreview
+    from ui.widgets.theme import apply_theme
     app=QApplication(['flow-routing-qa'])
     apply_theme(app,args.theme,persist=False)
     preview=MarkdownPreview()

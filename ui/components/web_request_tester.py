@@ -13,12 +13,13 @@
 
 from __future__ import annotations
 
+from ui.i18n import tr
 import threading
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
 
 from PyQt6.QtCore import pyqtSignal, QTimer
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QApplication, QCheckBox, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
 )
 
@@ -80,15 +81,15 @@ class WebRequestTester(QWidget):
         self.status.setWordWrap(True)
         row.addWidget(self.status, 1)
         # 复制：结果框里显示的全部文字（勾了「原始响应」就是原始响应）；没有内容时置灰
-        self.copy_btn = QPushButton("📋 复制")
+        self.copy_btn = QPushButton(tr("📋 复制"))
         self.copy_btn.setMinimumHeight(_COPY_BTN_MIN_H)
-        self.copy_btn.setToolTip("把结果里的全部文字复制到剪贴板（勾了「原始响应」就是收到的原始响应）")
+        self.copy_btn.setToolTip(tr("把结果里的全部文字复制到剪贴板（勾了「原始响应」就是收到的原始响应）"))
         self.copy_btn.clicked.connect(self.copy_output)
         self.copy_btn.setEnabled(False)
         row.addWidget(self.copy_btn)
-        self.raw_toggle = QCheckBox("原始响应")
+        self.raw_toggle = QCheckBox(tr("原始响应"))
         self.raw_toggle.setToolTip(
-            "不按解析配置排版，直接显示收到的响应体（排查 select / fields 写错时用）；切换不重发")
+            tr("不按解析配置排版，直接显示收到的响应体（排查 select / fields 写错时用）；切换不重发"))
         self.raw_toggle.setEnabled(False)
         row.addWidget(self.raw_toggle)
         layout.addLayout(row)
@@ -114,12 +115,12 @@ class WebRequestTester(QWidget):
         if not text:
             return False
         QApplication.clipboard().setText(text)
-        self.copy_btn.setText("✅ 已复制")
+        self.copy_btn.setText(tr("✅ 已复制"))
         QTimer.singleShot(_COPY_FEEDBACK_MS, self._restore_copy_button)
         return True
 
     def _restore_copy_button(self) -> None:
-        self.copy_btn.setText("📋 复制")
+        self.copy_btn.setText(tr("📋 复制"))
 
     def start(self, request: WebRequest) -> None:
         """按请求规格发一次（上一轮还在飞就先停掉它）。"""

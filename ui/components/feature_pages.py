@@ -1,6 +1,7 @@
 """Reusable card home and persistent, lazily constructed feature tabs."""
+from ui.i18n import bind, language, tr
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
+from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QPushButton, QTabWidget, QScrollArea, QFrame)
 
 
@@ -18,14 +19,14 @@ class FeaturePages(QWidget):
         header = QHBoxLayout(self.header)
         header.setContentsMargins(16, 12, 16, 12)
         header.setSpacing(14)
-        self.back_button = QPushButton('← 返回首页')
+        self.back_button = bind(QPushButton(), '← 返回首页')
         self.back_button.setObjectName('featureBack')
         self.back_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.back_button.setMinimumHeight(36)
         self.back_button.clicked.connect(self.return_home)
         self.back_button.setVisible(False)
         header.addWidget(self.back_button)
-        self.heading = QLabel(title)
+        self.heading = bind(QLabel(), title)
         self.heading.setObjectName('pageTitle')
         header.addWidget(self.heading)
         header.addStretch()
@@ -36,7 +37,7 @@ class FeaturePages(QWidget):
         self.tabs = QTabWidget()
         self.home = QWidget()
         home_layout = QVBoxLayout(self.home)
-        introduction = QLabel(description)
+        introduction = bind(QLabel(), description)
         introduction.setWordWrap(True)
         home_layout.addWidget(introduction)
         scroll = QScrollArea()
@@ -50,9 +51,15 @@ class FeaturePages(QWidget):
         cards_layout.addStretch()
         scroll.setWidget(content)
         home_layout.addWidget(scroll, 1)
-        self.tabs.addTab(self.home, '首页')
+        self.tabs.addTab(self.home, tr('首页'))
         self.tabs.currentChanged.connect(self._tab_changed)
         layout.addWidget(self.tabs, 1)
+        language.changed.connect(self._retranslate)
+
+    def _retranslate(self):
+        self.tabs.setTabText(0, tr('首页'))
+        for key, page in self.pages.items():
+            self.tabs.setTabText(self.tabs.indexOf(page), tr(self._features[key][0]))
 
     def register_feature(self, feature_id, title, description, factory):
         if feature_id in self._features or not callable(factory):
@@ -62,14 +69,14 @@ class FeaturePages(QWidget):
         card.setObjectName('featureCard')
         card.setCursor(Qt.CursorShape.PointingHandCursor)
         card.setMinimumSize(250, 136)
-        card.setAccessibleName(title)
-        card.setToolTip(description)
+        bind(card, title, 'accessibleName')
+        bind(card, description, 'toolTip')
         card.setStyleSheet('QPushButton#featureCard {text-align:left; border-radius:10px;}')
         column = QVBoxLayout(card)
         column.setContentsMargins(22, 18, 22, 18)
-        name = QLabel(title + '  →')
+        name = bind(QLabel(), title + '  →')
         name.setStyleSheet('font-size:16px; font-weight:600; background:transparent;')
-        detail = QLabel(description)
+        detail = bind(QLabel(), description)
         detail.setWordWrap(True)
         detail.setStyleSheet('background:transparent;')
         for label in (name, detail):
@@ -92,7 +99,7 @@ class FeaturePages(QWidget):
             self.pages[feature_id] = page
             if hasattr(page, 'set_workspace'):
                 page.set_workspace(self.workspace)
-            self.tabs.addTab(page, title)
+            self.tabs.addTab(page, tr(title))
         page = self.pages[feature_id]
         self.tabs.setCurrentWidget(page)
         return page

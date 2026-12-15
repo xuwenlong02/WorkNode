@@ -52,7 +52,7 @@ class FakeWebView(QWidget):
         pass
 
 
-import ui.markdown_preview as mp
+import ui.widgets.markdown_preview as mp
 mp.QWebEngineView = FakeWebView
 app = QApplication([])
 p = mp.MarkdownPreview()

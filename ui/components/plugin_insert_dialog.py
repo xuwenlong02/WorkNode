@@ -36,13 +36,18 @@
 
 from __future__ import annotations
 
+from ui.i18n import tr
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import Qt, pyqtSignal, QSize
 from PyQt6.QtGui import QTextDocument, QPalette, QShortcut, QKeySequence
-from PyQt6.QtWidgets import (
+from ui.widgets.buttons import set_primary
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.line_items_editor import LineItemsEditor
+from ui.widgets.list_style import configure_navigation_list
+from ui.widgets.qt import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QLineEdit, QPlainTextEdit, QPushButton, QStackedWidget, QWidget, QComboBox, QScrollArea,
     QStyledItemDelegate, QStyle, QCheckBox, QMenu,
@@ -67,7 +72,7 @@ _SOURCE_PAGE, _RENDER_PAGE, _TEST_PAGE = 0, 1, 2
 
 def _default_preview():
     """真渲染页的默认工厂（惰性 import：模块加载零 WebEngine 依赖）。"""
-    from ui.markdown_preview import MarkdownPreview
+    from ui.widgets.markdown_preview import MarkdownPreview
     return MarkdownPreview()
 
 
@@ -451,27 +456,27 @@ class TaskItemsEditor(QWidget):
         self.box = QVBoxLayout(self)
         self.box.setContentsMargins(0, 0, 0, 0)
         self.box.setSpacing(8)
-        self.mode_label = QLabel('新任务')
+        self.mode_label = QLabel(tr('新任务'))
         self.box.addWidget(self.mode_label)
         self.editor = QPlainTextEdit()
         self.editor.setFixedHeight(130)
-        self.editor.setPlaceholderText('首行填写标题，后续行填写说明；支持 Markdown')
+        self.editor.setPlaceholderText(tr('首行填写标题，后续行填写说明；支持 Markdown'))
         shortcut = QShortcut(QKeySequence('Ctrl+Return'), self.editor)
         shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         shortcut.activated.connect(lambda: self.add_task())
         self.box.addWidget(self.editor)
         actions = QHBoxLayout()
-        self.add_button = QPushButton('增加任务')
-        self.add_button.setObjectName('primaryBtn')
-        self.remove_button = QPushButton('删除任务')
-        self.new_button = QPushButton('新任务')
-        self.add_button.setToolTip('加入下方列表并继续输入（Ctrl+Enter）')
+        self.add_button = QPushButton(tr('增加任务'))
+        set_primary(self.add_button)
+        self.remove_button = QPushButton(tr('删除任务'))
+        self.new_button = QPushButton(tr('新任务'))
+        self.add_button.setToolTip(tr('加入下方列表并继续输入（Ctrl+Enter）'))
         for button in (self.add_button, self.remove_button, self.new_button):
             button.setFixedHeight(_BTN_MIN_H)
             actions.addWidget(button)
         actions.addStretch()
         self.box.addLayout(actions)
-        self.count_label = QLabel('还没有任务 · 在上方输入，按 Ctrl+Enter 添加')
+        self.count_label = QLabel(tr('还没有任务 · 在上方输入，按 Ctrl+Enter 添加'))
         self.box.addWidget(self.count_label)
         self.preview = QListWidget()
         self.preview.setItemDelegate(_TaskPreviewDelegate(self.preview))
@@ -495,10 +500,10 @@ class TaskItemsEditor(QWidget):
             return
         self.preview.setCurrentItem(item)
         menu = QMenu(self)
-        up = menu.addAction('上移')
-        down = menu.addAction('下移')
+        up = menu.addAction(tr('上移'))
+        down = menu.addAction(tr('下移'))
         menu.addSeparator()
-        delete = menu.addAction('删除任务')
+        delete = menu.addAction(tr('删除任务'))
         up.setEnabled(self._selected > 0)
         down.setEnabled(self._selected < len(self._tasks) - 1)
         chosen = menu.exec(self.preview.viewport().mapToGlobal(pos))
@@ -528,8 +533,8 @@ class TaskItemsEditor(QWidget):
 
     def _select(self, index):
         self._selected = index
-        self.mode_label.setText(f'编辑任务 {index + 1} · 修改自动保存' if index >= 0 else '新任务')
-        self.add_button.setText('完成修改' if index >= 0 else '增加任务')
+        self.mode_label.setText(f'编辑任务 {index + 1} · 修改自动保存' if index >= 0 else tr('新任务'))
+        self.add_button.setText(tr('完成修改') if index >= 0 else tr('增加任务'))
         self.editor.setPlainText(self._tasks[index] if index >= 0 else self._new_text)
         self._input_changed()
 
@@ -589,7 +594,7 @@ class PluginInsertDialog(QDialog):
 
     def __init__(self, parent=None, plugin_name: str = "", preview_factory=None, tester_factory=None):
         super().__init__(parent)
-        self.setWindowTitle("添加插件")
+        self.setWindowTitle(tr("添加插件"))
         self.resize(760, 680)
         self.setMinimumSize(620, 520)
         # 渲染页工厂（测试注入点：传 Fake 桩防 WebEngine；渲染页惰性创建）
@@ -622,13 +627,12 @@ class PluginInsertDialog(QDialog):
         # 左：插件清单（与右键子菜单同一份 TEMPLATES）
         self.template_list = QListWidget()
         self.template_list.setMinimumWidth(170)
-        # 行间留隙（用户拍板「行高、间距都要拉大」）：QSS ::item padding 只管
-        # 行内高度，setSpacing 才是行与行之间的真间隙
-        self.template_list.setSpacing(8)
+        self.template_list.setAccessibleName(tr('插件列表'))
         for tpl in TEMPLATES:
             item = QListWidgetItem(tpl.name)
             item.setToolTip(tpl.summary)
             self.template_list.addItem(item)
+        configure_navigation_list(self.template_list)
         self.template_list.currentRowChanged.connect(self._on_template_picked)
         body.addWidget(self.template_list)
 
@@ -651,19 +655,19 @@ class PluginInsertDialog(QDialog):
 
         # 预览标题行 + 源码/渲染切换（按钮显示**目标视图**，对齐 start_work 惯例）
         preview_head = QHBoxLayout()
-        self.preview_label = QLabel("将插入的内容：")
+        self.preview_label = QLabel(tr("将插入的内容："))
         preview_head.addWidget(self.preview_label)
         preview_head.addStretch()
         # web 插件专有：按当前参数真发一次，结果占预览区第三页（其它插件不显示）
-        self.test_btn = QPushButton("🧪 测试请求")
+        self.test_btn = QPushButton(tr("🧪 测试请求"))
         self.test_btn.setMinimumHeight(_BTN_MIN_H)
-        self.test_btn.setToolTip("按当前参数真发一次请求，结果显示在下方（不会插入围栏）")
+        self.test_btn.setToolTip(tr("按当前参数真发一次请求，结果显示在下方（不会插入围栏）"))
         self.test_btn.clicked.connect(self._on_test_request)
         self.test_btn.setVisible(False)
         preview_head.addWidget(self.test_btn)
-        self.preview_toggle_btn = QPushButton("👁 渲染")
+        self.preview_toggle_btn = QPushButton(tr("👁 渲染"))
         self.preview_toggle_btn.setMinimumHeight(_BTN_MIN_H)
-        self.preview_toggle_btn.setToolTip("在围栏源码与渲染效果之间切换")
+        self.preview_toggle_btn.setToolTip(tr("在围栏源码与渲染效果之间切换"))
         self.preview_toggle_btn.clicked.connect(self._toggle_preview_mode)
         preview_head.addWidget(self.preview_toggle_btn)
         right.addLayout(preview_head)
@@ -684,11 +688,11 @@ class PluginInsertDialog(QDialog):
         # 底：取消 / 插入（按钮高度 ≥ 30，用户明确要求）
         btn_row = QHBoxLayout()
         btn_row.addStretch()
-        self.cancel_btn = QPushButton("取消")
+        self.cancel_btn = QPushButton(tr("取消"))
         self.cancel_btn.setMinimumHeight(_BTN_MIN_H)
         self.cancel_btn.clicked.connect(self.reject)
         btn_row.addWidget(self.cancel_btn)
-        self.insert_btn = QPushButton("✅ 插入")
+        self.insert_btn = QPushButton(tr("✅ 插入"))
         self.insert_btn.setMinimumHeight(_BTN_MIN_H)
         self.insert_btn.setStyleSheet(
             "background-color: #10a37f; color: white; font-weight: bold; "
@@ -696,7 +700,7 @@ class PluginInsertDialog(QDialog):
         self.insert_btn.clicked.connect(self._on_insert)
         btn_row.addWidget(self.insert_btn)
         root.addLayout(btn_row)
-        self.advanced_preview = QCheckBox('查看完整源码 / 渲染效果')
+        self.advanced_preview = QCheckBox(tr('查看完整源码 / 渲染效果'))
         self.advanced_preview.toggled.connect(self._update_tasklist_layout)
         btn_row.insertWidget(0, self.advanced_preview)
 
@@ -724,9 +728,9 @@ class PluginInsertDialog(QDialog):
         for widget in (self.preview_label, self.preview_toggle_btn, self.preview_stack):
             widget.setVisible(advanced)
         self.test_btn.setVisible(self._form_plugin == 'web')
-        self.setWindowTitle('添加任务列表' if is_tasks else '添加插件')
+        self.setWindowTitle(tr('添加任务列表') if is_tasks else tr('添加插件'))
         if is_tasks:
-            self.summary_label.setText('把要做的事逐项记下来\nCtrl+Enter 添加下一项 · 点击下方任务修改 · 右键调整顺序')
+            self.summary_label.setText(tr('把要做的事逐项记下来\nCtrl+Enter 添加下一项 · 点击下方任务修改 · 右键调整顺序'))
         self.form_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
 
     # ---- 公共接口 ----
@@ -803,7 +807,7 @@ class PluginInsertDialog(QDialog):
                         edit._new()
                 elif isinstance(edit, QComboBox):
                     edit.setCurrentText(initial)
-                elif isinstance(edit, QPlainTextEdit):
+                elif isinstance(edit, (QPlainTextEdit, LineItemsEditor)):
                     edit.setPlainText(initial)
                 else:
                     edit.setText(initial)
@@ -812,7 +816,7 @@ class PluginInsertDialog(QDialog):
                 self._form_box.addWidget(label)
                 self._form_box.addWidget(edit, 1 if isinstance(edit, TaskItemsEditor) else 0)
             if tpl.name in ('flowchart', 'loop'):
-                visual = QPushButton('可视化编排并插入')
+                visual = QPushButton(tr('可视化编排并插入'))
                 visual.setMinimumHeight(_BTN_MIN_H)
                 visual.clicked.connect(self._insert_visual_plugin)
                 self._form_box.addWidget(visual)
@@ -822,7 +826,7 @@ class PluginInsertDialog(QDialog):
             self._raw_edit.setMinimumHeight(180)
             self._raw_edit.setStyleSheet("font-family: Consolas, monospace;")
             self._raw_edit.setPlainText(cached.get("__raw__", tpl.fence))
-            self._form_box.addWidget(QLabel("模板原文："))
+            self._form_box.addWidget(QLabel(tr("模板原文：")))
             self._form_box.addWidget(self._raw_edit)
         self._refresh_preview()
 
@@ -841,7 +845,7 @@ class PluginInsertDialog(QDialog):
             factory = FlowchartEditorDialog
         raw, _ = build_fence(self._form_plugin, values)
         if not raw:
-            self.summary_label.setText('请先修正表单中的名称、并发数和执行内容。')
+            self.summary_label.setText(tr('请先修正表单中的名称、并发数和执行内容。'))
             return
         dialog = factory(self, raw=raw)
         if dialog.exec() == QDialog.DialogCode.Accepted:
@@ -855,8 +859,11 @@ class PluginInsertDialog(QDialog):
         if field.key == 'tasks':
             edit = TaskItemsEditor()
             edit.textChanged.connect(self._refresh_preview)
+        elif field.key == 'items' and self._form_plugin in ('loop', 'loopref'):
+            edit = LineItemsEditor(placeholder=field.placeholder)
+            edit.textChanged.connect(self._refresh_preview)
         elif field.choices:
-            edit = QComboBox()
+            edit = ChoiceBox()
             edit.addItems(list(field.choices))
             edit.setMinimumHeight(_INPUT_MIN_H)
             edit.currentTextChanged.connect(self._refresh_preview)
@@ -905,7 +912,7 @@ class PluginInsertDialog(QDialog):
                 values[key] = w.tasks()
                 if w._selected < 0 and w.editor.toPlainText().strip():
                     values[key].append(w.editor.toPlainText())
-            elif isinstance(w, QPlainTextEdit):
+            elif isinstance(w, (QPlainTextEdit, LineItemsEditor)):
                 values[key] = w.toPlainText()
             elif isinstance(w, QLineEdit):
                 values[key] = w.text()
@@ -948,11 +955,11 @@ class PluginInsertDialog(QDialog):
             # 先切页再喂内容——_push_render_preview 以「渲染页可见」为前提
             self.preview_stack.setCurrentIndex(1)
             self._push_render_preview()
-            self.preview_toggle_btn.setText("📝 源码")
+            self.preview_toggle_btn.setText(tr("📝 源码"))
         else:
             self.preview_stack.setCurrentIndex(0)
-            self.preview_toggle_btn.setText("👁 渲染")
-        self.preview_label.setText("将插入的内容：")
+            self.preview_toggle_btn.setText(tr("👁 渲染"))
+        self.preview_label.setText(tr("将插入的内容："))
 
     # ---- web 插件：测试请求 ----
 
@@ -979,18 +986,18 @@ class PluginInsertDialog(QDialog):
             tester.start(spec.request)
 
     def _on_test_busy(self, busy: bool) -> None:
-        self.test_btn.setText("⏹ 停止" if busy else "🧪 测试请求")
+        self.test_btn.setText(tr("⏹ 停止") if busy else tr("🧪 测试请求"))
         self.test_btn.setToolTip(
-            "取消在途的测试请求" if busy else
-            "按当前参数真发一次请求，结果显示在下方（不会插入围栏；POST 等会真的执行）")
+            tr("取消在途的测试请求") if busy else
+            tr("按当前参数真发一次请求，结果显示在下方（不会插入围栏；POST 等会真的执行）"))
 
     def _show_preview_page(self, index: int) -> None:
         """切预览页并同步标题行：0 源码 / 1 渲染 / 2 测试结果。"""
         self.preview_stack.setCurrentIndex(index)
         self.preview_label.setText(
-            "测试结果（按当前参数发送一次，不会插入围栏）：" if index == _TEST_PAGE
-            else "将插入的内容：")
-        self.preview_toggle_btn.setText("📝 源码" if index else "👁 渲染")
+            tr("测试结果（按当前参数发送一次，不会插入围栏）：") if index == _TEST_PAGE
+            else tr("将插入的内容："))
+        self.preview_toggle_btn.setText(tr("📝 源码") if index else tr("👁 渲染"))
 
     def _ensure_render_page(self) -> None:
         """把占位页换成真渲染页（MarkdownPreview）；已建过则复用不重建。"""
@@ -1042,10 +1049,10 @@ class PluginInsertDialog(QDialog):
         self.insert_btn.setEnabled(bool(fence) and not missing)
         if self._form_plugin == 'tasklist':
             count = len(self.collect_values().get('tasks', []))
-            self.insert_btn.setText(f'插入任务列表（{count} 项）' if count else '插入任务列表')
-            self.insert_btn.setToolTip('最后一项还在输入框也可以直接插入，会一并保存')
+            self.insert_btn.setText(f'插入任务列表（{count} 项）' if count else tr('插入任务列表'))
+            self.insert_btn.setToolTip(tr('最后一项还在输入框也可以直接插入，会一并保存'))
         else:
-            self.insert_btn.setText('✅ 插入')
+            self.insert_btn.setText(tr('✅ 插入'))
         problem = ""
         if missing:
             problem = f"必填项还没填完：{'、'.join(missing)}"

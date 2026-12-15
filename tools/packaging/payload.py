@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import shutil
 
-TREES = ('core', 'models', 'ui', 'utils', 'assets', 'docs', 'externals/mcp', 'externals/plugins/file-editors', 'tools/device_bridge')
+TREES = ('core', 'models', 'ui', 'utils', 'assets', 'docs', 'externals/mcp', 'externals/plugins/file-editors', 'externals/plugins/workbench', 'tools/device_bridge')
 SKIP_DIRS = {'.git', '.worknode', '.claude', '__pycache__', 'node_modules', '.venv', 'tests', 'validation'}
 SUFFIXES = {'.py', '.json', '.yaml', '.yml', '.toml', '.md', '.txt', '.html', '.css', '.js', '.mjs', '.cjs',
             '.ico', '.png', '.svg', '.jpg', '.jpeg', '.gif', '.webp', '.woff', '.woff2', '.ttf', '.wasm',
@@ -23,11 +23,15 @@ def inventory(root, app='worknode'):
     trees = TREES
     if app == 'mirror':
         trees = ('core/devices', 'core/execution', 'core/terminal', 'models', 'ui/components',
-                 'ui/terminal', 'utils', 'assets', 'tools/device_bridge')
+                 'ui/terminal', 'ui/i18n', 'utils', 'assets', 'tools/device_bridge')
         result.discard(Path('main.py'))
         result.update(Path(path) for path in ('core/__init__.py', 'ui/__init__.py', 'ui/mirror_window.py',
             'ui/mirror_process.py', 'ui/app_identity.py', 'ui/settings_store.py', 'ui/window_placement.py',
-            'ui/theme.py', 'ui/terminal_widget.py', 'ui/remote_terminal.py'))
+            'ui/theme.py', 'ui/terminal_widget.py', 'ui/remote_terminal.py',
+            'ui/widgets/__init__.py', 'ui/widgets/qt.py', 'ui/widgets/theme.py',
+            'ui/widgets/menu_icons.py', 'ui/widgets/popup_menu_style.py', 'ui/widgets/file_menu.py',
+            'ui/widgets/elided_label.py', 'ui/widgets/collapsible_section.py', 'ui/widgets/scroll_wrap.py',
+            'ui/widgets/count_badge.py', 'ui/widgets/described_item_delegate.py'))
     for tree in trees:
         for directory, dirs, filenames in os.walk(root/tree, followlinks=False):
             parent = Path(directory)

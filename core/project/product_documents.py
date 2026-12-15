@@ -46,7 +46,8 @@ def legacy_documents_dir(project_dir: str, kind: str) -> str:
 
 def _has_files(directory: str) -> bool:
     try:
-        return any(entry.is_file() for entry in os.scandir(directory))
+        with os.scandir(directory) as entries:
+            return any(entry.is_file() for entry in entries)
     except OSError:
         return False
 

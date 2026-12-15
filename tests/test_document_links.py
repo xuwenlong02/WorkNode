@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import QApplication, QTabBar, QTabWidget, QWidget
 from core.markdown.linkify import auto_link_urls
 from ui.document_links import bind_preview_links, resolve_document_link
 from ui.link_pages import LinkDocumentPage, PreviewLinkReceiver
-from ui.markdown_preview import MarkdownPreview, _ask_md_html, _JsBridge
+from ui.widgets.markdown_preview import MarkdownPreview, _ask_md_html, _JsBridge
 from ui.preview_link_page import PreviewLinkPage
 
 
@@ -181,7 +181,42 @@ class DocumentLinkTests(unittest.TestCase):
             PreviewLinkPage.javaScriptConsoleMessage(
                 object(), QWebEnginePage.JavaScriptConsoleMessageLevel.ErrorMessageLevel, 'boom', 7,
                 'data:text/html;charset=UTF-8,%3Chtml')
-            warn.assert_called_once_with('js: boom  (@page(setHtml):7)')
+            warn.assert_called_once_with(b'js: boom  (@page(setHtml):7)')
+
+    def test_console_unicode_survives_the_real_qt_logging_boundary(self):
+        from PyQt6.QtCore import qInstallMessageHandler
+        from PyQt6.QtWebEngineCore import QWebEnginePage
+
+        messages = []
+        previous = qInstallMessageHandler(lambda kind, context, message: messages.append(message))
+        self.addCleanup(qInstallMessageHandler, previous)
+        for text in ('[API CLI] post /api/v1/report → OK (22647ms) 中文 ✅',
+                     'Failed: \\ud800 = ' + chr(0xd800)):
+            PreviewLinkPage.javaScriptConsoleMessage(
+                object(), QWebEnginePage.JavaScriptConsoleMessageLevel.ErrorMessageLevel,
+                text, 8, 'file:///C:/报告/输出.html')
+            expected = f'js: {text}  (@输出.html:8)'.encode('utf-8', errors='backslashreplace').decode('utf-8')
+            self.assertEqual(messages[-1], expected)
+
+    def test_console_resize_notices_are_deduplicated_without_hiding_other_errors(self):
+        from PyQt6.QtWebEngineCore import QWebEnginePage
+
+        page = SimpleNamespace(_reported_resize_notices=set())
+        level = QWebEnginePage.JavaScriptConsoleMessageLevel.ErrorMessageLevel
+        notices = ('ResizeObserver loop completed with undelivered notifications.',
+                   'ResizeObserver loop limit exceeded')
+        with patch('ui.preview_link_page.qWarning') as warn:
+            for message in notices:
+                for _ in range(3):
+                    PreviewLinkPage.javaScriptConsoleMessage(page, level, message, 0, '1')
+            self.assertEqual(warn.call_count, 2)
+            # A real script error mentioning ResizeObserver must remain visible every time.
+            for _ in range(2):
+                PreviewLinkPage.javaScriptConsoleMessage(page, level, 'ResizeObserver is not defined', 9, '1')
+            self.assertEqual(warn.call_count, 4)
+            page._reported_resize_notices.clear()  # loadStarted resets the page's notices.
+            PreviewLinkPage.javaScriptConsoleMessage(page, level, notices[0], 0, '1')
+            self.assertEqual(warn.call_count, 5)
 
     def test_rejected_native_navigation_keeps_the_existing_renderer_ready(self):
         page = SimpleNamespace(consume_rejected_link_load=Mock(return_value=True), runJavaScript=Mock())

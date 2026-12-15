@@ -438,7 +438,7 @@ def main() -> int:
     del rq
 
     # ══════════════════ 3. _clip_for_display ══════════════════
-    from ui.markdown_preview import _EXEC_DISPLAY_LIMIT, _clip_for_display
+    from ui.widgets.markdown_preview import _EXEC_DISPLAY_LIMIT, _clip_for_display
 
     check("3a 限额内原样返回", _clip_for_display("short") == "short")
     big = "x" * (_EXEC_DISPLAY_LIMIT + 500)
@@ -456,7 +456,7 @@ def main() -> int:
         with open(os.path.join(root, rel), "r", encoding="utf-8") as f:
             return f.read()
 
-    mp = read_src("ui/markdown_preview.py")
+    mp = read_src("ui/widgets/markdown_preview.py")
     exec_js = read_src("ui/markdown_assets/exec_results.js")
     check("4a markdown_preview: run_exec_internal 存在",
           "def run_exec_internal(" in mp)

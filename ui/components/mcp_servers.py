@@ -1,15 +1,17 @@
 """Global MCP connection drafts with independent project enablement."""
+from ui.i18n import tr
 from copy import deepcopy
 import json
 import re
 from urllib.parse import urlsplit, urlunsplit
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel, QLineEdit,
+from ui.widgets.buttons import set_primary
+from ui.widgets.qt import (QApplication, QDialog, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMessageBox, QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
 from core.mcp_setup.sources import merge_entries
-from .described_item_delegate import configure_described_list
+from ui.widgets.described_item_delegate import configure_described_list
 
 
 def server_description(entry):
@@ -41,25 +43,25 @@ class McpServersPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0,0,0,0)
         heading = QHBoxLayout()
-        title = QLabel('全局 MCP 服务')
+        title = QLabel(tr('全局 MCP 服务'))
         font = title.font();font.setBold(True);font.setPointSize(12);title.setFont(font)
         heading.addWidget(title)
-        self.count = QLabel('0 个')
+        self.count = QLabel(tr('0 个'))
         self.count.setObjectName('mutedText')
         heading.addWidget(self.count)
         heading.addStretch()
-        self.add_button = QPushButton('添加 MCP')
-        self.add_button.setObjectName('primaryBtn')
+        self.add_button = QPushButton(tr('添加 MCP'))
+        set_primary(self.add_button)
         self.add_button.setAutoDefault(False)
         self.add_button.clicked.connect(lambda:self.add())
         heading.addWidget(self.add_button)
         layout.addLayout(heading)
-        hint = QLabel('添加一次，所有项目可见。勾选表示在当前项目启用；其他项目默认不勾选。\n'
-                      'AI 调用时自动读取服务能力和说明，无需逐个编写使用手册。')
+        hint = QLabel(tr('添加一次，所有项目可见。勾选表示在当前项目启用；其他项目默认不勾选。\n'
+                      'AI 调用时自动读取服务能力和说明，无需逐个编写使用手册。'))
         hint.setWordWrap(True)
         layout.addWidget(hint)
         self.search = QLineEdit()
-        self.search.setPlaceholderText('搜索已添加的 MCP')
+        self.search.setPlaceholderText(tr('搜索已添加的 MCP'))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._filter)
         layout.addWidget(self.search)
@@ -74,7 +76,7 @@ class McpServersPanel(QWidget):
         self.list.itemChanged.connect(lambda _:self._checks_changed())
         self.list.itemDoubleClicked.connect(lambda _:self.edit())
         self.views.addWidget(self.list)
-        self.empty = QLabel('还没有添加 MCP\n点击“添加 MCP”，粘贴项目提供的连接信息。')
+        self.empty = QLabel(tr('还没有添加 MCP\n点击“添加 MCP”，粘贴项目提供的连接信息。'))
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty.setMinimumHeight(150)
         self.empty.setWordWrap(True)
@@ -90,7 +92,7 @@ class McpServersPanel(QWidget):
             self.buttons[label] = button
         actions.addStretch()
         layout.addLayout(actions)
-        self.notice = QLabel('连接信息全局共享，勾选状态仅用于当前项目。点击“应用更改”保存。')
+        self.notice = QLabel(tr('连接信息全局共享，勾选状态仅用于当前项目。点击“应用更改”保存。'))
         self.notice.setWordWrap(True)
         self.notice.setTextFormat(Qt.TextFormat.PlainText)
         self.notice.setObjectName('mutedText')
@@ -142,7 +144,7 @@ class McpServersPanel(QWidget):
                 visible.append(item)
         if self.list.currentItem() not in visible:
             self.list.setCurrentItem(visible[0] if visible else None)
-        self.empty.setText('没有匹配的 MCP' if self.list.count() else '还没有添加 MCP\n点击“添加 MCP”，粘贴项目提供的连接信息。')
+        self.empty.setText(tr('没有匹配的 MCP') if self.list.count() else tr('还没有添加 MCP\n点击“添加 MCP”，粘贴项目提供的连接信息。'))
         self.views.setCurrentWidget(self.list if visible else self.empty)
         self._selection_changed()
 
@@ -176,7 +178,7 @@ class McpServersPanel(QWidget):
             if was_enabled:
                 enabled.update(entry['name'] for entry in additions)
             self.set_servers(merged,selected=additions[0]['name'],notify=True,enabled=enabled)
-            self.notice.setText('已更新配置草稿，点击“应用更改”保存。')
+            self.notice.setText(tr('已更新配置草稿，点击“应用更改”保存。'))
         except (ValueError,TypeError) as exc:
             self.notice.setText(str(exc))
         finally:
@@ -198,7 +200,7 @@ class McpServersPanel(QWidget):
         if row >= 0:
             current = self.servers()
             name = current[row]['name']
-            if QMessageBox.question(self,'删除全局 MCP',f'从全局目录删除「{name}」？所有项目将不再使用它。\n仅在本项目停用，请取消勾选。',
+            if QMessageBox.question(self,tr('删除全局 MCP'),f'从全局目录删除「{name}」？所有项目将不再使用它。\n仅在本项目停用，请取消勾选。',
                     QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
                 return
             self.set_servers(current[:row]+current[row+1:],notify=True,enabled=self.enabled_names())
@@ -208,4 +210,4 @@ class McpServersPanel(QWidget):
             entry = self.servers([self.list.currentRow()])[0]
             name = entry.pop('name')
             QApplication.clipboard().setText(json.dumps({'mcpServers':{name:entry}},ensure_ascii=False,indent=2))
-            self.notice.setText('已复制选中服务的 MCP JSON 配置。')
+            self.notice.setText(tr('已复制选中服务的 MCP JSON 配置。'))

@@ -3,6 +3,7 @@ from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 
 LOOKBACK_RECORDS = 6
 NOTE_NOT_RUN = '尚未运行'
@@ -10,8 +11,7 @@ NOTE_LOADED = '已载入最近记录；运行中的状态由宿主刷新'
 NOTE_CHANGED = ('提示词或流程改过，旧进度不套用：▶ 不能接着上次的进度，需要点 ↻ 重新执行；'
                 '修改前的结论仍显示在各项里，仅供参考')
 NOTE_UNUSABLE = '旧记录与当前定义不匹配或已损坏，未套用旧进度'
-# What editing moves a loop's records to a new folder without making them strangers:
-# the item list, the concurrency limit and the execution body (appended nodes).
+# Edits may move a loop's records to a new folder without changing its identity.
 EDITABLE = ('execution', 'concurrency', 'items')
 
 
@@ -110,70 +110,157 @@ def _align_rows(rows, items):
     return aligned
 
 
-def restore_rows(data, spec, plan, fingerprint, skill_source=''):
+def _node_changes(old_plan, plan):
+    """Match unique task names across compiler ordinals; invalidate dependency descendants."""
+    def names(steps):
+        found = {}
+        for node, _ in steps:
+            # execution.join prefixes block positions ("2. 1. A"); inserting a
+            # sibling block must not rename the task's completion evidence.
+            found.setdefault(re.sub(r'^(?:\d+\. )+', '', node), []).append(node)
+        return found
+
+    old_names, new_names = names(old_plan['steps']), names(plan['steps'])
+    if [node for node, _ in old_plan['steps']] == [node for node, _ in plan['steps']]:
+        matches = {node: node for node, _ in plan['steps']}
+    else:
+        matches = {nodes[0]: old_names[key][0] for key, nodes in new_names.items()
+                   if len(nodes) == 1 and len(old_names.get(key, [])) == 1}
+    reverse = {old: new for new, old in matches.items()}
+    old_bodies, bodies = dict(old_plan['steps']), dict(plan['steps'])
+
+    def parents(value):
+        result = {node: set() for node, _ in value['steps']}
+        for before, after in value.get('edges', []):
+            result[after].add(before)
+        return result
+
+    old_parents, new_parents = parents(old_plan), parents(plan)
+    affected = set(bodies) - set(matches)
+    for node, old in matches.items():
+        if (old_bodies[old] != bodies[node]
+                or old_plan.get('executors', {}).get(old) != plan.get('executors', {}).get(node)
+                or old_plan.get('resources', {}).get(old, []) != plan.get('resources', {}).get(node, [])
+                or any(parent not in reverse for parent in old_parents[old])
+                or {reverse[parent] for parent in old_parents[old] if parent in reverse} != new_parents[node]):
+            affected.add(node)
+    children = {node: [] for node in bodies}
+    for before, after in plan.get('edges', []):
+        children[before].append(after)
+    waiting = list(affected)
+    while waiting:
+        for child in children[waiting.pop()]:
+            if child not in affected:
+                affected.add(child)
+                waiting.append(child)
+    return matches, affected
+
+
+def _reconcile_rows(rows, spec, old_plan, plan):
+    matches, affected = _node_changes(old_plan, plan)
+    same_order = [node for node, _ in old_plan['steps']] == [node for node, _ in plan['steps']]
+    aligned = _align_rows(rows, spec.ordered_items)
+    reconciled = []
+    for index, (previous, fresh) in enumerate(zip(aligned, fresh_rows(spec)), 1):
+        if previous is None:
+            reconciled.append(fresh)
+            continue
+        row = deepcopy(previous)
+        row['index'] = index
+        if not affected and same_order:
+            reconciled.append(row)
+            continue
+        # Never promote a legacy unverified result into a later completed node.
+        require_verified_prefix([row])
+        states = dict(zip((node for node, _ in old_plan['steps']), node_states(row, old_plan['steps'])))
+        completed = {result['node']: result for result in row['results']}
+        overrides = {}
+        for node, old in matches.items():
+            if node in affected:
+                continue
+            change = deepcopy(row.get('node_overrides', {}).get(old, {}))
+            if not change and old in completed:
+                result = completed[old]
+                change = dict(status='done' if result.get('manual_confirmation') else 'ai_done',
+                              completion=deepcopy(result))
+            if not change and states[old] in ('failed', 'interrupted', 'running'):
+                change = dict(status='pending', execution_state='interrupted' if states[old] == 'running' else states[old],
+                              reason=row.get('error', ''))
+            if not change:
+                continue
+            completion = change.get('completion')
+            if completion:
+                completion['node'] = node
+                if completion.get('manual_confirmation'):
+                    completion['manual_confirmation']['node'] = node
+            overrides[node] = change
+        retained = {old for node, old in matches.items() if node not in affected}
+        row.setdefault('superseded_results', []).extend(
+            deepcopy(result) for result in row['results'] if result['node'] not in retained)
+        old_current = old_plan['steps'][row['step']][0] if row['step'] < len(old_plan['steps']) else None
+        was_in_flight = row.get('in_flight', False)
+        row.update(step=0, results=[], node_overrides=overrides, run_id='', generation=0, in_flight=False)
+        advance_manual_nodes(row, plan['steps'])
+        current = plan['steps'][row['step']][0] if row['step'] < len(plan['steps']) else None
+        if current is None:
+            row.update(status='ai_done', error='', recheck=False)
+        elif current in affected or matches.get(current) != old_current:
+            row.update(status='pending', error='', recheck=False)
+            row.pop('last_attempt', None)
+        elif row['status'] == 'ai_done':
+            row['status'] = 'pending'
+        else:
+            row['recheck'] = bool(row.get('recheck') or was_in_flight)
+        reconciled.append(row)
+    return reconciled
+
+
+def restore_rows(data, spec, plan, fingerprint, skill_source='', *, for_display=False):
+    """Validate the original checkpoint, then reconcile edits by node dependencies.
+
+    Completed nodes beyond a newly opened gap use the existing independent-node
+    overrides; the runner already skips their verified completions when reached.
+    """
     if not isinstance(data, dict):
         raise ValueError('运行记录格式错误')
     if data.get('version') != 2 or not data.get('fingerprint'):
         raise ValueError('旧记录没有完整流程快照，无法验证定义；请重新执行全部')
-    canonical = lambda value: json.dumps(value, ensure_ascii=False, sort_keys=True)
+    from .loop import LoopSpec
+    definition = data.get('definition')
     old_plan = data.get('plan')
-    appended = False
-    regrouped = False
-    if isinstance(old_plan, dict) and isinstance(data.get('definition'), dict):
-        from .loop import LoopSpec
-        old_steps = old_plan.get('steps', [])
-        old_ids = {n for n, _ in old_steps}
-        # New nodes must follow the complete old plan, and cannot add incoming
-        # dependencies to an old node or change any old executor/requirement.
-        appended = (bool(old_steps) and len(plan['steps']) >= len(old_steps)
-            and (len(plan['steps']) > len(old_steps) or data['definition'].get('concurrency') != spec.concurrency)
-            and canonical(plan['steps'][:len(old_steps)]) == canonical(old_steps)
-            and canonical(sorted((a,b) for a,b in plan['edges'] if b in old_ids)) == canonical(sorted(old_plan.get('edges', [])))
-            and canonical({k:v for k,v in plan.get('executors', {}).items() if k in old_ids}) == canonical(old_plan.get('executors', {}))
-            and canonical(_definition(data['definition'], ignore=('execution', 'concurrency'))) == canonical(_definition(spec.definition, ignore=('execution', 'concurrency'))))
-        if appended:
-            old_spec = LoopSpec(**data['definition'])
-            # Validate the original checkpoint before allowing a prefix upgrade.
-            restore_rows(data, old_spec, old_plan, plan_fingerprint(old_spec, old_plan, skill_source), skill_source)
-        # Items were added, removed or reordered while prompt and plan stayed the same
-        # (2026-12-04: one item finished, more were added, the finished one read 未完成).
-        # Such a container is still the same loop: earlier progress is claimed by item name.
-        regrouped = (not appended
-            and tuple(data['definition'].get('items') or ()) != tuple(spec.items)
-            and canonical(_definition(data['definition'], ignore=('execution', 'concurrency', 'items')))
-                == canonical(_definition(spec.definition, ignore=('execution', 'concurrency', 'items')))
-            # Compare the plan by what it executes; older records may lack optional keys (views…).
-            and all(canonical(old_plan.get(k, default)) == canonical(plan.get(k, default))
-                    for k, default in [('steps', []), ('edges', []), ('executors', {})]))
-        if regrouped:
-            # Validate the recorded rows against the definition they were written for.
-            old_spec = LoopSpec(**data['definition'])
-            restore_rows(data, old_spec, old_plan, plan_fingerprint(old_spec, old_plan, skill_source), skill_source)
-    # Older checkpoints predate the view tree. Only bridge that known schema
-    # change, verifying both the original fingerprint and execution semantics.
-    legacy_views = (isinstance(old_plan, dict) and 'views' not in old_plan
-                    and data['fingerprint'] == plan_fingerprint(spec, old_plan, skill_source)
-                    and all(canonical(old_plan.get(k, default)) == canonical(plan.get(k, default))
-                            for k, default in [('steps', []), ('edges', []), ('executors', {})]))
-    if data['fingerprint'] != fingerprint and not (legacy_views or appended or regrouped):
+    if not isinstance(old_plan, dict) or not _same_definition_but_editable(definition, spec.definition):
         raise ValueError('容器、提示词或流程/技能定义已变化，不能沿用旧进度；请重新执行全部')
-    if not appended and not regrouped and (canonical(_definition(data.get('definition'))) != canonical(spec.definition) or (canonical(old_plan) != canonical(plan) and not legacy_views)):
+    try:
+        old_spec = LoopSpec(**definition)
+    except TypeError as exc:
+        raise ValueError('运行记录的定义快照无效') from exc
+    if (data['fingerprint'] != plan_fingerprint(old_spec, old_plan, skill_source)
+            or fingerprint != plan_fingerprint(spec, plan, skill_source)):
         raise ValueError('记录中的定义快照不一致，不能恢复')
+    rows = _restore_checkpoint_rows(data, old_spec, old_plan)
+    if data['fingerprint'] != fingerprint:
+        rows = _reconcile_rows(rows, spec, old_plan, plan)
+    if not for_display:
+        for row in rows:
+            previous_status = row['status']
+            row.update(status='ai_done' if row['step'] == len(plan['steps']) else 'pending',
+                       run_id='', generation=0, in_flight=False, error='',
+                       recheck=bool(row.get('recheck') or row.get('in_flight') or previous_status == 'failed'))
+    return rows
+
+
+def _restore_checkpoint_rows(data, spec, plan):
+    """Validate rows against the snapshot they were actually written for."""
     rows = data.get('rows')
     steps = plan['steps']
-    if not isinstance(rows, list) or len(rows) != len(spec.items) and not regrouped:
+    if not isinstance(rows, list) or len(rows) != len(spec.items):
         raise ValueError('运行记录中的容器数量不一致')
     aligned = _align_rows(rows, spec.ordered_items)
-    if not regrouped and any(raw is None for raw in aligned):
+    if any(raw is None for raw in aligned):
         raise ValueError('运行记录中的容器数量不一致')
     restored = []
     for index, (raw, item) in enumerate(zip(aligned, spec.ordered_items), 1):
-        if raw is None:
-            # Added later: starts from scratch, in the position it has now.
-            restored.append(dict(item=item, index=index, status='pending', step=0, results=[], session_id='',
-                                 run_id='', generation=0, in_flight=False, recheck=False, error=''))
-            continue
-        if not isinstance(raw, dict) or raw.get('item') != item or raw.get('index') != index and not regrouped:
+        if not isinstance(raw, dict) or raw.get('item') != item or raw.get('index') != index:
             raise ValueError('运行记录中的容器顺序或元素不一致')
         step, results = raw.get('step'), raw.get('results')
         if type(step) is not int or not 0 <= step <= len(steps) or not isinstance(results, list) or len(results) != step:
@@ -183,7 +270,7 @@ def restore_rows(data, spec, plan, fingerprint, skill_source=''):
                 raise ValueError('运行记录缺少连续完成节点的有效结论')
         if raw.get('status') not in ('pending', 'running', 'failed', 'cancelled', 'ai_done'):
             raise ValueError('未知的运行状态')
-        if raw['status'] == 'ai_done' and step != len(old_plan['steps'] if appended else steps):
+        if raw['status'] == 'ai_done' and step != len(steps):
             raise ValueError('运行记录的完成状态不一致')
         if not isinstance(raw.get('session_id'), str) or not isinstance(raw.get('cwd', ''), str):
             raise ValueError('运行记录的会话或工作目录无效')
@@ -192,8 +279,10 @@ def restore_rows(data, spec, plan, fingerprint, skill_source=''):
         if not isinstance(overrides, dict):
             raise ValueError('节点状态记录无效')
         for node, override in overrides.items():
-            if node not in {n for n,_ in old_plan['steps']} or not isinstance(override, dict) or override.get('status') not in STATUS_ALL:
+            if node not in {n for n,_ in steps} or not isinstance(override, dict) or override.get('status') not in STATUS_ALL:
                 raise ValueError('节点状态与流程定义不一致')
+            if override.get('execution_state') not in (None, 'failed', 'interrupted'):
+                raise ValueError('节点执行状态记录无效')
             if override['status'] in ('ai_done', 'done'):
                 completion = override.get('completion')
                 if not isinstance(completion, dict) or completion.get('node') != node or not isinstance(completion.get('result'), str):
@@ -201,30 +290,13 @@ def restore_rows(data, spec, plan, fingerprint, skill_source=''):
                 require_verified_prefix([dict(item=item,results=[completion])])
         row = deepcopy(raw)
         row['index'] = index
-        row.update(status='ai_done' if step == len(steps) else 'pending', run_id='', generation=0,
-                   in_flight=False, error='', recheck=bool(raw.get('recheck') or raw.get('in_flight') or raw['status'] == 'failed'))
         restored.append(row)
     return restored
 
 
 def rows_with_status(data, spec, plan, fingerprint, skill_source=''):
-    """Validated rows in the current item order, keeping what the record actually says.
-
-    ``restore_rows`` normalizes status to 已完成 / 未完成 and clears run ids and errors,
-    which is right for execution and wrong for display. The recorded status, error and
-    run id are copied back onto each validated row here, paired by item name so a
-    container that gained or lost items never mixes one item's progress with another's.
-    """
-    restored = restore_rows(data, spec, plan, fingerprint, skill_source)
-    recorded = _align_rows(data.get('rows'), spec.ordered_items)
-    merged = []
-    for previous, current in zip(recorded, restored):
-        if not isinstance(previous, dict):
-            merged.append(current)
-            continue
-        merged.append(dict(previous, index=current['index'], step=current['step'],
-                           status=current['status'] if previous.get('status') == 'ai_done' else previous.get('status')))
-    return merged
+    """Use the same reconciliation for display, preserving valid recorded statuses."""
+    return restore_rows(data, spec, plan, fingerprint, skill_source, for_display=True)
 
 
 def fresh_rows(spec):
@@ -251,9 +323,14 @@ def _read(path):
 def _settled(rows):
     """A process that died mid-run leaves rows marked running; nothing is in flight any
     more, so they read 已停止. Rows that never started stay 未开始."""
-    return [dict(r, status='cancelled', in_flight=False,
-                 recheck=bool(r.get('recheck') or r.get('in_flight'))) if r['status'] == 'running' else r
-            for r in rows]
+    result = []
+    for row in rows:
+        if row['status'] == 'running' or row.get('resource_wait'):
+            row = dict(row, status='cancelled', in_flight=False,
+                       recheck=bool(row.get('recheck') or row.get('in_flight')))
+            row.pop('resource_wait', None)
+        result.append(row)
+    return result
 
 
 def latest_record(paths, spec, plan, skill_source=''):
@@ -299,12 +376,9 @@ def carry_earlier(data, rows):
 def display_rows(root, spec, plan, skill_source='', paths=None):
     """What the loop block shows while nothing is in flight: (rows, note).
 
-    Progress comes from the newest record that still fits the current definition. When
-    every recent record was written for another prompt or execution body, nothing counts
-    as done (the work has to be done again under the new requirements) but the items
-    line up by name and keep those conclusions as reference — the loop is still the same
-    loop and its earlier results must not vanish from the block (2026-12-04 用户原话
-    「不管怎么修改，都要保持关联」).
+    Node edits reconcile the newest valid checkpoint with the current dependency
+    graph. Incompatible global prompt/skill changes keep conclusions as reference
+    instead of claiming progress under different requirements.
     """
     rows = fresh_rows(spec)
     paths = history_paths(root, spec) if paths is None else paths
@@ -322,10 +396,8 @@ def display_rows(root, spec, plan, skill_source='', paths=None):
 def record_to_extend(paths, spec, plan, skill_source=''):
     """What a manual status change or a fresh run builds on: (path, data, rows).
 
-    The newest record that still fits the definition; or, when the recent records were all
-    written for another prompt / execution body, no record and fresh rows that keep those
-    conclusions as reference (``earlier``). Either way the earlier results stay attached
-    to the loop instead of disappearing at the first edit after a definition change.
+    Node edits preserve independent progress. Incompatible global requirements use
+    fresh rows with reference conclusions (``earlier``), leaving old evidence attached.
     """
     path, data, rows = latest_record(paths, spec, plan, skill_source)
     if path is not None:
@@ -363,6 +435,8 @@ def node_states(row, steps):
         if override and not (index == completed and row.get('in_flight')):
             state = {'pending':'pending', 'in_progress':'manual_running', 'ai_done':'done',
                      'done':'confirmed', 'blocked':'blocked'}[override['status']]
+            if override['status'] == 'pending':
+                state = override.get('execution_state', state)
         states.append(state)
     return states
 
@@ -372,6 +446,8 @@ def completed_count(row, steps):
 
 
 def row_status_label(row, steps):
+    if row.get('resource_wait'):
+        return '等待资源：' + row['resource_wait']
     if row.get('status') != 'running' and row.get('step',0) < len(steps):
         current = row.get('node_overrides',{}).get(steps[row.get('step',0)][0],{}).get('status')
         if current == 'in_progress':
@@ -446,7 +522,7 @@ def confirm_progress(data, index, completed, reason):
 
 
 def advance_manual_nodes(row, steps):
-    """Preserve independently confirmed later nodes when execution reaches them."""
+    """Skip verified later completions, including nodes preserved across plan edits."""
     while row['step'] < len(steps):
         node = steps[row['step']][0]
         override = row.get('node_overrides', {}).get(node, {})

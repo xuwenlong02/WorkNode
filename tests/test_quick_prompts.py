@@ -29,7 +29,7 @@ class QuickPromptDataTests(unittest.TestCase):
                 self.assertIn(prompt.group, (SCENE, ADD_ON, DOCUMENT))
                 self.assertNotIn('上述', prompt.text, '附加在末尾时「上述」指向不清')
         # 菜单行图标名必须是应用线性图标表里有的（写错会静默退回中性圆点）
-        from ui.components import menu_icons
+        from ui.widgets import menu_icons
         self.assertTrue(all(prompt.icon in menu_icons._SHAPES for prompt in QUICK_PROMPTS))
         self.assertNotEqual({prompt.icon for prompt in QUICK_PROMPTS}, {"item"}, '各场景有自己的图标')
 

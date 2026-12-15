@@ -3,7 +3,7 @@ from contextlib import contextmanager
 
 from PyQt6 import sip
 from PyQt6.QtCore import QObject, QEvent, QTimer, Qt, pyqtSignal
-from PyQt6.QtWidgets import QDockWidget, QMainWindow, QSplitter, QToolBar
+from ui.widgets.qt import QDockWidget, QMainWindow, QSplitter, QToolBar
 
 
 @contextmanager

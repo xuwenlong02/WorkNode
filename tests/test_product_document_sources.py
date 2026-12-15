@@ -68,16 +68,21 @@ class DocumentSourcesTests(unittest.TestCase):
     def paths(page):
         return {page.file_list.item(row).data(Qt.ItemDataRole.UserRole) for row in range(page.file_list.count())}
 
-    def test_unconfigured_project_loads_its_root_without_descending(self):
+    def test_unconfigured_project_loads_root_and_output_locations_without_descending(self):
         root_file = self.write('project/README.md')
-        self.write('project/docs/requirements/generated.md')
+        legacy = self.write('project/docs/requirements/generated.md')
+        output = self.write('project/output/requirements/generated.md')
+        self.write('project/notes/nested.md')
+        self.write('project/output/requirements/nested/other.md')
+        expected = {str(root_file), str(legacy), str(output)}
         with patch('core.project.product_documents.scan_markdown_files', wraps=scan_markdown_files) as scan:
-            self.assertEqual([entry.path for entry in list_product_documents(str(self.project), 'requirements')], [str(root_file)])
+            self.assertEqual({entry.path for entry in list_product_documents(str(self.project), 'requirements')}, expected)
             page = self.page()
             page.refresh_files()
-            self.assertTrue(scan.called)
-            self.assertTrue(all(call.args == (str(self.project),) and not call.kwargs for call in scan.call_args_list))
-        self.assertEqual(self.paths(page), {str(root_file)})
+            self.assertEqual({call.args[0] for call in scan.call_args_list},
+                             {str(self.project), str(output.parent.parent), str(output.parent), str(legacy.parent)})
+            self.assertTrue(all(not call.kwargs for call in scan.call_args_list))
+        self.assertEqual(self.paths(page), expected)
         self.assertEqual(page.directory_picker.refresh(), (str(self.project),))
         self.assertEqual(self.dialog().directories(), [str(self.project)])
         self.assertFalse(selection_path(str(self.project)).exists())
@@ -121,7 +126,7 @@ class DocumentSourcesTests(unittest.TestCase):
         external = self.write('external/README.md')
         self.write('project/notes/deep/not-selected.md')
         self.write('project/other/not-selected.md')
-        self.write('project/docs/requirements/not-selected.md')
+        legacy = self.write('project/docs/requirements/previous-deliverable.md')
         self.write('project/.claude/not-selected.md')
         self.write('project/.worknode/not-selected.md')
         self.write('project/notes/not-markdown.txt')
@@ -132,7 +137,10 @@ class DocumentSourcesTests(unittest.TestCase):
         self.assertEqual(stored[:3], ['.', 'notes', str(external.parent)])
         for kind in ('requirements', 'design', 'artifacts'):
             entries = list_product_documents(str(self.project), kind)
-            self.assertEqual({entry.path for entry in entries}, {str(root), str(child), str(external)})
+            expected = {str(root), str(child), str(external)}
+            if kind == 'requirements':
+                expected.add(str(legacy))
+            self.assertEqual({entry.path for entry in entries}, expected)
             self.assertEqual(next(entry.name for entry in entries if entry.path == str(child)), 'notes/说明.MD')
             self.assertEqual(next(entry.name for entry in entries if entry.path == str(external)), str(external))
         self.assertEqual(read_directory_selection(str(external.parent)).directories, (str(external.parent),))
@@ -252,18 +260,18 @@ class DocumentSourcesTests(unittest.TestCase):
         self.assertIn('选择目录', page.preview.text)
         self.assertEqual(page.count_label.text(), '暂无文档')
 
-    def test_unselected_ai_output_does_not_appear_or_change_directory_selection(self):
+    def test_ai_output_is_visible_without_changing_directory_selection(self):
         self.save(self.project)
         runner = FakeRunner()
         page = self.page(runner)
         messages = []
         page.status_changed.connect(messages.append)
         page._on_generate_confirmed('Generate', 'acceptEdits', {})
-        self.write('project/docs/requirements/generated.md')
+        created = self.write('project/output/requirements/generated.md')
         runner.request['on_finished'](0, '')
-        self.assertEqual(self.paths(page), set())
+        self.assertEqual(self.paths(page), {str(created)})
         self.assertEqual(read_directory_selection(str(self.project)).directories, (str(self.project),))
-        self.assertTrue(any('添加生成目录' in message for message in messages))
+        self.assertFalse(any('添加生成目录' in message for message in messages))
 
     def test_new_document_uses_selected_directory_and_cancel_does_not_write(self):
         first = self.write('project/one/existing.md').parent

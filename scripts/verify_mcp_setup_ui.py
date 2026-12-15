@@ -33,7 +33,7 @@ def main():
     from PyQt6.QtWidgets import QApplication, QDialog
     from ui.ai_config_dialog import AIConfigDialog
     from ui.components.mcp_setup_dialog import McpSetupDialog
-    from ui.theme import apply_theme
+    from ui.widgets.theme import apply_theme
     app = QApplication(['mcp-setup-qa'])
     app.setQuitOnLastWindowClosed(False)
     font_id = QFontDatabase.addApplicationFont('C:/Windows/Fonts/msyh.ttc')

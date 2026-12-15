@@ -15,7 +15,7 @@ os.environ.setdefault('QTWEBENGINE_CHROMIUM_FLAGS', '--disable-gpu --disable-gpu
 from PyQt6.QtCore import QCoreApplication, Qt, QTimer
 QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 from PyQt6.QtWidgets import QApplication, QStackedWidget
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 
 requested, release = threading.Event(), threading.Event()
 
