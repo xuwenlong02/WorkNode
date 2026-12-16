@@ -67,6 +67,14 @@ def _read_asset(name: str) -> str:
     return _asset_cache[name]
 
 
+def _prose_editor_js() -> str:
+    """Use the same ordered script bundle in the preview and browser fixtures."""
+    return "\n".join(_read_asset(name) for name in (
+        "prose_selection.js", "marked.min.js", "prose_model.js", "prose_boundary.js",
+        "prose_input.js", "prose_paste.js", "prose_editor.js", "image_paste.js",
+    ))
+
+
 def _read_user_css() -> str:
     """读取可选的用户自定义样式层（ui/markdown_assets/user.css，缺省空串）。
 
@@ -3380,9 +3388,7 @@ class MarkdownPreview(QWidget):
             .replace("@@PLUGIN_ACTIONS_JS@@", _read_asset("plugin_actions.js"))
             .replace("@@PREVIEW_CONTEXT_MENU_JS@@", _read_asset("preview_context_menu.js"))
             .replace("@@PLUGIN_ACTIONS_CSS@@", _read_asset("plugin_actions.css"))
-            .replace("@@PROSE_EDITOR_JS@@", _read_asset("prose_selection.js") + "\n" + _read_asset("marked.min.js") + "\n" + _read_asset("prose_model.js")
-                     + "\n" + _read_asset("prose_boundary.js") + "\n" + _read_asset("prose_input.js") + "\n" + _read_asset("prose_editor.js")
-                     + "\n" + _read_asset("image_paste.js"))
+            .replace("@@PROSE_EDITOR_JS@@", _prose_editor_js())
             .replace("@@PROSE_EDITOR_CSS@@", _read_asset("prose_editor.css"))
             .replace("@@FLOW_NODES_CSS@@", _read_asset("flow_nodes.css"))
             .replace("@@CHANGE_CARDS_JS@@", _read_asset("change_cards.js"))

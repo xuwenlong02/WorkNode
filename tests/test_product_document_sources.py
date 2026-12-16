@@ -278,7 +278,7 @@ class DocumentSourcesTests(unittest.TestCase):
         second = self.write('external/existing.md').parent
         self.save(first, second)
         page = self.page()
-        with patch('ui.work_products.doc_page.QInputDialog.getItem', return_value=(str(second), True)), \
+        with patch('ui.work_products.doc_page.choose_item', return_value=(str(second), True)), \
              patch('ui.work_products.doc_page.QInputDialog.getText', return_value=('新文档', True)):
             page._on_new_doc()
         created = second / '新文档.md'
@@ -286,7 +286,7 @@ class DocumentSourcesTests(unittest.TestCase):
         self.assertEqual(page._current_file, str(created))
         self.assertIn(str(created), self.paths(page))
         page._current_file = ''
-        with patch('ui.work_products.doc_page.QInputDialog.getItem', return_value=('', False)), \
+        with patch('ui.work_products.doc_page.choose_item', return_value=('', False)), \
              patch('ui.work_products.doc_page.QInputDialog.getText') as title:
             page._on_new_doc()
             title.assert_not_called()

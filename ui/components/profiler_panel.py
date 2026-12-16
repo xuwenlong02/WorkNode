@@ -9,8 +9,9 @@ import uuid
 
 from PyQt6.QtCore import QObject, Qt, QUrl, QSignalBlocker, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QPainter, QColor
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-                            QComboBox, QLineEdit, QSpinBox, QSplitter, QListWidget,
+                            QLineEdit, QSpinBox, QSplitter, QListWidget,
                             QListWidgetItem, QPlainTextEdit, QTabWidget, QTableWidget,
                             QTableWidgetItem, QFileDialog, QProgressBar, QHeaderView,
                             QGroupBox, QGridLayout, QSizePolicy)
@@ -114,8 +115,6 @@ class ProfilerPanel(QWidget):
 
     @staticmethod
     def _compact_combo(combo):
-        combo.setMinimumContentsLength(12)
-        combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
     def _build_sidebar(self):
@@ -162,7 +161,7 @@ class ProfilerPanel(QWidget):
     def _build_project_controls(self, layout):
         layout.addWidget(QLabel(tr('项目目录')))
         project_row = QHBoxLayout()
-        self.project_picker = QComboBox()
+        self.project_picker = ChoiceBox()
         self.project_picker.setEditable(True)
         self._compact_combo(self.project_picker)
         self.project_picker.currentTextChanged.connect(self.project_picker.setToolTip)
@@ -175,7 +174,7 @@ class ProfilerPanel(QWidget):
         layout.addLayout(project_row)
         layout.addWidget(QLabel(tr('设备')))
         row = QHBoxLayout()
-        self.device_picker = QComboBox()
+        self.device_picker = ChoiceBox()
         self._compact_combo(self.device_picker)
         self.device_picker.currentTextChanged.connect(self.device_picker.setToolTip)
         self.device_picker.addItem(tr('点击刷新列出设备'), None)
@@ -187,7 +186,7 @@ class ProfilerPanel(QWidget):
         layout.addLayout(row)
 
     def _build_capture_settings(self, layout):
-        self.mode_picker = QComboBox()
+        self.mode_picker = ChoiceBox()
         self._compact_combo(self.mode_picker)
         self.mode_picker.addItem(tr('系统 Trace（CPU 调度 / 轨道）'), 'system')
         self.mode_picker.currentIndexChanged.connect(self._mode_changed)
@@ -257,7 +256,7 @@ class ProfilerPanel(QWidget):
         self.time_range = QLabel(tr('导入或采集记录后查看实际数据'))
         self.time_range.setWordWrap(True)
         overview_layout.addWidget(self.time_range)
-        self.metric_picker = QComboBox()
+        self.metric_picker = ChoiceBox()
         self._compact_combo(self.metric_picker)
         self.metric_picker.currentIndexChanged.connect(self._choose_metric)
         overview_layout.addWidget(self.metric_picker)

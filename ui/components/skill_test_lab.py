@@ -17,8 +17,9 @@ from pathlib import Path
 
 from PyQt6.QtCore import pyqtSignal
 from ui.widgets.buttons import set_primary
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
-    QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QHeaderView, QLabel,
+    QDialog, QDialogButtonBox, QHBoxLayout, QHeaderView, QLabel,
     QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QAbstractItemView,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
@@ -53,7 +54,7 @@ class CaseEditDialog(QDialog):
         root.addWidget(self.id_edit)
 
         root.addWidget(QLabel(tr('类别')))
-        self.category_combo = QComboBox()
+        self.category_combo = ChoiceBox()
         self.category_combo.setMinimumHeight(_INPUT_MIN_H)
         for cat in CATEGORIES:
             self.category_combo.addItem(cat)
@@ -165,7 +166,7 @@ class SkillTestLab(QWidget):
     def _build_history_row(self) -> QHBoxLayout:
         row = QHBoxLayout()
         row.addWidget(QLabel(tr('历史报告：')))
-        self.history_combo = QComboBox()
+        self.history_combo = ChoiceBox()
         self.history_combo.setMinimumHeight(_INPUT_MIN_H)
         self.history_combo.setMinimumWidth(280)
         self.history_combo.currentIndexChanged.connect(self._on_history_changed)

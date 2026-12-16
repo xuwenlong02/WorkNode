@@ -3,8 +3,9 @@ from ui.i18n import tr
 import json
 
 from PyQt6.QtCore import Qt, pyqtSignal
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QLabel,
-                            QComboBox, QPushButton, QTableWidget, QTableWidgetItem,
+                            QPushButton, QTableWidget, QTableWidgetItem,
                             QLineEdit, QPlainTextEdit, QScrollArea, QSplitter,
                             QTreeWidget, QTreeWidgetItem)
 
@@ -44,7 +45,7 @@ class ProfilerAnalysisView(QTabWidget):
         super().__init__(parent)
         self.record, self._summary, self._findings = None, {}, []
         trends, row, layout = self._page('时间线')
-        self.track_picker = QComboBox()
+        self.track_picker = ChoiceBox()
         self.track_picker.currentIndexChanged.connect(self._track_changed)
         row.addWidget(self.track_picker, 1)
         reset = QPushButton(tr('重置缩放'))
@@ -65,7 +66,7 @@ class ProfilerAnalysisView(QTabWidget):
         self.timeline_note.setWordWrap(True)
         layout.addWidget(self.timeline_note)
         _, row, layout = self._page('诊断 / 线程 / 帧')
-        self.diagnostic_picker = QComboBox()
+        self.diagnostic_picker = ChoiceBox()
         self.diagnostic_picker.currentIndexChanged.connect(self._diagnostic_changed)
         row.addWidget(self.diagnostic_picker, 1)
         self.diagnostics = _table()
@@ -88,7 +89,7 @@ class ProfilerAnalysisView(QTabWidget):
         self.heap_statistics.setWordWrap(True)
         self.heap_statistics.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.heap_statistics)
-        self.baseline = QComboBox()
+        self.baseline = ChoiceBox()
         row.addWidget(self.baseline, 1)
         self.compare_button = QPushButton(tr('与基线比较'))
         self.compare_button.clicked.connect(lambda: self.compare_requested.emit(self.baseline.currentData() or ''))
@@ -101,7 +102,7 @@ class ProfilerAnalysisView(QTabWidget):
         self.root_button.clicked.connect(lambda: self.heap_path_requested.emit(self.object_id.text().strip()))
         row.addWidget(self.root_button)
         layout.addLayout(row)
-        self.heap_picker = QComboBox()
+        self.heap_picker = ChoiceBox()
         self.heap_picker.currentIndexChanged.connect(self._heap_changed)
         layout.addWidget(self.heap_picker)
         self.heap_table = _table()

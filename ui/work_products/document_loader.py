@@ -8,7 +8,7 @@ from core.project.product_documents import list_product_documents
 from utils.async_worker import run_cpu
 
 
-class ProductDocumentsLoader(QObject):
+class ProductLoader(QObject):
     ready = pyqtSignal(object, str)
     failed = pyqtSignal(str)
 
@@ -17,12 +17,12 @@ class ProductDocumentsLoader(QObject):
         self._revision = 0
         self._workers = {}
 
-    def load(self, project_dir, kind, keep='', *, directories=None):
+    def reset(self):
         self._revision += 1
+
+    def start(self, work, tag):
+        self.reset()
         revision = self._revision
-        if not project_dir or directories == ():
-            self.ready.emit([], keep)
-            return
         owner = weakref.ref(self)
         self._workers[revision] = None
 
@@ -36,11 +36,19 @@ class ProductDocumentsLoader(QObject):
             if failed:
                 loader.failed.emit(str(value))
             else:
-                loader.ready.emit(value, keep)
+                loader.ready.emit(value, tag)
 
-        sources = tuple(directories) if directories is not None else None
-        worker = run_cpu(lambda: list_product_documents(project_dir, kind, directories=sources), complete,
-                         lambda error: complete(error, failed=True))
+        worker = run_cpu(work, complete, lambda error: complete(error, failed=True))
         # Also supports a synchronous executor in focused UI tests.
         if revision in self._workers:
             self._workers[revision] = worker
+
+
+class ProductDocumentsLoader(ProductLoader):
+    def load(self, project_dir, kind, keep='', *, directories=None):
+        if not project_dir or directories == ():
+            self.reset()
+            self.ready.emit([], keep)
+            return
+        sources = tuple(directories) if directories is not None else None
+        self.start(lambda: list_product_documents(project_dir, kind, directories=sources), keep)

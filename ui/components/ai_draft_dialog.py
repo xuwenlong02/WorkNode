@@ -5,8 +5,9 @@ import threading
 from uuid import uuid4
 
 from PyQt6.QtCore import Qt,pyqtSignal
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (QDialog,QVBoxLayout,QHBoxLayout,QFormLayout,QLabel,
-                            QComboBox,QPlainTextEdit,QPushButton)
+                            QPlainTextEdit,QPushButton)
 
 from core.ai_module import run_ai,request_stop_ai,remove_client
 from core.ai_module.service_profiles import config_for_service
@@ -45,7 +46,7 @@ class AIDraftDialog(QDialog):
         hint.setWordWrap(True)
         layout.addWidget(hint)
         form = self.form = QFormLayout()
-        self.provider = QComboBox()
+        self.provider = ChoiceBox()
         from core.ai_module.providers import SPECS, available_providers
         for name in available_providers(config):
             self.provider.addItem(SPECS[name].label, name)

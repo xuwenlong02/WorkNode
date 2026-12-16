@@ -4,7 +4,8 @@ import threading
 import uuid
 
 from PyQt6.QtCore import QSignalBlocker, pyqtSignal
-from ui.widgets.qt import (QDialog, QVBoxLayout, QLabel, QComboBox, QLineEdit,
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (QDialog, QVBoxLayout, QLabel, QLineEdit,
                              QDialogButtonBox, QProgressBar, QPlainTextEdit, QWidget, QFormLayout)
 
 from core.devices import get_device_service
@@ -36,7 +37,7 @@ class DeviceConnectDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setSpacing(8)
         layout.addWidget(QLabel(tr('设备平台')))
-        self.platform = QComboBox()
+        self.platform = ChoiceBox()
         self.platform.addItem('HarmonyOS / OpenHarmony', 'harmony')
         self.platform.addItem('Android', 'android')
         layout.addWidget(self.platform)

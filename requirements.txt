@@ -14,6 +14,7 @@ mammoth>=1.13,<2
 python-docx>=1.2,<2
 python-pptx>=1.0.2,<2
 openpyxl>=3.1.5,<4
+xlrd>=2.0.2,<3
 # PDF 读取 / 页面整理（externals/mcp/office 的 pdf 工具）
 pypdf>=6,<7
 # web 围栏插件里 select / fields 的 JSONPath 取值（core/md_plugins/web.py）

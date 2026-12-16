@@ -140,6 +140,7 @@ def _node_changes(old_plan, plan):
     for node, old in matches.items():
         if (old_bodies[old] != bodies[node]
                 or old_plan.get('executors', {}).get(old) != plan.get('executors', {}).get(node)
+                or old_plan.get('parameters', {}).get(old) != plan.get('parameters', {}).get(node)
                 or old_plan.get('resources', {}).get(old, []) != plan.get('resources', {}).get(node, [])
                 or any(parent not in reverse for parent in old_parents[old])
                 or {reverse[parent] for parent in old_parents[old] if parent in reverse} != new_parents[node]):

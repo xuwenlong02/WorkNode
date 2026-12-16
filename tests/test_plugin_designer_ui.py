@@ -16,7 +16,7 @@ from core.workbench_plugins import PluginRegistry
 from core.workbench_plugins.authoring import template, write_bundle
 from core.ai_module.ai_config import AIProjectConfig
 from PyQt6.QtCore import QCoreApplication, QEvent, Qt, pyqtSignal
-from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QScrollBar, QVBoxLayout, QWidget
 
 
 class NativePage(QWidget):
@@ -105,8 +105,47 @@ class PluginDesignerUITests(unittest.TestCase):
         self.runtime.reload()
         self.assertEqual(bar.widgets, [])
 
+    def test_project_title_yields_to_inline_actions_when_space_is_tight(self):
+        from ui.start_work import StartWorkPanel
+        source = Path(__file__).resolve().parents[1] / 'externals/plugins/workbench'
+        for name in ('device-mirror', 'products'):
+            self.registry.install(source / name)
+        self.runtime.reload()
+        # Exercise the real header without constructing a WebEngine editor.
+        panel = StartWorkPanel.__new__(StartWorkPanel)
+        QWidget.__init__(panel)
+        panel._main_window = self.window
+        panel._project = SimpleNamespace(local_path=str(self.folder))
+        panel._bound_project_name = '跨平台应用开发项目' * 8
+        panel.project_header = panel._build_project_header()
+        tab = ProjectWorkTab(panel, self.window)
+        tab.setWindowFlag(Qt.WindowType.Window)
+        tab.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        tab.show()
+        bar = panel.project_plugins
+        mirror = bar.row.itemAt(0).widget()
+        label = panel.project_label
+        self.assertFalse(bar.findChildren(QScrollBar))
+        self.assertEqual(label.toolTip(), '📁 ' + panel._bound_project_name)
+        caption = 'Screen mirroring'
+        narrow = panel.project_header.minimumSizeHint().width() + mirror.fontMetrics().horizontalAdvance(caption)
+        tab.resize(narrow, 160)
+        left = panel.update_repo_btn.x()
+        self.assertIn('…', label.text())
+        mirror.setText(caption)
+        # Flush the nested layouts without running timers from other project pages.
+        bar.row.activate()
+        panel.project_header.layout().activate()
+        self.assertLess(panel.update_repo_btn.x(), left)
+        self.assertGreaterEqual(mirror.width(), mirror.sizeHint().width())
+        self.assertTrue(bar.rect().contains(mirror.geometry()))
+        self.assertLess(bar.geometry().right(), tab._switch_btn.x())
+        tab.resize(narrow + label.fontMetrics().horizontalAdvance(label.toolTip()), 160)
+        self.assertEqual(label.text(), label.toolTip())
+
     def test_products_is_a_lazy_project_view_after_files_and_follows_its_own_tab(self):
         from ui.work_products import WorkProductsPanel
+        from ui.work_products.panel import PAGE_DEFS
         source = Path(__file__).resolve().parents[1] / 'externals/plugins/workbench/products'
         self.registry.install(source)
         self.runtime.reload()
@@ -135,7 +174,8 @@ class PluginDesignerUITests(unittest.TestCase):
             self.assertIsNotNone(page)
             self.assertTrue(button.isChecked())
             self.assertEqual(page._current_project_dir, str(path))
-            self.assertEqual(len(page.cards), 5)
+            self.assertEqual(len(page.cards), len(PAGE_DEFS))
+            self.assertNotIn('excel', page._pages)
             return tab, button, page
 
         first, first_button, a = project('first')

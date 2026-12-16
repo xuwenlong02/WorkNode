@@ -6,8 +6,9 @@ import json
 import posixpath
 from pathlib import Path
 from PyQt6.QtCore import Qt, pyqtSignal
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (QApplication, QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLineEdit,
-                            QComboBox, QPushButton, QLabel, QTreeWidget, QTreeWidgetItem,
+                            QPushButton, QLabel, QTreeWidget, QTreeWidgetItem,
                             QMessageBox)
 
 from core.documents.working_copy import atomic_write, read_revision
@@ -123,7 +124,7 @@ class DevelopmentEnvironmentDialog(QDialog):
         self.resize(650, 370)
         layout = QVBoxLayout(self)
         form = QFormLayout()
-        self.kind = QComboBox()
+        self.kind = ChoiceBox()
         self.kind.addItems(["wsl", "ssh"])
         self.target = QLineEdit()
         self.target.setPlaceholderText(tr("WSL 发行版名称 / ~/.ssh/config 中的 Host 或 user@host"))

@@ -49,7 +49,7 @@ from ui.widgets.line_items_editor import LineItemsEditor
 from ui.widgets.list_style import configure_navigation_list
 from ui.widgets.qt import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-    QLineEdit, QPlainTextEdit, QPushButton, QStackedWidget, QWidget, QComboBox, QScrollArea,
+    QLineEdit, QPlainTextEdit, QPushButton, QStackedWidget, QWidget, QScrollArea,
     QStyledItemDelegate, QStyle, QCheckBox, QMenu,
 )
 
@@ -805,7 +805,7 @@ class PluginInsertDialog(QDialog):
                         edit.preview.setCurrentRow(selected)
                     else:
                         edit._new()
-                elif isinstance(edit, QComboBox):
+                elif isinstance(edit, ChoiceBox):
                     edit.setCurrentText(initial)
                 elif isinstance(edit, (QPlainTextEdit, LineItemsEditor)):
                     edit.setPlainText(initial)
@@ -916,7 +916,7 @@ class PluginInsertDialog(QDialog):
                 values[key] = w.toPlainText()
             elif isinstance(w, QLineEdit):
                 values[key] = w.text()
-            elif isinstance(w, QComboBox):
+            elif isinstance(w, ChoiceBox):
                 values[key] = w.currentText()
         return values
 
@@ -1036,7 +1036,7 @@ class PluginInsertDialog(QDialog):
         地址没写协议（``IP:端口/路径``）才用下拉选的；下拉里没有的协议（暂未实现的）不动。"""
         combo = self._field_widget("protocol")
         scheme = address_scheme(self.collect_values().get("address", ""))
-        if (isinstance(combo, QComboBox) and combo.findText(scheme) >= 0
+        if (isinstance(combo, ChoiceBox) and combo.findText(scheme) >= 0
                 and combo.currentText() != scheme):
             combo.setCurrentText(scheme)    # 触发一次 _refresh_preview；再进来已一致，不会循环
 

@@ -281,6 +281,8 @@ class LoopController(QObject):
                 self.feedback(key, '请在 AI 协助窗口确认本次执行配置')
                 return
             settings = self._execution_settings(root, execution)
+            from core.project.workflow_policy import working_directory
+            work_dir = working_directory(root, panel._ai_cfg.project_context)
             if existing and existing['runner'].active:
                 message = existing['runner'].enqueue_restart(retry_index)
                 existing.setdefault('pending_executions', {})[retry_index + 1] = settings
@@ -359,12 +361,12 @@ class LoopController(QObject):
                         event.set()
                 threading.Thread(target=stop_worker, daemon=True).start()
 
-            def launch(row, node, prompt, on_result, on_finished):
+            def launch(row, node, prompt, on_result, on_finished, *, inputs=None):
                 if panel._project is not owner or not panel._main_window:
                     raise ValueError('项目已切换或关闭，停止循环')
                 value = row['item']
                 from core.md_plugins.loop import item_directory
-                cwd, candidate = item_directory(root, value)
+                cwd, candidate = item_directory(root, value, work_dir=work_dir)
                 if '://' not in value and not candidate.is_dir() and (Path(value).is_absolute() or value.startswith(('./', '../'))):
                     raise ValueError(f'仓库目录不存在：{value}')
                 if row.get('cwd') and Path(row['cwd']).resolve() != cwd:
@@ -377,28 +379,30 @@ class LoopController(QObject):
                 system = selected['system']
                 executor = plan.get('executors', {}).get(node, {})
                 if executor:
-                    if executor.get('kind') != 'local':
+                    if executor.get('kind') not in ('local', 'user'):
                         raise ValueError('不支持的执行器类型：' + str(executor.get('kind')))
-                    if '://' in value or not candidate.is_dir():
+                    manual = executor['kind'] == 'user'
+                    if not manual and not executor.get('script') and ('://' in value or not candidate.is_dir()):
                         raise ValueError('本地命令要求容器元素是已有仓库目录；请使用绝对路径，或项目根目录下的相对路径：' + value)
                     restart_authorized = row.pop('explicit_restart', False)
-                    if row.get('recheck') and not restart_authorized:
+                    if not manual and row.get('recheck') and not restart_authorized:
                         raise ValueError('上次本地命令被中断或失败。请先核对命令日志和已有修改；不能自动重复执行可能已产生副作用的命令。')
-                    from ui.plugin_command import PluginCommand
-                    from core.md_plugins.loop import substitute
+                    from ui.plugin_command import PluginCommand, UserNode, start_host_job
                     ticket = 'local-' + uuid4().hex
                     def local_finished(code, error=''):
                         state['inflight'].discard(ticket)
                         state['local_jobs'].pop(ticket, None)
                         on_finished(code, error)
-                    command = PluginCommand(str(cwd), on_result, local_finished, parent=self)
+                    command = (UserNode(f'{node} · {value}', on_result, local_finished, parent=self)
+                               if manual else PluginCommand(str(cwd), on_result, local_finished, parent=self))
                     state['local_jobs'][ticket] = command
                     state['inflight'].add(ticket)
                     save()
                     try:
                         if not state['runner'].active:
                             raise ValueError('循环已停止')
-                        command.start(executor['terminal'], substitute(dict(steps)[node], row['item'], row['index'], len(spec.items)))
+                        start_host_job(command, executor.get('terminal'), prompt, inputs,
+                                       plan.get('parameters', {}).get(node, {}))
                     except Exception:
                         state['inflight'].discard(ticket)
                         state['local_jobs'].pop(ticket, None)
@@ -453,7 +457,8 @@ class LoopController(QObject):
                 self.feedback(state['spec'].key, f'循环结束：AI完成 {counts["ai_done"]}，失败 {counts["failed"]}，停止 {counts["cancelled"]}；详情见节点结论和进度窗口。')
 
             runner = LoopRunner(spec, steps, launch=launch, changed=save, finished=finished, cancel=cancel,
-                                parent=self, rows=rows, resources=plan.get('resources'))
+                                parent=self, rows=rows, resources=plan.get('resources'),
+                                parameters=plan.get('parameters'), executors=plan.get('executors'))
             if rows is None:
                 try:
                     # 重新执行全部：各项记住上次完成的时间；提示词 / 流程改过时，修改前的结论

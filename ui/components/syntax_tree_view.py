@@ -374,14 +374,15 @@ def build_syntax_view(parent=None) -> tuple["SyntaxTreeView", object]:
 
     返回 ``(view, host.signals_stub)`` —— 当前 host 即一个简单容器（模式下拉 + 视图）。
     """
-    from ui.widgets.qt import QWidget, QVBoxLayout, QHBoxLayout, QComboBox, QLabel
+    from ui.widgets.combo_box import ChoiceBox
+    from ui.widgets.qt import QWidget, QVBoxLayout, QHBoxLayout, QLabel
 
     host = QWidget(parent)
     v = QVBoxLayout(host)
     v.setContentsMargins(4, 4, 4, 4)
     bar = QHBoxLayout()
     bar.addWidget(QLabel(tr("显示：")))
-    mode = QComboBox()
+    mode = ChoiceBox()
     mode.addItem(tr("AST（抽象语法树，命名节点）"), "ast")
     mode.addItem(tr("CST（具体语法树，含匿名）"), "cst")
     bar.addWidget(mode)

@@ -110,13 +110,13 @@ class WebSettingsTests(unittest.TestCase):
 
     def test_output_layout_and_template_round_trip(self):
         """输出配置：版式下拉（表格 / 逐条 / 自定义）+ 多行的条目模板；改了能存回去、再打开原样回显。"""
-        from PyQt6.QtWidgets import QComboBox
+        from ui.widgets.combo_box import ChoiceBox
         source = ('```web { address: "https://api.gitcode.com/x/comments", fields: ["评论人: $[*].user.name", '
                   '"内容: $[*].body"], layout: custom, template: ["- {{评论人}}：", "  {{内容}}"] }\n```')
         saved = []
         dialog = self.dialog(source, saved=saved)
         layout = dialog.inputs['layout']
-        self.assertIsInstance(layout, QComboBox)
+        self.assertIsInstance(layout, ChoiceBox)
         self.assertEqual([layout.itemText(i) for i in range(layout.count())], ['默认（表格）', '表格', '逐条', '自定义'])
         self.assertEqual(layout.currentData(), 'custom')
         self.assertEqual(dialog.inputs['template'].toPlainText(), '- {{评论人}}：\n  {{内容}}')

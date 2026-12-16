@@ -4,7 +4,8 @@ from pathlib import Path
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from ui.widgets.buttons import set_primary
-from ui.widgets.qt import (QAbstractItemView,QButtonGroup,QComboBox,QDialog,QFileDialog,
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (QAbstractItemView,QButtonGroup,QDialog,QFileDialog,
     QHBoxLayout,QInputDialog,QLabel,QListWidget,QListWidgetItem,QMessageBox,QPlainTextEdit,
     QPushButton,QSplitter,QTabWidget,QVBoxLayout,QWidget)
 
@@ -50,7 +51,7 @@ class SpecificationWorkspace(QDialog):
         title = QLabel(tr('规格开发'))
         title.setObjectName('pickerTitle')
         top.addWidget(title)
-        self.features = QComboBox()
+        self.features = ChoiceBox()
         self.features.setMinimumWidth(220)
         self.features.setMaximumWidth(400)
         self.features.setPlaceholderText(tr('选择或新建一个功能'))

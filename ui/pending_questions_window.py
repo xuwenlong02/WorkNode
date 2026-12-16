@@ -24,8 +24,8 @@ from typing import Optional
 import json
 
 from PyQt6.QtCore import Qt, pyqtSignal
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
-    QComboBox,
     QLineEdit,
     QHBoxLayout,
     QLabel,
@@ -105,11 +105,11 @@ class PendingQuestionsWindow(QWidget):
         root.addLayout(bar)
 
         filters = QHBoxLayout()
-        self._view_filter = QComboBox()
+        self._view_filter = ChoiceBox()
         self._view_filter.addItems([f'{label}（0）' for label in _VIEW_LABELS])
-        self._view_filter.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self._view_filter.setSizeAdjustPolicy(ChoiceBox.SizeAdjustPolicy.AdjustToContents)
         self._view_filter.setToolTip(tr('数量按当前项目和搜索条件统计；历史包含所有已提交或已忽略卡片。'))
-        self._project_filter = QComboBox()
+        self._project_filter = ChoiceBox()
         self._project_filter.addItem(tr("全部项目"), "")
         self._search = QLineEdit()
         self._search.setPlaceholderText(tr("搜索卡片内容、回答或项目"))

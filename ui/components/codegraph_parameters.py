@@ -2,7 +2,8 @@
 from ui.i18n import tr
 import json
 from PyQt6.QtCore import pyqtSignal
-from ui.widgets.qt import QWidget, QFormLayout, QLineEdit, QCheckBox, QSpinBox, QComboBox, QPlainTextEdit, QLabel
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import QWidget, QFormLayout, QLineEdit, QCheckBox, QSpinBox, QPlainTextEdit, QLabel
 
 LABELS = dict(directory='索引项目', qualified_name='目标符号', name='符号名称', type='节点 / 关系类型',
               file_pattern='源码路径包含', count_only='只统计数量', limit='结果上限', edge_type='关系类型',
@@ -58,7 +59,7 @@ class ToolParameterEditor(QWidget):
                 widget.setValue(int(value if value is not None else 100 if key == 'limit' else 1))
                 widget.valueChanged.connect(self._emit_change)
             elif key == 'direction' or spec.get('enum'):
-                widget = QComboBox()
+                widget = ChoiceBox()
                 for entry in spec.get('enum') or (['both', 'inbound', 'outbound'] if name == 'impact_analysis' else ['inbound', 'outbound']):
                     label = {'both': '上游与下游', 'inbound': '谁引用它 / 上游', 'outbound': '它引用谁 / 下游'}.get(entry, str(entry))
                     widget.addItem(label, entry)
@@ -88,7 +89,7 @@ class ToolParameterEditor(QWidget):
                 result[key] = widget.isChecked()
             elif isinstance(widget, QSpinBox):
                 result[key] = widget.value()
-            elif isinstance(widget, QComboBox):
+            elif isinstance(widget, ChoiceBox):
                 result[key] = widget.currentData()
             else:
                 value = widget.toPlainText().strip() if isinstance(widget, QPlainTextEdit) else widget.text().strip()

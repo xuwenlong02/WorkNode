@@ -16,8 +16,8 @@ from collections import Counter
 from pathlib import Path
 
 from PyQt6.QtCore import QEvent, QSignalBlocker, Qt, pyqtSignal
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
-    QComboBox,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -50,6 +50,7 @@ PAGE_DEFS = [
     ("artifacts", "📦", "开发产物", "变更清单 · PR 记录 · 运行产出"),
     ("code_map", "🗺️", "代码理解", "AI 分层架构 · 按粒度缩放 · 数据走向"),
     ("animation", "🎬", "动画讲解", "指定功能点 · 手绘配音视频 · Token 消耗 · 直接播放"),
+    ("excel", "📊", "Excel 导入", "本地或在线表格 · 筛选后导入 Markdown"),
 ]
 DOCUMENT_KINDS = ('requirements', 'design', 'artifacts')
 
@@ -97,7 +98,7 @@ class WorkProductsPanel(QWidget):
         top_layout.setSpacing(8)
         top_layout.addWidget(bind(QLabel(), "项目:"))
 
-        self.project_combo = QComboBox()
+        self.project_combo = ChoiceBox()
         self.project_combo.setMinimumWidth(250)
         bind(self.project_combo, "选择项目...", 'placeholderText')
         bind(self.project_combo, '优先跟随工作台的当前项目，也可临时选择其他项目查看', 'toolTip')
@@ -304,12 +305,36 @@ class WorkProductsPanel(QWidget):
         if existing and (refresh := getattr(page, 'refresh_files', None)):
             refresh()
 
+    def _open_excel(self, path, online=False):
+        self._enter_page('excel')
+        page = self._pages['excel']
+        if online:
+            page.open_online()
+        elif path:
+            page.open_file(path)
+        else:
+            page.choose_file()
+
+    def _view_imported(self, path):
+        if not path or not self._current_project_dir:
+            return
+        self._enter_page('artifacts')
+        artifacts = self._pages['artifacts']
+        artifacts.tabs.setCurrentWidget(artifacts.doc_page)
+        artifacts.doc_page._open_file(path)
+        self._sync_review_target()
+
     def _ensure_page(self, kind: str) -> QWidget:
         """懒构造子页：首入才建，已构造直接返回"""
         if kind in self._pages:
             return self._pages[kind]
 
-        if kind == 'animation':
+        if kind == 'excel':
+            from .excel_page import ExcelImportPage
+            page = ExcelImportPage()
+            page.imported.connect(lambda _path: self._refresh_directory_pages(self._current_project_dir, page))
+            page.view_document.connect(self._view_imported)
+        elif kind == 'animation':
             from .animation_page import AnimationPage
             page = AnimationPage(main_window=self._main_window)
             page.check_environment()
@@ -337,6 +362,8 @@ class WorkProductsPanel(QWidget):
         self._page_bodies[kind].layout().addWidget(page, 1)
         self._pages[kind] = page
         document_page = page.doc_page if isinstance(page, ArtifactsPage) else page
+        if isinstance(document_page, DocPageWidget):
+            document_page.excel_import_requested.connect(self._open_excel)
         review = getattr(document_page, 'review', None)
         if review is not None:
             review.bar.hide()
@@ -446,7 +473,7 @@ class WorkProductsPanel(QWidget):
         if not project:
             return
         page = self._current_viewer()
-        if page is None:
+        if page is None or page is self._pages.get('excel'):
             self._enter_page('requirements')
             page = self._current_viewer()
         if isinstance(page, ArtifactsPage):
@@ -577,7 +604,7 @@ class WorkProductsPanel(QWidget):
         names = [os.path.basename(directory) or directory for directory in directories]
         counts = Counter(name.casefold() for name in names)
 
-        # 带 placeholder 的 QComboBox 添加项目后仍可能是 -1；不要依赖
+        # 带 placeholder 的 ChoiceBox 添加项目后仍可能是 -1；不要依赖
         # addItems 隐式选择，也不要把清空/重建过程中的临时状态广播给子页。
         with QSignalBlocker(self.project_combo):
             self.project_combo.clear()

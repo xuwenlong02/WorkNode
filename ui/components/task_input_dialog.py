@@ -1,8 +1,9 @@
 """Roomy multiline input for a task title and its optional body."""
 from ui.i18n import tr
 from ui.widgets.buttons import set_primary
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
-    QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QPlainTextEdit,
+    QDialog, QDialogButtonBox, QFormLayout, QLabel, QPlainTextEdit,
     QVBoxLayout, QTabWidget, QTextBrowser,
 )
 
@@ -14,7 +15,7 @@ class TaskInputDialog(QDialog):
         self.setSizeGripEnabled(True)
         layout = QVBoxLayout(self)
         form = QFormLayout()
-        self.task_type = QComboBox()
+        self.task_type = ChoiceBox()
         self.task_type.addItem(tr("AI任务  - []"), False)
         self.task_type.addItem(tr("本地任务  - ()"), True)
         form.addRow(tr("任务类型："), self.task_type)

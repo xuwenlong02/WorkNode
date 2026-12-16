@@ -4,9 +4,10 @@ from core.ai_module.providers import SPECS, provider_family
 
 from pathlib import Path
 
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTextEdit,
-    QLabel, QSizePolicy, QApplication, QListWidget, QListWidgetItem, QComboBox,
+    QLabel, QSizePolicy, QApplication, QListWidget, QListWidgetItem,
     QSlider, QMenu,
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QPoint, QSize, QMimeData, QPointF, QRectF
@@ -368,7 +369,7 @@ class AIComposer(QWidget):
         composer_layout.setContentsMargins(8, 8, 8, 8)
         service_row = QHBoxLayout()
         service_row.addWidget(bind(QLabel(), "AI 服务"))
-        self._provider_combo = QComboBox()
+        self._provider_combo = ChoiceBox()
         self._provider_combo.setObjectName("aiProviderChoice")
         bind(self._provider_combo, "AI 服务", 'accessibleName')
         from core.ai_module.providers import SPECS
@@ -425,14 +426,13 @@ class AIComposer(QWidget):
             label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
             stack.addWidget(label)
             choice_row.addWidget(group, 3 if widget is self._model_combo else 1)
-        self._model_combo = QComboBox()
+        self._model_combo = ChoiceBox()
         self._model_combo.setObjectName("aiModelChoice")
         # 最小宽而非固定宽：宽窗随内容伸展、窄窗向最小值压缩——给同行的「权限」按钮留位，
         # 且 550px 窗宽（含竖向滚动条）也不出现横向滚动（勿改回固定宽；
         # 最小值预算：本行全部最小宽之和须 ≤ 550 窗宽的可用宽度，见 scripts_verify_scroll_wrap）。
         self._model_combo.setMinimumWidth(76)
         self._model_combo.setEditable(False)
-        self._model_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self._model_combo.setMinimumContentsLength(6)
         self._model_combo.addItem(tr("默认模型"), "")
         bind(self._model_combo, "选择当前 AI 服务的模型；仅临时生效，不修改项目配置", 'toolTip')
@@ -443,7 +443,7 @@ class AIComposer(QWidget):
         self._effort_slider = _TanghuluSlider()
         self._effort_slider.setFixedWidth(112)
         add_choice(self._effort_slider, "思考深度")
-        self._preset_combo = QComboBox()
+        self._preset_combo = ChoiceBox()
         self._preset_combo.setObjectName("composerChoice")
         self._preset_combo.setMinimumWidth(96)
         bind(self._preset_combo, "运行预设", 'accessibleName')
@@ -454,9 +454,9 @@ class AIComposer(QWidget):
         self._preset_combo.currentIndexChanged.connect(self._update_preset_tooltip)
         self._update_preset_tooltip()
         self._preset_combo.view().setMinimumWidth(240)
-        self._preset_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self._preset_combo.setSizeAdjustPolicy(ChoiceBox.SizeAdjustPolicy.AdjustToContents)
         add_choice(self._preset_combo, "运行预设")
-        self._thinking_combo = QComboBox()
+        self._thinking_combo = ChoiceBox()
         self._thinking_combo.setObjectName("composerChoice")
         self._thinking_combo.setMinimumWidth(72)
         bind(self._thinking_combo, "扩展思考", 'accessibleName')
@@ -485,11 +485,11 @@ class AIComposer(QWidget):
         native_options = QHBoxLayout(self._opencode_row)
         native_options.setContentsMargins(0, 0, 0, 0)
         native_options.addWidget(bind(QLabel(), '工作模式'))
-        self._opencode_agent = QComboBox()
+        self._opencode_agent = ChoiceBox()
         self._opencode_agent.addItems(['build', 'plan'])
         native_options.addWidget(self._opencode_agent)
         native_options.addWidget(bind(QLabel(), '模型档位'))
-        self._opencode_variant = QComboBox()
+        self._opencode_variant = ChoiceBox()
         self._opencode_variant.addItem(tr('服务默认'), '')
         native_options.addWidget(self._opencode_variant, 1)
         self._opencode_row.hide()
@@ -597,7 +597,7 @@ class AIComposer(QWidget):
             button.setObjectName("quietAction")
             btn_layout.addWidget(button)
         btn_layout.addStretch()
-        self.append_target = QComboBox()
+        self.append_target = ChoiceBox()
         self.append_target.setMaximumWidth(180)
         bind(self.append_target, '选择追加任务所属的执行', 'toolTip')
         self.append_target.hide()
@@ -643,14 +643,10 @@ class AIComposer(QWidget):
             QWidget#mainWidget {{ background: {t.panel_bg}; border: 1px solid {t.card_border}; border-radius: 14px; }}
             QWidget#runPicker {{ background: {t.panel_bg}; border: 1px solid {t.card_border}; border-radius: 10px; }}
             QFrame#composer {{ background: {t.input_bg}; border: 1px solid {t.card_border}; border-radius: 10px; }}
-            QComboBox {{ background: {t.panel_bg}; color: {t.text}; border: 1px solid {t.border}; border-radius: 5px; padding: 5px; }}
-            QComboBox#aiModelChoice {{ font-size: 12px; min-height: 18px; }}
-            QPushButton#composerChoice, QComboBox#composerChoice {{ background: transparent; color: {t.text_muted}; border: 1px solid transparent; border-radius: 6px; padding: 5px 7px; font-size: 12px; min-height: 18px; }}
-            QPushButton#composerChoice:hover, QComboBox#composerChoice:hover, QComboBox#composerChoice:focus {{ background: {t.window_bg}; color: {t.text}; border-color: {t.card_border}; }}
-            QComboBox#composerChoice QLineEdit {{ background: transparent; color: {t.text_muted}; border: none; padding: 0; }}
-            QComboBox#composerChoice::drop-down {{ border: none; width: 16px; }}
+            ChoiceBox#aiModelChoice, ChoiceBox#composerChoice {{ font-size: 12px; min-height: 28px; padding: 0 6px; }}
+            QPushButton#composerChoice {{ background: transparent; color: {t.text_muted}; border: 1px solid transparent; border-radius: 6px; padding: 5px 7px; font-size: 12px; min-height: 18px; }}
+            QPushButton#composerChoice:hover {{ background: {t.window_bg}; color: {t.text}; border-color: {t.card_border}; }}
             QSlider#effortSlider {{ background: transparent; border: none; min-height: 30px; max-height: 30px; }}
-            QComboBox#composerChoice QAbstractItemView {{ background: {t.panel_bg}; color: {t.text}; selection-background-color: {t.accent}; selection-color: white; border: 1px solid {t.card_border}; padding: 4px; }}
             QLabel {{ color: {t.text}; background: transparent; border: none; font-size: 12px; }}
             QLabel#assistantTitle {{ font-size: 20px; font-weight: 600; }}
             QLabel#muted {{ color: {t.text_muted}; font-size: 12px; }}

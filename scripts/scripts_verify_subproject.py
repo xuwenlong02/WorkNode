@@ -18,6 +18,7 @@ from core.project.schedule_parser import parse_schedule
 from core.project.subproject import create_subproject, task_snapshot, validate_directory, build_subproject_schedule
 from ui.components.create_subproject_dialog import CreateSubprojectDialog
 from ui.components.work_tree_menu import build_menu
+from ui.widgets.menu_icons import menu_entry
 
 
 DOCUMENT = '''Preamble stays verbatim.
@@ -204,7 +205,7 @@ class SubprojectTests(unittest.TestCase):
         menu = build_menu(None, {'create_subproject': menu_handler})
         self.addCleanup(menu.close)
         action = next(action for action in menu.actions() if action.data() == 'create_subproject')
-        self.assertFalse(action.icon().isNull())
+        self.assertEqual(menu_entry(action, menu, action.text())[0], "folder")
         action.trigger()
         menu_handler.assert_called_once()
         from ui.start_work import StartWorkPanel

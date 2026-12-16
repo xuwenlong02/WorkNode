@@ -6,9 +6,10 @@ import json
 import threading
 
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QSplitter, QScrollArea, QGroupBox, QLabel, QPushButton, QTreeWidget,
-    QTreeWidgetItem, QCheckBox, QComboBox, QFileDialog, QToolButton)
+    QTreeWidgetItem, QCheckBox, QFileDialog, QToolButton)
 
 from core.devices.comparison import ComparisonInput
 from ui.components.mirror_canvas import MirrorCanvas
@@ -83,7 +84,7 @@ class DeviceComparePage(QWidget):
         add.clicked.connect(self.add_checked)
         controls.addWidget(add)
         controls.addWidget(QLabel(tr('主控设备')))
-        self.master = QComboBox()
+        self.master = ChoiceBox()
         self.master.currentIndexChanged.connect(self._master_changed)
         controls.addWidget(self.master)
         self.sync = QCheckBox(tr('同步点按、滑动和按键'))

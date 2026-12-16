@@ -4,7 +4,8 @@ from copy import deepcopy
 
 from PyQt6.QtCore import Qt
 from ui.widgets.buttons import set_primary
-from ui.widgets.qt import (QComboBox,QDialog,QFileDialog,QFormLayout,QHBoxLayout,
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (QDialog,QFileDialog,QFormLayout,QHBoxLayout,
     QLabel,QLineEdit,QListWidget,QListWidgetItem,QMessageBox,QPlainTextEdit,QPushButton,
     QSplitter,QTabWidget,QVBoxLayout,QWidget)
 
@@ -78,7 +79,7 @@ class SpecificationTemplatesDialog(QDialog):
         edit.addWidget(self.policy)
         row = QHBoxLayout()
         row.addWidget(QLabel(tr('定制阶段')))
-        self.stage = QComboBox()
+        self.stage = ChoiceBox()
         for key,title in STAGES:
             self.stage.addItem(title,key)
         self.stage.currentIndexChanged.connect(self._stage_changed)

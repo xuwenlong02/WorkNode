@@ -4,6 +4,7 @@ from dataclasses import replace
 import re
 from .fences import fence_end, match_plugin_fence, validate_nested_fences
 from .plugin import get
+from .node_parameters import remap_parameters
 from .params import parse_info_rest
 
 
@@ -28,6 +29,8 @@ def join(plans):
         )
         if plan.get('resources'):
             result.setdefault('resources', {}).update({names[n]: v for n, v in plan['resources'].items()})
+        if plan.get('parameters'):
+            result.setdefault('parameters', {}).update(remap_parameters(plan['parameters'], names))
         result["edges"].extend((names[a], names[b]) for a, b in plan["edges"])
         for view in plan.get("views", []):
             result["views"].append(
@@ -89,7 +92,7 @@ def compile_plugin(name, body, args, ctx):
     return plan
 
 
-def compile_document(text, ctx):
+def compile_document(text, ctx, *, split_sections=True):
     """One scanner shields all code fences; plugins use the registry."""
     from .node_resources import split_resources
     text, resources = split_resources(text)
@@ -120,7 +123,7 @@ def compile_document(text, ctx):
     fence = FenceState()
     starts = [0]
     for index, line in enumerate(lines):
-        if not fence.in_fence and re.match(r'^###\s+\S', line) and index:
+        if split_sections and not fence.in_fence and re.match(r'^###\s+\S', line) and index:
             starts.append(index)
         fence.update(line)
     starts.append(len(lines))
@@ -152,14 +155,17 @@ def compile_document(text, ctx):
                 prose.extend(lines[i : end + 1])
             i = end + 1
             continue
-        if re.match(r"^###\s+\S", lines[i]):
+        if split_sections and re.match(r"^###\s+\S", lines[i]):
             flush()
             title = lines[i].strip()[4:].strip()
         else:
             prose.append(lines[i])
         i += 1
     flush()
-    result = join(parts)
+    return apply_resources(join(parts), resources)
+
+
+def apply_resources(result, resources):
     if resources:
         for node, _ in result['steps']:
             existing = result.setdefault('resources', {}).get(node, [])

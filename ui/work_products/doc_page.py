@@ -31,11 +31,11 @@ AI 生成走 ``ProductsAIRunner``（``_products`` 轻量 workspace，三页共�
 
 from ui.i18n import tr
 import os
-import re
 from datetime import datetime, timezone
 from pathlib import Path
 
 from PyQt6.QtCore import QSignalBlocker, Qt, pyqtSignal
+from ui.widgets.combo_box import choose_item
 from ui.widgets.qt import (
     QApplication,
     QDialog,
@@ -58,7 +58,7 @@ from core.documents.markdown_files import read_markdown_file
 from core.documents.template_tasks import combine_instruction
 from core.integrations.archify import archify_status, cached_status
 from core.markdown.block_edit import replace_editable_block
-from core.project.product_documents import product_documents_dir
+from core.project.product_documents import create_markdown_document, product_documents_dir
 from core.project.product_settings import product_output_dir, save_product_settings
 from core.project.project_stats import relative_time
 from ui.components.ai_assistant import AIAssistant
@@ -82,18 +82,13 @@ from ui.components.local_path_menu import bind_path_menu
 from ui.widgets.checkable_file_list import CheckableFileList
 
 
-def _sanitize_filename(title: str) -> str:
-    """标题 → 文件名：保留中英文/数字/连字符，其余字符压成 ``-`` 并去首尾。"""
-    name = re.sub(r"[^\w一-鿿-]+", "-", title or "").strip("-")
-    return name or "未命名"
-
-
 class DocPageWidget(QWidget):
     """单类文档页（按 kind 区分标题与目标目录）"""
 
     log_signal = pyqtSignal(str)
     status_changed = pyqtSignal(str)
     directories_changed = pyqtSignal(str)
+    excel_import_requested = pyqtSignal(str, bool)
 
     # 三页标题单一事实源在 prompts.py（提示词与页面标题共用）
     KIND_TITLES = _PAGE_TITLES
@@ -199,6 +194,14 @@ class DocPageWidget(QWidget):
         self.btn_output_dir.clicked.connect(self._on_output_dir)
         actions.addWidget(self.btn_output_dir)
         left_layout.addLayout(actions)
+        self.btn_excel = QPushButton(tr('导入 Excel…'))
+        self.btn_excel.clicked.connect(self._on_excel)
+        imports = QHBoxLayout()
+        imports.addWidget(self.btn_excel)
+        self.btn_online = QPushButton(tr('在线表格…'))
+        self.btn_online.clicked.connect(lambda: self.excel_import_requested.emit('', True))
+        imports.addWidget(self.btn_online)
+        left_layout.addLayout(imports)
         self.file_list = CheckableFileList()
         self.file_list.setObjectName('workProductFiles')
         configure_described_list(self.file_list, description_role=Qt.ItemDataRole.UserRole + 2)
@@ -332,6 +335,11 @@ class DocPageWidget(QWidget):
             self._sync_output_tip()
             self.refresh_files()
             self.directories_changed.emit(project)
+
+    def _on_excel(self):
+        from core.documents.excel_import import EXCEL_EXTENSIONS
+        path = self._current_file
+        self.excel_import_requested.emit(path if path.lower().endswith(EXCEL_EXTENSIONS) else '', False)
 
     def _on_template_generate(self) -> None:
         """📑 按模板生成：对话框定下任务清单（多个模板 → 多个文件），AI 协助窗口给参数和补充要求。
@@ -597,7 +605,7 @@ class DocPageWidget(QWidget):
         if directory not in directories:
             directory = directories[0]
             if len(directories) > 1:
-                directory, accepted = QInputDialog.getItem(self, tr('新建文档'), tr('保存到目录：'), list(directories), 0, False)
+                directory, accepted = choose_item(self, tr('新建文档'), tr('保存到目录：'), list(directories))
                 if not accepted:
                     return
         title, ok = QInputDialog.getText(
@@ -606,20 +614,12 @@ class DocPageWidget(QWidget):
         if not ok:
             return
         title = title.strip() or "新文档"
-        base = _sanitize_filename(title)
-        name = f"{base}.md"
-        n = 2
-        while os.path.exists(os.path.join(directory, name)):
-            name = f"{base}-{n}.md"
-            n += 1
-        path = os.path.join(directory, name)
         try:
-            with open(path, "w", encoding="utf-8", newline="") as f:
-                f.write(f"# {title}\n")
+            path = create_markdown_document(directory, title, f"# {title}\n")
         except OSError as e:
             self.log_signal.emit(f"新建文档失败: {e}\n")
             return
-        self.log_signal.emit(f"[{self._kind}] 已新建 {name}\n")
+        self.log_signal.emit(f"[{self._kind}] 已新建 {os.path.basename(path)}\n")
         self.refresh_files(keep=path)
 
     def _on_archify_open(self, path: str) -> None:

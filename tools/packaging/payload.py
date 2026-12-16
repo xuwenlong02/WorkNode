@@ -28,7 +28,7 @@ def inventory(root, app='worknode'):
         result.update(Path(path) for path in ('core/__init__.py', 'ui/__init__.py', 'ui/mirror_window.py',
             'ui/mirror_process.py', 'ui/app_identity.py', 'ui/settings_store.py', 'ui/window_placement.py',
             'ui/theme.py', 'ui/terminal_widget.py', 'ui/remote_terminal.py',
-            'ui/widgets/__init__.py', 'ui/widgets/qt.py', 'ui/widgets/theme.py',
+            'ui/widgets/__init__.py', 'ui/widgets/qt.py', 'ui/widgets/theme.py', 'ui/widgets/combo_box.py',
             'ui/widgets/menu_icons.py', 'ui/widgets/popup_menu_style.py', 'ui/widgets/file_menu.py',
             'ui/widgets/elided_label.py', 'ui/widgets/collapsible_section.py', 'ui/widgets/scroll_wrap.py',
             'ui/widgets/count_badge.py', 'ui/widgets/described_item_delegate.py'))

@@ -2,8 +2,9 @@
 from ui.i18n import tr
 from copy import deepcopy
 from PyQt6.QtCore import pyqtSignal
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (QDialog, QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QLineEdit,
-                            QComboBox, QPlainTextEdit, QPushButton, QFileDialog, QStyle, QScrollArea,
+                            QPlainTextEdit, QPushButton, QFileDialog, QStyle, QScrollArea,
                             QTableWidget, QTableWidgetItem, QAbstractItemView)
 from core.context_mirror.codegraph_dependency_sources import normalize_sources
 from .directory_multi_select import DirectoryMultiSelectDialog
@@ -35,7 +36,7 @@ class DependencySourceDialog(QDialog):
         self.name = QLineEdit()
         self.name.setPlaceholderText(tr('例如：地图原生引擎'))
         form.addRow(tr('名称'), self.name)
-        self.kind = QComboBox()
+        self.kind = ChoiceBox()
         for label, value in [('SDK', 'sdk'), ('动态库 / 静态库', 'shared_library'), ('编译 / 代码生成产物', 'generated')]:
             self.kind.addItem(label, value)
         form.addRow(tr('类型'), self.kind)

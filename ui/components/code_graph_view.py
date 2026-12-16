@@ -21,9 +21,10 @@ import random
 
 from PyQt6.QtCore import Qt, QPointF, QRectF, QLineF, pyqtSignal
 from PyQt6.QtGui import QColor, QPen, QBrush, QPainter, QFont, QPolygonF
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
     QGraphicsView, QGraphicsScene, QGraphicsItem, QGraphicsPathItem,
-    QGraphicsTextItem, QWidget, QVBoxLayout, QHBoxLayout, QComboBox, QCheckBox,
+    QGraphicsTextItem, QWidget, QVBoxLayout, QHBoxLayout, QCheckBox,
     QLineEdit, QPushButton, QLabel,
 )
 from PyQt6.QtGui import QPainterPath
@@ -460,7 +461,7 @@ def build_graph_view(parent: QWidget | None = None) -> QWidget:
     v = QVBoxLayout(host)
     v.setContentsMargins(4, 4, 4, 4)
     bar = QHBoxLayout()
-    mode = QComboBox()
+    mode = ChoiceBox()
     mode.addItem(tr("调用·继承（符号）"), "symbol")
     mode.addItem(tr("依赖（文件）"), "file")
     bar.addWidget(QLabel(tr("模式:")))

@@ -4,15 +4,11 @@
 import { AvoidLib } from 'libavoid-js';
 import wasmUrl from 'virtual:libavoid-wasm';
 import { ROUTE_CLEARANCE, createSmoothRoute } from './route_geometry';
+import { taskPorts } from './node_measurement';
 
 let loading;
 export function loadRoutingEngine() {
   return loading ||= AvoidLib.load(wasmUrl).then(()=>AvoidLib.getInstance());
-}
-
-export function portSides(direction) {
-  return ['TD','TB'].includes(direction) ? ['top','bottom']
-    : direction==='BT' ? ['bottom','top'] : direction==='RL' ? ['right','left'] : ['left','right'];
 }
 
 export function nodeOutline(node) {
@@ -21,21 +17,17 @@ export function nodeOutline(node) {
   return {left,top:b.y,right,bottom};
 }
 
-function pinBank(A,shape,node,box,side,count,pinClass,pins) {
-  // Exclusive pin alternatives let libavoid choose distinct attachment points
-  // and their assignment to edges, rather than sorting/routing edges ourselves.
-  const b=node.body, directions={top:1,bottom:2,left:4,right:8}; // libavoid ConnDirFlags
-  // Measured text bounds can put an exact bottom/right pin a floating-point
-  // epsilon outside [0,1]. libavoid rejects that pin rather than clamping it.
-  const portion=(value,start,size)=>Math.max(0,Math.min(1,(value-start)/size));
-  for(let i=0;i<count;i++) {
-    const fraction=(i+1)/(count+1);
-    const x=side==='left'?b.x:side==='right'?b.x+b.width:b.x+b.width*fraction;
-    const y=side==='top'?b.y:side==='bottom'?box.y+box.height:b.y+b.height*fraction;
-    const pin=new A.ShapeConnectionPin(shape,pinClass,portion(x,box.x,box.width),
-      portion(y,box.y,box.height),true,0,directions[side]);
-    pin.setExclusive(true);pins.push(pin);
-  }
+const directions={top:1,bottom:2,left:4,right:8}; // libavoid ConnDirFlags
+function sharedPin(A,shape,body,box,port,pinClass) {
+  // The label can be wider than the circle. Even its bottom pin stays on
+  // the circle's centre line, at exactly the position of the drag handle.
+  const {left,top}=port.locationConfig;
+  const fraction=(value,size)=>Math.max(0,Math.min(1,value/size));
+  const pin=new A.ShapeConnectionPin(shape,pinClass,
+    fraction(body.x+left-box.x,box.width),fraction(body.y+top-box.y,box.height),
+    true,0,directions[port.location]);
+  pin.setExclusive(false);
+  return pin;
 }
 
 export class ObstacleRouter {
@@ -50,18 +42,12 @@ export class ObstacleRouter {
       const parameters={shapeBufferDistance:ROUTE_CLEARANCE,idealNudgingDistance:12,segmentPenalty:50,
         crossingPenalty:200,fixedSharedPathPenalty:200};
       for(const [key,value] of Object.entries(parameters)) r.setRoutingParameter(A.RoutingParameter[key],value);
-      // Keep the symmetric pin bank fixed. Sliding endpoints to flatten a
-      // connector makes different-height nodes appear connected by a straight
-      // line and destroys the mirrored shape of forks and joins.
-      r.setRoutingOption(A.RoutingOption.nudgeOrthogonalSegmentsConnectedToShapes,false);
-      for(const key of ['nudgeSharedPathsWithCommonEndPoint',
-        'penaliseOrthogonalSharedPathsAtConnEnds']) r.setRoutingOption(A.RoutingOption[key],true);
-      const shapes=new Map(),incoming=new Map(),outgoing=new Map(),pins=[];
-      for(const edge of scene.edges) {
-        incoming.set(edge.to,(incoming.get(edge.to)||0)+1);
-        outgoing.set(edge.from,(outgoing.get(edge.from)||0)+1);
-      }
-      const [input,output]=portSides(scene.direction);
+      // Forks, joins and feedback share their terminal segments. Only the
+      // middle of a detour may slide to clear obstacles or other connectors.
+      for(const key of ['nudgeOrthogonalSegmentsConnectedToShapes',
+        'nudgeSharedPathsWithCommonEndPoint','penaliseOrthogonalSharedPathsAtConnEnds'])
+        r.setRoutingOption(A.RoutingOption[key],false);
+      const shapes=new Map(),pins=[];
       const shapeFor=box=>{
         const p=new A.Point(box.x,box.y),q=new A.Point(box.x+box.width,box.y+box.height);
         const polygon=new A.Rectangle(p,q),shape=new A.ShapeRef(r,polygon);
@@ -70,17 +56,19 @@ export class ObstacleRouter {
       for(const node of scene.nodes) {
         const b=node.body,l=node.label||b;
         const label={x:Math.min(b.x,l.x),y:l.y,width:Math.max(b.x+b.width,l.x+l.width)-Math.min(b.x,l.x),height:l.height};
-        const parts={body:shapeFor(b),label:shapeFor(label)};
-        shapes.set(node.id,parts);
-        // libavoid orthogonal routing uses rectangles. Separate body and text
-        // obstacles keep body pins on their real boundary, not inside a larger
-        // label bounding box. Bottom pins belong below the visible text.
-        pinBank(A,input==='bottom'?parts.label:parts.body,node,input==='bottom'?label:b,input,incoming.get(node.id)||0,1,pins);
-        pinBank(A,output==='bottom'?parts.label:parts.body,node,output==='bottom'?label:b,output,outgoing.get(node.id)||0,2,pins);
+        // Separate obstacles keep the side pins on the circle boundary.
+        const bodyShape=shapeFor(b),labelShape=shapeFor(label);
+        const ports=taskPorts(scene.direction,label.y+label.height-b.y);
+        shapes.set(node.id,ports.map((port,index)=>{
+          const bottom=port.location==='bottom';
+          const shape=bottom?labelShape:bodyShape;
+          pins.push(sharedPin(A,shape,b,bottom?label:b,port,index+1));
+          return shape;
+        }));
       }
       const connectors=scene.edges.map(edge=>{
-        const source=new A.ConnEnd(shapes.get(edge.from)[output==='bottom'?'label':'body'],2);
-        const target=new A.ConnEnd(shapes.get(edge.to)[input==='bottom'?'label':'body'],1);
+        const source=new A.ConnEnd(shapes.get(edge.from)[1],2);
+        const target=new A.ConnEnd(shapes.get(edge.to)[0],1);
         const connector=new A.ConnRef(r,source,target);source.delete();target.delete();
         return [edge.id,connector];
       });

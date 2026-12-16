@@ -8,8 +8,9 @@ import threading
 import uuid
 
 from PyQt6.QtCore import Qt, QObject, QTimer, pyqtSignal
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
-                            QComboBox, QPushButton, QSplitter)
+                            QPushButton, QSplitter)
 
 from config.settings import load_settings
 from core.ai_module import ai_config
@@ -46,7 +47,7 @@ class RepositoryExplorerPage(QWidget):
         self._events.progress.connect(self._progress)
         layout = QVBoxLayout(self)
         row = QHBoxLayout()
-        self.scope = QComboBox()
+        self.scope = ChoiceBox()
         self.scope.addItem(tr('查询所有仓库来源'), 'all')
         for key, source in SOURCES.items():
             self.scope.addItem(source.label, key)

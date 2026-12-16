@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 
 from PyQt6.QtCore import QObject, Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QGuiApplication
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
-    QComboBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -96,7 +96,7 @@ class RepositoryCatalogPage(QWidget):
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._filter)
         column.addWidget(self.search)
-        self.language = QComboBox()
+        self.language = ChoiceBox()
         self.language.addItem('全部语言')
         self.language.currentTextChanged.connect(self._filter)
         column.addWidget(self.language)

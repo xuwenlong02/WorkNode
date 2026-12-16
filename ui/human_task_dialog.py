@@ -6,8 +6,9 @@ from urllib.parse import urlsplit
 
 from PyQt6.QtCore import Qt, QTimer, QUrl
 from PyQt6.QtGui import QDesktopServices
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (QDialog, QVBoxLayout, QHBoxLayout, QSplitter, QListWidget,
-    QWidget, QLabel, QPushButton, QComboBox, QPlainTextEdit, QMessageBox, QScrollArea, QCheckBox)
+    QWidget, QLabel, QPushButton, QPlainTextEdit, QMessageBox, QScrollArea, QCheckBox)
 
 from core.ai_module import pending_questions as store
 from core.ai_module.human_tasks import items_for, validate_answer
@@ -112,7 +113,7 @@ class HumanTaskDialog(QDialog):
         self.materials = QVBoxLayout()
         body.addLayout(self.materials)
         body.addWidget(QLabel(tr('人工结论（逐项必填）')))
-        self.decision = QComboBox()
+        self.decision = ChoiceBox()
         self.decision.addItems(['请选择结论', '通过', '不通过', '已填写', '无法确认'])
         body.addWidget(self.decision)
         self.content = QPlainTextEdit()

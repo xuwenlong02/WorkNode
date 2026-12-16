@@ -18,10 +18,10 @@ import os
 from copy import deepcopy
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QSize
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
     QApplication,
     QCheckBox,
-    QComboBox,
     QDialog,
     QDoubleSpinBox,
     QFileDialog,
@@ -159,6 +159,7 @@ class AIConfigDialog(QDialog):
         self._project_dir = project_dir
         self._config: AIProjectConfig = ai_config.load_config(project_dir)
         self._baseline: dict = ai_config.to_dict(self._config)
+        self._schedule_workflow = self._config.project_context.get('workflow', '')
         # 技能库路径（settings.json 的 skill_path），技能页据它列全部技能
         from config.settings import load_settings
         self._skill_path = getattr(load_settings(), "skill_path", "")
@@ -209,7 +210,7 @@ class AIConfigDialog(QDialog):
         header.addSpacing(16)
 
         header.addWidget(QLabel(tr("预设:")))
-        self.preset_combo = QComboBox()
+        self.preset_combo = ChoiceBox()
         self.preset_combo.addItems(_PRESET_NAMES)
         header.addWidget(self.preset_combo)
 
@@ -457,7 +458,7 @@ class AIConfigDialog(QDialog):
         w = QWidget()
         lay = QVBoxLayout(w)
         form = QFormLayout()
-        self.permission_mode = QComboBox()
+        self.permission_mode = ChoiceBox()
         for val, label in _PERMISSION_MODES:
             self.permission_mode.addItem(label, val)
         form.addRow(tr("权限模式:"), self.permission_mode)
@@ -498,7 +499,7 @@ class AIConfigDialog(QDialog):
         lay.addWidget(self._archify_label)
         self._archify_worker = None  # 持 run_cpu 引用防 GC（对齐 _ping 样板）
         self.skill_list = QListWidget()
-        self.skill_context_mode = QComboBox()
+        self.skill_context_mode = ChoiceBox()
         self.skill_context_mode.addItem(tr("按需加载（仅注入技能说明与文件路径）"), "on_demand")
         self.skill_context_mode.addItem(tr("完整注入（每次发送全部所选技能）"), "full")
         lay.addWidget(self.skill_context_mode)
@@ -544,6 +545,7 @@ class AIConfigDialog(QDialog):
             config, updated, preserved = merge_defaults(draft, dialog.generated)
             self._config.project_context_defaults = config.project_context_defaults
             self.project_panel.load(config)
+            self.project_panel.status.show()
             self.project_panel.status.setText(f'已生成 {len(updated)} 项默认配置，保留 {len(preserved)} 项用户配置。可修改后保存。')
             self._mark_dirty()
         except (OSError, ValueError) as error:
@@ -645,7 +647,7 @@ class AIConfigDialog(QDialog):
         w = QWidget()
         lay = QVBoxLayout(w)
         lay.addWidget(QLabel(tr("提示词预设:")))
-        self.prompt_preset = QComboBox()
+        self.prompt_preset = ChoiceBox()
         self.prompt_preset.addItems(_PRESET_NAMES)
         lay.addWidget(self.prompt_preset)
         self.prompt_preset.currentTextChanged.connect(self._on_prompt_preset_changed)
@@ -1073,9 +1075,9 @@ class AIConfigDialog(QDialog):
         form.addRow("max_thinking_tokens:", self.max_thinking)
         self.thinking = QCheckBox("thinking")
         form.addRow("", self.thinking)
-        self.effort = QComboBox(); self.effort.addItems(["low", "medium", "high"])
+        self.effort = ChoiceBox(); self.effort.addItems(["low", "medium", "high"])
         form.addRow("effort:", self.effort)
-        self.output_format = QComboBox(); self.output_format.addItems(["stream-json", "text", "json"])
+        self.output_format = ChoiceBox(); self.output_format.addItems(["stream-json", "text", "json"])
         self.output_format.setToolTip(tr("stream-json 为流式输出默认，改动可能影响流式渲染"))
         form.addRow("output_format:", self.output_format)
         for c in [self.max_turns, self.max_budget, self.continue_cv, self.max_thinking, self.thinking,
@@ -1090,7 +1092,7 @@ class AIConfigDialog(QDialog):
         form = QFormLayout()
         self.enable_store = QCheckBox(tr("enable_session_store（会话镜像持久化）"))
         form.addRow("", self.enable_store)
-        self.store_flush = QComboBox(); self.store_flush.addItems(["batched", "immediate"])
+        self.store_flush = ChoiceBox(); self.store_flush.addItems(["batched", "immediate"])
         form.addRow("session_store_flush:", self.store_flush)
         self.include_project_tree = QCheckBox(tr("每次附带项目目录树（默认关闭，按需检索）"))
         form.addRow("", self.include_project_tree)
@@ -1428,15 +1430,21 @@ class AIConfigDialog(QDialog):
         from core.project.workflow_policy import policy_chart
         try:
             validate_paths(self._project_dir, cfg.project_context)
+            from core.project.product_settings import validate_output_dir
+            output = self.project_panel.output_dir.text().strip()
+            if output:
+                validate_output_dir(self._project_dir, output)
             source = workflow_source(cfg.project_context)
-            if source:
-                policy_chart(source)
+            project_flow = policy_chart(source) if source else None
         except ValueError as error:
             return str(error)
         from core.project.predefined_tasks import definitions
         from core.project.workflow_source import validate_source
         try:
-            for raw in definitions(cfg.predefined_tasks).values():
+            catalog = definitions(cfg.predefined_tasks)
+            if project_flow and any(name == project_flow.name for _, name in catalog):
+                return tr('项目流程与预定义工作流重名，请修改流程名称。')
+            for raw in catalog.values():
                 validate_source(raw)
         except ValueError as exc:
             return str(exc)
@@ -1472,6 +1480,8 @@ class AIConfigDialog(QDialog):
                 enabled = {entry['name'] for entry in cfg.mcp_servers}
                 cfg.mcp_servers = [entry for entry in catalog if entry['name'] in enabled]
                 path = ai_config.save_config(self._project_dir, cfg)
+                self.project_panel.save_output()
+                self.project_panel.workflow.save_layout()
         except Exception as e:  # noqa: BLE001
             QMessageBox.critical(self, tr("保存失败"), str(e))
             return False
@@ -1486,7 +1496,12 @@ class AIConfigDialog(QDialog):
         schedule = project_schedule_path(self._project_dir)
         if schedule.is_file():
             try:
-                if sync_project_schedule(schedule, cfg.project_context):
+                workflow = self.project_panel.workflow
+                changed = sync_project_schedule(schedule, cfg.project_context,
+                                                previous=self._schedule_workflow, renames=workflow.renames())
+                self._schedule_workflow = cfg.project_context.get('workflow', '')
+                workflow.mark_synced()
+                if changed:
                     self.project_schedule_changed.emit()
             except (OSError, ValueError) as error:
                 QMessageBox.warning(self, tr('配置已保存，任务树未同步'), f'{error}\n原计划未覆盖，可修正后再次点「应用」。')
@@ -1632,6 +1647,9 @@ class AIConfigDialog(QDialog):
         self._ping_closed = True
         self._timer.stop()
         self._changes.timer.stop()
+        canvas = self.project_panel.workflow.canvas
+        if canvas is not None and hasattr(canvas, 'shutdown'):
+            canvas.shutdown()
         super().done(result)
 
     def _set_status(self, color: str, text: str, tooltip: str) -> None:

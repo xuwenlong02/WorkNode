@@ -6,7 +6,7 @@ import re
 from collections.abc import Callable
 
 from ui.widgets.qt import (
-    QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox,
+    QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QTextEdit, QLabel, QTabWidget, QDialog, QListWidget,
     QListWidgetItem, QLineEdit, QMessageBox, QMenu, QFrame,
     QGridLayout, QScrollArea, QApplication, QAbstractItemView,

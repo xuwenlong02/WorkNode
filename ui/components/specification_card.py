@@ -5,9 +5,9 @@ import math
 import time
 
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QFrame,
     QHBoxLayout,
@@ -77,7 +77,7 @@ class SpecificationCard(QDialog):
             text.setTextFormat(Qt.TextFormat.PlainText)
             text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             top.addWidget(text, 1)
-            choice = QComboBox()
+            choice = ChoiceBox()
             for label, action in (('待确认', 'pending'), ('采用', 'accept'), ('排除', 'reject'), ('修改', 'replace')):
                 choice.addItem(label, action)
             choice.setAccessibleName(item['id'] + ' 的决定')

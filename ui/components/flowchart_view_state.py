@@ -39,6 +39,6 @@ class FlowchartViewState:
             pass  # View caches can always be discarded.
         return document
 
-    def save(self, raw, document):
+    def save(self, raw, document, *, feedback=False):
         positions = {n['data']['name']: n.get('meta', {}).get('position') for n in document['nodes']}
-        self.settings.setValue(self._key(canvas_document(raw)), json.dumps(positions))
+        self.settings.setValue(self._key(canvas_document(raw, feedback=feedback)), json.dumps(positions))

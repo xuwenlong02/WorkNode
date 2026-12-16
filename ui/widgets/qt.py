@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (
     QApplication as QApplication,
     QButtonGroup as QButtonGroup,
     QCheckBox as QCheckBox,
-    QComboBox as QComboBox,
+    QComboBox as _ComboBoxBase,
     QCompleter as QCompleter,
     QDialog as QDialog,
     QDialogButtonBox as QDialogButtonBox,
@@ -53,7 +53,9 @@ from PyQt6.QtWidgets import (
     QSplitter as QSplitter,
     QStackedWidget as QStackedWidget,
     QStyle as QStyle,
+    QStyleOptionButton as QStyleOptionButton,
     QStyleOptionComboBox as QStyleOptionComboBox,
+    QStyleOptionHeader as QStyleOptionHeader,
     QStyleOptionMenuItem as QStyleOptionMenuItem,
     QStyleOptionViewItem as QStyleOptionViewItem,
     QStylePainter as QStylePainter,
@@ -75,3 +77,11 @@ from PyQt6.QtWidgets import (
     QWidget as QWidget,
     QWidgetAction as QWidgetAction,
 )
+
+
+def __getattr__(name):
+    # Plugins written against the former public import get the shared picker too.
+    if name == 'QComboBox':
+        from .combo_box import ChoiceBox
+        return ChoiceBox
+    raise AttributeError(name)

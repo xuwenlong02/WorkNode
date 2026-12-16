@@ -5,8 +5,9 @@ import html
 from copy import deepcopy
 from PyQt6.QtCore import Qt,QSize,QRectF
 from PyQt6.QtGui import QPainter,QColor,QPalette
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (QWidget,QFormLayout,QHBoxLayout,QVBoxLayout,QLabel,
-    QLineEdit,QCheckBox,QComboBox,QPlainTextEdit,QScrollArea,QTabWidget)
+    QLineEdit,QCheckBox,QPlainTextEdit,QScrollArea,QTabWidget)
 from core.mcp_testing.schema import resolve,control_schema,parameter_help
 
 
@@ -88,7 +89,7 @@ class ParameterForm(QWidget):
                 editor.setChecked(bool(value))
                 read = lambda widget=editor:widget.isChecked()
             elif choices is not None:
-                editor = QComboBox()
+                editor = ChoiceBox()
                 options = choices
                 for item in options:
                     editor.addItem(json.dumps(item,ensure_ascii=False),item)

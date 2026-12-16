@@ -23,6 +23,9 @@ class AIConfigChanges:
         panel = getattr(self.dialog, 'mcp_servers_panel', None)
         if panel is not None:
             state['__mcp_catalog_draft__'] = panel.servers()
+        project = getattr(self.dialog, 'project_panel', None)
+        if project is not None:
+            state['__product_output_dir__'] = project.output_dir.text().strip()
         return state
 
     def checkpoint(self):
@@ -58,6 +61,8 @@ class AIConfigChanges:
     def discard(self):
         self.dialog._config = ai_config.from_dict(deepcopy(self.dialog._baseline))
         self.dialog._load_pages()
+        if hasattr(self.dialog, 'project_panel'):
+            self.dialog.project_panel.load_output()
         self.checkpoint()
 
     def ask(self, action):

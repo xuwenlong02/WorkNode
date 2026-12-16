@@ -8,8 +8,8 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, Qt, QUrl, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QDesktopServices, QPalette
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
-    QComboBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -155,7 +155,7 @@ class CodeMapPage(QWidget):
         row.addWidget(home)
         fit = QPushButton(tr('适配视图'))
         row.addWidget(fit)
-        self.roads = QComboBox()
+        self.roads = ChoiceBox()
         for title, value in [('数据流道路', 'flow'), ('调用与依赖', 'dependencies'), ('全部关系', 'all')]:
             self.roads.addItem(title, value)
         self.roads.currentIndexChanged.connect(lambda: self._render())
@@ -331,7 +331,7 @@ class CodeMapPage(QWidget):
         project = self._project_dir
         self._cancel = threading.Event()
         try:
-            self.scope.setText('代码关注目录：' + '；'.join(str(path) for path in code_roots(project)))
+            self.scope.setText(tr('核心目录') + '：' + '；'.join(str(path) for path in code_roots(project)))
         except (OSError, ValueError) as error:
             self._report(str(error))
             return

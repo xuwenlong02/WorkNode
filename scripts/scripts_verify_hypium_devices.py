@@ -51,7 +51,7 @@ class DevicesTest(unittest.TestCase):
 
     def test_one_device_no_prompt(self):
         panel = self.panel()
-        with patch('ui.start_work.QInputDialog.getItem') as choose:
+        with patch('ui.start_work.choose_item') as choose:
             StartWorkPanel._start_replay_on_device(panel, {'steps': []}, ['ONLY-SN'])
             choose.assert_not_called()
         self.assertEqual(len(self.runs), 1)
@@ -60,16 +60,15 @@ class DevicesTest(unittest.TestCase):
 
     def test_multiple_devices_selected_sn(self):
         panel = self.panel()
-        with patch('ui.start_work.QInputDialog.getItem', return_value=('SECOND', True)) as choose:
+        with patch('ui.start_work.choose_item', return_value=('SECOND', True)) as choose:
             StartWorkPanel._start_replay_on_device(panel, {'steps': []}, ['FIRST', 'SECOND'])
             self.assertEqual(choose.call_args.args[3], ['FIRST', 'SECOND'])
-            self.assertFalse(choose.call_args.args[5])  # list selection, not free text
         self.assertIn('SECOND', self.runs[0][0][0])
         self.assertNotIn('FIRST', self.runs[0][0][0])
 
     def test_cancel_empty_or_busy_does_not_run(self):
         panel = self.panel()
-        with patch('ui.start_work.QInputDialog.getItem', return_value=('FIRST', False)):
+        with patch('ui.start_work.choose_item', return_value=('FIRST', False)):
             StartWorkPanel._start_replay_on_device(panel, {}, ['FIRST', 'SECOND'])
         self.assertFalse(self.runs)
         StartWorkPanel._start_replay_on_device(panel, {}, [])

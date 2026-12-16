@@ -2,8 +2,9 @@
 from ui.i18n import tr
 from PyQt6.QtCore import Qt
 from ui.widgets.buttons import set_primary
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
-                            QPushButton, QComboBox, QSpinBox, QSplitter, QTableWidget,
+                            QPushButton, QSpinBox, QSplitter, QTableWidget,
                             QAbstractItemView, QTabWidget, QGroupBox, QStyle,
                             QPlainTextEdit, QListWidget, QListWidgetItem, QStackedWidget,
                             QCheckBox, QScrollArea)
@@ -162,7 +163,7 @@ class GraphWorkspaceLayout:
         layout.addWidget(title)
         layout.addWidget(self._label(tr('项目源码、黑盒公开接口、技能资料与真实查询结果、标准库分别核对。红色表示缺少可用接口依据；内部调用未解析单独记录。'), True))
         row = QHBoxLayout()
-        self._dependency_filter = QComboBox()
+        self._dependency_filter = ChoiceBox()
         for label, value in [('全部依赖', ''), ('有缺口', 'gap'), ('项目源码', 'project'), ('项目黑盒接口', 'project_interface'), ('已关联依赖来源', 'configured_source'),
                              ('技能接口说明', 'skill_document'), ('技能查询已验证', 'skill_query'), ('公开标准接口', 'standard')]:
             self._dependency_filter.addItem(label, value)
@@ -203,16 +204,16 @@ class GraphWorkspaceLayout:
         self._query = QLineEdit()
         self._query.setPlaceholderText(tr('搜索符号、模块或源码路径'))
         self._query.returnPressed.connect(self._search)
-        self._node_type = QComboBox()
+        self._node_type = ChoiceBox()
         row.addWidget(self._query, 1)
         row.addWidget(self._node_type)
         row.addWidget(self._button(tr('搜索'), QStyle.StandardPixmap.SP_FileDialogContentsView, self._search))
         layout.addLayout(row)
         row = QHBoxLayout()
-        self._direction = QComboBox()
+        self._direction = ChoiceBox()
         for label, value in [('双向关系', 'both'), ('谁引用它', 'in'), ('它引用谁', 'out')]:
             self._direction.addItem(label, value)
-        self._edge_type = QComboBox()
+        self._edge_type = ChoiceBox()
         self._depth = QSpinBox()
         self._depth.setRange(1, 5)
         self._depth.setToolTip(tr('图形最多追踪 5 跳，与 AST 嵌套深度分别统计'))
@@ -270,7 +271,7 @@ class GraphWorkspaceLayout:
         title.setObjectName('graphSectionTitle')
         layout.addWidget(title)
         row = QHBoxLayout()
-        self._diagnostic_kind = QComboBox()
+        self._diagnostic_kind = ChoiceBox()
         for label, key in [('文件解析状态', 'file'), ('调用接口缺口', 'call'), ('未解析继承 / 实现', 'inheritance'), ('依赖接口缺口', 'dependency'), ('黑盒接口与用法', 'boundary'), ('静态未定位调用（含已覆盖）', 'call_resolution')]:
             self._diagnostic_kind.addItem(label, key)
         self._diagnostic_query = QLineEdit()
@@ -310,7 +311,7 @@ class GraphWorkspaceLayout:
         layout = QVBoxLayout(page)
         layout.setContentsMargins(4, 0, 0, 0)
         row = QHBoxLayout()
-        self._tool = QComboBox()
+        self._tool = ChoiceBox()
         for name, (label, _) in TOOL_LABELS.items():
             self._tool.addItem(label + ' · ' + name, name)
         row.addWidget(self._tool, 1)

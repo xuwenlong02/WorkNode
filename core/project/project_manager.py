@@ -54,8 +54,21 @@ def _ensure_product_dirs(wb_dir: str) -> None:
 
 
 def default_schedule():
-    """A notebook starts with the user's ideas, without a prescribed development process."""
-    return '# 我的笔记\n\n写下想法，添加任务，或插入一条可以执行的 Lesson。\n'
+    """Seed the same headings shown on the project canvas."""
+    from core.project.workflow_policy import INITIAL_WORKFLOW, project_schedule
+    return project_schedule('', INITIAL_WORKFLOW)
+
+
+def _ensure_schedule(project_dir, schedule_path, content=''):
+    """Initialize the notebook from this project's actual policy, once."""
+    if os.path.exists(schedule_path):
+        return
+    from core.project.workflow_policy import initialize_project_workflow, project_schedule
+    source = initialize_project_workflow(project_dir)
+    if not content.strip() or content.strip() == default_schedule().strip():
+        content = project_schedule('', source)
+    with open(schedule_path, 'x', encoding='utf-8') as stream:
+        stream.write(content)
 
 
 def _get_claude_cmd() -> list[str]:
@@ -111,10 +124,8 @@ def create_project(
     with open(session_file, "w", encoding="utf-8") as f:
         f.write(session_id)
 
-    # Keep the user's notebook as written; workflows are an optional project setting.
     schedule_path = os.path.join(wb_dir, "schedule.md")
-    with open(schedule_path, "w", encoding="utf-8") as f:
-        f.write(schedule_content if schedule_content.strip() else default_schedule())
+    _ensure_schedule(project_dir, schedule_path, schedule_content)
 
     # 异步初始化 Claude 会话
     from config.settings import load_settings
@@ -245,12 +256,7 @@ def ensure_project(
 
     # 缺省 schedule.md（仅当不存在）
     schedule_path = os.path.join(wb_dir, "schedule.md")
-    if not os.path.exists(schedule_path):
-        try:
-            with open(schedule_path, "w", encoding="utf-8") as f:
-                f.write(default_schedule())
-        except Exception:
-            pass
+    _ensure_schedule(project_dir, schedule_path)
 
     # 缺省 AI 配置 settings.yaml（仅当不存在）—— 让「独立环境变量 / AI 配置」生效
     # （start_work 侧只有 cfg_file_exists 时才把 env_vars 等注入 run_ai）
@@ -323,9 +329,11 @@ def load_project(
             pass
 
     from core.ai_module.ai_config import load_config
-    from core.project.workflow_policy import sync_project_schedule
+    from core.project.workflow_policy import sync_project_schedule, upgrade_project_workflow
     try:
-        sync_project_schedule(schedule_path, load_config(project_dir).project_context)
+        context = load_config(project_dir).project_context
+        sync_project_schedule(schedule_path, context)
+        upgrade_project_workflow(project_dir, context)
     except (OSError, ValueError) as error:
         if on_log:
             on_log(f'项目流程未同步到任务树：{error}')

@@ -5,7 +5,8 @@ from collections import Counter
 
 from PyQt6.QtCore import Qt
 from ui.widgets.buttons import set_primary
-from ui.widgets.qt import (QApplication, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (QApplication, QDialog, QDialogButtonBox, QFileDialog,
     QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QPlainTextEdit, QPushButton, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget)
 
@@ -81,7 +82,7 @@ class McpSetupDialog(QDialog):
         self.name = QLineEdit()
         self.name.setObjectName('mcpSetupName')
         self.name.setPlaceholderText(tr('服务名称，如 my-mcp'))
-        self.kind = QComboBox()
+        self.kind = ChoiceBox()
         for label,value in (('本地启动（stdio）','stdio'),('远程 HTTP','http'),('远程 SSE','sse')):
             self.kind.addItem(label,value)
         self.target = QLineEdit()

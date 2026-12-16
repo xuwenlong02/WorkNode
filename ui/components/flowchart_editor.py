@@ -28,6 +28,11 @@ class _Bridge(QObject):
     connected = pyqtSignal()
     changed = pyqtSignal(dict)
     error = pyqtSignal(str)
+    edit_spec = pyqtSignal(str)
+
+    @pyqtSlot(str)
+    def editSpec(self, name):
+        self.edit_spec.emit(name)
 
     @pyqtSlot()
     def ready(self):
@@ -58,6 +63,7 @@ class _CanvasPage(QWebEnginePage):
 class FlowchartCanvas(QWidget):
     changed = pyqtSignal(dict)
     error = pyqtSignal(str)
+    edit_spec = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -75,6 +81,7 @@ class FlowchartCanvas(QWidget):
         self.bridge.connected.connect(self._ready)
         self.bridge.changed.connect(self.changed)
         self.bridge.error.connect(self.error)
+        self.bridge.edit_spec.connect(self.edit_spec)
         self.web.loadFinished.connect(lambda ok: self.error.emit('流程画布加载失败，请重新打开窗口') if not ok else None)
         layout.addWidget(self.web)
         self.web.setUrl(QUrl.fromLocalFile(str(_ASSET)))
@@ -240,7 +247,8 @@ class VisualPluginEditorDialog(QDialog):
     def _set_canvas_source(self, raw):
         graph = self._adapter.canvas_source(raw)
         if getattr(self._adapter, 'FEEDBACK', False):
-            self.canvas.set_document(canvas_document(graph, feedback=True), self._readonly)
+            from .flowchart_view_state import FlowchartViewState
+            self.canvas.set_document(FlowchartViewState().restore(canvas_document(graph, feedback=True)), self._readonly)
         else:
             self.canvas.set_source(graph, self._readonly)
 
@@ -256,10 +264,10 @@ class VisualPluginEditorDialog(QDialog):
             self._adapter.validate_source(raw)
             if self._save_callback:
                 self._save_callback(raw)
-            if (self._last_snapshot is not None and self.tabs.currentIndex() == 0
-                    and not getattr(self._adapter, 'FEEDBACK', False)):
+            if raw and self._last_snapshot is not None and self.tabs.currentIndex() == 0:
                 from .flowchart_view_state import FlowchartViewState
-                FlowchartViewState().save(self._adapter.canvas_source(raw), self._last_snapshot)
+                FlowchartViewState().save(self._adapter.canvas_source(raw), self._last_snapshot,
+                                          feedback=getattr(self._adapter, 'FEEDBACK', False))
             result = raw
             if self.reference.isChecked():
                 info = format_fence_info('flowref', {'name': canvas_document(raw)['name']})
@@ -295,15 +303,22 @@ class _ProjectPolicyAdapter(_FlowchartAdapter):
 
     @staticmethod
     def update_source(raw, payload):
-        return update_canvas_source(raw, payload, feedback=True)
+        from core.project.workflow_policy import update_project_source
+        return update_project_source(raw, payload)
 
     @staticmethod
     def validate_source(raw):
         from core.project.workflow_policy import policy_chart
-        return policy_chart(raw)
+        return policy_chart(raw) if raw else None
 
 
 class FlowchartEditorDialog(VisualPluginEditorDialog):
+    def saved_nodes(self):
+        """Only visual edits have reliable node identities across renames."""
+        if self.tabs.currentIndex() == 0 and self._last_snapshot:
+            return self._last_snapshot['nodes']
+        return []
+
     def __init__(self, parent=None, *, raw='', save_callback=None, canvas_factory=None, readonly=False,
                  with_reference=False, initial_source='', noun='流程', project_policy=False):
         from .plugin_dialogs import flowchart_is_running

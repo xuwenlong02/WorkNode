@@ -7,7 +7,8 @@ from pathlib import Path
 from PyQt6 import sip
 from PyQt6.QtCore import Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
-from ui.widgets.qt import (QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton, QSpinBox, QSplitter,
     QTabWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -46,7 +47,7 @@ class AnimationPage(QWidget):
         left.setMinimumWidth(330)
         controls = QVBoxLayout(left)
         form = QFormLayout()
-        self.feature = QComboBox()
+        self.feature = ChoiceBox()
         self.feature.setEditable(True)
         self.feature.setPlaceholderText(tr('选择项目功能点，或直接填写主题'))
         self.feature.currentIndexChanged.connect(self._feature_changed)
@@ -56,10 +57,10 @@ class AnimationPage(QWidget):
         self.duration.setValue(60)
         self.duration.setSuffix(' 秒左右')
         form.addRow(tr('目标时长'), self.duration)
-        self.orientation = QComboBox()
+        self.orientation = ChoiceBox()
         self.orientation.addItems(['横屏 · 功能演示', '竖屏 · 短视频'])
         form.addRow(tr('画面比例'), self.orientation)
-        self.voice = QComboBox()
+        self.voice = ChoiceBox()
         self.voice.addItem(tr('系统中文配音（Windows 离线）'), 'system')
         self.voice.addItem(tr('使用已有配音后端 / 现成旁白'), 'configured')
         if os.name != 'nt':

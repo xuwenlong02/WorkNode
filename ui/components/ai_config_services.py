@@ -3,8 +3,8 @@ from ui.i18n import tr
 import json
 
 from PyQt6.QtCore import QObject, Qt
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
-    QComboBox,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -28,13 +28,10 @@ from .tool_directory_picker import ToolDirectoryPicker
 from core.ai_module.providers import SPECS, provider_family
 
 
-class ConfigModelChoice(QComboBox):
+class ConfigModelChoice(ChoiceBox):
     """Catalog selection that also preserves an existing gateway model setting."""
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setEditable(False)
-        self.setMinimumContentsLength(12)
-        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.setObjectName('aiConfigModel')
         self.choices = []
         self.allow_default = True
@@ -71,7 +68,7 @@ class AIConfigServices(QObject):
         refresh_providers()
         row = QHBoxLayout()
         row.addWidget(QLabel(tr('配置服务：')))
-        self.selector = QComboBox()
+        self.selector = ChoiceBox()
         self.selector.setObjectName('aiConfigService')
         from core.ai_module.providers import SPECS
         for name, spec in SPECS.items():
@@ -102,7 +99,7 @@ class AIConfigServices(QObject):
             self.dialog._hook_dirty(control)
         self.opencode_group = QGroupBox('OpenCode')
         fields = QFormLayout(self.opencode_group)
-        self.agent = QComboBox()
+        self.agent = ChoiceBox()
         self.agent.addItems(['build', 'plan'])
         self.variant = QLineEdit()
         self.variant.setPlaceholderText(tr('服务默认；可用 variant 见所选模型说明'))

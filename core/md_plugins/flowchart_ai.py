@@ -254,6 +254,10 @@ class FlowChart:
     loose: list[str] = field(default_factory=list)  # 边行之后不属于任何节点的文字
     errors: list[str] = field(default_factory=list)  # 保留原始语法诊断；展示可容错，执行须校验
 
+    @property
+    def has_parameters(self) -> bool:
+        return any('<!-- worknode:params ' in node.body for node in self.nodes)
+
     def node(self, node_id: str) -> FlowNode | None:
         """按 id 取节点（重名取首个）。"""
         for n in self.nodes:
@@ -305,7 +309,12 @@ def node_skip_reason(node: FlowNode) -> str:
     if not node.submitted:
         return f"状态为「{flow_status_label(node.status)}」，不提交 AI"
     if node.is_local:
-        return "本地执行节点（内容里嵌套 exec 围栏），由宿主直接跑"
+        from .node_execution import node_execution
+        try:
+            if node_execution(node.body).kind == 'ai':
+                return "本地执行节点（内容里嵌套 exec 围栏），由宿主直接跑"
+        except ValueError as error:
+            return str(error)
     return ""
 
 
@@ -1087,10 +1096,13 @@ def _render_node(node: FlowNode, chart: FlowChart) -> list[str]:
 
     缩进只用 2 空格一级：`- ` 的项目内容列是 2，缩进 ≥6 会被 markdown 当成缩进代码块。
     """
+    from .node_execution import node_execution
+    execution = node_execution(node.body)
+    if execution.kind != 'ai':
+        return [f'- {node.id} · 由宿主或用户执行']
     if not node.is_local:
-        from dataclasses import replace
         from .prompt_context import task_prose
-        node = replace(node, body=task_prose(node.body))
+        node = replace(node, body=task_prose(execution.body))
     block: list[str] = [f"- [{flow_status_label(node.status)}] {node.id} {node.headline}"]
     if node.status == STATUS_BLOCKED:
         block.append("  · 阻塞中，优先分析阻塞原因")
@@ -1152,15 +1164,18 @@ def render_pipeline_for_node(
         parts.append("### 本次目标（用户诉求）")
         parts.append(goal.strip())
 
-    parts.append("")
-    parts.append("### 上一个节点的结论")
-    prev = task_prose(previous or "")
-    if prev:
-        if len(prev) > _PREV_RESULT_CHAR_CAP:
-            prev = prev[:_PREV_RESULT_CHAR_CAP] + f"\n…（已截断，原文 {len(previous.strip())} 字符）"
-        parts.append(prev)
+    if chart.has_parameters:
+        parts.extend(["", "本流程按命名参数传值。结论报告供用户阅读，引用数据以本节点输入参数为准。"])
     else:
-        parts.append("（本节点是第一个，无前序结论）")
+        parts.append("")
+        parts.append("### 上一个节点的结论")
+        prev = task_prose(previous or "")
+        if prev:
+            if len(prev) > _PREV_RESULT_CHAR_CAP:
+                prev = prev[:_PREV_RESULT_CHAR_CAP] + f"\n…（已截断，原文 {len(previous.strip())} 字符）"
+            parts.append(prev)
+        else:
+            parts.append("（本节点是第一个，无前序结论）")
 
     # 工作范围约束只在有「本次目标」时出现：目标（任务正文 / flowref 私有提示词 /
     # 散文运行的步骤范围回退）就是用户为该次运行划定的对象清单；无目标时提它会
@@ -1178,7 +1193,7 @@ def render_pipeline_for_node(
         + scope_rule
         + "完成后先直接回答当前节点及本次目标中的问题，给出具体判断、原因或完成后的实际行为，"
         "再列必要依据；多个问题逐项回答，不按执行顺序记录阅读、排查、修改和测试过程。"
-        "该结论会作为下一个节点的衔接信息，仅补充后续确实需要的产物位置和未解决事项。"
+        "结论报告中请说明必要的产物位置和未解决事项。"
         "若无法判断或本节点无法完成，说明已确认的事实、具体原因与缺少的证据，不要伪造完成。"
     )
     return "\n".join(parts)

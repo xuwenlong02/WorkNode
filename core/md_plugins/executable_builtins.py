@@ -1,7 +1,8 @@
 """Execution-plan compilers for built-in plugins. Rendering belongs to each plugin."""
 
 from dataclasses import replace
-from .execution import compile_document, compile_plugin, join
+from .node_parameters import remap_parameters
+from .execution import apply_resources, compile_document, compile_plugin, join
 
 
 def compile_nested_loop(content, ctx):
@@ -13,6 +14,7 @@ def compile_nested_loop(content, ctx):
 def compile_flow(content, ctx):
     from .flowchart_ai import parse_flowchart_content
     from .flowchart_graph import validated_node_order
+    from .node_execution import node_execution
 
     chart = parse_flowchart_content(
         content,
@@ -26,14 +28,31 @@ def compile_flow(content, ctx):
     boundaries = {}
     executors = {}
     resources = {}
+    parameters = {}
     for node in ordered:
-        plan = compile_document(node.body, ctx)
+        execution = node_execution(node.body)
+        if execution.parameters:
+            parameters[node.id] = execution.parameters
+        if execution.kind != 'ai':
+            steps.append((node.id, execution.body))
+            executors[node.id] = (dict(kind='local', terminal=execution.terminal, script=True)
+                                  if execution.kind == 'script' else dict(kind='user'))
+            if execution.resources:
+                resources[node.id] = execution.resources
+            boundaries[node.id] = ([node.id], [node.id])
+            continue
+        # A parameterized node has one receipt even when its instructions contain headings.
+        plan = compile_document(execution.body, ctx, split_sections=not execution.parameters)
+        apply_resources(plan, execution.resources)
         if not plan["steps"]:
             raise ValueError("流程节点没有可执行任务")
         names = {
             n: (node.id if len(plan["steps"]) == 1 else node.id + " / " + n)
             for n, _ in plan["steps"]
         }
+        if execution.parameters and (len(names) != 1 or plan.get('parameters')):
+            raise ValueError(f'节点「{node.id}」包含多个任务或嵌套参数，请在各子节点上配置参数')
+        parameters.update(remap_parameters(plan.get('parameters', {}), names))
         steps.extend((names[n], b) for n, b in plan["steps"])
         executors.update({names[n]: v for n, v in plan.get("executors", {}).items()})
         resources.update({names[n]: v for n, v in plan.get('resources', {}).items()})
@@ -58,6 +77,8 @@ def compile_flow(content, ctx):
                 (a, b) for a in boundaries[dep][1] for b in boundaries[node.id][0]
             )
     result = dict(steps=steps, edges=edges, views=children, executors=executors)
+    if parameters:
+        result['parameters'] = parameters
     if resources:
         result['resources'] = resources
     return result

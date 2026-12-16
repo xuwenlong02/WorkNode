@@ -10,7 +10,7 @@ import time
 
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QImage
-from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QSplitter, QComboBox,
+from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QSplitter,
     QPushButton, QLabel, QPlainTextEdit, QFileDialog, QGroupBox,
     QGridLayout, QMessageBox, QTabWidget, QSizePolicy, QToolButton)
 
@@ -28,7 +28,7 @@ from ui.components.mirror_interaction import MirrorInteraction
 from ui.components.mirror_text_panel import MirrorTextPanel
 from core.devices.recording import AndroidRecording
 from ui.widgets.menu_icons import menu_icon
-from ui.components.device_picker import DevicePicker
+from ui.widgets.combo_box import ChoiceBox
 from ui.components.device_presence import DevicePresence, reconcile_devices, presence_notice
 from ui.components.device_status import DeviceStatusLabel
 from ui.components.screenshot_dialog import ScreenshotDialog
@@ -121,12 +121,11 @@ class DeviceMirrorPanel(QWidget):
         label = QLabel(tr('当前设备'))
         label.setObjectName('deviceSelectorLabel')
         selector.addWidget(label)
-        self.devices = DevicePicker()
+        self.devices = ChoiceBox()
         self.devices.setObjectName('devicePicker')
         self.devices.setAccessibleName(tr('当前投屏设备'))
         self.devices.setPlaceholderText(tr('暂无设备，请刷新'))
         self.devices.setMinimumContentsLength(24)
-        self.devices.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.devices.setMinimumWidth(260)
         self.devices.setMaximumWidth(380)
         self.devices.setMinimumHeight(36)

@@ -5,8 +5,9 @@ import threading
 import uuid
 
 from PyQt6.QtCore import QObject, Qt, QSignalBlocker, QStringListModel, pyqtSignal
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-                            QComboBox, QCompleter, QSpinBox, QSizePolicy)
+                            QCompleter, QSpinBox, QSizePolicy)
 
 from core.profiling.targets import PACKAGE, list_targets, launch_application, process_matches
 
@@ -29,11 +30,9 @@ class ProfilerTargetPicker(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(QLabel(tr('应用')))
-        self.application = QComboBox()
+        self.application = ChoiceBox()
         self.application.setEditable(True)
-        self.application.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        self.application.setMinimumContentsLength(12)
-        self.application.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.application.setInsertPolicy(ChoiceBox.InsertPolicy.NoInsert)
         self.application.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.application.lineEdit().setPlaceholderText(tr('选择应用或手动输入包名'))
         # 输入即过滤应用清单（包含匹配、大小写不敏感）；NoInsert 不变，手动输入包名语义不受影响
@@ -55,9 +54,8 @@ class ProfilerTargetPicker(QWidget):
         layout.addLayout(row)
         layout.addWidget(QLabel(tr('运行进程 / PID')))
         row = QHBoxLayout()
-        self.process_picker = QComboBox()
+        self.process_picker = ChoiceBox()
         self.process_picker.setMinimumContentsLength(8)
-        self.process_picker.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.process_picker.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.process_picker.activated.connect(self._process_selected)
         row.addWidget(self.process_picker, 2)

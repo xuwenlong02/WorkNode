@@ -2,13 +2,15 @@
 from PyQt6.QtCore import QObject, QTimer
 from datetime import datetime
 import time
+from ui.node_scheduling import wait_expired, watch_deadline
 from core.md_plugins.loop import substitute
+from core.md_plugins.node_parameters import accepted_node_result, checked_outputs, input_text, output_instruction, resolve_inputs
 from core.md_plugins.loop_completion import INSTRUCTION, parse_completion, task_conclusion
 
 
 class LoopRunner(QObject):
     def __init__(self, spec, steps, *, launch, changed, finished, cancel, parent=None, rows=None,
-                 resources=None, pool=None):
+                 resources=None, pool=None, parameters=None, executors=None):
         super().__init__(parent)
         self.spec, self.steps = spec, tuple(steps)
         self.launch, self.changed, self.finished, self.cancel = launch, changed, finished, cancel
@@ -20,6 +22,8 @@ class LoopRunner(QObject):
         if rows is not None:
             self.rows = rows
         self.resources = resources or {}
+        self.parameters = parameters or {}
+        self.executors = executors or {}
         if self.resources and pool is None:
             from core.execution.resources import resource_pool
             pool = resource_pool()
@@ -159,9 +163,7 @@ class LoopRunner(QObject):
                     blocked[key] = waiting
             if waiting:
                 since = self._wait_since.setdefault(i, time.monotonic())
-                limits = [request.get('wait_timeout_seconds', 0) for request in requests
-                          if request.get('wait_timeout_seconds', 0)]
-                expired = limits and time.monotonic() - since >= min(limits)
+                expired = wait_expired(requests, since)
                 message = '等待资源超时：' + waiting if expired else waiting
                 notify = row.get('resource_wait') != message
                 row.update(status='cancelled' if expired else 'pending', in_flight=False, recheck=False)
@@ -174,14 +176,33 @@ class LoopRunner(QObject):
         row.pop('resource_wait', None)
         self._launch_step(i, lease)
 
-    def _launch_step(self, i, lease):
-        row = self.rows[i]
-        row['in_flight'] = True
-        row['generation'] += 1
-        generation = row['generation']
-        node, body = self.steps[row['step']]
-        previous = task_conclusion(row['results'][-1]['result'])[-4000:] if row['results'] else ''
-        earlier = '\n'.join(task_conclusion(r['result'])[:500] for r in row['results'][:-1])[:3000]
+    def _prepare(self, row, node, body, params):
+        def expand(text):
+            return substitute(text, row['item'], row['index'], len(self.rows))
+
+        sources = {item['source'] for item in params.get('inputs', ()) if 'source' in item}
+        values = {}
+        if sources:
+            for result in row['results']:
+                source = result['node']
+                if source in sources:
+                    try:
+                        receipt = parse_completion(result['result'])
+                        values[source] = checked_outputs(self.parameters[source]['outputs'], receipt)
+                    except ValueError as exc:
+                        raise ValueError(f'请重新执行「{source}」以获取有效输出：{exc}') from exc
+        inputs = resolve_inputs(params, values, expand)
+        body = expand(body)
+        executor = self.executors.get(node, {})
+        if executor.get('kind') == 'local':
+            return body, inputs
+        body = input_text(body, inputs)
+        if executor.get('kind') == 'user':
+            return body, inputs
+        # Preserve prose context in legacy loops. Parameterized flows bind only named data.
+        history = [] if self.parameters else row['results']
+        previous = task_conclusion(history[-1]['result'])[-4000:] if history else ''
+        earlier = '\n'.join(task_conclusion(r['result'])[:500] for r in history[:-1])[:3000]
         from core.md_plugins.prompt_context import task_prose
         instruction = task_prose(self.spec.prompt)
         if self.spec.executor == "skill":
@@ -191,15 +212,24 @@ class LoopRunner(QObject):
         prompt = (f'处理对象：{row["item"]}\n\n'
                   + substitute(instruction, row['item'], row['index'], len(self.rows))
                   + '\n\n任务要求：\n'
-                  + substitute(body, row['item'], row['index'], len(self.rows))
+                  + body
                   + (f'\n\n已有工作结论摘要：\n{earlier}' if earlier else '')
                   + (f'\n\n最近工作结论（必要时核对）：\n{previous}' if previous else '')
                   + '\n\n完成后先直接回答本项任务的问题，给出具体判断、原因或改完后的实际行为；'
                     '多个问题逐项回答。只补充支持结论的文件位置和实际验证结果，不复述执行过程；'
                     '未解决的问题及缺少的证据明确注明。')
-        prompt += '\n\n' + INSTRUCTION
+        prompt += '\n\n' + INSTRUCTION + output_instruction(params.get('outputs'))
         if row.get('recheck'):
             prompt += '\n\n此前工作未确认完成，可能已修改文件或产生外部操作。先核对 Git 差异、已有产物和执行记录，再补完并验证当前任务要求。已完成且合规的外部操作只需验证，避免重复提交、发布或覆盖。'
+        return prompt, inputs
+
+    def _launch_step(self, i, lease):
+        row = self.rows[i]
+        row['in_flight'] = True
+        row['generation'] += 1
+        generation = row['generation']
+        node, body = self.steps[row['step']]
+        params = self.parameters.get(node, {})
         result = []
         def valid():
             return self.active and row['status'] == 'running' and row['generation'] == generation
@@ -231,6 +261,8 @@ class LoopRunner(QObject):
             if code == 0 and not error and result:
                 try:
                     acceptance = parse_completion(result[0])
+                    report, outputs = accepted_node_result(result[0], 'loop_result', acceptance, params.get('outputs'))
+                    acceptance.pop('outputs', None)
                 except ValueError as exc:
                     error = str(exc)
             if result:
@@ -240,7 +272,8 @@ class LoopRunner(QObject):
                 self.busy.discard(i)
             else:
                 row.get('node_overrides', {}).pop(node, None)
-                row['results'].append(dict(node=node, result=result[0], acceptance=acceptance))
+                row['results'].append(dict(node=node, result=result[0], acceptance=acceptance,
+                                           inputs=inputs, outputs=outputs, report=report))
                 row['step'] += 1
                 row['recheck'] = False
                 if row['step'] == len(self.steps):
@@ -255,29 +288,24 @@ class LoopRunner(QObject):
                 if lease is not None:
                     self.pool.release(lease)
                 return
-            run_id = self.launch(row, node, prompt, received, completed)
+            prompt, inputs = self._prepare(row, node, body, params)
+            local = self.executors.get(node, {}).get('kind') == 'local'
+            options = {'inputs': inputs} if local and inputs else {}
+            run_id = self.launch(row, node, prompt, received, completed, **options)
             if valid():
                 row['run_id'] = run_id or ''
-                if lease is not None and lease.deadline is not None:
-                    deadline = time.monotonic() + max(0, lease.deadline - self.pool.clock())
-                    def expired():
-                        if not valid():
-                            return
-                        remaining = deadline - time.monotonic()
-                        if remaining > .001:
-                            QTimer.singleShot(max(1, min(2147483647, int(remaining * 1000))), expired)
-                            return
-                        row.update(status='failed', recheck=True, error='资源最长占用时长或可用时段已结束，正在停止节点')
-                        row['generation'] += 1
-                        self._draining[i] = generation
-                        self.busy.discard(i)
-                        try:
-                            self.cancel(row['run_id'])
-                        except Exception as exc:
-                            row['error'] += '；停止失败：' + str(exc)
-                        self.changed()
-                        self.schedule_pump()
-                    QTimer.singleShot(max(1, min(2147483647, int((lease.deadline - self.pool.clock()) * 1000))), expired)
+                def expired():
+                    row.update(status='failed', recheck=True, error='资源最长占用时长或可用时段已结束，正在停止节点')
+                    row['generation'] += 1
+                    self._draining[i] = generation
+                    self.busy.discard(i)
+                    try:
+                        self.cancel(row['run_id'])
+                    except Exception as exc:
+                        row['error'] += '；停止失败：' + str(exc)
+                    self.changed()
+                    self.schedule_pump()
+                watch_deadline(self.pool, lease, valid, expired)
         except Exception as exc:
             completed(1, str(exc))
 

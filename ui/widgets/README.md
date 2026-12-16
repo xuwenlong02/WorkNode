@@ -6,7 +6,8 @@
 | --- | --- |
 | 普通按钮、输入框、弹窗、列表、树、表格、菜单和布局 | [qt.py](qt.py)：保留 Qt 原生类型，统一走应用主题，原生的子菜单、对话框按钮、下拉视图也遵守同一套规则 |
 | 突出当前首要动作 | [buttons.py](buttons.py)：`primary_button()` 创建按钮，`set_primary()` 用于已有按钮，例如 `QDialogButtonBox` 的确定按钮 |
-| 单行列表、树和下拉选项 | 使用 `qt.py` 的原生控件，继承 [theme.py](theme.py) 的行距、留白、悬停和选中态；下拉框可用 [ChoiceBox](combo_box.py)，对话框导航和记录表格用 [list_style.py](list_style.py) 的变体 |
+| 下拉框、可编辑选择框和单选弹窗 | 统一使用 [ChoiceBox 和 choose_item](combo_box.py)。投屏、AI 配置和其他桌面页面共用同一套箭头、文本省略和弹层布局。业务页不直接创建 `QComboBox`，也不调用 `QInputDialog.getItem` |
+| 单行列表和树 | 使用 `qt.py` 中的列表和树，继承 [theme.py](theme.py) 的行距、留白、悬停和选中态。对话框导航和记录表格可使用 [list_style.py](list_style.py) 的变体 |
 | 可逐项编辑且支持批量粘贴的列表 | [LineItemsEditor](line_items_editor.py)：同一份逐行文本支持添加、移除、修改和排序，围栏插件不用各自实现一套 |
 | 双行说明、批量勾选文件 | [described_item_delegate.py](described_item_delegate.py) 的 `configure_described_list()`；[checkable_file_list.py](checkable_file_list.py) 的 `CheckableFileList` |
 | 上下文菜单或工具按钮菜单 | 使用 `QMenu`；[popup_menu_style.py](popup_menu_style.py) 统一绘制，左侧图标与文字对齐，右侧留给快捷键、状态和子菜单。新动作按需要设 `menuIconKind`；动态路径或用户命名设 `menuLiteralLabel=True`。文件通用动作使用 [file_menu.py](file_menu.py) |
@@ -15,9 +16,12 @@
 
 ```python
 from ui.widgets.buttons import primary_button
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import QListWidget, QMenu
 
 projects = QListWidget()
+device = ChoiceBox()
+device.addItem('HarmonyOS', 'harmony')
 run = primary_button('开始执行')
 menu = QMenu(projects)
 action = menu.addAction('打开目录')

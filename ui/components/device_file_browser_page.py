@@ -9,7 +9,7 @@ from ui.widgets.qt import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton
 from core.devices import get_device_service
 from utils.async_worker import run_cpu
 from .device_files_panel import DeviceFilesPanel
-from .device_picker import DevicePicker
+from ui.widgets.combo_box import ChoiceBox
 from .device_presence import DevicePresence, reconcile_devices, presence_notice
 from .device_status import DeviceStatusLabel
 
@@ -34,7 +34,7 @@ class DeviceFileBrowserPage(QWidget):
         label = QLabel(tr('当前设备'))
         label.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         selector.addWidget(label)
-        self.devices = DevicePicker()
+        self.devices = ChoiceBox()
         self.devices.setAccessibleName(tr('文件浏览设备'))
         self.devices.setPlaceholderText(tr('暂无设备，请刷新'))
         self.devices.setMinimumContentsLength(24)

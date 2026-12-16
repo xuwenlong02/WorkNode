@@ -9,11 +9,13 @@ from dataclasses import dataclass, field
 from copy import deepcopy
 from pathlib import Path
 
+from ui.widgets.combo_box import choose_item
 from ui.widgets.qt import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QLabel, QSplitter, QMessageBox, QFileDialog, QDialog, QInputDialog,
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QProcess, QTimer
+from ui.widgets.elided_label import ElidedLabel
 
 from models.data_models import Project, WorkStep, WorkStatus
 from core.project.project_manager import load_project
@@ -188,6 +190,8 @@ class PipelineRun:
     session_title: str = ""
     runner: "PipelineRunner | None" = None
     node_run_id: str = ""
+    local_job: object | None = None
+    working_dir: str = ''
 
 
 def _displayed_step_title(editor):
@@ -303,21 +307,16 @@ class StartWorkPanel(QWidget):
     # UI 构建
     # ============================================================
 
-    def _setup_ui(self) -> None:
-        content = QWidget()
-        layout = QVBoxLayout(content)
-
-        # ---- 顶部：项目信息 + 项目级操作（主题 QSS 的 #startBanner 提供配色）----
+    def _build_project_header(self) -> QWidget:
+        """项目名占用剩余宽度，窗口变窄或插件变多时优先为右侧操作让位。"""
         top_widget = QWidget()
         top_widget.setObjectName("startBanner")
-        self.project_header = top_widget
         top_layout = QHBoxLayout(top_widget)
         top_layout.setContentsMargins(10, 6, 10, 6)
-        self.project_label = QLabel(f"📁 {self._bound_project_name}")
+        self.project_label = ElidedLabel()
         self.project_label.setObjectName("startBannerTitle")
-        top_layout.addWidget(self.project_label)
-
-        top_layout.addStretch()
+        self.project_label.set_full_text(f"📁 {self._bound_project_name}")
+        top_layout.addWidget(self.project_label, 1)
 
         self.update_repo_btn = bind(QPushButton(), "🔄 扫描项目")
         bind(self.update_repo_btn, "使用 Spec Kit 扫描当前项目，生成默认项目配置；保留用户修改", 'toolTip')
@@ -333,8 +332,13 @@ class StartWorkPanel(QWidget):
         from ui.workbench_plugins import ProjectPluginBar
         self.project_plugins = ProjectPluginBar(self)
         top_layout.addWidget(self.project_plugins)
+        return top_widget
 
-        layout.addWidget(top_widget)
+    def _setup_ui(self) -> None:
+        content = QWidget()
+        layout = QVBoxLayout(content)
+        self.project_header = self._build_project_header()
+        layout.addWidget(self.project_header)
 
         # ---- 中间：分割器（左侧树 + 右侧编辑区） ----
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -444,7 +448,7 @@ class StartWorkPanel(QWidget):
         )  # 项目已有 session_id 表示已初始化过，后续用 --resume
         if self._project:
             self._bound_project_name = self._project.name
-            self.project_label.setText(f"📁 {self._project.name}")
+            self.project_label.set_full_text(f"📁 {self._project.name}")
             self.work_tree.build(self._project.name, self._project.root_step)
             # 新项目尚未点击树节点时，LESSON/插件按钮也必须有真实保存目标。
             # 根节点就是完整任务计划，避免在未绑定的空编辑区产生可执行草稿。
@@ -1308,9 +1312,9 @@ class StartWorkPanel(QWidget):
         project = self._project
         device_sn = devices[0]
         if len(devices) > 1:
-            device_sn, accepted = QInputDialog.getItem(
+            device_sn, accepted = choose_item(
                 self, tr("选择复测设备"), tr("检测到多台设备，请选择本次复测的目标设备："),
-                devices, 0, False,
+                devices,
             )
             if not accepted:
                 return
@@ -2176,11 +2180,24 @@ class StartWorkPanel(QWidget):
             QMessageBox.information(self, tr('无法查看流程'), str(exc))
 
     def _on_flow_run_requested(self, name: str, task_title: str = "", *, restart: bool = False) -> None:
-        """围栏执行先打开协助窗；发送前不物化状态、不创建会话。"""
+        """仅含脚本或人工步骤的执行无需 AI 配置。"""
         if name:
             launch = functools.partial(self._start_flow_run, name, task_title,
                                        **({'restart': True} if restart else {}))
             site = _displayed_step_title(self.editor) if not task_title else ''
+            if self._project:
+                try:
+                    source = project_definition_document(self.editor.document_text(), self._project.local_path)
+                    chart = find_flowchart_by_name(source, name)
+                    if chart:
+                        state = find_flow_state(getattr(self.editor, 'editor_text', ''), name, task_title, exact=True) if not restart else None
+                        pending = reset_flow_progress(chart) if restart else apply_flow_state(chart, state)
+                        plans, _ = build_node_plan(pending)
+                        if plans and all(p.execution.kind != 'ai' for p in plans):
+                            return launch()
+                except ValueError as error:
+                    self.ai_output_signal.emit(f'无法读取流程：{error}\n')
+                    return
             request_plugin_ai(self, ("重新执行 · " if restart else "") + f"流水线「{name}」" + (f" · {task_title}" if task_title else ""),
                               launch, source_identity=lambda: flow_request_identity(self, name, task_title),
                               scope=('flow', name.strip(), task_title.strip(), site))
@@ -2223,7 +2240,7 @@ class StartWorkPanel(QWidget):
             # 节点间隙**不是**「残留」：phase=RUNNING 时那条 singleShot 马上会起下一个
             # 节点，只是此刻 client 注册表恰好是空的（上一个节点已 remove_client）。
             # 少了这一档，正在跑的流水线会被自己的自愈分支误杀。
-            if existing.runner.is_between_nodes or self._any_run_alive(exclude_pid=existing.pid):
+            if existing.local_job or existing.runner.is_between_nodes or self._any_run_alive(exclude_pid=existing.pid):
                 emit(
                     f"⛔ 流水线「{name}」在该任务上已在执行中，"
                     "请先停止或等它跑完\n")
@@ -2285,7 +2302,7 @@ class StartWorkPanel(QWidget):
         if restart:
             chart = reset_flow_progress(chart)
             if not build_node_plan(chart)[0]:
-                emit("⛔ 该流水线没有可重新执行的 AI 节点\n")
+                emit("⛔ 该流水线没有可重新执行的节点\n")
                 return
 
         # 会话：流水线一律走**独立会话**（@FLOW 哈希文件夹，core/flow_run_store）——
@@ -2380,8 +2397,9 @@ class StartWorkPanel(QWidget):
                 emit(
                     "♻️ 流程或技能规则已变更：流水线会话已重置（节点结论保留，将从当前节点以新会话续跑）\n"
                 )
-            prev_seed = self._seed_prev_result(
-                project_dir, chart_name_key, task_title_key, chart, store_site)
+            if not chart.has_parameters:
+                prev_seed = self._seed_prev_result(
+                    project_dir, chart_name_key, task_title_key, chart, store_site)
             if session_id:
                 emit(
                     f"🧵 流水线独立会话：续接 {session_id[:8]}…"
@@ -2395,7 +2413,14 @@ class StartWorkPanel(QWidget):
 
         # origin_step：全部运行都记（与 store_site 语义不同）——写回已文档级、
         # 步骤守卫已删，用户跑动中切看别的步骤时，目标解析仍取这一步的文本
+        from core.project.workflow_policy import working_directory
+        try:
+            working_dir = working_directory(project_dir)
+        except (ValueError, OSError) as error:
+            emit(f'⛔ {error}\n')
+            return
         pr = PipelineRun(
+            working_dir=working_dir,
             pid=self._new_pipeline_id(),
             chart=chart,
             chart_name=(chart.name or name).strip(),
@@ -2416,10 +2441,16 @@ class StartWorkPanel(QWidget):
         manager_for(project_dir).target(source_owner)._source_analysis_cancel = lambda: self.stop_pipeline(pid=pr.pid)
         # 回调经 partial 前置本实例：pipeline_runner 的协议**一行不改**，两条
         # 流水线各拿各的 chart/任务标题/前序结论，写回不会串到别人的清单块。
+        from core.md_plugins.flow_outputs import FlowOutputs
         pr.runner = PipelineRunner(
             chart,
+            output_store=FlowOutputs(
+                flow_run_store.run_folder(project_dir, chart_name_key, task_title_key, store_site),
+                pipeline_rules_revision(self, run_options),
+            ) if project_dir else None,
             compose=functools.partial(self._pipeline_compose, pr),
             launch=functools.partial(self._pipeline_launch, pr),
+            cancel_node=functools.partial(self._cancel_pipeline_node, pr),
             write_back=functools.partial(self._pipeline_write_back, pr),
             # 指纹与起跑同源：都读整份文档（定义可在别的步骤，步骤内读恒空指纹
             # 会让「定义被改」守卫失明）。
@@ -2546,7 +2577,7 @@ class StartWorkPanel(QWidget):
         for pr in self._pipelines.values():
             if pr.pid == exclude_pid or pr.runner is None:
                 continue
-            if pr.runner.is_between_nodes:
+            if pr.local_job or pr.runner.is_between_nodes:
                 return True
         if self._workspace is None:
             return False
@@ -2647,7 +2678,7 @@ class StartWorkPanel(QWidget):
         return True, ""
 
     def _pipeline_launch(self, pr: PipelineRun, plan, prompt: str, on_finished) -> None:
-        """起一次 AI run（一个节点一次）。**严格串行**由执行器保证，此处不并发。"""
+        """Dispatch exactly one node to its configured executor."""
         result = []
         def received(text):
             if text:
@@ -2658,6 +2689,33 @@ class StartWorkPanel(QWidget):
             on_finished(code, error_text, result[-1] if result else '')
         run_id = ''
         title = f"流水线节点「{plan.id}」"
+        execution = getattr(plan, 'execution', None)
+        if execution and execution.kind != 'ai':
+            from ui.plugin_command import PluginCommand, UserNode
+
+            def host_finished(code, error=''):
+                pr.local_job = None
+                if result:
+                    from core.md_plugins.loop_completion import task_conclusion
+                    self._pipeline_log(pr, task_conclusion(result[-1]) + '\n')
+                finished(code, error)
+
+            if execution.kind == 'user':
+                self._pipeline_log(pr, title + ' 等待用户操作\n')
+                job = UserNode(title, received, host_finished, parent=self)
+            else:
+                cwd = pr.working_dir
+                self._pipeline_log(pr, f'{title} · {execution.terminal} · {cwd}\n')
+                job = PluginCommand(cwd, received, host_finished, parent=self)
+            pr.local_job = job
+            try:
+                from ui.plugin_command import start_host_job
+                start_host_job(job, execution.terminal, prompt, plan.inputs, execution.parameters)
+            except Exception:
+                pr.local_job = None
+                job.deleteLater()
+                raise
+            return
         self._pipeline_log(pr, f"\n{'='*60}\n")
         self._pipeline_log(pr, f"【发送给 AI 的完整提示词】{title}\n\n")
         self._pipeline_log(pr, prompt)
@@ -2681,6 +2739,7 @@ class StartWorkPanel(QWidget):
             session_sink=functools.partial(self._pipeline_session_started, pr),
             # 会话标题（任务标题，纯展示）：会话标签的显示名，随每个节点 run 带出
             session_title=pr.session_title,
+            cwd_override=getattr(pr, 'working_dir', '') or None,
         ) or ''
         pr.node_run_id = run_id
 
@@ -2734,8 +2793,8 @@ class StartWorkPanel(QWidget):
         return True
 
     def _pipeline_node_result(self, pr: PipelineRun, node_id: str, result: str) -> None:
-        """只接收执行器已验收的结论：① 下一节点使用它；② results/ 由 MainWindow 保存；
-        ③ 落盘到 .worknode/flow_runs/<hash>/nodes/（重启续跑的前序上下文，best-effort）。
+        """只接收已验收的结论报告。未配置参数的旧流程仍可用作上下文。
+        报告落盘到 .worknode/flow_runs/<hash>/nodes/，可引用参数另存。
 
         模型的原始答复先由 _pipeline_launch 暂存，验收前不更新 prev_result 或结论文件。
         空结论仍不清空已有前序信息，保持续跑和会话重置时的上下文。"""
@@ -2838,10 +2897,18 @@ class StartWorkPanel(QWidget):
             if pr.runner is not None:
                 run_id, workspace = pr.node_run_id, self._workspace
                 pr.runner.notify_stop(reason)
-                if pid is not None and run_id and workspace:
+                if pid is not None and run_id and workspace and pr.node_run_id:
                     self._stop_pipeline_client(pr.analysis_owner, workspace.key, run_id)
 
-    def _stop_pipeline_client(self, owner, workspace_key, run_id):
+    def _cancel_pipeline_node(self, pr):
+        if pr.local_job is not None:
+            pr.local_job.stop()
+        elif pr.node_run_id and self._workspace:
+            run_id, pr.node_run_id = pr.node_run_id, ''
+            self._stop_pipeline_client(pr.analysis_owner, self._workspace.key, run_id,
+                                       stopped=pr.runner.release_lease)
+
+    def _stop_pipeline_client(self, owner, workspace_key, run_id, stopped=None):
         from threading import Event, Thread
         from core.ai_module import request_stop_claude
         from core.ai_module.client import run_client_key
@@ -2852,6 +2919,8 @@ class StartWorkPanel(QWidget):
         def stop_worker():
             try:
                 stop_claude(key)
+                if stopped:
+                    stopped()
             finally:
                 settled.set()
 
@@ -2942,7 +3011,7 @@ class StartWorkPanel(QWidget):
         self._sync_ai_window_choices()
 
     def _reload_project_schedule(self):
-        """New stage headings are appended, so existing source paths stay valid."""
+        """Follow the selected task when a workflow edit moves its stage."""
         from core.project.schedule_parser import parse_schedule
         if not self._project or not self.editor.save_if_modified():
             return
@@ -2956,12 +3025,21 @@ class StartWorkPanel(QWidget):
             return
         current = self.editor.current_step
         step = root
-        if current is not None:
+        old = self._project.root_step
+        if current is not None and old is not None:
             for index in current.source_path or ():
-                if index >= len(step.children):
+                if index >= len(old.children):
                     step = root
                     break
-                step = step.children[index]
+                old = old.children[index]
+                if index < len(step.children) and step.children[index].title == old.title:
+                    step = step.children[index]
+                else:
+                    matches = [child for child in step.children if child.title == old.title]
+                    if len(matches) != 1:
+                        step = root
+                        break
+                    step = matches[0]
         self._project.root_step = root
         self.work_tree.sync(root)
         self._on_step_clicked(step)

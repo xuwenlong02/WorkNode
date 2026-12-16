@@ -87,6 +87,16 @@ def preserve_inheritance_on_save(project_dir, data):
     return dict(data, **{_META: dict(meta, effective=copy.deepcopy(data), overrides=copy.deepcopy(overrides))})
 
 
+def inherited_project_context(value, parent):
+    from core.ai_module.project_context import rebase_context
+    context = rebase_context(value, parent)
+    # Default working directories are local to each project. Explicit folders
+    # and referenced documents retain the parent's selected locations.
+    if value.get('code_roots') and value['code_roots'][0] == '.':
+        context['code_roots'][0] = '.'
+    return context
+
+
 def inherit_parent_config(project_dir: str, parent_dir: str | None = None) -> Path | None:
     from core.ai_module.ai_config import default_config, to_dict, merge_config
     parent = Path(parent_dir).resolve() if parent_dir is not None else find_parent_project(project_dir)
@@ -99,8 +109,7 @@ def inherit_parent_config(project_dir: str, parent_dir: str | None = None) -> Pa
     source = _read(parent / '.worknode/settings.yaml')
     source.pop(_META, None)
     if source.get('project_context'):
-        from core.ai_module.project_context import rebase_context
-        source['project_context'] = rebase_context(source['project_context'], parent)
+        source['project_context'] = inherited_project_context(source['project_context'], parent)
     # Available connections are global; activating one is a project decision.
     source['mcp_servers'] = []
     source['selected_mcp_servers'] = []

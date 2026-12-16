@@ -7,8 +7,9 @@
 """
 
 from ui.i18n import tr
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
-    QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox,
+    QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QLabel, QMessageBox, QSplitter, QListView, QTableView,
     QHeaderView, QLineEdit, QAbstractItemView,
     QSizePolicy,
@@ -50,7 +51,7 @@ class DevelopmentRepositoriesPage(QWidget):
         top_layout = QHBoxLayout()
         top_layout.addWidget(QLabel(tr("组织:")))
 
-        self.org_combo = QComboBox()
+        self.org_combo = ChoiceBox()
         self.org_combo.setMinimumWidth(200)
         top_layout.addWidget(self.org_combo)
 
@@ -104,18 +105,16 @@ class DevelopmentRepositoriesPage(QWidget):
         # 过滤栏：状态 + 创建者 + 关键字
         filter_layout = QHBoxLayout()
         filter_layout.addWidget(QLabel(tr("状态:")))
-        self.state_filter = QComboBox()
+        self.state_filter = ChoiceBox()
         self.state_filter.addItems(["opened", "all", "merged", "closed"])
         # 状态变化：重新拉取该状态的 PR（数据不全，需重新请求）
         self.state_filter.currentTextChanged.connect(self._on_state_filter_changed)
         filter_layout.addWidget(self.state_filter)
 
         filter_layout.addWidget(QLabel(tr("创建者:")))
-        self.author_filter = QComboBox()
+        self.author_filter = ChoiceBox()
         self.author_filter.addItem("全部")
         self.author_filter.setMinimumWidth(160)   # 加宽，名称能看全
-        self.author_filter.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.author_filter.setMinimumContentsLength(12)  # 至少容纳12字符
         self.author_filter.currentTextChanged.connect(self._apply_filter)
         filter_layout.addWidget(self.author_filter)
 

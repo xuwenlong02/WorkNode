@@ -1,7 +1,7 @@
 """Qt hosts for manifest plugins; the shell knows slots, never plugin vendors."""
-from ui.i18n import language, tr
-from PyQt6.QtCore import QFileSystemWatcher, QObject, Qt, QTimer, pyqtSignal
-from ui.widgets.qt import (QLabel, QPushButton, QScrollArea, QSizePolicy,
+from ui.i18n import tr
+from PyQt6.QtCore import QFileSystemWatcher, QObject, QTimer, pyqtSignal
+from ui.widgets.qt import (QLabel, QPushButton, QSizePolicy,
                           QHBoxLayout, QVBoxLayout, QWidget)
 from core.workbench_plugins import PluginContext, PluginRegistry
 
@@ -124,45 +124,23 @@ class PluginPage(QWidget):
         return self.call('shutdown') is not False
 
 
-class ProjectPluginBar(QScrollArea):
-    """Horizontal overflow keeps project actions usable as more plugins arrive."""
+class ProjectPluginBar(QWidget):
+    """Inline project actions share the banner background and keep their natural width."""
     def __init__(self, panel):
         super().__init__(panel)
         self.panel, self.widgets = panel, []
         self.view_host = None
         self._ready = getattr(panel, '_project', None) is not None
         self.setObjectName('projectPluginBar')
-        self.setWidgetResizable(True)
-        self.setFrameShape(QScrollArea.Shape.NoFrame)
-        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self.setMinimumWidth(100)
-        self.setMaximumHeight(56)
-        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
-        self.content = QWidget()
-        self.row = QHBoxLayout(self.content)
+        self.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Preferred)
+        self.row = QHBoxLayout(self)
         self.row.setContentsMargins(0, 0, 0, 0)
-        self.setWidget(self.content)
-        self.viewport().setAutoFillBackground(False)
-        self.content.setAutoFillBackground(False)
         owner = panel._main_window
         self.runtime = getattr(owner, 'plugin_runtime', None)
         if self.runtime is None:
             self.runtime = PluginRuntime(self)
         self.runtime.changed.connect(self.refresh)
-        language.changed.connect(self._labels_changed)
         self.refresh()
-
-    def _labels_changed(self):
-        # A Python receiver disconnects when the project closes. A direct connection
-        # to the inherited C++ method would outlive its deleted Qt widget.
-        self.updateGeometry()
-
-    def sizeHint(self):
-        # QScrollArea caches the width of the initially empty action row.
-        hint = super().sizeHint()
-        hint.setWidth(self.row.sizeHint().width())
-        return hint
 
     def attach_views(self, host):
         self.view_host = host
@@ -199,7 +177,7 @@ class ProjectPluginBar(QScrollArea):
             elif widget is None:
                 try:
                     context = PluginContext(
-                        main_window=self.panel._main_window, parent=self.content, project_panel=self.panel,
+                        main_window=self.panel._main_window, parent=self, project_panel=self.panel,
                         workspace=getattr(project, 'local_path', ''))
                     widget = self.runtime.registry.create(spec, context)
                     if not isinstance(widget, QWidget):

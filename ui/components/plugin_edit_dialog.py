@@ -7,7 +7,7 @@ from ui.widgets.buttons import set_primary
 from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.line_items_editor import LineItemsEditor
 from ui.widgets.qt import (
-    QComboBox, QDialog, QDialogButtonBox, QLabel, QLineEdit, QPlainTextEdit,
+    QDialog, QDialogButtonBox, QLabel, QLineEdit, QPlainTextEdit,
     QPushButton, QScrollArea, QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -203,7 +203,7 @@ class PluginEditDialog(QDialog):
             self.test_btn.clicked.connect(self._test_request)
             self.tabs.setCornerWidget(self.test_btn, Qt.Corner.TopRightCorner)
             for widget in self.inputs.values():
-                changed = (widget.currentIndexChanged if isinstance(widget, QComboBox) else widget.textChanged)
+                changed = (widget.currentIndexChanged if isinstance(widget, ChoiceBox) else widget.textChanged)
                 changed.connect(self._sync_web_protocol)
         self.error = QLabel(content_error)
         self.error.setWordWrap(True)
@@ -344,7 +344,7 @@ class PluginEditDialog(QDialog):
 
     @staticmethod
     def _set_input_value(widget, value):
-        if isinstance(widget, QComboBox):
+        if isinstance(widget, ChoiceBox):
             widget.setCurrentIndex(max(0, widget.findData(value)))
         elif isinstance(widget, (QPlainTextEdit, LineItemsEditor)):
             widget.setPlainText('\n'.join(value) if isinstance(value, list) else str(value or ''))
@@ -353,7 +353,7 @@ class PluginEditDialog(QDialog):
 
     @staticmethod
     def _input_value(widget):
-        if isinstance(widget, QComboBox):
+        if isinstance(widget, ChoiceBox):
             return widget.currentData()
         if isinstance(widget, (QPlainTextEdit, LineItemsEditor)):
             return widget.toPlainText()
@@ -404,7 +404,7 @@ class PluginEditDialog(QDialog):
         没显式选过协议（跟随地址）或下拉里没有的协议不动。"""
         combo, address = self.inputs.get('protocol'), self.inputs.get('address')
         scheme = address_scheme(address.text()) if address is not None else ''
-        if (scheme and isinstance(combo, QComboBox) and combo.findData(scheme) >= 0
+        if (scheme and isinstance(combo, ChoiceBox) and combo.findData(scheme) >= 0
                 and combo.currentData() not in (None, scheme)):
             combo.setCurrentIndex(combo.findData(scheme))
 

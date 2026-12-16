@@ -4,8 +4,9 @@ import json
 import uuid
 
 from PyQt6.QtCore import Qt
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
-    QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
+    QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
     QHBoxLayout, QLabel, QLineEdit, QListWidget, QMessageBox,
     QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
 )
@@ -52,7 +53,7 @@ class TerminalProfilesDialog(QDialog):
         self.args = QPlainTextEdit()
         self.args.setPlaceholderText(tr("每行一个参数，例如：\n--login\n-i"))
         self.args.setMaximumHeight(100)
-        self.family = QComboBox()
+        self.family = ChoiceBox()
         for label, value in (("通用", "generic"), ("PowerShell", "powershell"),
                              ("命令提示符", "cmd"), ("Bash / POSIX", "bash"), ("WSL", "wsl")):
             self.family.addItem(label, value)

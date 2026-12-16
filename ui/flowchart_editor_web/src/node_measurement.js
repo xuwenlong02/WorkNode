@@ -3,6 +3,17 @@ import geometry from '../../../core/md_plugins/flowchart_geometry.json';
 const precise=value=>Math.round(value*1000)/1000;
 const rect=value=>Object.fromEntries(Object.entries(value).map(([key,number])=>[key,precise(number)]));
 
+// FlowGram handles and libavoid connectors share the same two anchors.
+export function taskPorts(direction,bottom=geometry.nodeSize+geometry.labelExtra) {
+  const size = geometry.nodeSize, middle = size/2;
+  const points = {left:{left:0,top:middle},right:{left:size,top:middle},
+    top:{left:middle,top:0},bottom:{left:middle,top:bottom}};
+  const [input,output] = ['TD','TB'].includes(direction) ? ['top','bottom']
+    : direction==='BT' ? ['bottom','top'] : direction==='RL' ? ['right','left'] : ['left','right'];
+  return [{type:'input',location:input,locationConfig:points[input]},
+    {type:'output',location:output,locationConfig:points[output]}];
+}
+
 export function measureRoutingNode(id,position,element) {
   const {x,y}=position;
   const body=rect({x,y,width:geometry.nodeSize,height:geometry.nodeSize});

@@ -9,8 +9,9 @@ from pathlib import Path
 import threading
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QTextEdit,
-                            QPlainTextEdit, QComboBox, QPushButton, QTreeWidget,
+                            QPlainTextEdit, QPushButton, QTreeWidget,
                             QTreeWidgetItem, QSplitter, QLineEdit, QMessageBox, QLabel)
 from ui.widgets.qt import QHeaderView
 from urllib.parse import unquote, urlsplit
@@ -51,8 +52,7 @@ class DeveloperConsole(QWidget):
         tasks = QWidget()
         layout = QVBoxLayout(tasks)
         controls = QHBoxLayout()
-        self.task_picker = QComboBox()
-        self.task_picker.setMinimumContentsLength(12)
+        self.task_picker = ChoiceBox()
         controls.addWidget(self.task_picker, 1)
         for title, callback in (("运行", self.run_selected), ("停止", self.stop_selected)):
             button = QPushButton(title)
@@ -88,7 +88,7 @@ class DeveloperConsole(QWidget):
         problems = QWidget()
         layout = QVBoxLayout(problems)
         filters = QHBoxLayout()
-        self.severity = QComboBox()
+        self.severity = ChoiceBox()
         self.severity.addItems(["全部", "error", "warning", "info"])
         self.search = QLineEdit()
         self.search.setPlaceholderText(tr("筛选消息、文件或来源"))

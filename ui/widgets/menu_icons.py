@@ -78,6 +78,7 @@ _SHAPES = {
     'radio_off': '<circle cx="8" cy="8" r="5.5"/>',
     'chevron_right': '<path d="m6 3 5 5-5 5"/>',
     'chevron_left': '<path d="m10 3-5 5 5 5"/>',
+    'filter': '<path d="M2 3h12L9.5 8v4l-3 1.5V8z"/>',
     'chevron_down': '<path d="m3.5 6 4.5 4.5L12.5 6"/>',
 }
 

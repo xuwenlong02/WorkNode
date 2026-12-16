@@ -14,6 +14,34 @@ function wbProseSelectionInside(el, selection) {
     return selection && selection.rangeCount && el.contains(selection.anchorNode) && el.contains(selection.focusNode);
 }
 
+// A drag in a resting preview selects rendered nodes without opening an editor.
+// Promote the selection only on deletion, so copying never changes focus or DOM.
+function wbDeleteProseSelection(event) {
+    if ((event.key !== 'Delete' && event.key !== 'Backspace') || event.defaultPrevented ||
+            event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey ||
+            !wbInlineEditingAllowed() || wbNativeEditControl(event.target)) return;
+    var selection = window.getSelection();
+    if (!selection || !selection.rangeCount || selection.isCollapsed) return;
+    var range = selection.getRangeAt(0).cloneRange();
+    var node = range.endContainer;
+    var parent = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    var el = parent && parent.closest('[data-wb-prose], [data-wb-prose-heading], [data-wb-prose-gap]');
+    if (!el || wbNativeEditControl(parent)) return;
+    if (!el.contains(range.startContainer)) {
+        wbJoinProse(el, event, range);
+        return;
+    }
+    if (el.isContentEditable && el.contains(document.activeElement)) return;
+    wbEndProseSelection(false);
+    wbOpenProse(el);
+    if (!el._wbProse || !el.isContentEditable || !el.contains(range.commonAncestorContainer) || range.collapsed) return;
+    event.preventDefault();
+    el.focus({preventScroll: true});
+    selection.removeAllRanges();
+    selection.addRange(range);
+    document.execCommand('delete', false);
+}
+
 function wbProseSelectionPoint(event) {
     var point = document.caretPositionFromPoint && document.caretPositionFromPoint(event.clientX, event.clientY);
     if (point) return {node: point.offsetNode, offset: point.offset};
@@ -107,6 +135,7 @@ document.addEventListener('selectionchange', function() {
 });
 
 document.addEventListener('keydown', function(event) {
+    wbDeleteProseSelection(event);
     if (!wbProseSelection) return;
     if (event.key === 'Tab') wbEndProseSelection(false);
     else if (event.key === 'Escape') {

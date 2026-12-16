@@ -135,7 +135,8 @@ class ProjectDefaultsTests(unittest.TestCase):
             try:
                 dialog.start()
                 runtime = calls[0][0][1]
-                self.assertEqual(runtime.permission_mode, 'plan')
+                # Scans generate a draft in read-only mode, without invoking a planning session.
+                self.assertEqual(runtime.permission_mode, 'rejectAll' if provider == 'chatgpt' else 'default')
                 self.assertFalse(runtime.enable_hypium)
                 self.assertEqual(runtime.mcp_servers, [])
                 self.assertFalse(runtime.resume)

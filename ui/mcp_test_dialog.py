@@ -5,8 +5,9 @@ import json
 import html
 from pathlib import Path
 from PyQt6.QtCore import QObject,Qt,QTimer,pyqtSignal
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (QApplication,QDialog,QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,
-    QComboBox,QSplitter,QTreeWidget,QTreeWidgetItem,QLineEdit,QSpinBox,QFileDialog,
+    QSplitter,QTreeWidget,QTreeWidgetItem,QLineEdit,QSpinBox,QFileDialog,
     QMessageBox,QPlainTextEdit,QTabWidget,QTextBrowser)
 
 from core.mcp_testing.catalog import configured_targets
@@ -69,7 +70,7 @@ class McpTestDialog(QDialog):
         root = QVBoxLayout(self)
         top = QHBoxLayout()
         top.addWidget(QLabel(tr('MCP 服务')))
-        self.servers = QComboBox()
+        self.servers = ChoiceBox()
         for target in self.targets:
             self.servers.addItem(target.name+(' · 内建' if target.builtin else ' · '+target.config['type']),target)
         self.servers.currentIndexChanged.connect(self._server_changed)
@@ -130,7 +131,7 @@ class McpTestDialog(QDialog):
         self.generated_cases.run_all_requested.connect(lambda:self.run_generated())
         self.case_tabs.addTab(self.generated_cases,tr('AI 测试用例'))
         generation_row = QHBoxLayout()
-        self.generation_scope = QComboBox()
+        self.generation_scope = ChoiceBox()
         self.generation_scope.addItem(tr('当前接口'),'current')
         self.generation_scope.addItem(tr('勾选接口'),'checked')
         generation_row.addWidget(self.generation_scope)

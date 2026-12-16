@@ -351,17 +351,6 @@ QPushButton#featureBack {
 QPushButton#featureBack:hover { background-color: @@MENU_SELECTED_BG@@; }
 QPushButton#featureBack:pressed { background-color: @@TAB_HOVER_BG@@; }
 QLabel#deviceSelectorLabel { color: @@TEXT_MUTED@@; background-color: transparent; }
-QComboBox#devicePicker {
-    background-color: @@INPUT_BG@@; color: @@TEXT@@;
-    border: 1px solid @@CARD_BORDER@@; border-radius: 6px; padding: 0px 12px;
-}
-QComboBox#devicePicker:hover, QComboBox#devicePicker:focus { border-color: @@ACCENT@@; }
-QComboBox#devicePicker:disabled { color: @@TEXT_MUTED@@; background-color: @@TAB_BG@@; }
-QComboBox#devicePicker::drop-down {
-    subcontrol-origin: padding; subcontrol-position: top right;
-    width: 28px; border: none; background: transparent;
-}
-QComboBox#devicePicker::down-arrow { image: none; width: 0px; height: 0px; }
 QPushButton#deviceRefresh {
     background-color: @@PANEL_BG@@; border: 1px solid @@CARD_BORDER@@;
     border-radius: 6px; padding: 0px;
@@ -391,12 +380,20 @@ QLineEdit, QTextEdit, QTextBrowser, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QD
     selection-color: #ffffff;
 }
 QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QSpinBox:focus { border: 1px solid @@ACCENT@@; }
-QComboBox {
-    background-color: @@INPUT_BG@@; color: @@TEXT@@; border: 1px solid @@BORDER@@;
-    border-radius: 4px; padding: 4px 8px;
+ChoiceBox {
+    background-color: @@INPUT_BG@@; color: @@TEXT@@;
+    border: 1px solid @@CARD_BORDER@@; border-radius: 6px;
+    min-height: 30px; padding: 0px 12px;
 }
-QComboBox:hover { border: 1px solid @@ACCENT@@; }
-QComboBox QAbstractItemView {
+ChoiceBox:hover, ChoiceBox:focus { border-color: @@ACCENT@@; }
+ChoiceBox:disabled { color: @@TEXT_MUTED@@; background-color: @@TAB_BG@@; }
+ChoiceBox::drop-down {
+    subcontrol-origin: padding; subcontrol-position: top right;
+    width: 28px; border: none; background: transparent;
+}
+ChoiceBox::down-arrow { image: none; width: 0px; height: 0px; }
+ChoiceBox QLineEdit { background: transparent; border: none; padding: 0; }
+ChoiceBox QAbstractItemView {
     background-color: @@MENU_BG@@; color: @@MENU_TEXT@@;
     border: 1px solid @@BORDER@@; selection-background-color: @@BADGE_INFO_BG@@;
     selection-color: @@BADGE_INFO_TEXT@@; outline: 0;
@@ -412,13 +409,6 @@ QWidget#pluginDesigner QLabel[designerRole="muted"], QLabel#pluginDesignerStatus
 QWidget#pluginDesigner QPushButton[widgetRole="primary"] { color: @@DESIGNER_PRIMARY_TEXT@@; }
 QWidget#pluginDesigner QPushButton:disabled { background-color: @@TAB_BG@@; color: @@DESIGNER_MUTED@@; }
 QWidget#pluginDesigner QToolButton:checked { background-color: @@MENU_SELECTED_BG@@; color: @@MENU_SELECTED_TEXT@@; }
-QComboBox[widgetRole="choice"] { min-height: 22px; padding-right: 30px; }
-QComboBox[widgetRole="choice"]:focus { border-color: @@ACCENT@@; }
-QComboBox[widgetRole="choice"]::drop-down {
-    subcontrol-origin: padding; subcontrol-position: top right;
-    width: 26px; border: none; background: transparent;
-}
-QComboBox[widgetRole="choice"]::down-arrow { image: none; }
 QWidget#pluginDesigner QLineEdit { min-height: 22px; }
 QWidget#pluginDesigner QSplitter::handle { background: transparent; }
 QWidget#pluginDesigner QSplitter::handle:hover { background-color: @@TAB_HOVER_BG@@; }

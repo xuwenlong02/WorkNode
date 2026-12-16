@@ -13,7 +13,7 @@ LEGACY_MODULES = {
     'ui.markdown_preview', 'ui.theme',
     *(f'ui.components.{name}' for name in (
         'checkable_file_list', 'collapsible_section', 'count_badge', 'described_item_delegate',
-        'elided_label', 'file_menu', 'markdown_document', 'menu_icons', 'popup_menu_style', 'scroll_wrap',
+        'device_picker', 'elided_label', 'file_menu', 'markdown_document', 'menu_icons', 'popup_menu_style', 'scroll_wrap',
     )),
 }
 
@@ -26,6 +26,13 @@ class LibraryTests(unittest.TestCase):
             if path == LIBRARY / 'qt.py':
                 continue
             for node in ast.walk(ast.parse(path.read_bytes(), filename=str(path))):
+                if isinstance(node, ast.ImportFrom) and any(
+                        alias.name in {'QComboBox', 'QFontComboBox', 'DevicePicker'} for alias in node.names):
+                    violations.append(f'{path.relative_to(ROOT)}:{node.lineno} use ChoiceBox')
+                if isinstance(node, ast.Attribute) and (
+                        node.attr in {'QComboBox', 'QFontComboBox'} or
+                        (node.attr == 'getItem' and isinstance(node.value, ast.Name) and node.value.id == 'QInputDialog')):
+                    violations.append(f'{path.relative_to(ROOT)}:{node.lineno} use ChoiceBox or choose_item')
                 if isinstance(node, ast.ImportFrom) and node.level == 0:
                     package = node.module or ''
                     modules = [package, *(f'{package}.{name.name}' for name in node.names)]
@@ -42,8 +49,12 @@ class LibraryTests(unittest.TestCase):
 import sys
 from PyQt6.QtWidgets import QListWidget as NativeList, QMenu as NativeMenu
 from ui.widgets.qt import QListWidget, QMenu
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import QComboBox as LegacyCombo
+from ui.components.device_picker import DevicePicker
 from ui.widgets import buttons, file_menu, popup_menu_style, theme
 import ui.theme as legacy_theme
+assert ChoiceBox is DevicePicker is LegacyCombo
 assert QListWidget is NativeList and QMenu is NativeMenu and legacy_theme is theme
 assert 'PyQt6.QtWebEngineWidgets' not in sys.modules
 assert 'ui.widgets.markdown_preview' not in sys.modules
@@ -68,7 +79,8 @@ assert Path(current._ASSET_DIR, 'exec_results.js').is_file()
     def test_release_boundaries(self):
         desktop = {path.as_posix() for path in inventory(ROOT, 'worknode')}
         mirror = {path.as_posix() for path in inventory(ROOT, 'mirror')}
-        native = {'ui/widgets/qt.py', 'ui/widgets/theme.py', 'ui/widgets/popup_menu_style.py'}
+        native = {'ui/widgets/qt.py', 'ui/widgets/theme.py', 'ui/widgets/popup_menu_style.py',
+                  'ui/widgets/combo_box.py'}
         self.assertTrue(native <= desktop and native <= mirror)
         preview = {'ui/widgets/markdown_preview.py', 'ui/widgets/markdown_document.py'}
         self.assertTrue(preview <= desktop)

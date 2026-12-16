@@ -27,8 +27,8 @@
 from __future__ import annotations
 
 from ui.i18n import tr
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
-    QComboBox,
     QDialog,
     QHBoxLayout,
     QLabel,
@@ -134,7 +134,7 @@ class PluginHelpDialog(QDialog):
         scene_lay.setSpacing(6)
         head = QHBoxLayout()
         head.addWidget(QLabel(tr("场景：")))
-        self.scenario_combo = QComboBox()
+        self.scenario_combo = ChoiceBox()
         self.scenario_combo.setMinimumHeight(_BTN_MIN_HEIGHT)
         self.scenario_combo.currentIndexChanged.connect(self._on_scenario_changed)
         head.addWidget(self.scenario_combo, 1)

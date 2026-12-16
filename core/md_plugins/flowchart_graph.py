@@ -26,8 +26,15 @@ def validated_node_order(chart: FlowChart, *, feedback=False):
     undefined = [n.id for n in chart.nodes if not n.defined]
     if undefined:
         raise ValueError('流程连线引用了未定义节点：' + '、'.join(undefined) + '。' + hint)
-    from .node_resources import split_resources
-    empty = [n.id for n in chart.nodes if not split_resources(n.body)[0].strip()]
+    from .node_execution import node_execution
+    from .node_parameters import validate_bindings
+    executions = {}
+    for node in chart.nodes:
+        try:
+            executions[node.id] = node_execution(node.body)
+        except ValueError as exc:
+            raise ValueError(f'节点「{node.id}」{exc}') from exc
+    empty = [name for name, task in executions.items() if not task.body.strip()]
     if empty:
         raise ValueError('流程节点没有任务内容：' + '、'.join(empty) + '。请在冒号后或后续行填写任务。')
     if any(a == b for a, b, _ in chart.edges):
@@ -42,4 +49,5 @@ def validated_node_order(chart: FlowChart, *, feedback=False):
         ordered.extend(ready)
         done.update(n.id for n in ready)
         remaining = [n for n in remaining if n.id not in done]
+    validate_bindings(ordered, executions)
     return ordered

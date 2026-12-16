@@ -7,22 +7,10 @@ from pathlib import Path
 import re
 import uuid
 
+from core.atomic_json import atomic_json
 from .models import ProfilingError, OperationCancelled
 
 MAX_TRACE_BYTES = 1024 * 1024 * 1024
-
-
-def atomic_json(path, value):
-    path = Path(path)
-    temporary = path.with_name(path.name + '.' + uuid.uuid4().hex + '.tmp')
-    try:
-        with temporary.open('x', encoding='utf-8', newline='\n') as stream:
-            json.dump(value, stream, ensure_ascii=False, indent=2, allow_nan=False)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 def file_digest(path, cancel=None):

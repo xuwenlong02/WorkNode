@@ -13,8 +13,9 @@ import threading
 from typing import Optional
 
 from PyQt6.QtCore import Qt, pyqtSignal
+from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
-    QWidget, QVBoxLayout, QHBoxLayout, QComboBox,
+    QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QLabel, QTextEdit, QMessageBox,
 )
 
@@ -70,7 +71,7 @@ class PRReviewPanel(QWidget):
         action_layout.setSpacing(8)
 
         action_layout.addWidget(QLabel(tr("选择 PR:")))
-        self.pr_combo = QComboBox()
+        self.pr_combo = ChoiceBox()
         self.pr_combo.setMinimumWidth(300)
         self.pr_combo.setPlaceholderText(tr("选择要检视的 PR..."))
         self.pr_combo.currentIndexChanged.connect(self._on_pr_selected)
