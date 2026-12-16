@@ -70,7 +70,7 @@ assert calls[-1][0] == "tool_result(t_1)", calls[-1]
 print("[OK] handle_user_message 路由 tool_diff / tool_result")
 
 # ---------- 3. MarkdownPreview.append_action_diff 渲染 ----------
-from ui import markdown_preview as mp
+from ui.widgets import markdown_preview as mp
 
 captured = {}
 class FakeWeb:

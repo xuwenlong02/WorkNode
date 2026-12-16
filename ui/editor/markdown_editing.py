@@ -1,6 +1,7 @@
 """Connect rendered Markdown editing to the code page's file working copies."""
+from ui.i18n import tr
 from dataclasses import replace
-from PyQt6.QtWidgets import QApplication
+from ui.widgets.qt import QApplication
 
 from core.documents.working_copy import WorkingCopy, SaveConflict
 from core.markdown.block_edit import replace_editable_block
@@ -62,7 +63,7 @@ def _failed(panel, preview, index, reason):
     preview.inline_edit_commit_failed(index)
     preview.setToolTip('预览修改未保存：'+reason)
     if panel.tab_widget.currentWidget() is preview:
-        panel.file_label.setText('预览修改未保存（悬停查看原因）')
+        panel.file_label.setText(tr('预览修改未保存（悬停查看原因）'))
         panel.file_label.setToolTip(reason)
     # Keep focus in the draft: opening a modal here can trigger another blur save.
     QApplication.beep()

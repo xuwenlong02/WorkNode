@@ -30,7 +30,7 @@ from PIL import Image
 import requests
 from websockets.sync.client import connect
 from ui.file_editors.host import FileEditorHost, release_plugin_editors
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 
 def wait_for(predicate, description, seconds=30):

@@ -39,8 +39,8 @@ def _read(path: str) -> str:
         return f.read()
 
 
-# 每个目标：源码里应出现「from ui.components.scroll_wrap import wrap_scroll」且「wrap_scroll(」。
-# 部分文件用行内局部 import（`from ui.components.scroll_wrap import wrap_scroll` 出现在函数内），
+# 每个目标：源码里应出现「from ui.widgets.scroll_wrap import wrap_scroll」且「wrap_scroll(」。
+# 部分文件用行内局部 import（`from ui.widgets.scroll_wrap import wrap_scroll` 出现在函数内），
 # 故只要出现 import 即可。
 _WRAPPED = {
     "ui/settings_panel.py": "settings_panel",
@@ -48,7 +48,6 @@ _WRAPPED = {
     "ui/context_mirror_dialog.py": "context_mirror_dialog",
     "ui/start_work.py": "start_work",
     "ui/project_picker.py": "project_picker",
-    "ui/repo_manager.py": "repo_manager",
     "ui/skill_manager.py": "skill_manager",
     "ui/knowledge_base_panel.py": "knowledge_base_panel",
     "ui/pr_review_panel.py": "pr_review_panel",
@@ -61,7 +60,7 @@ _WRAPPED = {
 # ── 1. 源码断言：每个目标都 import + 调用 wrap_scroll ──
 for path, label in _WRAPPED.items():
     src = _read(path)
-    assert "from ui.components.scroll_wrap import wrap_scroll" in src, (
+    assert "from ui.widgets.scroll_wrap import wrap_scroll" in src, (
         f"{label} 应 import wrap_scroll"
     )
     assert "wrap_scroll(" in src, f"{label} 应调用 wrap_scroll( 包内容"
@@ -72,7 +71,6 @@ _PANEL_TARGETS = {
     "ui/settings_panel.py",
     "ui/start_work.py",
     "ui/project_picker.py",
-    "ui/repo_manager.py",
     "ui/skill_manager.py",
     "ui/knowledge_base_panel.py",
     "ui/pr_review_panel.py",
@@ -175,20 +173,27 @@ from ui.repo_manager import RepoManagerPanel
 
 _smoke("SettingsPanel", SettingsPanel())
 _smoke("ProjectPickerPage", ProjectPickerPage())
+# RepoManagerPanel inherits its scrollable card grid from FeaturePages.
 _smoke("RepoManagerPanel", RepoManagerPanel())
 
 # AIConfigDialog 需要临时项目目录
 _tmp = tempfile.mkdtemp(prefix="wb_scrollwrap_")
 os.makedirs(os.path.join(_tmp, ".worknode"), exist_ok=True)
 from ui.ai_config_dialog import AIConfigDialog
-dlg = AIConfigDialog(_tmp)
+from unittest.mock import patch
+with patch.object(AIConfigDialog, '_start_ping_timer'), patch.object(AIConfigDialog, '_refresh_archify_status'), \
+        patch('ui.components.ai_model_catalog.run_cpu'):
+    dlg = AIConfigDialog(_tmp)
 _smoke("AIConfigDialog", dlg)
-assert dlg.stack.count() == 13, dlg.stack.count()
+assert dlg.stack.count() == dlg.nav.count() == 14, dlg.stack.count()
 # _finalize_page 返回的就是 QScrollArea，故每页直接是 QScrollArea 实例
-# 页序：概览/工具/权限/技能/项目规格/预定义工作流/附加目录/提示词/MCP/模型/环境/会话/高级（13 页）
+# 页序：概览/工具/权限/技能/项目配置/预定义工作流/附加目录/提示词/扩展工具/MCP/模型/环境/会话/高级
 page_scrolls = sum(1 for i in range(dlg.stack.count())
                    if isinstance(dlg.stack.widget(i), QScrollArea))
-assert page_scrolls == 13, f"AI 配置 13 页都应为 QScrollArea，实际 {page_scrolls}"
-print("[OK] AIConfigDialog 13 页均直接为 QScrollArea")
+assert page_scrolls == dlg.stack.count(), f"AI 配置各页都应为 QScrollArea，实际 {page_scrolls}"
+print(f"[OK] AIConfigDialog {page_scrolls} 页均直接为 QScrollArea")
+from PyQt6.QtCore import QCoreApplication, QEvent
+dlg.deleteLater()
+QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 print("\n✅ scripts_verify_scroll_wrap 全部通过")

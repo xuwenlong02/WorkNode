@@ -1,9 +1,10 @@
 """A frozen screenshot preview; viewing never changes the saved/copied resolution."""
+from ui.i18n import tr
 from pathlib import Path
 
 from PyQt6.QtCore import QIODevice, QSaveFile, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QKeySequence, QPixmap
-from PyQt6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFileDialog,
+from ui.widgets.qt import (QApplication, QDialog, QDialogButtonBox, QFileDialog,
                             QLabel, QMenu, QMessageBox, QSizePolicy, QVBoxLayout)
 
 from ui.settings_store import app_settings
@@ -47,7 +48,7 @@ class _ImagePreview(QLabel):
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         self.setMinimumSize(240, 200)
-        self.setAccessibleName('截图预览')
+        self.setAccessibleName(tr('截图预览'))
 
     def resizeEvent(self, event):
         ratio = self.devicePixelRatioF()
@@ -68,7 +69,7 @@ class ScreenshotDialog(QDialog):
         self.image = image.copy()
         self._save_path = str(initial_path)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.setWindowTitle('设备截图')
+        self.setWindowTitle(tr('设备截图'))
         available = self.screen().availableGeometry()
         self.resize(min(820, available.width() - 60), min(720, available.height() - 60))
         layout = QVBoxLayout(self)
@@ -78,27 +79,27 @@ class ScreenshotDialog(QDialog):
         layout.addWidget(identity)
         self.preview = _ImagePreview(self.image, self)
         layout.addWidget(self.preview, 1)
-        self.status = QLabel('预览自动适应窗口；保存和复制均使用原始分辨率。')
+        self.status = QLabel(tr('预览自动适应窗口；保存和复制均使用原始分辨率。'))
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
-        self.copy_action = QAction('复制图片', self)
+        self.copy_action = QAction(tr('复制图片'), self)
         self.copy_action.setShortcut(QKeySequence.StandardKey.Copy)
         self.copy_action.triggered.connect(self.copy_image)
-        self.save_action = QAction('保存图片…', self)
+        self.save_action = QAction(tr('保存图片…'), self)
         self.save_action.setShortcut(QKeySequence.StandardKey.Save)
         self.save_action.triggered.connect(self.save_image)
         self.addActions([self.copy_action, self.save_action])
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
-        buttons.button(QDialogButtonBox.StandardButton.Close).setText('关闭')
-        buttons.addButton('保存图片…', QDialogButtonBox.ButtonRole.ActionRole).clicked.connect(self.save_image)
-        buttons.addButton('复制图片', QDialogButtonBox.ButtonRole.ActionRole).clicked.connect(self.copy_image)
+        buttons.button(QDialogButtonBox.StandardButton.Close).setText(tr('关闭'))
+        buttons.addButton(tr('保存图片…'), QDialogButtonBox.ButtonRole.ActionRole).clicked.connect(self.save_image)
+        buttons.addButton(tr('复制图片'), QDialogButtonBox.ButtonRole.ActionRole).clicked.connect(self.copy_image)
         buttons.rejected.connect(self.close)
         layout.addWidget(buttons)
 
     def copy_image(self):
         QApplication.clipboard().setImage(self.image)
-        self.status.setText('图片已复制，可粘贴到聊天、文档或图片编辑器。')
+        self.status.setText(tr('图片已复制，可粘贴到聊天、文档或图片编辑器。'))
 
     def _initial_picker_path(self) -> str:
         """保存对话框的起始路径：优先上次成功保存的目录 + 当前默认文件名。"""
@@ -119,15 +120,15 @@ class ScreenshotDialog(QDialog):
         picker.deleteLater()
         output = QSaveFile(path)
         if not output.open(QIODevice.OpenModeFlag.WriteOnly):
-            QMessageBox.warning(self, '截图未保存', output.errorString())
+            QMessageBox.warning(self, tr('截图未保存'), output.errorString())
             return
         if not self.image.save(output, 'PNG'):
             output.cancelWriting()
             output.commit()  # Close and discard the temporary file immediately.
-            QMessageBox.warning(self, '截图未保存', '图片编码失败，请重试或选择其他目录。')
+            QMessageBox.warning(self, tr('截图未保存'), tr('图片编码失败，请重试或选择其他目录。'))
             return
         if not output.commit():
-            QMessageBox.warning(self, '截图未保存', output.errorString())
+            QMessageBox.warning(self, tr('截图未保存'), output.errorString())
             return
         self._save_path = path
         remember_capture_dir(path)

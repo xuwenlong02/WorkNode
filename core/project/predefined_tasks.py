@@ -32,7 +32,14 @@ def definitions(text: str) -> dict[tuple[str, str], str]:
 def project_definitions(project_dir: str) -> dict[tuple[str, str], str]:
     if not project_dir:
         return {}
-    return definitions(load_config(project_dir).predefined_tasks)
+    config = load_config(project_dir)
+    catalogue = definitions(config.predefined_tasks)
+    from .workflow_policy import current_workflow, executable_workflow
+    source = current_workflow(config.project_context)
+    if source:
+        name, raw = executable_workflow(source)
+        catalogue.setdefault(('flowchart', name), raw)
+    return catalogue
 
 
 def project_definition_document(text: str, project_dir: str) -> str:

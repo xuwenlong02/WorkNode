@@ -58,7 +58,7 @@ from core.md_plugins.exec_fences import EXEC_TERMINAL_ALIASES, extract_exec_fenc
 from core.md_plugins.flowchart_ai import build_flow_state_fence, default_flow_state_entries, find_flow_state, insert_flow_state_fence, parse_flowchart_fences, resolve_pipeline_goal
 from core.ai_module.task_prompt import tasks_for_ai
 import core.md_plugins.builtins as bi
-from ui import markdown_preview as mp
+from ui.widgets import markdown_preview as mp
 
 print("=" * 70)
 print("1. `()` 解析（五态/别名/local 标记/纯 local 章节/围栏内不算）")
@@ -194,7 +194,7 @@ check("preview：无 raw_section 时按钮判定无原料（不渲染、不崩�
           tl.parse_task_sections(_md_card), {}, heading_text="任务"))
 # 4c. 双文件同构：按钮 HTML 由同一函数产出（勿两处手写）
 _bi_src = read("core/md_plugins/builtins.py")
-_mp_src = read("ui/markdown_preview.py")
+_mp_src = read("ui/widgets/markdown_preview.py")
 check("build_local_run_button 唯一实现（preview 引 builtins 的）",
       "def build_local_run_button(" in _bi_src
       and "build_local_run_button" in _mp_src

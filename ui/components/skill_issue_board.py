@@ -11,8 +11,10 @@
 - ``install_requested(str)``：外部工具一键安装（tool key；面板经 run_cpu 跑
   ``pip_install``，shellcheck 弹安装指引）。
 """
+from ui.i18n import tr
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import (
+from ui.widgets.buttons import set_primary
+from ui.widgets.qt import (
     QCheckBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea,
     QVBoxLayout, QWidget, QPlainTextEdit,
 )
@@ -46,7 +48,7 @@ class SkillIssueBoard(QWidget):
         root.addWidget(self._build_summary_bar())
         self._source_text = None
         self._source_path = 'SKILL.md'
-        self.source_toggle = QPushButton('显示检测原文')
+        self.source_toggle = QPushButton(tr('显示检测原文'))
         self.source_toggle.setCheckable(True)
         self.source_preview = QPlainTextEdit()
         self.source_preview.setReadOnly(True)
@@ -66,11 +68,11 @@ class SkillIssueBoard(QWidget):
         """外部工具状态条：每工具一行「名称 + 状态 + [安装/安装指引]」。"""
         row = QHBoxLayout()
         row.setSpacing(10)
-        row.addWidget(QLabel('外部工具：'))
+        row.addWidget(QLabel(tr('外部工具：')))
         for key, spec in TOOLS.items():
             cells = {
-                'status': QLabel('⬜ 未检测'),
-                'install': QPushButton('安装'),
+                'status': QLabel(tr('⬜ 未检测')),
+                'install': QPushButton(tr('安装')),
             }
             cells['install'].setToolTip(spec.install_hint)
             cells['install'].setMinimumHeight(_BTN_MIN_H)
@@ -88,23 +90,23 @@ class SkillIssueBoard(QWidget):
         """检测选项：☑静态 ☑外部 ☑AI + 自定义要求 + ▶ 运行检测。"""
         row = QHBoxLayout()
         row.setSpacing(8)
-        self.static_chk = QCheckBox('本地静态')
+        self.static_chk = QCheckBox(tr('本地静态'))
         self.static_chk.setChecked(True)
-        self.external_chk = QCheckBox('外部工具')
+        self.external_chk = QCheckBox(tr('外部工具'))
         self.external_chk.setChecked(True)
-        self.ai_chk = QCheckBox('AI 审查')
+        self.ai_chk = QCheckBox(tr('AI 审查'))
         self.ai_chk.setChecked(True)
         row.addWidget(self.static_chk)
         row.addWidget(self.external_chk)
         row.addWidget(self.ai_chk)
         self.requirement_edit = QLineEdit()
-        self.requirement_edit.setPlaceholderText('自定义要求（可选，仅 AI 审查使用）')
+        self.requirement_edit.setPlaceholderText(tr('自定义要求（可选，仅 AI 审查使用）'))
         self.requirement_edit.setMinimumHeight(_INPUT_MIN_H)
         self.requirement_edit.setClearButtonEnabled(True)
         row.addWidget(self.requirement_edit, 1)
-        self.run_btn = QPushButton('▶ 运行检测')
+        self.run_btn = QPushButton(tr('▶ 运行检测'))
         self.run_btn.setMinimumHeight(_BTN_MIN_H)
-        self.run_btn.setObjectName('primaryBtn')
+        set_primary(self.run_btn)
         self.run_btn.clicked.connect(self._on_run_clicked)
         row.addWidget(self.run_btn)
         return row
@@ -115,7 +117,7 @@ class SkillIssueBoard(QWidget):
         box = QVBoxLayout(block)
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(2)
-        self.summary_label = QLabel('尚无检测结果')
+        self.summary_label = QLabel(tr('尚无检测结果'))
         self.note_label = QLabel('')
         self.note_label.setWordWrap(True)
         self.note_label.setStyleSheet('color: #6b7280; font-size: 12px;')
@@ -126,7 +128,7 @@ class SkillIssueBoard(QWidget):
 
     def _build_cards_area(self) -> QScrollArea:
         """按 ## 小节分组的问题卡滚动区（空态占位）。"""
-        self.empty_label = QLabel('尚无检测结果——配置上方选项后点击「▶ 运行检测」。')
+        self.empty_label = QLabel(tr('尚无检测结果——配置上方选项后点击「▶ 运行检测」。'))
         self.empty_label.setStyleSheet('color: #6b7280; padding: 16px;')
         self.cards_host = QWidget()
         self.cards_box = QVBoxLayout(self.cards_host)
@@ -142,9 +144,9 @@ class SkillIssueBoard(QWidget):
     def _build_apply_row(self) -> QHBoxLayout:
         row = QHBoxLayout()
         row.addStretch()
-        self.apply_btn = QPushButton('✅ 应用 0 项已接受的修改')
+        self.apply_btn = QPushButton(tr('✅ 应用 0 项已接受的修改'))
         self.apply_btn.setMinimumHeight(_BTN_MIN_H)
-        self.apply_btn.setObjectName('primaryBtn')
+        set_primary(self.apply_btn)
         self.apply_btn.setEnabled(False)
         self.apply_btn.clicked.connect(self.apply_requested.emit)
         row.addWidget(self.apply_btn)
@@ -160,8 +162,8 @@ class SkillIssueBoard(QWidget):
                 cells['status'].setText(f'✅ {version}')
                 cells['install'].setVisible(False)
             else:
-                cells['status'].setText('⬜ 未安装')
-                cells['install'].setText('安装指引' if not TOOLS[key].pip_package else '安装')
+                cells['status'].setText(tr('⬜ 未安装'))
+                cells['install'].setText(tr('安装指引') if not TOOLS[key].pip_package else tr('安装'))
                 cells['install'].setVisible(True)
 
     def set_install_enabled(self, key: str, enabled: bool) -> None:
@@ -214,7 +216,7 @@ class SkillIssueBoard(QWidget):
 
     def _toggle_source(self, visible):
         self.source_preview.setVisible(visible)
-        self.source_toggle.setText('隐藏检测原文' if visible else '显示检测原文')
+        self.source_toggle.setText(tr('隐藏检测原文') if visible else tr('显示检测原文'))
 
     def _show_source_position(self, start, end):
         from PyQt6.QtGui import QTextCursor
@@ -248,7 +250,7 @@ class SkillIssueBoard(QWidget):
 
     def set_running(self, running: bool) -> None:
         self.run_btn.setEnabled(not running)
-        self.run_btn.setText('⏳ 检测运行中…' if running else '▶ 运行检测')
+        self.run_btn.setText(tr('⏳ 检测运行中…') if running else tr('▶ 运行检测'))
 
     def card(self, issue_id: str) -> SkillIssueCard | None:
         """按 issue_id 取卡（面板/测试断言用）。"""
@@ -281,7 +283,7 @@ class SkillIssueBoard(QWidget):
 
     def _refresh_summary(self) -> None:
         if not self._issues:
-            self.summary_label.setText('尚无检测结果')
+            self.summary_label.setText(tr('尚无检测结果'))
         else:
             counts = {sev: sum(1 for i in self._issues if i.severity == sev)
                       for sev in ('high', 'medium', 'low')}

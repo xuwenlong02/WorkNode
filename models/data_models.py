@@ -109,3 +109,4 @@ class AppSettings:
                              "如果认为没必要修改或建议不合理，可以回复不需要修改，并给出原因，20字以内。")  # PR检视AI提示词
     env_vars: list[dict] = field(default_factory=list)  # 运行环境变量 [{"key": "PATH", "value": "D:\\Git\\bin"}, ...]
     theme: str = "light"  # UI 主题（light/dark），由 ui.theme 应用
+    language: str = "system"  # UI language preference, never a resolved system locale

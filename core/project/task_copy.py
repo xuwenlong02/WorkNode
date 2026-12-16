@@ -101,6 +101,7 @@ def copy_task_runtime(source, destination, document, path, child_document, targe
                 sessions[sid] = (source, target)
 
     loop_files = {}
+    target_work_dir = None
     for _, match, spec in loop_sites(snapshot, lookup):
         if match['info'] == 'loopref':
             args, _ = parse_info_rest(match['args'])
@@ -118,9 +119,12 @@ def copy_task_runtime(source, destination, document, path, child_document, targe
             copied.parent.mkdir(parents=True, exist_ok=True)
             data = json.loads(original.read_text(encoding='utf-8'))
             data['active'] = False
+            if target_work_dir is None:
+                from .workflow_policy import working_directory
+                target_work_dir = working_directory(target)
             for row in data['rows']:
                 old_cwd = Path(row['cwd']) if row.get('cwd') else item_directory(source, row['item'])[0]
-                cwd, _ = item_directory(target, row['item'])
+                cwd, _ = item_directory(target, row['item'], work_dir=target_work_dir)
                 if row.get('session_id'):
                     sessions[row['session_id']] = (old_cwd, cwd)
                 if row.get('status') == 'running':

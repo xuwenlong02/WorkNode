@@ -1,7 +1,8 @@
 """Copy names without changing the skill's enabled state."""
+from ui.i18n import tr
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QKeySequence, QShortcut
-from PyQt6.QtWidgets import QApplication, QMenu
+from ui.widgets.qt import QApplication, QMenu
 
 
 def copy_skill_name(name):
@@ -14,7 +15,7 @@ def attach_skill_copy(widget, name):
 
     def menu_at(pos):
         menu = QMenu(widget)
-        menu.addAction('复制技能名称', lambda: copy_skill_name(name))
+        menu.addAction(tr('复制技能名称'), lambda: copy_skill_name(name))
         menu.exec(widget.mapToGlobal(pos))
 
     widget.customContextMenuRequested.connect(menu_at)
@@ -32,7 +33,7 @@ def attach_skill_list_copy(widget):
         if not name:
             return
         menu = QMenu(widget)
-        menu.addAction('复制技能名称', lambda: copy_skill_name(name))
+        menu.addAction(tr('复制技能名称'), lambda: copy_skill_name(name))
         menu.exec(widget.viewport().mapToGlobal(pos))
 
     widget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)

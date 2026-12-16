@@ -5,7 +5,7 @@ Chromium 自带 PDF 查看器（``PdfViewerEnabled``）随 QWebEngineView 提供
 只读对象：生成/修改交给 AI 或外部工具，本控件只负责「所有编辑界面都能打开」
 （见 docs/工作产出与文档编辑统一）。
 """
-from PyQt6.QtWidgets import QVBoxLayout
+from ui.widgets.qt import QVBoxLayout
 
 from .api import FileEditor
 

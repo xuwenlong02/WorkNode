@@ -2,7 +2,7 @@
 from math import ceil
 
 from PyQt6.QtCore import Qt, QSize
-from PyQt6.QtWidgets import QWidget, QToolButton
+from ui.widgets.qt import QWidget, QToolButton
 
 
 class MappedInputActions(QWidget):

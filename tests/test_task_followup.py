@@ -139,7 +139,7 @@ class CardPrefillTests(unittest.TestCase):
         self.assertLess(card.index('</blockquote>', conclusion), followup)
 
     def test_page_prefills_from_the_data_attribute_only(self):
-        import ui.markdown_preview as module
+        import ui.widgets.markdown_preview as module
         source = Path(module.__file__).read_text(encoding='utf-8')
         start = source.index('function onTaskFollowupClick')
         body = source[start:source.index('function onArchifyOpenClick', start)]
@@ -147,7 +147,7 @@ class CardPrefillTests(unittest.TestCase):
         self.assertNotIn('blockquote', body, '页面不再扫正文里的引用块（会拿到 AI 结论）')
 
     def test_in_place_ai_result_withdraws_the_followup_from_the_card(self):
-        import ui.markdown_preview as module
+        import ui.widgets.markdown_preview as module
 
         class Page:
             def __init__(self):

@@ -12,11 +12,14 @@
 - ``cases_changed()``：用例清单被增/删/改（面板持久化 skill-tests.json）。
 - ``history_selected(object)``：历史报告下拉选中（Path）。
 """
+from ui.i18n import tr
 from pathlib import Path
 
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import (
-    QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QHeaderView, QLabel,
+from ui.widgets.buttons import set_primary
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (
+    QDialog, QDialogButtonBox, QHBoxLayout, QHeaderView, QLabel,
     QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QAbstractItemView,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
@@ -36,7 +39,7 @@ class CaseEditDialog(QDialog):
 
     def __init__(self, parent=None, case=None, existing_ids=(), current_id=''):
         super().__init__(parent)
-        self.setWindowTitle('编辑测试用例')
+        self.setWindowTitle(tr('编辑测试用例'))
         self.setMinimumWidth(520)
         self._existing_ids = set(existing_ids) - {current_id}
         self._case = dict(case or {})
@@ -44,14 +47,14 @@ class CaseEditDialog(QDialog):
         root = QVBoxLayout(self)
         root.setSpacing(8)
 
-        root.addWidget(QLabel('用例 ID（英文/数字/连字符，如 login-empty-input）'))
+        root.addWidget(QLabel(tr('用例 ID（英文/数字/连字符，如 login-empty-input）')))
         self.id_edit = QLineEdit(self._case.get('id', ''))
         self.id_edit.setMinimumHeight(_INPUT_MIN_H)
         self.id_edit.setPlaceholderText('case-id')
         root.addWidget(self.id_edit)
 
-        root.addWidget(QLabel('类别'))
-        self.category_combo = QComboBox()
+        root.addWidget(QLabel(tr('类别')))
+        self.category_combo = ChoiceBox()
         self.category_combo.setMinimumHeight(_INPUT_MIN_H)
         for cat in CATEGORIES:
             self.category_combo.addItem(cat)
@@ -59,12 +62,12 @@ class CaseEditDialog(QDialog):
             self.category_combo.setCurrentText(self._case['category'])
         root.addWidget(self.category_combo)
 
-        root.addWidget(QLabel('用户输入（喂给技能的场景描述）'))
+        root.addWidget(QLabel(tr('用户输入（喂给技能的场景描述）')))
         self.input_edit = QPlainTextEdit(self._case.get('input', ''))
         self.input_edit.setMinimumHeight(_MULTILINE_MIN_H)
         root.addWidget(self.input_edit)
 
-        root.addWidget(QLabel('期望行为（判定依据；negative 类 = 期望不触发）'))
+        root.addWidget(QLabel(tr('期望行为（判定依据；negative 类 = 期望不触发）')))
         self.expected_edit = QPlainTextEdit(self._case.get('expected', ''))
         self.expected_edit.setMinimumHeight(_MULTILINE_MIN_H)
         root.addWidget(self.expected_edit)
@@ -114,7 +117,7 @@ class SkillTestLab(QWidget):
         root.setSpacing(8)
         root.addLayout(self._build_toolbar())
         root.addWidget(self._build_table(), 1)
-        self.summary_label = QLabel('共 0 条用例')
+        self.summary_label = QLabel(tr('共 0 条用例'))
         root.addWidget(self.summary_label)
         root.addLayout(self._build_history_row())
 
@@ -123,25 +126,25 @@ class SkillTestLab(QWidget):
     def _build_toolbar(self) -> QHBoxLayout:
         row = QHBoxLayout()
         row.setSpacing(8)
-        self.add_btn = QPushButton('➕ 手动添加')
+        self.add_btn = QPushButton(tr('➕ 手动添加'))
         self.add_btn.setMinimumHeight(_BTN_MIN_H)
         self.add_btn.clicked.connect(self._on_add_clicked)
         row.addWidget(self.add_btn)
-        self.delete_btn = QPushButton('🗑 删除选中')
+        self.delete_btn = QPushButton(tr('🗑 删除选中'))
         self.delete_btn.setMinimumHeight(_BTN_MIN_H)
         self.delete_btn.clicked.connect(self._on_delete_clicked)
         row.addWidget(self.delete_btn)
-        self.supplement_btn = QPushButton('🎲 AI 补充用例')
+        self.supplement_btn = QPushButton(tr('🎲 AI 补充用例'))
         self.supplement_btn.setMinimumHeight(_BTN_MIN_H)
         self.supplement_btn.clicked.connect(self.supplement.emit)
         row.addWidget(self.supplement_btn)
         row.addStretch()
-        self.run_btn = QPushButton('▶ 运行测试')
+        self.run_btn = QPushButton(tr('▶ 运行测试'))
         self.run_btn.setMinimumHeight(_BTN_MIN_H)
-        self.run_btn.setObjectName('primaryBtn')
+        set_primary(self.run_btn)
         self.run_btn.clicked.connect(self.run_tests.emit)
         row.addWidget(self.run_btn)
-        self.stop_btn = QPushButton('⏹ 停止')
+        self.stop_btn = QPushButton(tr('⏹ 停止'))
         self.stop_btn.setMinimumHeight(_BTN_MIN_H)
         self.stop_btn.setVisible(False)
         self.stop_btn.clicked.connect(self.stop_requested.emit)
@@ -162,8 +165,8 @@ class SkillTestLab(QWidget):
 
     def _build_history_row(self) -> QHBoxLayout:
         row = QHBoxLayout()
-        row.addWidget(QLabel('历史报告：'))
-        self.history_combo = QComboBox()
+        row.addWidget(QLabel(tr('历史报告：')))
+        self.history_combo = ChoiceBox()
         self.history_combo.setMinimumHeight(_INPUT_MIN_H)
         self.history_combo.setMinimumWidth(280)
         self.history_combo.currentIndexChanged.connect(self._on_history_changed)
@@ -254,7 +257,7 @@ class SkillTestLab(QWidget):
         if not rows:
             return
         if QMessageBox.question(
-                self, '删除用例', f'确定删除选中的 {len(rows)} 条用例？',
+                self, tr('删除用例'), f'确定删除选中的 {len(rows)} 条用例？',
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         ) != QMessageBox.StandardButton.Yes:
             return

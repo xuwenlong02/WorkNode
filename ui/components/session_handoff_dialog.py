@@ -1,5 +1,6 @@
 """Review and edit a bounded handoff before selecting a new session."""
-from PyQt6.QtWidgets import QDialog, QVBoxLayout, QLabel, QPlainTextEdit, QPushButton, QDialogButtonBox
+from ui.i18n import tr
+from ui.widgets.qt import QDialog, QVBoxLayout, QLabel, QPlainTextEdit, QPushButton, QDialogButtonBox
 from core.ai_module.constants import estimate_tokens
 from core.ai_module.session_handoff import generate_handoff_summary
 from utils.async_worker import run_cpu
@@ -12,21 +13,21 @@ class SessionHandoffDialog(QDialog):
 
     def __init__(self, project, sid, parent=None):
         super().__init__(parent)
-        self.setWindowTitle('压缩交接并新建会话')
+        self.setWindowTitle(tr('压缩交接并新建会话'))
         self.resize(840, 660)
         layout = QVBoxLayout(self)
-        label = QLabel('正在使用项目模型生成结构化交接摘要（产生摘要调用费用；长历史会分段处理）。原始消息和日志留在本地供检索。请核对摘要。\n'
-                       '确认后下次发送开启新会话，仅携带交接内容；原会话完整保留。上限约 5,000 token，超限请编辑，不自动截尾。')
+        label = QLabel(tr('正在使用项目模型生成结构化交接摘要（产生摘要调用费用；长历史会分段处理）。原始消息和日志留在本地供检索。请核对摘要。\n'
+                       '确认后下次发送开启新会话，仅携带交接内容；原会话完整保留。上限约 5,000 token，超限请编辑，不自动截尾。'))
         label.setWordWrap(True)
         layout.addWidget(label)
         self.editor = QPlainTextEdit()
-        self.editor.setPlaceholderText('正在归档历史并生成摘要，请稍候…')
+        self.editor.setPlaceholderText(tr('正在归档历史并生成摘要，请稍候…'))
         self.editor.setEnabled(False)
         layout.addWidget(self.editor)
         self.count = QLabel('')
         layout.addWidget(self.count)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
-        self.confirm = QPushButton('确认交接，下次开启新会话')
+        self.confirm = QPushButton(tr('确认交接，下次开启新会话'))
         buttons.addButton(self.confirm, QDialogButtonBox.ButtonRole.AcceptRole)
         self.confirm.setEnabled(False)
         buttons.accepted.connect(self._confirm_handoff)

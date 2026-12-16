@@ -53,19 +53,22 @@ def _ensure_product_dirs(wb_dir: str) -> None:
         pass
 
 
-# 基目录项目缺省 schedule.md（原始代码目录可能没有 WorkNode 计划，给个起始模板）
-_DEFAULT_SCHEDULE_MD = """# 项目任务计划
+def default_schedule():
+    """Seed the same headings shown on the project canvas."""
+    from core.project.workflow_policy import INITIAL_WORKFLOW, project_schedule
+    return project_schedule('', INITIAL_WORKFLOW)
 
-## 步骤 1: 了解项目
-@STATUS 未开始
 
-> 该目录已作为独立项目空间打开。请根据实际需求编辑 schedule.md，规划你的工作步骤。
-
-## 步骤 2: 开始工作
-@STATUS 未开始
-
-> 从相关文件入手，逐步推进。
-"""
+def _ensure_schedule(project_dir, schedule_path, content=''):
+    """Initialize the notebook from this project's actual policy, once."""
+    if os.path.exists(schedule_path):
+        return
+    from core.project.workflow_policy import initialize_project_workflow, project_schedule
+    source = initialize_project_workflow(project_dir)
+    if not content.strip() or content.strip() == default_schedule().strip():
+        content = project_schedule('', source)
+    with open(schedule_path, 'x', encoding='utf-8') as stream:
+        stream.write(content)
 
 
 def _get_claude_cmd() -> list[str]:
@@ -121,10 +124,8 @@ def create_project(
     with open(session_file, "w", encoding="utf-8") as f:
         f.write(session_id)
 
-    # 写入 schedule.md
     schedule_path = os.path.join(wb_dir, "schedule.md")
-    with open(schedule_path, "w", encoding="utf-8") as f:
-        f.write(schedule_content)
+    _ensure_schedule(project_dir, schedule_path, schedule_content)
 
     # 异步初始化 Claude 会话
     from config.settings import load_settings
@@ -255,12 +256,7 @@ def ensure_project(
 
     # 缺省 schedule.md（仅当不存在）
     schedule_path = os.path.join(wb_dir, "schedule.md")
-    if not os.path.exists(schedule_path):
-        try:
-            with open(schedule_path, "w", encoding="utf-8") as f:
-                f.write(_DEFAULT_SCHEDULE_MD)
-        except Exception:
-            pass
+    _ensure_schedule(project_dir, schedule_path)
 
     # 缺省 AI 配置 settings.yaml（仅当不存在）—— 让「独立环境变量 / AI 配置」生效
     # （start_work 侧只有 cfg_file_exists 时才把 env_vars 等注入 run_ai）
@@ -331,6 +327,16 @@ def load_project(
                 f.write(session_id)
         except Exception:
             pass
+
+    from core.ai_module.ai_config import load_config
+    from core.project.workflow_policy import sync_project_schedule, upgrade_project_workflow
+    try:
+        context = load_config(project_dir).project_context
+        sync_project_schedule(schedule_path, context)
+        upgrade_project_workflow(project_dir, context)
+    except (OSError, ValueError) as error:
+        if on_log:
+            on_log(f'项目流程未同步到任务树：{error}')
 
     # 确保 output 目录存在
     output_dir = os.path.join(wb_dir, "output")
@@ -426,7 +432,7 @@ def _init_claude_session(
         lines.extend([
             "## WorkNode 标记说明",
             "",
-            "本项目使用 `schedule.md` 管理开发工作流。AI 在协助处理时，请注意以下标记规则：",
+            "本工作空间使用 `schedule.md` 保存笔记、任务和可执行经验。AI 在协助处理时，请注意以下标记规则：",
             "",
             "| 标记 | 含义 | 处理方式 |",
             "|---|---|---|",

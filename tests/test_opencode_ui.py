@@ -10,7 +10,7 @@ from types import MethodType, SimpleNamespace
 from unittest.mock import Mock, patch
 
 from PyQt6.QtCore import QCoreApplication, Qt
-from PyQt6.QtWidgets import QApplication, QDialog
+from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox
 
 if QApplication.instance() is None:
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
@@ -90,7 +90,9 @@ class OpenCodeUITests(unittest.TestCase):
             self.assertEqual(profile['opencode_options']['cli_path'], 'C:/OpenCode/opencode.exe')
             self.assertTrue(dialog.price_input.isEnabled())
             self.assertFalse(dialog.max_turns.isEnabled())
-            services.selector.setCurrentIndex(0)
+            with patch.object(dialog._changes, 'ask', return_value=QMessageBox.StandardButton.Save) as ask:
+                services.selector.setCurrentIndex(0)
+            ask.assert_called_once()
             self.assertEqual(dialog.model_edit.text(), old_model)
 
     def test_start_work_dispatch_passes_opencode_profile_and_native_limits(self):

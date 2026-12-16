@@ -14,7 +14,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Callable
 
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QWidget, QVBoxLayout,
     QSizePolicy,
 )

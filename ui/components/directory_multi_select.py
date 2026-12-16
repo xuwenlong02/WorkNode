@@ -1,17 +1,18 @@
 """Directory-only tree with genuine Ctrl/Shift multiple selection."""
+from ui.i18n import tr
 from pathlib import Path
 from PyQt6.QtCore import QDir, QTimer
 try:
     from PyQt6.QtGui import QFileSystemModel
 except ImportError:
-    from PyQt6.QtWidgets import QFileSystemModel
-from PyQt6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QTreeView, QAbstractItemView, QPushButton, QStyle
+    from ui.widgets.qt import QFileSystemModel
+from ui.widgets.qt import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QTreeView, QAbstractItemView, QPushButton, QStyle
 
 
 class DirectoryMultiSelectDialog(QDialog):
     def __init__(self, directory, parent=None, within_project=True, *, show_hidden=False):
         super().__init__(parent)
-        self.setWindowTitle('一次选择多个目录')
+        self.setWindowTitle(tr('一次选择多个目录'))
         self.resize(720, 560)
         self._paths = []
         self._root = Path(directory).resolve()
@@ -95,10 +96,10 @@ class DirectoryMultiSelectDialog(QDialog):
         paths = [Path(self.model.filePath(index)).resolve() for index in self.tree.selectionModel().selectedRows(0)]
         paths = [path for path in paths if path.is_dir()]
         if not paths:
-            self.error.setText('请选择一个或多个目录。')
+            self.error.setText(tr('请选择一个或多个目录。'))
             return
         if self._within_project and any(not path.is_relative_to(self._root) for path in paths):
-            self.error.setText('重点目录必须位于当前项目内。')
+            self.error.setText(tr('重点目录必须位于当前项目内。'))
             return
         self._paths = [str(path) for path in sorted(set(paths))]
         self.accept()

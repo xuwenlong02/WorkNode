@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.preview_exec_results import PreviewExecutionResults
 
 

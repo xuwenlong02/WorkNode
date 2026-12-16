@@ -29,13 +29,14 @@ AI 生成走 ``ProductsAIRunner``（``_products`` 轻量 workspace，三页共�
 ``inline_edit_commit_failed`` + log，**绝不盲写**。
 """
 
+from ui.i18n import tr
 import os
-import re
 from datetime import datetime, timezone
 from pathlib import Path
 
 from PyQt6.QtCore import QSignalBlocker, Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from ui.widgets.combo_box import choose_item
+from ui.widgets.qt import (
     QApplication,
     QDialog,
     QFileDialog,
@@ -57,13 +58,13 @@ from core.documents.markdown_files import read_markdown_file
 from core.documents.template_tasks import combine_instruction
 from core.integrations.archify import archify_status, cached_status
 from core.markdown.block_edit import replace_editable_block
-from core.project.product_documents import product_documents_dir
+from core.project.product_documents import create_markdown_document, product_documents_dir
 from core.project.product_settings import product_output_dir, save_product_settings
 from core.project.project_stats import relative_time
 from ui.components.ai_assistant import AIAssistant
-from ui.components.described_item_delegate import configure_described_list
+from ui.widgets.described_item_delegate import configure_described_list
 from ui.file_editors.host import FileEditorHost
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.document_links import bind_preview_links, set_preview_document
 from ui.work_products.prompts import (
     DESIGN_FILENAME,
@@ -78,13 +79,7 @@ from ui.work_products.document_review import DocumentReviewController
 from ui.work_products.ai_requests import run_document_ai, run_file_edit, ensure_ai_output, sync_assistant_choices, prune_ai_outputs
 from ui.work_products.template_runs import run_template_jobs
 from ui.components.local_path_menu import bind_path_menu
-from ui.components.checkable_file_list import CheckableFileList
-
-
-def _sanitize_filename(title: str) -> str:
-    """标题 → 文件名：保留中英文/数字/连字符，其余字符压成 ``-`` 并去首尾。"""
-    name = re.sub(r"[^\w一-鿿-]+", "-", title or "").strip("-")
-    return name or "未命名"
+from ui.widgets.checkable_file_list import CheckableFileList
 
 
 class DocPageWidget(QWidget):
@@ -93,6 +88,7 @@ class DocPageWidget(QWidget):
     log_signal = pyqtSignal(str)
     status_changed = pyqtSignal(str)
     directories_changed = pyqtSignal(str)
+    excel_import_requested = pyqtSignal(str, bool)
 
     # 三页标题单一事实源在 prompts.py（提示词与页面标题共用）
     KIND_TITLES = _PAGE_TITLES
@@ -141,14 +137,14 @@ class DocPageWidget(QWidget):
         title.setObjectName("pickerTitle")
         head.addWidget(title)
         head.addStretch(1)
-        self.btn_ai_config = QPushButton('⚙️ AI 配置')
-        self.btn_ai_config.setToolTip('编辑当前所选项目的 AI 配置和项目约束')
+        self.btn_ai_config = QPushButton(tr('⚙️ AI 配置'))
+        self.btn_ai_config.setToolTip(tr('编辑当前所选项目的 AI 配置和项目约束'))
         self.btn_ai_config.clicked.connect(self._open_ai_config)
         head.addWidget(self.btn_ai_config)
         self.btn_generate = QPushButton("✨ AI")
         self.btn_generate.clicked.connect(self._on_ai)
         head.addWidget(self.btn_generate)
-        self.btn_stop = QPushButton("⏹ 停止")
+        self.btn_stop = QPushButton(tr("⏹ 停止"))
         self.btn_stop.setEnabled(False)
         self.btn_stop.clicked.connect(self._on_stop)
         head.addWidget(self.btn_stop)
@@ -168,10 +164,10 @@ class DocPageWidget(QWidget):
             self.ai_assistant.window_opened.connect(self._sync_ai_choices)
             self.ai_assistant.ai_output_signal.connect(self._report_ai_status)
             self.ai_assistant.run_stop_requested.connect(self._on_stop)
-        self.btn_new = QPushButton("📄 新建")
+        self.btn_new = QPushButton(tr("📄 新建"))
         self.btn_new.clicked.connect(self._on_new_doc)
         head.addWidget(self.btn_new)
-        self.btn_refresh = QPushButton("🔄 刷新")
+        self.btn_refresh = QPushButton(tr("🔄 刷新"))
         self.btn_refresh.clicked.connect(lambda: self.refresh_files())
         head.addWidget(self.btn_refresh)
         layout.addWidget(self.header)
@@ -190,14 +186,22 @@ class DocPageWidget(QWidget):
         # 「按模板生成」与产出目录入口放在左列（文件清单上方）：顶栏已经占满一行，
         # 再往里加按钮会把整页撑宽（阅读模式要隐藏顶栏才能收窄）。
         actions = QHBoxLayout()
-        self.btn_templates = QPushButton("📑 按模板生成")
+        self.btn_templates = QPushButton(tr("📑 按模板生成"))
         self.btn_templates.clicked.connect(self._on_template_generate)
         actions.addWidget(self.btn_templates, 1)
         self.btn_output_dir = QPushButton("📂")
-        self.btn_output_dir.setToolTip('产出目录：生成文档的保存位置，点击更改')
+        self.btn_output_dir.setToolTip(tr('产出目录：生成文档的保存位置，点击更改'))
         self.btn_output_dir.clicked.connect(self._on_output_dir)
         actions.addWidget(self.btn_output_dir)
         left_layout.addLayout(actions)
+        self.btn_excel = QPushButton(tr('导入 Excel…'))
+        self.btn_excel.clicked.connect(self._on_excel)
+        imports = QHBoxLayout()
+        imports.addWidget(self.btn_excel)
+        self.btn_online = QPushButton(tr('在线表格…'))
+        self.btn_online.clicked.connect(lambda: self.excel_import_requested.emit('', True))
+        imports.addWidget(self.btn_online)
+        left_layout.addLayout(imports)
         self.file_list = CheckableFileList()
         self.file_list.setObjectName('workProductFiles')
         configure_described_list(self.file_list, description_role=Qt.ItemDataRole.UserRole + 2)
@@ -226,7 +230,7 @@ class DocPageWidget(QWidget):
         # archify 引用卡「🖼 弹出」→ 主窗查看器窗口（图已内嵌正文，弹出供大图；
         # main_window 缺省时忽略——离屏验证可无宿主构造）
         self.preview.archify_open_requested.connect(self._on_archify_open)
-        self.tabs.addTab(self.preview, "📄 文档")
+        self.tabs.addTab(self.preview, tr("📄 文档"))
         self.splitter.addWidget(self.tabs)
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
@@ -316,7 +320,7 @@ class DocPageWidget(QWidget):
         """📂 产出目录：项目设置，默认 <项目>/output；改了之后各文档页的清单跟着变。"""
         if not self._project_dir:
             return
-        path = QFileDialog.getExistingDirectory(self, '选择产出目录', product_output_dir(self._project_dir))
+        path = QFileDialog.getExistingDirectory(self, tr('选择产出目录'), product_output_dir(self._project_dir))
         if not path:
             return
         try:
@@ -331,6 +335,11 @@ class DocPageWidget(QWidget):
             self._sync_output_tip()
             self.refresh_files()
             self.directories_changed.emit(project)
+
+    def _on_excel(self):
+        from core.documents.excel_import import EXCEL_EXTENSIONS
+        path = self._current_file
+        self.excel_import_requested.emit(path if path.lower().endswith(EXCEL_EXTENSIONS) else '', False)
 
     def _on_template_generate(self) -> None:
         """📑 按模板生成：对话框定下任务清单（多个模板 → 多个文件），AI 协助窗口给参数和补充要求。
@@ -372,7 +381,7 @@ class DocPageWidget(QWidget):
         self._select_generated = select_generated
         directories = self.directory_picker.refresh()
         self._loading_files = bool(self._project_dir and directories != ())
-        self.count_label.setText('正在加载文档…' if self._loading_files else '')
+        self.count_label.setText(tr('正在加载文档…') if self._loading_files else '')
         if self._loading_files:
             self.status_changed.emit('正在加载文档…')
         if not self._current_file and not self.file_list.count():
@@ -414,7 +423,7 @@ class DocPageWidget(QWidget):
             self.file_list.set_preview_item(self.file_list.item(select_row) if select_row >= 0 else None)
 
         self.file_list.finish_reload()
-        self.count_label.setText(f"{len(entries)} 篇文档" if entries else '暂无文档')
+        self.count_label.setText(f"{len(entries)} 篇文档" if entries else tr('暂无文档'))
         self.status_changed.emit(
             f"{self.KIND_TITLES.get(self._kind, self._kind)}：{len(entries)} 篇文档"
         )
@@ -429,7 +438,7 @@ class DocPageWidget(QWidget):
 
     def _on_files_failed(self, error):
         self._loading_files = False
-        self.count_label.setText('加载文档失败')
+        self.count_label.setText(tr('加载文档失败'))
         self.status_changed.emit('加载文档失败，请检查目录后重试')
         self.log_signal.emit(f'加载文档失败: {error}\n')
         if not self._current_file:
@@ -529,7 +538,7 @@ class DocPageWidget(QWidget):
             self._editor.saved.connect(lambda _path: self.refresh_files(keep=self._current_file))
             self._editor.set_root_path(self._project_dir)
         if self.tabs.indexOf(self._editor) < 0:
-            self.tabs.addTab(self._editor, '📎 文件')
+            self.tabs.addTab(self._editor, tr('📎 文件'))
         return self._editor
 
     def _open_linked_file(self, target):
@@ -596,29 +605,21 @@ class DocPageWidget(QWidget):
         if directory not in directories:
             directory = directories[0]
             if len(directories) > 1:
-                directory, accepted = QInputDialog.getItem(self, '新建文档', '保存到目录：', list(directories), 0, False)
+                directory, accepted = choose_item(self, tr('新建文档'), tr('保存到目录：'), list(directories))
                 if not accepted:
                     return
         title, ok = QInputDialog.getText(
-            self, "新建文档", "文档标题：", text="新文档"
+            self, tr("新建文档"), tr("文档标题："), text="新文档"
         )
         if not ok:
             return
         title = title.strip() or "新文档"
-        base = _sanitize_filename(title)
-        name = f"{base}.md"
-        n = 2
-        while os.path.exists(os.path.join(directory, name)):
-            name = f"{base}-{n}.md"
-            n += 1
-        path = os.path.join(directory, name)
         try:
-            with open(path, "w", encoding="utf-8", newline="") as f:
-                f.write(f"# {title}\n")
+            path = create_markdown_document(directory, title, f"# {title}\n")
         except OSError as e:
             self.log_signal.emit(f"新建文档失败: {e}\n")
             return
-        self.log_signal.emit(f"[{self._kind}] 已新建 {name}\n")
+        self.log_signal.emit(f"[{self._kind}] 已新建 {os.path.basename(path)}\n")
         self.refresh_files(keep=path)
 
     def _on_archify_open(self, path: str) -> None:
@@ -756,10 +757,10 @@ class DocPageWidget(QWidget):
         self.btn_generate.setEnabled(bool(self._project_dir and self._ai_runner))
         self.btn_templates.setEnabled(bool(self._project_dir and self._ai_runner))
         self.btn_templates.setToolTip(
-            '请先在上方选择项目' if not self._project_dir else
-            '参考一个或多个模板文件，一次生成多个文件；新文件放产出目录，生成后出现在左侧清单里')
+            tr('请先在上方选择项目') if not self._project_dir else
+            tr('参考一个或多个模板文件，一次生成多个文件；新文件放产出目录，生成后出现在左侧清单里'))
         self.btn_generate.setToolTip(
-            '请先在上方选择项目' if not self._project_dir else
+            tr('请先在上方选择项目') if not self._project_dir else
             '打开 AI 协助追加任务，当前执行继续；停止请使用独立的停止按钮' if running else
             f'修改勾选的 {len(files)} 个文件；填写批量修改要求，无需评审。当前文件 {count} 条评审意见仅供参考。' if files else
             '直接指定要修改的文件和要求，或先在列表勾选多个文件；无需评审。未指定任务时按本页默认规则生成。'

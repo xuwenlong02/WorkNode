@@ -22,7 +22,7 @@ from core.mcp_testing.runner import execute
 from core.mcp_testing.report import Redactor,markdown_report
 from core.mcp_testing.store import identity
 from ui.mcp_test_dialog import McpTestDialog
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 
 class NativePreview(QTextBrowser):

@@ -9,9 +9,11 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
-from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtGui import QColor, QImage
-from PyQt6.QtWidgets import QApplication, QComboBox, QLabel, QMessageBox
+from PyQt6.QtTest import QTest
+from ui.widgets.combo_box import ChoiceBox
+from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox
 from core.devices import DeviceRef
 from ui.device_manager import DeviceManagerPanel
 from ui.components.device_mirror_panel import DeviceMirrorPanel, free_device_uitest
@@ -155,6 +157,30 @@ class DevicePageTests(unittest.TestCase):
         self.assertEqual(self.panel.devices.itemData(0, Qt.ItemDataRole.ToolTipRole), 'second')
         self.assertEqual(self.panel.terminal.device, updated)
 
+    def test_device_popup_opens_below_harmony_device_and_accepts_second_row_click(self):
+        self.panel.show()
+        picker = self.panel.devices
+        self.addCleanup(picker.hidePopup)
+        second = DeviceRef('android', 'two', 'Pixel 8')
+        for devices in ([self.device], [self.device, second]):
+            self.service.discover.return_value = devices
+            self.refresh()
+            self.assertIn('HarmonyOS', picker.currentText())
+            QTest.mouseClick(picker, Qt.MouseButton.LeftButton,
+                             pos=QPoint(picker.width() - 12, picker.height() // 2))
+            view = picker.view()
+            self.assertTrue(view.isVisible())
+            self.assertGreaterEqual(view.window().y(), picker.mapToGlobal(picker.rect().bottomLeft()).y())
+            row = view.visualRect(picker.model().index(len(devices) - 1, 0))
+            self.assertTrue(view.viewport().rect().contains(row))
+            if len(devices) == 1:
+                QTest.keyClick(view, Qt.Key.Key_Escape)
+        QTest.mouseMove(view.viewport(), row.center())
+        QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=row.center())
+        self.assertFalse(view.isVisible())
+        self.assertEqual(self.panel.current_device(), second)
+        self.assertEqual(self.panel.terminal.device, second)
+
     def test_disconnect_immediately_marks_offline_and_stale_poll_cannot_restore_connected(self):
         self.device = DeviceRef('harmony', '10.20.199.131:33449')
         self.service.discover.return_value = [self.device]
@@ -262,7 +288,7 @@ class DevicePageTests(unittest.TestCase):
         mirror = root.open_mirroring()
         fn, success, _ = self.jobs.pop(0)
         success(fn())
-        self.assertIsInstance(mirror.devices, QComboBox)
+        self.assertIsInstance(mirror.devices, ChoiceBox)
         self.assertTrue(root.header.isAncestorOf(mirror.devices))
         self.assertTrue(root.header.isAncestorOf(mirror.refresh_button))
         self.assertFalse(mirror.controls_panel.isAncestorOf(mirror.devices))

@@ -1,6 +1,7 @@
 """Asynchronous control selection, local readouts and explicit input writes."""
+from ui.i18n import tr
 from PyQt6.QtCore import Qt, QTime, QTimer, pyqtSignal
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton
+from ui.widgets.qt import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton
 
 from core.devices.input_layout import is_sole_focused_input
 from core.devices.control_selection import clicked_control_context
@@ -42,20 +43,20 @@ class MirrorTextPanel(QWidget):
         self.toolbar = QWidget(self)
         row = QHBoxLayout(self.toolbar)
         row.setContentsMargins(0, 0, 0, 0)
-        self.status = QLabel('点击手机控件，查看或复制内容')
+        self.status = QLabel(tr('点击手机控件，查看或复制内容'))
         self.status.setWordWrap(True)
         self.status.setMinimumHeight(36)
         row.addWidget(self.status,1)
-        self.refresh_button = QPushButton('更新同步')
-        self.refresh_button.setToolTip('更新当前点击的控件；未选择控件时读取手机输入框')
+        self.refresh_button = QPushButton(tr('更新同步'))
+        self.refresh_button.setToolTip(tr('更新当前点击的控件；未选择控件时读取手机输入框'))
         self.refresh_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.refresh_button.clicked.connect(self.refresh)
         row.addWidget(self.refresh_button)
-        self.phone_button = QPushButton('隐藏虚拟设备')
+        self.phone_button = QPushButton(tr('隐藏虚拟设备'))
         self.phone_button.setCheckable(True)
         self.phone_button.setChecked(True)
         self.phone_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.phone_button.setToolTip('隐藏虚拟控件区，让真实投屏放大并居中；可随时恢复显示')
+        self.phone_button.setToolTip(tr('隐藏虚拟控件区，让真实投屏放大并居中；可随时恢复显示'))
         self.phone_button.toggled.connect(self._sync_phone_visibility)
         row.addWidget(self.phone_button,0,Qt.AlignmentFlag.AlignRight)
         layout.addWidget(self.toolbar)
@@ -64,7 +65,7 @@ class MirrorTextPanel(QWidget):
         self.phone.edited.connect(self._show_sync_status)
         self.views = MirrorViews(preview, self.phone, self) if preview is not None else self.phone
         layout.addWidget(self.views,1)
-        self.hint = QLabel('在投屏中点击哪个控件，旁边就显示哪个控件。只读控件可复制文字，无文字时复制控件画面；输入框编辑后点击“确认”或按 Enter 回传，Shift+Enter 换行。')
+        self.hint = QLabel(tr('在投屏中点击哪个控件，旁边就显示哪个控件。只读控件可复制文字，无文字时复制控件画面；输入框编辑后点击“确认”或按 Enter 回传，Shift+Enter 换行。'))
         self.hint.setWordWrap(True)
         layout.addWidget(self.hint)
         self._set_available(False)
@@ -85,7 +86,7 @@ class MirrorTextPanel(QWidget):
 
     def _sync_phone_visibility(self):
         visible = self._available and self.phone_button.isChecked()
-        self.phone_button.setText('隐藏虚拟设备' if self.phone_button.isChecked() else '显示虚拟设备')
+        self.phone_button.setText(tr('隐藏虚拟设备') if self.phone_button.isChecked() else tr('显示虚拟设备'))
         self.status.setVisible(visible)
         self.refresh_button.setVisible(visible)
         self.hint.setVisible(visible)
@@ -97,7 +98,7 @@ class MirrorTextPanel(QWidget):
     def _update_refresh_button(self):
         self.refresh_button.setEnabled(bool(self.session and self._active and not self._closed
                                             and not self._query_busy and not self._write_busy))
-        self.refresh_button.setText('同步中…' if self._query_busy else '更新同步')
+        self.refresh_button.setText(tr('同步中…') if self._query_busy else tr('更新同步'))
         if isinstance(self.views,MirrorViews):
             self.views.canvas.setEnabled(not self._write_busy)
 
@@ -124,7 +125,7 @@ class MirrorTextPanel(QWidget):
         self._generation += 1
         self._last_synced = ''
         self.phone.set_context((session.device.key, session.id) if session else None)
-        self.status.setText('请在投屏中点击手机控件' if session else '启动投屏后可同步控件')
+        self.status.setText(tr('请在投屏中点击手机控件') if session else tr('启动投屏后可同步控件'))
         self._set_available(bool(session))
         self._update_refresh_button()
 
@@ -210,7 +211,7 @@ class MirrorTextPanel(QWidget):
             return
         if self.phone.composing():
             if not focused_only:
-                self.status.setText('请先完成输入法组词，再点击“更新同步”')
+                self.status.setText(tr('请先完成输入法组词，再点击“更新同步”'))
             self._cancel_focus_request()
             return
         point = self._focus_point if focused_only else self._selection_point
@@ -226,7 +227,7 @@ class MirrorTextPanel(QWidget):
         generation = self._generation
         self._query_busy = True
         self._update_refresh_button()
-        self.status.setText('正在同步…')
+        self.status.setText(tr('正在同步…'))
         def finish(controls=None, error=''):
             self._query_busy = False
             self._jobs.remove(signals)
@@ -242,7 +243,7 @@ class MirrorTextPanel(QWidget):
                 return
             if error:
                 self._cancel_focus_request()
-                self.status.setText('同步失败，请点击“更新同步”重试')
+                self.status.setText(tr('同步失败，请点击“更新同步”重试'))
                 self.status.setToolTip(str(error))
                 self.message.emit('输入区同步失败：'+str(error))
                 return
@@ -284,7 +285,7 @@ class MirrorTextPanel(QWidget):
         if not any(current is field for current in self.phone.fields.values()):
             return
         if not field.dirty:
-            self.status.setText('内容未修改')
+            self.status.setText(tr('内容未修改'))
             return
         text, target = field.editor.value(),field.control
         clicked_focus = self._clicked_focus
@@ -294,7 +295,7 @@ class MirrorTextPanel(QWidget):
         self._update_refresh_button()
         field.busy = True
         field.editor.setReadOnly(True)
-        self.status.setText('正在回填…')
+        self.status.setText(tr('正在回填…'))
         def finish(control=None, error=''):
             self._write_count -= 1
             field.busy = False
@@ -316,7 +317,7 @@ class MirrorTextPanel(QWidget):
                 self.message.emit(str(error))
             else:
                 self.status.setToolTip('')
-                self.status.setText('已回填，其他输入框正在处理…' if self._write_busy else
+                self.status.setText(tr('已回填，其他输入框正在处理…') if self._write_busy else
                                     '已回填到设备' if not control.password else '已回填（密码不回读）')
         def write():
             if self._closed or not self._active or self.session is not session or (

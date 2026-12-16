@@ -1,8 +1,9 @@
 """Manage explicit Markdown sources, reusing the existing multiple-folder picker."""
+from ui.i18n import tr
 import os
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QAbstractItemView, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QListWidget,
     QListWidgetItem, QPushButton, QStyle, QVBoxLayout, QWidget,
 )
@@ -30,8 +31,8 @@ class DocumentDirectoriesDialog(QDialog):
         self.setWindowTitle('工作产出 · ' + ('模板文件目录' if scope == 'templates' else '文档目录'))
         self.resize(740, 480)
         layout = QVBoxLayout(self)
-        hint = QLabel('默认加入 .worknode/files/generate，只加载所选目录当前层的文件。\n支持多个目录，不自动遍历子目录；可选择 .worknode 下的目录。' if scope == 'templates' else
-                      '默认加入当前项目根目录，只加载所选目录当前层的 .md 与 Office/PDF 文档。\n支持多个目录，不自动遍历子目录；.worknode 和 .claude 下的目录不加载。\n产出目录（及其下本类文档的子目录）始终加载，不用在这里添加。')
+        hint = QLabel(tr('默认加入 .worknode/files/generate，只加载所选目录当前层的文件。\n支持多个目录，不自动遍历子目录；可选择 .worknode 下的目录。') if scope == 'templates' else
+                      tr('默认加入当前项目根目录，只加载所选目录当前层的 .md 与 Office/PDF 文档。\n支持多个目录，不自动遍历子目录；.worknode 和 .claude 下的目录不加载。\n产出目录（及其下本类文档的子目录）始终加载，不用在这里添加。'))
         hint.setWordWrap(True)
         layout.addWidget(hint)
         self.list = QListWidget()
@@ -45,13 +46,13 @@ class DocumentDirectoriesDialog(QDialog):
             root_path=lambda: self.project_dir, renamed=self._renamed_directory,
             changed=lambda _: self._refresh_paths(), deleted=lambda _: self._refresh_paths())
         row = QHBoxLayout()
-        self.add_button = QPushButton('添加目录…')
+        self.add_button = QPushButton(tr('添加目录…'))
         self.add_button.clicked.connect(self.add)
         row.addWidget(self.add_button)
-        self.remove_button = QPushButton('移除选中')
+        self.remove_button = QPushButton(tr('移除选中'))
         self.remove_button.clicked.connect(self.remove)
         row.addWidget(self.remove_button)
-        self.clear_button = QPushButton('清空')
+        self.clear_button = QPushButton(tr('清空'))
         self.clear_button.clicked.connect(self.list.clear)
         row.addWidget(self.clear_button)
         row.addStretch()
@@ -61,8 +62,8 @@ class DocumentDirectoriesDialog(QDialog):
         self.error.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.error)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
-        buttons.button(QDialogButtonBox.StandardButton.Save).setText('应用目录')
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText('取消')
+        buttons.button(QDialogButtonBox.StandardButton.Save).setText(tr('应用目录'))
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr('取消'))
         buttons.accepted.connect(self.save)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -103,7 +104,7 @@ class DocumentDirectoriesDialog(QDialog):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             try:
                 self.add_directories(dialog.paths())
-                self.error.setText('目录已加入列表，点击“应用目录”后生效。')
+                self.error.setText(tr('目录已加入列表，点击“应用目录”后生效。'))
             except (OSError, ValueError) as exc:
                 self.error.setText(str(exc))
 
@@ -130,12 +131,12 @@ class DocumentDirectoriesPicker(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
-        self.button = QPushButton('选择目录…')
-        self.button.setToolTip('添加或移除目录，支持多选；仅加载所选目录当前层的文件' if scope == 'templates' else
-                               '添加或移除文档目录，支持多选；仅加载所选目录当前层的 Markdown')
+        self.button = QPushButton(tr('选择目录…'))
+        self.button.setToolTip(tr('添加或移除目录，支持多选；仅加载所选目录当前层的文件') if scope == 'templates' else
+                               tr('添加或移除文档目录，支持多选；仅加载所选目录当前层的 Markdown'))
         self.button.clicked.connect(self.choose)
         layout.addWidget(self.button)
-        self.summary = QLabel('未选择目录')
+        self.summary = QLabel(tr('未选择目录'))
         self.summary.setObjectName('mutedText')
         layout.addWidget(self.summary)
 
@@ -148,11 +149,11 @@ class DocumentDirectoriesPicker(QWidget):
         try:
             directories = read_directory_selection(self.project_dir, scope=self.scope).directories
         except (OSError, ValueError) as exc:
-            self.summary.setText('目录配置有误')
+            self.summary.setText(tr('目录配置有误'))
             self.summary.setToolTip(str(exc))
             return None
         missing = sum(not os.path.isdir(path) for path in directories)
-        self.summary.setText((f'已选择 {len(directories)} 个目录' + (f' · {missing} 个不存在' if missing else '')) if directories else '未选择目录')
+        self.summary.setText((f'已选择 {len(directories)} 个目录' + (f' · {missing} 个不存在' if missing else '')) if directories else tr('未选择目录'))
         self.summary.setToolTip('\n'.join(directories) or '请选择文档所在目录，不会自动搜索项目子目录。')
         return directories
 
@@ -162,7 +163,7 @@ class DocumentDirectoriesPicker(QWidget):
         try:
             dialog = DocumentDirectoriesDialog(self.project_dir, self, scope=self.scope)
         except (OSError, ValueError) as exc:
-            self.summary.setText('目录配置无法读取')
+            self.summary.setText(tr('目录配置无法读取'))
             self.summary.setToolTip(str(exc))
             return
         if dialog.exec() == QDialog.DialogCode.Accepted:

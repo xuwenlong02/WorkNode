@@ -1,8 +1,9 @@
 """Device-scoped lazy file browser; its host owns all transfer workers."""
+from ui.i18n import tr
 import posixpath
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, QPushButton, QLabel, QMenu
+from ui.widgets.qt import QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, QPushButton, QLabel, QMenu
 
 from core.devices.files import DeviceFile, DeviceFiles, remote_path
 from core.devices.file_navigation import APPLICATION_BASES
@@ -37,19 +38,19 @@ class DeviceFilesPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         navigation = QHBoxLayout()
-        up = QPushButton('上级')
+        up = QPushButton(tr('上级'))
         up.clicked.connect(self.up)
         navigation.addWidget(up)
         self.path = QLineEdit()
-        self.path.setPlaceholderText('设备绝对路径；回车打开')
+        self.path.setPlaceholderText(tr('设备绝对路径；回车打开'))
         self.path.returnPressed.connect(self.navigate)
         navigation.addWidget(self.path, 1)
-        self.locations_button = QPushButton('收藏 / 历史')
+        self.locations_button = QPushButton(tr('收藏 / 历史'))
         self.locations_button.clicked.connect(self.show_locations)
         navigation.addWidget(self.locations_button)
         layout.addLayout(navigation)
         scope_row = QHBoxLayout()
-        self.scope_label = QLabel('应用沙箱')
+        self.scope_label = QLabel(tr('应用沙箱'))
         self.scope_label.setTextFormat(Qt.TextFormat.PlainText)
         scope_row.addWidget(self.scope_label)
         self.sandbox_input = DeviceSandboxInput()
@@ -58,32 +59,32 @@ class DeviceFilesPanel(QWidget):
         self.sandbox_input.applications_requested.connect(self._load_sandbox_apps)
         self.sandbox_input.returnPressed.connect(self.open_sandbox)
         scope_row.addWidget(self.sandbox_input, 1)
-        self.sandbox_open_button = QPushButton('打开沙箱')
-        self.sandbox_open_button.setToolTip('直接打开输入框中当前应用的沙箱文件')
+        self.sandbox_open_button = QPushButton(tr('打开沙箱'))
+        self.sandbox_open_button.setToolTip(tr('直接打开输入框中当前应用的沙箱文件'))
         self.sandbox_open_button.clicked.connect(lambda: self.open_sandbox())
         scope_row.addWidget(self.sandbox_open_button)
-        self.sandbox_refresh_button = QPushButton('刷新应用')
+        self.sandbox_refresh_button = QPushButton(tr('刷新应用'))
         self.sandbox_refresh_button.clicked.connect(lambda: self._load_sandbox_apps(force=True))
         scope_row.addWidget(self.sandbox_refresh_button)
-        self.scope_button = QPushButton('返回设备文件')
+        self.scope_button = QPushButton(tr('返回设备文件'))
         self.scope_button.clicked.connect(self.toggle_scope)
         scope_row.addWidget(self.scope_button)
         layout.addLayout(scope_row)
         toolbar = QHBoxLayout()
-        self.sync_button = QPushButton('同步')
-        self.sync_button.setToolTip('刷新当前目录与已加载子目录，保留展开状态')
+        self.sync_button = QPushButton(tr('同步'))
+        self.sync_button.setToolTip(tr('刷新当前目录与已加载子目录，保留展开状态'))
         self.sync_button.clicked.connect(self.refresh)
         toolbar.addWidget(self.sync_button)
-        self.new_button = QPushButton('新建')
+        self.new_button = QPushButton(tr('新建'))
         new_menu = QMenu(self.new_button)
         for title, directory in [('文件…', False), ('目录…', True)]:
             new_menu.addAction(title).triggered.connect(lambda _=False, directory=directory: self._new(directory))
         self.new_button.setMenu(new_menu)
         toolbar.addWidget(self.new_button)
-        self.upload_button = QPushButton('上传…')
+        self.upload_button = QPushButton(tr('上传…'))
         self.upload_button.clicked.connect(self.upload)
         toolbar.addWidget(self.upload_button)
-        self.save_button = QPushButton('保存为…')
+        self.save_button = QPushButton(tr('保存为…'))
         self.save_button.clicked.connect(self.download)
         toolbar.addWidget(self.save_button)
         toolbar.addStretch()
@@ -96,7 +97,7 @@ class DeviceFilesPanel(QWidget):
         layout.addWidget(self.tree, 1)
         self.upload_progress = DeviceUploadProgress(self)
         layout.addWidget(self.upload_progress)
-        self.status = QLabel('选择设备后浏览目录；展开箭头逐层加载，右键查看文件操作。')
+        self.status = QLabel(tr('选择设备后浏览目录；展开箭头逐层加载，右键查看文件操作。'))
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.status.setWordWrap(True)
@@ -167,8 +168,8 @@ class DeviceFilesPanel(QWidget):
             if previous_device and device and previous_device.state != device.state:
                 self._invalidate_sandbox_apps()
                 self._reset()
-                self.status.setText('设备已重新连接，可继续浏览目录' if device.state == 'device' else
-                                    '设备已断开或未授权，请重新连接')
+                self.status.setText(tr('设备已重新连接，可继续浏览目录') if device.state == 'device' else
+                                    tr('设备已断开或未授权，请重新连接'))
             self._update_file_actions()
             return
         if self.bundle:
@@ -179,7 +180,7 @@ class DeviceFilesPanel(QWidget):
         default = '/sdcard' if device and device.platform == 'android' else '/data/local/tmp'
         history = self.locations.read(device)['history'] if device else []
         self.path.setText(self._paths.get((device.key, ''), history[0] if history else default) if device else '')
-        self.status.setText('展开目录逐层加载；右键查看操作' if device else '请先选择设备')
+        self.status.setText(tr('展开目录逐层加载；右键查看操作') if device else tr('请先选择设备'))
 
     def toggle_scope(self):
         if self.bundle:
@@ -195,7 +196,7 @@ class DeviceFilesPanel(QWidget):
         selected = selected.strip()
         self.sandbox_input.dismiss_choices()
         if not selected:
-            self.status.setText('请先在应用沙箱输入框中选择应用或填写完整包名。')
+            self.status.setText(tr('请先在应用沙箱输入框中选择应用或填写完整包名。'))
             return
         self._sandbox_pending = (selected, path)
         # Revalidate the device's debug allowlist before every sandbox switch.
@@ -224,7 +225,7 @@ class DeviceFilesPanel(QWidget):
             return
         self._sandbox_loading = True
         self._update_file_actions()
-        self.status.setText('正在查询设备可调试应用…')
+        self.status.setText(tr('正在查询设备可调试应用…'))
 
         def loaded(apps):
             self._sandbox_loading = False
@@ -233,12 +234,12 @@ class DeviceFilesPanel(QWidget):
             self._update_file_actions()
             pending, self._sandbox_pending = self._sandbox_pending, None
             if not apps:
-                self.status.setText('设备没有可调试应用，请安装 debug 构建后再试。')
+                self.status.setText(tr('设备没有可调试应用，请安装 debug 构建后再试。'))
                 return
             if pending:
                 selected, path = pending
                 if self.busy:
-                    self.status.setText('文件操作进行中，请稍后再打开沙箱。')
+                    self.status.setText(tr('文件操作进行中，请稍后再打开沙箱。'))
                     return
                 if selected not in apps:
                     self.status.setText('该应用不是可调试应用，设备不允许访问其私有沙箱：' + selected)
@@ -459,6 +460,8 @@ class DeviceFilesPanel(QWidget):
             for path in paths:
                 display = path.replace('&', '&&').replace('\n', '\\n').replace('\r', '\\r')
                 item = menu.addAction(display)
+                item.setProperty('menuIconKind', 'folder')
+                item.setProperty('menuLiteralLabel', True)
                 item.triggered.connect(lambda _=False, path=path: self._visit(path) if context == self.context() else None)
         return menu
 

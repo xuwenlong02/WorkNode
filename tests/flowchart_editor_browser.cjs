@@ -66,6 +66,9 @@ const {chromium} = require(process.argv[2]);
     await page.mouse.move(input.x+input.width/2,input.y+input.height/2,{steps:20});
     await page.mouse.up();
     await page.waitForFunction(()=>window.worknodeFlowchart.snapshot().edges.some(e=>e.sourceNodeID==='node-0' && e.targetNodeID==='node-1'));
+    // FlowGram groups operations within 500 ms. Treat creating a dependency and
+    // subsequently dragging its endpoint as separate user gestures for Undo.
+    await page.waitForTimeout(550);
     const inputC = await page.locator('[data-port-entity-id="port_input_node-2_"]').boundingBox();
     // The document changes before FlowGram paints its SVG line layer.
     const handle = await (await page.waitForFunction(target => {

@@ -11,7 +11,7 @@
   2. ui/main_window.py：import CardNotificationWindow；_card_notif 惰性属性；_card_ui_hidden 命中时走
      _show_card_notif（而非 _notify_card）；_show_card_notif 内 connect_answers 连到 _on_*_answered；
      _notif_pending 类型登记与作答后 _pop_notif_pending 同步；_handle_ai_finished 回收未响应卡。
-  3. ui/markdown_preview.py：mark_ask_user_state 存在且与 mark_permission_state 同构（ask-{id} + ask-answered-note）。
+  3. ui/widgets/markdown_preview.py：mark_ask_user_state 存在且与 mark_permission_state 同构（ask-{id} + ask-answered-note）。
 """
 import os
 import sys
@@ -24,7 +24,7 @@ FAILED = 0
 _CNPATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                        "..", "ui", "components", "card_notification.py")
 _MWPATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                       "..", "ui", "markdown_preview.py")
+                       "..", "ui", "widgets", "markdown_preview.py")
 
 
 def check(label: str, cond: bool, detail: str = "") -> None:
@@ -50,7 +50,7 @@ def main():
 
     # ———— card_notification.py ————
     check("card_notification 有 CardNotificationWindow 类", "class CardNotificationWindow(QWidget):" in cn)
-    check("card_notification 内嵌 MarkdownPreview", "from ui.markdown_preview import MarkdownPreview" in cn
+    check("card_notification 内嵌 MarkdownPreview", "from ui.widgets.markdown_preview import MarkdownPreview" in cn
           and "MarkdownPreview(self._shell)" in cn)
     check("card_notification 半透明不需要（opaque 深色 QFrame 外壳）",
           "#cardNotifShell" in cn and "QFrame#cardNotifShell" in cn)

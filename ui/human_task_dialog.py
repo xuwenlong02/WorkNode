@@ -1,17 +1,19 @@
 """Human workbench: evidence, external materials, durable drafts and explicit results."""
+from ui.i18n import tr
 import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from PyQt6.QtCore import Qt, QTimer, QUrl
 from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QSplitter, QListWidget,
-    QWidget, QLabel, QPushButton, QComboBox, QPlainTextEdit, QMessageBox, QScrollArea, QCheckBox)
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (QDialog, QVBoxLayout, QHBoxLayout, QSplitter, QListWidget,
+    QWidget, QLabel, QPushButton, QPlainTextEdit, QMessageBox, QScrollArea, QCheckBox)
 
 from core.ai_module import pending_questions as store
 from core.ai_module.human_tasks import items_for, validate_answer
 from core.documents.text_files import read_text_file
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.document_links import bind_preview_links, set_preview_document
 from ui.pending_card_analysis import analysis_markdown
 
@@ -19,15 +21,15 @@ from ui.pending_card_analysis import analysis_markdown
 class CardAnalysisDialog(QDialog):
     def __init__(self, project_dir, qid, parent=None):
         super().__init__(parent)
-        self.setWindowTitle('AI 处理过程与结论')
+        self.setWindowTitle(tr('AI 处理过程与结论'))
         self.resize(1000, 760)
         layout = QVBoxLayout(self)
         bar = QHBoxLayout()
-        automatic = QCheckBox('自动刷新')
+        automatic = QCheckBox(tr('自动刷新'))
         automatic.setChecked(True)
         bar.addWidget(automatic)
         bar.addStretch()
-        reload_button = QPushButton('刷新')
+        reload_button = QPushButton(tr('刷新'))
         bar.addWidget(reload_button)
         layout.addLayout(bar)
         self.preview = MarkdownPreview(self)
@@ -86,10 +88,10 @@ class HumanTaskDialog(QDialog):
         self.draft_timer.setSingleShot(True)
         self.draft_timer.setInterval(800)
         self.draft_timer.timeout.connect(self._save_draft)
-        self.setWindowTitle('人工处理 · 检查与填写')
+        self.setWindowTitle(tr('人工处理 · 检查与填写'))
         self.resize(1120, 820)
         layout = QVBoxLayout(self)
-        hint = QLabel('提交后保存所有人工结论；仅标明“需要 AI 续办”的事项进入 AI 队列，其余直接完成。')
+        hint = QLabel(tr('提交后保存所有人工结论；仅标明“需要 AI 续办”的事项进入 AI 队列，其余直接完成。'))
         hint.setWordWrap(True)
         layout.addWidget(hint)
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -110,15 +112,15 @@ class HumanTaskDialog(QDialog):
         body.addWidget(self.details, 1)
         self.materials = QVBoxLayout()
         body.addLayout(self.materials)
-        body.addWidget(QLabel('人工结论（逐项必填）'))
-        self.decision = QComboBox()
+        body.addWidget(QLabel(tr('人工结论（逐项必填）')))
+        self.decision = ChoiceBox()
         self.decision.addItems(['请选择结论', '通过', '不通过', '已填写', '无法确认'])
         body.addWidget(self.decision)
         self.content = QPlainTextEdit()
-        self.content.setPlaceholderText('填写内容、检查依据或未通过原因；已自行修改文件时，请说明修改位置。')
+        self.content.setPlaceholderText(tr('填写内容、检查依据或未通过原因；已自行修改文件时，请说明修改位置。'))
         self.content.setMinimumHeight(140)
         body.addWidget(self.content)
-        preview_input = QPushButton('预览填写内容（Markdown）')
+        preview_input = QPushButton(tr('预览填写内容（Markdown）'))
         preview_input.clicked.connect(self._preview_input)
         body.addWidget(preview_input)
         self.decision.setEnabled(not self.readonly)
@@ -127,14 +129,14 @@ class HumanTaskDialog(QDialog):
         self.progress = QLabel()
         bar.addWidget(self.progress)
         bar.addStretch()
-        analysis = QPushButton('查看AI分析')
+        analysis = QPushButton(tr('查看AI分析'))
         analysis.clicked.connect(self._analysis)
         bar.addWidget(analysis)
-        draft = QPushButton('保存草稿')
+        draft = QPushButton(tr('保存草稿'))
         draft.setEnabled(not self.readonly)
         draft.clicked.connect(self._save_draft)
         bar.addWidget(draft)
-        send = QPushButton('提交回答')
+        send = QPushButton(tr('提交回答'))
         send.setEnabled(not self.readonly)
         send.clicked.connect(self._submit)
         bar.addWidget(send)
@@ -222,21 +224,21 @@ class HumanTaskDialog(QDialog):
                 set_preview_document(preview, url.toLocalFile())
                 preview.set_markdown(read_text_file(url.toLocalFile()))
                 layout.addWidget(preview)
-                edit = QPushButton('使用本地应用打开 / 编辑')
+                edit = QPushButton(tr('使用本地应用打开 / 编辑'))
                 edit.clicked.connect(lambda: QDesktopServices.openUrl(url))
                 layout.addWidget(edit)
                 dialog.show()
             elif not QDesktopServices.openUrl(url):
                 raise ValueError('无法打开材料，请检查本地应用或浏览器关联')
         except (ValueError, OSError) as exc:
-            QMessageBox.warning(self, '无法打开材料', str(exc))
+            QMessageBox.warning(self, tr('无法打开材料'), str(exc))
 
     def _save_draft(self):
         self._capture()
         record = store.find_pending(self.root, self.qid)
         if not self.readonly and record and record.get('status') == 'pending':
             if not store.update_pending(self.root, self.qid, human_draft=self.results):
-                QMessageBox.warning(self, '保存失败', '草稿未能保存，请检查项目目录。')
+                QMessageBox.warning(self, tr('保存失败'), tr('草稿未能保存，请检查项目目录。'))
 
     def reject(self):
         self._save_draft()
@@ -249,7 +251,7 @@ class HumanTaskDialog(QDialog):
 
     def _preview_input(self):
         dialog = QDialog(self)
-        dialog.setWindowTitle('填写内容预览')
+        dialog.setWindowTitle(tr('填写内容预览'))
         dialog.resize(900, 650)
         layout = QVBoxLayout(dialog)
         preview = MarkdownPreview(dialog)
@@ -263,14 +265,14 @@ class HumanTaskDialog(QDialog):
         self._capture()
         current = store.find_pending(self.root, self.qid)
         if not current or current.get('status') != 'pending' or current.get('questions') != self.record.get('questions'):
-            QMessageBox.warning(self, '卡片已变化', '请关闭后重新打开，查看最新内容和状态。')
+            QMessageBox.warning(self, tr('卡片已变化'), tr('请关闭后重新打开，查看最新内容和状态。'))
             return
         answer = {'answered': True, 'human_results': self.results, 'responses': [
             {'question': q.get('question', ''), 'answers': ['见逐项人工结论']} for q in current.get('questions', [])]}
         try:
             validate_answer(current, answer)
         except ValueError as exc:
-            QMessageBox.warning(self, '尚未填写完整', str(exc))
+            QMessageBox.warning(self, tr('尚未填写完整'), str(exc))
             return
         self.submit(self.qid, json.dumps(answer, ensure_ascii=False))
         saved = store.find_pending(self.root, self.qid)
@@ -278,4 +280,4 @@ class HumanTaskDialog(QDialog):
             self.readonly = True
             self.accept()
         else:
-            QMessageBox.warning(self, '提交失败', '回答尚未保存，请保留面板并重试。')
+            QMessageBox.warning(self, tr('提交失败'), tr('回答尚未保存，请保留面板并重试。'))

@@ -1,6 +1,7 @@
 """MCP-specific inputs on the shared passive AI drafting dialog."""
+from ui.i18n import tr
 from copy import deepcopy
-from PyQt6.QtWidgets import QSpinBox
+from ui.widgets.qt import QSpinBox
 from core.mcp_testing.ai_cases import build_prompt,parse_cases,SYSTEM_PROMPT
 from .ai_draft_dialog import AIDraftDialog
 from .ai_model_catalog import AIModelCatalog
@@ -20,7 +21,7 @@ class McpTestGenerator(AIDraftDialog):
         self.count = QSpinBox()
         self.count.setRange(1,5)
         self.count.setValue(3)
-        self.form.addRow('每个接口用例数',self.count)
+        self.form.addRow(tr('每个接口用例数'),self.count)
         self.extra_controls.append(self.count)
-        self.requirements.setPlaceholderText('例如：重点覆盖空结果、分页边界；不要填写凭证。')
-        self.generate_button.setText('生成测试用例')
+        self.requirements.setPlaceholderText(tr('例如：重点覆盖空结果、分页边界；不要填写凭证。'))
+        self.generate_button.setText(tr('生成测试用例'))

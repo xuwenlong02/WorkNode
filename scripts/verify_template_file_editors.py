@@ -31,7 +31,7 @@ from ui.file_editors.host import FileEditorHost
 from ui.file_editors.manager import EditorPluginManager
 from ui.work_products.doc_page import DocPageWidget
 from ui.work_products.template_runs import run_template_jobs
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS = ROOT / '.worknode/validation/template-editors'

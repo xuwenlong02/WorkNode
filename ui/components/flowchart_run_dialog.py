@@ -1,8 +1,10 @@
 """A read-only canvas for one invocation, using the host's existing run controls."""
+from ui.i18n import tr
 from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton
+from ui.widgets.qt import QHBoxLayout, QLabel, QPushButton
 
-from core.ai_module.flow_run_store import read_node_conclusion
+from core.ai_module.flow_run_store import read_node_conclusion, run_folder
+from core.md_plugins.flow_outputs import displayed_outputs, runtime_fields
 from core.md_plugins.flowchart_ai import _find_fences, apply_flow_state, find_flow_state, parse_flowchart_fences
 from core.md_plugins.flowchart_edit import canvas_document
 from core.project.predefined_tasks import project_definition_document
@@ -18,10 +20,14 @@ def invocation_document(local_text, document_text, project_dir, name, task='', s
     raw = ''.join(document.splitlines(keepends=True)[start:end+1]).rstrip('\r\n')
     chart = apply_flow_state(parse_flowchart_fences(raw)[0], find_flow_state(local_text, name, task, exact=True))
     payload = canvas_document(raw)
+    values = (displayed_outputs(run_folder(project_dir, name, task, site), chart)
+              if project_dir and chart.has_parameters else {})
     for node in payload['nodes']:
         data = node['data']
-        data['status'] = chart.node(data['name']).status
-        data['conclusion'] = read_node_conclusion(project_dir, name, task, data['name'], site)[:16000] if project_dir else ''
+        task_node = chart.node(data['name'])
+        data['status'] = task_node.status
+        report = read_node_conclusion(project_dir, name, task, data['name'], site) if project_dir else ''
+        data.update(runtime_fields(task_node, values, report))
     return raw, payload
 
 
@@ -54,7 +60,7 @@ class FlowchartRunDialog(FlowchartEditorDialog):
                 button.clicked.connect(callback)
                 actions.addWidget(button)
         self.layout().insertLayout(0, actions)
-        self.message.setText('只读运行视图 · AI完成与人工验收完成分别展示；详细分析和文件差异保留在原界面。')
+        self.message.setText(tr('只读运行视图 · AI完成与人工验收完成分别展示；详细分析和文件差异保留在原界面。'))
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.timer.start(1000)

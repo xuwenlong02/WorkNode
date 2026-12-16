@@ -1,6 +1,7 @@
 """Native, project-scoped profiler controls. Device operations only follow clicks."""
 from __future__ import annotations
 
+from ui.i18n import tr
 import json
 from pathlib import Path
 import threading
@@ -8,8 +9,9 @@ import uuid
 
 from PyQt6.QtCore import QObject, Qt, QUrl, QSignalBlocker, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QPainter, QColor
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-                            QComboBox, QLineEdit, QSpinBox, QSplitter, QListWidget,
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+                            QLineEdit, QSpinBox, QSplitter, QListWidget,
                             QListWidgetItem, QPlainTextEdit, QTabWidget, QTableWidget,
                             QTableWidgetItem, QFileDialog, QProgressBar, QHeaderView,
                             QGroupBox, QGridLayout, QSizePolicy)
@@ -19,7 +21,7 @@ from core.profiling.capture import CaptureControl
 from .profiler_target_picker import ProfilerTargetPicker
 from .profiler_analysis_view import ProfilerAnalysisView
 from .profiler_ai_panel import ProfilerAIWidget
-from .scroll_wrap import wrap_scroll
+from ui.widgets.scroll_wrap import wrap_scroll
 
 
 class _WorkerEvents(QObject):
@@ -113,8 +115,6 @@ class ProfilerPanel(QWidget):
 
     @staticmethod
     def _compact_combo(combo):
-        combo.setMinimumContentsLength(12)
-        combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
     def _build_sidebar(self):
@@ -122,7 +122,7 @@ class ProfilerPanel(QWidget):
         self.sidebar.setMinimumWidth(320)
         layout = QVBoxLayout(self.sidebar)
         layout.setContentsMargins(0, 0, 0, 0)
-        heading = QLabel('Profiler / 性能分析')
+        heading = QLabel(tr('Profiler / 性能分析'))
         heading.setStyleSheet('font-size: 16px; font-weight: 600;')
         layout.addWidget(heading)
         self.sidebar_splitter = QSplitter(Qt.Orientation.Vertical)
@@ -141,7 +141,7 @@ class ProfilerPanel(QWidget):
         self.pid = self.target_picker.pid
         self._control_group('采集对象', settings_layout).addWidget(self.target_picker)
         self._build_capture_settings(self._control_group('采集设置', settings_layout))
-        note = QLabel('支持 Trace、CPU/内存/I/O、Native 分配、Java/ArkTS 堆快照及诊断日志。部分采集需要可调试应用与系统支持；失败原因和原始记录会保留。')
+        note = QLabel(tr('支持 Trace、CPU/内存/I/O、Native 分配、Java/ArkTS 堆快照及诊断日志。部分采集需要可调试应用与系统支持；失败原因和原始记录会保留。'))
         note.setWordWrap(True)
         settings_layout.addWidget(note)
         settings_layout.addStretch(1)
@@ -159,36 +159,36 @@ class ProfilerPanel(QWidget):
         return self.sidebar
 
     def _build_project_controls(self, layout):
-        layout.addWidget(QLabel('项目目录'))
+        layout.addWidget(QLabel(tr('项目目录')))
         project_row = QHBoxLayout()
-        self.project_picker = QComboBox()
+        self.project_picker = ChoiceBox()
         self.project_picker.setEditable(True)
         self._compact_combo(self.project_picker)
         self.project_picker.currentTextChanged.connect(self.project_picker.setToolTip)
         self.project_picker.activated.connect(lambda _: self.set_workspace(self.project_picker.currentText()))
         self.project_picker.lineEdit().returnPressed.connect(lambda: self.set_workspace(self.project_picker.currentText()))
         project_row.addWidget(self.project_picker, 1)
-        choose = QPushButton('选择目录')
+        choose = QPushButton(tr('选择目录'))
         choose.clicked.connect(self._choose_workspace)
         project_row.addWidget(choose)
         layout.addLayout(project_row)
-        layout.addWidget(QLabel('设备'))
+        layout.addWidget(QLabel(tr('设备')))
         row = QHBoxLayout()
-        self.device_picker = QComboBox()
+        self.device_picker = ChoiceBox()
         self._compact_combo(self.device_picker)
         self.device_picker.currentTextChanged.connect(self.device_picker.setToolTip)
-        self.device_picker.addItem('点击刷新列出设备', None)
+        self.device_picker.addItem(tr('点击刷新列出设备'), None)
         self.device_picker.currentIndexChanged.connect(self._device_changed)
         row.addWidget(self.device_picker, 1)
-        self.refresh_button = QPushButton('刷新设备')
+        self.refresh_button = QPushButton(tr('刷新设备'))
         self.refresh_button.clicked.connect(self.refresh_devices)
         row.addWidget(self.refresh_button)
         layout.addLayout(row)
 
     def _build_capture_settings(self, layout):
-        self.mode_picker = QComboBox()
+        self.mode_picker = ChoiceBox()
         self._compact_combo(self.mode_picker)
-        self.mode_picker.addItem('系统 Trace（CPU 调度 / 轨道）', 'system')
+        self.mode_picker.addItem(tr('系统 Trace（CPU 调度 / 轨道）'), 'system')
         self.mode_picker.currentIndexChanged.connect(self._mode_changed)
         layout.addWidget(self.mode_picker)
         row = QHBoxLayout()
@@ -196,26 +196,26 @@ class ProfilerPanel(QWidget):
         self.duration.setRange(2, 300)
         self.duration.setValue(10)
         self.duration.setSuffix(' 秒')
-        row.addWidget(QLabel('采集时长'))
+        row.addWidget(QLabel(tr('采集时长')))
         row.addWidget(self.duration, 1)
         layout.addLayout(row)
-        self.mode_hint = QLabel('系统 Trace：CPU 调度、频率、应用片段。')
+        self.mode_hint = QLabel(tr('系统 Trace：CPU 调度、频率、应用片段。'))
         self.mode_hint.setWordWrap(True)
         layout.addWidget(self.mode_hint)
 
     def _build_capture_actions(self, layout):
         buttons = QGridLayout()
-        self.capture_button = QPushButton('开始采集')
+        self.capture_button = QPushButton(tr('开始采集'))
         self.capture_button.clicked.connect(self.start_capture)
-        self.stop_button = QPushButton('停止并分析')
+        self.stop_button = QPushButton(tr('停止并分析'))
         self.stop_button.clicked.connect(self.stop_capture)
-        self.cancel_button = QPushButton('取消')
+        self.cancel_button = QPushButton(tr('取消'))
         self.cancel_button.clicked.connect(self.cancel_current)
         buttons.addWidget(self.capture_button, 0, 0, 1, 2)
         buttons.addWidget(self.stop_button, 1, 0)
         buttons.addWidget(self.cancel_button, 1, 1)
         layout.addLayout(buttons)
-        self.status = QLabel('选择项目后可导入记录。采集仅在点击开始后运行。')
+        self.status = QLabel(tr('选择项目后可导入记录。采集仅在点击开始后运行。'))
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.status)
@@ -227,16 +227,16 @@ class ProfilerPanel(QWidget):
         layout.addWidget(self.progress)
 
     def _build_records(self):
-        records = QGroupBox('采集记录')
+        records = QGroupBox(tr('采集记录'))
         records.setMinimumHeight(180)
         layout = QVBoxLayout(records)
         layout.setContentsMargins(10, 4, 10, 8)
         buttons = QHBoxLayout()
-        self.import_button = QPushButton('导入记录')
+        self.import_button = QPushButton(tr('导入记录'))
         self.import_button.clicked.connect(self.import_trace)
-        self.analyze_button = QPushButton('重新分析')
+        self.analyze_button = QPushButton(tr('重新分析'))
         self.analyze_button.clicked.connect(self.analyze_selected)
-        self.open_button = QPushButton('记录目录')
+        self.open_button = QPushButton(tr('记录目录'))
         self.open_button.clicked.connect(self.open_directory)
         buttons.addWidget(self.import_button)
         buttons.addWidget(self.analyze_button)
@@ -253,14 +253,14 @@ class ProfilerPanel(QWidget):
         self.tabs.setElideMode(Qt.TextElideMode.ElideRight)
         overview = QWidget()
         overview_layout = QVBoxLayout(overview)
-        self.time_range = QLabel('导入或采集记录后查看实际数据')
+        self.time_range = QLabel(tr('导入或采集记录后查看实际数据'))
         self.time_range.setWordWrap(True)
         overview_layout.addWidget(self.time_range)
-        self.metric_picker = QComboBox()
+        self.metric_picker = ChoiceBox()
         self._compact_combo(self.metric_picker)
         self.metric_picker.currentIndexChanged.connect(self._choose_metric)
         overview_layout.addWidget(self.metric_picker)
-        self.metric_title = QLabel('热点 / CPU 调度')
+        self.metric_title = QLabel(tr('热点 / CPU 调度'))
         self.metric_title.setWordWrap(True)
         overview_layout.addWidget(self.metric_title)
         self.metric_bars = _MetricBars()
@@ -271,21 +271,21 @@ class ProfilerPanel(QWidget):
         self.hotspots.cellDoubleClicked.connect(self._locate_hotspot)
         self.hotspots.horizontalHeader().setStretchLastSection(True)
         overview_layout.addWidget(self.hotspots, 1)
-        overview_layout.addWidget(QLabel('双击热点行，在 SQL 页定位该记录的明细'))
+        overview_layout.addWidget(QLabel(tr('双击热点行，在 SQL 页定位该记录的明细')))
         self._hotspot_kind = ''
-        self.tabs.addTab(overview, '概览')
+        self.tabs.addTab(overview, tr('概览'))
         self.visual_analysis = ProfilerAnalysisView()
         self.visual_analysis.heap_path_requested.connect(self.find_heap_path)
         self.visual_analysis.compare_requested.connect(self.compare_heap)
         self.visual_analysis.query_requested.connect(self._query_sql)
         self.visual_analysis.location_requested.connect(self.location_requested)
-        self.tabs.addTab(self.visual_analysis, '可视化分析')
+        self.tabs.addTab(self.visual_analysis, tr('可视化分析'))
         self.ai_analysis = ProfilerAIWidget()
-        self.tabs.addTab(self.ai_analysis, 'AI 分析')
+        self.tabs.addTab(self.ai_analysis, tr('AI 分析'))
         self.summary = QPlainTextEdit()
         self.summary.setReadOnly(True)
         self.summary.setMaximumBlockCount(4000)
-        self.tabs.addTab(self.summary, '数据 / 表结构')
+        self.tabs.addTab(self.summary, tr('数据 / 表结构'))
         query_page = QWidget()
         self.query_page = query_page
         query_layout = QVBoxLayout(query_page)
@@ -293,10 +293,10 @@ class ProfilerPanel(QWidget):
         self.sql.setMaximumHeight(100)
         query_layout.addWidget(self.sql)
         sql_row = QHBoxLayout()
-        self.query_button = QPushButton('执行只读 SQL')
+        self.query_button = QPushButton(tr('执行只读 SQL'))
         self.query_button.clicked.connect(self.query_selected)
         sql_row.addWidget(self.query_button)
-        sql_row.addWidget(QLabel('最多 200 行 · 2 秒 · 不修改记录'))
+        sql_row.addWidget(QLabel(tr('最多 200 行 · 2 秒 · 不修改记录')))
         sql_row.addStretch(1)
         query_layout.addLayout(sql_row)
         self.results = QTableWidget()
@@ -307,7 +307,7 @@ class ProfilerPanel(QWidget):
         self.detail = QPlainTextEdit()
         self.detail.setReadOnly(True)
         self.detail.setMaximumBlockCount(4000)
-        self.tabs.addTab(self.detail, '来源 / 命令')
+        self.tabs.addTab(self.detail, tr('来源 / 命令'))
         return self.tabs
 
     def _safe_emit(self, signal, *args):
@@ -318,7 +318,7 @@ class ProfilerPanel(QWidget):
                 pass
 
     def _choose_workspace(self):
-        chosen = QFileDialog.getExistingDirectory(self, '选择项目目录', self.workspace)
+        chosen = QFileDialog.getExistingDirectory(self, tr('选择项目目录'), self.workspace)
         if chosen:
             self.set_workspace(chosen)
 
@@ -340,7 +340,7 @@ class ProfilerPanel(QWidget):
         self.refresh_records()
         job = self._jobs.get(path)
         self.progress.setVisible(bool(job))
-        self.status.setText(job.get('message', '操作进行中') if job else '可导入记录或选择设备开始采集')
+        self.status.setText(job.get('message', '操作进行中') if job else tr('可导入记录或选择设备开始采集'))
         self._update_buttons()
 
     def refresh_devices(self):
@@ -363,7 +363,7 @@ class ProfilerPanel(QWidget):
         previous = self.device_picker.currentData()
         previous_key = previous.key if previous else ''
         self.device_picker.clear()
-        self.device_picker.addItem('请选择设备', None)
+        self.device_picker.addItem(tr('请选择设备'), None)
         for device in devices:
             self.device_picker.addItem(f'{device.platform} · {device.name or device.serial} · {device.state}', device)
             if device.key == previous_key:
@@ -427,14 +427,14 @@ class ProfilerPanel(QWidget):
     def _start(self, kind, operation, device_key=''):
         workspace = self.workspace
         if not workspace:
-            self.status.setText('请先选择项目目录')
+            self.status.setText(tr('请先选择项目目录'))
             return
         if workspace in self._jobs:
-            self.status.setText('该项目已有操作进行中')
+            self.status.setText(tr('该项目已有操作进行中'))
             return
         if device_key and any(job.get('kind') == 'capture' and job.get('device_key') == device_key
                               for job in self._jobs.values()):
-            self.status.setText('该设备已有采集进行中（可能在其他项目），请先完成或停止后再开始')
+            self.status.setText(tr('该设备已有采集进行中（可能在其他项目），请先完成或停止后再开始'))
             return
         control, token = CaptureControl(), uuid.uuid4().hex
         job = dict(control=control, token=token, kind=kind, session_id=self._selected_id, message='正在准备',
@@ -443,7 +443,7 @@ class ProfilerPanel(QWidget):
                    application=self.application.currentText().strip() if kind == 'capture' else '')
         self._jobs[workspace] = job
         self.progress.show()
-        self.status.setText('正在准备')
+        self.status.setText(tr('正在准备'))
         self._update_buttons()
         if kind == 'capture':
             job['live_text'] = self._live_text(job)
@@ -511,7 +511,7 @@ class ProfilerPanel(QWidget):
             return
         self.progress.hide()
         if job['kind'] in ('query', 'heap_path') and job.get('session_id') != self._selected_id:
-            self.status.setText('上一条记录的查询已完成；当前记录未切换')
+            self.status.setText(tr('上一条记录的查询已完成；当前记录未切换'))
             self._update_buttons()
             return
         if job['kind'] == 'heap_path' and not error:
@@ -556,7 +556,7 @@ class ProfilerPanel(QWidget):
     def start_capture(self):
         device = self.device_picker.currentData()
         if not device:
-            self.status.setText('请选择设备')
+            self.status.setText(tr('请选择设备'))
             return
         options = CaptureOptions(self.mode_picker.currentData(), self.duration.value(), self.application.currentText().strip(), self.pid.value())
         try:
@@ -571,17 +571,17 @@ class ProfilerPanel(QWidget):
         if job and job['kind'] == 'capture':
             job['control'].stop.set()
             self.stop_button.setEnabled(False)
-            self.status.setText('已请求停止，正在等待设备写完记录')
+            self.status.setText(tr('已请求停止，正在等待设备写完记录'))
 
     def cancel_current(self):
         job = self._jobs.get(self.workspace)
         if job:
             job['control'].cancel.set()
-            self.status.setText('正在取消并清理本次操作')
+            self.status.setText(tr('正在取消并清理本次操作'))
 
     def import_trace(self, source=None):
         if not isinstance(source, (str, Path)):
-            source, _ = QFileDialog.getOpenFileName(self, '导入性能记录', self.workspace,
+            source, _ = QFileDialog.getOpenFileName(self, tr('导入性能记录'), self.workspace,
                 '性能 / 堆 / 诊断 (*.perfetto-trace *.pftrace *.pbtrace *.trace *.htrace *.ftrace *.sys *.perfdata *.data *.json *.cpuprofile *.heapsnapshot *.hprof *.log *.txt *.sqlite *.db);;所有文件 (*)')
         if source:
             self._start('import', lambda service, control, emit: service.import_trace(source, control.cancel, emit))
@@ -672,7 +672,7 @@ class ProfilerPanel(QWidget):
         for column in range(len(columns)):
             self.results.setColumnWidth(column, min(360, self.results.columnWidth(column)))
         if result.get('truncated'):
-            self.status.setText('结果达到行数或大小上限，已截断；可在 SQL 中增加筛选条件')
+            self.status.setText(tr('结果达到行数或大小上限，已截断；可在 SQL 中增加筛选条件'))
 
     def _choose_metric(self):
         self._show_overview(getattr(self, '_overview_summary', {}), self.metric_picker.currentData())
@@ -685,7 +685,7 @@ class ProfilerPanel(QWidget):
             start, end = time_range
             self.time_range.setText(f'实际记录范围：{start} → {end} ns · 时长 {(end-start)/1_000_000:.3f} ms')
         else:
-            self.time_range.setText('本记录没有统一时间范围；以下仅显示已有采样/切片数据')
+            self.time_range.setText(tr('本记录没有统一时间范围；以下仅显示已有采样/切片数据'))
         possible = [('native', 'native_hotspots', 'Native CPU · 采样事件占比（不是整机 CPU 利用率）', 1, 1, '%'),
                     ('profile', 'cpu_sample_hotspots', '语言 CPU · 采样时间', 4, 1000, ' ms'),
                     ('slice', 'longest_slice_groups', '切片累计时长（可能包含嵌套，不代表 CPU 利用率）', 2, 1_000_000, ' ms'),

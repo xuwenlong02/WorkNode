@@ -24,6 +24,9 @@ function wbIsImageTransfer(transfer) {
     if (!transfer) return false;
     var html = transfer.getData('text/html') || '';
     if (html && wbHtmlHasText(html)) return false;
+    // Some spreadsheets provide only tab-separated cells and a bitmap preview.
+    if (transfer.files && transfer.files.length &&
+            wbClipboardTableRows(transfer.getData('text/plain').replace(/\r\n?/g, '\n'), '')) return false;
     return !!(transfer.files && transfer.files.length) || /<img[\s>/]/i.test(html);
 }
 function wbFileTextControl(target) {
@@ -193,11 +196,6 @@ function wbInsertNodes(el, html) {
     selection.addRange(after);
     if (typeof el._wbProseDraft === 'function') el._wbProseDraft();
     return true;
-}
-function _plainHtml(text) {
-    var escaped = document.createElement('div');
-    escaped.textContent = text;
-    return escaped.innerHTML.replace(/\r?\n/g, '<br>');
 }
 function wbDroppedImageSource(transfer) {
     // 从别的程序里拖来的一张网络图片：没有文件，只有一段 <img>（或一个图片地址）。

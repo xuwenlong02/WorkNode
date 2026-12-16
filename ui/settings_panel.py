@@ -1,350 +1,332 @@
-"""设置面板 - 直接嵌入主窗口，非弹窗"""
-
-from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QFormLayout, QLineEdit, QPushButton,
-    QHBoxLayout, QFileDialog, QMessageBox, QTextEdit, QLabel,
-    QListWidget, QListWidgetItem, QGroupBox, QSplitter,
-    QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
-    QComboBox,
-)
+"""Application preferences, embedded in the main window."""
 from PyQt6.QtCore import Qt, pyqtSignal
 
-from models.data_models import AppSettings
 from config.settings import load_settings, save_settings, plugins_directory, mcp_directory
-from ui.components.scroll_wrap import wrap_scroll
 from ui.components.plugin_templates_view import PluginTemplatesView
+from ui.i18n import LANGUAGES, apply_language, bind, language, tr
+from ui.widgets.buttons import set_primary
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.list_style import configure_navigation_list
+from ui.widgets.qt import (
+    QAbstractItemView, QApplication, QFileDialog, QFrame, QHeaderView, QHBoxLayout,
+    QInputDialog, QLabel, QLineEdit, QListWidget, QMessageBox, QPushButton,
+    QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+)
+from ui.widgets.scroll_wrap import wrap_scroll
 
 
 class SettingsPanel(QWidget):
-    """设置面板 - 直接嵌入主窗口"""
-
     settings_saved = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._settings = load_settings()
+        self.setObjectName('settingsPanel')
+        self._sections = []
         self._setup_ui()
-        self._load_values()
+        language.changed.connect(self._retranslate)
+        self._retranslate()
+        self.on_show()
 
-    def _setup_ui(self) -> None:
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(20, 20, 20, 20)
+    def _setup_ui(self):
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 18, 24, 16)
         layout.setSpacing(16)
+        header = QHBoxLayout()
+        heading = bind(QLabel(), '设置')
+        heading.setObjectName('settingsTitle')
+        header.addWidget(heading)
+        header.addSpacing(16)
+        self.search = bind(QLineEdit(), '搜索设置', 'placeholderText')
+        self.search.setObjectName('settingsSearch')
+        self.search.setClearButtonEnabled(True)
+        header.addWidget(self.search, 1)
+        layout.addLayout(header)
 
-        # 标题（主题 QSS 统一，不硬编码颜色）
-        title = QLabel("⚙️ 设置")
-        title.setStyleSheet("font-size: 20px; font-weight: bold;")
-        layout.addWidget(title)
+        body = QHBoxLayout()
+        body.setSpacing(16)
+        self.nav = QListWidget()
+        self.nav.setObjectName('settingsNav')
+        self.nav.setFrameShape(QFrame.Shape.NoFrame)
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        body.addWidget(self.nav)
+        rule = QFrame()
+        rule.setObjectName('settingsRule')
+        rule.setFixedWidth(1)
+        body.addWidget(rule)
+        self.stack = QStackedWidget()
+        body.addWidget(self.stack, 1)
+        layout.addLayout(body, 1)
 
-        # 基本设置组
-        basic_group = QGroupBox("基本设置")
-        basic_layout = QFormLayout(basic_group)
-        basic_layout.setSpacing(10)
+        self.saved = bind(QLabel(), '设置已保存')
+        self._general()
+        self._paths()
+        self._gitcode()
+        self._environment()
+        self._page('插件模板')
+        self.plugin_templates_view = PluginTemplatesView()
+        self._field('围栏插件', self.plugin_templates_view, expand=True)
+        self.empty = bind(QLabel(), '没有匹配的设置')
+        self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.stack.addWidget(self.empty)
+        configure_navigation_list(self.nav)
+        self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
+        self.search.textChanged.connect(self._filter)
+        self.nav.setCurrentRow(0)
 
-        # 主题
-        self.theme_combo = QComboBox()
-        self.theme_combo.addItem("亮色", "light")
-        self.theme_combo.addItem("暗色", "dark")
-        basic_layout.addRow("界面主题:", self.theme_combo)
+        footer = QHBoxLayout()
+        self.saved.setObjectName('settingsSaved')
+        self.saved.hide()
+        footer.addWidget(self.saved)
+        footer.addStretch()
+        self.reset_button = bind(QPushButton(), '放弃更改')
+        self.reset_button.clicked.connect(self.on_show)
+        footer.addWidget(self.reset_button)
+        self.save_button = bind(QPushButton(), '保存设置')
+        self.save_button.setObjectName('primaryBtn')
+        set_primary(self.save_button)
+        self.save_button.clicked.connect(self._save)
+        footer.addWidget(self.save_button)
+        layout.addLayout(footer)
+        for edit in self.findChildren(QLineEdit):
+            if edit is not self.search:
+                edit.textChanged.connect(self.saved.hide)
+        for combo in (self.language_combo, self.theme_combo):
+            combo.currentIndexChanged.connect(self.saved.hide)
+        self.env_table.itemChanged.connect(self.saved.hide)
 
-        # 工作目录
-        dir_layout = QHBoxLayout()
-        self.workspace_edit = QLineEdit()
-        self.workspace_edit.setPlaceholderText("选择基本工作目录...")
-        browse_btn = QPushButton("浏览...")
-        browse_btn.clicked.connect(self._browse_workspace)
-        dir_layout.addWidget(self.workspace_edit)
-        dir_layout.addWidget(browse_btn)
-        basic_layout.addRow("工作目录:", dir_layout)
+    def _page(self, title):
+        content = QWidget()
+        content.setObjectName('settingsContent')
+        page = QVBoxLayout(content)
+        page.setContentsMargins(8, 4, 16, 20)
+        page.setSpacing(20)
+        heading = bind(QLabel(), title)
+        heading.setObjectName('settingsHeading')
+        page.addWidget(heading)
+        page.addStretch()
+        self._sections.append((title, page, []))
+        self.nav.addItem(tr(title))
+        self.stack.addWidget(wrap_scroll(content))
 
-        # GitCode Token
+    def _field(self, title, widget, hint='', *, keywords='', expand=False):
+        _, page, fields = self._sections[-1]
+        group = QWidget()
+        box = QVBoxLayout(group)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(6)
+        label = bind(QLabel(), title)
+        label.setObjectName('settingsLabel')
+        label.setWordWrap(True)
+        label.setBuddy(widget)
+        box.addWidget(label)
+        if hint:
+            note = bind(QLabel(), hint)
+            note.setObjectName('settingsHint')
+            note.setWordWrap(True)
+            box.addWidget(note)
+        box.addWidget(widget, 1 if expand else 0)
+        if expand:
+            page.takeAt(page.count() - 1)
+            page.addWidget(group, 1)
+        else:
+            page.insertWidget(page.count() - 1, group)
+        fields.append((group, (title, hint, keywords)))
+
+    def _directory(self, attr, title, hint='', default=''):
+        row = QWidget()
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        edit = QLineEdit()
+        setattr(self, attr + '_edit', edit)
+        if default:
+            edit.setPlaceholderText(str(default))
+        else:
+            bind(edit, '选择目录…', 'placeholderText')
+        layout.addWidget(edit, 1)
+        button = bind(QPushButton(), '浏览…')
+        def browse():
+            path = QFileDialog.getExistingDirectory(self, tr(title), edit.text() or str(default))
+            if path:
+                edit.setText(path)
+        button.clicked.connect(browse)
+        layout.addWidget(button)
+        row.setFocusProxy(edit)
+        self._field(title, row, hint)
+
+    def _general(self):
+        self._page('常用设置')
+        self.language_combo = ChoiceBox()
+        self.language_combo.setObjectName('languageCombo')
+        self.language_combo.addItem('', 'system')
+        for code, name in LANGUAGES.items():
+            self.language_combo.addItem(name, code)
+        self.language_combo.setMaximumWidth(380)
+        self._field('界面语言', self.language_combo, '保存后切换显示语言，笔记内容保持原样。',
+                    keywords='language 语言 語言 言語 언어 langue Sprache ' + ' '.join(LANGUAGES.values()))
+        self.theme_combo = ChoiceBox()
+        self.theme_combo.addItem('', 'light')
+        self.theme_combo.addItem('', 'dark')
+        self.theme_combo.setMaximumWidth(380)
+        self._field('界面主题', self.theme_combo, keywords='theme 亮色 暗色 light dark')
+        self._directory('workspace', '工作目录', '工作台会在此目录中查找笔记空间。')
+
+    def _paths(self):
+        self._page('资源与扩展')
+        self._directory('skill_path', '技能目录')
+        self._directory('knowledge_path', '知识库目录')
+        self._directory('lesson_path', '经验目录', '在笔记中使用的 Lesson 存放位置。')
+        self._directory('plugin_path', '插件包目录', '包含 file-editors 和 workbench 子目录。', plugins_directory())
+        self._directory('mcp_path', 'MCP 包目录', '保存后重新打开 AI 配置以加载扩展工具。', mcp_directory())
+
+    def _list_editor(self, view, add_title, add, remove_title, remove):
+        widget = QWidget()
+        layout = QVBoxLayout(widget)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(view, 1)
+        tools = QHBoxLayout()
+        for caption, slot in ((add_title, add), (remove_title, remove)):
+            button = bind(QPushButton(), caption)
+            button.clicked.connect(slot)
+            tools.addWidget(button)
+        tools.addStretch()
+        layout.addLayout(tools)
+        view.model().rowsInserted.connect(self.saved.hide)
+        view.model().rowsRemoved.connect(self.saved.hide)
+        widget.setFocusProxy(view)
+        return widget
+
+    def _gitcode(self):
+        self._page('GitCode')
         self.token_edit = QLineEdit()
         self.token_edit.setEchoMode(QLineEdit.EchoMode.Password)
-        self.token_edit.setPlaceholderText("输入 GitCode Private Token...")
-        basic_layout.addRow("Access Token:", self.token_edit)
-
-        # 邮箱
+        self.token_edit.setPlaceholderText('GitCode Private Token')
+        self._field('访问令牌', self.token_edit, keywords='Access Token')
         self.email_edit = QLineEdit()
-        self.email_edit.setPlaceholderText("your@email.com")
-        basic_layout.addRow("邮箱:", self.email_edit)
-
-        # SKILL 路径
-        skill_layout = QHBoxLayout()
-        self.skill_path_edit = QLineEdit()
-        self.skill_path_edit.setPlaceholderText("选择 SKILL 文件存放目录...")
-        skill_browse_btn = QPushButton("浏览...")
-        skill_browse_btn.clicked.connect(self._browse_skill_path)
-        skill_layout.addWidget(self.skill_path_edit)
-        skill_layout.addWidget(skill_browse_btn)
-        basic_layout.addRow("SKILL 路径:", skill_layout)
-
-        # 知识库路径
-        knowledge_layout = QHBoxLayout()
-        self.knowledge_path_edit = QLineEdit()
-        self.knowledge_path_edit.setPlaceholderText("选择知识库目录（如鸿蒙接口文档）...")
-        knowledge_browse_btn = QPushButton("浏览...")
-        knowledge_browse_btn.clicked.connect(self._browse_knowledge_path)
-        knowledge_layout.addWidget(self.knowledge_path_edit)
-        knowledge_layout.addWidget(knowledge_browse_btn)
-        basic_layout.addRow("知识库路径:", knowledge_layout)
-
-        # 经验路径
-        lesson_layout = QHBoxLayout()
-        self.lesson_path_edit = QLineEdit()
-        self.lesson_path_edit.setPlaceholderText("选择经验教训存放目录...")
-        lesson_browse_btn = QPushButton("浏览...")
-        lesson_browse_btn.clicked.connect(self._browse_lesson_path)
-        lesson_layout.addWidget(self.lesson_path_edit)
-        lesson_layout.addWidget(lesson_browse_btn)
-        basic_layout.addRow("经验路径:", lesson_layout)
-
-        for attr, title, default, hint in (
-            ('plugin_path', '插件包路径', plugins_directory(), '包含 file-editors 子目录的全局插件包目录'),
-            ('mcp_path', 'MCP 包路径', mcp_directory(), '包含 DevEco 等可选 MCP 包的全局目录；保存后重新打开 AI 配置'),
-        ):
-            row = QHBoxLayout()
-            edit = QLineEdit()
-            edit.setPlaceholderText(str(default))
-            edit.setToolTip(hint)
-            button = QPushButton('浏览...')
-            button.clicked.connect(lambda _checked=False, control=edit, label=title: self._browse_package_path(control, label))
-            row.addWidget(edit)
-            row.addWidget(button)
-            setattr(self, attr + '_edit', edit)
-            basic_layout.addRow(title + ':', row)
-
-        layout.addWidget(basic_group)
-
-        # 组织设置组
-        org_group = QGroupBox("GitCode 组织设置")
-        org_layout = QVBoxLayout(org_group)
-        org_layout.setSpacing(10)
-
-        # 组织列表
-        org_list_layout = QHBoxLayout()
-        org_list_layout.addWidget(QLabel("组织列表:"))
-
-        add_org_btn = QPushButton("+ 添加")
-        add_org_btn.clicked.connect(self._add_org)
-        org_list_layout.addWidget(add_org_btn)
-
-        del_org_btn = QPushButton("- 删除")
-        del_org_btn.clicked.connect(self._del_org)
-        org_list_layout.addWidget(del_org_btn)
-
-        org_list_layout.addStretch()
-        org_layout.addLayout(org_list_layout)
-
-        self.org_list = QListWidget()
-        self.org_list.setMaximumHeight(120)
-        org_layout.addWidget(self.org_list)
-
-        # 个人开发组织
-        personal_layout = QHBoxLayout()
-        personal_layout.addWidget(QLabel("个人开发组织:"))
+        self.email_edit.setPlaceholderText('your@email.com')
+        self._field('邮箱', self.email_edit)
         self.personal_org_edit = QLineEdit()
-        self.personal_org_edit.setPlaceholderText("输入个人开发组织名称")
-        personal_layout.addWidget(self.personal_org_edit)
-        org_layout.addLayout(personal_layout)
+        self._field('个人开发组织', self.personal_org_edit)
+        self.org_list = QListWidget()
+        self.org_list.setMinimumHeight(110)
+        self._field('组织列表', self._list_editor(self.org_list, '添加组织', self._add_org,
+                    '删除选中', self._del_org), expand=True)
 
-        layout.addWidget(org_group)
-
-        # 环境变量组
-        env_group = QGroupBox("运行环境变量（仅在 WorkNode 内部生效，不影响系统环境）")
-        env_layout = QVBoxLayout(env_group)
-        env_layout.setSpacing(8)
-
-        env_hint = QLabel(
-            "提示：可在此添加 Git、Node.js 等工具的路径。"
-            "例如添加 PATH 变量指向 Git 的 bin 目录，确保终端能正确定位 bash。"
-        )
-        env_hint.setStyleSheet("font-size: 11px;")
-        env_hint.setWordWrap(True)
-        env_layout.addWidget(env_hint)
-
-        env_toolbar = QHBoxLayout()
-        add_env_btn = QPushButton("+ 添加变量")
-        add_env_btn.clicked.connect(self._add_env_var)
-        env_toolbar.addWidget(add_env_btn)
-
-        del_env_btn = QPushButton("- 删除选中")
-        del_env_btn.clicked.connect(self._del_env_var)
-        env_toolbar.addWidget(del_env_btn)
-        env_toolbar.addStretch()
-        env_layout.addLayout(env_toolbar)
-
+    def _environment(self):
+        self._page('运行环境')
         self.env_table = QTableWidget(0, 2)
-        self.env_table.setHorizontalHeaderLabels(["变量名", "变量值"])
         self.env_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         self.env_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.env_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.env_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.env_table.setMaximumHeight(200)
-        self.env_table.verticalHeader().setVisible(False)
-        env_layout.addWidget(self.env_table)
+        self.env_table.setMinimumHeight(180)
+        self.env_table.verticalHeader().hide()
+        editor = self._list_editor(self.env_table, '添加变量', self._add_env_var, '删除选中', self._del_env_var)
+        self._field('环境变量', editor, '仅在 WorkNode 内生效，不修改系统环境变量。', keywords='PATH Git Node.js', expand=True)
 
-        layout.addWidget(env_group)
+    def _retranslate(self):
+        self.language_combo.setItemText(0, tr('跟随系统'))
+        for i, key in enumerate(('亮色', '暗色')):
+            self.theme_combo.setItemText(i, tr(key))
+        self.env_table.setHorizontalHeaderLabels([tr('变量名'), tr('变量值')])
+        for i, (title, _, _) in enumerate(self._sections):
+            self.nav.item(i).setText(tr(title))
+        width = max(self.nav.fontMetrics().horizontalAdvance(tr(t)) for t, _, _ in self._sections)
+        self.nav.setFixedWidth(max(164, width + 48))
+        self.search.clear()
+        self._filter()
 
-        # 插件模板组（只读）：右键「🧩 添加插件」菜单显示名称与简述、点击进入填写，
-        # 模板全文（含嵌套围栏语法）在这里看——菜单保持简易、细节集中一处。
-        plugin_group = QGroupBox("插件模板（右键「添加插件」插入的就是这些原文）")
-        plugin_layout = QVBoxLayout(plugin_group)
-        plugin_layout.setSpacing(8)
-        self.plugin_templates_view = PluginTemplatesView()
-        plugin_layout.addWidget(self.plugin_templates_view)
-        layout.addWidget(plugin_group)
+    def _filter(self):
+        query = self.search.text().strip().casefold()
+        visible = []
+        for i, (title, _, fields) in enumerate(self._sections):
+            show_all = not query or query in tr(title).casefold() or query in title.casefold()
+            for group, keys in fields:
+                match = show_all or any(query in tr(key).casefold() or query in key.casefold() for key in keys)
+                group.setVisible(match)
+            found = any(not group.isHidden() for group, _ in fields)
+            self.nav.item(i).setHidden(not found)
+            if found:
+                visible.append(i)
+        if not visible:
+            self.stack.setCurrentWidget(self.empty)
+        else:
+            index = self.nav.currentRow() if self.nav.currentRow() in visible else visible[0]
+            self.nav.setCurrentRow(index)
+            self.stack.setCurrentIndex(index)
+            if query:
+                self.stack.currentWidget().verticalScrollBar().setValue(0)
 
-        # 保存按钮（主题 QSS 的 #primaryBtn 提供 accent 配色，不硬编码）
-        save_btn = QPushButton("💾 保存设置")
-        save_btn.setObjectName("primaryBtn")
-        save_btn.clicked.connect(self._save)
-        layout.addWidget(save_btn, alignment=Qt.AlignmentFlag.AlignCenter)
-        layout.addStretch()  # 将保存按钮推到上方，而不是底部
-
-        # 窗口过小/过宽时包进垂直滚动区：控件高度不被动拉伸/压扁，过小出垂直滚动条
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(wrap_scroll(content), 1)
-
-    def _browse_workspace(self) -> None:
-        path = QFileDialog.getExistingDirectory(self, "选择工作目录")
-        if path:
-            self.workspace_edit.setText(path)
-
-    def _browse_skill_path(self) -> None:
-        path = QFileDialog.getExistingDirectory(self, "选择 SKILL 存放目录")
-        if path:
-            self.skill_path_edit.setText(path)
-
-    def _browse_knowledge_path(self) -> None:
-        path = QFileDialog.getExistingDirectory(self, "选择知识库目录")
-        if path:
-            self.knowledge_path_edit.setText(path)
-
-    def _browse_lesson_path(self) -> None:
-        path = QFileDialog.getExistingDirectory(self, "选择经验教训存放目录")
-        if path:
-            self.lesson_path_edit.setText(path)
-
-    def _browse_package_path(self, control, title):
-        path = QFileDialog.getExistingDirectory(self, '选择' + title, control.text() or control.placeholderText())
-        if path:
-            control.setText(path)
-
-    def _load_values(self) -> None:
-        self.workspace_edit.setText(self._settings.workspace_dir)
-        self.token_edit.setText(self._settings.gitcode_token)
-        self.email_edit.setText(self._settings.email)
-        self.personal_org_edit.setText(self._settings.personal_org)
-        self.skill_path_edit.setText(self._settings.skill_path)
-        self.knowledge_path_edit.setText(self._settings.knowledge_path)
-        self.lesson_path_edit.setText(self._settings.lesson_path)
-        self.plugin_path_edit.setText(self._settings.plugin_path)
-        self.mcp_path_edit.setText(self._settings.mcp_path)
-
-        # 主题下拉
-        idx = self.theme_combo.findData(self._settings.theme)
-        self.theme_combo.setCurrentIndex(idx if idx >= 0 else 0)
-
+    def on_show(self):
+        settings = load_settings()
+        for field, edit in self._edits().items():
+            edit.setText(getattr(settings, field))
+        for combo, value in ((self.language_combo, settings.language), (self.theme_combo, settings.theme)):
+            combo.setCurrentIndex(max(0, combo.findData(value)))
         self.org_list.clear()
-        for org in self._settings.organizations:
-            if org:
-                self.org_list.addItem(org)
-
-        # 加载环境变量
+        self.org_list.addItems([name for name in settings.organizations if name])
         self.env_table.setRowCount(0)
-        for var in self._settings.env_vars:
-            key = var.get("key", "")
-            value = var.get("value", "")
-            if key or value:  # 即使空的也显示，方便用户删除
-                row = self.env_table.rowCount()
-                self.env_table.insertRow(row)
-                self.env_table.setItem(row, 0, QTableWidgetItem(key))
-                self.env_table.setItem(row, 1, QTableWidgetItem(value))
+        for var in settings.env_vars:
+            if var.get('key') or var.get('value'):
+                self._insert_env(var.get('key', ''), var.get('value', ''))
+        self.saved.hide()
 
-    def _add_org(self) -> None:
-        """添加组织"""
-        from PyQt6.QtWidgets import QInputDialog
-        text, ok = QInputDialog.getText(self, "添加组织", "输入组织名称:")
-        if ok and text.strip():
-            org = text.strip()
-            # 检查是否已存在
-            for i in range(self.org_list.count()):
-                if self.org_list.item(i).text() == org:
-                    QMessageBox.information(self, "提示", f"组织 '{org}' 已存在")
-                    return
-            self.org_list.addItem(org)
+    def _edits(self):
+        return dict(workspace_dir=self.workspace_edit, gitcode_token=self.token_edit, email=self.email_edit,
+                    personal_org=self.personal_org_edit, skill_path=self.skill_path_edit,
+                    knowledge_path=self.knowledge_path_edit, lesson_path=self.lesson_path_edit,
+                    plugin_path=self.plugin_path_edit, mcp_path=self.mcp_path_edit)
 
-    def _del_org(self) -> None:
-        """删除选中的组织"""
-        current = self.org_list.currentRow()
-        if current >= 0:
-            self.org_list.takeItem(current)
+    def _add_org(self):
+        text, ok = QInputDialog.getText(self, tr('添加组织'), tr('组织名称'))
+        name = text.strip()
+        if ok and name:
+            if self.org_list.findItems(name, Qt.MatchFlag.MatchExactly):
+                QMessageBox.information(self, tr('提示'), tr('组织已存在'))
+            else:
+                self.org_list.addItem(name)
 
-    def _add_env_var(self) -> None:
-        """添加一行空的环境变量"""
+    def _del_org(self):
+        if self.org_list.currentRow() >= 0:
+            self.org_list.takeItem(self.org_list.currentRow())
+
+    def _insert_env(self, key, value):
         row = self.env_table.rowCount()
         self.env_table.insertRow(row)
-        self.env_table.setItem(row, 0, QTableWidgetItem(""))
-        self.env_table.setItem(row, 1, QTableWidgetItem(""))
+        self.env_table.setItem(row, 0, QTableWidgetItem(key))
+        self.env_table.setItem(row, 1, QTableWidgetItem(value))
 
-    def _del_env_var(self) -> None:
-        """删除选中的环境变量行"""
-        rows = set()
-        for item in self.env_table.selectedItems():
-            rows.add(item.row())
-        for row in sorted(rows, reverse=True):
-            self.env_table.removeRow(row)
+    def _add_env_var(self):
+        self._insert_env('', '')
+        self.env_table.setCurrentCell(self.env_table.rowCount() - 1, 0)
+        self.env_table.editItem(self.env_table.currentItem())
 
-    def _save(self) -> None:
-        self._settings.workspace_dir = self.workspace_edit.text().strip()
-        self._settings.gitcode_token = self.token_edit.text().strip()
-        self._settings.email = self.email_edit.text().strip()
+    def _del_env_var(self):
+        if self.env_table.currentRow() >= 0:
+            self.env_table.removeRow(self.env_table.currentRow())
 
-        orgs = []
-        for i in range(self.org_list.count()):
-            orgs.append(self.org_list.item(i).text())
-        self._settings.organizations = orgs
-
-        self._settings.personal_org = self.personal_org_edit.text().strip()
-        self._settings.skill_path = self.skill_path_edit.text().strip()
-        self._settings.knowledge_path = self.knowledge_path_edit.text().strip()
-        self._settings.lesson_path = self.lesson_path_edit.text().strip()
-        self._settings.plugin_path = self.plugin_path_edit.text().strip()
-        self._settings.mcp_path = self.mcp_path_edit.text().strip()
-
-        # 界面主题
-        self._settings.theme = self.theme_combo.currentData() or "light"
-
-        # 保存环境变量
-        env_vars = []
+    def _save(self):
+        settings = load_settings()
+        for field, edit in self._edits().items():
+            setattr(settings, field, edit.text().strip())
+        settings.organizations = [self.org_list.item(i).text() for i in range(self.org_list.count())]
+        settings.theme = self.theme_combo.currentData()
+        settings.language = self.language_combo.currentData()
+        settings.env_vars = []
         for row in range(self.env_table.rowCount()):
-            key_item = self.env_table.item(row, 0)
-            value_item = self.env_table.item(row, 1)
-            key = key_item.text().strip() if key_item else ""
-            value = value_item.text().strip() if value_item else ""
+            key, value = [(self.env_table.item(row, col).text().strip() if self.env_table.item(row, col) else '')
+                          for col in (0, 1)]
             if key or value:
-                env_vars.append({"key": key, "value": value})
-        self._settings.env_vars = env_vars
-
-        save_settings(self._settings)
-        # 主题立即生效（存盘后按新主题重设全局 QSS / palette）
+                settings.env_vars.append(dict(key=key, value=value))
+        try:
+            save_settings(settings)
+        except OSError as exc:
+            QMessageBox.warning(self, tr('保存失败'), str(exc))
+            return
         self._apply_theme()
-        QMessageBox.information(self, "提示", "设置已保存")
+        apply_language(QApplication.instance(), settings.language)
+        self.saved.show()
         self.settings_saved.emit()
 
-    def _apply_theme(self) -> None:
-        """把当前选中的主题应用到应用级（保存设置时触发）。"""
-        name = self.theme_combo.currentData() or "light"
-        try:
-            from PyQt6.QtWidgets import QApplication
-            from ui.theme import apply_theme
-            apply_theme(QApplication.instance(), name, persist=False)
-        except Exception:
-            pass
-
-    def on_show(self) -> None:
-        """显示时刷新"""
-        self._settings = load_settings()
-        self._load_values()
+    def _apply_theme(self):
+        from ui.widgets.theme import apply_theme
+        apply_theme(QApplication.instance(), self.theme_combo.currentData(), persist=False)

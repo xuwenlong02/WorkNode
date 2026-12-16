@@ -8,10 +8,11 @@ from unittest.mock import Mock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PyQt6 import sip
 from PyQt6.QtCore import QObject, Qt, QUrl, pyqtSignal
 from PyQt6.QtWidgets import QApplication, QListWidget, QMenu, QPushButton, QWidget
 
-import ui.markdown_preview  # noqa: F401
+import ui.widgets.markdown_preview  # noqa: F401
 from core.documents.markdown_files import first_heading, scan_markdown_files
 from core.project import project_registry
 from core.project.product_documents import list_product_documents
@@ -63,6 +64,14 @@ class FakeRunner(QObject):
         return True
 
 
+def dispose_product_widget(widget):
+    # close() only hides the page. Destroy it before a later test restyles all Qt widgets.
+    if hasattr(widget, 'shutdown'):
+        widget.shutdown()
+    widget.close()
+    sip.delete(widget)
+
+
 def synchronous_document_scan(fn, ready, failed):
     try:
         result = fn()
@@ -100,7 +109,7 @@ class ProductDocumentsTests(unittest.TestCase):
             directories = [str(project), *(str(project / 'output' / name) for name in ('requirements', 'design', 'artifacts'))]
         save_directory_selection(str(project), directories)
         page = DocPageWidget(kind, ai_runner=runner)
-        self.addCleanup(page.close)
+        self.addCleanup(dispose_product_widget, page)
         page.set_project(str(project), "project")
         return page
 
@@ -179,7 +188,7 @@ class ProductDocumentsTests(unittest.TestCase):
         self.assertEqual(page._current_file, str(root_file))
 
     def test_plugin_menu_paste_saves_after_the_selected_duplicate_and_reopens(self):
-        from ui.markdown_preview import MarkdownPreview
+        from ui.widgets.markdown_preview import MarkdownPreview
         command = '```powershell\nWrite-Output original\n```'
         child = '```gitbash\necho pasted\n```'
         original = '# Design\n\n' + command + '\n\nKeep text\n\n' + command + '\n\nAfter\n'
@@ -241,7 +250,7 @@ class ProductDocumentsTests(unittest.TestCase):
                 patch("ui.work_products.panel.project_entries", return_value=[]), \
                 patch("core.project.product_documents.scan_markdown_files") as scan:
             panel = WorkProductsPanel()
-            self.addCleanup(panel.close)
+            self.addCleanup(dispose_product_widget, panel)
             panel.on_show()
             scan.assert_not_called()
             self.assertFalse(panel.findChildren(QListWidget))
@@ -306,7 +315,7 @@ class ProductDocumentsTests(unittest.TestCase):
         original = self.write('README.md')
         save_directory_selection(str(self.root), [str(self.root)])
         panel = WorkProductsPanel()
-        self.addCleanup(panel.close)
+        self.addCleanup(dispose_product_widget, panel)
         panel.project_combo.addItem('project', str(self.root))
         panel.project_combo.setCurrentIndex(0)
         panel._enter_page('requirements')
@@ -347,7 +356,7 @@ class ProductDocumentsTests(unittest.TestCase):
             expected = {os.path.abspath(os.path.join(str(workspace), entry))
                         for entry in project_registry.project_entries(str(workspace))}
             panel = WorkProductsPanel()
-            self.addCleanup(panel.close)
+            self.addCleanup(dispose_product_widget, panel)
             target = SimpleNamespace(set_project=Mock())
             panel._pages["requirements"] = target
             panel.on_show()
@@ -372,7 +381,7 @@ class ProductDocumentsTests(unittest.TestCase):
                 patch("ui.work_products.panel.load_settings", return_value=SimpleNamespace(workspace_dir="")):
             project_registry.register_project_dir(str(pdf))
             panel = WorkProductsPanel()
-            self.addCleanup(panel.close)
+            self.addCleanup(dispose_product_widget, panel)
             panel.on_show()
             self.assertEqual(panel.project_combo.currentText(), "flutter_pdfviewer")
             self.assertEqual(panel._current_project_dir, str(pdf))

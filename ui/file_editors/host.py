@@ -1,9 +1,10 @@
 """Multi-tab file editors sharing the code editor's path and tab menus."""
+from ui.i18n import tr
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QKeySequence, QShortcut
-from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox, QStackedWidget, QTabWidget, QVBoxLayout, QWidget
+from ui.widgets.qt import QApplication, QLabel, QMessageBox, QStackedWidget, QTabWidget, QVBoxLayout, QWidget
 
 from core.documents.editable_documents import is_pdf_document
 from core.file_editors.registry import EditorRegistry
@@ -35,7 +36,7 @@ class FileEditorHost(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.stack = QStackedWidget()
-        self.empty = QLabel('选择左侧文件查看或编辑；编辑器按文件后缀自动匹配。')
+        self.empty = QLabel(tr('选择左侧文件查看或编辑；编辑器按文件后缀自动匹配。'))
         self.empty.setWordWrap(True)
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.stack.addWidget(self.empty)
@@ -216,7 +217,7 @@ class FileEditorHost(QWidget):
         key = self._key(view)
         if key is None:
             return
-        if view.modified and QMessageBox.question(self, '重新加载', '放弃当前未保存修改并重新读取文件？') != QMessageBox.StandardButton.Yes:
+        if view.modified and QMessageBox.question(self, tr('重新加载'), tr('放弃当前未保存修改并重新读取文件？')) != QMessageBox.StandardButton.Yes:
             return
         index, active, read_only = self.tab_widget.indexOf(view), self.tab_widget.currentWidget() is view, view.read_only
         self._dispose(key)
@@ -235,14 +236,14 @@ class FileEditorHost(QWidget):
         menu = self.build_file_menu(widget.path, widget=widget)
         for action in menu.actions():
             if action.objectName() == 'reload_file':
-                action.setText('🔄 重新加载')
+                action.setText(tr('🔄 重新加载'))
         return menu
 
     def _close_tabs(self, widgets):
         widgets = list(dict.fromkeys(view for view in widgets if view is not None and self._key(view) is not None))
         dirty = [view for view in widgets if view.modified]
         if dirty:
-            answer = QMessageBox.question(self, '未保存的修改', '保存以下文件的修改？\n' + '\n'.join(view.path for view in dirty),
+            answer = QMessageBox.question(self, tr('未保存的修改'), '保存以下文件的修改？\n' + '\n'.join(view.path for view in dirty),
                 QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
                 QMessageBox.StandardButton.Save)
             if answer == QMessageBox.StandardButton.Cancel:
@@ -279,7 +280,7 @@ class FileEditorHost(QWidget):
         dirty = [view for view in self._editors.values() if view.modified and
                  (Path(view.path) == Path(path) or Path(view.path).is_relative_to(Path(path)))]
         if dirty:
-            answer = QMessageBox.question(self, '删除未保存的文件', '这些文件有未保存修改。保存后再删除？\n' + '\n'.join(view.path for view in dirty),
+            answer = QMessageBox.question(self, tr('删除未保存的文件'), '这些文件有未保存修改。保存后再删除？\n' + '\n'.join(view.path for view in dirty),
                 QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
                 QMessageBox.StandardButton.Cancel)
             if answer == QMessageBox.StandardButton.Cancel:
@@ -359,7 +360,7 @@ class FileEditorHost(QWidget):
         dirty = self.modified_editors
         if not dirty:
             return True
-        answer = QMessageBox.question(self, '未保存的修改', '保存以下文件的修改？\n' + '\n'.join(view.path for view in dirty),
+        answer = QMessageBox.question(self, tr('未保存的修改'), '保存以下文件的修改？\n' + '\n'.join(view.path for view in dirty),
             QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
             QMessageBox.StandardButton.Save)
         if answer == QMessageBox.StandardButton.Cancel:

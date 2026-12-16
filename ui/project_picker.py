@@ -10,12 +10,13 @@ open_project 打开（或切换到）对应项目的 Tab。原开始工作面板
 状态机见 ``core.project.project_stats.project_status`` 单一事实源）。
 """
 
+from ui.i18n import bind, tr
 import os
 
 import markdown as md_lib
 from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QFont
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QButtonGroup, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
     QListView, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton,
     QTabWidget, QTextEdit, QVBoxLayout, QWidget,
@@ -120,31 +121,32 @@ class ProjectPickerPage(QWidget):
         layout.setSpacing(12)
 
         # ---- 顶部标题 + 工具栏（主题 QSS 统一，不硬编码颜色）----
-        title = QLabel("📁 选择一个项目开始工作")
+        title = bind(QLabel(), "📝 打开一份笔记，开始你的工作")
         title.setObjectName("pickerTitle")
         heading_layout = QHBoxLayout()
         heading_layout.addWidget(title)
         heading_layout.addStretch()
 
-        new_btn = QPushButton("➕ 新建项目")
-        new_btn.setToolTip("创建一个新项目并打开其标签页")
+        new_btn = bind(QPushButton(), "➕ 新建笔记空间")
+        bind(new_btn, "建立存放笔记、文件、经验和结果的工作空间", 'toolTip')
         new_btn.clicked.connect(self._create_project)
         heading_layout.addWidget(new_btn)
 
-        directory_btn = QPushButton("📂 打开目录")
-        directory_btn.setToolTip("选择已有目录创建项目，并保留在首页")
+        directory_btn = bind(QPushButton(), "📂 打开目录")
+        bind(directory_btn, "选择已有目录创建项目，并保留在首页", 'toolTip')
         directory_btn.clicked.connect(self._open_directory)
         heading_layout.addWidget(directory_btn)
 
         # 占用与清理：各项目 .worknode 的磁盘占用 + AI 辅助文件 / 临时目录一键清理
-        self.storage_btn = QPushButton("🧹 占用与清理")
-        self.storage_btn.setToolTip("查看各项目 .worknode 的磁盘占用，清理 AI 辅助文件和临时目录")
+        self.storage_btn = bind(QPushButton(), "🧹 占用与清理")
+        bind(self.storage_btn, "查看各项目 .worknode 的磁盘占用，清理 AI 辅助文件和临时目录", 'toolTip')
         self.storage_btn.clicked.connect(self._open_storage)
         heading_layout.addWidget(self.storage_btn)
         layout.addLayout(heading_layout)
 
-        hint = QLabel("点开一个项目会自动创建独立标签页，可并行处理多个项目")
+        hint = bind(QLabel(), "记录想法，连接软件、网页与文件；每份笔记都可以成为自己的工作台。")
         hint.setObjectName("mutedText")
+        hint.setWordWrap(True)
         layout.addWidget(hint)
 
         # ---- 筛选胶囊 + 搜索 + 刷新/新建（项目多了快速定位）----
@@ -156,7 +158,7 @@ class ProjectPickerPage(QWidget):
         self._pill_group = QButtonGroup(self)
         self._pill_group.setExclusive(True)
         for i, (label, key) in enumerate(PILLS):
-            pill = QPushButton(label)
+            pill = bind(QPushButton(), label)
             pill.setObjectName("filterPill")
             pill.setCheckable(True)
             pill.setChecked(i == 0)
@@ -170,14 +172,14 @@ class ProjectPickerPage(QWidget):
 
         self._search = QLineEdit()
         self._search.setObjectName("projectSearch")
-        self._search.setPlaceholderText("🔍 搜索项目")
+        bind(self._search, "🔍 搜索项目", 'placeholderText')
         self._search.setClearButtonEnabled(True)
         self._search.setFixedWidth(200)
         self._search.textChanged.connect(self._apply_filter)
         top_layout.addWidget(self._search)
 
-        refresh_btn = QPushButton("🔄 刷新")
-        refresh_btn.setToolTip("重新扫描工作区目录下的项目")
+        refresh_btn = bind(QPushButton(), "🔄 刷新")
+        bind(refresh_btn, "重新扫描工作区目录下的项目", 'toolTip')
         refresh_btn.clicked.connect(self.refresh)
         top_layout.addWidget(refresh_btn)
 
@@ -207,7 +209,7 @@ class ProjectPickerPage(QWidget):
         # 打开，键盘 Enter 经 itemActivated 兜底，无需独立按钮）
 
         # 窗口过小/过宽时包进垂直滚动区：控件高度不被动拉伸/压扁，过小出垂直滚动条
-        from ui.components.scroll_wrap import wrap_scroll
+        from ui.widgets.scroll_wrap import wrap_scroll
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(wrap_scroll(content), 1)
@@ -249,7 +251,7 @@ class ProjectPickerPage(QWidget):
         try:
             projects = project_entries(settings.workspace_dir)
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "提示", f"读取项目目录失败：{exc}")
+            QMessageBox.warning(self, tr("提示"), f"读取项目目录失败：{exc}")
             return
         if self._pill_key() == "recent":
 
@@ -389,14 +391,14 @@ class ProjectPickerPage(QWidget):
             projects = project_subprojects(directory)
         except (OSError, ValueError) as exc:
             card.set_subproject_count(0, failed=True)
-            QMessageBox.warning(self, "打开子项目", f"读取子项目列表失败：{exc}")
+            QMessageBox.warning(self, tr("打开子项目"), f"读取子项目列表失败：{exc}")
             return
         card.set_subproject_count(len(projects))
         parent_menu = QMenu(card)
         menu = add_subproject_menu(parent_menu, projects, self._open_subproject)
         if menu is None:
             menu = parent_menu
-            menu.addAction("暂无关联子项目").setEnabled(False)
+            bind(menu.addAction(''), "暂无关联子项目").setEnabled(False)
         try:
             menu.exec(point)
         finally:
@@ -404,7 +406,7 @@ class ProjectPickerPage(QWidget):
 
     def _open_subproject(self, directory: str) -> None:
         if not os.path.isdir(directory) or not os.path.isfile(os.path.join(directory, '.worknode', 'schedule.md')):
-            QMessageBox.warning(self, "打开子项目", "子项目目录或任务计划不存在：" + directory)
+            QMessageBox.warning(self, tr("打开子项目"), "子项目目录或任务计划不存在：" + directory)
             return
         self.open_project_requested.emit(os.path.abspath(directory))
 
@@ -440,7 +442,7 @@ class ProjectPickerPage(QWidget):
         try:
             entries = project_entries(settings.workspace_dir)
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "提示", f"读取项目目录失败：{exc}")
+            QMessageBox.warning(self, tr("提示"), f"读取项目目录失败：{exc}")
             return
         StorageDialog(settings.workspace_dir, entries, self).exec()
 
@@ -450,7 +452,7 @@ class ProjectPickerPage(QWidget):
     def _open_directory(self) -> None:
         settings = load_settings()
         directory = QFileDialog.getExistingDirectory(
-            self, "选择目录创建项目", settings.workspace_dir or os.path.expanduser("~")
+            self, tr("选择目录创建项目"), settings.workspace_dir or os.path.expanduser("~")
         )
         if not directory:
             return
@@ -461,7 +463,7 @@ class ProjectPickerPage(QWidget):
                 raise ValueError("无法加载所选目录的项目计划")
             register_project_dir(directory)
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "提示", f"从目录创建项目失败：{exc}")
+            QMessageBox.warning(self, tr("提示"), f"从目录创建项目失败：{exc}")
             return
         self.refresh()
         self._select_name(directory)
@@ -469,7 +471,7 @@ class ProjectPickerPage(QWidget):
 
     def _create_project(self) -> None:
         dialog = QDialog(self)
-        dialog.setWindowTitle("创建新项目")
+        bind(dialog, "创建新项目", 'windowTitle')
         dialog.resize(800, 600)
         dialog.setMinimumWidth(700)
         dialog.setMinimumHeight(450)
@@ -481,28 +483,28 @@ class ProjectPickerPage(QWidget):
         form_layout = QFormLayout()
         form_layout.setSpacing(10)
         name_edit = QLineEdit()
-        name_edit.setPlaceholderText("项目英文名称")
-        form_layout.addRow("项目名称:", name_edit)
+        bind(name_edit, "给这份笔记空间起个名字", 'placeholderText')
+        form_layout.addRow(tr("项目名称:"), name_edit)
         url_edit = QLineEdit()
-        url_edit.setPlaceholderText("Git clone URL (可选)")
+        bind(url_edit, "Git clone URL (可选)", 'placeholderText')
         form_layout.addRow("Git URL:", url_edit)
         layout.addLayout(form_layout)
 
-        layout.addWidget(QLabel("工作计划 (schedule.md):"))
+        layout.addWidget(bind(QLabel(), "工作计划 (schedule.md):"))
         tab_widget = QTabWidget()
 
         edit_tab = QWidget()
         edit_layout = QVBoxLayout(edit_tab)
         edit_layout.setContentsMargins(4, 4, 4, 4)
+        from core.project.project_manager import default_schedule
         schedule_edit = QTextEdit()
-        schedule_edit.setPlaceholderText(
-            "# 第一步\nSTATUS: 未开始\n## 子步骤1\nSTATUS: 未开始\n> 注意事项\n工作内容描述\n"
-        )
+        schedule_edit.setPlainText(default_schedule())
+        bind(schedule_edit, '自由填写笔记、想法、任务和可执行经验。', 'placeholderText')
         schedule_edit.setStyleSheet(
             "font-family: Consolas, monospace; font-size: 13px;"
         )
         edit_layout.addWidget(schedule_edit)
-        tab_widget.addTab(edit_tab, "📝 编辑")
+        tab_widget.addTab(edit_tab, tr("📝 编辑"))
 
         preview_tab = QWidget()
         preview_layout = QVBoxLayout(preview_tab)
@@ -511,7 +513,7 @@ class ProjectPickerPage(QWidget):
         preview_browser.setReadOnly(True)
         preview_browser.setStyleSheet("font-size: 13px;")  # 背景交给全局主题
         preview_layout.addWidget(preview_browser)
-        tab_widget.addTab(preview_tab, "👁 预览")
+        tab_widget.addTab(preview_tab, tr("👁 预览"))
 
         def _update_preview():
             raw = schedule_edit.toPlainText()
@@ -552,9 +554,9 @@ class ProjectPickerPage(QWidget):
 
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
-        ok_btn = QPushButton("💾 创建")
+        ok_btn = bind(QPushButton(), "💾 创建")
         ok_btn.setStyleSheet("padding: 6px 20px; font-size: 14px;")
-        cancel_btn = QPushButton("取消")
+        cancel_btn = bind(QPushButton(), "取消")
         cancel_btn.setStyleSheet("padding: 6px 20px; font-size: 14px;")
         btn_layout.addWidget(ok_btn)
         btn_layout.addWidget(cancel_btn)
@@ -570,13 +572,13 @@ class ProjectPickerPage(QWidget):
         url = url_edit.text().strip()
         schedule_content = schedule_edit.toPlainText().strip()
 
-        if not name or not schedule_content:
-            QMessageBox.warning(self, "提示", "项目名称和工作计划不能为空")
+        if not name:
+            QMessageBox.warning(self, tr("提示"), tr("项目名称不能为空"))
             return
 
         settings = load_settings()
         if not settings.workspace_dir:
-            QMessageBox.warning(self, "提示", "请先在设置中配置工作目录")
+            QMessageBox.warning(self, tr("提示"), tr("请先在设置中配置工作目录"))
             return
 
         project = create_project(name, url, settings.workspace_dir, schedule_content)
@@ -584,4 +586,4 @@ class ProjectPickerPage(QWidget):
             self.refresh()
             self.open_project_requested.emit(name)  # 新项目直接开 Tab
         else:
-            QMessageBox.warning(self, "提示", "项目创建失败")
+            QMessageBox.warning(self, tr("提示"), tr("项目创建失败"))

@@ -46,6 +46,15 @@ def _stored_path(project: Path, path: str) -> str:
         return path
 
 
+def validate_output_dir(project_dir, output_dir):
+    (resolved,) = normalise_directories(project_dir, [output_dir])
+    if os.path.normcase(resolved) == os.path.normcase(str(Path(project_dir).resolve())):
+        raise ValueError('产出目录不能是项目根目录，请选择项目里的一个子目录')
+    if Path(resolved).exists() and not Path(resolved).is_dir():
+        raise ValueError('产出目录不能是文件：' + resolved)
+    return resolved
+
+
 def save_product_settings(project_dir, *, output_dir: str | None = None,
                           auto_sync: bool | None = None) -> ProductSettings:
     """改一项或两项（没传的保持原值），返回保存后的设置。
@@ -57,9 +66,7 @@ def save_product_settings(project_dir, *, output_dir: str | None = None,
         raise ValueError('请先选择项目')
     current = read_product_settings(project_dir)
     if output_dir is not None and output_dir.strip():
-        (resolved,) = normalise_directories(project_dir, [output_dir])
-        if os.path.normcase(resolved) == os.path.normcase(str(Path(project_dir).resolve())):
-            raise ValueError('产出目录不能是项目根目录，请选择项目里的一个子目录')
+        resolved = validate_output_dir(project_dir, output_dir)
     else:
         resolved = current.output_dir
     sync = current.auto_sync if auto_sync is None else bool(auto_sync)

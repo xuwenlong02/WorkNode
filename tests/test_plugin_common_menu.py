@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-import ui.markdown_preview as preview_module
+import ui.widgets.markdown_preview as preview_module
 from PyQt6.QtWidgets import QApplication, QMenu, QWidget
 from core.md_plugins.editing import plugin_body, plugin_source
 from core.md_plugins.params import parse_info_rest

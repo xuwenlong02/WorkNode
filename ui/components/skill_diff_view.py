@@ -1,9 +1,10 @@
 """Collapsible side-by-side skill review with expandable unchanged regions."""
+from ui.i18n import tr
 from math import ceil
 
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QTextLength, QTextOption, QTextTable
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QTextBrowser, QToolButton, QVBoxLayout
+from ui.widgets.qt import QFrame, QHBoxLayout, QLabel, QTextBrowser, QToolButton, QVBoxLayout
 
 from core.skill_diff import comparison_rows, comparison_html
 
@@ -58,8 +59,8 @@ class SkillDiffView(QFrame):
         self.toggle.setCheckable(True)
         self.toggle.setChecked(True)
         self.toggle.setArrowType(Qt.ArrowType.DownArrow)
-        self.toggle.setToolTip('折叠 / 展开文件差异')
-        self.toggle.setAccessibleName('折叠或展开文件差异')
+        self.toggle.setToolTip(tr('折叠 / 展开文件差异'))
+        self.toggle.setAccessibleName(tr('折叠或展开文件差异'))
         self.toggle.toggled.connect(self._toggle)
         header.addWidget(self.toggle)
         self.path_label = QLabel()

@@ -19,7 +19,7 @@ class QuickPrompt:
     label: str  # 菜单里显示的短名
     text: str   # 附加进输入框的提示词
     group: str = SCENE  # 菜单分组；只有一组的清单不显示分组标题
-    icon: str = "item"  # 菜单行图标：ui.components.menu_icons 的线性图标名
+    icon: str = "item"  # 菜单行图标：ui.widgets.menu_icons 的线性图标名
 
 
 #: 通用清单：先是要做什么，后面几条是怎么做，可以接在任一场景后面。

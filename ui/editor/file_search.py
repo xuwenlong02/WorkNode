@@ -1,5 +1,6 @@
 """Cancellable filename/path search, independent of expanded tree nodes."""
 
+from ui.i18n import tr
 import heapq
 import os
 import re
@@ -7,7 +8,7 @@ from threading import Event
 
 from PyQt6.QtCore import QEvent, Qt, QTimer, QSize, QRectF, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QToolButton, QLineEdit, QListWidget, QListWidgetItem, QLabel, QSizePolicy
+from ui.widgets.qt import QWidget, QVBoxLayout, QHBoxLayout, QToolButton, QLineEdit, QListWidget, QListWidgetItem, QLabel, QSizePolicy
 
 from utils.async_worker import run_cpu
 
@@ -151,8 +152,8 @@ class FileSearch(QWidget):
         layout.setContentsMargins(4, 2, 4, 2)
         layout.setSpacing(3)
         self.input = QLineEdit()
-        self.input.setPlaceholderText("搜索文件…")
-        self.input.setToolTip("默认按文件名连续文字匹配；带 / 或 \\ 时按路径匹配。正则中的路径分隔符使用 /。")
+        self.input.setPlaceholderText(tr("搜索文件…"))
+        self.input.setToolTip(tr("默认按文件名连续文字匹配；带 / 或 \\ 时按路径匹配。正则中的路径分隔符使用 /。"))
         self.input.setClearButtonEnabled(True)
         self.input.setMinimumHeight(32)
         self.input.installEventFilter(self)
@@ -187,10 +188,8 @@ class FileSearch(QWidget):
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
         self.results = QListWidget()
-        self.results.setSpacing(3)
         self.results.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.results.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.results.setStyleSheet("QListWidget::item { padding: 7px 4px; }")
         layout.addWidget(self.results, 1)
         self.status.hide()
         self.results.hide()
@@ -236,7 +235,7 @@ class FileSearch(QWidget):
         self.results.setVisible(active)
         self.active_changed.emit(active)
         if active:
-            self.status.setText("正在搜索…")
+            self.status.setText(tr("正在搜索…"))
             self._timer.start()
 
     def _start_search(self):
@@ -264,12 +263,12 @@ class FileSearch(QWidget):
         if rows:
             self.results.setCurrentRow(0)
         if error:
-            self.status.setText(error if error.startswith("正则表达式无效") else "无法搜索该目录")
+            self.status.setText(error if error.startswith("正则表达式无效") else tr("无法搜索该目录"))
         elif total:
             self.status.setText(f"找到 {total} 个文件" +
                                 ("，显示前 200 个，请继续输入缩小范围" if total > 200 else ""))
         else:
-            self.status.setText("没有匹配的文件")
+            self.status.setText(tr("没有匹配的文件"))
         self.status.setToolTip(error)
 
     def _open_current(self):
@@ -282,4 +281,4 @@ class FileSearch(QWidget):
         if path and os.path.isfile(path):
             self.file_selected.emit(path)
         else:
-            self.status.setText("文件已移动或删除，请重新搜索")
+            self.status.setText(tr("文件已移动或删除，请重新搜索"))

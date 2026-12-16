@@ -221,6 +221,45 @@ const fixtures = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
     await load('readonly');
     assert.equal((await dragText(page.locator('p'),page.locator('p'),4)).trimEnd(),'只读正文');
     assert.equal((await copiedText()).trimEnd(),'只读正文','read-only renderers support the same native copy operation');
+    await page.keyboard.press('Delete');
+    assert.equal(await page.locator('p').innerText(), '只读正文');
+    assert.deepEqual((await events()).drafts, []);
+
+    // Drag first, without first clicking to enter contenteditable.
+    await load('prose');
+    const selectedParagraph = page.locator('[data-wb-prose] p');
+    assert.equal(await dragText(selectedParagraph, selectedParagraph, 3, 1), '来的');
+    await page.keyboard.press('Delete');
+    assert.equal((await events()).drafts.at(-1)?.[1], '原 **正文**');
+    await page.keyboard.press('Control+z');
+    assert.equal(await value(), '原来的 **正文**');
+    await page.keyboard.press('Control+y');
+    await page.keyboard.press('Control+s');
+    assert.equal((await events()).commits[0][1], '原 **正文**');
+
+    await load('blocks');
+    await dragText(page.locator('p').last(), page.locator('p').first(), 1, 2);
+    await page.keyboard.press('Backspace');
+    assert.equal(await value(), '第段 `保留`。');
+    await page.keyboard.press('Control+z');
+    assert.equal(await value(), '第一段 **保留**。\n\n第二段，点击这里输入。\n\n第三段 `保留`。',
+      'undo restores the completely removed middle paragraph in the Markdown draft too');
+
+    for (const active of [null, 'h1', 'p']) {
+      await load('prose');
+      if (active) await clickText(page.locator(active), 1);
+      await dragText(page.locator('h1'), selectedParagraph, 2, 1);
+      await page.keyboard.press('Delete');
+      assert.equal(await value(), '# T的 **正文**');
+      await page.keyboard.press('Control+z');
+      assert.equal(await value(), '# Title\n\n原来的 **正文**');
+    }
+
+    await load('prosePlugin');
+    await dragText(selectedParagraph.first(), selectedParagraph.last(), 2);
+    await page.keyboard.press('Delete');
+    assert.equal(await page.locator('[data-wb-plugin-source]').count(), 1);
+    assert.equal((await events()).drafts.length, 0, 'a selection spanning a plugin is copy-only');
 
     // Backspace joins actual rendered lines, including the separate heading
     // surface, while retaining native undo and the ordinary save protocol.
@@ -862,8 +901,6 @@ const fixtures = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
     assert.equal(await page.evaluate(() => wbSaveCurrentEdit()),true,'native Qt Ctrl+S forwards to the source editor');
     assert.equal((await events()).commits[0][1],'```text\nnative save\n```');
 
-    // Image paste / drop follow Typora: the page only reports the insertion point;
-    // the host saves the file and calls wbInsertImages to put the image back.
     async function pasteInto(selector, {image = true, text = '', html = ''} = {}) {
       return page.evaluate(({selector, image, text, html}) => {
         const el = document.querySelector(selector);
@@ -876,6 +913,58 @@ const fixtures = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
         return event.defaultPrevented;
       }, {selector, image, text, html});
     }
+    const tableMd = '| 项目 | 数量 |\n| :--- | ---: |\n| **一** | 2 |';
+    await load('empty');
+    await page.locator('[data-wb-prose-gap]').click();
+    await pasteInto('[data-wb-prose-input]', {image: false, text: tableMd.replaceAll('\n', '\r\n')});
+    assert.equal(await page.locator('table tbody td strong').count(), 1, 'table renders without a mode switch');
+    assert.equal(await value(), tableMd);
+    await page.keyboard.press('Control+z');
+    assert.equal(await value(), '');
+    await page.keyboard.press('Control+y');
+    await clickText(page.locator('td').last(), 1);
+    await page.keyboard.insertText('0');
+    await page.keyboard.press('Control+s');
+    assert.equal((await events()).commits[0][1], tableMd.replace('2', '20'));
+
+    for (const name of ['empty', 'heading']) {
+      await load(name);
+      if (name === 'empty') {
+        await page.locator('[data-wb-prose-gap]').click();
+        await page.keyboard.insertText('前文');
+      } else {
+        await clickText(page.locator('h1'), 5);
+      }
+      await page.keyboard.press('Enter');
+      await pasteInto('[data-wb-prose-input]', {image: false, text: tableMd});
+      assert.equal(await page.locator('table').count(), 1);
+      assert.equal(await value(), (name === 'empty' ? '前文' : '# Title') + '\n\n' + tableMd,
+        'a table inside the new paragraph must save as a table');
+    }
+
+    await load('blocks');
+    await clickText(page.locator('p').first(), 1);
+    await pasteInto('[data-wb-prose-input]', {text: '项目\t数量\r\nA|B\t2\r\n'});
+    assert.equal(await page.locator('tbody td').first().innerText(), 'A|B');
+    assert.equal(await value(), '第\n\n| 项目 | 数量 |\n| --- | --- |\n| A\\|B | 2 |\n\n一段 **保留**。\n\n第二段，点击这里输入。\n\n第三段 `保留`。');
+
+    await load('empty');
+    await page.locator('[data-wb-prose-gap]').click();
+    await pasteInto('[data-wb-prose-input]', {text: '甲 乙', html:
+      '<table onclick="bad()"><tr><td>甲</td><td>乙</td></tr><tr><td>上<br>下</td><td>2<img src="bad" onerror="bad()"></td></tr></table>'});
+    assert.equal(await page.locator('table').count(), 1);
+    assert.equal(await page.locator('table img, table[onclick]').count(), 0);
+    assert.equal(await value(), '| 甲 | 乙 |\n| --- | --- |\n| 上<br>下 | 2 |');
+    assert.deepEqual((await events()).imagePastes, [], 'spreadsheet cells take precedence over a clipboard bitmap');
+
+    await load('empty');
+    await page.locator('[data-wb-prose-gap]').click();
+    const mixed = '说明\n\n' + tableMd + '\n\n[ref]: https://example.test';
+    await pasteInto('[data-wb-prose-input]', {image: false, text: mixed});
+    assert.equal(await value(), mixed, 'preserve surrounding text and invisible Markdown definitions');
+
+    // Image paste / drop follow Typora: the page only reports the insertion point;
+    // the host saves the file and calls wbInsertImages to put the image back.
     const shot = {md: '![shot](doc.assets/shot.png)', html: '<img src="doc.assets/shot.png" alt="shot" draggable="false">'};
     const other = {md: '![other](doc.assets/other.png)', html: '<img src="doc.assets/other.png" alt="other" draggable="false">'};
     const pasteCount = async () => (await events()).imagePastes.length;

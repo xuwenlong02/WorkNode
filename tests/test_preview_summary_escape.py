@@ -13,7 +13,7 @@ from pathlib import Path
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
-import ui.markdown_preview as mdp  # noqa: F401  QtWebEngineWidgets 先于 QApplication
+import ui.widgets.markdown_preview as mdp  # noqa: F401  QtWebEngineWidgets 先于 QApplication
 
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 

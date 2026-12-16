@@ -1,9 +1,11 @@
 """Evidence tables, timelines, heap comparisons and navigable diagnostic stacks."""
+from ui.i18n import tr
 import json
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QLabel,
-                            QComboBox, QPushButton, QTableWidget, QTableWidgetItem,
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QLabel,
+                            QPushButton, QTableWidget, QTableWidgetItem,
                             QLineEdit, QPlainTextEdit, QScrollArea, QSplitter,
                             QTreeWidget, QTreeWidgetItem)
 
@@ -43,10 +45,10 @@ class ProfilerAnalysisView(QTabWidget):
         super().__init__(parent)
         self.record, self._summary, self._findings = None, {}, []
         trends, row, layout = self._page('时间线')
-        self.track_picker = QComboBox()
+        self.track_picker = ChoiceBox()
         self.track_picker.currentIndexChanged.connect(self._track_changed)
         row.addWidget(self.track_picker, 1)
-        reset = QPushButton('重置缩放')
+        reset = QPushButton(tr('重置缩放'))
         reset.clicked.connect(lambda: (self.trend.reset_view(), self.intervals.reset_view()))
         row.addWidget(reset)
         self.trend = ProfilerTimeline()
@@ -64,7 +66,7 @@ class ProfilerAnalysisView(QTabWidget):
         self.timeline_note.setWordWrap(True)
         layout.addWidget(self.timeline_note)
         _, row, layout = self._page('诊断 / 线程 / 帧')
-        self.diagnostic_picker = QComboBox()
+        self.diagnostic_picker = ChoiceBox()
         self.diagnostic_picker.currentIndexChanged.connect(self._diagnostic_changed)
         row.addWidget(self.diagnostic_picker, 1)
         self.diagnostics = _table()
@@ -75,32 +77,32 @@ class ProfilerAnalysisView(QTabWidget):
         self.evidence.setReadOnly(True)
         self.evidence.setMaximumBlockCount(2000)
         self.diagnostic_details = QTabWidget()
-        self.diagnostic_details.addTab(self.evidence, '证据 / 分析边界')
+        self.diagnostic_details.addTab(self.evidence, tr('证据 / 分析边界'))
         self.stack_tree = QTreeWidget()
-        self.stack_tree.setHeaderLabels(['问题 / 访问线程 / 调用栈', '源码位置'])
+        self.stack_tree.setHeaderLabels([tr('问题 / 访问线程 / 调用栈'), tr('源码位置')])
         self.stack_tree.setColumnWidth(0, 420)
         self.stack_tree.itemDoubleClicked.connect(self._stack_source_selected)
-        self.diagnostic_details.addTab(self.stack_tree, '调用栈 / 引用链')
+        self.diagnostic_details.addTab(self.stack_tree, tr('调用栈 / 引用链'))
         layout.addWidget(self.diagnostic_details, 1)
         _, row, layout = self._page('堆 / 泄漏排查')
         self.heap_statistics = QLabel()
         self.heap_statistics.setWordWrap(True)
         self.heap_statistics.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.heap_statistics)
-        self.baseline = QComboBox()
+        self.baseline = ChoiceBox()
         row.addWidget(self.baseline, 1)
-        self.compare_button = QPushButton('与基线比较')
+        self.compare_button = QPushButton(tr('与基线比较'))
         self.compare_button.clicked.connect(lambda: self.compare_requested.emit(self.baseline.currentData() or ''))
         row.addWidget(self.compare_button)
         row = QHBoxLayout()
         self.object_id = QLineEdit()
-        self.object_id.setPlaceholderText('对象 ID（双击 Top 对象行填入）')
+        self.object_id.setPlaceholderText(tr('对象 ID（双击 Top 对象行填入）'))
         row.addWidget(self.object_id, 1)
-        self.root_button = QPushButton('查找到 GC Root 的强引用链')
+        self.root_button = QPushButton(tr('查找到 GC Root 的强引用链'))
         self.root_button.clicked.connect(lambda: self.heap_path_requested.emit(self.object_id.text().strip()))
         row.addWidget(self.root_button)
         layout.addLayout(row)
-        self.heap_picker = QComboBox()
+        self.heap_picker = ChoiceBox()
         self.heap_picker.currentIndexChanged.connect(self._heap_changed)
         layout.addWidget(self.heap_picker)
         self.heap_table = _table()
@@ -136,7 +138,7 @@ class ProfilerAnalysisView(QTabWidget):
         self.diagnostic_picker.clear()
         finding_table = dict(columns=['严重程度', '类型', '结论 / 候选'],
                              rows=[[f.get('severity'), f.get('kind'), f.get('title')] for f in self._findings])
-        self.diagnostic_picker.addItem('问题 / 排查候选', finding_table)
+        self.diagnostic_picker.addItem(tr('问题 / 排查候选'), finding_table)
         for key, label in [('diagnostic_frames', '检测器调用栈 / 引用链'), ('thread_states', '线程状态耗时'),
                            ('blocked_functions', '阻塞函数'), ('heap_frames', 'Native 分配调用栈')]:
             if self._summary.get(key, {}).get('rows'):
@@ -166,7 +168,7 @@ class ProfilerAnalysisView(QTabWidget):
                                '\n' + '\n'.join(self._summary.get('heap_limitations') or []))
         statistics = self._summary.get('heap_statistics') or {}
         if 'columns' in statistics:
-            self.heap_statistics.setText('Native 分配采样统计见下表；结束时未观察到释放不等于泄漏。')
+            self.heap_statistics.setText(tr('Native 分配采样统计见下表；结束时未观察到释放不等于泄漏。'))
         else:
             labels = [('objects', '对象'), ('references', '引用'), ('classes', '类型'), ('roots', 'GC Roots'), ('shallow_bytes', '浅大小（字节）')]
             self.heap_statistics.setText(' · '.join(f'{label}: {statistics[key]:,}' for key, label in labels if key in statistics)
@@ -256,9 +258,9 @@ class ProfilerAnalysisView(QTabWidget):
 
     def show_heap_path(self, result):
         self.setCurrentIndex(2)
-        self.heap_picker.addItem('GC Root 强引用链', ('path', result))
+        self.heap_picker.addItem(tr('GC Root 强引用链'), ('path', result))
         self.heap_picker.setCurrentIndex(self.heap_picker.count() - 1)
-        self.heap_note.setText('找到引用链。' if result.get('found') else '未找到引用链；对象可能不可达或已达到搜索上限。')
+        self.heap_note.setText(tr('找到引用链。') if result.get('found') else tr('未找到引用链；对象可能不可达或已达到搜索上限。'))
         if result.get('truncated'):
             self.heap_note.setText(self.heap_note.text() + '搜索达到上限，结果不完整。')
 

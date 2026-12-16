@@ -41,16 +41,21 @@ blocked 时，写回「阻塞」并立即停止，任何后续节点都不启动
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable, Optional
 from uuid import uuid4
+import time
+from functools import cached_property
+from core.md_plugins.node_execution import node_execution
+from core.md_plugins.node_parameters import accepted_node_result, input_text, output_instruction, resolve_inputs
+from ui.node_scheduling import wait_expired, watch_deadline
 
 from PyQt6.QtCore import QObject, QTimer
 
 from core.md_plugins.flowchart_ai import FlowChart, FlowNode, chart_label, node_skip_reason
-from core.md_plugins.task_list import STATUS_AI_DONE, STATUS_IN_PROGRESS, STATUS_BLOCKED
+from core.md_plugins.task_list import STATUS_AI_DONE, STATUS_DONE, STATUS_IN_PROGRESS, STATUS_BLOCKED
 from core.ai_module.execution_completion import (
-    ExecutionNotCompleted, completion_instruction, execution_conclusion, parse_execution_completion,
+    ExecutionNotCompleted, completion_instruction, parse_execution_completion,
 )
 
 # ———— 执行阶段 ————
@@ -67,6 +72,11 @@ class NodePlan:
 
     node: FlowNode
     order: int
+    inputs: dict = field(default_factory=dict)
+
+    @cached_property
+    def execution(self):
+        return node_execution(self.node.body)
 
     @property
     def id(self) -> str:
@@ -79,7 +89,7 @@ def build_node_plan(chart: FlowChart) -> tuple[list[NodePlan], list[str]]:
     跳过判定与渲染侧共用 ``core.md_plugins.flowchart_ai.node_skip_reason``（单一真源）：
     - 无定义行（只在边里出现过）—— 能跑但**永远写不回状态**，进度会静默丢失；
     - ``ai_done`` / ``done`` —— 已按规则不提交；
-    - ``is_local`` —— 本地执行节点（用户明确「暂时不考虑」自动编排）。
+    - 旧版内嵌命令围栏仍由用户单独运行，显式脚本和用户节点按依赖执行。
     """
     plans: list[NodePlan] = []
     skips: list[str] = []
@@ -139,6 +149,9 @@ class PipelineRunner(QObject):
         session_reset: Optional[Callable[[str, str], bool]] = None,
         node_completed: Optional[Callable[[str, str], None]] = None,
         node_timeout_ms: int = 0,
+        pool=None,
+        cancel_node=None,
+        output_store=None,
         parent: Optional[QObject] = None,
     ):
         super().__init__(parent)
@@ -153,6 +166,12 @@ class PipelineRunner(QObject):
         self._finished_cb = finished
         self._session_reset_cb = session_reset
         self._node_completed_cb = node_completed
+        self._pool = pool
+        self._cancel_node = cancel_node
+        self._output_store = output_store
+        self.outputs = {}
+        self._wait_since = None
+        self._lease = None
         self._node_timeout_ms = max(0, int(node_timeout_ms or 0))
 
         self.plans: list[NodePlan] = []
@@ -225,8 +244,10 @@ class PipelineRunner(QObject):
             return
         from core.md_plugins.flowchart_graph import validated_node_order
         try:
-            validated_node_order(self.chart)
-        except ValueError as exc:
+            ordered = validated_node_order(self.chart)
+            if self._output_store and self.chart.has_parameters:
+                self.outputs = self._output_store.load(ordered)
+        except (ValueError, OSError) as exc:
             self._halt(str(exc))
             return
         self.plans, self.skips = build_node_plan(self.chart)
@@ -292,19 +313,67 @@ class PipelineRunner(QObject):
         if not self._plan_is_current():
             return
         plan = self.plans[self.index]
-        # 先写「正在进行」再组提示词：块上立刻可见进度，且 AI 收到的「完整流程」
-        # 里当前节点就是进行中。写回失败**不中止**——它在这里几乎只表示「本来就是
-        # 进行中」（重跑/用户已手动置过），不是节点缺失（指纹守卫刚证明结构完好）。
+        if plan.execution.kind != 'ai' and self._failures:
+            failed = {name for name, _ in self._failures}
+            for node in self.chart.ordered():
+                if failed.intersection(node.deps):
+                    failed.add(node.id)
+            if plan.id in failed:
+                self._halt(f'节点「{plan.id}」的前置任务未通过，已停止执行')
+                return
+        try:
+            plan.inputs = resolve_inputs(plan.execution.parameters, self.outputs)
+        except ValueError as error:
+            self._halt(f'节点「{plan.id}」{error}')
+            return
+        requests = plan.execution.resources
+        if requests:
+            if self._pool is None:
+                from core.execution.resources import resource_pool
+                self._pool = resource_pool()
+            try:
+                self._lease, waiting = self._pool.try_acquire(requests, f'{self.label} / {plan.id}')
+            except (ValueError, OSError) as error:
+                self._halt('资源配置或调度失败：' + str(error))
+                return
+            if waiting:
+                if self._wait_since is None:
+                    self._log(f'节点「{plan.id}」等待资源：{waiting}')
+                    self._wait_since = time.monotonic()
+                if wait_expired(requests, self._wait_since):
+                    self._halt('等待资源超时：' + waiting)
+                else:
+                    QTimer.singleShot(500, self._launch_current)
+                return
+        self._wait_since = None
+        try:
+            self._run_plan(plan)
+        except Exception as error:
+            self._awaiting = False
+            self._halt(f'节点「{plan.id}」启动失败：{error}')
+
+    def release_lease(self):
+        if self._lease is not None:
+            self._pool.release(self._lease)
+            self._lease = None
+
+    def _run_plan(self, plan):
         if not self._write_back(plan.id, STATUS_IN_PROGRESS):
             self._log(f"ℹ 节点「{plan.id}」状态已是「正在进行」，无需改写")
-        prompt = self._compose(plan)
-        self._receipt_id = uuid4().hex
-        prompt += '\n\n' + completion_instruction('pipeline_result', self._receipt_id)
-        if self._check_prompt is not None:
-            ok, message = self._check_prompt(prompt)
-            if not ok:
-                self._halt(f"节点「{plan.id}」预检未通过：{message}")
-                return
+        prompt = plan.execution.body
+        if plan.execution.kind == 'user':
+            prompt = input_text(prompt, plan.inputs)
+        if plan.execution.kind == 'ai':
+            prompt = self._compose(plan)
+            prompt = input_text(prompt, plan.inputs)
+            self._receipt_id = uuid4().hex
+            prompt += '\n\n' + completion_instruction('pipeline_result', self._receipt_id)
+            prompt += output_instruction(plan.execution.parameters.get('outputs'))
+            if self._check_prompt is not None:
+                ok, message = self._check_prompt(prompt)
+                if not ok:
+                    self._halt(f"节点「{plan.id}」预检未通过：{message}")
+                    return
         if self._stop_requested:  # compose/预检期间用户按了停止
             self._halt("用户已停止")
             return
@@ -322,6 +391,10 @@ class PipelineRunner(QObject):
             plan, prompt,
             lambda code, err='', result='', _g=gen: self._on_node_finished(code, err, _g, result),
         )
+
+        watch_deadline(self._pool, self._lease,
+                       lambda: self._awaiting and gen == self._generation,
+                       lambda: self._halt(f'节点「{plan.id}」资源最长占用时长或可用时段已结束'))
 
     def _arm_watchdog(self) -> None:
         if self._node_timeout_ms <= 0:
@@ -347,6 +420,8 @@ class PipelineRunner(QObject):
         自愈回调（400 会话过长 → 重置会话重跑本节点）；② 不自愈时拼进 ⚠️ 失败
         日志——用户当场看到真实报错，不再只有「退出码 1」，计划跑完统一汇报。
         """
+        if generation == self._generation:
+            self.release_lease()
         if self.phase != WAITING or not self._awaiting or generation != self._generation:
             return
         self._awaiting = False
@@ -366,9 +441,11 @@ class PipelineRunner(QObject):
             self._write_back(node_id, STATUS_BLOCKED)
             self._halt(f'节点「{node_id}」受项目约束阻塞，流水线已停止：{error_text}')
             return
+        host_node = self.plans[self.index].execution.kind != 'ai'
+        receipt = 'loop_result' if host_node else 'pipeline_result'
         acceptance_error = None
         try:
-            acceptance = parse_execution_completion(result, 'pipeline_result', self._receipt_id)
+            acceptance = parse_execution_completion(result, receipt, None if host_node else self._receipt_id)
         except ValueError as exc:
             if isinstance(exc, ExecutionNotCompleted) and exc.status == STATUS_BLOCKED:
                 self._failures.append((node_id, str(exc)))
@@ -377,6 +454,11 @@ class PipelineRunner(QObject):
                 self._halt(f'节点「{node_id}」阻塞，流水线已停止：{exc}{detail}')
                 return
             acceptance_error = exc
+        if host_node and (code != 0 or error_text or acceptance_error):
+            why = error_text or (f'退出码 {code}，{result}' if code else str(acceptance_error))
+            self._failures.append((node_id, why))
+            self._halt(f'节点「{node_id}」未完成：{why}')
+            return
         if code != 0 or error_text:
             # 会话过长自愈：宿主判定错误文本并重置会话（结论保留）→ 同一节点
             # 以新会话重跑（index 未推进）。同节点只自愈一次；停止请求抑制自愈。
@@ -402,15 +484,25 @@ class PipelineRunner(QObject):
             self._log(f"⚠️ 节点「{node_id}」未通过验收：{why}；跳过，继续执行后续节点")
             self._skip_current_node(f"未通过验收：{why}")
             return
+        try:
+            names = self.plans[self.index].execution.parameters.get('outputs')
+            report, outputs = accepted_node_result(result, receipt, acceptance, names)
+            if outputs and self._output_store:
+                self._output_store.save({**self.outputs, node_id: outputs})
+        except (ValueError, OSError) as error:
+            self._failures.append((node_id, str(error)))
+            self._halt(f'节点「{node_id}」输出无效或未保存：{error}')
+            return
         # 写回是文档级的：清单块在哪个步骤，状态就写进哪份文本——用户中途切了
         # 步骤也不受影响（编辑区/预览不动，另一步骤的盘上文本已更新）
-        if not self._write_back(node_id, STATUS_AI_DONE):
+        if not self._write_back(node_id, STATUS_DONE if host_node else STATUS_AI_DONE):
             self._halt(f"节点「{node_id}」状态写回失败（节点可能已被删除或改名）")
             return
+        if outputs:
+            self.outputs[node_id] = outputs
         if self._node_completed_cb is not None:
             try:
-                self._node_completed_cb(node_id,
-                    execution_conclusion(result, 'pipeline_result') or acceptance['summary'])
+                self._node_completed_cb(node_id, report)
             except Exception as exc:
                 self._halt(f'节点「{node_id}」结论处理失败：{exc}')
                 return
@@ -453,8 +545,13 @@ class PipelineRunner(QObject):
     def _halt(self, reason: str) -> None:
         if self.phase in (HALTED, DONE):
             return
-        self._awaiting = False
+        running, self._awaiting = self._awaiting, False
         self._disarm_watchdog()
+        if not running:
+            self.release_lease()
+        elif self._cancel_node:
+            # The lease stays held until the process or AI client actually stops.
+            self._cancel_node()
         self._finish(reason, False)
 
     def _finish(self, reason: str, ok: bool, partial: bool = False) -> None:

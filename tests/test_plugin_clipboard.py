@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import QApplication, QMenu, QWidget
 from core.md_plugins.clipboard import append_plugins, clipboard_plugins, insert_plugins, paste_plugins
 from core.md_plugins.nesting import inside_loop
 from core.md_plugins.templates import template_for
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 
 COMMAND = '```powershell\nWrite-Output 中文\n```'
 CHILD = '```gitbash { title: "粘贴内容" }\necho copied\n```'
@@ -132,7 +132,7 @@ class PluginClipboardMenuTests(unittest.TestCase):
             self.assertFalse(next(action for action in menu.actions() if action.text() == '在此插件后粘贴').isEnabled())
         self.open_menu('复制插件源码', during=check)
         QApplication.clipboard().setText(CHILD)
-        with patch('ui.markdown_preview.QMessageBox.information') as notice:
+        with patch('ui.widgets.markdown_preview.QMessageBox.information') as notice:
             self.open_menu('在此插件后粘贴', during=lambda _: setattr(self.view, '_last_render_token', 2))
         self.assertTrue(notice.called)
         self.assertFalse(self.commits)
@@ -145,7 +145,7 @@ class PluginClipboardMenuTests(unittest.TestCase):
         self.entry = {'kind': 'plugin', 'raw': COMMAND}
         self.commits.clear()
         self.view._edit_commit_handler = lambda *_: False
-        with patch('ui.markdown_preview.QMessageBox.information') as notice:
+        with patch('ui.widgets.markdown_preview.QMessageBox.information') as notice:
             self.open_menu('在此插件后粘贴')
         self.assertTrue(notice.called)
         self.assertFalse(self.commits)

@@ -1,8 +1,9 @@
 """Source-bound insertion menus for prose, gaps and empty preview documents."""
+from ui.i18n import tr
 import json
 
 from PyQt6.QtGui import QCursor
-from PyQt6.QtWidgets import QApplication, QMenu, QMessageBox
+from ui.widgets.qt import QApplication, QMenu, QMessageBox
 
 from core.md_plugins.clipboard import insert_plugins
 from core.md_plugins.templates import TEMPLATES
@@ -26,11 +27,11 @@ def show_insertion_menu(preview, idx, entry, scroll, commit):
         offset = len(source)  # Compatibility with older document-menu events.
 
     menu = QMenu(preview)
-    submenu = menu.addMenu('🧩 添加插件')
+    submenu = menu.addMenu(tr('🧩 添加插件'))
     submenu.setToolTipsVisible(True)
     actions = {add_plugin_menu_item(submenu, template): template.name for template in TEMPLATES}
-    diagram = menu.addAction('插入图表 / 示意图…')
-    paste = menu.addAction('粘贴插件')
+    diagram = menu.addAction(tr('插入图表 / 示意图…'))
+    paste = menu.addAction(tr('粘贴插件'))
     try:
         pasted = insert_plugins(source, QApplication.clipboard().text(), offset)
     except ValueError:
@@ -66,9 +67,9 @@ def show_insertion_menu(preview, idx, entry, scroll, commit):
     else:
         return
     if preview._last_render_token != token or preview.editable_source(int(idx)) != entry:
-        QMessageBox.information(preview, '内容已变化', '请在当前位置重新打开右键菜单。')
+        QMessageBox.information(preview, tr('内容已变化'), tr('请在当前位置重新打开右键菜单。'))
         return
     try:
         commit(updated)
     except ValueError as exc:
-        QMessageBox.information(preview, '无法插入插件', str(exc))
+        QMessageBox.information(preview, tr('无法插入插件'), str(exc))

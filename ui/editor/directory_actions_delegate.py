@@ -21,7 +21,7 @@ import os
 
 from PyQt6.QtCore import QEvent, QRect, QRectF, QPointF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QBrush, QPainter, QPalette, QPen, QPolygonF
-from PyQt6.QtWidgets import QStyledItemDelegate
+from ui.widgets.qt import QStyledItemDelegate
 
 
 class DirectoryActionDelegate(QStyledItemDelegate):

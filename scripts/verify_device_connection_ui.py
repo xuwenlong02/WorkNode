@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import QApplication, QMainWindow, QLabel
 from core.devices import DeviceRef, DeviceService
 from ui.components.device_connect_dialog import DeviceConnectDialog
 from ui.components.device_status import DeviceStatusBar
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 
 def main():

@@ -110,6 +110,19 @@ function wbProseModel(el, source) {
         record.gapEnd = index + 1 < records.length ? records[index + 1].from : raw.length;
     });
 
+    function tableMarkdown(table) {
+        var rows = Array.from(table.rows).map(function(row) {
+            return '| ' + Array.from(row.cells).map(function(cell) {
+                return Array.from(cell.childNodes).map(inline).join('')
+                    .replace(/</g, '&lt;').replace(/\|/g, '\\|').replace(/\n/g, '<br>');
+            }).join(' | ') + ' |';
+        });
+        if (rows.length) rows.splice(1, 0, '| ' + Array.from(table.rows[0].cells).map(function(cell) {
+            var alignment = cell.style.textAlign || cell.getAttribute('align');
+            return alignment === 'center' ? ':---:' : alignment === 'left' ? ':---' : alignment === 'right' ? '---:' : '---';
+        }).join(' | ') + ' |');
+        return rows.join('\n');
+    }
     function inline(node) {
         if (node.nodeType === Node.TEXT_NODE) {
             var text = node.nodeValue.replace(/\u00a0/g, ' ');
@@ -120,6 +133,10 @@ function wbProseModel(el, source) {
         if (node.nodeType !== Node.ELEMENT_NODE) return '';
         var saved = preserved.get(node);
         if (saved && saved.html === node.outerHTML) return saved.raw;
+        // After Enter, Chromium can place a pasted table inside the new line's
+        // DIV (including the body split from a title) instead of at the root.
+        if (node.tagName === 'TABLE')
+            return (node.previousSibling ? '\n' : '') + tableMarkdown(node) + (node.nextSibling ? '\n' : '');
         var text = Array.from(node.childNodes).map(inline).join('');
         if (saved && saved.open) return saved.open + text + saved.close;
         switch (node.tagName) {
@@ -150,6 +167,7 @@ function wbProseModel(el, source) {
         var record = byNode.get(node);
         if (record && record.html === recordHTML(record)) return record.raw.replace(/\n+$/, '');
         if (record && record.htmlBlock) return recordHTML(record);
+        if (node.tagName === 'TABLE') return tableMarkdown(node);
         var text = Array.from(node.childNodes).map(inline).join('');
         if (/^H[1-6]$/.test(node.tagName)) return '#'.repeat(Number(node.tagName[1])) + ' ' + text;
         if (node.tagName === 'HR') return '---';
@@ -172,16 +190,6 @@ function wbProseModel(el, source) {
                 return marker + lines.shift() + lines.map(function(line) { return '\n' + ' '.repeat(marker.length) + line; }).join('');
             }).join('\n');
         }
-        if (node.tagName === 'TABLE') {
-            var rows = Array.from(node.rows).map(function(row) {
-                return '| ' + Array.from(row.cells).map(function(cell) { return Array.from(cell.childNodes).map(inline).join('').replace(/\|/g, '\\|').replace(/\n/g, '<br>'); }).join(' | ') + ' |';
-            });
-            if (rows.length) rows.splice(1, 0, '| ' + Array.from(node.rows[0].cells).map(function(cell) {
-                var alignment = cell.style.textAlign || cell.getAttribute('align');
-                return alignment === 'center' ? ':---:' : alignment === 'left' ? ':---' : alignment === 'right' ? '---:' : '---';
-            }).join(' | ') + ' |');
-            return rows.join('\n');
-        }
         return text.replace(/\n+$/, '');
     }
     var dirty = new Set(), changes = new Map(), inserted = [], structural = false, cached = source;
@@ -194,9 +202,14 @@ function wbProseModel(el, source) {
             while (node && node !== el && node.parentNode !== el) node = node.parentNode;
             var record = byNode.get(node);
             if (record) dirty.add(record); else structural = true;
-            Array.from(item.removedNodes || []).forEach(function(removed) {
-                var previous = byNode.get(removed); if (previous) dirty.add(previous);
-            });
+            // Undo can reattach an entire deleted paragraph without changing
+            // its descendants. Invalidate its deletion patch on re-insertion.
+            function markBlock(child) {
+                var original = byNode.get(child);
+                if (original) dirty.add(original);
+            }
+            item.removedNodes.forEach(markBlock);
+            item.addedNodes.forEach(markBlock);
         });
     }
     var observer = new MutationObserver(mutations);
@@ -229,7 +242,9 @@ function wbProseModel(el, source) {
                 });
                 flushInline();
                 var at = previous ? previous.to : records.length ? records[0].from : 0;
-                inserted.push({from: at, to: at, value: '\n\n' + blocks.join('\n\n') + '\n\n', order: order++});
+                // Reuse the original separator following this insertion.
+                var after = raw.slice(at, at + 2) === '\n\n' ? '' : '\n\n';
+                inserted.push({from: at, to: at, value: '\n\n' + blocks.join('\n\n') + after, order: order++});
                 group = [];
             }
             Array.from(el.childNodes).forEach(function(node) {

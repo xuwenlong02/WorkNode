@@ -268,6 +268,9 @@ class ProjectContextTests(unittest.TestCase):
         for name in (*TASK_TOOLS, 'Write', 'Edit', 'MultiEdit', 'Bash', 'Agent', 'ExitPlanMode'):
             self.assertIn(name, generation.disallowed_tools, 'default 模式下约束必须同样硬')
         self.assertEqual(generation.allowed_tools, ['Read', 'Glob', 'Grep', 'LS'])
+        codex = readonly_config(ClaudeConfig(cwd=str(self.root), provider='chatgpt'),
+                                'readonly instruction', plan_mode=False)
+        self.assertEqual(codex.permission_mode, 'rejectAll')
         planning = readonly_config(base, 'readonly instruction')
         self.assertEqual(planning.permission_mode, 'plan')
 

@@ -303,9 +303,10 @@ class ControllerTests(unittest.TestCase):
 
 class WiringTests(unittest.TestCase):
     def test_template_ships_the_page_script_and_inline_edit_turns_it_on(self):
-        from ui import markdown_preview
+        from ui.widgets import markdown_preview
         source = Path(markdown_preview.__file__).read_text(encoding='utf-8')
-        self.assertIn('+ "\\n" + _read_asset("image_paste.js"))', source)
+        self.assertIn('@@PROSE_EDITOR_JS@@", _prose_editor_js()', source)
+        self.assertIn(markdown_preview._read_asset("image_paste.js"), markdown_preview._prose_editor_js())
         self.assertIn('self._bridge.image_paste_requested.connect(self.image_paste_requested)', source)
         self.assertIn('image_paste: bool = True', source)
         preview = markdown_preview.MarkdownPreview.__new__(markdown_preview.MarkdownPreview)

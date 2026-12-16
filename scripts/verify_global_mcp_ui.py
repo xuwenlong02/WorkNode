@@ -24,7 +24,7 @@ def main():
     from core.ai_module import ai_config
     from core.ai_module.mcp_catalog import edit_catalog
     from ui.ai_config_dialog import AIConfigDialog
-    from ui.theme import apply_theme
+    from ui.widgets.theme import apply_theme
 
     app = QApplication(['global-mcp-qa'])
     app.setQuitOnLastWindowClosed(False)

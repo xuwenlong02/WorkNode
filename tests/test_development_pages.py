@@ -28,6 +28,15 @@ class DevelopmentPageIntegrationTests(unittest.TestCase):
         window.work_products_panel = Mock()
         window._workspaces = {}
         window._active_key = None
+        window.file_browser = Mock()
+        window.plugin_designer = Mock()
+        window._plugin_pages = {}
+        for key, panel in [('devices', window.device_manager_panel), ('assistants', window.development_assistants_panel),
+                           ('products', window.work_products_panel)]:
+            window._plugin_pages[key] = SimpleNamespace(call=lambda name, *args, p=panel: getattr(p, name)(*args))
+        window.plugin_runtime = SimpleNamespace(specs=lambda _kind: [
+            SimpleNamespace(id='devices', name='设备管理', icon='📱'),
+            SimpleNamespace(id='assistants', name='分析工具', icon='🛠️')])
         return window
 
     def test_navigation_actions_match_sidebar_page_order(self):
@@ -36,10 +45,12 @@ class DevelopmentPageIntegrationTests(unittest.TestCase):
         window.switch_page = Mock()
         MainWindow._build_page_actions(window)
         sidebar = NavSidebar()
+        sidebar.set_items(window._navigation_items())
+        window.menu_list = sidebar.menu_list
         self.addCleanup(sidebar.deleteLater)
-        keys = ['start', 'products', 'repos', 'skills', 'devices', 'assistants', 'skill_settings']
+        keys = ['start', 'files', 'design', 'devices', 'assistants', 'settings']
         self.assertEqual(len(keys), sidebar.menu_list.count())
-        self.assertEqual(PAGE_ORDER[4:6], ['devices', 'assistants'])
+        self.assertEqual(PAGE_ORDER, ['start', 'files', 'design', 'settings'])
         for index, key in enumerate(keys):
             window._page_actions[key].trigger()
             window.switch_page.assert_called_with(index)
@@ -55,32 +66,25 @@ class DevelopmentPageIntegrationTests(unittest.TestCase):
             def refresh(self):
                 pass
         with ExitStack() as stack:
-            for name in ('ProjectPickerPage', 'WorkProductsPanel', 'RepoManagerPanel', 'SkillManagerPanel', 'SettingsPanel'):
+            for name in ('ProjectPickerPage', 'SettingsPanel'):
                 stack.enter_context(patch('ui.main_window.' + name, FakeExistingPage))
             stack.enter_context(patch('ui.main_window.DesktopToast'))
             stack.enter_context(patch.object(MainWindow, '_load_layout'))
             window = MainWindow()
         self.addCleanup(window.deleteLater)
-        self.addCleanup(window.device_manager_panel.shutdown)
-        self.addCleanup(window.development_assistants_panel.shutdown)
-        self.assertEqual(window.stacked_widget.count(), 7)
-        self.assertIs(window.stacked_widget.widget(4), window.device_manager_panel)
-        self.assertIs(window.stacked_widget.widget(5), window.development_assistants_panel)
-        window.device_manager_panel.status_changed.emit('已连接：测试设备 · HDC 命令通道正常')
-        self.assertIn('HDC 命令通道正常', window.device_status.toolTip())
-        with patch.object(window.device_manager_panel, 'on_show') as show:
-            window._page_actions['devices'].trigger()
-            self.assertIs(window.stacked_widget.currentWidget(), window.device_manager_panel)
-            show.assert_called_once()
-        window._page_actions['assistants'].trigger()
-        self.assertIs(window.stacked_widget.currentWidget(), window.development_assistants_panel)
-        self.assertEqual(window.development_assistants_panel._widgets, {})
-        self.assertIn('profiler', window.development_assistants_panel.cards)
+        self.addCleanup(window.plugin_runtime.poll.stop)
+        self.assertEqual(window.stacked_widget.count(), 5)
+        page = window._plugin_pages['devices']
+        self.assertIsNone(page.page)
+        window._page_actions['devices'].trigger()
+        self.assertIs(window.stacked_widget.currentWidget(), page)
+        self.assertIsNotNone(page.page)
+        self.addCleanup(page.shutdown)
         window._page_actions['devices'].trigger()
         with patch('ui.components.device_compare_page.DeviceComparePage.on_show'):
-            comparison = window.device_manager_panel.open_comparison()
+            comparison = page.page.open_comparison()
         comparison.router.enabled = True
-        window._page_actions['assistants'].trigger()
+        window._page_actions['design'].trigger()
         self.assertFalse(comparison.router.enabled)
 
     def test_activate_routes_actual_project_to_both_pages_without_starting_any_operation(self):

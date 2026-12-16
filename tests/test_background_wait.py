@@ -520,7 +520,7 @@ class HostRoutingTests(unittest.TestCase):
 
     def test_preview_builds_one_replaceable_block_per_run(self):
         import json
-        from ui.markdown_preview import MarkdownPreview
+        from ui.widgets.markdown_preview import MarkdownPreview
         scripts = []
         preview = SimpleNamespace(_page_ready=True, _active_run_id='run-a',
                                  web=SimpleNamespace(page=lambda: SimpleNamespace(runJavaScript=scripts.append)))

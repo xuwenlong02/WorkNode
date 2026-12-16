@@ -20,8 +20,8 @@ from core.ai_module.ai_run_group import build_run_marker, build_run_end_marker
 from core.ai_module.project_context import build_project_context
 from core.ai_module.run_snapshots import RunSnapshots
 from core.output_phases import phase_marker
-from ui.markdown_preview import MarkdownPreview
-from ui.theme import apply_theme
+from ui.widgets.markdown_preview import MarkdownPreview
+from ui.widgets.theme import apply_theme
 from utils.qt_shutdown import dispose_windows
 
 

@@ -37,14 +37,27 @@ def normalize_title(title: str) -> str:
     return normalized
 
 
+_HEADING = re.compile(
+    r'^(#{1,3})\s+(?P<title>.+?)(?:\s*\[(?P<status>未开始|正在进行|已完成|阻塞)\])?\s*$'
+)
+
+
+def match_heading(line: str):
+    """Use the same title and status boundaries for tree parsing and source edits."""
+    return _HEADING.match(line.rstrip('\r\n'))
+
+
 def parse_schedule(file_path: str) -> Optional[WorkStep]:
     """解析 schedule.md 文件，返回工作树根节点"""
     if not os.path.exists(file_path):
         return None
 
-    with open(file_path, "r", encoding="utf-8") as f:
-        lines = f.readlines()
+    with open(file_path, "r", encoding="utf-8-sig") as f:
+        return parse_schedule_lines(f.readlines())
 
+
+def parse_schedule_lines(lines) -> WorkStep:
+    """Parse the real task tree from a document or an in-memory draft."""
     root = WorkStep(level=0, title="root", source_path=())
     stack: list[WorkStep] = [root]
 
@@ -103,25 +116,11 @@ def parse_schedule(file_path: str) -> Optional[WorkStep]:
             continue
 
         # 解析标题（支持末尾状态标记 [未开始]、[正在进行] 等）
-        heading_match = re.match(r"^(#{1,3})\s+(.+)", stripped)
+        heading_match = match_heading(stripped)
         if heading_match:
-            level = len(heading_match.group(1))
-            raw_title = heading_match.group(2)
-            # 提取末尾的状态标记，如 "步骤标题 [未开始]"
-            status_match = re.match(r"(.+?)\s*\[(未开始|正在进行|已完成|阻塞)\]\s*$", raw_title)
-            if status_match:
-                title = normalize_title(status_match.group(1))
-                status_str = status_match.group(2)
-                status_map = {
-                    "未开始": WorkStatus.NOT_STARTED,
-                    "正在进行": WorkStatus.IN_PROGRESS,
-                    "已完成": WorkStatus.COMPLETED,
-                    "阻塞": WorkStatus.BLOCKED,
-                }
-                step_status = status_map.get(status_str, WorkStatus.NOT_STARTED)
-            else:
-                title = normalize_title(raw_title)
-                step_status = WorkStatus.NOT_STARTED
+            level = len(heading_match[1])
+            title = normalize_title(heading_match['title'])
+            step_status = WorkStatus(heading_match['status']) if heading_match['status'] else WorkStatus.NOT_STARTED
             step = WorkStep(level=level, title=title, status=step_status)
 
             # 找到正确的父节点

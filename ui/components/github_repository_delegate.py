@@ -6,7 +6,7 @@ palette, so switching themes does not rebuild items or reset the selection.
 """
 from PyQt6.QtCore import QRect, QRectF, QSize, Qt
 from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPen
-from PyQt6.QtWidgets import QAbstractItemView, QApplication, QStyle, QStyledItemDelegate
+from ui.widgets.qt import QAbstractItemView, QApplication, QStyle, QStyledItemDelegate
 
 STATE_ROLE = Qt.ItemDataRole.UserRole + 2
 

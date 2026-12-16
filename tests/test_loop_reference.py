@@ -11,7 +11,7 @@ from core.md_plugins import PluginContext, render_markdown
 from core.md_plugins.editing import plugin_source
 from core.md_plugins.loop import change_concurrency, execution_plan, find_loops, loop_for_key
 from core.md_plugins.loop_reference import new_reference, resolve_reference
-from core.md_plugins.loop_state import history_paths, plan_fingerprint, restore_rows
+from core.md_plugins.loop_state import fresh_rows, history_paths, plan_fingerprint, restore_rows
 from core.md_plugins.params import parse_info_rest
 from core.md_plugins.prompt_context import task_prose
 from core.md_plugins.workflow_library import append_library
@@ -151,9 +151,9 @@ class LoopReferenceTests(unittest.TestCase):
         after = execution_plan(second, append_library(ref, [updated]))
         self.assertNotEqual(before['steps'], after['steps'])
         data = dict(version=2, definition=first.definition, plan=before,
-                    fingerprint=plan_fingerprint(first, before), rows=[])
-        with self.assertRaisesRegex(ValueError, '定义已变化'):
-            restore_rows(data, second, after, plan_fingerprint(second, after))
+                    fingerprint=plan_fingerprint(first, before), rows=fresh_rows(first))
+        rows = restore_rows(data, second, after, plan_fingerprint(second, after))
+        self.assertTrue(all(row['step'] == 0 for row in rows))
 
     def test_history_search_never_borrows_another_calls_checkpoint(self):
         a = self.resolve(new_reference('批量验证', site='a'))

@@ -1,7 +1,6 @@
 """Edit heading subtrees without rewriting unrelated Markdown."""
-import re
-
 from core.md_plugins.fences import FenceState
+from core.project.schedule_parser import match_heading, normalize_title
 
 
 def heading_spans(text: str) -> dict[tuple[int, ...], tuple[int, int, int]]:
@@ -14,7 +13,7 @@ def heading_spans(text: str) -> dict[tuple[int, ...], tuple[int, int, int]]:
     for i, line in enumerate(lines):
         if fence.update(line) or fence.in_fence:
             continue
-        match = re.match(r'^(#{1,3})\s+(.+)', line)
+        match = match_heading(line)
         if not match:
             continue
         level = len(match[1])
@@ -29,6 +28,27 @@ def heading_spans(text: str) -> dict[tuple[int, ...], tuple[int, int, int]]:
     for path, level, start in stack:
         spans[path] = (start, len(lines), level)
     return spans
+
+
+def schedule_sections(text):
+    """Return the preamble and intact top-level sections, including nested tasks."""
+    lines = text.splitlines(keepends=True)
+    sections = []
+    preamble = text
+    for start, end, level in heading_spans(text).values():
+        if level != 1:
+            continue
+        if not sections:
+            preamble = ''.join(lines[:start])
+        title = normalize_title(match_heading(lines[start])['title'])
+        sections.append((title, ''.join(lines[start:end])))
+    return preamble, sections
+
+
+def rename_section(section, title):
+    """Keep the heading's status, whitespace, line ending and complete body."""
+    start, end = match_heading(section.partition('\n')[0]).span('title')
+    return section[:start] + title + section[end:]
 
 
 def edit_schedule(text: str, path: tuple[int, ...], action: str,

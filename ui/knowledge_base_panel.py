@@ -1,9 +1,10 @@
 """知识库管理界面 - 使用 QFileSystemModel + QTreeView 实现懒加载目录树"""
 
+from ui.i18n import tr
 import os
 from typing import Optional
 
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTreeView,
     QLabel, QSplitter, QTextEdit, QMessageBox, QFileDialog, QProgressBar, QMenu,
     QAbstractItemView,
@@ -86,18 +87,18 @@ class KnowledgeBasePanel(QWidget):
         # 顶部工具栏
         top_layout = QHBoxLayout()
 
-        self.scan_btn = QPushButton("🔍 扫描目录")
+        self.scan_btn = QPushButton(tr("🔍 扫描目录"))
         self.scan_btn.clicked.connect(self._on_scan)
         top_layout.addWidget(self.scan_btn)
 
-        self.rebuild_btn = QPushButton("🔄 重建知识库")
+        self.rebuild_btn = QPushButton(tr("🔄 重建知识库"))
         self.rebuild_btn.clicked.connect(lambda: self._on_scan(force_rebuild=True))
         top_layout.addWidget(self.rebuild_btn)
 
-        self.stats_label = QLabel("文件数: 0")
+        self.stats_label = QLabel(tr("文件数: 0"))
         top_layout.addWidget(self.stats_label)
 
-        self.download_model_btn = QPushButton("⬇️ 下载模型")
+        self.download_model_btn = QPushButton(tr("⬇️ 下载模型"))
         self.download_model_btn.clicked.connect(self._on_download_model)
         top_layout.addWidget(self.download_model_btn)
 
@@ -112,10 +113,10 @@ class KnowledgeBasePanel(QWidget):
         # 扫描日志区域（显示当前扫描的文件）
         self._scan_log_text = QTextEdit()
         self._scan_log_text.setReadOnly(True)
-        self._scan_log_text.setPlaceholderText("扫描日志将显示在这里...")
+        self._scan_log_text.setPlaceholderText(tr("扫描日志将显示在这里..."))
         self._scan_log_text.setMaximumHeight(120)
         self._scan_log_text.setStyleSheet("font-size: 11px; font-family: Consolas, monospace;")
-        layout.addWidget(QLabel("📋 扫描日志:"))
+        layout.addWidget(QLabel(tr("📋 扫描日志:")))
         layout.addWidget(self._scan_log_text)
 
         # 中间分割器
@@ -125,7 +126,7 @@ class KnowledgeBasePanel(QWidget):
         left_widget = QWidget()
         left_layout = QVBoxLayout(left_widget)
         left_layout.setContentsMargins(0, 0, 0, 0)
-        left_layout.addWidget(QLabel("📁 知识库文件"))
+        left_layout.addWidget(QLabel(tr("📁 知识库文件")))
 
         self.file_tree = QTreeView()
         self.file_tree.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -152,25 +153,25 @@ class KnowledgeBasePanel(QWidget):
         info_layout = QVBoxLayout(info_group)
         info_layout.setContentsMargins(0, 0, 0, 0)
 
-        self.file_path_label = QLabel("路径: -")
+        self.file_path_label = QLabel(tr("路径: -"))
         self.file_path_label.setWordWrap(True)
         info_layout.addWidget(self.file_path_label)
 
-        self.file_summary_label = QLabel("摘要: -")
+        self.file_summary_label = QLabel(tr("摘要: -"))
         self.file_summary_label.setWordWrap(True)
         info_layout.addWidget(self.file_summary_label)
 
         right_layout.addWidget(info_group)
 
         # 摘要内容
-        right_layout.addWidget(QLabel("📄 文件摘要:"))
+        right_layout.addWidget(QLabel(tr("📄 文件摘要:")))
         self.summary_text = QTextEdit()
         self.summary_text.setReadOnly(True)
-        self.summary_text.setPlaceholderText("选择一个文件查看摘要...")
+        self.summary_text.setPlaceholderText(tr("选择一个文件查看摘要..."))
         right_layout.addWidget(self.summary_text, 1)
 
         # 相似文件
-        right_layout.addWidget(QLabel("🔍 相似文件:"))
+        right_layout.addWidget(QLabel(tr("🔍 相似文件:")))
         self.similar_list = QTreeView()
         self.similar_list.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.similar_list.setHeaderHidden(True)
@@ -190,7 +191,7 @@ class KnowledgeBasePanel(QWidget):
         layout.addWidget(splitter, 1)
 
         # 窗口过小/过宽时包进垂直滚动区：控件高度不被动拉伸/压扁，过小出垂直滚动条
-        from ui.components.scroll_wrap import wrap_scroll
+        from ui.widgets.scroll_wrap import wrap_scroll
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(wrap_scroll(content), 1)
@@ -281,7 +282,7 @@ class KnowledgeBasePanel(QWidget):
         from PyQt6.QtGui import QStandardItemModel, QStandardItem
 
         model = QStandardItemModel()
-        model.setHorizontalHeaderLabels(["文件路径", "相似度"])
+        model.setHorizontalHeaderLabels([tr("文件路径"), tr("相似度")])
 
         try:
             results = self._engine.search(file_path, top_k=5)
@@ -315,14 +316,14 @@ class KnowledgeBasePanel(QWidget):
         """扫描目录"""
         self._init_engine()
         if self._engine is None:
-            QMessageBox.warning(self, "提示", "知识库引擎初始化失败，请检查网络连接或配置")
+            QMessageBox.warning(self, tr("提示"), tr("知识库引擎初始化失败，请检查网络连接或配置"))
             return
 
         settings = load_settings()
         kb_path = settings.knowledge_path or os.path.join(os.getcwd(), "knowledge_base")
 
         if not os.path.exists(kb_path):
-            QMessageBox.warning(self, "提示", f"知识库路径不存在: {kb_path}")
+            QMessageBox.warning(self, tr("提示"), f"知识库路径不存在: {kb_path}")
             return
 
         self.scan_btn.setEnabled(False)
@@ -376,7 +377,7 @@ class KnowledgeBasePanel(QWidget):
             pass
         self._setup_fs_model()  # 刷新文件树
         self.log_signal.emit(f"知识库扫描完成，共 {count} 个文件\n")
-        QMessageBox.information(self, "完成", f"知识库扫描完成，共 {count} 个文件")
+        QMessageBox.information(self, tr("完成"), f"知识库扫描完成，共 {count} 个文件")
 
     def _on_scan_error(self, error: str):
         """扫描错误"""
@@ -385,7 +386,7 @@ class KnowledgeBasePanel(QWidget):
         self.progress_bar.setVisible(False)
         self._append_scan_log(f"\n扫描失败: {error}")
         self.log_signal.emit(f"知识库扫描失败: {error}\n")
-        QMessageBox.critical(self, "错误", f"知识库扫描失败: {error}")
+        QMessageBox.critical(self, tr("错误"), f"知识库扫描失败: {error}")
 
     def _show_context_menu(self, position):
         """显示右键菜单"""
@@ -423,15 +424,15 @@ class KnowledgeBasePanel(QWidget):
     def _on_download_model(self):
         """下载模型按钮点击"""
         reply = QMessageBox.question(
-            self, "下载模型",
-            "将从 Gitee 下载 all-MiniLM-L6-v2 模型（约 80MB），是否继续？",
+            self, tr("下载模型"),
+            tr("将从 Gitee 下载 all-MiniLM-L6-v2 模型（约 80MB），是否继续？"),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         if reply != QMessageBox.StandardButton.Yes:
             return
 
         self.download_model_btn.setEnabled(False)
-        self.download_model_btn.setText("⬇️ 下载中...")
+        self.download_model_btn.setText(tr("⬇️ 下载中..."))
         self.log_signal.emit("开始下载模型...\n")
 
         # 在后台线程下载
@@ -454,16 +455,16 @@ class KnowledgeBasePanel(QWidget):
             self.log_signal.emit(f"模型下载异常: {e}\n")
         finally:
             self.download_model_btn.setEnabled(True)
-            self.download_model_btn.setText("⬇️ 下载模型")
+            self.download_model_btn.setText(tr("⬇️ 下载模型"))
 
     def _delete_file(self, file_path: str):
         """删除文件"""
         self._init_engine()
         if self._engine is None:
-            QMessageBox.warning(self, "提示", "知识库引擎未初始化")
+            QMessageBox.warning(self, tr("提示"), tr("知识库引擎未初始化"))
             return
         reply = QMessageBox.question(
-            self, "确认", f"确定要从知识库中删除该文件吗？\n{file_path}",
+            self, tr("确认"), f"确定要从知识库中删除该文件吗？\n{file_path}",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         if reply == QMessageBox.StandardButton.Yes:

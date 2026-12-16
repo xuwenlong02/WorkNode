@@ -1,5 +1,5 @@
 """Use the application's existing Monaco widget and conflict-aware working copy."""
-from PyQt6.QtWidgets import QVBoxLayout
+from ui.widgets.qt import QVBoxLayout
 
 from core.documents.working_copy import WorkingCopy, atomic_write
 from .api import FileEditor

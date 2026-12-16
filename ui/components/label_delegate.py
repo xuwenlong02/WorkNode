@@ -4,7 +4,7 @@
 QTextDocument 的 CSS 不支持 border-radius，故用 QPainter 直接绘制圆角矩形。
 """
 
-from PyQt6.QtWidgets import QStyledItemDelegate, QStyleOptionViewItem
+from ui.widgets.qt import QStyledItemDelegate, QStyleOptionViewItem
 from PyQt6.QtCore import Qt, QSize, QModelIndex, QRectF, QPointF
 from PyQt6.QtGui import QColor, QPalette, QPainter, QFontMetricsF
 
@@ -68,7 +68,7 @@ class LabelDelegate(QStyledItemDelegate):
 
     def paint(self, painter: QPainter, option, index: QModelIndex):
         """自定义绘制"""
-        from PyQt6.QtWidgets import QStyle
+        from ui.widgets.qt import QStyle
         opt = QStyleOptionViewItem(option)
         self.initStyleOption(opt, index)
         labels = index.data(Qt.ItemDataRole.UserRole) or []

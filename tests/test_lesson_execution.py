@@ -150,7 +150,11 @@ class LessonExecutionTests(unittest.TestCase):
                     self.assertEqual(len(device_commands), count,
                                      (name, [c.get('command', '')[:60] for c in commands]))
                     for command in device_commands:
-                        self.assertIn('-Device $device', command['code'])
+                        # 设备参数按「有值才加进参数表」交给启动器：-Device $device 在留空时
+                        # 会丢掉空值，启动器收到没有值的 -Device（2026-12-11 真机）
+                        self.assertIn("@('-Device', $device)", command['code'])
+                        self.assertIn('@deviceArgs', command['code'])
+                        self.assertNotIn('-Device $device', command['code'])
                         self.assertNotIn('{{device}}', command['code'])
                         self.assertIn("$device = @'\n" + (device or '') + "\n'@", command['code'])
                     for command in commands:
@@ -603,10 +607,71 @@ class LessonExecutionTests(unittest.TestCase):
         self.assertEqual(commands[4].get('tag'), '重新构建')
         self.assertIn("_tools/deveco.ps1", commands[4]["code"])
 
+    def _run_rendered_powershell(self, code, cwd, env):
+        """渲染出的 powershell 命令按预览的真实执行路径（compose_argv）跑一次。"""
+        import subprocess
+        from ui.preview_exec import compose_argv
+        return subprocess.run(
+            compose_argv('powershell', code, cwd), cwd=cwd, env=env, capture_output=True,
+            encoding='utf-8', errors='replace', timeout=60, creationflags=subprocess.CREATE_NO_WINDOW)
+
+    @staticmethod
+    def _launcher_environment():
+        import sys
+        # 真启动器按 PATH 上的 python.exe 找解释器：优先用跑测试的这个
+        return dict(os.environ, PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ['PATH'])
+
+    def test_deveco_lesson_device_commands_run_without_a_device_and_forward_a_given_one(self):
+        # 2026-12-11 真机：device 留空点「云端全流程」→ deveco.ps1 报 Missing an argument for
+        # parameter 'Device'。PowerShell 调外部程序时丢掉空字符串参数，-Device 后面没有值，
+        # 启动器在参数绑定处就失败，「留空用默认设备」的逻辑根本没走到。留空时必须整个不传。
+        import json
+        import shutil
+        import subprocess
+        import sys
+        if os.name != 'nt' or not shutil.which('powershell.exe'):
+            self.skipTest('Windows PowerShell required')
+        library = Path(__file__).resolve().parents[1] / 'externals/lessons'
+        source = library / 'deveco-cli-build-sign-install/deveco-cli-build-sign-install.md'
+        launcher = library / '_tools/deveco.ps1'
+        if not source.is_file() or not launcher.is_file():
+            self.skipTest('Optional external lesson library is not installed')
+        # 真启动器缺依赖会给系统 Python 装包：系统 Python 没有 json5/filelock 就跳过，测试不装包
+        probe = subprocess.run([sys._base_executable, '-c', 'import json5, filelock'], capture_output=True)
+        if probe.returncode:
+            self.skipTest('json5/filelock are not installed in system Python')
+        with tempfile.TemporaryDirectory(prefix='rendered deveco lesson ') as root:
+            directory = Path(root)
+            # 与真实经验库同构：启动器原样拷贝，配套脚本换成只回显参数的桩
+            (directory / source.parent.name).mkdir()
+            shutil.copy2(source, directory / source.parent.name / source.name)
+            (directory / '_tools').mkdir()
+            shutil.copy2(launcher, directory / '_tools/deveco.ps1')
+            (directory / '_tools/deveco.py').write_text(
+                'import json,sys\nprint(json.dumps(sys.argv[1:]))\n', encoding='utf-8')
+            env = self._launcher_environment()
+            for device in (None, '10.20.199.131:42099'):
+                params = {} if device is None else dict(device=device)
+                _, commands = self.render_lesson(
+                    directory, name='deveco-cli-build-sign-install', param="E:/sample app's files", **params)
+                self.assertEqual(len(commands), 8)
+                # 安装 / 云端全流程 / 云端签名：把设备交给启动器的三条命令
+                for index, step in ((5, 'install'), (6, 'all'), (7, 'sign')):
+                    with self.subTest(device=device, step=step):
+                        self.assertIn('$device = @', commands[index]['code'])
+                        result = self._run_rendered_powershell(commands[index]['code'], str(directory), env)
+                        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                        args = json.loads(result.stdout)
+                        self.assertEqual(args[args.index('--step') + 1], step)
+                        if device is None:
+                            self.assertNotIn('--device', args)
+                        else:
+                            self.assertEqual(args[args.index('--device') + 1], device)
+
     def test_legacy_references_register_fresh_executable_buttons_for_each_occurrence(self):
         from types import SimpleNamespace
         from unittest.mock import patch
-        from ui.markdown_preview import MarkdownPreview
+        from ui.widgets.markdown_preview import MarkdownPreview
 
         with tempfile.TemporaryDirectory() as root:
             directory = Path(root)
@@ -618,7 +683,7 @@ class LessonExecutionTests(unittest.TestCase):
                 _lesson_cache={}, _lesson_counter=0, _code_blocks=[],
                 _auto_link_urls=lambda content: content, _lookup_document=lambda content: content,
             )
-            with patch('ui.markdown_preview.load_settings', return_value=SimpleNamespace(lesson_path=root)):
+            with patch('ui.widgets.markdown_preview.load_settings', return_value=SimpleNamespace(lesson_path=root)):
                 html = MarkdownPreview._expand_lessons(
                     preview,
                     '@LESSON example(project=E:/first,extra=one)\n'
@@ -638,7 +703,7 @@ class LessonExecutionTests(unittest.TestCase):
     def test_actual_preview_pipeline_renders_main_and_cloud_buttons_for_both_reference_formats(self):
         from types import SimpleNamespace
         from unittest.mock import patch
-        from ui.markdown_preview import MarkdownPreview
+        from ui.widgets.markdown_preview import MarkdownPreview
 
         directory = Path(__file__).resolve().parents[1] / 'externals/lessons'
         if not os.path.isfile(lesson_entry(str(directory), 'deveco-cli-build-sign-install')):
@@ -656,7 +721,7 @@ class LessonExecutionTests(unittest.TestCase):
                 preview._document_provider = None
                 preview._inline_edit = False
                 preview._action_placeholders = {}
-                with patch('ui.markdown_preview.load_settings',
+                with patch('ui.widgets.markdown_preview.load_settings',
                            return_value=SimpleNamespace(lesson_path=str(directory))):
                     html = preview._markdown_to_html(document)
                 self.assertEqual(html.count('class="exec-btn '), 8)  # 含「重新构建」
@@ -706,6 +771,41 @@ class LessonExecutionTests(unittest.TestCase):
                     )
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertEqual(json.loads(result.stdout), dict(project=project, step=step, buildMode='release'))
+
+    def test_flutter_lesson_device_commands_run_without_a_device_and_forward_a_given_one(self):
+        # 同 deveco：云端签名 / 安装 / 真机运行 / 集成测试四条命令，device 留空时不能传没有值的 -Device
+        import json
+        import shutil
+        if os.name != 'nt' or not shutil.which('powershell.exe'):
+            self.skipTest('Windows PowerShell required')
+        source = Path(__file__).resolve().parents[1] / 'externals/lessons/flutter_test/flutter_test.md'
+        if not source.is_file():
+            self.skipTest('Optional external lesson library is not installed')
+        with tempfile.TemporaryDirectory(prefix='rendered flutter device lesson ') as root:
+            directory = Path(root)
+            (directory / source.parent.name).mkdir()
+            shutil.copy2(source, directory / source.parent.name / source.name)
+            (directory / '_tools').mkdir()
+            # 桩启动器：参数面与真 flutter.ps1 一致，只回报绑定到了什么
+            (directory / '_tools/flutter.ps1').write_text(
+                'param([string]$ProjectDirectory, [Parameter(Mandatory = $true)][string]$Step, '
+                '[string]$BuildMode, [string]$Device, [string]$SigningMode)\n'
+                "@{step=$Step; device=$Device; bound=$PSBoundParameters.ContainsKey('Device')} "
+                "| ConvertTo-Json -Compress\n", encoding='utf-8')
+            for device in (None, '10.20.199.131:42099'):
+                params = {} if device is None else dict(device=device)
+                _, commands = self.render_lesson(directory, name='flutter_test', param='E:/sample app', **params)
+                device_commands = [c for c in commands if '$device = @' in c['code']]
+                self.assertEqual(len(device_commands), 4)
+                for command in device_commands:
+                    step = re.search(r'-Step (\w+)', command['code']).group(1)
+                    with self.subTest(device=device, step=step):
+                        result = self._run_rendered_powershell(command['code'], str(directory), dict(os.environ))
+                        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                        data = json.loads(result.stdout)
+                        self.assertEqual(data['step'], step)
+                        self.assertEqual(data['bound'], device is not None)
+                        self.assertEqual(data['device'], device or '')
 
     def test_relative_project_setting_executes_pub_in_example_auto_not_default_example(self):
         import json

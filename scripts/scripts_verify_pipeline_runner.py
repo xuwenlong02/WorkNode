@@ -727,11 +727,13 @@ A --> B --> C
     # —— 状态下沉到 @FLOW 调用处后的接线（勿回退）——
     check("14m 写回带上 (chart_name, task_title) 两个定位维度",
           "node_id, status, pr.chart_name, pr.task_title" in sw_src)
+    # The initial read-only executor check can inspect state before the user authorizes a run.
+    launch_src = sw_src.split("def _start_flow_run(", 1)[1].split("\n    def ", 1)[0]
     check("14n ▶ 起跑先物化调用处清单，再取状态覆盖 chart",
-          "self.editor.materialize_flow_state(name, task_title)" in sw_src
-          and sw_src.index("materialize_flow_state(name, task_title)")
-          < sw_src.index("state = find_flow_state(")
-          and "chart = apply_flow_state(chart, state)" in sw_src)
+          "self.editor.materialize_flow_state(name, task_title)" in launch_src
+          and launch_src.index("materialize_flow_state(name, task_title)")
+          < launch_src.index("state = find_flow_state(")
+          and "chart = apply_flow_state(chart, state)" in launch_src)
     check("14o 执行器用**覆盖后的 chart** 建（跳过判定与块一致）",
           sw_src.index("chart = apply_flow_state(chart, state)")
           < sw_src.index("runner = PipelineRunner("))
@@ -760,9 +762,11 @@ A --> B --> C
           "调用块不存在" in runner_src)
 
     # —— 文档级写回 + 步骤守卫删除（用户拍板「写回本来要求就是文档级写回」）——
-    check("14w2 写回公共底座 _write_document_transform（三个写回入口共用）",
+    writers = [ed_src.split("def " + name + "(", 1)[1].split("\n    def ", 1)[0]
+               for name in ("set_task_status", "set_task_followup", "set_task_ai_result", "set_flow_node_status")]
+    check("14w2 写回公共底座 _write_document_transform（任务、追问、结论和节点状态共用）",
           "def _write_document_transform(" in ed_src
-          and ed_src.count("self._write_document_transform(") == 3
+          and all("self._write_document_transform(" in writer for writer in writers)
           and "def slice_step_text(self, title: str) -> str | None:" in ed_src)
     check("14w3 执行器/宿主不再感知编辑步骤（step-key 守卫已删）",
           "read_step_key" not in runner_src and "read_step_key" not in sw_src)
@@ -776,12 +780,13 @@ A --> B --> C
           # 三个写回调用点都带 step_title=origin_step，编辑器按目标步骤切段
           sw_src.count("step_title=pr.origin_step") == 3
           and "step_title: str = \"\"" in ed_src
-          and ed_src.count("step_title: str = \"\"") == 4
+          and all('step_title: str = ""' in writer and 'step_title=step_title' in writer for writer in writers)
           and "def _locate_title_range(self, lines: list[str], title: str)" in ed_src)
     check("14w6 根级（level 0）不记站点/起跑步骤（与旧版两参哈希一致）",
           # 根级文档没有步骤标题可定位：站点/origin 保持 ""，否则根级散文运行的
           # store 文件夹被换新哈希（存量孤儿）+ 写回定位不到标题而假失败
-          "if _guard_step is not None and _guard_step.level > 0:" in sw_src
+          "if step is not None and step.level > 0 else ''" in sw_src
+          and "_displayed_step_title(self.editor)" in launch_src
           and 'if start_step is not None and start_step.level > 0 else ""' in sw_src)
 
     # —— 同项目多条流水线并发（用户报的 bug：两个任务同时执行，输出冲突）——
@@ -821,10 +826,10 @@ A --> B --> C
           # QTimer.singleShot 才起 —— 这个窗口里注册表是空的，但流水线还在跑。
           # 少算这一档，紧跟着起跑的第二条会被判成「项目空闲」→ resume 同一条
           # session_id → 会话锁冲突 + 输出串台（用户报的 bug）。
-          "if pr.runner.is_between_nodes:" in sw_src
+          "if pr.local_job or pr.runner.is_between_nodes:" in sw_src
           # 自愈判定必须能排除被检查的那条，否则它在间隙里自己判自己「在飞」
           and "self._any_run_alive(exclude_pid=existing.pid)" in sw_src
-          and "if existing.runner.is_between_nodes or self._any_run_alive(exclude_pid=existing.pid):"
+          and "if existing.local_job or existing.runner.is_between_nodes or self._any_run_alive(exclude_pid=existing.pid):"
           in sw_src)
     # is_between_nodes 的**本体**：用真的 PipelineRunner 逐相位核
     _r = pr.PipelineRunner(
@@ -850,7 +855,7 @@ A --> B --> C
           in sw_src
           and "for pr in list(self._pipelines.values()):" in sw_src)
     check("14ae 运行态按钮计数制（A 结束不注销还在跑的 B）",
-          "pr.pid, scope=('source', pr.analysis_owner)" in sw_src
+          "pr.pid, scope=pr.run_options.get('_assistant_scope', ('source', pr.analysis_owner))" in sw_src
           and "self.ai_assistant.remove_run(pr.pid)" in sw_src
           and "token = self._next_ai_token()" in sw_src
           and "self.ai_assistant.set_running(" not in sw_src)

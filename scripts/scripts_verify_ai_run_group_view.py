@@ -28,7 +28,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 from PyQt6.QtWidgets import QApplication, QWidget
 
-import ui.markdown_preview as mdp
+import ui.widgets.markdown_preview as mdp
 from core.ai_module.ai_run_group import RUN_COLORS, build_run_end_marker, build_run_marker
 
 PASSED = 0

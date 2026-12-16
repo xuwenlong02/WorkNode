@@ -21,7 +21,7 @@ from tests.test_repo_management import ManualRunner
 from ui.github_repositories import RepositoryCatalogPage
 from ui.repo_manager import RepoManagerPanel
 from ui.repository_explorer import RepositoryExplorerPage
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 
 def settle():
@@ -40,7 +40,7 @@ def main():
     destination.mkdir(parents=True, exist_ok=True)
     with patch.object(RepositoryCatalogPage, 'on_show'), \
             patch.object(RepositoryExplorerPage, 'on_show'), \
-            patch('ui.markdown_preview.MarkdownPreview', NativeDocumentPreview), \
+            patch('ui.widgets.markdown_preview.MarkdownPreview', NativeDocumentPreview), \
             patch('ui.components.ai_output_tabs.MarkdownPreview', OutputPreview):
         panel = RepoManagerPanel(main_window=Mock())
         panel.resize(1440, 1000)

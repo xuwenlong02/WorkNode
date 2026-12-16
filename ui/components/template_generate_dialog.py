@@ -5,10 +5,11 @@
 Excel 文件解析要一点时间），全部读完才能生成。点「下一步」只是定下任务清单，AI 参数和补充要求
 在页面随后弹出的「AI 协助」窗口里给；两步里任何一步取消都不发任务。
 """
+from ui.i18n import tr
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidgetItem,
     QPlainTextEdit, QPushButton, QSplitter, QVBoxLayout, QWidget,
 )
@@ -17,7 +18,7 @@ from core.documents.file_templates import CONVERSIONS, FILE_FILTER, FORMATS, Fil
 from core.documents.template_outputs import list_outputs
 from core.documents.template_tasks import TemplateJob, output_name, plan_jobs
 from core.project.product_settings import product_output_dir, save_product_settings
-from ui.components.checkable_file_list import CheckableFileList
+from ui.widgets.checkable_file_list import CheckableFileList
 from ui.work_products.document_directories import DocumentDirectoriesPicker
 from utils.async_worker import run_cpu
 
@@ -40,12 +41,12 @@ class TemplateGenerateDialog(QDialog):
         self._reading: set[str] = set()
         self._added: list[str] = []                     # 用「添加文件…」选进来的、不在模板目录里的文件
         self._jobs: tuple[TemplateJob, ...] = ()
-        self.setWindowTitle('按模板生成文件')
+        self.setWindowTitle(tr('按模板生成文件'))
         self.resize(860, 600)
         self.setMinimumSize(640, 480)
         layout = QVBoxLayout(self)
-        hint = QLabel('勾选要参考的模板文件：每个模板生成一个新文件，任务要求对这一批文件都生效。'
-                      '生成时保留原模板；生成的新文件可以在本页打开和修改。')
+        hint = QLabel(tr('勾选要参考的模板文件：每个模板生成一个新文件，任务要求对这一批文件都生效。'
+                      '生成时保留原模板；生成的新文件可以在本页打开和修改。'))
         hint.setWordWrap(True)
         layout.addWidget(hint)
 
@@ -54,15 +55,15 @@ class TemplateGenerateDialog(QDialog):
         left = QWidget()
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(0, 0, 0, 0)
-        left_layout.addWidget(QLabel('模板文件（模板目录当前层的文件；别处的用「添加文件…」选）'))
+        left_layout.addWidget(QLabel(tr('模板文件（模板目录当前层的文件；别处的用「添加文件…」选）')))
         self.file_list = CheckableFileList()
         self.file_list.checked_paths_changed.connect(self._sync_summary)
         left_layout.addWidget(self.file_list, 1)
         source_row = QHBoxLayout()
         self.directory_picker = DocumentDirectoriesPicker(scope='templates')
         source_row.addWidget(self.directory_picker)
-        self.add_button = QPushButton('添加文件…')
-        self.add_button.setToolTip('从任意位置选模板文件，不必先加进模板目录')
+        self.add_button = QPushButton(tr('添加文件…'))
+        self.add_button.setToolTip(tr('从任意位置选模板文件，不必先加进模板目录'))
         self.add_button.clicked.connect(self._add_files)
         source_row.addWidget(self.add_button, 0, Qt.AlignmentFlag.AlignTop)
         left_layout.addLayout(source_row)
@@ -71,22 +72,22 @@ class TemplateGenerateDialog(QDialog):
         right = QWidget()
         right_layout = QVBoxLayout(right)
         right_layout.setContentsMargins(8, 0, 0, 0)
-        right_layout.addWidget(QLabel('产出目录（生成的新文件放这里；是项目设置，需求 / 设计 / 产物文档也在它下面）'))
+        right_layout.addWidget(QLabel(tr('产出目录（生成的新文件放这里；是项目设置，需求 / 设计 / 产物文档也在它下面）')))
         output_row = QHBoxLayout()
         self.output_path = QLineEdit()
         self.output_path.setReadOnly(True)
         output_row.addWidget(self.output_path, 1)
-        self.output_button = QPushButton('更改…')
+        self.output_button = QPushButton(tr('更改…'))
         self.output_button.clicked.connect(self._choose_output)
         output_row.addWidget(self.output_button)
         right_layout.addLayout(output_row)
-        right_layout.addWidget(QLabel('将生成的文件'))
-        self.summary = QLabel('还没有勾选模板。')
+        right_layout.addWidget(QLabel(tr('将生成的文件')))
+        self.summary = QLabel(tr('还没有勾选模板。'))
         self.summary.setObjectName('mutedText')
         self.summary.setWordWrap(True)
         self.summary.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         right_layout.addWidget(self.summary, 1)
-        right_layout.addWidget(QLabel('任务要求（这一批文件共用；也可以稍后在 AI 协助窗口里补充）'))
+        right_layout.addWidget(QLabel(tr('任务要求（这一批文件共用；也可以稍后在 AI 协助窗口里补充）')))
         self.instructions = QPlainTextEdit()
         self.instructions.setMinimumHeight(120)
         right_layout.addWidget(self.instructions, 1)
@@ -99,8 +100,8 @@ class TemplateGenerateDialog(QDialog):
         body.setStretchFactor(1, 1)
 
         buttons = QDialogButtonBox()
-        self.generate_button = buttons.addButton('下一步：AI 生成', QDialogButtonBox.ButtonRole.AcceptRole)
-        buttons.addButton('取消', QDialogButtonBox.ButtonRole.RejectRole)
+        self.generate_button = buttons.addButton(tr('下一步：AI 生成'), QDialogButtonBox.ButtonRole.AcceptRole)
+        buttons.addButton(tr('取消'), QDialogButtonBox.ButtonRole.RejectRole)
         buttons.accepted.connect(self._accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -134,7 +135,7 @@ class TemplateGenerateDialog(QDialog):
         self._sync_summary()
 
     def _add_files(self):
-        paths, _filter = QFileDialog.getOpenFileNames(self, '选择模板文件', self.project_dir, FILE_FILTER)
+        paths, _filter = QFileDialog.getOpenFileNames(self, tr('选择模板文件'), self.project_dir, FILE_FILTER)
         self._added += [path for path in paths if path not in self._added]
         self.reload()
         self.file_list.set_checked_paths([*self.file_list.checked_paths(), *paths])
@@ -168,7 +169,7 @@ class TemplateGenerateDialog(QDialog):
                 lines.append(f'{Path(path).name}　读取失败：{self._errors[path]}')
             else:
                 lines.append(f'{Path(path).name}　{READING}')
-        self.summary.setText('\n'.join(lines) if lines else '还没有勾选模板。')
+        self.summary.setText('\n'.join(lines) if lines else tr('还没有勾选模板。'))
         ready = bool(checked) and all(path in self._templates for path in checked)
         self.generate_button.setEnabled(ready)
         self.generate_button.setToolTip(
@@ -180,7 +181,7 @@ class TemplateGenerateDialog(QDialog):
         self.output_path.setToolTip(self.output_path.text())   # 路径太长时输入框只看得到末尾，完整的放悬浮提示
 
     def _choose_output(self):
-        path = QFileDialog.getExistingDirectory(self, '选择产出目录', product_output_dir(self.project_dir))
+        path = QFileDialog.getExistingDirectory(self, tr('选择产出目录'), product_output_dir(self.project_dir))
         if not path:
             return
         try:

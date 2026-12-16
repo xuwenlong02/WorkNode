@@ -1,11 +1,12 @@
 """Filesystem operations shared across local-file surfaces; no view ownership."""
+from ui.i18n import tr
 import os
 from pathlib import Path
 import shutil
 import subprocess
 
 from PyQt6.QtCore import QObject, QMimeData, QUrl, pyqtSignal
-from PyQt6.QtWidgets import QApplication, QInputDialog, QMessageBox
+from ui.widgets.qt import QApplication, QInputDialog, QMessageBox
 
 _MIME = 'application/x-worknode-file-operation'
 
@@ -55,7 +56,7 @@ class LocalPathActions(QObject):
 
     def _create(self, directory, folder=False):
         title = '新建文件夹' if folder else '新建文件'
-        name, ok = QInputDialog.getText(self.parent(), title, '请输入名称：')
+        name, ok = QInputDialog.getText(self.parent(), title, tr('请输入名称：'))
         if not ok or not name:
             return
         try:
@@ -138,7 +139,7 @@ class LocalPathActions(QObject):
         QApplication.clipboard().setText(value)
 
     def _rename_item(self, path):
-        name, ok = QInputDialog.getText(self.parent(), '重命名', '新名称:', text=os.path.basename(path))
+        name, ok = QInputDialog.getText(self.parent(), tr('重命名'), tr('新名称:'), text=os.path.basename(path))
         if not ok or not name or name == os.path.basename(path):
             return
         try:
@@ -151,7 +152,7 @@ class LocalPathActions(QObject):
             self._error('重命名失败', error)
 
     def _delete_item(self, path):
-        reply = QMessageBox.question(self.parent(), '确认删除',
+        reply = QMessageBox.question(self.parent(), tr('确认删除'),
             f'确定要删除 {os.path.basename(path)} 吗？\n此操作不可撤销！',
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
         if reply != QMessageBox.StandardButton.Yes:

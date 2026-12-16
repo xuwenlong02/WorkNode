@@ -73,7 +73,7 @@ def ts_date(ts: str) -> str:
     return ts[:10] if len(ts) >= 10 else ""
 
 
-def relative_time(ts: str, now: datetime | None = None) -> str:
+def relative_time(ts: str, now: datetime | None = None, *, translate=str) -> str:
     """时间戳 → 相对时间文案（卡片「最近更新 X前」行）。
 
     空/解析不了 → ``—``；<60s ``刚刚``；<60min ``N分钟前``；<24h ``N小时前``；
@@ -89,13 +89,13 @@ def relative_time(ts: str, now: datetime | None = None) -> str:
     ref = now or datetime.now()
     seconds = (ref - t).total_seconds()
     if seconds < 60:  # 负数（时钟偏差/未来时间）也当「刚刚」
-        return "刚刚"
+        return translate("刚刚")
     if seconds < 3600:
-        return f"{int(seconds // 60)}分钟前"
+        return translate("{n}分钟前").format(n=int(seconds // 60))
     if seconds < 86400:
-        return f"{int(seconds // 3600)}小时前"
+        return translate("{n}小时前").format(n=int(seconds // 3600))
     if seconds < 30 * 86400:
-        return f"{int(seconds // 86400)}天前"
+        return translate("{n}天前").format(n=int(seconds // 86400))
     return ts_date(ts) or "—"
 
 

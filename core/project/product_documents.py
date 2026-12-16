@@ -8,6 +8,8 @@
 清单里看到它们（只作参考），新生成的内容一律写进产出目录。
 """
 import os
+import re
+from pathlib import Path
 from dataclasses import dataclass
 
 from core.documents.editable_documents import is_editable_document, scan_editable_documents
@@ -29,8 +31,25 @@ class ProductDocument:
     heading: str = ''
 
 
-__all__ = ['KIND_SUBDIRS', 'ProductDocument', 'legacy_documents_dir', 'listing_directories',
+__all__ = ['create_markdown_document', 'KIND_SUBDIRS', 'ProductDocument', 'legacy_documents_dir', 'listing_directories',
            'markdown_outputs', 'product_documents_dir', 'product_output_dir', 'list_product_documents']
+
+
+def create_markdown_document(directory, title, markdown):
+    """Write a new product without overwriting an existing document of the same name."""
+    base = re.sub(r'[^\w一-鿿-]+', '-', title or '').strip('-')[:120] or '未命名'
+    folder = Path(directory)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f'{base}.md'
+    suffix = 1
+    while True:
+        try:
+            with path.open('x', encoding='utf-8', newline='') as stream:
+                stream.write(markdown)
+            return str(path)
+        except FileExistsError:
+            suffix += 1
+            path = folder / f'{base}-{suffix}.md'
 
 
 def product_documents_dir(project_dir: str, kind: str = "") -> str:
@@ -46,7 +65,8 @@ def legacy_documents_dir(project_dir: str, kind: str) -> str:
 
 def _has_files(directory: str) -> bool:
     try:
-        return any(entry.is_file() for entry in os.scandir(directory))
+        with os.scandir(directory) as entries:
+            return any(entry.is_file() for entry in entries)
     except OSError:
         return False
 

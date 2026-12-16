@@ -160,7 +160,7 @@ class ImagePasteController(QObject):
             else:
                 clipboard = self._clipboard
                 if clipboard is None:
-                    from PyQt6.QtWidgets import QApplication
+                    from ui.widgets.qt import QApplication
                     clipboard = QApplication.clipboard()
                 items, note = collect(clipboard.mimeData(), document)
             if not items:
@@ -174,6 +174,6 @@ class ImagePasteController(QObject):
 
     def _fail(self, reason: str) -> None:
         logging.getLogger(__name__).warning('image paste skipped: %s', reason)
-        from PyQt6.QtWidgets import QApplication
+        from ui.widgets.qt import QApplication
         QApplication.beep()
         self._preview.setToolTip('图片未插入：' + (reason or '未知原因'))

@@ -19,7 +19,7 @@ QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 from core.ai_module.specification import parse_specification
 from ui.components.specification_card import SpecificationCard
 from ui.floating_ai_window import FloatingAIWindow
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 SAMPLE = '''{"items":[
 {"requirement":"在概要与开发设计页列出当前项目根目录文档","acceptance":"切换项目后只显示对应项目文件，不包含子目录"},

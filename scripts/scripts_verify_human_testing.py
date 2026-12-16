@@ -23,7 +23,7 @@ from core.bridge.ask_user import AskUserBridge
 from core.ai_module.mcp.user_tool import make_confirm_payload
 from core.testing.test_evidence import replay_prompt
 from core.ai_module import pending_questions as pq
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.pending_questions_window import PendingQuestionsWindow
 
 
@@ -207,7 +207,7 @@ class HumanTesting(unittest.TestCase):
 
     def test_gallery_javascript_navigation(self):
         if not shutil.which('node'): self.skipTest('Node unavailable')
-        tree = ast.parse(Path('ui/markdown_preview.py').read_text(encoding='utf-8'))
+        tree = ast.parse(Path('ui/widgets/markdown_preview.py').read_text(encoding='utf-8'))
         template = next(n.value for n in ast.walk(tree) if isinstance(n, ast.Constant)
                         and isinstance(n.value, str) and 'function wbTestStep' in n.value)
         js = re.search(r'function wbTestStep.*?\n        }', template, re.S).group()

@@ -15,14 +15,13 @@ module.exports = async function verifyBranches(page, document, screenshot, workP
       arrowDistance:Math.hypot(tip.x-end.x,tip.y-end.y),inside:box.x>=0 && box.y>=0 &&
         box.x+box.width<=svg.width.baseVal.value+1 && box.y+box.height<=svg.height.baseVal.value+1};
   }));
-  const assertSeparate = async (direction,hub,inCount=2,outCount=3) => {
+  const assertShared = async (direction,hub,inCount=2,outCount=3) => {
     const paths = await branchEndpoints();
-    const cross=['TD','TB','BT'].includes(direction)?'x':'y';
     for(const [end,key,count] of [['to','end',inCount],['from','start',outCount]]) {
-      const points=paths.filter(path=>path[end]===hub).map(path=>path[key][cross]).sort((a,b)=>a-b);
+      const points=paths.filter(path=>path[end]===hub).map(path=>path[key]);
       assert.equal(points.length,count,JSON.stringify({direction,end,paths,notice:await page.locator('.routing-notice').allTextContents()}));
-      for(let i=1;i<points.length;i++) assert(points[i]-points[i-1]>3,
-        'connections must use distinct attachment points: '+JSON.stringify({direction,end,points}));
+      for(const p of points) assert(Math.hypot(p.x-points[0].x,p.y-points[0].y)<.1,
+        'all arrows at one port must share its centre: '+JSON.stringify({direction,end,points}));
     }
     assert(paths.every(path=>path.arrowDistance<.1 && path.inside),'arrow tips must align with each individual curve: '+JSON.stringify(paths));
     await assertNoNodeIntersections(page,false,true);
@@ -35,7 +34,7 @@ module.exports = async function verifyBranches(page, document, screenshot, workP
       const center=cross==='y'?box.y+box.height/2:box.x+box.width/2;
       const arrows=[...document.querySelectorAll(workPage?'.flow-edge':'.flow-route-arrow')];
       let error=0;
-      for(const [key,end] of [['flowSource',0],['flowTarget',6]]) {
+      for(const [key,end] of [['flowSource',6],['flowTarget',0]]) {
         const samples=arrows.filter(arrow=>arrow.dataset[key]===hub).map(arrow=>{
           const path=workPage?arrow:arrow.parentElement.querySelector('path:first-child');
           return [0,.1,.25,.5,.75,.9,1].map(t=>path.getPointAtLength(path.getTotalLength()*t).matrixTransform(path.getScreenCTM()));
@@ -66,7 +65,7 @@ module.exports = async function verifyBranches(page, document, screenshot, workP
   const hub = document.nodes.find(node=>node.data.name==='汇总').id;
   assert.equal(original.filter(edge=>edge.targetNodeID===hub).length,2);
   assert.equal(original.filter(edge=>edge.sourceNodeID===hub).length,3);
-  await assertSeparate('LR',hub);
+  await assertShared('LR',hub);
   await assertSymmetry('LR');
   assert.equal(await page.locator('.flow-node-circle').first().evaluate(e=>getComputedStyle(e).width),'48px');
   await page.locator('.connection-disclosure summary').click();
@@ -84,13 +83,13 @@ module.exports = async function verifyBranches(page, document, screenshot, workP
   assert.equal(changed.edges.filter(e=>e.sourceNodeID==='node-0').length,2);
   assert.equal(changed.edges.filter(e=>e.sourceNodeID===hub).length,3);
   await paint();
-  await assertSeparate('LR','node-0',0,2);
-  await assertSeparate('LR','node-5',2,0);
+  await assertShared('LR','node-0',0,2);
+  await assertShared('LR','node-5',2,0);
   await page.getByRole('button',{name:'撤销',exact:true}).click();
   await page.waitForFunction(()=>window.worknodeFlowchart.snapshot().edges.length===5);
   await paint();
-  await assertSeparate('LR','node-0',0,1);
-  await assertSeparate('LR','node-5',1,0);
+  await assertShared('LR','node-0',0,1);
+  await assertShared('LR','node-5',1,0);
   await page.getByLabel('前置节点',{exact:true}).selectOption(hub);
   await page.getByLabel('后续节点',{exact:true}).selectOption('node-0');
   await page.getByRole('button',{name:'添加连线',exact:true}).click();
@@ -119,10 +118,10 @@ module.exports = async function verifyBranches(page, document, screenshot, workP
       await page.getByRole('button',{name:'撤销',exact:true}).click();
       assert.equal((await snapshot()).direction,'LR');
       assert.equal(await page.getByLabel('布局方向',{exact:true}).inputValue(),'LR');
-      await paint();await assertSeparate('LR',hub);
+      await paint();await assertShared('LR',hub);
       await page.getByRole('button',{name:'重做',exact:true}).click();
       assert.equal((await snapshot()).direction,'TD');
-      await paint();await assertSeparate('TD',hub);
+      await paint();await assertShared('TD',hub);
     }
     assert.equal(graph.direction,direction);
     assert.deepEqual(graph.edges,original);
@@ -130,7 +129,7 @@ module.exports = async function verifyBranches(page, document, screenshot, workP
     for (const edge of graph.edges) assert(sign*(byId.get(edge.targetNodeID)[key]-byId.get(edge.sourceNodeID)[key])>0,JSON.stringify({direction,graph}));
     const paths = await edges().evaluateAll(paths=>paths.map(path=>path.getAttribute('d')));
     assert.equal(new Set(paths).size,5,'branch paths must remain separate in '+direction);
-    await assertSeparate(direction,hub);
+    await assertShared(direction,hub);
     await assertSymmetry(direction);
     const boxes = await page.locator('.node-content').evaluateAll(nodes=>nodes.map(node=>{
       const circle=node.querySelector('.flow-node-circle').getBoundingClientRect(), label=node.querySelector('.flow-node-title').getBoundingClientRect();
@@ -160,8 +159,8 @@ module.exports = async function verifyBranches(page, document, screenshot, workP
         const start=path.getPointAtLength(0),end=path.getPointAtLength(path.getTotalLength());
         return {start:[start.x,start.y],end:[end.x,end.y]};
       }));
-      assert.equal(new Set(tips.slice(0,2).map(tip=>tip.end.join(','))).size,2);
-      assert.equal(new Set(tips.slice(2).map(tip=>tip.start.join(','))).size,3);
+      assert.equal(new Set(tips.slice(0,2).map(tip=>tip.end.join(','))).size,1);
+      assert.equal(new Set(tips.slice(2).map(tip=>tip.start.join(','))).size,1);
       await assertNoNodeIntersections(workPage,true,true);
       await assertSymmetry('LR',workPage,true);
       if(screenshot) await workPage.locator('.flow-graph').screenshot({path:screenshot.replace(/\.png$/,'-branches-work-page.png')});
@@ -192,8 +191,8 @@ module.exports = async function verifyBranches(page, document, screenshot, workP
     await page.getByLabel('布局方向',{exact:true}).selectOption(direction);
     if(direction==='LR') await page.getByRole('button',{name:'自动布局',exact:true}).click();
     await paint();
-    for(const node of dense.nodes.slice(0,3)) await assertSeparate(direction,node.id,0,3);
-    for(const node of dense.nodes.slice(3)) await assertSeparate(direction,node.id,3,0);
+    for(const node of dense.nodes.slice(0,3)) await assertShared(direction,node.id,0,3);
+    for(const node of dense.nodes.slice(3)) await assertShared(direction,node.id,3,0);
     assert.equal((await snapshot()).edges.length,9);
     if(screenshot && ['LR','TD'].includes(direction)) await page.screenshot({path:screenshot.replace(/\.png$/,'-many-to-many-'+direction+'.png'),fullPage:true});
   }
@@ -207,7 +206,7 @@ module.exports = async function verifyBranches(page, document, screenshot, workP
     const [a,b,c]=skip.nodes.map(node=>node.id);
     skip.edges=[[a,b],[b,c],[a,c]].map(([sourceNodeID,targetNodeID])=>({sourceNodeID,targetNodeID,data:{style:'-->'}}));
     await load('workflow',skip);
-    await assertSeparate(direction,a,0,2);await assertSeparate(direction,c,2,0);
+    await assertShared(direction,a,0,2);await assertShared(direction,c,2,0);
     await assertNoNodeIntersections(page);
     if(screenshot) await page.screenshot({path:screenshot.replace(/\.png$/,'-skip-'+direction+'.png'),fullPage:true});
   }
@@ -259,6 +258,6 @@ module.exports = async function verifyBranches(page, document, screenshot, workP
       if(screenshot) await workPage.locator('.flow-graph').screenshot({path:screenshot.replace(/\.png$/,'-skip-work-page.png')});
     } finally {await workPage.close();}
   }
-  console.log('PASS: separate fan-in/out attachment points and arrowheads; automatic direction changes, undo/redo, cycle rejection and compact layouts in five directions');
+  console.log('PASS: shared fan-in/out ports and aligned arrowheads; automatic direction changes, undo/redo, cycle rejection and compact layouts in five directions');
   console.log('PASS: libavoid paths avoid every circle and label; collinear skip edges and unrelated moving obstacles; shared work-page routing');
 };

@@ -1,6 +1,7 @@
 """Lazy device terminal sessions, isolated by project and selected transport."""
+from ui.i18n import tr
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QPushButton,QLabel,QStackedWidget
+from ui.widgets.qt import QWidget,QVBoxLayout,QHBoxLayout,QPushButton,QLabel,QStackedWidget
 
 
 def _terminal(service,device,owner,parent):
@@ -22,19 +23,19 @@ class DeviceTerminalPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4,4,4,4)
         row = QHBoxLayout()
-        self.toggle = QPushButton('连接终端')
+        self.toggle = QPushButton(tr('连接终端'))
         self.toggle.clicked.connect(self.toggle_terminal)
         row.addWidget(self.toggle)
-        clear = QPushButton('清屏')
+        clear = QPushButton(tr('清屏'))
         clear.clicked.connect(self.clear)
         row.addWidget(clear)
         layout.addLayout(row)
         self.stack = QStackedWidget()
-        self.empty = QLabel('选择已授权设备后连接终端。支持持续 shell、历史、补全和 Ctrl+C。')
+        self.empty = QLabel(tr('选择已授权设备后连接终端。支持持续 shell、历史、补全和 Ctrl+C。'))
         self.empty.setWordWrap(True)
         self.stack.addWidget(self.empty)
         layout.addWidget(self.stack,1)
-        self.status = QLabel('终端会话按项目和设备分别保留。')
+        self.status = QLabel(tr('终端会话按项目和设备分别保留。'))
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.status)
@@ -48,12 +49,12 @@ class DeviceTerminalPanel(QWidget):
         self.device,self.owner = device,str(owner or 'device-manager')
         terminal = self.terminals.get(self.key)
         self.stack.setCurrentWidget(terminal or self.empty)
-        self.status.setText(('设备：'+device.serial+' · '+self.owner) if device else '请选择已授权设备')
+        self.status.setText(('设备：'+device.serial+' · '+self.owner) if device else tr('请选择已授权设备'))
         self._update()
 
     def _update(self):
         state = self._states.get(self.key,'stopped')
-        self.toggle.setText('断开终端' if state in ('connecting','connected') else '连接终端')
+        self.toggle.setText(tr('断开终端') if state in ('connecting','connected') else tr('连接终端'))
         self.toggle.setEnabled(not self._closed and bool(self.device and self.device.state == 'device'))
 
     def _state_changed(self,key,state):

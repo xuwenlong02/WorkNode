@@ -24,6 +24,7 @@ import re
 import urllib.parse
 
 from core.markdown.rendering import markdown_to_html
+from core.markdown.resources import check_document_resource
 from core.md_plugins.exec_fences import (
     EXEC_TERMINAL_ALIASES,
     extract_exec_fences,
@@ -168,6 +169,7 @@ def build_output_html(filepath: str, project_path: str = "", title: str = "") ->
         abs_path = os.path.join(project_path, filepath)
     if os.path.exists(abs_path):
         try:
+            check_document_resource(abs_path)
             with open(abs_path, "r", encoding="utf-8") as f:
                 content = f.read()
             filepath = abs_path
@@ -496,7 +498,15 @@ def _flow_edge_style_class(style: str) -> str:
 
 def _flow_badges(node) -> list[str]:
     """节点徽章（本地执行 / 提交 AI）。"""
+    from .node_execution import node_execution
+    try:
+        execution = node_execution(node.body)
+    except ValueError as error:
+        return [f'<span class="flow-badge">{_esc(str(error))}</span>']
     badges: list[str] = []
+    if execution.kind != 'ai':
+        label = '用户 · 手动确认' if execution.kind == 'user' else '脚本 · ' + execution.terminal
+        return [f'<span class="flow-badge flow-badge-local">{label}</span>']
     if node.is_local:
         badges.append('<span class="flow-badge flow-badge-local">💻 本地执行</span>')
     if node.submitted:
@@ -523,7 +533,22 @@ def _flow_node_body(node, ctx: PluginContext | None) -> str:
     节点图上只显示名称，故这里给的是 ``node.description``（冒号之后的全部内容），
     **不是** ``node.detail``（那个把首行切出去当标题了，用在这里会丢描述首行）。
     """
-    return _body_html(node.description, ctx)
+    from .node_execution import node_execution
+    try:
+        execution = node_execution(node.description)
+    except ValueError as error:
+        return _esc(str(error))
+    params = execution.parameters
+    rows = []
+    for item in params.get('inputs', ()):
+        value = item['source'] + '.' + item['output'] if 'source' in item else item['value']
+        rows.append(f'输入 · {item["name"]} ← {value}')
+    if params.get('outputs'):
+        rows.append('输出 · ' + '、'.join(params['outputs']))
+    meta = ''.join('<div class="flow-meta-item">' + _esc(row) + '</div>' for row in rows)
+    if execution.kind == 'script':
+        return meta + '<pre><code>' + _esc(execution.body) + '</code></pre>'
+    return meta + _body_html(execution.body, ctx)
 
 
 def _instance_status_attrs(ctx: PluginContext | None, status: str) -> str:
@@ -941,7 +966,7 @@ def render_flowchart(content: str, ctx: PluginContext) -> str:
             for node in chart.nodes:
                 node.status = node_status(ctx, node.id)
         return build_flow_call_site_html(chart, None, ctx, name, '',
-            body_renderer=(lambda node: render_children(ctx, node.id)) if ctx.instance_plan else None)
+            body_renderer=(lambda node: render_children(ctx, node.id) or _flow_node_body(node, ctx)) if ctx.instance_plan else None)
     return build_flow_definition_html(chart, ctx)
 
 
@@ -1016,6 +1041,7 @@ def render_lesson(content: str, ctx: PluginContext) -> str:
     if not os.path.isfile(file_path):
         return f"\n> [⚠️ 找不到 LESSON 文件: {file_path}（{LESSON_ENTRY_HINT}）]\n"
     try:
+        check_document_resource(file_path)
         with open(file_path, "r", encoding="utf-8") as f:
             content_md = f.read()
     except Exception as e:  # noqa: BLE001

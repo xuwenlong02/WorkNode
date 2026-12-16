@@ -54,7 +54,7 @@ class LoopReferenceUITests(unittest.TestCase):
         saved = []
         dialog = PluginEditDialog(raw, saved.append)
         self.addCleanup(dialog.close)
-        self.assertIsInstance(dialog.inputs['items'], QPlainTextEdit)
+        self.assertEqual(dialog.inputs['items'].toPlainText(), 'repo-a\nrepo-b')
         self.assertEqual(dialog.updated_source(), raw)
         dialog.inputs['items'].setPlainText('repo-c\nrepo-d\nrepo-e')
         dialog.inputs['concurrency'].setText('0')

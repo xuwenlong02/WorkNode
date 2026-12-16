@@ -3,7 +3,7 @@ import math
 
 from PyQt6.QtCore import Qt, QRectF, QPointF, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import QWidget, QToolTip
+from ui.widgets.qt import QWidget, QToolTip
 
 
 class ProfilerTimeline(QWidget):

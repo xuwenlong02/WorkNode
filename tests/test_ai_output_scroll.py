@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 from PyQt6.QtWidgets import QApplication
 from ui.components.ai_output_tabs import AIOutputTabs, _AIOutputPreview
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 
 
 class AIOutputScrollTests(unittest.TestCase):

@@ -876,7 +876,7 @@ class HttpTests(unittest.TestCase):
 class HostWiringTests(unittest.TestCase):
     def test_preview_registers_the_executor_and_styles_the_block(self):
         import inspect
-        from ui import markdown_preview
+        from ui.widgets import markdown_preview
         self.assertEqual(WEB_EXECUTOR, EXECUTOR)
         source = inspect.getsource(markdown_preview.MarkdownPreview)
         self.assertIn('self._exec_runner.register_executor(WEB_EXECUTOR, execute_web)', source)
@@ -887,7 +887,7 @@ class HostWiringTests(unittest.TestCase):
             self.assertIn(selector, page, selector)
 
     def test_outcome_reaches_the_result_before_the_finish(self):
-        from ui.markdown_preview import MarkdownPreview
+        from ui.widgets.markdown_preview import MarkdownPreview
         view = MarkdownPreview.__new__(MarkdownPreview)
         runner = Recorder()
         view._exec_runner, view._code_blocks = runner, web_blocks()

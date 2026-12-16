@@ -7,7 +7,7 @@
 import os
 import json
 
-from PyQt6.QtWidgets import QWidget, QVBoxLayout
+from ui.widgets.qt import QWidget, QVBoxLayout
 from PyQt6.QtCore import QEvent, pyqtSignal, Qt
 
 # 导入 qtmonaco
@@ -55,7 +55,7 @@ class EditorWidget(QWidget):
         self._monaco.installEventFilter(self)
 
     def _install_menu_icons(self):
-        from ui.components.menu_icons import monaco_menu_icons_script
+        from ui.widgets.menu_icons import monaco_menu_icons_script
         self._monaco.page().runJavaScript(monaco_menu_icons_script())
 
     def eventFilter(self, obj, event) -> bool:

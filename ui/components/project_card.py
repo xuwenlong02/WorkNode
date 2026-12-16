@@ -29,9 +29,10 @@
 ``open_project_requested``）。
 """
 
+from ui.i18n import bind, tr
 from PyQt6.QtCore import QPoint, Qt, pyqtSignal
 from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
@@ -43,7 +44,7 @@ from PyQt6.QtWidgets import (
 )
 
 from core.project.project_stats import ProjectStats, humanize_tokens, project_status, relative_time
-from ui.theme import project_icon_stylesheet
+from ui.widgets.theme import project_icon_stylesheet
 
 # 卡片固定尺寸（Picker 的 gridSize / item sizeHint 用同构常量，见
 # ui/project_picker.py）：
@@ -158,18 +159,14 @@ class ProjectCard(QWidget):
         body.addWidget(self._progress_row)
 
         # ④ 统计行（token / 会话 / 运行；muted 小字，数字退到背景层）
-        self._nums = QLabel(
-            f"💰 {humanize_tokens(stats.total_tokens)} tokens"
-            f" · 🧵 会话 {stats.sessions}"
-            f" · ▶ 运行 {stats.runs}"
-        )
+        self._nums = QLabel()
         self._nums.setObjectName("projectCardStats")
         footer = QHBoxLayout()
         footer.addWidget(self._nums, 1)
         self._subprojects_button = QToolButton()
         self._subprojects_button.setObjectName("projectSubprojects")
         self._subprojects_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._subprojects_button.setToolTip("直接打开子项目，无需先进入主项目")
+        bind(self._subprojects_button, "直接打开子项目，无需先进入主项目", 'toolTip')
         self._subprojects_button.clicked.connect(self._request_subprojects)
         footer.addWidget(self._subprojects_button)
         body.addLayout(footer)
@@ -180,7 +177,7 @@ class ProjectCard(QWidget):
         self.update_state(stats, running)
 
     def set_subproject_count(self, count: int, *, failed: bool = False) -> None:
-        self._subprojects_button.setText(f"子项目（{count}） ▾" if not failed else "子项目（读取失败） ▾")
+        self._subprojects_button.setText(tr("子项目（{n}） ▾").format(n=count) if not failed else tr("子项目（读取失败） ▾"))
         self._subprojects_button.setVisible(count > 0 or failed)
 
     def _request_subprojects(self) -> None:
@@ -194,7 +191,7 @@ class ProjectCard(QWidget):
         QSS 的 ``[st="…"]`` 属性选择器，属性变了要 unpolish/polish 才重染。
         """
         st = project_status(stats, running)
-        self._badge.setText(BADGE_TEXT[st])
+        self._badge.setText(tr(BADGE_TEXT[st]))
         self._badge.setProperty("st", BADGE_ST[st])
         self._badge.style().unpolish(self._badge)
         self._badge.style().polish(self._badge)
@@ -207,12 +204,12 @@ class ProjectCard(QWidget):
 
         # usage 落盘与 last_run 落盘同为定长时间串，字典序即时间序
         latest = max(filter(None, (stats.last_ts, stats.last_run_ts)), default="")
-        self._time.setText(f"最近更新 {relative_time(latest)}")
+        self._time.setText(tr("最近更新 {time}").format(time=relative_time(latest, translate=tr)))
 
         self._nums.setText(
             f"💰 {humanize_tokens(stats.total_tokens)} tokens"
-            f" · 🧵 会话 {stats.sessions}"
-            f" · ▶ 运行 {stats.runs}"
+            f" · 🧵 {tr('会话')} {stats.sessions}"
+            f" · ▶ {tr('运行')} {stats.runs}"
         )
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802（Qt 命名）

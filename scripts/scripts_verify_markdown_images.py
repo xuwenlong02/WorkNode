@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from PyQt6.QtCore import QEventLoop, QTimer, QEvent
 from PyQt6.QtGui import QImage, QColor
 from PyQt6.QtWidgets import QApplication

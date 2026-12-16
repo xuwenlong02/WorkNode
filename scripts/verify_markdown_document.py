@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ui.markdown_preview import MarkdownPreview, _read_asset
+from ui.widgets.markdown_preview import MarkdownPreview, _read_asset
 
 
 def fixture(source, url):
@@ -17,7 +17,7 @@ def fixture(source, url):
     preview._standard_document = True
     preview._document_url = url
     rendered = preview._markdown_to_html(source)
-    module = ast.parse((ROOT / 'ui/markdown_preview.py').read_text(encoding='utf-8'))
+    module = ast.parse((ROOT / 'ui/widgets/markdown_preview.py').read_text(encoding='utf-8'))
     template = next(node.value for node in ast.walk(module)
         if isinstance(node, ast.Constant) and isinstance(node.value, str)
         and node.value.startswith('<!DOCTYPE html>') and '@@INLINE_EDIT_JS@@' in node.value)

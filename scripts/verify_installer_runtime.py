@@ -30,7 +30,7 @@ def smoke(directory,output):
     font=Path('C:/Windows/Fonts/msyh.ttc')
     if font.is_file():QFontDatabase.addApplicationFont(str(font))
     app.setFont(QFont('Microsoft YaHei',10))
-    from ui.theme import apply_theme
+    from ui.widgets.theme import apply_theme
     apply_theme(app,'light',persist=False)
     window=MainWindow()
     window.show()

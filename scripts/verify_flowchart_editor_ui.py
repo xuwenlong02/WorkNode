@@ -97,7 +97,7 @@ def main():
         families = QFontDatabase.applicationFontFamilies(font_id)
         if families:
             app.setFont(QFont(families[0], 10))
-    from ui.theme import apply_theme
+    from ui.widgets.theme import apply_theme
     apply_theme(app,args.theme,persist=False)
     app.setQuitOnLastWindowClosed(False)
     saved=[]
@@ -179,7 +179,7 @@ def main():
                     result['selections'] += 1
                     return
             timer.stop()
-            from ui.theme import THEMES
+            from ui.widgets.theme import THEMES
             from PyQt6.QtGui import QColor
             assert layout['theme']['background'] == THEMES[args.theme].window_bg, layout['theme']
             panel = QColor(THEMES[args.theme].panel_bg)

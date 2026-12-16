@@ -1,4 +1,4 @@
-"""验证：主题引擎 ui.theme（可切换、不随系统）。
+"""验证：主题引擎 ui.widgets.theme（可切换、不随系统）。
 
 覆盖（不实例化真 QApplication / 真 WebEngine）：
 1. 两套主题 token 完整、值正确（light/dark）
@@ -24,7 +24,7 @@ cs.SETTINGS_FILE = os.path.join(_tmp, "settings.json")
 from PyQt6.QtGui import QPalette
 
 from models.data_models import AppSettings
-from ui import theme
+from ui.widgets import theme
 
 
 # ── 1. token 完整性 ──

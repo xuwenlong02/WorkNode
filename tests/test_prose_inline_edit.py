@@ -13,7 +13,7 @@ from unittest.mock import patch
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from tests.test_plugin_common_menu import HtmlTree
 
-import ui.markdown_preview as preview_module
+import ui.widgets.markdown_preview as preview_module
 from core.markdown.prose import add_prose_gaps, prose_gap_value, prose_spans
 from core.markdown.prose_patch import plan_prose_patch
 from ui.components.schedule_editor import ScheduleEditor
@@ -543,16 +543,10 @@ def write_browser_fixture(path):
     context_start = template.index('        function wbScrollAnchor(')
     context_end = template.index('        function onTaskStatusChange(', context_start)
     script = (template[context_start:context_end].replace('@@PREVIEW_CONTEXT_MENU_JS@@', preview_module._read_asset('preview_context_menu.js'))
-              + preview_module._read_asset('prose_selection.js')
-              + '\n' + preview_module._read_asset('marked.min.js')
-              + '\n' + preview_module._read_asset('prose_model.js')
-              + '\n' + preview_module._read_asset('prose_boundary.js')
-              + '\n' + preview_module._read_asset('prose_input.js')
-              + '\n' + preview_module._read_asset('prose_editor.js')
+              + preview_module._prose_editor_js()
               + '\n' + preview_module._read_asset('document_links.js')
               + '\n' + preview_module._read_asset('plugin_actions.js')
-              + '\n' + preview_module._read_asset('inline_edit.js')
-              + '\n' + preview_module._read_asset('image_paste.js'))
+              + '\n' + preview_module._read_asset('inline_edit.js'))
     css = re.sub(r'@@[A-Z_]+@@', '', '\n'.join(re.findall(r'<style>(.*?)</style>', template, re.DOTALL)))
     css = (preview_module._read_asset('github-markdown.min.css')
            + preview_module._read_asset('highlight-github.min.css')

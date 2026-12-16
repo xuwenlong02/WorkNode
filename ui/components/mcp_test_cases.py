@@ -1,8 +1,9 @@
 """Multiple editable test cards per operation, using the shared parameter editor."""
+from ui.i18n import tr
 from copy import deepcopy
 
 from PyQt6.QtCore import Qt,pyqtSignal
-from PyQt6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,
+from ui.widgets.qt import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,
                             QLineEdit,QPlainTextEdit,QScrollArea,QGroupBox)
 from .mcp_parameter_form import ParameterEditor
 from core.mcp_testing.schema import resolve,control_schema,parameter_help
@@ -19,18 +20,18 @@ class TestCaseCard(QGroupBox):
         layout = QVBoxLayout(self)
         heading = QHBoxLayout()
         self.title = QLineEdit(case['title'])
-        self.title.setAccessibleName('测试用例标题')
+        self.title.setAccessibleName(tr('测试用例标题'))
         heading.addWidget(self.title,1)
-        self.run_button = QPushButton('接口测试')
+        self.run_button = QPushButton(tr('接口测试'))
         self.run_button.setObjectName('runGeneratedCase')
         self.run_button.clicked.connect(lambda:self.run_requested.emit(case['id']))
         heading.addWidget(self.run_button)
-        remove = QPushButton('删除')
+        remove = QPushButton(tr('删除'))
         remove.clicked.connect(lambda:self.remove_requested.emit(case['id']))
         heading.addWidget(remove)
         layout.addLayout(heading)
         pending = case.get('needs_input',[])
-        self.status = QLabel('待补实际参数：'+', '.join(pending) if pending else '待测试')
+        self.status = QLabel('待补实际参数：'+', '.join(pending) if pending else tr('待测试'))
         if case.get('validation_errors') and not pending:
             self.status.setText('请检查参数：'+'；'.join(case['validation_errors'])[:1000])
         self.status.setTextFormat(Qt.TextFormat.PlainText)
@@ -43,14 +44,14 @@ class TestCaseCard(QGroupBox):
                     bool(case.get('parameter_notes',{}).get(name)) for name,prop in fields.items())
         self.editor.setFixedHeight(min(420,max(220,70+len(fields)*36+lines*18)))
         self.editor.set_case(operation,case)
-        self.editor.setTabText(3,'自动断言')
+        self.editor.setTabText(3,tr('自动断言'))
         layout.addWidget(self.editor)
-        layout.addWidget(QLabel('期望结果'))
+        layout.addWidget(QLabel(tr('期望结果')))
         self.expected = QPlainTextEdit(case['expected'])
-        self.expected.setAccessibleName('期望结果')
+        self.expected.setAccessibleName(tr('期望结果'))
         self.expected.setMaximumHeight(90)
         layout.addWidget(self.expected)
-        hint = QLabel('“自动断言”决定通过或失败；文字期望中未覆盖的部分请结合测试报告核对。')
+        hint = QLabel(tr('“自动断言”决定通过或失败；文字期望中未覆盖的部分请结合测试报告核对。'))
         hint.setWordWrap(True)
         hint.setStyleSheet('font-size: 12px;')
         layout.addWidget(hint)
@@ -80,10 +81,10 @@ class TestCasesPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0,0,0,0)
         row = QHBoxLayout()
-        self.summary = QLabel('尚无 AI 用例，点击上方“AI生成测试”。')
+        self.summary = QLabel(tr('尚无 AI 用例，点击上方“AI生成测试”。'))
         self.summary.setWordWrap(True)
         row.addWidget(self.summary,1)
-        self.run_all_button = QPushButton('测试本接口全部用例')
+        self.run_all_button = QPushButton(tr('测试本接口全部用例'))
         self.run_all_button.clicked.connect(self.run_all_requested)
         row.addWidget(self.run_all_button)
         layout.addLayout(row)
@@ -123,7 +124,7 @@ class TestCasesPanel(QWidget):
 
     def _update(self):
         count = len(self.cards)
-        self.summary.setText(f'本接口 {count} 条 AI 用例；参数可直接修改。' if count else '尚无 AI 用例，点击上方“AI生成测试”。')
+        self.summary.setText(f'本接口 {count} 条 AI 用例；参数可直接修改。' if count else tr('尚无 AI 用例，点击上方“AI生成测试”。'))
         self.run_all_button.setEnabled(bool(count) and self._can_run)
         for card in self.cards:
             card.run_button.setEnabled(self._can_run)

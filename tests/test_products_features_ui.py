@@ -356,6 +356,39 @@ class ProductFeatureUiTests(unittest.TestCase):
             page._on_template_generate()
         request.assert_not_called()
 
+    def test_document_page_imports_filtered_excel_and_opens_the_saved_markdown(self):
+        from tests.test_excel_import import sample_book
+        from tests.test_work_products_files import dispose_product_widget
+        source = sample_book(self.other / '计划.xlsx')
+        for module in ('ui.work_products.doc_page', 'ui.work_products.artifacts_page', 'ui.pr_review_panel'):
+            self.enterContext(patch(module + '.MarkdownPreview', FakePreview))
+        self.enterContext(patch('ui.work_products.doc_page.run_cpu', return_value=None))
+        self.enterContext(patch('ui.work_products.pr_loader.PrLoader.start', return_value=None))
+        self.enterContext(patch('ui.work_products.document_loader.run_cpu', side_effect=synchronous_scan))
+        panel = WorkProductsPanel()
+        self.addCleanup(dispose_product_widget, panel)
+        panel.project_combo.addItem('project', str(self.root))
+        panel.project_combo.setCurrentIndex(0)
+        panel._enter_page('requirements')
+        with patch('ui.work_products.excel_page.QFileDialog.getOpenFileName', return_value=(str(source), '')):
+            panel._pages['requirements'].btn_excel.click()
+        page = panel._pages['excel']
+        page.header.setValue(2)
+        page.search.setText('已归档')
+        page.import_button.click()
+        page.view_button.click()
+        artifacts = panel._pages['artifacts']
+        self.assertIs(artifacts.tabs.currentWidget(), artifacts.doc_page)
+        self.assertEqual(artifacts.doc_page._current_file, page.saved)
+        self.assertEqual(artifacts.doc_page.file_list.count(), 1)
+        self.assertEqual(artifacts.doc_page.preview.text, page.model.markdown())
+        self.assertIn('已归档', artifacts.doc_page.preview.text)
+        self.assertNotIn('已补字幕', artifacts.doc_page.preview.text)
+        with patch.object(page, 'open_online') as online:
+            artifacts.doc_page.btn_online.click()
+            online.assert_called_once_with()
+            self.assertIs(panel._current_viewer(), page)
+
     def test_hub_lazily_routes_and_broadcasts_project_to_its_pages(self):
         with (patch('ui.work_products.panel.load_settings',return_value=SimpleNamespace(workspace_dir='')),
                 patch('ui.work_products.panel.project_entries',return_value=[]),
@@ -365,7 +398,7 @@ class ProductFeatureUiTests(unittest.TestCase):
             map_factory.return_value = map_page
             panel = WorkProductsPanel()
             self.addCleanup(panel.close)
-            self.assertEqual([kind for kind, *_ in PAGE_DEFS], ['requirements', 'design', 'artifacts', 'code_map', 'animation'],
+            self.assertEqual([kind for kind, *_ in PAGE_DEFS], ['requirements', 'design', 'artifacts', 'code_map', 'animation', 'excel'],
                              '「按模板生成文件」页已去掉，变成各文档页的「按模板生成」')
             map_factory.assert_not_called()
             panel.set_workspace(str(self.root))

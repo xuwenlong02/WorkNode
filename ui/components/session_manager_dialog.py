@@ -5,12 +5,13 @@
 用户可以选择会话并保存，更新 .worknode/session_id.txt。
 """
 
+from ui.i18n import tr
 import os
 from core.ai_module.providers import SPECS, provider_family
 from datetime import datetime
 from importlib.util import find_spec
 
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QDialog, QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
     QListWidget, QListWidgetItem, QSplitter,
     QMessageBox, QAbstractItemView, QInputDialog,
@@ -43,7 +44,7 @@ def get_session_messages_from_store(*args, **kwargs):
     return _sdk_call('get_session_messages_from_store', *args, **kwargs)
 
 # 导入 MarkdownPreview
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 
 
 class SessionManagerDialog(QDialog):
@@ -72,13 +73,13 @@ class SessionManagerDialog(QDialog):
         self._mutation_busy = False
         self._maintenance_jobs = []
 
-        self.setWindowTitle("会话管理")
+        self.setWindowTitle(tr("会话管理"))
         self.setMinimumSize(900, 600)
         self._setup_ui()
         if provider != 'claude':
             self.setWindowTitle('会话管理 · ' + provider)
             self.inherit_btn.setEnabled(False)
-            self.inherit_btn.setToolTip('本后端可使用 /compact 原生压缩；Claude 摘要交接不适用于此后端。')
+            self.inherit_btn.setToolTip(tr('本后端可使用 /compact 原生压缩；Claude 摘要交接不适用于此后端。'))
         self._load_sessions()
 
     def _setup_ui(self) -> None:
@@ -94,7 +95,7 @@ class SessionManagerDialog(QDialog):
 
         # 顶部说明
         info_label = QLabel(
-            "选择要切换到的会话，点击「保存」后下次 AI 协助将使用选中的会话。"
+            tr("选择要切换到的会话，点击「保存」后下次 AI 协助将使用选中的会话。")
         )
         info_label.setStyleSheet("color: #666; font-size: 13px;")
         layout.addWidget(info_label)
@@ -107,7 +108,7 @@ class SessionManagerDialog(QDialog):
         left_layout = QVBoxLayout(left_widget)
         left_layout.setContentsMargins(0, 0, 0, 0)
 
-        left_layout.addWidget(QLabel("会话列表（按最近修改排序）"))
+        left_layout.addWidget(QLabel(tr("会话列表（按最近修改排序）")))
 
         self.session_list = QListWidget()
         self.session_list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -118,11 +119,11 @@ class SessionManagerDialog(QDialog):
         left_layout.addWidget(self.session_list)
 
         maintenance_row=QHBoxLayout()
-        self.clear_btn=QPushButton('清空内容')
-        self.clear_btn.setToolTip('清空选中会话的消息与上下文，保留会话条目')
+        self.clear_btn=QPushButton(tr('清空内容'))
+        self.clear_btn.setToolTip(tr('清空选中会话的消息与上下文，保留会话条目'))
         self.clear_btn.clicked.connect(lambda:self._maintain_selected('clear'))
-        self.delete_btn=QPushButton('删除会话')
-        self.delete_btn.setToolTip('删除选中会话及其历史消息')
+        self.delete_btn=QPushButton(tr('删除会话'))
+        self.delete_btn.setToolTip(tr('删除选中会话及其历史消息'))
         self.delete_btn.clicked.connect(lambda:self._maintain_selected('delete'))
         for button in (self.clear_btn,self.delete_btn):
             button.setEnabled(False)
@@ -130,7 +131,7 @@ class SessionManagerDialog(QDialog):
         left_layout.addLayout(maintenance_row)
 
         # 当前会话标记
-        self.current_session_label = QLabel("当前会话: 未设置")
+        self.current_session_label = QLabel(tr("当前会话: 未设置"))
         self.current_session_label.setStyleSheet("color: #3498db; font-size: 12px;")
         if self.current_session_id:
             self.current_session_label.setText(f"当前会话: {self.current_session_id[:8]}...")
@@ -144,7 +145,7 @@ class SessionManagerDialog(QDialog):
         right_layout.setContentsMargins(0, 0, 0, 0)
 
         # 会话元信息（固定高度）
-        self.meta_label = QLabel("请选择一个会话查看详情")
+        self.meta_label = QLabel(tr("请选择一个会话查看详情"))
         self.meta_label.setStyleSheet("font-weight: bold; font-size: 14px;")
         self.meta_label.setWordWrap(True)
         right_layout.addWidget(self.meta_label)
@@ -160,7 +161,7 @@ class SessionManagerDialog(QDialog):
         splitter.setSizes([350, 550])
 
         layout.addWidget(splitter, 1)
-        from ui.components.scroll_wrap import wrap_scroll
+        from ui.widgets.scroll_wrap import wrap_scroll
         outer.addWidget(wrap_scroll(content), 1)
 
         # ---- 底部按钮 ----
@@ -168,8 +169,8 @@ class SessionManagerDialog(QDialog):
         btn_layout.addStretch()
 
         # 新增会话按钮
-        self.new_session_btn = QPushButton("➕ 新增会话")
-        self.new_session_btn.setToolTip("创建一个新的空会话")
+        self.new_session_btn = QPushButton(tr("➕ 新增会话"))
+        self.new_session_btn.setToolTip(tr("创建一个新的空会话"))
         self.new_session_btn.setStyleSheet(
             "background-color: #27ae60; color: white; font-weight: bold; padding: 6px 20px;"
         )
@@ -177,11 +178,11 @@ class SessionManagerDialog(QDialog):
         btn_layout.addWidget(self.new_session_btn)
 
         # 新会话（继承最近结论）：提炼最近会话结论 → 写 inherited_context.md → 下次 AI 作为新会话携带
-        self.inherit_btn = QPushButton("📄 新会话（继承结论）")
+        self.inherit_btn = QPushButton(tr("📄 新会话（继承结论）"))
         self.inherit_btn.setToolTip(
-            "从选中的会话（未选择时用当前会话）提炼结论，下次 AI 调用将作为新会话并携带该结论"
+            tr("从选中的会话（未选择时用当前会话）提炼结论，下次 AI 调用将作为新会话并携带该结论"
             "（老会话保持不变）。\n"
-            "适合想换全新上下文、但不想丢掉上次关键结论的场景。"
+            "适合想换全新上下文、但不想丢掉上次关键结论的场景。")
         )
         self.inherit_btn.setStyleSheet(
             "background-color: #16a085; color: white; font-weight: bold; padding: 6px 16px;"
@@ -189,10 +190,10 @@ class SessionManagerDialog(QDialog):
         self.inherit_btn.clicked.connect(self._on_inherit_clicked)
         btn_layout.addWidget(self.inherit_btn)
 
-        self.fork_btn = QPushButton("🔀 分叉此会话")
+        self.fork_btn = QPushButton(tr("🔀 分叉此会话"))
         self.fork_btn.setToolTip(
-            "从选中的会话分叉出新会话：继承其全部历史上下文，老会话保持不变。\n"
-            "下次 AI 调用将用新会话执行（生成新的 session_id）"
+            tr("从选中的会话分叉出新会话：继承其全部历史上下文，老会话保持不变。\n"
+            "下次 AI 调用将用新会话执行（生成新的 session_id）")
         )
         self.fork_btn.setStyleSheet(
             "background-color: #8e44ad; color: white; font-weight: bold; padding: 6px 16px;"
@@ -201,8 +202,8 @@ class SessionManagerDialog(QDialog):
         self.fork_btn.setEnabled(False)
         btn_layout.addWidget(self.fork_btn)
 
-        self.save_btn = QPushButton("保存")
-        self.save_btn.setToolTip("保存选中的会话作为当前项目的活动会话")
+        self.save_btn = QPushButton(tr("保存"))
+        self.save_btn.setToolTip(tr("保存选中的会话作为当前项目的活动会话"))
         self.save_btn.setStyleSheet(
             "background-color: #3498db; color: white; font-weight: bold; padding: 6px 20px;"
         )
@@ -210,7 +211,7 @@ class SessionManagerDialog(QDialog):
         self.save_btn.setEnabled(False)
         btn_layout.addWidget(self.save_btn)
 
-        cancel_btn = QPushButton("取消")
+        cancel_btn = QPushButton(tr("取消"))
         cancel_btn.clicked.connect(self.reject)
         btn_layout.addWidget(cancel_btn)
 
@@ -341,7 +342,7 @@ class SessionManagerDialog(QDialog):
             self._message_generation+=1
             for button in (self.save_btn,self.fork_btn,self.clear_btn,self.delete_btn):
                 button.setEnabled(False)
-            self.meta_label.setText('请选择一个会话查看详情')
+            self.meta_label.setText(tr('请选择一个会话查看详情'))
             self.messages_preview.set_markdown('')
             return
 
@@ -358,7 +359,7 @@ class SessionManagerDialog(QDialog):
         self.save_btn.setEnabled(installed)
         self.fork_btn.setEnabled(installed)
         if not installed:
-            self.save_btn.setToolTip('对应后端未安装或未启用；历史仍可查看。')
+            self.save_btn.setToolTip(tr('对应后端未安装或未启用；历史仍可查看。'))
 
         # 查找会话元数据
         session_info = None
@@ -517,8 +518,8 @@ class SessionManagerDialog(QDialog):
             return
         self.session_list.setCurrentItem(item)
         menu=QMenu(self)
-        menu.addAction('清空内容',lambda:self._maintain_selected('clear'))
-        menu.addAction('删除会话',lambda:self._maintain_selected('delete'))
+        menu.addAction(tr('清空内容'),lambda:self._maintain_selected('clear'))
+        menu.addAction(tr('删除会话'),lambda:self._maintain_selected('delete'))
         try:
             menu.exec(self.session_list.viewport().mapToGlobal(position))
         finally:
@@ -566,7 +567,7 @@ class SessionManagerDialog(QDialog):
                 self._native_cache.pop(sid,None)
                 if operation=='delete' and self.current_session_id==sid:
                     self.current_session_id=''
-                    self.current_session_label.setText('当前会话: 未设置')
+                    self.current_session_label.setText(tr('当前会话: 未设置'))
                 self.session_modified.emit(sid,operation)
             self._load_sessions()
             wanted=sid if operation=='clear' or error else self.current_session_id
@@ -592,7 +593,7 @@ class SessionManagerDialog(QDialog):
     def _on_inherit_clicked(self) -> None:
         """新会话（继承最近结论）：提炼结论 → 写 inherited_context.md → 关闭"""
         if not self.project_path:
-            QMessageBox.warning(self, "提示", "项目路径未设置")
+            QMessageBox.warning(self, tr("提示"), tr("项目路径未设置"))
             return
 
         # 从 core.ai_module.session_context 提炼（纯逻辑，无 Qt）
@@ -606,7 +607,7 @@ class SessionManagerDialog(QDialog):
                       or find_most_recent_session(self.project_path))
         if not source_sid:
             QMessageBox.information(
-                self, "提示", "没有可继承的历史会话，或 SDK 不可用。"
+                self, tr("提示"), tr("没有可继承的历史会话，或 SDK 不可用。")
             )
             return
 
@@ -618,13 +619,13 @@ class SessionManagerDialog(QDialog):
 
         if not write_inherited_context(self.project_path, conclusions):
             QMessageBox.critical(
-                self, "错误", f"写入 inherited_context.md 失败: {self.project_path}"
+                self, tr("错误"), f"写入 inherited_context.md 失败: {self.project_path}"
             )
             return
 
         QMessageBox.information(
             self,
-            "已准备继承",
+            tr("已准备继承"),
             f"已从会话 {source_sid[:8]}... 提炼结论。\n"
             "下次 AI 调用将作为**新会话**并携带该结论（仅供背景参考，不重复解决已解决问题）。",
         )
@@ -634,7 +635,7 @@ class SessionManagerDialog(QDialog):
     def _on_fork_clicked(self) -> None:
         """分叉选中会话：发出 fork_requested 信号后关闭对话框"""
         if not self._selected_session_id:
-            QMessageBox.warning(self, "提示", "请先选择一个会话")
+            QMessageBox.warning(self, tr("提示"), tr("请先选择一个会话"))
             return
         self.fork_requested.emit(self._selected_session_id)
         self.accept()
@@ -652,8 +653,8 @@ class SessionManagerDialog(QDialog):
         # 弹出输入对话框，让用户输入会话标题
         title, ok = QInputDialog.getText(
             self,
-            "新建会话",
-            "请输入会话标题（可选）:",
+            tr("新建会话"),
+            tr("请输入会话标题（可选）:"),
             text="",
         )
         if not ok:
@@ -688,7 +689,7 @@ class SessionManagerDialog(QDialog):
     def _on_save_clicked(self) -> None:
         """保存选中的会话"""
         if not self._selected_session_id:
-            QMessageBox.warning(self, "提示", "请先选择一个会话")
+            QMessageBox.warning(self, tr("提示"), tr("请先选择一个会话"))
             return
 
         # 写入 session_id.txt
@@ -699,7 +700,7 @@ class SessionManagerDialog(QDialog):
                 with open(session_file, "w", encoding="utf-8") as f:
                     f.write(self._selected_session_id)
             except Exception as e:
-                QMessageBox.critical(self, "错误", f"保存 session_id 失败: {e}")
+                QMessageBox.critical(self, tr("错误"), f"保存 session_id 失败: {e}")
                 return
 
         self.session_selected.emit(self._selected_session_id)

@@ -1,6 +1,7 @@
 """Editable package name with case-insensitive substring completion."""
+from ui.i18n import tr
 from PyQt6.QtCore import Qt, QStringListModel, pyqtSignal
-from PyQt6.QtWidgets import QCompleter, QLineEdit
+from ui.widgets.qt import QCompleter, QLineEdit
 
 
 class DeviceSandboxInput(QLineEdit):
@@ -8,8 +9,8 @@ class DeviceSandboxInput(QLineEdit):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setPlaceholderText('输入或筛选调试应用包名')
-        self.setAccessibleName('应用沙箱包名')
+        self.setPlaceholderText(tr('输入或筛选调试应用包名'))
+        self.setAccessibleName(tr('应用沙箱包名'))
         self._applications = QStringListModel(self)
         completer = QCompleter(self._applications, self)
         completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)

@@ -29,7 +29,7 @@ from ui.components.developer_console import DeveloperConsole
 
 from core.ai_module.ai_run_group import RUN_COLOR_COUNT
 from ui.components.ai_output_tabs import AIOutputTabs
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 
 
 def build_log_output() -> DeveloperConsole:

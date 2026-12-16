@@ -390,7 +390,7 @@ class _FakeAssistant:
     def __init__(self):
         self.active = []
 
-    def add_run(self, rid, *, scope=None, stop=None):
+    def add_run(self, rid, *, scope=None, stop=None, stop_on_ui=False):
         self.active.append(rid)
 
     def remove_run(self, rid):
@@ -426,6 +426,8 @@ class _PanelStub(QObject):
     _pipeline_compose = StartWorkPanel._pipeline_compose
     _pipeline_check_prompt = StartWorkPanel._pipeline_check_prompt
     _pipeline_launch = StartWorkPanel._pipeline_launch
+    _cancel_pipeline_node = StartWorkPanel._cancel_pipeline_node
+    _stop_pipeline_client = StartWorkPanel._stop_pipeline_client
     _pipeline_session_started = StartWorkPanel._pipeline_session_started
     _pipeline_session_reset = StartWorkPanel._pipeline_session_reset
     _seed_prev_result = StartWorkPanel._seed_prev_result

@@ -19,7 +19,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMainWindow
 
 from ui.work_products.doc_page import DocPageWidget
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 from utils.qt_shutdown import dispose_windows
 from tests.test_work_products_files import FakeRunner, synchronous_document_scan
 

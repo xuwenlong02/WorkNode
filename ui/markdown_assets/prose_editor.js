@@ -69,13 +69,7 @@ function wbBeginProseEdit(el, raw, event) {
             wbCommitEdit(idx);
         }
     });
-    el.addEventListener('paste', function(ev) {
-        ev.preventDefault();
-        var text = ev.clipboardData.getData('text/plain');
-        if (!model) { document.execCommand('insertText', false, text); return; }
-        var escaped = document.createElement('div'); escaped.textContent = text;
-        document.execCommand('insertHTML', false, escaped.innerHTML.replace(/\r?\n/g, '<br>'));
-    });
+    el.addEventListener('paste', wbProsePaste);
     el.addEventListener('drop', function(ev) { ev.preventDefault(); });
     el.addEventListener('blur', function() {
         setTimeout(function() {

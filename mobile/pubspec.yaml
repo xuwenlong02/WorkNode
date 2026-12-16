@@ -1,0 +1,22 @@
+name: worknode_companion
+description: WorkNode Android companion for project progress and task submission.
+publish_to: 'none'
+version: 0.4.1+9
+
+environment:
+  sdk: '>=3.4.4 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Remembers the server and the login between launches, in the platform's encrypted storage.
+  flutter_secure_storage: ^9.2.4
+  webview_flutter: 4.8.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true

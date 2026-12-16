@@ -1,8 +1,9 @@
 """Optional local review notes and their preview overlay, independent of AI dispatch."""
+from ui.i18n import tr
 import json
 
 from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
+from ui.widgets.qt import QHBoxLayout, QLabel, QPushButton, QWidget
 
 from core.documents.markdown_files import read_markdown_file
 from core.documents.reviews import DocumentReviewStore, review_comments, unresolved_comments
@@ -34,13 +35,13 @@ class DocumentReviewController(QObject):
         self.bar = QWidget()
         row = QHBoxLayout(self.bar)
         row.setContentsMargins(0, 0, 0, 0)
-        self.mode = QPushButton('评审模式')
+        self.mode = QPushButton(tr('评审模式'))
         self.mode.setCheckable(True)
-        self.mode.setToolTip('开启后点击或框选正文添加评审意见；点哪里就评审哪里。'
-                             '正开着意见框时点别处会在那里新建；要合并多段先点意见框里的「扩大范围」。关闭后恢复正文编辑')
+        self.mode.setToolTip(tr('开启后点击或框选正文添加评审意见；点哪里就评审哪里。'
+                             '正开着意见框时点别处会在那里新建；要合并多段先点意见框里的「扩大范围」。关闭后恢复正文编辑'))
         self.mode.toggled.connect(self._mode_changed)
         row.addWidget(self.mode)
-        self.count = QLabel('0 条意见 · 开启评审模式后点击正文或框选文字添加')
+        self.count = QLabel(tr('0 条意见 · 开启评审模式后点击正文或框选文字添加'))
         self.count.setObjectName('mutedText')
         row.addWidget(self.count)
         row.addStretch()
@@ -48,7 +49,7 @@ class DocumentReviewController(QObject):
 
     def _mode_changed(self, enabled):
         self.view.set_enabled(enabled)
-        self.mode.setText('退出评审' if enabled else '评审模式')
+        self.mode.setText(tr('退出评审') if enabled else tr('评审模式'))
         self.sync_state()
 
     def locate(self, note):

@@ -1,17 +1,18 @@
 """主窗口 - 左侧菜单、顶部工具栏、中间工作区、底部Dock输出窗口"""
 
+from ui.i18n import bind, language, tr
 import os
 import json
 import threading
 import time
 from functools import partial
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QMainWindow, QWidget,
     QStackedWidget, QToolBar,
     QMessageBox, QInputDialog,
     QDockWidget, QApplication,
     QSizePolicy, QTabWidget, QTabBar,
-    QMenuBar, QMenu, QPushButton, QHBoxLayout, QStyle,
+    QMenuBar, QMenu, QPushButton, QHBoxLayout,
 )
 from typing import Callable, Optional
 from PyQt6.QtCore import Qt, QSize, pyqtSignal, QSettings, QByteArray, QTimer, QUrl
@@ -19,24 +20,21 @@ from PyQt6.QtGui import QAction, QActionGroup, QIcon, QKeySequence, QTextDocumen
 
 from ui.start_work import StartWorkPanel
 from ui.project_picker import ProjectPickerPage
-from ui.work_products import WorkProductsPanel
-from ui.repo_manager import RepoManagerPanel
-from ui.skill_manager import SkillManagerPanel
 from ui.settings_panel import SettingsPanel
-from ui.device_manager import DeviceManagerPanel
 from ui.window_placement import inspect_geometry_blob, restore_window_geometry, save_window_geometry
 from ui.settings_store import app_settings
-from ui.components.device_status import DeviceStatusBar
-from ui.development_assistants import DevelopmentAssistantsPanel
+from ui.workbench_plugins import PluginRuntime, PluginPage, release_plugin
+from ui.file_browser import FileBrowserPage
+from ui.plugin_designer import PluginDesigner
 # from ui.knowledge_base_panel import KnowledgeBasePanel
 from ui.terminal_widget import TerminalWidget
 from core.terminal.profiles import TerminalProfile, discover_profiles, validate_profile
 from config.terminal_profiles import load_terminal_profiles, save_terminal_profiles
 from utils.async_worker import run_cpu
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.components.desktop_toast import DesktopToast
 from ui.components.card_notification import CardNotificationWindow
-from ui.components.count_badge import CountBadge
+from ui.widgets.count_badge import CountBadge
 from ui.components.terminal_tabs import TerminalTabs
 from ui.components.nav_sidebar import (
     NavSidebar,
@@ -230,12 +228,14 @@ class MainWindow(QMainWindow):
         self._output_auto_hidden: bool = False
 
         self._setup_ui()
+        language.changed.connect(self._retranslate)
         self._connect_signals()
         self._setup_workspaces()
+        self.plugin_runtime.changed.connect(self._reload_workbench_plugins)
 
         # 桌面通知卡片：界面隐藏时提醒 AI 提问/权限请求，避免多窗口时卡住
         try:
-            from PyQt6.QtWidgets import QApplication
+            from ui.widgets.qt import QApplication
             self._toast = DesktopToast(screen=self.screen() or QApplication.primaryScreen())
             self._toast.requested_focus.connect(self._on_toast_focus)
         except Exception:  # noqa: BLE001 - 通知失败不阻塞主流程
@@ -263,8 +263,8 @@ class MainWindow(QMainWindow):
         _central_placeholder.setFixedSize(0, 0)
         self.setCentralWidget(_central_placeholder)
 
-        # ===== 顶部工具栏（页面导航 + 刷新 + 主题切换 + 设置） =====
-        self.toolbar = QToolBar("主工具栏")
+        # 设置固定在左侧导航底部，顶部工具栏保留工作页和常用动作。
+        self.toolbar = bind(QToolBar(), "主工具栏", 'windowTitle')
         self.toolbar.setObjectName("主工具栏")
         self.toolbar.setMovable(False)
         self.toolbar.setFloatable(False)
@@ -273,29 +273,26 @@ class MainWindow(QMainWindow):
         # 页面导航动作组（开始工作/工作产出/仓库管理/SKILL管理/设置）。
         # 「代码开发」已合并进「开始工作」的项目 Tab（任务/代码切换），不再是独立页
         self._page_actions: dict[str, QAction] = {}
+        self.plugin_runtime = PluginRuntime(self)
+        self._plugin_pages = {}
         self._build_page_actions()
 
         self.toolbar.addAction(self._page_actions["start"])
-        self.toolbar.addAction(self._page_actions["products"])
-        self.toolbar.addAction(self._page_actions["repos"])
-        self.toolbar.addAction(self._page_actions["skills"])
-        self.toolbar.addAction(self._page_actions["devices"])
-        self.toolbar.addAction(self._page_actions["assistants"])
-        self.toolbar.addSeparator()
-        self.toolbar.addAction(self._page_actions["skill_settings"])
+        self.toolbar.addAction(self._page_actions["files"])
+        self.toolbar.addAction(self._page_actions["design"])
 
         self.toolbar.addSeparator()
-        self.action_refresh = QAction("🔄 刷新", self)
+        self.action_refresh = bind(QAction(self), "🔄 刷新")
         self.toolbar.addAction(self.action_refresh)
 
-        self.action_theme = QAction("🌓 主题", self)
+        self.action_theme = bind(QAction(self), "🌓 主题")
         self.toolbar.addAction(self.action_theme)
 
         self.toolbar.addSeparator()
         # 非阻塞确认卡片的入口：AI 输出面板留不住这些卡片（流式输出会冲走），
         # 它们只在专用窗口里等用户处理，这里给一个随时能打开的入口 + 未处理数角标
-        self.action_pending = QAction("📋 待确认卡片", self)
-        self.action_pending.setToolTip("查看 AI 登记的非阻塞确认项（不阻塞 AI 运行）")
+        self.action_pending = bind(QAction(self), "📋 待确认卡片")
+        bind(self.action_pending, "查看 AI 登记的非阻塞确认项（不阻塞 AI 运行）", 'toolTip')
         self.action_pending.triggered.connect(self._on_pending_focus)
         self.toolbar.addAction(self.action_pending)
         # 数字气泡贴按钮右上角（红底白字，0 隐藏 / >99 显示 99+）：文案保持常量、
@@ -313,7 +310,7 @@ class MainWindow(QMainWindow):
         self.project_tabs.setObjectName("projectTabs")  # 主题 QSS 全局统一样式
         self.project_picker = ProjectPickerPage()
         self.project_picker.open_project_requested.connect(self.open_project)
-        self.project_tabs.addTab(self.project_picker, "🏠 首页")
+        self.project_tabs.addTab(self.project_picker, tr("🏠 首页"))
         # 选择页固定不可关闭（只有项目 Tab 能关）
         self.project_tabs.tabBar().setTabButton(
             0, QTabBar.ButtonPosition.RightSide, None
@@ -325,17 +322,9 @@ class MainWindow(QMainWindow):
         # 恢复（用户拍板「在首页，输出窗口应该自动隐藏」）
         self.project_tabs.currentChanged.connect(self._on_output_area_context_changed)
 
-        self.work_products_panel = WorkProductsPanel(main_window=self)
-        self.repo_manager_panel = RepoManagerPanel(main_window=self)
-        self.skill_manager_panel = SkillManagerPanel(main_window=self)
-        # self.knowledge_base_panel = KnowledgeBasePanel()
         self.settings_panel = SettingsPanel()
-        self.device_manager_panel = DeviceManagerPanel()
-        self.device_status = DeviceStatusBar(self)
-        self.statusBar().addPermanentWidget(self.device_status, 1)
-        self.device_manager_panel.status_changed.connect(self.device_status.set_status)
-        self.development_assistants_panel = DevelopmentAssistantsPanel()
-        self.development_assistants_panel.location_requested.connect(self._open_assistant_location)
+        self.file_browser = FileBrowserPage(self)
+        self.plugin_designer = PluginDesigner(self, self.plugin_runtime)
         # 代码编辑器不再在此创建：多项目并行后随 workspace 惰性创建
         # （挂进各项目 Tab 的 ProjectWorkTab「代码」视图页，见 _ensure_editor）
 
@@ -346,13 +335,9 @@ class MainWindow(QMainWindow):
         self.stacked_widget = QStackedWidget()
         self.stacked_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.stacked_widget.addWidget(self.project_tabs)          # 0 - 开始工作（项目 Tab 页）
-        self.stacked_widget.addWidget(self.work_products_panel)   # 1 - 工作产出
-        self.stacked_widget.addWidget(self.repo_manager_panel)    # 2 - 仓库管理
-        self.stacked_widget.addWidget(self.skill_manager_panel)   # 3 - SKILL管理
-        # self.stacked_widget.addWidget(self.knowledge_base_panel)  # 4 - 知识库
-        self.stacked_widget.addWidget(self.device_manager_panel) # 4 - 设备管理
-        self.stacked_widget.addWidget(self.development_assistants_panel) # 5 - 开发助手
-        self.stacked_widget.addWidget(self.settings_panel)        # 6 - 设置
+        self.stacked_widget.addWidget(self.file_browser)
+        self.stacked_widget.addWidget(self.plugin_designer)
+        self.stacked_widget.addWidget(self.settings_panel)
 
         # ===== 左侧导航栏 Dock =====
         # 列表 + 底部折叠按钮 + 折叠/悬停/每页偏好状态机都在 NavSidebar
@@ -360,6 +345,7 @@ class MainWindow(QMainWindow):
         self.nav_sidebar = NavSidebar()
         # 别名：既有 currentRowChanged / setCurrentRow 代码全部不变
         self.menu_list = self.nav_sidebar.menu_list
+        self._reload_workbench_plugins()
 
         self.dock_nav = self._create_dock(
             "导航",
@@ -404,6 +390,7 @@ class MainWindow(QMainWindow):
             def _first_show():
                 self.menu_list.setCurrentRow(0)
                 self._restore_startup_project()
+                self._restore_mobile_companion()
 
             QTimer.singleShot(0, _first_show)
             self._first_shown = True
@@ -802,9 +789,9 @@ class MainWindow(QMainWindow):
             ai_btn.setToolTip(src_btn.toolTip())
             ai_btn.setStyleSheet(src_btn.styleSheet())
         else:
-            ai_btn.setText("🤖 AI 协助")
+            ai_btn.setText(tr("🤖 AI 协助"))
             ai_btn.setIcon(QIcon())
-            ai_btn.setToolTip("打开 AI 协助悬浮窗口")
+            bind(ai_btn, "打开 AI 协助悬浮窗口", 'toolTip')
             ai_btn.setStyleSheet(_CODE_DEV_AI_IDLE_QSS)
 
     def _sync_code_dev_ai_icon(self, ctx: ProjectWorkspace) -> None:
@@ -848,7 +835,7 @@ class MainWindow(QMainWindow):
         widget: QWidget,
     ) -> QDockWidget:
         """创建 Dock 部件（参考 MainWindow.cpp 的 createDock）"""
-        dock = QDockWidget(title, self)
+        dock = bind(QDockWidget(self), title, 'windowTitle')
         dock.setObjectName(title)
         dock.setFeatures(features)
         widget.setMinimumHeight(5)
@@ -875,8 +862,6 @@ class MainWindow(QMainWindow):
         # TerminalWidget 的信号由 TerminalWidget 自身处理，无需外部连接
 
         # 与 workspace 无关的面板日志 → 当前激活 workspace 的 Log
-        self.work_products_panel.log_signal.connect(self.append_log)
-        self.repo_manager_panel.log_signal.connect(self.append_log)
         # SKILL 管理界面的 AI 输出独立（自带输出区），不连接到底部输出 Dock
         # self.knowledge_base_panel.log_signal.connect(self.append_log)
 
@@ -899,21 +884,90 @@ class MainWindow(QMainWindow):
 
     # ===== 菜单栏 / 工具栏动作 =====
 
+    def _retranslate(self):
+        self._build_page_actions()
+        self._sync_code_dev_actions()
+        self.project_tabs.setTabText(self.project_tabs.indexOf(self.project_picker), tr("🏠 首页"))
+        bind(self.dock_nav.toggleViewAction(), '切换左侧导航栏')
+
     def _build_page_actions(self) -> None:
-        """建页面导航动作（供工具栏 / 菜单共用）。索引与 stacked_widget 一致。"""
-        pages = [
-            ("start", "🚀 开始工作", 0),
-            ("products", "📦 工作产出", 1),
-            ("repos", "📚 仓库管理", 2),
-            ("skills", "🧩 SKILL管理", 3),
-            ("devices", "📱 设备管理", 4),
-            ("assistants", "🛠️ 开发助手", 5),
-            ("skill_settings", "⚙️ 设置", 6),
-        ]
-        for key, label, index in pages:
-            act = QAction(label, self)
-            act.triggered.connect(lambda _=False, idx=index: self.switch_page(idx))
-            self._page_actions[key] = act
+        """Actions follow stable page keys; plugin count never changes their target."""
+        for key, name, icon in self._navigation_items():
+            if key not in self._page_actions:
+                act = QAction(icon + ' ' + tr(name), self)
+                act.triggered.connect(lambda _=False, page=key: self.switch_page_key(page))
+                self._page_actions[key] = act
+            else:
+                self._page_actions[key].setText(icon + ' ' + tr(name))
+
+    def _navigation_items(self):
+        from ui.components.nav_sidebar import NAV_ITEMS
+        return [*NAV_ITEMS[:3], *[(spec.id, spec.name, spec.icon)
+                for spec in self.plugin_runtime.specs('navigation')], NAV_ITEMS[-1]]
+
+    def _reload_workbench_plugins(self):
+        specs = self.plugin_runtime.specs('navigation')
+        wanted = {spec.id: spec for spec in specs}
+        for key, page in list(self._plugin_pages.items()):
+            spec = wanted.get(key)
+            stamp = spec.fingerprint() if spec else None
+            if spec is None or stamp != page._plugin_stamp:
+                if not release_plugin(page):
+                    self.statusBar().showMessage('插件仍在使用，停止操作后再次刷新：' + page.spec.name)
+                    return
+                self.stacked_widget.removeWidget(page)
+                page.deleteLater()
+                self._plugin_pages.pop(key)
+        for spec in specs:
+            if spec.id not in self._plugin_pages:
+                page = PluginPage(self.plugin_runtime, spec, self)
+                page._plugin_stamp = spec.fingerprint()
+                ctx = self._active_workspace() if self._active_key else None
+                page.set_workspace(getattr(ctx, 'ai_out_project_dir', '') or '')
+                self._plugin_pages[spec.id] = page
+        # Keep core widget identity and project tabs; only extension order is rebuilt.
+        for page in [*self._plugin_pages.values(), self.settings_panel]:
+            self.stacked_widget.removeWidget(page)
+        for spec in specs:
+            self.stacked_widget.addWidget(self._plugin_pages[spec.id])
+        self.stacked_widget.addWidget(self.settings_panel)
+        self.nav_sidebar.set_items(self._navigation_items())
+        self.stacked_widget.setCurrentIndex(self.menu_list.currentRow())
+        self._build_page_actions()
+        if hasattr(self, '_view_pages_menu'):
+            self._view_pages_menu.clear()
+            for key, _name, _icon in self._navigation_items():
+                self._view_pages_menu.addAction(self._page_actions[key])
+            self._on_menu_changed(self.menu_list.currentRow())
+
+    def release_workbench_plugin(self, plugin_id):
+        spec = self.plugin_runtime.registry.find(plugin_id)
+        if spec and spec.kind == 'ai_tool' and any(is_claude_running(ctx.key) for ctx in self._workspaces.values()):
+            self.plugin_designer.status.setText(tr('AI 正在运行，请在本次运行结束后停用或卸载工具插件。'))
+            return False
+        page = self._plugin_pages.get(plugin_id)
+        if page is not None and not release_plugin(page):
+            return False
+        for ctx in self._workspaces.values():
+            bar = getattr(getattr(ctx, 'panel', None), 'project_plugins', None)
+            if bar is not None and not bar.release(plugin_id):
+                return False
+        return True
+
+    def _plugin_lifecycle(self, method, *args):
+        results = [page.call(method, *args) is not False for page in self._plugin_pages.values()]
+        if method in ('before_save_layout', 'confirm_close'):
+            for ctx in getattr(self, '_workspaces', {}).values():
+                bar = getattr(getattr(ctx, 'panel', None), 'project_plugins', None)
+                if bar is not None:
+                    results.append(bar.call_pages(method, *args))
+        return all(results)
+
+    def switch_page_key(self, key):
+        for row in range(self.menu_list.count()):
+            if self.menu_list.item(row).data(Qt.ItemDataRole.UserRole) == key:
+                self.switch_page(row)
+                return
 
     def _build_menu_bar(self) -> None:
         """构建菜单栏：文件 / 视图 / 工具 / 帮助（功能骨架，后续补充）。"""
@@ -921,37 +975,33 @@ class MainWindow(QMainWindow):
         menu_bar.setObjectName("mainMenuBar")
 
         # ---- 文件 ----
-        file_menu = menu_bar.addMenu("文件(&F)")
-        act_open = QAction("打开项目…", self)
+        file_menu = bind(menu_bar.addMenu(''), "文件(&F)", 'title')
+        act_open = bind(QAction(self), "打开项目…")
         act_open.triggered.connect(self._menu_open_project)
         file_menu.addAction(act_open)
 
-        act_new = QAction("新建项目…", self)
+        act_new = bind(QAction(self), "新建项目…")
         act_new.triggered.connect(self._menu_new_project)
         file_menu.addAction(act_new)
 
-        act_scan = QAction("扫描项目", self)
+        act_scan = bind(QAction(self), "扫描项目")
         act_scan.triggered.connect(self._on_refresh)
         file_menu.addAction(act_scan)
 
         file_menu.addSeparator()
-        act_exit = QAction("退出", self)
+        act_exit = bind(QAction(self), "退出")
         act_exit.triggered.connect(self.close)
         file_menu.addAction(act_exit)
 
         # ---- 视图 ----
-        view_menu = menu_bar.addMenu("视图(&V)")
-        view_menu.addAction(self._page_actions["start"])
-        view_menu.addAction(self._page_actions["products"])
-        view_menu.addAction(self._page_actions["repos"])
-        view_menu.addAction(self._page_actions["skills"])
-        view_menu.addAction(self._page_actions["devices"])
-        view_menu.addAction(self._page_actions["assistants"])
-        view_menu.addSeparator()
-        view_menu.addAction(self._page_actions["skill_settings"])
+        view_menu = bind(menu_bar.addMenu(''), "视图(&V)", 'title')
+        self._view_pages_menu = bind(view_menu.addMenu(''), '工作台与插件', 'title')
+        for key, _name, _icon in self._navigation_items():
+            self._view_pages_menu.addAction(self._page_actions[key])
 
         view_menu.addSeparator()
         view_menu.addAction(self.action_pending)
+        bind(view_menu.addAction('', self._show_mobile_companion), '手机协作…')
 
         view_menu.addSeparator()
 
@@ -964,13 +1014,13 @@ class MainWindow(QMainWindow):
         # 原 Ctrl+B 绑在这条上；2026-09 折叠改版后快捷键让位给 action_nav_fold
         # （折叠才是主交互，整栏显隐留菜单入口即可）。
         nav_toggle = self.dock_nav.toggleViewAction()
-        nav_toggle.setText("切换左侧导航栏")
+        bind(nav_toggle, "切换左侧导航栏")
         view_menu.addAction(nav_toggle)
 
         # ---- ◀ 折叠导航：Ctrl+B（折叠成 56px 图标条，非整栏隐藏）----
         # checkable 勾选态跟随当前页折叠偏好，切页时 _sync_nav_action_checked
         # 同步；triggered（非 toggled）+ 显式回写，避免 setChecked 反向触发
-        self.action_nav_fold = QAction("◀ 收起导航", self, checkable=True)
+        self.action_nav_fold = bind(QAction(self, checkable=True), "◀ 收起导航")
         self.action_nav_fold.setShortcut(QKeySequence("Ctrl+B"))
         self.action_nav_fold.triggered.connect(self._toggle_nav_fold)
         view_menu.addAction(self.action_nav_fold)
@@ -980,7 +1030,7 @@ class MainWindow(QMainWindow):
         # ---- 🪛 窗口：每 Dock 一个显隐勾选（Dock 关掉后从这里找回）----
         # toggleViewAction 是 Qt 自带的「勾选=显示」动作，菜单与标题栏 ✕ 同源；
         # toggled 是显隐**意图**的唯一写入点（守卫/页面门控见 _on_dock_action_toggled）
-        window_menu = view_menu.addMenu("🪛 窗口")
+        window_menu = bind(view_menu.addMenu(''), "🪛 窗口", 'title')
         for dock in self._all_docks():
             act = dock.toggleViewAction()
             act.toggled.connect(partial(self._on_dock_action_toggled, dock))
@@ -988,30 +1038,30 @@ class MainWindow(QMainWindow):
         # ---- ⏱ 输出窗口空闲自动隐藏（可关；状态经 _layout_settings 持久化）----
         # 与 Dock 显隐同住 🪛 窗口子菜单：都是「输出窗口看得见与否」的开关
         window_menu.addSeparator()
-        self.action_auto_hide = QAction("⏱ 空闲 3 分钟自动隐藏输出窗口", self, checkable=True)
+        self.action_auto_hide = bind(QAction(self, checkable=True), "⏱ 空闲 3 分钟自动隐藏输出窗口")
         self.action_auto_hide.setChecked(self._auto_hide_enabled())
         self.action_auto_hide.toggled.connect(self._on_auto_hide_toggled)
         window_menu.addAction(self.action_auto_hide)
 
         # ---- 📐 布局：保存 / 还原 / 重置（拖乱后的后悔药）----
-        layout_menu = view_menu.addMenu("📐 布局")
-        act_save_layout = QAction("💾 保存当前布局", self)
+        layout_menu = bind(view_menu.addMenu(''), "📐 布局", 'title')
+        act_save_layout = bind(QAction(self), "💾 保存当前布局")
         act_save_layout.triggered.connect(self._on_save_layout_action)
         layout_menu.addAction(act_save_layout)
-        act_restore_layout = QAction("🔄 还原已保存布局", self)
+        act_restore_layout = bind(QAction(self), "🔄 还原已保存布局")
         act_restore_layout.triggered.connect(self._load_layout)
         layout_menu.addAction(act_restore_layout)
-        act_reset_layout = QAction("↩️ 重置为默认布局", self)
+        act_reset_layout = bind(QAction(self), "↩️ 重置为默认布局")
         act_reset_layout.triggered.connect(self._on_reset_layout_action)
         layout_menu.addAction(act_reset_layout)
 
         view_menu.addSeparator()
-        theme_menu = view_menu.addMenu("主题")
+        theme_menu = bind(view_menu.addMenu(''), "主题", 'title')
         theme_group = QActionGroup(self)
         theme_group.setExclusive(True)
-        act_light = QAction("亮色", self, checkable=True)
-        act_dark = QAction("暗色", self, checkable=True)
-        from ui.theme import THEMES, current_theme_name
+        act_light = bind(QAction(self, checkable=True), "亮色")
+        act_dark = bind(QAction(self, checkable=True), "暗色")
+        from ui.widgets.theme import THEMES, current_theme_name
         current = current_theme_name(self)
         (act_light if current == "light" else act_dark).setChecked(True)
         act_light.triggered.connect(lambda: self._switch_theme("light"))
@@ -1021,28 +1071,28 @@ class MainWindow(QMainWindow):
             theme_menu.addAction(a)
 
         # ---- 工具（占位）----
-        tools_menu = menu_bar.addMenu("工具(&T)")
+        tools_menu = bind(menu_bar.addMenu(''), "工具(&T)", 'title')
         tools_menu.addAction(self.action_refresh)
         tools_menu.addAction(self.action_theme)  # 占位：主题切换，后续复用
-        editor_plugins = QAction('文件编辑器插件管理…', self)
+        editor_plugins = bind(QAction(self), '文件编辑器插件管理…')
         editor_plugins.triggered.connect(self.show_file_editor_plugins)
         tools_menu.addAction(editor_plugins)
 
         # ---- 帮助 ----
-        help_menu = menu_bar.addMenu("帮助(&H)")
-        act_plugin_help = QAction("📖 围栏插件使用帮助", self)
+        help_menu = bind(menu_bar.addMenu(''), "帮助(&H)", 'title')
+        act_plugin_help = bind(QAction(self), "📖 围栏插件使用帮助")
         act_plugin_help.triggered.connect(self.show_plugin_help)
         help_menu.addAction(act_plugin_help)
-        act_graph_help = QAction(self.style().standardIcon(QStyle.StandardPixmap.SP_DialogHelpButton), '代码知识图谱使用说明', self)
+        act_graph_help = bind(QAction(self), '代码知识图谱使用说明')
         act_graph_help.triggered.connect(self.show_codegraph_help)
         help_menu.addAction(act_graph_help)
-        act_testing_help = QAction("批量测试与人工验收使用说明", self)
+        act_testing_help = bind(QAction(self), "批量测试与人工验收使用说明")
         act_testing_help.triggered.connect(self.show_testing_help)
         help_menu.addAction(act_testing_help)
-        act_skill_help = QAction('技能管理使用说明', self)
-        act_skill_help.triggered.connect(self.skill_manager_panel.show_help)
+        act_skill_help = bind(QAction(self), '技能管理使用说明')
+        act_skill_help.triggered.connect(lambda: self.switch_page_key('skills'))
         help_menu.addAction(act_skill_help)
-        act_about = QAction("关于 WorkNode", self)
+        act_about = bind(QAction(self), "关于 WorkNode")
         act_about.triggered.connect(self._menu_about)
         help_menu.addAction(act_about)
 
@@ -1059,7 +1109,7 @@ class MainWindow(QMainWindow):
     def _menu_about(self) -> None:
         """菜单「关于」对话框。"""
         QMessageBox.about(
-            self, "关于 WorkNode",
+            self, tr("关于 WorkNode"),
             "<b>WorkNode</b><br>多项目并行开发工作台。<br>"
             "基于 PyQt6 + Claude Agent SDK。<br>"
             "AI 输出 / 终端 / 编辑器 / 日志按项目独立。",
@@ -1115,7 +1165,7 @@ class MainWindow(QMainWindow):
 
     def _switch_theme(self, name: str) -> None:
         """切换主题并持久化（菜单 / 设置面板共用）。"""
-        from ui.theme import apply_theme
+        from ui.widgets.theme import apply_theme
         app = QApplication.instance()
         # 选中样式由主题 QSS 的 :selected 呈现；apply_theme 触发 repolish 自动刷新
         apply_theme(app, name, persist=True)
@@ -1123,18 +1173,8 @@ class MainWindow(QMainWindow):
     # ===== workspace 管理（多项目并行）=====
 
     def _setup_workspaces(self) -> None:
-        """创建初始 workspace。
-
-        项目 workspace 随 open_project 按需创建（key = 项目目录
-        normcase(abspath)）；这里只建轻量面板 workspace（无输出控件，
-        流式输出走各自面板的预览区）：SKILL 面板的 "_skill" 与工作产出
-        三页的 "_products"。初始无激活 workspace，打开第一个项目 Tab 后才有。
-        """
-        self._create_workspace("_skill", lightweight=True)
-        # 工作产出三页 AI 生成共用轻量 workspace（对齐 _skill：流式走页内
-        # 输出预览，不落 ai_out.md、不进 Dock 栈）
-        self._create_workspace("_products", lightweight=True)
-        self._create_workspace("_repositories", lightweight=True)
+        """Notebook and plugin AI workspaces are created only when opened or used."""
+        # Plugins obtain lightweight AI workspaces lazily through run_ai.
 
     def _create_workspace(
         self,
@@ -1188,7 +1228,24 @@ class MainWindow(QMainWindow):
 
     # ===== 项目 Tab 管理（多项目并行）=====
 
-    def open_project(self, name: str) -> None:
+    def _mobile_companion(self):
+        from ui.mobile_companion import CompanionDialog
+        if not self.__dict__.get('_companion_dialog'):
+            self._companion_dialog = CompanionDialog(self)
+        return self._companion_dialog
+
+    def _restore_mobile_companion(self) -> None:
+        from core.companion import settings as relay_settings
+        if relay_settings.should_connect():
+            self._mobile_companion().restore_connection()
+
+    def _show_mobile_companion(self) -> None:
+        dialog = self._mobile_companion()
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+
+    def open_project(self, name: str, *, initialize_ai: bool = True) -> None:
         """打开（或切换到）一个项目的 Tab。
 
         每项目一个 StartWorkPanel + ProjectWorkspace（key = 项目目录
@@ -1200,7 +1257,7 @@ class MainWindow(QMainWindow):
             return
         settings_path = self._project_dir(name)
         if settings_path is None:
-            QMessageBox.warning(self, "提示", "请先在设置中配置工作目录")
+            QMessageBox.warning(self, tr("提示"), tr("请先在设置中配置工作目录"))
             return
         key = os.path.normcase(os.path.abspath(settings_path))
         existing = self._workspaces.get(key)
@@ -1208,7 +1265,8 @@ class MainWindow(QMainWindow):
             self.project_tabs.setCurrentWidget(existing.tab_view or existing.panel)
             return
 
-        panel = StartWorkPanel(name, main_window=self)
+        options = {} if initialize_ai else {'initialize_ai': False}
+        panel = StartWorkPanel(name, main_window=self, **options)
         ctx = self._create_workspace(key, panel=panel)
         panel.set_workspace(ctx)
         self._bind_workspace_project(ctx, settings_path)
@@ -1291,8 +1349,8 @@ class MainWindow(QMainWindow):
         ctx = getattr(widget, "_workspace", None)
         if ctx is not None:
             self.activate_workspace(ctx.key)
-        elif (products := self.__dict__.get('work_products_panel')) is not None:
-            products.set_workspace('')
+        else:
+            self._plugin_lifecycle('on_workspace_deactivated')
         # 选择页（index 0）不改变激活 workspace：Dock 保持上一项目内容
 
     def _on_tab_close_requested(self, index: int) -> None:
@@ -1306,7 +1364,7 @@ class MainWindow(QMainWindow):
         # AI 在跑时提示（stop 有 join，会中断流式）
         if ctx is not None and is_claude_running(ctx.key):
             answer = QMessageBox.question(
-                self, "关闭项目",
+                self, tr("关闭项目"),
                 f"项目「{name}」的 AI 正在运行，关闭将停止该项目的 AI。\n确定关闭？",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             )
@@ -1314,6 +1372,10 @@ class MainWindow(QMainWindow):
                 return
 
         if ctx is not None and ctx.editor_panel is not None and not ctx.editor_panel.confirm_close():
+            return
+        bar = getattr(getattr(ctx, 'panel', None), 'project_plugins', None)
+        if bar is not None and not bar.shutdown():
+            self.statusBar().showMessage(tr('插件操作仍在运行，停止后再关闭笔记。'))
             return
         self.project_tabs.removeTab(index)
 
@@ -1329,10 +1391,7 @@ class MainWindow(QMainWindow):
         不会碰正在拆的控件）→ 停 AI（延迟一拍，避免 join 卡 UI）→ 停终端 →
         各 Dock 栈摘页 → 大文档临时文件清理 → deleteLater。
         """
-        for name in ('device_manager_panel', 'development_assistants_panel', 'repo_manager_panel', 'work_products_panel'):
-            panel = self.__dict__.get(name)
-            if panel is not None:
-                panel.close_workspace(ctx.ai_out_project_dir or '')
+        self._plugin_lifecycle('close_workspace', ctx.ai_out_project_dir or '')
         if ctx.log_output is not None:
             ctx.log_output.shutdown()
         self._workspaces.pop(ctx.key, None)
@@ -1428,10 +1487,8 @@ class MainWindow(QMainWindow):
         self._ensure_editor(ctx)
         # 「代码」视图动作条跟随激活项（六按钮重挂进该 workspace 编辑器）
         self._sync_code_dev_actions()
-        for name in ('device_manager_panel', 'development_assistants_panel', 'repo_manager_panel', 'work_products_panel'):
-            panel = self.__dict__.get(name)
-            if panel is not None:
-                panel.set_workspace(ctx.ai_out_project_dir or '')
+        self._plugin_lifecycle('set_workspace', ctx.ai_out_project_dir or '')
+        self.file_browser.set_workspace(ctx.ai_out_project_dir or '')
 
     def _ensure_terminal_tabs(self, ctx: ProjectWorkspace) -> TerminalTabs:
         """惰性创建该 workspace 的终端标签容器并挂入终端 Dock 的 stack。
@@ -1487,7 +1544,7 @@ class MainWindow(QMainWindow):
         def failed(error):
             self._terminal_discovery_pending = False
             self._update_terminal_menus()
-            QMessageBox.warning(self, "终端检测失败", error)
+            QMessageBox.warning(self, tr("终端检测失败"), error)
 
         self._terminal_profile_worker = run_cpu(lambda: discover_profiles(custom), finished, failed)
 
@@ -1499,7 +1556,7 @@ class MainWindow(QMainWindow):
         try:
             save_terminal_profiles(dialog.profiles)
         except OSError as error:
-            QMessageBox.warning(self, "终端配置保存失败", str(error))
+            QMessageBox.warning(self, tr("终端配置保存失败"), str(error))
             return
         self._refresh_terminal_profiles()
 
@@ -1542,7 +1599,7 @@ class MainWindow(QMainWindow):
         try:
             entry = validate_profile(entry)
         except ValueError as error:
-            QMessageBox.warning(self, "终端不可用", str(error))
+            QMessageBox.warning(self, tr("终端不可用"), str(error))
             self._refresh_terminal_profiles()
             return
         self._create_terminal(ctx, entry)
@@ -1603,7 +1660,7 @@ class MainWindow(QMainWindow):
             client = getattr(terminal, 'client', None)
             if client is not None:
                 if client is not getattr(ctx, 'remote_client', None) or client.closed:
-                    self.statusBar().showMessage('远程连接已变化，请重新打开此终端的文件链接', 6000)
+                    self.statusBar().showMessage(tr('远程连接已变化，请重新打开此终端的文件链接'), 6000)
                     return
                 import posixpath
                 location = parse_source_link(reference)
@@ -1633,7 +1690,7 @@ class MainWindow(QMainWindow):
         from ui.remote_development import DevelopmentEnvironmentDialog
         console = ctx.log_output
         if any(not run.done.is_set() for run in console.runs.values()):
-            QMessageBox.information(self, "任务正在运行", "请先完成或停止构建任务，再切换开发环境。")
+            QMessageBox.information(self, tr("任务正在运行"), tr("请先完成或停止构建任务，再切换开发环境。"))
             return
         dialog = DevelopmentEnvironmentDialog(console.workspace, getattr(ctx, "remote_client", None), self)
         def connected(client, config):
@@ -1654,7 +1711,7 @@ class MainWindow(QMainWindow):
                     self._on_terminal_close_requested(ctx, tid)
             executor, console.executor = console.executor, None
             ctx.remote_client = None
-            console.environment_label.setText("本机 · 远程连接已断开，编辑内容仍保留")
+            console.environment_label.setText(tr("本机 · 远程连接已断开，编辑内容仍保留"))
             if executor:
                 import threading
                 threading.Thread(target=executor.close, daemon=True).start()
@@ -1717,7 +1774,7 @@ class MainWindow(QMainWindow):
                 ctx.tab_view.set_view(VIEW_CODE)
             editor.open_location(path, line, column)
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "无法打开位置", str(exc))
+            QMessageBox.warning(self, tr("无法打开位置"), str(exc))
 
     def _on_menu_changed(self, index: int) -> None:
         """菜单项切换时更新中间工作区"""
@@ -1860,8 +1917,8 @@ class MainWindow(QMainWindow):
         from ui.components.drawer_transition import DrawerHandle
         pill = DrawerHandle()
         pill.setObjectName("outputDrawerHandle")
-        pill.setAccessibleName("收起输出窗口")
-        pill.setToolTip("收起输出窗口（AI 输出 / Log / 终端）")
+        bind(pill, "收起输出窗口", 'accessibleName')
+        bind(pill, "收起输出窗口（AI 输出 / Log / 终端）", 'toolTip')
         pill.setCursor(Qt.CursorShape.PointingHandCursor)
         pill.clicked.connect(self._on_drawer_strip_clicked)
         lay.addStretch(1)
@@ -1881,11 +1938,11 @@ class MainWindow(QMainWindow):
     def _sync_drawer_strip_arrow(self, all_output_hidden: bool) -> None:
         """按输出区收起态翻转抽屉按钮：全隐 → ⬆（展开），有可见 → ⬇（收起）。"""
         if all_output_hidden:
-            self._drawer_handle.setAccessibleName("展开输出窗口")
-            self._drawer_handle.setToolTip("展开输出窗口（AI 输出 / Log / 终端）")
+            bind(self._drawer_handle, "展开输出窗口", 'accessibleName')
+            bind(self._drawer_handle, "展开输出窗口（AI 输出 / Log / 终端）", 'toolTip')
         else:
-            self._drawer_handle.setAccessibleName("收起输出窗口")
-            self._drawer_handle.setToolTip("收起输出窗口（AI 输出 / Log / 终端）")
+            bind(self._drawer_handle, "收起输出窗口", 'accessibleName')
+            bind(self._drawer_handle, "收起输出窗口（AI 输出 / Log / 终端）", 'toolTip')
 
     def _on_drawer_strip_clicked(self) -> None:
         """抽屉按钮 = 双向手动开关（用户操作，经唯一意图写入点）。
@@ -2139,9 +2196,7 @@ class MainWindow(QMainWindow):
         崩（见 _inspect_geometry_blob 注）。保留上一份正常态 blob 不动，
         最大化偏好单独记 layout_maximized 键，size 落还原矩形（非全屏）。
         """
-        products = self.__dict__.get('work_products_panel')
-        if products is not None:
-            products.restore_file_view()
+        self._plugin_lifecycle('before_save_layout')
         settings = self._layout_settings()
         save_window_geometry(self, settings)
         settings.setValue("state", self.saveState())
@@ -2588,6 +2643,8 @@ class MainWindow(QMainWindow):
             if workspace_key is not None
             else self._active_workspace()
         )
+        if ctx is None and workspace_key is not None and output_widget is not None:
+            ctx = self._create_workspace(workspace_key, lightweight=True)
         if ctx is None:
             self.append_log("[错误] 无可用工作区（请先打开一个项目）\n")
             return
@@ -3196,19 +3253,14 @@ class MainWindow(QMainWindow):
             self._note_output_sync(ctx, rs)
 
     def _note_output_sync(self, ctx: ProjectWorkspace, rs) -> None:
-        """改过项目代码的 run 结束了：通知「产出文档同步」（ui/work_products/output_sync.py）。
-
-        哪些文件算「修改代码」由 ``core.documents.output_sync.code_changes`` 判定（产出目录里的文档、
-        .worknode 下的文件不算）。工作产出页自己的 run 和同步 run 跑在 "_products" 轻量工作区里，
-        ``ai_out_project_dir`` 为空，自然跳过。best-effort：触发失败只记日志，不影响收尾。
-        """
+        """Broadcast changed files; each loaded plugin decides how to respond."""
         if not ctx.ai_out_project_dir or not getattr(rs, "changed_files", None):
             return
         try:
-            from core.documents.output_sync import SYNC_LABEL
-            panel = self.__dict__.get('work_products_panel')
-            if panel is not None and rs.label != SYNC_LABEL:
-                panel.output_sync.note_run(ctx.ai_out_project_dir, rs.changed_files)
+            self._plugin_lifecycle('on_run_finished', ctx.ai_out_project_dir, rs.changed_files, rs.label)
+            bar = getattr(getattr(ctx, 'panel', None), 'project_plugins', None)
+            if bar is not None:
+                bar.call_pages('on_run_finished', ctx.ai_out_project_dir, rs.changed_files, rs.label)
         except Exception as exc:
             self.append_log(f'[产出文档同步] 触发失败: {exc}\n')
 
@@ -3632,7 +3684,7 @@ class MainWindow(QMainWindow):
                           if isinstance(q, dict) and isinstance(q.get("test_case"), dict)), None)
         if test_case is not None:
             device_sn, accepted = QInputDialog.getText(
-                self, "真机复现", "请输入本次要操作的真机设备 SN（可用 hdc list targets 查看）：")
+                self, tr("真机复现"), tr("请输入本次要操作的真机设备 SN（可用 hdc list targets 查看）："))
             if not accepted or not device_sn.strip():
                 return
             from core.testing.test_evidence import replay_prompt
@@ -3699,7 +3751,7 @@ class MainWindow(QMainWindow):
             badge.set_count(total)
         else:
             # 气泡挂不上（widgetForAction 没拿到按钮）时退回文本后缀兜底
-            action.setText("📋 待确认卡片" + (f" ({total})" if total else ""))
+            action.setText(tr("📋 待确认卡片") + (f" ({total})" if total else ""))
 
     def _on_pending_focus(self) -> None:
         """入口动作：打开（或聚焦）待确认窗口并刷新。"""
@@ -4153,7 +4205,7 @@ class MainWindow(QMainWindow):
             )
             ret = QMessageBox.question(
                 self,
-                "强制回退确认",
+                tr("强制回退确认"),
                 conflict_message,
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
@@ -4238,7 +4290,7 @@ class MainWindow(QMainWindow):
         try:
             parent_project = inherit_parent_config(path)
         except Exception as exc:
-            QMessageBox.warning(self, '继承父项目配置失败', str(exc))
+            QMessageBox.warning(self, tr('继承父项目配置失败'), str(exc))
             return
         self.open_project_dir(path)
         if parent_project is not None:
@@ -4274,29 +4326,27 @@ class MainWindow(QMainWindow):
             if ctx.editor_panel is not None and not ctx.editor_panel.confirm_close():
                 event.ignore()
                 return
-        products = self.__dict__.get('work_products_panel')
-        if products is not None and not products.confirm_close():
+        if not self.plugin_designer.confirm_close() or not self._plugin_lifecycle('confirm_close'):
             event.ignore()
             return
         # Finish media containers before letting the Qt event loop exit.
-        tools_ready = True
-        for name in ('device_manager_panel', 'development_assistants_panel', 'repo_manager_panel'):
-            panel = self.__dict__.get(name)
-            if panel is not None:
-                if panel.shutdown() is False:
-                    tools_ready = False
+        tools_ready = self._plugin_lifecycle('shutdown') and self.plugin_designer.shutdown()
+        for ctx in self._workspaces.values():
+            bar = getattr(getattr(ctx, 'panel', None), 'project_plugins', None)
+            if bar is not None and not bar.shutdown():
+                tools_ready = False
         if not tools_ready:
             event.ignore()
-            self.statusBar().showMessage('正在停止设备操作并完成录屏文件…')
+            self.statusBar().showMessage(tr('正在停止设备操作并完成录屏文件…'))
             if not self.__dict__.get('_tools_quit_pending', False):
                 self._tools_quit_pending = True
                 self.setEnabled(False)
                 threading.Thread(target=stop_claude, args=(None,), daemon=True).start()
             QTimer.singleShot(100, self.close)
             return
+        if companion := self.__dict__.get('_companion_dialog'):
+            companion.disable()
         # 保存布局
-        if products is not None:
-            products.shutdown()
         # 编辑器面板（💻 代码视图）同款收尾：还原铺满/纵向全屏再存布局，
         # 否则铺满态 saveState 会把被隐藏的 Dock 存进布局
         for ctx in list(self._workspaces.values()):

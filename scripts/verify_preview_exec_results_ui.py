@@ -75,7 +75,7 @@ def main():
             runner.shutdown()
             wait_for(lambda: not runner.is_busy())
 
-    module = ast.parse((ROOT / 'ui/markdown_preview.py').read_text(encoding='utf-8'))
+    module = ast.parse((ROOT / 'ui/widgets/markdown_preview.py').read_text(encoding='utf-8'))
     template = next(n.value for n in ast.walk(module)
                     if isinstance(n, ast.Constant) and isinstance(n.value, str)
                     and n.value.startswith('<!DOCTYPE html>') and '@@EXEC_RESULTS_JS@@' in n.value)

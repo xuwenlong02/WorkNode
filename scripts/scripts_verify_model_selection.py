@@ -10,7 +10,8 @@ from unittest.mock import Mock, patch
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from PyQt6.QtWidgets import QApplication, QComboBox
+from ui.widgets.combo_box import ChoiceBox
+from PyQt6.QtWidgets import QApplication
 from core.ai_module import ai_config
 from core.ai_module.config import ClaudeConfig
 
@@ -36,6 +37,7 @@ class ModelTests(unittest.TestCase):
         window = FloatingAIWindow()
         self.addCleanup(window.deleteLater)
         combo = window._model_combo
+        self.assertIsInstance(combo, ChoiceBox)
         window.set_model_choices('glm-5.2', ['glm-5.2'], '')
         combo.setCurrentIndex(combo.findData('glm-5.2'))
         window.set_model_choices('glm-5.2', ['glm-5.2'], '')
@@ -59,7 +61,7 @@ class ModelTests(unittest.TestCase):
             namespace = {'os': os, 'ClaudeConfig': ClaudeConfig, 'run_claude': run_claude,
                          'load_settings': lambda: SimpleNamespace(workspace_dir=directory)}
             exec(compile(ast.Module([fn], []), 'ui/pr_review_panel.py', 'exec'), namespace)
-            self.assertEqual(namespace['_call_ai_for_code'](SimpleNamespace(_current_project='second'), 'request'), 'modified code')
+            self.assertEqual(namespace['_call_ai_for_code'](SimpleNamespace(_current_project='second', _spec_review_enabled=False), 'request'), 'modified code')
             self.assertEqual(captured[0].model, 'glm-5.3')
             self.assertEqual(captured[0].cwd, str(project))
 

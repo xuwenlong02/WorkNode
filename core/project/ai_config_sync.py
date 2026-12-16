@@ -4,7 +4,7 @@ from pathlib import Path
 import yaml
 
 from core.ai_module.ai_config import from_dict, default_config
-from .config_inheritance import find_parent_project, _read
+from .config_inheritance import find_parent_project, inherited_project_context, _read
 
 PAGE_FIELDS = {
     '工具': ('allowed_tools',),
@@ -52,8 +52,7 @@ def read_parent_section(project_dir, page, provider='claude'):
     defaults = default_config()
     for field, value in values.items():
         if field == 'project_context':
-            from core.ai_module.project_context import rebase_context
-            values[field] = rebase_context(value, parent)
+            values[field] = inherited_project_context(value, parent)
             continue
         default = getattr(defaults, field)
         valid = True

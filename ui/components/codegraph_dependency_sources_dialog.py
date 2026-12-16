@@ -1,8 +1,10 @@
 """SDK / library / generated file provenance editor, using global controls."""
+from ui.i18n import tr
 from copy import deepcopy
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import (QDialog, QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QLineEdit,
-                            QComboBox, QPlainTextEdit, QPushButton, QFileDialog, QStyle, QScrollArea,
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (QDialog, QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QLineEdit,
+                            QPlainTextEdit, QPushButton, QFileDialog, QStyle, QScrollArea,
                             QTableWidget, QTableWidgetItem, QAbstractItemView)
 from core.context_mirror.codegraph_dependency_sources import normalize_sources
 from .directory_multi_select import DirectoryMultiSelectDialog
@@ -20,11 +22,11 @@ class DependencySourceDialog(QDialog):
     def __init__(self, project, parent=None, rule=None):
         super().__init__(parent)
         self.project = project
-        self.setWindowTitle('依赖来源 · SDK / 动态库 / 生成文件')
+        self.setWindowTitle(tr('依赖来源 · SDK / 动态库 / 生成文件'))
         self.resize(820, 740)
         layout = QVBoxLayout(self)
-        hint = QLabel('将依赖名称或产物路径关联到真实源码、头文件 / 声明、接口说明。\n'
-                      '可选择项目外目录。产物只登记来源，不加载二进制；重建时不把生成内容作为重点实现解析。')
+        hint = QLabel(tr('将依赖名称或产物路径关联到真实源码、头文件 / 声明、接口说明。\n'
+                      '可选择项目外目录。产物只登记来源，不加载二进制；重建时不把生成内容作为重点实现解析。'))
         hint.setWordWrap(True)
         layout.addWidget(hint)
         scroll = QScrollArea()
@@ -32,12 +34,12 @@ class DependencySourceDialog(QDialog):
         host = QWidget()
         form = QFormLayout(host)
         self.name = QLineEdit()
-        self.name.setPlaceholderText('例如：地图原生引擎')
-        form.addRow('名称', self.name)
-        self.kind = QComboBox()
+        self.name.setPlaceholderText(tr('例如：地图原生引擎'))
+        form.addRow(tr('名称'), self.name)
+        self.kind = ChoiceBox()
         for label, value in [('SDK', 'sdk'), ('动态库 / 静态库', 'shared_library'), ('编译 / 代码生成产物', 'generated')]:
             self.kind.addItem(label, value)
-        form.addRow('类型', self.kind)
+        form.addRow(tr('类型'), self.kind)
         self.inputs = {}
         fields = [('matches', '依赖匹配名称', '每行一项，如 native_engine、engine/*.h 或 @vendor/sdk'),
                   ('artifacts', '产物路径 / 模式', '每行一项，如 libs/**/libengine.so 或 app/generated/**'),
@@ -66,8 +68,8 @@ class DependencySourceDialog(QDialog):
                 box.addLayout(row)
             form.addRow(label, widget)
         self.note = QLineEdit()
-        self.note.setPlaceholderText('可选，如目标平台、ABI、SDK 版本或构建目标')
-        form.addRow('备注', self.note)
+        self.note.setPlaceholderText(tr('可选，如目标平台、ABI、SDK 版本或构建目标'))
+        form.addRow(tr('备注'), self.note)
         scroll.setWidget(host)
         layout.addWidget(scroll, 1)
         self.error = QLabel()
@@ -96,7 +98,7 @@ class DependencySourceDialog(QDialog):
             self._append(key, dialog.paths())
 
     def _pick_files(self, key):
-        paths, _ = QFileDialog.getOpenFileNames(self, '选择多个文件', self.project)
+        paths, _ = QFileDialog.getOpenFileNames(self, tr('选择多个文件'), self.project)
         self._append(key, paths)
 
     def value(self):
@@ -120,12 +122,12 @@ class DependencySourcesPanel(QWidget):
         self.project = project
         self.rules = []
         layout = QVBoxLayout(self)
-        hint = QLabel('适用于 SDK、其他目录编译后复制来的 .so / .dll / .a，以及生成的源码或声明文件。\n'
-                      '配置的是来源关系。目录或文档可读取时登记为已关联边界；路径失效、来源为空或规则冲突仍显示待确认。')
+        hint = QLabel(tr('适用于 SDK、其他目录编译后复制来的 .so / .dll / .a，以及生成的源码或声明文件。\n'
+                      '配置的是来源关系。目录或文档可读取时登记为已关联边界；路径失效、来源为空或规则冲突仍显示待确认。'))
         hint.setWordWrap(True)
         layout.addWidget(hint)
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(['名称', '类型', '依赖 / 产物', '源码 / 接口 / 文档'])
+        self.table.setHorizontalHeaderLabels([tr('名称'), tr('类型'), tr('依赖 / 产物'), tr('源码 / 接口 / 文档')])
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

@@ -10,12 +10,12 @@ Word 的图片原样搬到 ``<主干名>.assets/``，PPT 里的图片只留一�
 同目录的其它文档。纯逻辑：零 Qt、零网络、零模型调用，第三方库在用到时才导入。
 """
 from dataclasses import dataclass
-import datetime
 import os
 from pathlib import Path
 import re
 
 from .importing import read_import
+from .markdown_tables import cell_text, pipe_table
 from .working_copy import SaveConflict, atomic_write, read_revision
 
 #: 需要 Markdown 孪生文件的文档后缀（旧版 Office 只收 Word 的 .doc）
@@ -277,7 +277,7 @@ def _shape_blocks(shape) -> list[str]:
     if kind == MSO_SHAPE_TYPE.GROUP:
         return [block for child in shape.shapes for block in _shape_blocks(child)]
     if shape.has_table:
-        return [_pipe_table([[_cell(cell.text) for cell in row.cells] for row in shape.table.rows])]
+        return [pipe_table([[cell.text for cell in row.cells] for row in shape.table.rows])]
     if shape.has_text_frame:
         bullets = _bullets(shape.text_frame)
         return ['\n'.join(bullets)] if bullets else []
@@ -330,25 +330,6 @@ def _notes_block(slide) -> str:
     return '> 备注：' + lines[0] + ''.join('\n> ' + line for line in lines[1:])
 
 
-# ---------------------------------------------------------------- 表格（PowerPoint 与 Excel 共用）
-
-
-def _pipe_table(rows: list[list[str]]) -> str:
-    """已经转义好的单元 → 管道表：首行是表头，短行补齐到最宽。"""
-    width = max(len(row) for row in rows)
-    lines = ['| ' + ' | '.join(row + [''] * (width - len(row))) + ' |' for row in rows]
-    lines.insert(1, '| ' + ' | '.join(['---'] * width) + ' |')
-    return '\n'.join(lines)
-
-
-_CELL_BREAK = re.compile(r'\r\n|[\r\n\v]|_x000B_')
-
-
-def _cell(text: str) -> str:
-    """表格单元：竖线转义、换行写成 ``<br>``，一行才不会被拆散 / 错位。"""
-    return _CELL_BREAK.sub('<br>', text).replace('|', '\\|')
-
-
 # ---------------------------------------------------------------- Excel
 
 
@@ -368,7 +349,7 @@ def _sheet_section(worksheet) -> str:
     rows, truncated = _sheet_rows(worksheet)
     if not rows:
         return ''
-    section = f'## {worksheet.title}\n\n' + _pipe_table(rows)
+    section = f'## {worksheet.title}\n\n' + pipe_table(rows)
     if truncated:
         section += '\n\n' + SHEET_TRUNCATED
     return section
@@ -380,7 +361,7 @@ def _sheet_rows(worksheet) -> tuple[list[list[str]], bool]:
     for row in worksheet.iter_rows(values_only=True):
         if len(row) > MAX_SHEET_COLUMNS and any(cell is not None for cell in row[MAX_SHEET_COLUMNS:]):
             truncated = True
-        cells = [_cell(_cell_text(cell)) for cell in row[:MAX_SHEET_COLUMNS]]
+        cells = [cell_text(cell) for cell in row[:MAX_SHEET_COLUMNS]]
         if not any(cells):
             continue
         if len(rows) == MAX_SHEET_ROWS:
@@ -388,33 +369,6 @@ def _sheet_rows(worksheet) -> tuple[list[list[str]], bool]:
             break
         rows.append(cells)
     return rows, truncated
-
-
-def _cell_text(value) -> str:
-    """单元值写成读者在 Excel 里看到的平文本：日期不是序列号、布尔是 TRUE / FALSE、空是空串。"""
-    if value is None:
-        return ''
-    if isinstance(value, bool):
-        return 'TRUE' if value else 'FALSE'
-    if isinstance(value, datetime.datetime):
-        return _date_text(value) + ('' if (value.hour, value.minute, value.second) == (0, 0, 0)
-                                    else f' {value.hour:02d}:{value.minute:02d}:{value.second:02d}')
-    if isinstance(value, datetime.date):
-        return _date_text(value)
-    if isinstance(value, datetime.time):
-        return f'{value.hour:02d}:{value.minute:02d}:{value.second:02d}'
-    if isinstance(value, datetime.timedelta):   # ``[h]:mm`` 这类时长格式
-        seconds = abs(value.days * 86400 + value.seconds)
-        hours, seconds = divmod(seconds, 3600)
-        minutes, seconds = divmod(seconds, 60)
-        return ('-' if value < datetime.timedelta(0) else '') + f'{hours:02d}:{minutes:02d}:{seconds:02d}'
-    if isinstance(value, float) and value.is_integer() and abs(value) < 1e16:
-        return str(int(value))   # Excel 里 3.0 显示的就是 3
-    return str(value)
-
-
-def _date_text(value) -> str:
-    return f'{value.year:04d}-{value.month:02d}-{value.day:02d}'
 
 
 # ---------------------------------------------------------------- PDF

@@ -11,8 +11,10 @@
 - ``save_requested()``：「💾 保存」——面板落盘成功后调 ``mark_saved()`` 清脏。
 - ``apply_requested()``：「✅ 应用」——草稿条目才有意义，面板控制可见性。
 """
+from ui.i18n import tr
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import (
+from ui.widgets.buttons import set_primary
+from ui.widgets.qt import (
     QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QStackedWidget,
     QVBoxLayout, QWidget,
 )
@@ -22,7 +24,7 @@ _BTN_MIN_H = 32
 
 def _default_preview():
     """真渲染页的默认工厂（惰性 import：模块加载零 WebEngine 依赖）。"""
-    from ui.markdown_preview import MarkdownPreview
+    from ui.widgets.markdown_preview import MarkdownPreview
     return MarkdownPreview()
 
 
@@ -51,19 +53,19 @@ class SkillSourceView(QWidget):
         self.dirty_label.setStyleSheet('color: #d97706;')
         head.addWidget(self.dirty_label)
         head.addStretch()
-        self.toggle_btn = QPushButton('👁 渲染')
+        self.toggle_btn = QPushButton(tr('👁 渲染'))
         self.toggle_btn.setMinimumHeight(_BTN_MIN_H)
-        self.toggle_btn.setToolTip('在源码与渲染视图之间切换')
+        self.toggle_btn.setToolTip(tr('在源码与渲染视图之间切换'))
         self.toggle_btn.clicked.connect(self._toggle_mode)
         head.addWidget(self.toggle_btn)
-        self.apply_btn = QPushButton('✅ 应用')
+        self.apply_btn = QPushButton(tr('✅ 应用'))
         self.apply_btn.setMinimumHeight(_BTN_MIN_H)
         self.apply_btn.setVisible(False)
         self.apply_btn.clicked.connect(self.apply_requested.emit)
         head.addWidget(self.apply_btn)
-        self.save_btn = QPushButton('💾 保存')
+        self.save_btn = QPushButton(tr('💾 保存'))
         self.save_btn.setMinimumHeight(_BTN_MIN_H)
-        self.save_btn.setObjectName('primaryBtn')
+        set_primary(self.save_btn)
         self.save_btn.clicked.connect(self.save_requested.emit)
         head.addWidget(self.save_btn)
         root.addLayout(head)
@@ -119,7 +121,7 @@ class SkillSourceView(QWidget):
         self.edited.emit(self.source_edit.toPlainText())
 
     def _refresh_dirty(self) -> None:
-        self.dirty_label.setText('● 未保存' if self.is_dirty() else '')
+        self.dirty_label.setText(tr('● 未保存') if self.is_dirty() else '')
 
     def _toggle_mode(self) -> None:
         """源码 ↔ 渲染切换（渲染页**惰性**创建：首次切过去才经工厂建真件）。"""
@@ -128,10 +130,10 @@ class SkillSourceView(QWidget):
             # 先切页再喂内容——_push_render 以「渲染页可见」为前提
             self.stack.setCurrentIndex(1)
             self._push_render()
-            self.toggle_btn.setText('📝 源码')
+            self.toggle_btn.setText(tr('📝 源码'))
         else:
             self.stack.setCurrentIndex(0)
-            self.toggle_btn.setText('👁 渲染')
+            self.toggle_btn.setText(tr('👁 渲染'))
 
     def _ensure_render_page(self) -> None:
         """把占位页换成真渲染页（MarkdownPreview）；已建过则复用不重建。"""

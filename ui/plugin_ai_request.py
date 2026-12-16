@@ -4,7 +4,7 @@ from copy import deepcopy
 from core.ai_module import ai_config
 
 
-def request_plugin_ai(panel, title, launch, *, source_identity=None):
+def request_plugin_ai(panel, title, launch, *, source_identity=None, scope=None):
     """Cancellation has no side effects; changed source must be requested again."""
     owner = panel._project
     if owner is None:
@@ -32,7 +32,7 @@ def request_plugin_ai(panel, title, launch, *, source_identity=None):
         options['permission_explicit'] = True
         launch(text, permission, options)
 
-    panel.ai_assistant.request_execution(title, confirmed)
+    panel.ai_assistant.request_execution(title, confirmed, scope=scope)
 
 
 def flow_request_identity(panel, name, task_title):

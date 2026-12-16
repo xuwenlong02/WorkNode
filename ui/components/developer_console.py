@@ -1,6 +1,7 @@
 """Per-workspace Output / Tasks / Problems. No WebEngine or automatic shell."""
 from __future__ import annotations
 
+from ui.i18n import tr
 from collections import deque
 import json
 import os
@@ -8,10 +9,11 @@ from pathlib import Path
 import threading
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QTextEdit,
-                            QPlainTextEdit, QComboBox, QPushButton, QTreeWidget,
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QTextEdit,
+                            QPlainTextEdit, QPushButton, QTreeWidget,
                             QTreeWidgetItem, QSplitter, QLineEdit, QMessageBox, QLabel)
-from PyQt6.QtWidgets import QHeaderView
+from ui.widgets.qt import QHeaderView
 from urllib.parse import unquote, urlsplit
 
 from core.diagnostics.problems import DiagnosticStore
@@ -50,8 +52,7 @@ class DeveloperConsole(QWidget):
         tasks = QWidget()
         layout = QVBoxLayout(tasks)
         controls = QHBoxLayout()
-        self.task_picker = QComboBox()
-        self.task_picker.setMinimumContentsLength(12)
+        self.task_picker = ChoiceBox()
         controls.addWidget(self.task_picker, 1)
         for title, callback in (("运行", self.run_selected), ("停止", self.stop_selected)):
             button = QPushButton(title)
@@ -66,12 +67,12 @@ class DeveloperConsole(QWidget):
             controls.addWidget(button)
         controls.addStretch(1)
         layout.addLayout(controls)
-        self.environment_label = QLabel("本机 · 任务使用独立进程，终端由用户手动创建")
+        self.environment_label = QLabel(tr("本机 · 任务使用独立进程，终端由用户手动创建"))
         self.environment_label.setWordWrap(True)
         layout.addWidget(self.environment_label)
         splitter = QSplitter(Qt.Orientation.Vertical)
         self.task_tree = QTreeWidget()
-        self.task_tree.setHeaderLabels(["任务", "状态 / 退出码"])
+        self.task_tree.setHeaderLabels([tr("任务"), tr("状态 / 退出码")])
         self.task_tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.task_tree.header().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.task_tree.currentItemChanged.connect(self._show_output)
@@ -82,25 +83,25 @@ class DeveloperConsole(QWidget):
         splitter.addWidget(self.task_tree)
         splitter.addWidget(self.output)
         layout.addWidget(splitter, 1)
-        layout.addWidget(QLabel("显示最近输出；完整日志保存在 .worknode/output。取消不计为成功。"))
+        layout.addWidget(QLabel(tr("显示最近输出；完整日志保存在 .worknode/output。取消不计为成功。")))
         self.tabs.addTab(tasks, "Tasks")
         problems = QWidget()
         layout = QVBoxLayout(problems)
         filters = QHBoxLayout()
-        self.severity = QComboBox()
+        self.severity = ChoiceBox()
         self.severity.addItems(["全部", "error", "warning", "info"])
         self.search = QLineEdit()
-        self.search.setPlaceholderText("筛选消息、文件或来源")
+        self.search.setPlaceholderText(tr("筛选消息、文件或来源"))
         self.severity.currentTextChanged.connect(self.refresh_problems)
         self.search.textChanged.connect(self.refresh_problems)
         filters.addWidget(self.severity)
         filters.addWidget(self.search, 1)
-        clear = QPushButton("清除诊断")
+        clear = QPushButton(tr("清除诊断"))
         clear.clicked.connect(self.clear_problems)
         filters.addWidget(clear)
         layout.addLayout(filters)
         self.problem_tree = QTreeWidget()
-        self.problem_tree.setHeaderLabels(["级别", "消息", "文件 : 行 : 列", "来源"])
+        self.problem_tree.setHeaderLabels([tr("级别"), tr("消息"), tr("文件 : 行 : 列"), tr("来源")])
         self.problem_tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         self.problem_tree.header().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.problem_tree.setColumnWidth(2, 165)
@@ -143,7 +144,7 @@ class DeveloperConsole(QWidget):
             if index >= 0:
                 self.task_picker.setCurrentIndex(index)
             if not tasks:
-                self.task_picker.setPlaceholderText("先配置 .worknode/tasks.json")
+                self.task_picker.setPlaceholderText(tr("先配置 .worknode/tasks.json"))
         except (OSError, ValueError, TypeError) as exc:
             self.append(f"任务配置错误：{exc}")
 
@@ -175,7 +176,7 @@ class DeveloperConsole(QWidget):
             self._add_run(run.id, tasks[-1].label)
             run.start()
         except (OSError, ValueError, TypeError) as exc:
-            QMessageBox.warning(self, "无法运行任务", str(exc))
+            QMessageBox.warning(self, tr("无法运行任务"), str(exc))
 
     def _add_run(self, run_id, label):
         # Keep the current and active runs; bounded completed history.

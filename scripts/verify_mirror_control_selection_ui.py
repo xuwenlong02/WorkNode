@@ -30,7 +30,7 @@ def main():
     from ui.components.device_mirror_panel import DeviceMirrorPanel
     from ui.components.mirror_canvas import MirrorCanvas
     from ui.components.mirror_text_panel import MirrorTextPanel
-    from ui.theme import apply_theme
+    from ui.widgets.theme import apply_theme
 
     app=QApplication([])
     font=Path('C:/Windows/Fonts/msyh.ttc')

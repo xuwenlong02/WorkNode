@@ -7,7 +7,7 @@ from unittest.mock import Mock
 from PyQt6.QtCore import QUrl
 
 from core.markdown.documents import document_url, render_document_markdown
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 
 SOURCE_URL = 'https://github.com/owner/project/blob/main/README.md'
 

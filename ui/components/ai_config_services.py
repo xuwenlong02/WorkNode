@@ -1,9 +1,10 @@
 """Service-specific project configuration, separate from the settings form pages."""
+from ui.i18n import tr
 import json
 
 from PyQt6.QtCore import QObject, Qt
-from PyQt6.QtWidgets import (
-    QComboBox,
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -27,13 +28,10 @@ from .tool_directory_picker import ToolDirectoryPicker
 from core.ai_module.providers import SPECS, provider_family
 
 
-class ConfigModelChoice(QComboBox):
+class ConfigModelChoice(ChoiceBox):
     """Catalog selection that also preserves an existing gateway model setting."""
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setEditable(False)
-        self.setMinimumContentsLength(12)
-        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.setObjectName('aiConfigModel')
         self.choices = []
         self.allow_default = True
@@ -46,7 +44,7 @@ class ConfigModelChoice(QComboBox):
         selected = model or ''
         was_blocked = self.blockSignals(True)
         self.clear()
-        self.addItem('服务默认模型', '')
+        self.addItem(tr('服务默认模型'), '')
         self.model().item(0).setEnabled(self.allow_default)
         for item in self.choices:
             if self.findData(item.id) < 0:
@@ -69,15 +67,15 @@ class AIConfigServices(QObject):
         from core.ai_module.providers import refresh_providers
         refresh_providers()
         row = QHBoxLayout()
-        row.addWidget(QLabel('配置服务：'))
-        self.selector = QComboBox()
+        row.addWidget(QLabel(tr('配置服务：')))
+        self.selector = ChoiceBox()
         self.selector.setObjectName('aiConfigService')
         from core.ai_module.providers import SPECS
         for name, spec in SPECS.items():
             self.selector.addItem(spec.label, name)
         self.selector.currentIndexChanged.connect(self._switch)
         row.addWidget(self.selector)
-        check = QPushButton('检测连接')
+        check = QPushButton(tr('检测连接'))
         check.clicked.connect(self.dialog._ping)
         row.addWidget(check)
         row.addStretch()
@@ -91,33 +89,33 @@ class AIConfigServices(QObject):
         self.cli_path.setDirectoryMode(False)
         self.cli_path.textChanged.connect(self._refresh_cli_detection)
         self.cli_path.setObjectName('aiConfigCodexPath')
-        self.cli_path.setPlaceholderText('自动查找本机 Codex；留空复用系统安装和登录')
+        self.cli_path.setPlaceholderText(tr('自动查找本机 Codex；留空复用系统安装和登录'))
         self.timeout = QSpinBox()
         self.timeout.setRange(1, 600)
         self.timeout.setSuffix(' 秒')
-        form.addRow('服务 CLI 路径：', self.cli_path)
-        form.addRow('服务请求超时：', self.timeout)
+        form.addRow(tr('服务 CLI 路径：'), self.cli_path)
+        form.addRow(tr('服务请求超时：'), self.timeout)
         for control in (self.cli_path, self.timeout):
             self.dialog._hook_dirty(control)
         self.opencode_group = QGroupBox('OpenCode')
         fields = QFormLayout(self.opencode_group)
-        self.agent = QComboBox()
+        self.agent = ChoiceBox()
         self.agent.addItems(['build', 'plan'])
         self.variant = QLineEdit()
-        self.variant.setPlaceholderText('服务默认；可用 variant 见所选模型说明')
+        self.variant.setPlaceholderText(tr('服务默认；可用 variant 见所选模型说明'))
         self.start_timeout = QSpinBox()
         self.start_timeout.setRange(1, 600)
         self.start_timeout.setSuffix(' 秒')
         self.providers = QPlainTextEdit()
         self.providers.setObjectName('aiConfigOpenCodeProviders')
-        self.providers.setPlaceholderText('模型供应商 JSON；格式示例见 docs/OpenCode接入方案.md。密钥可使用 {env:变量名} 引用环境页。')
+        self.providers.setPlaceholderText(tr('模型供应商 JSON；格式示例见 docs/OpenCode接入方案.md。密钥可使用 {env:变量名} 引用环境页。'))
         self.providers.setMinimumHeight(150)
-        fields.addRow('工作模式：', self.agent)
-        fields.addRow('模型档位 variant：', self.variant)
-        fields.addRow('服务启动超时：', self.start_timeout)
-        fields.addRow('模型供应商：', self.providers)
-        self.setup = QPushButton('复制受管目录的登录命令')
-        self.setup.setToolTip('先保存配置，再将命令粘贴到项目终端；原生程序会引导登录和协议确认。')
+        fields.addRow(tr('工作模式：'), self.agent)
+        fields.addRow(tr('模型档位 variant：'), self.variant)
+        fields.addRow(tr('服务启动超时：'), self.start_timeout)
+        fields.addRow(tr('模型供应商：'), self.providers)
+        self.setup = QPushButton(tr('复制受管目录的登录命令'))
+        self.setup.setToolTip(tr('先保存配置，再将命令粘贴到项目终端；原生程序会引导登录和协议确认。'))
         self.setup.clicked.connect(self.copy_setup_command)
         fields.addRow(self.setup)
         form.addRow(self.opencode_group)
@@ -157,7 +155,7 @@ class AIConfigServices(QObject):
         label = SPECS[self.provider].label
         options = getattr(config, SPECS[self.provider].options_field) if opencode else {}
         self.cli_path.setText(options.get('cli_path', '') if opencode else (config.codex_cli_path or ''))
-        self.cli_path.setPlaceholderText(('自动查找 ' + label + ' CLI') if opencode else '自动查找本机 Codex；留空复用系统安装和登录')
+        self.cli_path.setPlaceholderText(('自动查找 ' + label + ' CLI') if opencode else tr('自动查找本机 Codex；留空复用系统安装和登录'))
         self.timeout.setValue(int(options.get('request_timeout', 30) if opencode else config.codex_request_timeout))
         self.opencode_group.setVisible(opencode)
         self.opencode_group.setTitle(label)
@@ -171,9 +169,9 @@ class AIConfigServices(QObject):
         self.providers.setPlainText(json.dumps(options.get('providers', {}), ensure_ascii=False, indent=2))
         self.cli_path.setEnabled(not claude)
         self.timeout.setEnabled(not claude)
-        self.hint.setText('Claude：旧项目配置继续生效。项目配置、技能、MCP、追加提示词与附加目录为公共设置。' if claude else
-            'ChatGPT（Codex）：模型、权限、推理强度、环境变量和 CLI 设置独立保存；复用本机 Codex 登录。'
-            '置灰选项为 Claude 专有；项目配置、技能、MCP、追加提示词与附加目录共用。')
+        self.hint.setText(tr('Claude：旧项目配置继续生效。项目配置、技能、MCP、追加提示词与附加目录为公共设置。') if claude else
+            tr('ChatGPT（Codex）：模型、权限、推理强度、环境变量和 CLI 设置独立保存；复用本机 Codex 登录。'
+            '置灰选项为 Claude 专有；项目配置、技能、MCP、追加提示词与附加目录共用。'))
         controls = [dialog.tool_search, dialog.tool_allowed, dialog.permission_prompt_tool,
                     dialog.prompt_preset, dialog.preset_preview, dialog.preset_combo, dialog.preset_btn,
                     dialog.fallback_edit, dialog.model_sync_btn, *dialog.tier_edits.values(),
@@ -182,28 +180,29 @@ class AIConfigServices(QObject):
                     dialog.max_thinking, dialog.thinking, dialog.output_format, dialog.store_flush]
         for control in controls:
             control.setEnabled(claude)
-            control.setToolTip('' if claude else 'Claude 专有设置；当前服务不支持此选项，原 Claude 配置会保留。')
+            control.setToolTip('' if claude else tr('Claude 专有设置；当前服务不支持此选项，原 Claude 配置会保留。'))
         dialog.effort.setEnabled(not opencode)
         if opencode:
             self.hint.setText(label + '：独立服务和会话；模型使用 供应商ID/模型ID。供应商认证在环境页设置。' + manifest.get('provider', {}).get('description', ''))
             for control in (dialog.price_input, dialog.price_output, dialog.price_cache_read, dialog.price_cache_write):
                 control.setEnabled(True)
-                control.setToolTip('用于当前配置模型的实际单价；未配置时显示后端上报的估算费用。')
+                control.setToolTip(tr('用于当前配置模型的实际单价；未配置时显示后端上报的估算费用。'))
         dialog.effort.blockSignals(True)
         dialog.effort.clear()
         dialog.effort.addItems(['low', 'medium', 'high', 'xhigh', 'max'] if claude else ['', 'low', 'medium', 'high', 'xhigh'])
-        dialog.effort.setItemText(0, 'low' if claude else '服务默认')
+        dialog.effort.setItemText(0, 'low' if claude else tr('服务默认'))
         if not claude:
             dialog.effort.setItemData(0, '')
-        dialog.effort.setCurrentIndex(max(0, dialog.effort.findText(config.effort or ('medium' if claude else '服务默认'))))
+        dialog.effort.setCurrentIndex(max(0, dialog.effort.findText(config.effort or ('medium' if claude else ''))))
         dialog.effort.blockSignals(False)
         if not claude:
             dialog.preset_preview.setPlainText(label + ' 使用自身的编码代理指令；下方追加内容和项目规格仍会发送。')
-        dialog.ov_cli.setText('由 claude-agent-sdk 自动探查' if claude else (('自动探查 ' + label + ' CLI') if opencode else '自动探查 Codex CLI（含 VS Code / Cursor 扩展）'))
+        dialog.ov_cli.setText(tr('由 claude-agent-sdk 自动探查') if claude else (('自动探查 ' + label + ' CLI') if opencode else '自动探查 Codex CLI（含 VS Code / Cursor 扩展）'))
         if not claude:
             from core.ai_module.main_sessions import main_session
-            dialog.ov_session.setText(main_session(dialog._project_dir, '', self.provider) or '(无)')
-            dialog.ov_resume.setText('是' if dialog.ov_session.text() != '(无)' else '否')
+            session = main_session(dialog._project_dir, '', self.provider)
+            dialog.ov_session.setText(session or tr('(无)'))
+            dialog.ov_resume.setText(tr('是') if session else tr('否'))
         for page, button in dialog._sync_buttons.items():
             if page == '工具':
                 button.setEnabled(claude and bool(button.property('parentAvailable')))
@@ -245,7 +244,7 @@ class AIConfigServices(QObject):
             self.selector.blockSignals(True)
             self.selector.setCurrentIndex(self.selector.findData(self.provider))
             self.selector.blockSignals(False)
-            QMessageBox.warning(self.dialog, '请先修正配置', str(error))
+            QMessageBox.warning(self.dialog, tr('请先修正配置'), str(error))
             return
         self.dialog._config = collected
         self.provider = selected
@@ -309,16 +308,16 @@ class AIConfigServices(QObject):
             selected = model.text()
             model.choices = list(choices)
             model.setText(selected)
-            self.dialog.model_status.setText('' if choices else '服务未返回模型；可保留已配置模型或使用服务默认。')
+            self.dialog.model_status.setText('' if choices else tr('服务未返回模型；可保留已配置模型或使用服务默认。'))
             self.dialog.model_refresh_btn.setEnabled(True)
 
     def set_model_catalog_loading(self, provider):
         if provider == self.provider:
-            self.dialog.model_status.setText('正在读取模型列表…')
+            self.dialog.model_status.setText(tr('正在读取模型列表…'))
             self.dialog.model_refresh_btn.setEnabled(False)
 
     def set_model_catalog_error(self, provider, error):
         if provider == self.provider:
-            self.dialog.model_status.setText('模型列表加载失败，可保留当前配置或点击刷新重试。')
+            self.dialog.model_status.setText(tr('模型列表加载失败，可保留当前配置或点击刷新重试。'))
             self.dialog.model_status.setToolTip(error)
             self.dialog.model_refresh_btn.setEnabled(True)

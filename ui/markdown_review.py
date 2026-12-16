@@ -217,7 +217,7 @@ class PreviewReview(QObject):
                 or (scheduler is not None and scheduler.pending)):
             self._applied({'stage': 'not-ready'})
             return
-        from ui.markdown_preview import _read_asset
+        from ui.widgets.markdown_preview import _read_asset
         from core.md_plugins.task_list import status_label
         from core.md_plugins.task_status import STATUS_ALL
         # 评审关着时页面只需要「撤掉评审界面」（setState 在 enabled 为假时不读后面的字段）：

@@ -12,7 +12,7 @@ from PyQt6.QtGui import QFont, QFontDatabase
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QDialog, QDialogButtonBox
 from ui.components.plugin_dialogs import create_plugin_edit_dialog
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 from core.md_plugins.editing import plugin_source
 from core.md_plugins.loop import find_loops
 from core.md_plugins.loop_edit import configuration, update_configuration

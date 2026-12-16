@@ -14,6 +14,7 @@
   「真实执行 run → AI 评审 run」串行整批。
 - 💬 AI 活动：本面板全部 AI run 的输出页。
 """
+from ui.i18n import tr
 import json
 import os
 import re
@@ -23,7 +24,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (
+from ui.widgets.buttons import set_primary
+from ui.widgets.qt import (
     QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
     QListWidgetItem, QMenu, QMessageBox, QProgressBar, QPushButton, QSplitter,
     QTabWidget, QToolButton, QVBoxLayout, QWidget,
@@ -49,11 +51,11 @@ from core.skill_prompts import (
     review_issues_prompt,
 )
 from config.settings import load_settings
-from ui.components.scroll_wrap import wrap_scroll
+from ui.widgets.scroll_wrap import wrap_scroll
 from ui.components.skill_issue_board import SkillIssueBoard
 from ui.components.skill_source_view import SkillSourceView
 from ui.components.skill_test_lab import SkillTestLab
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.skill_test_runner import SkillTestRunner
 from utils.async_worker import run_cpu
 
@@ -142,27 +144,27 @@ class SkillManagerPanel(QWidget):
     def _build_header(self):
         row = QHBoxLayout()
         heading = QVBoxLayout()
-        title = QLabel('技能工作台')
+        title = QLabel(tr('技能工作台'))
         title.setStyleSheet('font-size: 22px; font-weight: 600;')
         heading.addWidget(title)
-        heading.addWidget(QLabel('生成 · 检测 · 逐条决策 · 真实测试，一屏完成技能的持续优化'))
+        heading.addWidget(QLabel(tr('生成 · 检测 · 逐条决策 · 真实测试，一屏完成技能的持续优化')))
         row.addLayout(heading)
         row.addStretch()
-        self.create_btn = QPushButton('➕ 新建技能')
-        self.create_btn.setObjectName('primaryBtn')
+        self.create_btn = QPushButton(tr('➕ 新建技能'))
+        set_primary(self.create_btn)
         self.create_btn.setMinimumHeight(36)
         self.create_btn.clicked.connect(self._request_authoring)
         row.addWidget(self.create_btn)
         self.more_btn = QToolButton()
-        self.more_btn.setText('更多 ⋯')
+        self.more_btn.setText(tr('更多 ⋯'))
         self.more_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self.more_btn)
-        act_drafts = menu.addAction('打开草稿…')
+        act_drafts = menu.addAction(tr('打开草稿…'))
         act_drafts.triggered.connect(self._open_draft)
         menu.addSeparator()
-        act_refresh = menu.addAction('刷新技能库')
+        act_refresh = menu.addAction(tr('刷新技能库'))
         act_refresh.triggered.connect(self._refresh_skills)
-        act_help = menu.addAction('使用帮助')
+        act_help = menu.addAction(tr('使用帮助'))
         act_help.triggered.connect(self.show_help)
         self.more_btn.setMenu(menu)
         self._busy_actions = [act_drafts, act_refresh, act_help]
@@ -185,21 +187,19 @@ class SkillManagerPanel(QWidget):
         box = QVBoxLayout(left)
         box.setContentsMargins(0, 0, 8, 0)
         box.setSpacing(8)
-        self.library_count = QLabel('技能 · 0')
+        self.library_count = QLabel(tr('技能 · 0'))
         box.addWidget(self.library_count)
         self.search = QLineEdit()
-        self.search.setPlaceholderText('搜索技能 / 草稿…')
+        self.search.setPlaceholderText(tr('搜索技能 / 草稿…'))
         self.search.setClearButtonEnabled(True)
         self.search.setMinimumHeight(34)
         self.search.textChanged.connect(self._filter_skills)
         box.addWidget(self.search)
         self.skill_list = QListWidget()
-        self.skill_list.setSpacing(3)
-        self.skill_list.setStyleSheet(
-            'QListWidget { border: none; } QListWidget::item { padding: 10px 8px; border-radius: 6px; }')
+        self.skill_list.setProperty('widgetRole', 'borderless')
         self.skill_list.currentRowChanged.connect(self._on_entry_selected)
         box.addWidget(self.skill_list, 1)
-        self.list_hint = QLabel('还没有技能，点击右上角新建。')
+        self.list_hint = QLabel(tr('还没有技能，点击右上角新建。'))
         self.list_hint.setWordWrap(True)
         self.list_hint.setStyleSheet('color: #6b7280;')
         self.list_hint.setVisible(False)
@@ -211,32 +211,32 @@ class SkillManagerPanel(QWidget):
         box = QVBoxLayout(detail)
         box.setContentsMargins(8, 0, 0, 0)
         box.setSpacing(8)
-        self.skill_heading = QLabel('选择一个技能或草稿')
+        self.skill_heading = QLabel(tr('选择一个技能或草稿'))
         self.skill_heading.setStyleSheet('font-size: 17px; font-weight: 600;')
         box.addWidget(self.skill_heading)
         self.detail_tabs = QTabWidget()
         self.source_view = SkillSourceView(preview_factory=self._preview_factory)
         self.source_view.save_requested.connect(self._on_save_source)
         self.source_view.apply_requested.connect(self._on_apply_draft_entry)
-        self.detail_tabs.addTab(self.source_view, '📝 源码/渲染')
+        self.detail_tabs.addTab(self.source_view, tr('📝 源码/渲染'))
         self.issue_board = SkillIssueBoard()
         self.issue_board.run_detection.connect(self._on_run_detection)
         self.issue_board.apply_requested.connect(self._on_apply_decisions)
         self.issue_board.install_requested.connect(self._on_install_tool)
-        self.detail_tabs.addTab(self.issue_board, '🔍 检测')
+        self.detail_tabs.addTab(self.issue_board, tr('🔍 检测'))
         self.test_lab = SkillTestLab()
         self.test_lab.run_tests.connect(self._on_run_tests)
         self.test_lab.stop_requested.connect(self._stop_operation)
         self.test_lab.supplement.connect(self._on_supplement_cases)
         self.test_lab.cases_changed.connect(lambda: self._persist_cases(self.test_lab.cases()))
         self.test_lab.history_selected.connect(self._on_history_selected)
-        self.detail_tabs.addTab(self.test_lab, '🧪 测试')
+        self.detail_tabs.addTab(self.test_lab, tr('🧪 测试'))
         self.skill_ai_output = self._preview_factory()
         from ui.document_links import bind_preview_links
         bind_preview_links(self.skill_ai_output, self.detail_tabs)
         self.skill_ai_output.setMinimumHeight(240)
         self.skill_ai_output.set_markdown('尚无 AI 活动。生成、检测、补充用例与测试的输出都会显示在这里。')
-        self.detail_tabs.addTab(self.skill_ai_output, '💬 AI 活动')
+        self.detail_tabs.addTab(self.skill_ai_output, tr('💬 AI 活动'))
         box.addWidget(self.detail_tabs, 1)
         return detail
 
@@ -249,10 +249,10 @@ class SkillManagerPanel(QWidget):
         self.progress.setTextVisible(False)
         self.progress.setVisible(False)
         row.addWidget(self.progress)
-        self.status_label = QLabel('就绪')
+        self.status_label = QLabel(tr('就绪'))
         self.status_label.setWordWrap(True)
         row.addWidget(self.status_label, 1)
-        self.stop_btn = QPushButton('⏹ 停止')
+        self.stop_btn = QPushButton(tr('⏹ 停止'))
         self.stop_btn.setMinimumHeight(32)
         self.stop_btn.setVisible(False)
         self.stop_btn.clicked.connect(self._stop_operation)
@@ -320,7 +320,7 @@ class SkillManagerPanel(QWidget):
             return  # 同条目重复选中（刷新/过滤回跳）：保留编辑
         if previous is not None and previous != key and self.source_view.is_dirty():
             answer = QMessageBox.question(
-                self, '未保存的修改',
+                self, tr('未保存的修改'),
                 f'「{previous[1]}」有未保存的修改，切换会丢弃这些修改。确定丢弃？',
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No)
@@ -423,8 +423,8 @@ class SkillManagerPanel(QWidget):
         current_item = self.skill_list.item(current_row) if current_row >= 0 else None
         if current_item is None or current_item.isHidden():
             self.skill_list.setCurrentRow(visible[0] if visible else -1)
-        self.library_count.setText(f'技能 · {len(visible)} / {len(self._entries)}' if self._entries else '技能 · 0')
-        self.list_hint.setText('没有匹配的技能，试试其他关键词。' if self._entries else '还没有技能，点击右上角新建。')
+        self.library_count.setText(f'技能 · {len(visible)} / {len(self._entries)}' if self._entries else tr('技能 · 0'))
+        self.list_hint.setText(tr('没有匹配的技能，试试其他关键词。') if self._entries else tr('还没有技能，点击右上角新建。'))
         self.list_hint.setVisible(not visible)
 
     def _refresh_badges(self):
@@ -448,33 +448,33 @@ class SkillManagerPanel(QWidget):
     def _update_detect_tab(self):
         count = len(self.issue_board.issues())
         index = self.detail_tabs.indexOf(self.issue_board)
-        self.detail_tabs.setTabText(index, f'🔍 检测 ({count})' if count else '🔍 检测')
+        self.detail_tabs.setTabText(index, f'🔍 检测 ({count})' if count else tr('🔍 检测'))
 
     # ---------------------------------------------------------------- 检测
     def _on_run_detection(self, payload):
         entry = self._current_entry()
         if entry is None:
-            QMessageBox.information(self, '运行检测', '请先在左侧选择一个技能或草稿。')
+            QMessageBox.information(self, tr('运行检测'), tr('请先在左侧选择一个技能或草稿。'))
             return
         skill_md = self.source_view.source_text()
         if not skill_md.strip():
-            QMessageBox.information(self, '运行检测', '技能文本为空，先在源码页写点内容。')
+            QMessageBox.information(self, tr('运行检测'), tr('技能文本为空，先在源码页写点内容。'))
             return
         want_ai = bool(payload.get('ai'))
         want_static = bool(payload.get('static'))
         want_external = bool(payload.get('external'))
         if want_ai and self._request_id:
-            QMessageBox.information(self, '正在运行', '另一个 AI 操作正在进行，请等它结束或点停止。')
+            QMessageBox.information(self, tr('正在运行'), tr('另一个 AI 操作正在进行，请等它结束或点停止。'))
             return
         if (want_static or want_external) and self._tool_busy:
-            QMessageBox.information(self, '正在运行', '本地检测/安装正在进行，请稍候。')
+            QMessageBox.information(self, tr('正在运行'), tr('本地检测/安装正在进行，请稍候。'))
             return
         folder = Path(entry['skill'].path) if entry['kind'] == 'skill' else None
         ctx = {'key': (entry['kind'], entry['name']), 'name': entry['name'], 'skill_md': skill_md,
                'requirement': str(payload.get('requirement', '') or ''), 'folder': folder,
                'cases': self.test_lab.cases(), 'ai': want_ai}
         self.issue_board.set_running(True)
-        self.status_label.setText('检测运行中…')
+        self.status_label.setText(tr('检测运行中…'))
         if want_static or want_external:
             self._run_local_detection(ctx, want_static, want_external)
         else:
@@ -530,7 +530,7 @@ class SkillManagerPanel(QWidget):
         name, skill_md, folder = ctx['name'], ctx['skill_md'], ctx['folder']
         if not self._main_window or not hasattr(self._main_window, 'run_ai'):
             self.issue_board.set_running(False)
-            self.status_label.setText('AI 入口不可用（未接入主窗口）')
+            self.status_label.setText(tr('AI 入口不可用（未接入主窗口）'))
             return
         listing = ''
         if folder is not None:
@@ -636,15 +636,15 @@ class SkillManagerPanel(QWidget):
                                                    self.issue_board.decisions())
         if conflicts:
             answer = QMessageBox.question(
-                self, '存在冲突',
+                self, tr('存在冲突'),
                 '以下修改未能应用：\n\n' + '\n'.join(conflicts) + '\n\n仅应用其余无冲突的修改？',
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No)
             if answer != QMessageBox.StandardButton.Yes:
                 return
         if not applied:
-            QMessageBox.information(self, '应用修改',
-                                    '没有可应用的修改——先在卡片上选择「✅ 采用」或「✏️ 采用并修改」。')
+            QMessageBox.information(self, tr('应用修改'),
+                                    tr('没有可应用的修改——先在卡片上选择「✅ 采用」或「✏️ 采用并修改」。'))
             return
         if entry['kind'] == 'skill':
             self._apply_patches_to_skill(entry, new_md, applied)
@@ -663,7 +663,7 @@ class SkillManagerPanel(QWidget):
             expected = snapshot(folder)
             target, backup = apply_draft(folder.parent, Draft(name, new_md, cases), expected)
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, '应用失败', '修改未写入：\n' + str(exc))
+            QMessageBox.warning(self, tr('应用失败'), '修改未写入：\n' + str(exc))
             return
         self._register_skill_file(target, name)
         self.source_view.set_source(new_md)
@@ -678,7 +678,7 @@ class SkillManagerPanel(QWidget):
         try:
             self._write_json(data['path'], data['payload'])
         except OSError as exc:
-            QMessageBox.warning(self, '保存草稿失败', str(exc))
+            QMessageBox.warning(self, tr('保存草稿失败'), str(exc))
             return
         self.source_view.set_source(new_md)
         self.status_label.setText(f'草稿已应用 {len(applied)} 项修改')
@@ -702,7 +702,7 @@ class SkillManagerPanel(QWidget):
         if entry is None or entry['kind'] != 'draft':
             return
         if self._request_id:
-            QMessageBox.information(self, '正在运行', 'AI 操作正在进行，请等它结束或点停止。')
+            QMessageBox.information(self, tr('正在运行'), tr('AI 操作正在进行，请等它结束或点停止。'))
             return
         data = entry['draft']
         payload = data['payload']
@@ -714,7 +714,7 @@ class SkillManagerPanel(QWidget):
             draft = Draft(name, self.source_view.source_text(), self.test_lab.cases())
             target, _backup = apply_draft(root, draft, payload.get('expected'))
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, '应用失败', '草稿未应用：\n' + str(exc))
+            QMessageBox.warning(self, tr('应用失败'), '草稿未应用：\n' + str(exc))
             return
         self._register_skill_file(target, name)
         try:
@@ -725,7 +725,7 @@ class SkillManagerPanel(QWidget):
         self._refresh_skills()
         self._select_entry(name, kind='skill')
         self.status_label.setText(f'✅ 技能「{name}」已写入技能库')
-        QMessageBox.information(self, '应用成功', f'技能「{name}」已创建/更新到技能库。')
+        QMessageBox.information(self, tr('应用成功'), f'技能「{name}」已创建/更新到技能库。')
 
     def _register_skill_file(self, target, name):
         """落盘后把 SKILL.md 登记进技能注册表（build_prompt 才能取到模板）。"""
@@ -747,10 +747,10 @@ class SkillManagerPanel(QWidget):
             try:
                 self._write_json(data['path'], data['payload'])
             except OSError as exc:
-                QMessageBox.warning(self, '保存失败', str(exc))
+                QMessageBox.warning(self, tr('保存失败'), str(exc))
                 return
             self.source_view.mark_saved()
-            self.status_label.setText('草稿已保存')
+            self.status_label.setText(tr('草稿已保存'))
             return
         name = entry['name']
         folder = Path(entry['skill'].path)
@@ -762,7 +762,7 @@ class SkillManagerPanel(QWidget):
             expected = snapshot(folder)
             target, _backup = apply_draft(folder.parent, Draft(name, text, cases), expected)
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, '保存失败', '未写入：\n' + str(exc))
+            QMessageBox.warning(self, tr('保存失败'), '未写入：\n' + str(exc))
             return
         self._register_skill_file(target, name)
         self.source_view.mark_saved()
@@ -798,7 +798,7 @@ class SkillManagerPanel(QWidget):
     def _on_history_selected(self, run_dir):
         report = st.load_report(run_dir)
         if report is None:
-            QMessageBox.information(self, '历史报告', '该报告无法读取。')
+            QMessageBox.information(self, tr('历史报告'), tr('该报告无法读取。'))
             return
         self.test_lab.set_verdicts(report)
         counts = st.summary_counts(report)
@@ -811,23 +811,23 @@ class SkillManagerPanel(QWidget):
     def _on_run_tests(self):
         entry = self._current_entry()
         if entry is None:
-            QMessageBox.information(self, '运行测试', '请先在左侧选择一个技能或草稿。')
+            QMessageBox.information(self, tr('运行测试'), tr('请先在左侧选择一个技能或草稿。'))
             return
         if self._request_id:
-            QMessageBox.information(self, '正在运行', '另一个 AI 操作正在进行，请等它结束或点停止。')
+            QMessageBox.information(self, tr('正在运行'), tr('另一个 AI 操作正在进行，请等它结束或点停止。'))
             return
         if not self._main_window or not hasattr(self._main_window, 'run_ai'):
-            QMessageBox.warning(self, '运行测试', 'AI 入口不可用（未接入主窗口）。')
+            QMessageBox.warning(self, tr('运行测试'), tr('AI 入口不可用（未接入主窗口）。'))
             return
         name = entry['name']
         skill_md = self.source_view.source_text()
         cases = self.test_lab.cases()
         if not cases:
-            QMessageBox.information(self, '运行测试', '没有测试用例——先手动添加或用「🎲 AI 补充用例」。')
+            QMessageBox.information(self, tr('运行测试'), tr('没有测试用例——先手动添加或用「🎲 AI 补充用例」。'))
             return
         cost = estimate_run_cost(cases, skill_md)
         answer = QMessageBox.question(
-            self, '运行测试',
+            self, tr('运行测试'),
             f'将发起约 {cost["runs"]} 次 AI 运行（每条用例 1 次执行 + 1 次评审）。\n'
             f'估算输入 ≈ {cost["est_input_tokens"]:,} token。\n\n继续？',
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
@@ -904,13 +904,13 @@ class SkillManagerPanel(QWidget):
     def _on_supplement_cases(self):
         entry = self._current_entry()
         if entry is None:
-            QMessageBox.information(self, 'AI 补充用例', '请先在左侧选择一个技能或草稿。')
+            QMessageBox.information(self, tr('AI 补充用例'), tr('请先在左侧选择一个技能或草稿。'))
             return
         if self._request_id:
-            QMessageBox.information(self, '正在运行', '另一个 AI 操作正在进行，请等它结束或点停止。')
+            QMessageBox.information(self, tr('正在运行'), tr('另一个 AI 操作正在进行，请等它结束或点停止。'))
             return
         if not self._main_window or not hasattr(self._main_window, 'run_ai'):
-            QMessageBox.warning(self, 'AI 补充用例', 'AI 入口不可用（未接入主窗口）。')
+            QMessageBox.warning(self, tr('AI 补充用例'), tr('AI 入口不可用（未接入主窗口）。'))
             return
         name = entry['name']
         skill_md = self.source_view.source_text()
@@ -931,14 +931,14 @@ class SkillManagerPanel(QWidget):
             self._set_busy(False)
             text = ''.join(result)
             if cancelled:
-                self.status_label.setText('已停止，用例未修改')
+                self.status_label.setText(tr('已停止，用例未修改'))
                 return
             if code != 0 or not text.strip():
                 self.status_label.setText('补充未完成：' + (error or f'退出码 {code}'))
                 return
             added = self._parse_supplement_cases(text)
             if not added:
-                self.status_label.setText('AI 未返回可识别的用例（需要 JSON 数组），用例未修改')
+                self.status_label.setText(tr('AI 未返回可识别的用例（需要 JSON 数组），用例未修改'))
                 return
             merged = st.normalize_cases(existing + added)
             self.test_lab.set_cases(merged)
@@ -978,13 +978,13 @@ class SkillManagerPanel(QWidget):
 
     def _start_generation(self, name, goal):
         if self._request_id:
-            QMessageBox.information(self, '正在运行', '另一个 AI 操作正在进行，请等它结束或点停止。')
+            QMessageBox.information(self, tr('正在运行'), tr('另一个 AI 操作正在进行，请等它结束或点停止。'))
             return
         if not self._main_window or not hasattr(self._main_window, 'run_ai'):
-            QMessageBox.warning(self, '新建技能', 'AI 入口不可用（未接入主窗口）。')
+            QMessageBox.warning(self, tr('新建技能'), tr('AI 入口不可用（未接入主窗口）。'))
             return
         if not name or not goal:
-            QMessageBox.information(self, '新建技能', '请填写技能名与目标。')
+            QMessageBox.information(self, tr('新建技能'), tr('请填写技能名与目标。'))
             return
         try:
             root = Path(self._get_skill_dir()).resolve()
@@ -993,7 +993,7 @@ class SkillManagerPanel(QWidget):
             root.mkdir(parents=True, exist_ok=True)
             prompt = authoring_prompt('generate', name, goal, '')
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, '无法启动', str(exc))
+            QMessageBox.warning(self, tr('无法启动'), str(exc))
             return
         token = uuid4().hex
         self._request_id, self._cancelled = token, False
@@ -1010,7 +1010,7 @@ class SkillManagerPanel(QWidget):
             self._set_busy(False)
             text = ''.join(result)
             if cancelled:
-                self.status_label.setText('已停止，未生成草稿')
+                self.status_label.setText(tr('已停止，未生成草稿'))
                 return
             if code != 0 or not text.strip():
                 self.status_label.setText('未生成有效结果：' + (error or f'退出码 {code}'))
@@ -1066,7 +1066,7 @@ class SkillManagerPanel(QWidget):
             self._stop_worker = run_cpu(lambda: stop_claude(key), lambda _ok: None,
                                         lambda text: self.status_label.setText('停止失败：' + str(text)))
         else:
-            self.status_label.setText('正在停止…')
+            self.status_label.setText(tr('正在停止…'))
 
     def _set_busy(self, running, text=''):
         self.progress.setVisible(running)
@@ -1088,7 +1088,7 @@ class SkillManagerPanel(QWidget):
         if spec is None:
             return
         if not spec.pip_package:
-            QMessageBox.information(self, '安装指引', spec.install_hint)
+            QMessageBox.information(self, tr('安装指引'), spec.install_hint)
             return
         if key in self._installing:
             return
@@ -1105,7 +1105,7 @@ class SkillManagerPanel(QWidget):
                 self.status_label.setText(f'✅ {spec.display} 安装完成')
             else:
                 self.status_label.setText(f'{spec.display} 安装失败')
-                QMessageBox.warning(self, '安装失败', tail or 'pip 安装失败，请查看输出。')
+                QMessageBox.warning(self, tr('安装失败'), tail or 'pip 安装失败，请查看输出。')
 
         def on_error(text):
             self._installing.discard(key)
@@ -1136,7 +1136,7 @@ class SkillManagerPanel(QWidget):
 
     # ---------------------------------------------------------------- 打开草稿
     def _open_draft(self):
-        path_str, _ = QFileDialog.getOpenFileName(self, '打开技能草稿', str(self._drafts_dir()),
+        path_str, _ = QFileDialog.getOpenFileName(self, tr('打开技能草稿'), str(self._drafts_dir()),
                                                   'JSON (*.json)')
         if not path_str:
             return
@@ -1156,7 +1156,7 @@ class SkillManagerPanel(QWidget):
             skill_target(payload['root'], name)
             payload.setdefault('expected', None)
         except (OSError, ValueError, KeyError, TypeError) as exc:
-            QMessageBox.warning(self, '无法打开草稿', str(exc))
+            QMessageBox.warning(self, tr('无法打开草稿'), str(exc))
             return
         if path.parent != self._drafts_dir():
             target = self._drafts_dir() / path.name
@@ -1165,7 +1165,7 @@ class SkillManagerPanel(QWidget):
                 self._write_json(target, payload)
                 path = target
             except OSError as exc:
-                QMessageBox.warning(self, '导入草稿失败', str(exc))
+                QMessageBox.warning(self, tr('导入草稿失败'), str(exc))
                 return
         self._refresh_skills()
         self._select_entry(str(payload['name']), kind='draft')

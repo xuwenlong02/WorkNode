@@ -1,18 +1,20 @@
 """Manual environment selection and asynchronous remote file browsing."""
 from __future__ import annotations
 
+from ui.i18n import tr
 import json
 import posixpath
 from pathlib import Path
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (QApplication, QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLineEdit,
-                            QComboBox, QPushButton, QLabel, QTreeWidget, QTreeWidgetItem,
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (QApplication, QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLineEdit,
+                            QPushButton, QLabel, QTreeWidget, QTreeWidgetItem,
                             QMessageBox)
 
 from core.documents.working_copy import atomic_write, read_revision
 from core.remote.client import RemoteConfig, AgentClient
 from utils.async_worker import run_cpu
-from ui.components.file_menu import build_file_menu
+from ui.widgets.file_menu import build_file_menu
 
 
 class RemoteFilesDialog(QDialog):
@@ -27,11 +29,11 @@ class RemoteFilesDialog(QDialog):
         self.setWindowTitle("远程工作区 · " + client.hello["root"])
         self.resize(750, 570)
         layout = QVBoxLayout(self)
-        refresh = QPushButton("刷新根目录")
+        refresh = QPushButton(tr("刷新根目录"))
         refresh.clicked.connect(self.reload)
         layout.addWidget(refresh)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["远程文件"])
+        self.tree.setHeaderLabels([tr("远程文件")])
         self.tree.itemExpanded.connect(self.expand)
         self.tree.itemDoubleClicked.connect(self.open_item)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -94,7 +96,7 @@ class RemoteFilesDialog(QDialog):
         def failed(error):
             if not self._closed and generation == self._generation:
                 item.setData(0, Qt.ItemDataRole.UserRole + 1, False)
-                QMessageBox.warning(self, "远程目录读取失败", error)
+                QMessageBox.warning(self, tr("远程目录读取失败"), error)
         self._workers.append(run_cpu(lambda: self.client.call("files.list", path=path), loaded, failed))
 
     def open_item(self, item, _):
@@ -118,28 +120,28 @@ class DevelopmentEnvironmentDialog(QDialog):
         super().__init__(parent)
         self.workspace, self.client = workspace, client
         self._closed = False
-        self.setWindowTitle("开发环境（用户手动连接）")
+        self.setWindowTitle(tr("开发环境（用户手动连接）"))
         self.resize(650, 370)
         layout = QVBoxLayout(self)
         form = QFormLayout()
-        self.kind = QComboBox()
+        self.kind = ChoiceBox()
         self.kind.addItems(["wsl", "ssh"])
         self.target = QLineEdit()
-        self.target.setPlaceholderText("WSL 发行版名称 / ~/.ssh/config 中的 Host 或 user@host")
+        self.target.setPlaceholderText(tr("WSL 发行版名称 / ~/.ssh/config 中的 Host 或 user@host"))
         self.root = QLineEdit()
-        self.root.setPlaceholderText("远程已有项目的绝对路径，例如 /home/me/project")
+        self.root.setPlaceholderText(tr("远程已有项目的绝对路径，例如 /home/me/project"))
         self.python = QLineEdit("python3")
         for label, widget in (("连接方式", self.kind), ("目标", self.target), ("项目目录", self.root), ("Python", self.python)):
             form.addRow(label, widget)
         layout.addLayout(form)
-        self.status = QLabel("需要目标环境已安装 Python 3.10+；SSH 使用现有密钥/SSH 配置与已信任主机。")
+        self.status = QLabel(tr("需要目标环境已安装 Python 3.10+；SSH 使用现有密钥/SSH 配置与已信任主机。"))
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
-        note = QLabel("远程范围：文件、构建任务、交互终端。AI 和语言服务仍使用本机项目。\n配置只保存连接信息；打开项目不会自动连接，不会自动开启代码图谱。")
+        note = QLabel(tr("远程范围：文件、构建任务、交互终端。AI 和语言服务仍使用本机项目。\n配置只保存连接信息；打开项目不会自动连接，不会自动开启代码图谱。"))
         note.setWordWrap(True)
         layout.addWidget(note)
         controls = QHBoxLayout()
-        self.connect_button = QPushButton("连接并保存配置")
+        self.connect_button = QPushButton(tr("连接并保存配置"))
         self.connect_button.clicked.connect(self.connect_agent)
         controls.addWidget(self.connect_button)
         for title, callback in (("断开", self.disconnect_agent), ("浏览远程文件", self.browse), ("新建远程终端", self.create_terminal)):
@@ -161,19 +163,19 @@ class DevelopmentEnvironmentDialog(QDialog):
 
     def connect_agent(self):
         if self.client:
-            QMessageBox.information(self, "已有连接", "请先断开当前环境，再建立新连接。")
+            QMessageBox.information(self, tr("已有连接"), tr("请先断开当前环境，再建立新连接。"))
             return
         config = RemoteConfig(self.kind.currentText(), self.target.text().strip(), self.root.text().strip(), self.python.text().strip())
         if not config.root.startswith("/") or not config.python:
-            QMessageBox.warning(self, "连接参数", "请填写远程绝对路径和 Python 命令。")
+            QMessageBox.warning(self, tr("连接参数"), tr("请填写远程绝对路径和 Python 命令。"))
             return
         try:
             argv = config.argv()
         except ValueError as exc:
-            QMessageBox.warning(self, "连接参数", str(exc))
+            QMessageBox.warning(self, tr("连接参数"), str(exc))
             return
         self.connect_button.setEnabled(False)
-        self.status.setText("正在连接并检查 Agent 能力……")
+        self.status.setText(tr("正在连接并检查 Agent 能力……"))
         def connected(client):
             if self._closed:
                 import threading
@@ -200,7 +202,7 @@ class DevelopmentEnvironmentDialog(QDialog):
         if self.client:
             self.disconnect_requested.emit()
             self.client = None
-            self.status.setText("已断开；任务恢复使用本机。远程未保存内容仍保留在编辑标签中。")
+            self.status.setText(tr("已断开；任务恢复使用本机。远程未保存内容仍保留在编辑标签中。"))
 
     def browse(self):
         if not self.client:

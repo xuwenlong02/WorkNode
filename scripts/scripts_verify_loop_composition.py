@@ -25,14 +25,15 @@ class CompositionTests(unittest.TestCase):
             self.assertNotIn('容器元素（点击查看任务）', html)
             self.assertNotIn('修改任务状态', html)
             self.assertIn(native, html)
-            # 这一项的执行内容（flowchart 就是它自己的图）在 summary 里：折叠时直接看得到，不是文字下拉
-            self.assertIn('data-loop-document', html.split('</summary>')[0])
+            # The graph stays visible and only the magnifier opens conclusions.
+            self.assertIn('data-loop-document', html)
             self.assertNotIn('data-loop-node-state', html)
-            self.assertEqual(html.count('data-loop-results'), 2)
+            self.assertEqual(html.count('data-loop-action="result:'), 2)
+            self.assertNotIn('data-loop-results', html)
 
     def test_execution_feedback_and_unexpected_host_error(self):
         from PyQt6.QtQml import QJSEngine
-        source = (Path(__file__).resolve().parents[1]/'ui/markdown_preview.py').read_text(encoding='utf-8')
+        source = (Path(__file__).resolve().parents[1]/'ui/widgets/markdown_preview.py').read_text(encoding='utf-8')
         js = source[source.index('        function onLoopActionClick'):source.index('        function wbLoopSelect')]
         engine = QJSEngine()
         setup = '''var label={textContent:''};
@@ -86,14 +87,15 @@ class CompositionTests(unittest.TestCase):
             spec = self.spec('完成检查')
             plan = execution_plan(spec, '')
             row = dict(item=spec.items[0], index=1, status='running', step=0, in_flight=True, results=[])
-            controller.runs[(str(Path(root).resolve()), spec.key)] = dict(spec=spec, plan=plan, runner=SimpleNamespace(rows=[row]))
+            controller.runs[(str(Path(root).resolve()), spec.key)] = dict(spec=spec, plan=plan, runner=SimpleNamespace(rows=[row], active=True))
             controller.action(spec.key, 'refresh')
             self.assertIn('running', scripts[0])
+            self.assertIn('wbLoopProgress', scripts[1])
             engine = QJSEngine()
-            source = (Path(__file__).resolve().parents[1]/'ui/markdown_preview.py').read_text(encoding='utf-8')
-            js = source[source.index('        function wbLoopSelect'):source.index('        function onFlowRunClick')]
+            source = (Path(__file__).resolve().parents[1]/'ui/widgets/markdown_preview.py').read_text(encoding='utf-8')
+            js = source[source.index('        function wbLoopRunState'):source.index('        function onFlowRunClick')]
             setup = "var document={querySelectorAll:function(){return [];}}; function setInterval(){};"
-            result = engine.evaluate(setup + js + scripts[0])
+            result = engine.evaluate(setup + js + '\n' + ';\n'.join(scripts))
             self.assertFalse(result.isError(), result.toString())
             panel.close()
 
@@ -121,13 +123,13 @@ class CompositionTests(unittest.TestCase):
                 definition=spec.__dict__, plan=plan, rows=rows)), encoding='utf-8')
             html = render_loop(content, ctx)
             self.assertIn('2/2', html)
-            self.assertIn('结论 &lt;safe&gt;', html)
+            self.assertNotIn('结论 &lt;safe&gt;', html)
             ctx.document = chinese.replace('汇总', '新步骤内容')
             html = render_loop(content, ctx)
             # 引用的流程改了：旧进度不套用，但修改前的结论留在各项里当参考（关联不断）
             self.assertIn(NOTE_CHANGED, html)
             self.assertIn('0/2', html)
-            self.assertIn('结论 &lt;safe&gt;', html)
+            self.assertNotIn('结论 &lt;safe&gt;', html)
             self.assertNotIn('<span data-loop-status>已完成</span>', html)
 
     def spec(self, execution):

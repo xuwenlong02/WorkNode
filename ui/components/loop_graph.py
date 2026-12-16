@@ -2,7 +2,7 @@
 import json
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QColor, QPen, QBrush, QPolygonF, QPainter
-from PyQt6.QtWidgets import QGraphicsView, QGraphicsScene
+from ui.widgets.qt import QGraphicsView, QGraphicsScene
 from core.md_plugins.loop_state import node_states
 
 COLORS = {'done': ('#dcfce7', '#15803d', '完成（AI）'),

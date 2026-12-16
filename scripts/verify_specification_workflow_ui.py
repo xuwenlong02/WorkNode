@@ -24,7 +24,7 @@ from core.specifications.presets import PresetCatalog,builtin_preset
 from ui.components.specification_templates_dialog import SpecificationTemplatesDialog
 from ui.components.specification_workspace import SpecificationWorkspace
 from ui.specification_controller import SpecificationController
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 from tests.test_specification_workflow import SPEC,PLAN,TASKS,make_docx
 
 

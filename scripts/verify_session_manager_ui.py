@@ -25,7 +25,7 @@ def main():
     from PyQt6.QtTest import QTest
     from PyQt6.QtWidgets import QApplication, QMessageBox
     from ui.components.session_manager_dialog import SessionManagerDialog
-    from ui.theme import apply_theme
+    from ui.widgets.theme import apply_theme
     from core.ai_module.local_transcripts import append_message, messages
     from core.ai_module.session_providers import record_session_provider
 

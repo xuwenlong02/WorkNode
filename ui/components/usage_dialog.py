@@ -9,9 +9,10 @@
 
 from __future__ import annotations
 
+from ui.i18n import tr
 import os
 
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QDialog,
     QHBoxLayout,
     QHeaderView,
@@ -69,9 +70,9 @@ class UsageDialog(QDialog):
         root.addWidget(self.empty_label)
 
         btn_row = QHBoxLayout()
-        refresh_btn = QPushButton("🔄 刷新")
+        refresh_btn = QPushButton(tr("🔄 刷新"))
         refresh_btn.clicked.connect(self.refresh)
-        close_btn = QPushButton("关闭")
+        close_btn = QPushButton(tr("关闭"))
         close_btn.clicked.connect(self.accept)
         btn_row.addWidget(refresh_btn)
         btn_row.addStretch()

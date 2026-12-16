@@ -127,7 +127,8 @@ def main() -> int:
         win.dock_nav.setWidget(nav)
         win.nav_sidebar = nav
         win.menu_list = nav.menu_list
-        for name in ("_all_docks", "_is_start_page", "_output_area_visible",
+        win._plugin_pages = {}
+        for name in ("_plugin_lifecycle", "_all_docks", "_is_start_page", "_output_area_visible",
                      "_apply_default_dock_layout",
                      "_apply_dock_visibility_for_page", "_on_dock_action_toggled",
                      "_restart_output_idle_timer", "_on_output_area_context_changed",
@@ -545,7 +546,7 @@ def main() -> int:
     check("4f 版本双门槛", "int(version) == _LAYOUT_VERSION" in src
           and "restored = self.restoreState(state)" in src)
     check("4g 窗口/布局子菜单存在",
-          'addMenu("🪛 窗口")' in src and 'addMenu("📐 布局")' in src
+          "bind(view_menu.addMenu(''), \"🪛 窗口\"" in src and "bind(view_menu.addMenu(''), \"📐 布局\"" in src
           and "💾 保存当前布局" in src and "🔄 还原已保存布局" in src
           and "↩️ 重置为默认布局" in src)
     check("4h 每类型一终端 Dock 已删（v1 形态）",
@@ -575,7 +576,7 @@ def main() -> int:
           'self.action_nav_fold.setShortcut(QKeySequence("Ctrl+B"))' in src
           and "nav_toggle.setShortcut" not in src
           and "self.dock_nav.toggleViewAction()" in src
-          and 'nav_toggle.setText("切换左侧导航栏")' in src
+          and 'bind(nav_toggle, "切换左侧导航栏")' in src
           and "◀ 收起导航" in src)
     # 首页门控（用户拍板「在首页，输出窗口应该自动隐藏」）：Tab 0 不算开始
     # 工作态；Tab 切换也走输出区收敛点（与 _on_tab_changed 的 workspace 激活

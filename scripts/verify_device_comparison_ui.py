@@ -18,7 +18,7 @@ from core.devices.mirroring import Frame
 from ui.components.device_compare_page import DeviceComparePage
 from ui.components.device_script_dialog import DeviceScriptDialog, EXAMPLE
 from ui.device_manager import DeviceManagerPanel
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 
 def fixture(platform):

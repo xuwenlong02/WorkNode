@@ -1,7 +1,8 @@
 """Global file-editor plugin management with descriptions, usage and effects."""
+from ui.i18n import tr
 from pathlib import Path
 from PyQt6.QtCore import Qt, QUrl, pyqtSignal
-from PyQt6.QtWidgets import (QDialog, QFileDialog, QHBoxLayout, QLabel, QListWidget,
+from ui.widgets.qt import (QDialog, QFileDialog, QHBoxLayout, QLabel, QListWidget,
                             QListWidgetItem, QPushButton, QVBoxLayout, QSplitter,
                             QTabWidget, QTextBrowser, QWidget)
 from .text import BUILTIN_TEXT_EDITOR
@@ -18,10 +19,10 @@ class EditorPluginManager(QDialog):
         self._workers = []
         self._closed = False
         self.finished.connect(lambda _result: setattr(self, '_closed', True))
-        self.setWindowTitle('文件编辑器插件管理')
+        self.setWindowTitle(tr('文件编辑器插件管理'))
         self.resize(1040, 680)
         layout = QVBoxLayout(self)
-        hint = QLabel('打开文件时按后缀自动匹配已启用插件。这里可查看功能、用法、效果与依赖，并安装、配置或卸载插件。')
+        hint = QLabel(tr('打开文件时按后缀自动匹配已启用插件。这里可查看功能、用法、效果与依赖，并安装、配置或卸载插件。'))
         hint.setWordWrap(True)
         layout.addWidget(hint)
         self.items = QListWidget()
@@ -31,7 +32,7 @@ class EditorPluginManager(QDialog):
         splitter.addWidget(self.items)
         details = QWidget()
         detail_layout = QVBoxLayout(details)
-        self.heading = QLabel('选择插件')
+        self.heading = QLabel(tr('选择插件'))
         self.heading.setWordWrap(True)
         detail_layout.addWidget(self.heading)
         self.connection = QLabel()
@@ -56,7 +57,7 @@ class EditorPluginManager(QDialog):
             button.clicked.connect(action)
             self.buttons[title] = button
             row.addWidget(button)
-        self.probe_button = QPushButton('检测状态')
+        self.probe_button = QPushButton(tr('检测状态'))
         self.probe_button.clicked.connect(self.probe)
         row.addWidget(self.probe_button)
         layout.addLayout(row)
@@ -101,7 +102,7 @@ class EditorPluginManager(QDialog):
             return
         builtin = item.get('builtin', False)
         self.heading.setText(item['name'] + ' · ' + str(item.get('version', '')) + '\n支持：' + '、'.join(item['extensions']))
-        self.connection.setText('随主程序提供，无需配置。' if builtin else '已安装；运行状态尚未检测。' if installed else '尚未安装。')
+        self.connection.setText(tr('随主程序提供，无需配置。') if builtin else '已安装；运行状态尚未检测。' if installed else '尚未安装。')
         description = self._markdown(item.get('description'))
         if item.get('features'):
             description += '\n\n' + self._markdown(item['features'])
@@ -165,7 +166,7 @@ class EditorPluginManager(QDialog):
             self._act(lambda: self.registry.install(item['directory']), item['id'])
 
     def install_folder(self):
-        folder = QFileDialog.getExistingDirectory(self, '选择可信的文件编辑器插件目录', str(self.registry.bundled))
+        folder = QFileDialog.getExistingDirectory(self, tr('选择可信的文件编辑器插件目录'), str(self.registry.bundled))
         if folder:
             self._act(lambda: self.registry.install(Path(folder)))
 
@@ -174,7 +175,7 @@ class EditorPluginManager(QDialog):
         if not item or not installed or item.get('builtin'):
             return None
         if not self.before_change(item['id']):
-            self.status.setText('插件仍有未保存的文件，请先保存后再配置、停用或卸载。')
+            self.status.setText(tr('插件仍有未保存的文件，请先保存后再配置、停用或卸载。'))
             return None
         return item
 
@@ -203,7 +204,7 @@ class EditorPluginManager(QDialog):
             return
         from utils.async_worker import run_cpu
         plugin_id = item['id']
-        self.connection.setText('正在检测插件状态…')
+        self.connection.setText(tr('正在检测插件状态…'))
         self.probe_button.setEnabled(False)
         def work():
             module = self.registry.load(item)

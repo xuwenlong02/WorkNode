@@ -14,14 +14,15 @@
 
 from __future__ import annotations
 
+from ui.i18n import tr
 from typing import Callable
 
 from PyQt6.QtCore import Qt, QSize, pyqtSignal
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
     QVBoxLayout, QLineEdit, QAbstractItemView,
 )
-from ui.components.described_item_delegate import DescribedItemDelegate, configure_described_list
+from ui.widgets.described_item_delegate import DescribedItemDelegate, configure_described_list
 
 
 class SkillsPickerDialog(QDialog):
@@ -44,7 +45,7 @@ class SkillsPickerDialog(QDialog):
                  on_edit: Callable[[], None] | None = None,
                  descriptions: dict[str, str] | None = None):
         super().__init__(parent)
-        self.setWindowTitle("可用技能（本次会话临时选择）")
+        self.setWindowTitle(tr("可用技能（本次会话临时选择）"))
         self.setMinimumSize(560, 440)
         self.resize(680, 580)
         self.setSizeGripEnabled(True)
@@ -53,18 +54,18 @@ class SkillsPickerDialog(QDialog):
         layout.setContentsMargins(24, 22, 24, 20)
         layout.setSpacing(14)
 
-        title = QLabel("选择本次会话的技能")
+        title = QLabel(tr("选择本次会话的技能"))
         title.setStyleSheet("font-size: 20px; font-weight: 600;")
         layout.addWidget(title)
 
         tip = QLabel(
-            "从已配置的技能中选择，应用后用于本次会话的后续 AI 调用。\n"
-            "不会修改 AI 配置或步骤正文，重启后恢复默认。")
+            tr("从已配置的技能中选择，应用后用于本次会话的后续 AI 调用。\n"
+            "不会修改 AI 配置或步骤正文，重启后恢复默认。"))
         tip.setWordWrap(True)
         layout.addWidget(tip)
 
         self._search = QLineEdit()
-        self._search.setPlaceholderText("搜索技能名称…")
+        self._search.setPlaceholderText(tr("搜索技能名称…"))
         self._search.setClearButtonEnabled(True)
         self._search.setMinimumHeight(36)
         layout.addWidget(self._search)
@@ -72,17 +73,17 @@ class SkillsPickerDialog(QDialog):
         # 工具行：全选/全不选（多选的核心诉求）+ 跳 AI 配置（对齐旧子菜单首项）
         tools = QHBoxLayout()
         tools.setSpacing(8)
-        select_all_btn = QPushButton("全选")
-        select_all_btn.setToolTip("勾选列表里的全部技能")
+        select_all_btn = QPushButton(tr("全选"))
+        select_all_btn.setToolTip(tr("勾选列表里的全部技能"))
         select_all_btn.clicked.connect(lambda: self._set_all_checked(True))
         tools.addWidget(select_all_btn)
-        select_none_btn = QPushButton("全不选")
-        select_none_btn.setToolTip("清空勾选（本次运行不注入任何技能）")
+        select_none_btn = QPushButton(tr("全不选"))
+        select_none_btn.setToolTip(tr("清空勾选（本次运行不注入任何技能）"))
         select_none_btn.clicked.connect(lambda: self._set_all_checked(False))
         tools.addWidget(select_none_btn)
         tools.addStretch()
-        edit_btn = QPushButton("⚙️ 在 AI 配置中编辑…")
-        edit_btn.setToolTip("打开 AI 配置的技能页（永久配置，区别于本对话框的临时选择）")
+        edit_btn = QPushButton(tr("⚙️ 在 AI 配置中编辑…"))
+        edit_btn.setToolTip(tr("打开 AI 配置的技能页（永久配置，区别于本对话框的临时选择）"))
         if on_edit is None:
             edit_btn.setEnabled(False)
         else:
@@ -115,7 +116,7 @@ class SkillsPickerDialog(QDialog):
                 else Qt.CheckState.Unchecked)
             self._list.addItem(item)
         if not skills:
-            empty = QListWidgetItem("（本项目未启用技能——可在「⚙️ AI 配置 → 技能」页配置）")
+            empty = QListWidgetItem(tr("（本项目未启用技能——可在「⚙️ AI 配置 → 技能」页配置）"))
             empty.setFlags(Qt.ItemFlag.NoItemFlags)  # 占位行：不可选不可勾
             self._list.addItem(empty)
         layout.addWidget(self._list, 1)
@@ -127,15 +128,15 @@ class SkillsPickerDialog(QDialog):
 
         # 底部按钮行：恢复默认 | 取消/确定（确定 = 默认按钮，Enter 直接应用）
         btns = QHBoxLayout()
-        reset_btn = QPushButton("♻ 恢复默认")
-        reset_btn.setToolTip("清除临时选择，回到项目配置/上下文清单里的技能列表")
+        reset_btn = QPushButton(tr("♻ 恢复默认"))
+        reset_btn.setToolTip(tr("清除临时选择，回到项目配置/上下文清单里的技能列表"))
         reset_btn.clicked.connect(self._on_reset)
         btns.addWidget(reset_btn)
         btns.addStretch()
-        cancel_btn = QPushButton("取消")
+        cancel_btn = QPushButton(tr("取消"))
         cancel_btn.clicked.connect(self.reject)
         btns.addWidget(cancel_btn)
-        ok_btn = QPushButton("确定")
+        ok_btn = QPushButton(tr("确定"))
         ok_btn.setObjectName("primary")
         ok_btn.setDefault(True)
         ok_btn.clicked.connect(self._on_ok)

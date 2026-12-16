@@ -27,9 +27,14 @@ function wbProseAtStart(el, range) {
 
 function wbProseJoinPrevious(el, ev, range) {
     if (ev.key !== 'Backspace' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey ||
-            !wbProseAtStart(el, range) || !bridge || !bridge.onProseJoin) return false;
+            !wbProseAtStart(el, range)) return false;
     var leaf = range.startContainer.nodeType === Node.ELEMENT_NODE ? range.startContainer : range.startContainer.parentElement;
     if (leaf.closest('li,td,th,blockquote,dt,dd')) return false;
+    return wbJoinProse(el, ev);
+}
+
+function wbJoinProse(el, ev, selected) {
+    if (!bridge || !bridge.onProseJoin) return false;
     var previous = el.previousSibling, between = [];
     while (previous && ((previous.nodeType === Node.TEXT_NODE && !previous.nodeValue.trim()) ||
             previous.nodeType === Node.COMMENT_NODE ||
@@ -38,6 +43,20 @@ function wbProseJoinPrevious(el, ev, range) {
     }
     if (!previous || previous.nodeType !== Node.ELEMENT_NODE ||
             !previous.matches('[data-wb-prose], [data-wb-prose-heading]')) return false;
+    if (selected) {
+        // Only the document title is split off from ordinary prose. Never
+        // absorb a plugin, another task or a protected gap into a deletion.
+        if (!previous.hasAttribute('data-wb-prose-heading') || !previous.contains(selected.startContainer) ||
+                !el.hasAttribute('data-wb-prose')) return false;
+        var titleIndex = previous.dataset.wbEdit, titleOffset = wbProseFocusTarget(previous, {}).offset;
+        var endNode = selected.endContainer, endOffset = selected.endOffset;
+        wbEndProseSelection(false);
+        wbOpenProse(el);
+        previous = wbEditEl(titleIndex);  // An unchanged active heading may have been restored.
+        if (!previous || !el._wbProse || !el.contains(endNode)) return false;
+        el.focus({preventScroll: true});
+        window.getSelection().collapse(endNode, endOffset);
+    }
     ev.preventDefault();
     if (el._wbProseJoining || el.dataset.committing === 'true') return true;
     el._wbProseJoining = true;
@@ -60,7 +79,8 @@ function wbProseJoinPrevious(el, ev, range) {
         var caret = selection && selection.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
         if (!el.isConnected || !previous.isConnected || !caret || !selection.isCollapsed ||
                 (document.activeElement !== el && !el.contains(document.activeElement)) ||
-                !el.contains(caret.startContainer) || !wbProseAtStart(el, caret) ||
+                !el.contains(caret.startContainer) || (selected ?
+                    caret.startContainer !== endNode || caret.startOffset !== endOffset : !wbProseAtStart(el, caret)) ||
                 el.dataset.committing === 'true' || el.dataset.composing === 'true') {
             finish(true); return;
         }
@@ -115,6 +135,10 @@ function wbProseJoinPrevious(el, ev, range) {
         el.dataset.wbProseSource = btoa(Array.from(new TextEncoder().encode(plan.raw), function(byte) {
             return String.fromCharCode(byte);
         }).join(''));
+        if (selected) {
+            wbProseSelectOffset(previous, titleOffset);
+            caret.setStart(selection.anchorNode, selection.anchorOffset);
+        }
         selection.removeAllRanges(); selection.addRange(caret);
         // The actual merge is one native command, retaining browser undo and
         // positioning the caret at the end of the preceding line.

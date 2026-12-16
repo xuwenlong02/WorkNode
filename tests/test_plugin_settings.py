@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-import ui.markdown_preview as preview_module
+import ui.widgets.markdown_preview as preview_module
 from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QMenu, QWidget, QTextEdit
 
 from core.md_plugins import PluginContext, render_markdown
@@ -73,7 +73,7 @@ class PluginSettingsTests(unittest.TestCase):
         self.assertIn(path, context.code_blocks[0]['code'])
 
     def test_build_lessons_offer_debug_release_and_mode_survives_save_reopen_and_render(self):
-        from PyQt6.QtWidgets import QComboBox
+        from ui.widgets.combo_box import ChoiceBox
         from core.md_plugins.lesson import lesson_entry
         library = Path(__file__).resolve().parents[1] / 'externals/lessons'
         for name in ('flutter_test', 'deveco-cli-build-sign-install'):
@@ -83,7 +83,7 @@ class PluginSettingsTests(unittest.TestCase):
                 raw = '```lesson { name: ' + name + ' }\n```'
                 dialog = self.dialog(raw, lesson_path=str(library))
                 mode = dialog.inputs['build_mode']
-                self.assertIsInstance(mode, QComboBox)
+                self.assertIsInstance(mode, ChoiceBox)
                 self.assertEqual([mode.itemData(i) for i in range(mode.count())], [None, 'debug', 'release'])
                 self.assertEqual(mode.currentText(), '默认（debug）')
                 self.assertEqual(dialog.updated_source(), raw)
@@ -364,7 +364,8 @@ class PluginSettingsTests(unittest.TestCase):
         self.assertEqual(parse_info_rest(plugin_source(dialog.updated_source())['args'])[0]['show_title'], False)
 
     def test_lesson_front_matter_declares_multiline_and_dropdown_parameters(self):
-        from PyQt6.QtWidgets import QComboBox, QLineEdit, QPlainTextEdit
+        from ui.widgets.combo_box import ChoiceBox
+        from PyQt6.QtWidgets import QLineEdit, QPlainTextEdit
         with tempfile.TemporaryDirectory() as root:
             Path(root, 'declared.md').write_text(
                 '---\n'
@@ -386,7 +387,7 @@ class PluginSettingsTests(unittest.TestCase):
             files, mode = dialog.inputs['files'], dialog.inputs['mode']
             self.assertIsInstance(files, QPlainTextEdit)
             self.assertEqual(files.placeholderText(), '每行一个文件')
-            self.assertIsInstance(mode, QComboBox)
+            self.assertIsInstance(mode, ChoiceBox)
             self.assertEqual([mode.itemData(i) for i in range(mode.count())], [None, 'cmake', 'configure'])
             self.assertEqual([mode.itemText(i) for i in range(mode.count())],
                              ['默认（cmake）', 'cmake', 'configure（autotools）'])
@@ -427,7 +428,8 @@ class PluginSettingsTests(unittest.TestCase):
             self.assertEqual(dialog.inputs['mode'].text(), 'cmake')
 
     def test_switching_to_a_lesson_with_another_declaration_rebuilds_the_input(self):
-        from PyQt6.QtWidgets import QComboBox, QLineEdit
+        from ui.widgets.combo_box import ChoiceBox
+        from PyQt6.QtWidgets import QLineEdit
         with tempfile.TemporaryDirectory() as root:
             Path(root, 'a.md').write_text(
                 '---\nparameters:\n  shared: { label: 档位, choices: [p, q] }\n---\n{{shared}}\n', encoding='utf-8')
@@ -436,7 +438,7 @@ class PluginSettingsTests(unittest.TestCase):
             self.assertIsInstance(dialog.inputs['shared'], QLineEdit)
             dialog.inputs['name'].setText('a')
             mode = dialog.inputs['shared']
-            self.assertIsInstance(mode, QComboBox)
+            self.assertIsInstance(mode, ChoiceBox)
             self.assertEqual([mode.itemData(i) for i in range(mode.count())], [None, 'p', 'q'])
             mode.setCurrentIndex(mode.findData('q'))  # 未保存的输入
             dialog.inputs['name'].setText('b')
@@ -445,7 +447,7 @@ class PluginSettingsTests(unittest.TestCase):
             params = lambda: parse_info_rest(plugin_source(dialog.updated_source())['args'])[0]
             self.assertEqual(params(), dict(name='b', shared='q'))
             dialog.inputs['name'].setText('a')
-            self.assertIsInstance(dialog.inputs['shared'], QComboBox)
+            self.assertIsInstance(dialog.inputs['shared'], ChoiceBox)
             self.assertEqual(dialog.inputs['shared'].currentData(), 'q')
             self.assertEqual(params(), dict(name='a', shared='q'))
 
@@ -457,7 +459,8 @@ class PluginSettingsTests(unittest.TestCase):
                          list(LessonParameter.__dataclass_fields__)[:len(fields(ParameterField))])
 
     def test_real_sec_binary_check_lesson_offers_files_first_then_the_mode_dropdown(self):
-        from PyQt6.QtWidgets import QComboBox, QLineEdit, QPlainTextEdit
+        from ui.widgets.combo_box import ChoiceBox
+        from PyQt6.QtWidgets import QLineEdit, QPlainTextEdit
         from core.md_plugins.lesson import lesson_entry
         library = Path(__file__).resolve().parents[1] / 'externals/lessons'
         if not os.path.isfile(lesson_entry(str(library), 'sec-binary-check')):
@@ -477,7 +480,7 @@ class PluginSettingsTests(unittest.TestCase):
         base.clear()  # 可选：没填就不写这个键
         self.assertEqual(saved(), dict(name='sec-binary-check', binaries=['libdemo.so']))
         mode = dialog.inputs['config_mode']
-        self.assertIsInstance(mode, QComboBox)
+        self.assertIsInstance(mode, ChoiceBox)
         self.assertEqual([mode.itemData(i) for i in range(mode.count())],
                          [None, 'cmake', 'configure', 'gn', 'makefile', 'meson', 'go'])
         self.assertEqual(mode.currentText(), '默认（cmake）')

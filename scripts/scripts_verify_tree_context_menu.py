@@ -23,7 +23,7 @@ D. 源码断言：`/cost` 提前返回在首个 `_build_ai_prompt(` 之前；`_t
    引导式对话框（PluginInsertDialog，不再裸插模板原文）；源码/渲染单页化与
    「源码/渲染切换」按钮接线；💀 强制停止按钮已删；新组件零 WebEngine。
 
-**全程不实例化 QWebEngineView**（`ui.markdown_preview` 用桩注入 sys.modules），
+**全程不实例化 QWebEngineView**（`ui.widgets.markdown_preview` 用桩注入 sys.modules），
 **不调 app.processEvents()** —— 两者在离屏沙箱里都会崩（exit 127）。
 """
 import os
@@ -45,7 +45,7 @@ from PyQt6.QtTest import QTest  # noqa: E402
 app = QApplication.instance() or QApplication([])
 
 # ── 桩掉 MarkdownPreview：真 QWebEngineView 在 Bash 沙箱里 setHtml 必崩 ──
-_mp = types.ModuleType("ui.markdown_preview")
+_mp = types.ModuleType("ui.widgets.markdown_preview")
 
 
 class MarkdownPreview(QWidget):
@@ -53,15 +53,16 @@ class MarkdownPreview(QWidget):
 
     save_requested = pyqtSignal(object)
     task_toggle_requested = pyqtSignal(str, str)
+    task_followup_save_requested = pyqtSignal(str, str)
     # (流水线名, 任务标题, 节点 id, 状态名) / (流水线名, 任务标题) —— 状态跟随调用处
     flow_toggle_requested = pyqtSignal(str, str, str, str)
     flow_run_requested = pyqtSignal(str, str)
-    # ↻ 重新执行（真实现 ui/markdown_preview.py / schedule_editor 同名信号）
+    # ↻ 重新执行（真实现 ui/widgets/markdown_preview.py / schedule_editor 同名信号）
     flow_restart_requested = pyqtSignal(str, str)
     # 循环语句插件（core/md_plugins/loop*）的动作请求 (loop_key, action)
     loop_action_requested = pyqtSignal(str, str)
     task_run_requested = pyqtSignal(str)
-    # Typora 式就地编辑：提交信号 + 开关（真实实现在 ui/markdown_preview.py）
+    # Typora 式就地编辑：提交信号 + 开关（真实实现在 ui/widgets/markdown_preview.py）
     edit_block_committed = pyqtSignal(str, str, str)
     edit_block_drafted = pyqtSignal(str, str, str)
     edit_block_cancelled = pyqtSignal(str)
@@ -99,7 +100,7 @@ class MarkdownPreview(QWidget):
 
 
 _mp.MarkdownPreview = MarkdownPreview
-sys.modules["ui.markdown_preview"] = _mp
+sys.modules["ui.widgets.markdown_preview"] = _mp
 
 from models.data_models import WorkStep  # noqa: E402
 from core.md_plugins.templates import TEMPLATES, template_for  # noqa: E402
@@ -679,9 +680,8 @@ ok(len(empty_parts) == 2 and all(not p["text"] for p in empty_parts),
 
 svd = StepAIViewDialog()
 svd.set_step("步骤甲", 1, parts)
-ok(svd.part_list.spacing() == 8,
-   "查看任务：左列行间留隙 8px（::item padding 只管行高，相邻行矩形仍紧贴"
-   "——真机报「都重叠了」；setSpacing 才是真间隙，对齐插件帮助/添加插件）")
+ok(svd.part_list.spacing() == 0,
+   "查看任务：左列沿用全局普通列表的行高和间隙，不叠加额外间距")
 ok(svd.part_count() == 2, "查看任务：左列两条 = 两段")
 ok(all("tok" in lbl for lbl in svd.part_labels()), "查看任务：每条标签带 token 数")
 ok("步骤：# 步骤甲" in svd.step_label.text(), "查看任务：标题行给出层级与步骤名")
@@ -932,7 +932,7 @@ for rel in (
         # markdown_preview 只许出现在 _default_preview 工厂体内（离屏测试传
         # Fake 桩，构造零 WebEngine）；QWebEngine 仍然一个字都不许有
         ok("QWebEngine" not in body
-           and "from ui.markdown_preview" not in body.split("def _default_preview")[0],
+           and "from ui.widgets.markdown_preview" not in body.split("def _default_preview")[0],
            f"{rel} 渲染页只经惰性工厂（构造零 WebEngine）")
         continue
     ok("QWebEngine" not in body and "markdown_preview" not in body,

@@ -24,7 +24,7 @@ def child(mode, snapshot):
     from ui.main_window import MainWindow  # WebEngine import precedes QApplication.
     from PyQt6.QtWidgets import QApplication
     from PyQt6.QtCore import QSettings, QTimer, Qt, qVersion
-    from ui.theme import apply_theme
+    from ui.widgets.theme import apply_theme
     from utils.qt_shutdown import dispose_windows
 
     settings = QSettings(snapshot, QSettings.Format.IniFormat)

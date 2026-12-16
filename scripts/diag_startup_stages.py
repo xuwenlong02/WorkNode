@@ -47,7 +47,7 @@ import sys
 
 faulthandler.enable()  # 与 main.py 同款：崩溃时把线程栈打到 stderr
 
-# 仓库根进 sys.path：Stage 2/3 要 import ui.markdown_preview / ui.main_window
+# 仓库根进 sys.path：Stage 2/3 要 import ui.widgets.markdown_preview / ui.main_window
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # 与 main.py 严格同序（main.py:10 在 QApplication 之前 import ui.main_window）：
@@ -122,14 +122,14 @@ def stage1_bare_hidden_views() -> None:
 
 # ---------------------------------------------------------------- Stage 2
 def stage2_real_markdown_preview() -> None:
-    """真 ui.markdown_preview.MarkdownPreview（并行会话当前版本）×2，藏非当前页。"""
+    """真 ui.widgets.markdown_preview.MarkdownPreview（并行会话当前版本）×2，藏非当前页。"""
     from PyQt6.QtWidgets import (
         QApplication, QLabel, QMainWindow,
         QStackedWidget, QVBoxLayout, QWidget,
     )
 
     assert QApplication.instance() is not None
-    from ui.markdown_preview import MarkdownPreview
+    from ui.widgets.markdown_preview import MarkdownPreview
 
     win = QMainWindow()
     stack = QStackedWidget()
@@ -180,10 +180,10 @@ def stage3b_theme_plain_previews() -> None:
 
     app = QApplication.instance()
     assert app is not None
-    from ui.theme import apply_theme, current_theme_name
+    from ui.widgets.theme import apply_theme, current_theme_name
 
     apply_theme(app, current_theme_name(app), persist=False)
-    from ui.markdown_preview import MarkdownPreview
+    from ui.widgets.markdown_preview import MarkdownPreview
 
     win = QMainWindow()
     stack = QStackedWidget()
@@ -214,7 +214,7 @@ def stage4a_stub_webengine_panels() -> None:
 
     app = QApplication.instance()
     assert app is not None
-    from ui.theme import apply_theme, current_theme_name
+    from ui.widgets.theme import apply_theme, current_theme_name
     import ui.main_window as mw_mod
 
     apply_theme(app, current_theme_name(app), persist=False)
@@ -264,7 +264,7 @@ def stage5_clean_layout() -> None:
 
     app = QApplication.instance()
     assert app is not None
-    from ui.theme import apply_theme, current_theme_name
+    from ui.widgets.theme import apply_theme, current_theme_name
     import ui.main_window as mw_mod
 
     apply_theme(app, current_theme_name(app), persist=False)
@@ -297,7 +297,7 @@ def stage6_real_settings_drop(drop_key: str) -> None:
 
     app = QApplication.instance()
     assert app is not None
-    from ui.theme import apply_theme, current_theme_name
+    from ui.widgets.theme import apply_theme, current_theme_name
     import ui.main_window as mw_mod
 
     apply_theme(app, current_theme_name(app), persist=False)
@@ -351,7 +351,7 @@ def stage7a_session_save() -> None:
 
     app = QApplication.instance()
     assert app is not None
-    from ui.theme import apply_theme, current_theme_name
+    from ui.widgets.theme import apply_theme, current_theme_name
     import ui.main_window as mw_mod
 
     apply_theme(app, current_theme_name(app), persist=False)
@@ -384,7 +384,7 @@ def stage7b_session_restart() -> None:
 
     app = QApplication.instance()
     assert app is not None
-    from ui.theme import apply_theme, current_theme_name
+    from ui.widgets.theme import apply_theme, current_theme_name
     import ui.main_window as mw_mod
 
     apply_theme(app, current_theme_name(app), persist=False)
@@ -413,7 +413,7 @@ def stage3_full_main_window() -> None:
     from PyQt6.QtWidgets import QApplication
 
     app = QApplication.instance()
-    from ui.theme import apply_theme, current_theme_name
+    from ui.widgets.theme import apply_theme, current_theme_name
 
     apply_theme(app, current_theme_name(app), persist=False)
     from ui.main_window import MainWindow

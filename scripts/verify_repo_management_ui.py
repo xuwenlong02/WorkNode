@@ -22,7 +22,7 @@ from core.repositories.github_catalog import GitHubCatalog
 from tests.document_preview_stub import NativeDocumentPreview
 from ui.github_repositories import GitHubRepositoriesPage
 from ui.repo_manager import RepoManagerPanel
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 
 
 def main():
@@ -45,7 +45,7 @@ def main():
     page = None
     # Exercise real factories and card navigation while explicitly disabling networking.
     with patch.object(GitHubRepositoriesPage, 'on_show'), \
-            patch('ui.markdown_preview.MarkdownPreview', NativeDocumentPreview):
+            patch('ui.widgets.markdown_preview.MarkdownPreview', NativeDocumentPreview):
         for theme in ('light', 'dark'):
             apply_theme(app, theme, persist=False)
             panel.return_home()

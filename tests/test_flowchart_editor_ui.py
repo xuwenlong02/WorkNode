@@ -26,6 +26,10 @@ class FakeCanvas(QWidget):
         super().__init__(parent)
         self.loads=0
 
+    def set_document(self, document, readonly=False):
+        self.document = document
+        self.loads += 1
+
     def set_source(self,raw,readonly=False):
         self.document=canvas_document(raw)
         self.loads+=1
@@ -52,6 +56,29 @@ class FlowchartEditorUITests(unittest.TestCase):
         dialog=FlowchartEditorDialog(raw=SOURCE,canvas_factory=FakeCanvas,**kwargs)
         self.addCleanup(dialog.close)
         return dialog
+
+    def test_project_canvas_and_expanded_editor_share_positions_with_feedback(self):
+        from core.project.workflow_policy import INITIAL_WORKFLOW
+        view = FlowchartViewState(MemorySettings())
+        document = canvas_document(INITIAL_WORKFLOW, feedback=True)
+        document['nodes'][0]['meta']['position'] = {'x':91,'y':-33}
+        view.save(INITIAL_WORKFLOW, document, feedback=True)
+        restored = view.restore(canvas_document(INITIAL_WORKFLOW, feedback=True))
+        self.assertEqual(restored['nodes'][0]['meta']['position'], {'x':91,'y':-33})
+        self.assertEqual(sum(edge['data']['style']=='-.->' for edge in restored['edges']), 1)
+
+    def test_expanding_a_cleared_project_stays_empty_until_explicit_restore(self):
+        from ui.components.project_workflow_panel import ProjectWorkflowPanel
+        panel = ProjectWorkflowPanel(canvas_factory=FakeCanvas)
+        self.addCleanup(panel.close)
+        panel.set_draft('')
+        def accept_empty(dialog):
+            self.assertEqual(dialog.canvas.document['nodes'], [])
+            dialog.save()
+            return dialog.result()
+        with patch.object(FlowchartEditorDialog, 'exec', accept_empty):
+            panel._edit_canvas()
+        self.assertNotIn('workflow', panel.collect({}))
 
     def test_save_flushes_latest_browser_draft_before_calling_host(self):
         saved=[]

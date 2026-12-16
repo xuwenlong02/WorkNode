@@ -11,7 +11,7 @@ from PyQt6.QtCore import QUrl
 from PyQt6.QtWidgets import QApplication, QDialog
 from ui.components.codegraph_document_view import GraphDocumentView
 from ui.components.codegraph_documents import evidence_markdown, dependency_markdown
-from ui.theme import apply_theme, THEMES
+from ui.widgets.theme import apply_theme, THEMES
 
 
 class MarkdownTests(unittest.TestCase):

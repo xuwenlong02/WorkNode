@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ui.markdown_preview import _JsBridge  # WebEngine import must precede QApplication.
+from ui.widgets.markdown_preview import _JsBridge  # WebEngine import must precede QApplication.
 from scripts_verify_loop_plugin import app, QWidget, LoopController
 from PyQt6.QtCore import Qt
 from main import _app_icon

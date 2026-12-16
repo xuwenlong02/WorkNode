@@ -9,15 +9,16 @@ PR 抓取链由 ``PrLoader`` 承载：``set_project`` → ``loader.start`` →
 ``prs_ready`` → 表格 + 检视面板（dict 装配 = 原 ``_update_pr_review_panel``）。
 """
 
+from ui.i18n import tr
 import os
 
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget
+from ui.widgets.qt import QHBoxLayout, QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget
 
 from core.documents.editable_documents import is_editable_document
 from core.project.schedule_parser import extract_outputs_from_schedule
 from ui.pr_review_panel import PRReviewPanel
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.document_links import bind_preview_links
 from ui.work_products.doc_page import DocPageWidget
 from ui.work_products.pr_loader import PrLoader
@@ -65,14 +66,14 @@ class ArtifactsPage(QWidget):
         self.doc_page.log_signal.connect(self.log_signal.emit)
         self.doc_page.status_changed.connect(self.status_changed.emit)
         self.doc_page.directories_changed.connect(self.directories_changed.emit)
-        self.tabs.addTab(self.doc_page, "📄 产物文档")
+        self.tabs.addTab(self.doc_page, tr("📄 产物文档"))
         # One shared file-task entry remains available on PR and output tabs too.
         corner = QWidget()
         corner_layout = QHBoxLayout(corner)
         corner_layout.setContentsMargins(0, 0, 0, 0)
         self.btn_ai = QPushButton('✨ AI')
         self.btn_ai.setEnabled(False)
-        self.btn_ai.setToolTip('修改产物文档中勾选的文件，或直接指定一个或多个文件；无需评审。')
+        self.btn_ai.setToolTip(tr('修改产物文档中勾选的文件，或直接指定一个或多个文件；无需评审。'))
         self.btn_ai.clicked.connect(self.doc_page._on_ai)
         self.doc_page.btn_generate.hide()
         corner_layout.addWidget(self.btn_ai)
@@ -81,24 +82,24 @@ class ArtifactsPage(QWidget):
         # Tab 2: PR 记录
         self.pr_table = PRTableView()
         self.pr_table.log_signal.connect(self.log_signal.emit)
-        self.tabs.addTab(self.pr_table, "📋 PR 记录")
+        self.tabs.addTab(self.pr_table, tr("📋 PR 记录"))
 
         # Tab 3: PR 检视
         self.pr_review_panel = PRReviewPanel()
         self.pr_review_panel.log_signal.connect(self.log_signal.emit)
-        self.tabs.addTab(self.pr_review_panel, "🔍 PR 检视")
+        self.tabs.addTab(self.pr_review_panel, tr("🔍 PR 检视"))
 
         # Tab 4: 运行产出（原右半区：@OUTPUT 概览）
         output_wrap = QWidget()
         output_layout = QVBoxLayout(output_wrap)
         output_layout.setContentsMargins(0, 0, 0, 0)
         output_layout.setSpacing(4)
-        output_layout.addWidget(QLabel("项目产出概览"))
+        output_layout.addWidget(QLabel(tr("项目产出概览")))
         self.output_preview = MarkdownPreview()
         bind_preview_links(self.output_preview, self.tabs)
         self.output_preview.set_project_path("")
         output_layout.addWidget(self.output_preview, 1)
-        self.tabs.addTab(output_wrap, "🚀 运行产出")
+        self.tabs.addTab(output_wrap, tr("🚀 运行产出"))
 
         layout.addWidget(self.tabs, 1)
 

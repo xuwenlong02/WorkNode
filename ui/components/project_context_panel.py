@@ -1,60 +1,111 @@
-"""One project-wide form for code focus, requirements and binding documents."""
+"""Project canvas with separate dialogs for its directory and specification drafts."""
+from ui.i18n import tr
 from copy import deepcopy
 from pathlib import Path
 
 from PyQt6 import sip
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QLineEdit, QPlainTextEdit, QListWidget, QAbstractItemView, QTabWidget, QFileDialog, QDialog)
+from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+    QLineEdit, QPlainTextEdit, QListWidget, QAbstractItemView, QStackedWidget, QFileDialog, QDialog, QDialogButtonBox)
 
 from core.ai_module.project_context import DOCUMENTS, normalize_context, build_project_context
+from core.project.product_settings import DEFAULT_OUTPUT_DIR, product_output_dir, save_product_settings
+from .project_workflow_panel import ProjectWorkflowPanel
+
+
+def _finish_row(dialog):
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    buttons.button(QDialogButtonBox.StandardButton.Ok).setText(tr('确定'))
+    buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr('取消'))
+    buttons.accepted.connect(dialog.accept)
+    buttons.rejected.connect(dialog.reject)
+    dialog.layout().addWidget(buttons)
 
 
 class ProjectContextPanel(QWidget):
     changed = pyqtSignal()
     generate_requested = pyqtSignal()
 
-    def __init__(self, project, parent=None):
+    def __init__(self, project, parent=None, *, workflow_canvas_factory=None):
         super().__init__(parent)
         self.project = str(Path(project).resolve())
         self._job = None
         layout = QVBoxLayout(self)
         heading = QHBoxLayout()
-        title = QLabel('项目配置 · 所有 AI 任务共同遵循')
+        layout.setContentsMargins(0, 4, 0, 0)
+        title = QLabel(tr('项目流程'))
         title.setObjectName('projectContextTitle')
         heading.addWidget(title)
         heading.addStretch()
-        self.generate_button = QPushButton('扫描项目 · 生成默认配置')
+        self.directories_button = QPushButton(tr('核心目录'))
+        self.directories_button.clicked.connect(self.edit_directories)
+        heading.addWidget(self.directories_button)
+        self.spec_button = QPushButton(tr('规格设置'))
+        self.spec_button.clicked.connect(lambda: self.edit_specs(''))
+        heading.addWidget(self.spec_button)
+        self.generate_button = QPushButton(tr('扫描项目 · 生成默认配置'))
         self.generate_button.clicked.connect(self.generate_requested)
         heading.addWidget(self.generate_button)
         layout.addLayout(heading)
-        hint = QLabel('开发、测试、工作流，以及工作产出的文档生成和评审修改都会携带这些约束。'
-                      '与约束冲突时停止相关任务；需调整时回到这里修改。')
-        hint.setWordWrap(True)
-        layout.addWidget(hint)
+        self.workflow = ProjectWorkflowPanel(canvas_factory=workflow_canvas_factory)
+        self.workflow.changed.connect(self.changed)
+        self.workflow.edit_spec.connect(self.edit_specs)
+        self.workflow.setMinimumHeight(420)
+        layout.addWidget(self.workflow, 1)
+        self.status = QLabel()
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
+        self.status.setWordWrap(True)
+        self.status.hide()
+        layout.addWidget(self.status)
+        self._build_directories()
+        self._build_specs()
+
+    def _build_directories(self):
+        self.directories = QDialog(self)
+        self.directories.setWindowTitle(tr('核心目录'))
+        self.directories.resize(620, 380)
+        layout = QVBoxLayout(self.directories)
         row = QHBoxLayout()
-        row.addWidget(QLabel('代码关注目录'))
+        row.addWidget(QLabel(tr('工作目录')))
         row.addStretch()
-        self.add_directory = QPushButton('添加目录…')
-        self.add_directory.clicked.connect(self.choose_directory)
-        row.addWidget(self.add_directory)
-        self.remove_directory = QPushButton('移除')
-        self.remove_directory.clicked.connect(self.remove_directories)
-        row.addWidget(self.remove_directory)
+        for title, action in [('添加目录…', self.choose_directory), ('设为主目录', self.make_primary),
+                              ('移除', self.remove_directories)]:
+            button = QPushButton(tr(title))
+            button.clicked.connect(action)
+            row.addWidget(button)
         layout.addLayout(row)
         self.code_roots = QListWidget()
         self.code_roots.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
-        self.code_roots.setMaximumHeight(105)
-        self.code_roots.setMinimumHeight(72)
-        self.code_roots.setToolTip('“.”表示当前项目。分析、文档、架构图、示意图和代码修改围绕这些目录展开。'
-                                  '关注目录不限制其他目录的读写权限。添加目录保留已有条目；移除条目可调整关注重点。'
-                                  '项目内显示相对路径，项目外显示绝对路径。留空时关注整个当前项目。')
-        layout.addWidget(self.code_roots)
-        note = QLabel('默认项目目录：' + self.project + '\n文档和图示以关注目录中的真实代码为依据，代码修改围绕这些目录展开。'
-                      '\n此处只设置工作重点，不限制其他目录的读写权限。')
-        note.setWordWrap(True)
-        layout.addWidget(note)
-        self.tabs = QTabWidget()
+        self.code_roots.setToolTip(tr('这里设置工作重点，不限制其他目录的读写权限。'))
+        layout.addWidget(self.code_roots, 1)
+        hint = QLabel(tr('首项为流程的工作目录。代码项目可选择代码目录，留空使用项目根目录。') + '\n' + self.project)
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(tr('产出目录')))
+        self.output_dir = QLineEdit()
+        self.output_dir.setPlaceholderText(tr('默认') + ' · ' + str(Path(self.project) / DEFAULT_OUTPUT_DIR))
+        self.output_dir.setClearButtonEnabled(True)
+        row.addWidget(self.output_dir, 1)
+        choose = QPushButton(tr('选择…'))
+        choose.clicked.connect(self.choose_output)
+        row.addWidget(choose)
+        layout.addLayout(row)
+        _finish_row(self.directories)
+        self.load_output()
+
+    def _build_specs(self):
+        self.specs = QDialog(self)
+        self.specs.setWindowTitle(tr('规格设置'))
+        self.specs.resize(820, 545)
+        layout = QVBoxLayout(self.specs)
+        body = QHBoxLayout()
+        self.spec_names = QListWidget()
+        self.spec_stack = QStackedWidget()
+        self.spec_names.currentRowChanged.connect(self.spec_stack.setCurrentIndex)
+        body.addWidget(self.spec_names)
+        body.addWidget(self.spec_stack, 1)
+        layout.addLayout(body, 1)
         self.documents = {}
         for key, title in [('requirements', '需求内容'), ('ai_spec', '项目 AI 规格'),
                            *[(key, title) for key, title in DOCUMENTS.items() if key != 'requirements']]:
@@ -62,23 +113,23 @@ class ProjectContextPanel(QWidget):
             fields = QVBoxLayout(page)
             text = QPlainTextEdit()
             text.setObjectName('projectContext_' + key)
-            text.setPlaceholderText('填写' + title + '，也可引用下方文件；两者同时填写时一起作为依据。')
+            text.setPlaceholderText(tr(title))
             text.setMinimumHeight(200)
             fields.addWidget(text, 1)
             source = QHBoxLayout()
-            source.addWidget(QLabel('依据文件'))
+            source.addWidget(QLabel(tr('依据文件')))
             file = QLineEdit()
             file.setObjectName('projectContextFile_' + key)
-            file.setPlaceholderText('可选：Markdown / 文本 / Word 文件')
+            file.setPlaceholderText(tr('可选：Markdown / 文本 / Word 文件'))
             source.addWidget(file, 1)
-            choose = QPushButton('选择…')
+            choose = QPushButton(tr('选择…'))
             choose.clicked.connect(lambda checked=False, name=key: self.choose_file(name))
             source.addWidget(choose)
             fields.addLayout(source)
-            note = QLabel('文件保持引用，每次调用 AI 读取最新正文。相对路径均以当前项目根目录为基准。')
+            note = QLabel(tr('文件保持引用，每次调用 AI 读取最新正文。相对路径均以当前项目根目录为基准。'))
             note.setWordWrap(True)
             fields.addWidget(note)
-            count = QLabel('0 字符')
+            count = QLabel(tr('0 字符'))
             fields.addWidget(count)
             def changed(edit=text, label=count):
                 label.setText(f'{len(edit.toPlainText())} 字符')
@@ -86,15 +137,61 @@ class ProjectContextPanel(QWidget):
             text.textChanged.connect(changed)
             file.textChanged.connect(self.changed)
             self.documents[key] = dict(text=text, file=file, count=count)
-            self.tabs.addTab(page, title)
-        layout.addWidget(self.tabs, 1)
-        self.preview_button = QPushButton('查看实际发送的项目约束…')
+            self.spec_names.addItem(tr(title))
+            self.spec_stack.addWidget(page)
+        self.spec_names.setFixedWidth(min(245, max(137, self.spec_names.sizeHintForColumn(0) + 36)))
+        self.spec_names.setCurrentRow(0)
+        self.preview_button = QPushButton(tr('查看实际发送的项目约束…'))
         self.preview_button.clicked.connect(self.preview)
         layout.addWidget(self.preview_button)
-        self.status = QLabel()
-        self.status.setTextFormat(Qt.TextFormat.PlainText)
-        self.status.setWordWrap(True)
-        layout.addWidget(self.status)
+        _finish_row(self.specs)
+
+    def edit_specs(self, name):
+        titles = {**DOCUMENTS, 'ai_spec': '项目AI规格'}
+        for index, key in enumerate(self.documents):
+            if titles[key] == name.replace(' ', ''):
+                self.spec_names.setCurrentRow(index)
+                break
+        before = [(d['text'].toPlainText(), d['file'].text()) for d in self.documents.values()]
+        if not self.specs.exec():
+            for fields, (text, path) in zip(self.documents.values(), before):
+                fields['text'].setPlainText(text)
+                fields['file'].setText(path)
+
+    def load_output(self):
+        value = self._display_path(product_output_dir(self.project))
+        self._saved_output = '' if value == DEFAULT_OUTPUT_DIR else value
+        self.output_dir.setText(self._saved_output)
+
+    def save_output(self):
+        value = self.output_dir.text().strip()
+        if value != self._saved_output:
+            save_product_settings(self.project, output_dir=value or DEFAULT_OUTPUT_DIR)
+            self.load_output()
+
+    def edit_directories(self):
+        roots, output = self.roots(), self.output_dir.text()
+        if self.directories.exec():
+            self.changed.emit()
+        else:
+            self.code_roots.clear()
+            self.code_roots.addItems(roots)
+            self.output_dir.setText(output)
+            self.changed.emit()
+
+    def roots(self):
+        return [self.code_roots.item(i).text() for i in range(self.code_roots.count())]
+
+    def make_primary(self):
+        index = self.code_roots.currentRow()
+        if index > 0:
+            self.code_roots.insertItem(0, self.code_roots.takeItem(index))
+            self.code_roots.setCurrentRow(0)
+
+    def choose_output(self):
+        value = QFileDialog.getExistingDirectory(self.directories, tr('选择产出目录'), self.project)
+        if value:
+            self.output_dir.setText(self._display_path(value))
 
     def _display_path(self, value):
         path = Path(value).resolve()
@@ -104,11 +201,14 @@ class ProjectContextPanel(QWidget):
             return str(path)
 
     def choose_directory(self):
-        value = QFileDialog.getExistingDirectory(self, '选择项目关注的代码目录', self.project)
+        value = QFileDialog.getExistingDirectory(self.directories, tr('选择工作目录'), self.project)
         if value:
             value = self._display_path(value)
             if not self.code_roots.findItems(value, Qt.MatchFlag.MatchExactly):
                 self.code_roots.addItem(value)
+                if self.code_roots.count() == 2 and self.code_roots.item(0).text() == '.':
+                    self.code_roots.setCurrentRow(1)
+                    self.make_primary()
                 self.changed.emit()
 
     def remove_directories(self):
@@ -117,7 +217,7 @@ class ProjectContextPanel(QWidget):
         self.changed.emit()
 
     def choose_file(self, key):
-        value, _ = QFileDialog.getOpenFileName(self, '选择' + self.tabs.tabText(list(self.documents).index(key)) + '依据',
+        value, _ = QFileDialog.getOpenFileName(self.specs, '选择' + self.spec_names.item(list(self.documents).index(key)).text() + '依据',
             self.project, '项目依据 (*.md *.markdown *.txt *.docx *.doc)')
         if value:
             self.documents[key]['file'].setText(self._display_path(value))
@@ -126,15 +226,16 @@ class ProjectContextPanel(QWidget):
         context = normalize_context(config.project_context)
         self.code_roots.clear()
         self.code_roots.addItems(context.get('code_roots') or ['.'])
+        self.status.hide()
         for key, fields in self.documents.items():
             document = dict(text=config.project_spec, file=context.get('ai_spec_file', '')) if key == 'ai_spec' else context.get(key, {})
             fields['text'].setPlainText(document.get('text', ''))
             fields['file'].setText(document.get('file', ''))
+        self.workflow.load(context)
 
     def collect(self, config):
         context = {}
-        roots = [self.code_roots.item(i).text() for i in range(self.code_roots.count())]
-        context['code_roots'] = roots or ['.']
+        context['code_roots'] = self.roots() or ['.']
         for key, fields in self.documents.items():
             text, file = fields['text'].toPlainText(), fields['file'].text().strip()
             if key == 'ai_spec':
@@ -143,12 +244,13 @@ class ProjectContextPanel(QWidget):
                     context['ai_spec_file'] = file
             elif text.strip() or file:
                 context[key] = dict(text=text, file=file)
-        config.project_context = normalize_context(context)
+        config.project_context = normalize_context(self.workflow.collect(context))
         return config
 
     def preview(self):
         if self._job is not None:
             return
+        self.status.show()
         from core.ai_module.ai_config import default_config
         from utils.async_worker import run_cpu
         try:
@@ -157,7 +259,7 @@ class ProjectContextPanel(QWidget):
             self.status.setText(str(error))
             return
         self.preview_button.setEnabled(False)
-        self.status.setText('正在读取并核对文件依据…')
+        self.status.setText(tr('正在读取并核对文件依据…'))
         def finish(snapshot=None, error=''):
             if sip.isdeleted(self):
                 return
@@ -167,15 +269,15 @@ class ProjectContextPanel(QWidget):
                 f'已核对全部依据 · {len(snapshot["text"])} 字符 · 版本 {snapshot["revision"][:12]}'))
             if not snapshot:
                 return
-            dialog = QDialog(self)
-            dialog.setWindowTitle('每次 AI 调用携带的项目约束')
+            dialog = QDialog(self.specs)
+            dialog.setWindowTitle(tr('每次 AI 调用携带的项目约束'))
             dialog.resize(850, 650)
             layout = QVBoxLayout(dialog)
             text = QPlainTextEdit()
             text.setReadOnly(True)
             text.setPlainText(snapshot['text'])
             layout.addWidget(text)
-            close = QPushButton('关闭')
+            close = QPushButton(tr('关闭'))
             close.clicked.connect(dialog.accept)
             layout.addWidget(close)
             dialog.open()

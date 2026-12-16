@@ -18,7 +18,7 @@ os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from ui.components.schedule_editor import ScheduleEditor
-from ui.markdown_preview import MarkdownPreview  # initialize WebEngine before QApplication
+from ui.widgets.markdown_preview import MarkdownPreview  # initialize WebEngine before QApplication
 from PyQt6.QtCore import QPoint, QRect, Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QWidget
@@ -50,7 +50,7 @@ if "--webengine" not in sys.argv:
     assert len(calls) == count
     print("PASS: draft Markdown/plugin render, command/source isolation, read-only gating")
     if shutil.which("node"):
-        module = ast.parse(Path("ui/markdown_preview.py").read_text(encoding="utf-8"))
+        module = ast.parse(Path("ui/widgets/markdown_preview.py").read_text(encoding="utf-8"))
         template = next(n.value for n in ast.walk(module) if isinstance(n, ast.Constant)
                         and isinstance(n.value, str) and "function wbBeginEdit" in n.value)
         javascript = "\n".join(re.findall(r"<script>(.*?)</script>", template, re.S))

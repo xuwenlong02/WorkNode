@@ -9,14 +9,14 @@ MIN_CONCURRENCY = 1
 MAX_CONCURRENCY = 10
 
 
-def item_directory(root, value):
+def item_directory(root, value, *, work_dir=None):
     """Resolve an item's execution directory consistently for runs and copied checkpoints."""
     from pathlib import Path
     root = Path(root).resolve()
     candidate = Path(value).expanduser()
     if not candidate.is_absolute():
         candidate = root / candidate
-    cwd = candidate.resolve() if '://' not in value and candidate.is_dir() else root
+    cwd = candidate.resolve() if '://' not in value and candidate.is_dir() else Path(work_dir or root)
     return cwd, candidate
 
 
@@ -242,12 +242,15 @@ def render_loop(content, ctx, *, spec=None, reference=False):
               if spec.executor == 'task' and ('executor' in ctx.args or 'target' in ctx.args) else '')
     if reference:
         notice = '<p>引用预定义循环；处理列表和并发数可在本次引用的插件设置中调整。</p>'
-    buttons = ''.join(f'<button class="flow-run-btn" data-loop-key="{spec.key}" data-loop-action="{action}" '
-                      f'title="{tip}" onclick="event.stopPropagation(); onLoopActionClick(this)">{icon}</button>'
-                      for action, icon, tip in [('resume', '▶', '继续上次运行'),
-                                                ('run', '↻', '重新执行全部'),
-                                                ('status', '📊', '进度 / 历史结果')])
-    return (f'<div class="flow-block loop-block" data-loop-preview="{spec.key}"><strong>↻ {escape(spec.name)}</strong>'
+    buttons = ''.join(f'<button type="button" class="flow-run-btn" data-loop-key="{spec.key}" data-loop-action="{action}" '
+                      f'title="{tip}" aria-label="{tip}"{attrs} onclick="event.stopPropagation(); onLoopActionClick(this)">{icon}</button>'
+                      for action, icon, tip, attrs in [('resume', '▶', '继续上次运行', ''),
+                                                       ('run', '↻', '从头执行全部', ''),
+                                                       ('stop', '⏹', '停止此循环', ' hidden'),
+                                                       ('status', '📊', '进度 / 历史结果', '')])
+    call_id = str(ctx.args.get('id') or '') if reference else ''
+    label = ' · ' + escape(call_id) if call_id else ''
+    return (f'<div class="flow-block loop-block" data-loop-preview="{spec.key}"><strong>↻ {escape(spec.name)}</strong>{label}'
             f'<p>{labels[spec.container]} · {len(spec.items)} 项 · <label class="loop-concurrency">并发 '
             f'<input type="range" min="{MIN_CONCURRENCY}" max="{MAX_CONCURRENCY}" step="1" value="{spec.concurrency}" '
             f'data-loop-concurrency data-loop-key="{spec.key}" aria-label="循环并发数" title="拖动调整并发数（1–10），松开后保存" '

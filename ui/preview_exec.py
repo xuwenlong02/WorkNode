@@ -199,12 +199,20 @@ class _ExecJob:
     cwd: str = ""                                 # 执行器自己落文件时用的项目根（空 = 没有项目目录）
 
 
-def _default_spawn(argv: list[str], cwd: str):
+def _default_spawn(argv: list[str], cwd: str, *, environment=None):
     """默认 PTY 拉起：环境与 Dock 终端同源（注册表 Machine+User 合并）。"""
     from winpty import PtyProcess
     from ui.terminal_widget import _build_full_environment
+    env = _build_full_environment()
+    if environment is not None:
+        env.update(environment)
+        if os.path.basename(argv[0]).lower() == 'wsl.exe':
+            # A second shell would expand $WN_* into command source before bash -c.
+            index = argv.index('bash')
+            argv = [*argv[:index], '--exec', *argv[index:]]
+            env['WSLENV'] = ':'.join(filter(None, [env.get('WSLENV'), *environment]))
     return PtyProcess.spawn(
-        argv, cwd=cwd or None, env=_build_full_environment(),
+        argv, cwd=cwd or None, env=env,
         dimensions=_PTY_DIMENSIONS,
     )
 

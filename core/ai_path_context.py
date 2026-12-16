@@ -10,10 +10,13 @@ def with_path_context(system_prompt: str, project_root: str, execution_dir: str 
     if not cwd.is_absolute():
         cwd = root / cwd
     cwd = cwd.resolve()
+    from core.project.product_settings import product_output_dir
+    output = Path(product_output_dir(str(root))).as_posix()
     context = (
         '--- 本次任务的路径基准（必须遵守） ---\n'
         f'项目根目录（用户相对路径的默认基准）：{root.as_posix()}\n'
         f'本次工具初始执行目录（cwd）：{cwd.as_posix()}\n'
+        f'项目产出目录（未指定其他位置时，交付文档保存于此）：{output}\n'
         '1. 用户提供的相对文件或目录路径，默认拼接到上述项目根目录，'
         '不能按当前 shell 目录、上一次会话目录、技能目录、知识库目录或另一个同名仓库解释。'
         '正斜杠和反斜杠均按路径分隔符理解。\n'

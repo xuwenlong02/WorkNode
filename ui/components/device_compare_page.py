@@ -1,13 +1,15 @@
 """Native multi-device comparison; one latest-frame mailbox per session."""
+from ui.i18n import tr
 from datetime import datetime
 from pathlib import Path
 import json
 import threading
 
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QSplitter, QScrollArea, QGroupBox, QLabel, QPushButton, QTreeWidget,
-    QTreeWidgetItem, QCheckBox, QComboBox, QFileDialog, QToolButton)
+    QTreeWidgetItem, QCheckBox, QFileDialog, QToolButton)
 
 from core.devices.comparison import ComparisonInput
 from ui.components.mirror_canvas import MirrorCanvas
@@ -66,29 +68,29 @@ class DeviceComparePage(QWidget):
         self.project_label.setTextFormat(Qt.TextFormat.PlainText)
         self.project_label.setWordWrap(True)
         controls.addWidget(self.project_label)
-        note = QLabel('勾选设备并添加，最多同时显示 4 台。仅在主控画面操作时向勾选的目标同步。')
+        note = QLabel(tr('勾选设备并添加，最多同时显示 4 台。仅在主控画面操作时向勾选的目标同步。'))
         note.setWordWrap(True)
         controls.addWidget(note)
         self.devices = QTreeWidget()
-        self.devices.setHeaderLabels(['设备', '平台'])
+        self.devices.setHeaderLabels([tr('设备'), tr('平台')])
         self.devices.setRootIsDecorated(False)
         self.devices.setMaximumHeight(180)
         self.set_devices(devices)
         controls.addWidget(self.devices)
-        self.refresh = QPushButton('刷新设备')
+        self.refresh = QPushButton(tr('刷新设备'))
         self.refresh.clicked.connect(self.refresh_devices)
         controls.addWidget(self.refresh)
-        add = QPushButton('添加勾选设备')
+        add = QPushButton(tr('添加勾选设备'))
         add.clicked.connect(self.add_checked)
         controls.addWidget(add)
-        controls.addWidget(QLabel('主控设备'))
-        self.master = QComboBox()
+        controls.addWidget(QLabel(tr('主控设备')))
+        self.master = ChoiceBox()
         self.master.currentIndexChanged.connect(self._master_changed)
         controls.addWidget(self.master)
-        self.sync = QCheckBox('同步点按、滑动和按键')
+        self.sync = QCheckBox(tr('同步点按、滑动和按键'))
         self.sync.toggled.connect(self._sync_changed)
         controls.addWidget(self.sync)
-        warning = QLabel('按画面比例同步，适合同布局对比。不同布局需按控件分别定位；当前不自动匹配控件。任何设备输入失败时暂停同步。')
+        warning = QLabel(tr('按画面比例同步，适合同布局对比。不同布局需按控件分别定位；当前不自动匹配控件。任何设备输入失败时暂停同步。'))
         warning.setWordWrap(True)
         controls.addWidget(warning)
         keys = QGridLayout()
@@ -98,25 +100,25 @@ class DeviceComparePage(QWidget):
             keys.addWidget(button, index // 3, index % 3)
         controls.addLayout(keys)
         actions = QHBoxLayout()
-        capture = QPushButton('保存对比…')
-        capture.setToolTip('保存全部设备的最新 PNG 与设备对应信息')
+        capture = QPushButton(tr('保存对比…'))
+        capture.setToolTip(tr('保存全部设备的最新 PNG 与设备对应信息'))
         capture.clicked.connect(self.capture)
         actions.addWidget(capture)
-        stop = QPushButton('停止本页投屏')
-        stop.setToolTip('仅停止本页创建的会话，复用的投屏保留')
+        stop = QPushButton(tr('停止本页投屏'))
+        stop.setToolTip(tr('仅停止本页创建的会话，复用的投屏保留'))
         stop.clicked.connect(self.stop_owned)
         actions.addWidget(stop)
         controls.addLayout(actions)
         tools = QHBoxLayout()
-        self.record_button = QPushButton('合并录屏…')
-        self.record_button.setToolTip('将本页所有设备的原始画面等高并排，去掉夹缝，录成一个无声 MP4')
+        self.record_button = QPushButton(tr('合并录屏…'))
+        self.record_button.setToolTip(tr('将本页所有设备的原始画面等高并排，去掉夹缝，录成一个无声 MP4'))
         self.record_button.clicked.connect(self.toggle_recording)
         tools.addWidget(self.record_button)
-        self.script_button = QPushButton('AI 操作脚本…')
+        self.script_button = QPushButton(tr('AI 操作脚本…'))
         self.script_button.clicked.connect(self.open_script)
         tools.addWidget(self.script_button)
         controls.addLayout(tools)
-        self.record_state = QLabel('录屏仅包含设备画面，按添加顺序从左到右排列。')
+        self.record_state = QLabel(tr('录屏仅包含设备画面，按添加顺序从左到右排列。'))
         self.record_state.setTextFormat(Qt.TextFormat.PlainText)
         self.record_state.setWordWrap(True)
         controls.addWidget(self.record_state)
@@ -224,7 +226,7 @@ class DeviceComparePage(QWidget):
 
     def add_device(self, device):
         if self._script_running:
-            self.status.setText('请先停止脚本，再调整设备。')
+            self.status.setText(tr('请先停止脚本，再调整设备。'))
             return
         if self._closed or device.state != 'device':
             raise RuntimeError('设备未连接或未授权')
@@ -258,7 +260,7 @@ class DeviceComparePage(QWidget):
         state.setTextFormat(Qt.TextFormat.PlainText)
         column.addWidget(state)
         row = QHBoxLayout()
-        target = QCheckBox('接收同步操作')
+        target = QCheckBox(tr('接收同步操作'))
         target.setChecked(True)
         target.toggled.connect(lambda checked, key=device.key: self._target_changed(key, checked))
         self.router.targets.add(device.key)
@@ -267,7 +269,7 @@ class DeviceComparePage(QWidget):
         hover.setObjectName('deviceHoverMode')
         hover.setDefaultAction(canvas.device_hover_action)
         row.addWidget(hover)
-        remove = QPushButton('移除')
+        remove = QPushButton(tr('移除'))
         remove.clicked.connect(lambda _=False, key=device.key: self.remove_device(key))
         row.addWidget(remove)
         column.addLayout(row)
@@ -301,7 +303,7 @@ class DeviceComparePage(QWidget):
     def _sync_changed(self, checked):
         if checked:
             if len(self.tiles) < 2 or not (self.router.targets - {self.router.master}):
-                self.status.setText('请添加至少两台设备，并勾选同步目标。')
+                self.status.setText(tr('请添加至少两台设备，并勾选同步目标。'))
                 self.sync.setChecked(False)
                 return
             for session in self.router.sessions.values():
@@ -309,11 +311,11 @@ class DeviceComparePage(QWidget):
                     try:
                         self.router._size(session)
                     except Exception:
-                        self.status.setText('请等待所有同步设备收到投屏画面。')
+                        self.status.setText(tr('请等待所有同步设备收到投屏画面。'))
                         self.sync.setChecked(False)
                         return
             self.router.enabled = True
-            self.status.setText('同步已开启：只复制主控画面的操作，坐标按各设备画面比例转换。')
+            self.status.setText(tr('同步已开启：只复制主控画面的操作，坐标按各设备画面比例转换。'))
         else:
             self.router.pause()
 
@@ -400,9 +402,9 @@ class DeviceComparePage(QWidget):
 
     def capture(self):
         if not self.tiles or any(tile[1].image.isNull() for tile in self.tiles.values()):
-            self.status.setText('请等待所有设备收到画面后保存。')
+            self.status.setText(tr('请等待所有设备收到画面后保存。'))
             return
-        folder = QFileDialog.getExistingDirectory(self, '选择对比结果保存目录')
+        folder = QFileDialog.getExistingDirectory(self, tr('选择对比结果保存目录'))
         if not folder:
             return
         destination = Path(folder) / ('comparison-' + datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
@@ -443,18 +445,18 @@ class DeviceComparePage(QWidget):
             composition_sizes([image for _, image in self._recording_snapshot()])
             filename = 'comparison-' + datetime.now().strftime('%Y%m%d-%H%M%S') + '.mp4'
             folder = Path(self.owner) if Path(self.owner).is_dir() else Path.home()
-            path, _ = QFileDialog.getSaveFileName(self, '保存合并录屏', str(folder/filename), 'MP4 视频 (*.mp4)')
+            path, _ = QFileDialog.getSaveFileName(self, tr('保存合并录屏'), str(folder/filename), 'MP4 视频 (*.mp4)')
             if not path:
                 return
             if not path.lower().endswith('.mp4'):
                 path += '.mp4'
             self.recording.start(path)
-            self.record_button.setText('停止录屏')
+            self.record_button.setText(tr('停止录屏'))
         except Exception as exc:
             self.record_state.setText('录屏未启动：' + str(exc))
 
     def _recording_finished(self, path, error):
-        self.record_button.setText('合并录屏…')
+        self.record_button.setText(tr('合并录屏…'))
         self.record_button.setEnabled(True)
         self.record_state.setText(('录屏失败：' + error) if error else
             ((self.recording.reason + '；' if self.recording.reason else '') + '已保存：' + path))

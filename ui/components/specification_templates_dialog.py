@@ -1,8 +1,11 @@
 """Browse, preview and customize whole workflow template sets."""
+from ui.i18n import tr
 from copy import deepcopy
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QComboBox,QDialog,QFileDialog,QFormLayout,QHBoxLayout,
+from ui.widgets.buttons import set_primary
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (QDialog,QFileDialog,QFormLayout,QHBoxLayout,
     QLabel,QLineEdit,QListWidget,QListWidgetItem,QMessageBox,QPlainTextEdit,QPushButton,
     QSplitter,QTabWidget,QVBoxLayout,QWidget)
 
@@ -23,40 +26,40 @@ class SpecificationTemplatesDialog(QDialog):
         self._editable = False
         self._baseline = 'missing'
         self._can_apply = can_apply
-        self.setWindowTitle('流程模板 · 预览与自定义')
+        self.setWindowTitle(tr('流程模板 · 预览与自定义'))
         self.resize(1080,800)
         self.setMinimumSize(920,700)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18,16,18,16)
-        heading = plain_label('选择一套模板，贯穿需求到交付','pickerTitle')
+        heading = plain_label(tr('选择一套模板，贯穿需求到交付'),'pickerTitle')
         layout.addWidget(heading)
-        layout.addWidget(plain_label('先预览特点与开发流程，再选用。自定义模板在所有项目共享；每个功能保留自己的模板版本。','mutedText'))
+        layout.addWidget(plain_label(tr('先预览特点与开发流程，再选用。自定义模板在所有项目共享；每个功能保留自己的模板版本。'),'mutedText'))
         body = QSplitter(Qt.Orientation.Horizontal)
         left = QWidget()
         side = QVBoxLayout(left)
         side.setContentsMargins(0,0,10,0)
         self.search = QLineEdit()
-        self.search.setPlaceholderText('搜索模板名称或特点')
+        self.search.setPlaceholderText(tr('搜索模板名称或特点'))
         self.search.textChanged.connect(self._filter)
         side.addWidget(self.search)
         self.list = QListWidget()
         self.list.currentItemChanged.connect(self._select)
         side.addWidget(self.list,1)
-        self.clone_button = QPushButton('复制为自定义模板')
+        self.clone_button = QPushButton(tr('复制为自定义模板'))
         self.clone_button.clicked.connect(self.clone)
         side.addWidget(self.clone_button)
         files = QHBoxLayout()
-        self.import_button = QPushButton('导入 JSON')
+        self.import_button = QPushButton(tr('导入 JSON'))
         self.import_button.clicked.connect(self.import_file)
         files.addWidget(self.import_button)
-        self.export_button = QPushButton('导出')
+        self.export_button = QPushButton(tr('导出'))
         self.export_button.clicked.connect(self.export_file)
         files.addWidget(self.export_button)
         side.addLayout(files)
         body.addWidget(left)
         self.tabs = QTabWidget()
         self.preview = SpecificationTemplatePreview()
-        self.tabs.addTab(self.preview,'模板预览')
+        self.tabs.addTab(self.preview,tr('模板预览'))
         self.edit_page = QWidget()
         edit = QVBoxLayout(self.edit_page)
         self.edit_hint = plain_label(object_name='mutedText')
@@ -66,17 +69,17 @@ class SpecificationTemplatesDialog(QDialog):
         for key,title in (('name','名称'),('summary','一句话特点'),('suitable','适用场景'),('traits','特点标签')):
             field = QLineEdit()
             field.setMaxLength(80 if key=='name' else 800)
-            field.setPlaceholderText('用中文逗号分隔' if key=='traits' else '')
+            field.setPlaceholderText(tr('用中文逗号分隔') if key=='traits' else '')
             self.fields[key] = field
             form.addRow(title,field)
         edit.addLayout(form)
-        edit.addWidget(QLabel('整套流程的共同要求'))
+        edit.addWidget(QLabel(tr('整套流程的共同要求')))
         self.policy = QPlainTextEdit()
         self.policy.setMaximumHeight(90)
         edit.addWidget(self.policy)
         row = QHBoxLayout()
-        row.addWidget(QLabel('定制阶段'))
-        self.stage = QComboBox()
+        row.addWidget(QLabel(tr('定制阶段')))
+        self.stage = ChoiceBox()
         for key,title in STAGES:
             self.stage.addItem(title,key)
         self.stage.currentIndexChanged.connect(self._stage_changed)
@@ -86,18 +89,18 @@ class SpecificationTemplatesDialog(QDialog):
         form = QFormLayout()
         self.stage_summary = QLineEdit()
         self.stage_output = QLineEdit()
-        form.addRow('本阶段做什么',self.stage_summary)
-        form.addRow('产出说明',self.stage_output)
+        form.addRow(tr('本阶段做什么'),self.stage_summary)
+        form.addRow(tr('产出说明'),self.stage_output)
         edit.addLayout(form)
         sections = QTabWidget()
         self.stage_fields = {}
         for key,title in (('instructions','执行要求'),('outline','Markdown 产出结构'),('reference','参考模板 / 命令')):
             editor = QPlainTextEdit()
-            editor.setPlaceholderText('填写本阶段的具体要求' if key=='instructions' else '填写 Markdown 示例结构' if key=='outline' else '可保留上游参考内容，也可按需修改')
+            editor.setPlaceholderText(tr('填写本阶段的具体要求') if key=='instructions' else '填写 Markdown 示例结构' if key=='outline' else '可保留上游参考内容，也可按需修改')
             self.stage_fields[key] = editor
             sections.addTab(editor,title)
         edit.addWidget(sections,1)
-        self.tabs.addTab(self.edit_page,'自定义规则')
+        self.tabs.addTab(self.edit_page,tr('自定义规则'))
         self.tabs.currentChanged.connect(self._tab_changed)
         body.addWidget(self.tabs)
         body.setStretchFactor(1,1)
@@ -106,15 +109,15 @@ class SpecificationTemplatesDialog(QDialog):
         self.status = plain_label(object_name='mutedText')
         layout.addWidget(self.status)
         footer = QHBoxLayout()
-        self.save_button = QPushButton('保存自定义模板')
+        self.save_button = QPushButton(tr('保存自定义模板'))
         self.save_button.clicked.connect(self.save)
         footer.addWidget(self.save_button)
         footer.addStretch()
-        close = QPushButton('关闭')
+        close = QPushButton(tr('关闭'))
         close.clicked.connect(self.reject)
         footer.addWidget(close)
-        self.apply_button = QPushButton('使用此模板')
-        self.apply_button.setObjectName('primaryBtn')
+        self.apply_button = QPushButton(tr('使用此模板'))
+        set_primary(self.apply_button)
         self.apply_button.clicked.connect(self.apply)
         footer.addWidget(self.apply_button)
         layout.addLayout(footer)
@@ -189,13 +192,13 @@ class SpecificationTemplatesDialog(QDialog):
         self.policy.setPlainText(value['policy'])
         self.policy.setReadOnly(not self._editable)
         self.save_button.setEnabled(self._editable)
-        self.edit_hint.setText('修改后可切回预览查看效果；保存只更新模板库，点击“使用此模板”才应用到当前功能。' if self._editable else '此版本只读，可复制为自定义模板，再调整整套规则和各阶段产出结构。')
+        self.edit_hint.setText(tr('修改后可切回预览查看效果；保存只更新模板库，点击“使用此模板”才应用到当前功能。') if self._editable else tr('此版本只读，可复制为自定义模板，再调整整套规则和各阶段产出结构。'))
         self._show_stage(self.stage.currentData())
         self.preview.set_preset(value)
         self._loading = False
         same = preset_digest(value)==preset_digest(self.current)
         self.apply_button.setEnabled(self._can_apply and not same)
-        self.status.setText('当前功能正在使用这一版本。' if same else '选用后保留已有文件，需求与设计需按新模板检查并重新确认；下游文档需要更新。' if self._can_apply else '运行期间可预览和编辑模板库，结束后可选用模板。')
+        self.status.setText(tr('当前功能正在使用这一版本。') if same else '选用后保留已有文件，需求与设计需按新模板检查并重新确认；下游文档需要更新。' if self._can_apply else '运行期间可预览和编辑模板库，结束后可选用模板。')
 
     def _stash_stage(self):
         if not self._draft:
@@ -241,7 +244,7 @@ class SpecificationTemplatesDialog(QDialog):
     def ensure_saved(self):
         if not self.dirty():
             return True
-        answer = QMessageBox.question(self,'模板尚未保存','保存自定义模板的修改？',
+        answer = QMessageBox.question(self,tr('模板尚未保存'),tr('保存自定义模板的修改？'),
             QMessageBox.StandardButton.Save|QMessageBox.StandardButton.Discard|QMessageBox.StandardButton.Cancel,
             QMessageBox.StandardButton.Save)
         return self.save() if answer==QMessageBox.StandardButton.Save else answer==QMessageBox.StandardButton.Discard
@@ -256,7 +259,7 @@ class SpecificationTemplatesDialog(QDialog):
                 value['version'] = str(int(old)+1) if old.isdigit() else old+'.1'
                 self.catalog.save(value,expected=self._baseline)
             self.reload(preset_digest(value))
-            self.status.setText('模板已保存到共享模板库。已有功能继续使用各自版本，点击“使用此模板”可应用到当前功能。')
+            self.status.setText(tr('模板已保存到共享模板库。已有功能继续使用各自版本，点击“使用此模板”可应用到当前功能。'))
             return True
         except (OSError,ValueError) as exc:
             self.status.setText(str(exc))
@@ -276,7 +279,7 @@ class SpecificationTemplatesDialog(QDialog):
     def import_file(self):
         if not self.ensure_saved():
             return
-        path,_ = QFileDialog.getOpenFileName(self,'导入 WorkNode 流程模板','','流程模板 (*.json)')
+        path,_ = QFileDialog.getOpenFileName(self,tr('导入 WorkNode 流程模板'),'','流程模板 (*.json)')
         if path:
             try:
                 value = self.catalog.import_file(path)
@@ -285,11 +288,11 @@ class SpecificationTemplatesDialog(QDialog):
                 self.status.setText(str(exc))
 
     def export_file(self):
-        path,_ = QFileDialog.getSaveFileName(self,'导出流程模板','workflow-template.json','流程模板 (*.json)')
+        path,_ = QFileDialog.getSaveFileName(self,tr('导出流程模板'),'workflow-template.json','流程模板 (*.json)')
         if path:
             try:
                 self.catalog.export_file(self.draft(),path)
-                self.status.setText('已导出，可在其他 WorkNode 中导入此模板。')
+                self.status.setText(tr('已导出，可在其他 WorkNode 中导入此模板。'))
             except (OSError,ValueError) as exc:
                 self.status.setText(str(exc))
 

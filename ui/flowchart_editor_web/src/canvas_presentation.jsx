@@ -1,24 +1,15 @@
 import React, { useContext, useEffect } from 'react';
 import { WorkflowNodeRenderer, WorkflowLineRenderData, TransformData, Rectangle } from '@flowgram.ai/free-layout-editor';
+import { readNode, nodeKinds, terminals } from './node_execution';
 import { ViewContext, statusLabels } from './view_context';
 import '../../markdown_assets/flow_nodes.css';
 import geometry from '../../../core/md_plugins/flowchart_geometry.json';
 import { refreshCanvasRoutes } from './canvas_routing';
-import { measureRoutingNode } from './node_measurement';
+import { measureRoutingNode, taskPorts } from './node_measurement';
 
 export { geometry };
 Object.entries(geometry).forEach(([key,value]) => document.documentElement.style.setProperty(
   '--flow-' + key.replace(/[A-Z]/g,letter=>'-'+letter.toLowerCase()), value+'px'));
-
-function taskPorts(direction,bottom=geometry.nodeSize+geometry.labelExtra) {
-  const size = geometry.nodeSize, middle = size/2;
-  const points = {left:{left:0,top:middle},right:{left:size,top:middle},
-    top:{left:middle,top:0},bottom:{left:middle,top:bottom}};
-  const [input,output] = ['TD','TB'].includes(direction) ? ['top','bottom']
-    : direction==='BT' ? ['bottom','top'] : direction==='RL' ? ['right','left'] : ['left','right'];
-  return [{type:'input',location:input,locationConfig:points[input]},
-    {type:'output',location:output,locationConfig:points[output]}];
-}
 
 export function taskRegistry(direction) {
   return {type:'task',meta:{size:{width:geometry.nodeSize,height:geometry.nodeSize},defaultPorts:taskPorts(direction)}};
@@ -37,6 +28,8 @@ export function nextNodePosition(graph) {
 export function TaskNode({node}) {
   const view = useContext(ViewContext);
   const data = view.graph.nodes.find(n=>n.id===node.id)?.data || node.getExtInfo();
+  const task=readNode(data.body);
+  const kind=nodeKinds[task.kind];
   const status = data.runtime_error ? 'blocked' : data.status || 'pending';
   useEffect(()=>{
     const element=document.querySelector(`[data-flow-node-id="${CSS.escape(node.id)}"]`);
@@ -47,10 +40,11 @@ export function TaskNode({node}) {
   return <WorkflowNodeRenderer node={node} className={'task-node flow-node node-status-' + status}
     portClassName={view.readonly ? 'task-port readonly-port' : 'task-port'}
     portPrimaryColor="var(--accent)" portBackgroundColor="var(--panel)">
-    <div className="node-content" data-flow-node-id={node.id} onClick={()=>view.select(node.id)} title={data.body || data.name}>
-      <span className="flow-node-circle" aria-hidden="true" />
+    <div className="node-content" data-flow-node-id={node.id} onClick={()=>view.select(node.id)} title={task.body || data.name}>
+      <span className={'flow-node-circle kind-'+task.kind} aria-hidden="true">{status==='pending' && (task.kind==='user' ?
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg> : kind.mark)}</span>
       <span className="flow-node-title node-title">{data.name}</span>
-      <span className="flow-node-status">{statusLabels[status]}{data.local ? ' · 本地' : ''}</span>
+      <span className="flow-node-status">{task.kind==='script' ? terminals[task.terminal] : task.kind==='user' ? '用户' : data.local ? '本地' : 'AI'} · {statusLabels[status]}{task.resources.length>0 ? ' 🔒' : ''}</span>
     </div>
   </WorkflowNodeRenderer>;
 }

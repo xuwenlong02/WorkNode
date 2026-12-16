@@ -12,7 +12,7 @@ from .flowchart_ai import (
     _EDGE_LINE_RE, _EDGE_SPLIT_RE, _match_node_def, _split_edges,
     parse_flowchart_content,
 )
-from .flowchart_graph import validated_node_order
+from .flowchart_graph import forward_chart, validated_node_order
 from .flowchart_layout import canvas_positions, layout_flowchart
 from .params import format_fence_info, parse_info_rest
 
@@ -34,28 +34,33 @@ def _read(raw):
     return match, params, chart
 
 
-def validate_source(raw):
-    """Validate a complete visual/source draft without depending on Qt."""
+def read_chart(raw, *, feedback=False):
+    """Validate a complete source draft and return its graph."""
     match, params, chart = _read(raw)
     if not str(params.get('name', '')).strip():
         raise ValueError('请填写流程名称')
     validate_nested_fences(match)
-    validated_node_order(chart)
+    validated_node_order(chart, feedback=feedback)
+    return chart
+
+
+def validate_source(raw, *, feedback=False):
+    read_chart(raw, feedback=feedback)
     return raw
 
 
-def canvas_document(raw):
+def canvas_document(raw, *, feedback=False):
     """Create an exchange document with seed positions; the shared Dagre adapter arranges it."""
     _, _, chart = _read(raw)
     keys = {n.id: 'node-' + str(i) for i, n in enumerate(chart.nodes)}
-    layout = layout_flowchart(chart)
+    layout = layout_flowchart(forward_chart(chart) if feedback else chart)
     positions = canvas_positions(layout, chart.direction)
     nodes = []
     for node in chart.nodes:
         nodes.append(dict(id=keys[node.id], type='task', meta=dict(position=positions[node.id]),
                           data=dict(name=node.id, body=node.body, source_id=node.id if node.defined else '',
                                     status=node.status, local=node.is_local)))
-    return dict(name=chart.name, direction=chart.direction, autoLayout=True, nodes=nodes,
+    return dict(name=chart.name, direction=chart.direction, autoLayout=not feedback, nodes=nodes,
                 edges=[dict(sourceNodeID=keys[a], targetNodeID=keys[b], data=dict(style=style))
                        for a, b, style in chart.edges])
 
@@ -111,7 +116,7 @@ def _node_body(body, newline, indent='    '):
     return lines[0] + ''.join(newline + indent + line for line in lines[1:])
 
 
-def update_canvas_source(raw, payload):
+def update_canvas_source(raw, payload, *, feedback=False):
     """Apply a complete canvas draft, ignoring presentation and runtime fields."""
     match, params, chart = _read(raw)
     # Ambiguous definitions must be corrected in source, never silently rewritten.
@@ -216,5 +221,5 @@ def update_canvas_source(raw, payload):
         body = update_flowchart_direction(body, direction)
     candidate = replace_plugin_body(raw, body, updated)
     _, _, result = _read(candidate)
-    validated_node_order(result)
+    validated_node_order(result, feedback=feedback)
     return candidate

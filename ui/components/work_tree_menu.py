@@ -13,11 +13,12 @@
 
 from __future__ import annotations
 
+from ui.i18n import tr
 from typing import Callable
 
 from PyQt6.QtGui import QAction
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QMenu, QStyle
+from ui.widgets.qt import QMenu
 
 from core.md_plugins.templates import TEMPLATES
 from ui.components.plugin_menu import add_plugin_menu_item
@@ -76,8 +77,6 @@ def build_menu(
     menu.setToolTipsVisible(True)
     for key, label in CONTEXT_ACTIONS:
         action = QAction(label, menu)
-        if key == 'create_subproject':
-            action.setIcon(menu.style().standardIcon(QStyle.StandardPixmap.SP_DirOpenIcon))
         hint = CONTEXT_HINTS.get(key, "")
         if hint:
             action.setToolTip(hint)
@@ -108,14 +107,15 @@ def add_subproject_menu(menu, projects, on_open, on_link=None):
     screen = menu.screen()
     text_width = max(160, min(760, screen.availableGeometry().width() - 140)) if screen else 760
     metrics = sub.fontMetrics()
-    icon = menu.style().standardIcon(QStyle.StandardPixmap.SP_DirOpenIcon)
-    sub.setIcon(icon)
     for project in projects:
         directory = project['directory']
         title = f'{project["name"]} · {directory}'
         if not project['available']:
             title += '（' + project['reason'] + '）'
-        action = sub.addAction(icon, metrics.elidedText(title, Qt.TextElideMode.ElideMiddle, text_width))
+        title = metrics.elidedText(title, Qt.TextElideMode.ElideMiddle, text_width)
+        action = sub.addAction(title.replace('&', '&&'))
+        action.setProperty('menuIconKind', 'folder')
+        action.setProperty('menuLiteralLabel', True)
         action.setData(directory)
         action.setToolTip('打开已有子项目：' + directory)
         action.setEnabled(project['available'])
@@ -123,8 +123,9 @@ def add_subproject_menu(menu, projects, on_open, on_link=None):
     if on_link is not None:
         if projects:
             sub.addSeparator()
-        action = sub.addAction(icon, '关联已有子项目…')
-        action.setToolTip('选择此前创建的子项目目录并关联到当前任务；不复制或覆盖任务内容')
+        action = sub.addAction(tr('关联已有子项目…'))
+        action.setProperty('menuIconKind', 'link')
+        action.setToolTip(tr('选择此前创建的子项目目录并关联到当前任务；不复制或覆盖任务内容'))
         action.triggered.connect(lambda checked=False: on_link())
     sub.menuAction().setData('subprojects')
     # Account for global menu padding so Qt does not clip the path at the right edge.
@@ -152,8 +153,8 @@ def build_plugin_submenu(
         on_help: ``on_help()`` 打开插件使用帮助；None 时该项置灰（结构恒定）。
     """
     menu.setToolTipsVisible(True)
-    help_action = QAction("❓ 插件使用帮助…", menu)
-    help_action.setToolTip("每个插件的写法、参数与兼容旧形式")
+    help_action = QAction(tr("❓ 插件使用帮助…"), menu)
+    help_action.setToolTip(tr("每个插件的写法、参数与兼容旧形式"))
     help_action.setStatusTip(help_action.toolTip())
     if on_help is None:
         help_action.setEnabled(False)

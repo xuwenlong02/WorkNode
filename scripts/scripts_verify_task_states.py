@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core.ai_module.task_prompt import render_tasks_for_ai, tasks_for_ai
 from core.md_plugins import task_list as tl
 from core.md_plugins.exec_fences import extract_exec_fences
-from ui import markdown_preview as mp
+from ui.widgets import markdown_preview as mp
 
 
 def build_preview():

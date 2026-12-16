@@ -16,7 +16,8 @@
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QFont, QMouseEvent
-from PyQt6.QtWidgets import (
+from ui.i18n import language, tr
+from ui.widgets.qt import (
     QFrame,
     QListWidget,
     QListWidgetItem,
@@ -38,14 +39,11 @@ NAV_RETRACT_MS = 300
 # 「代码开发」已合并进「开始工作」的项目 Tab（ProjectWorkTab 任务/代码切换），
 # 不再是独立导航页（勿回退；nav_page_collapsed 偏好按页名键存，存量
 # "code" 键经 set_page_prefs 的 `key in PAGE_ORDER` 过滤自动失效，无迁移）。
-PAGE_ORDER = ["start", "products", "repos", "skills", "devices", "assistants", "settings"]
+PAGE_ORDER = ["start", "files", "design", "settings"]
 NAV_ITEMS = [
-    ("start", "开始工作", "🚀"),
-    ("products", "工作产出", "📦"),
-    ("repos", "仓库管理", "📚"),
-    ("skills", "SKILL管理", "🧩"),
-    ("devices", "设备管理", "📱"),
-    ("assistants", "开发助手", "🛠️"),
+    ("start", "工作台", "📝"),
+    ("files", "文件浏览", "📂"),
+    ("design", "插件设计", "🧩"),
     ("settings", "设置", "⚙️"),
 ]
 
@@ -78,19 +76,24 @@ class NavSidebar(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("navSidebar")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
 
         # ---- 菜单列表（构造参数自 main_window 原样迁入，objectName 恒定 leftNav）----
         self.menu_list = NavList()
         self.menu_list.setObjectName("leftNav")
         self.menu_list.setFrameShape(QFrame.Shape.NoFrame)
         self.menu_list.setSpacing(4)
-        self.menu_list.setFont(QFont("Microsoft YaHei", 11))
-        for key, name, _emoji in NAV_ITEMS:
-            item = QListWidgetItem(name)
-            item.setData(Qt.ItemDataRole.UserRole, key)
-            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.menu_list.addItem(item)
-        # 导航样式交给主题 QSS（#leftNav 亮暗两套），不在代码里硬编码颜色
+        self.menu_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.menu_list.setWordWrap(True)
+        self.menu_list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.menu_list.setFont(QFont("Microsoft YaHei", 10))
+        # Keep the existing row-to-page mapping, with a pinned control outside the scroll area.
+        self.settings_button = QPushButton()
+        self.settings_button.setObjectName("navSettings")
+        self.settings_button.setCheckable(True)
+        self.settings_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.settings_button.clicked.connect(self._open_settings)
+        self.menu_list.currentRowChanged.connect(self._sync_settings)
 
         # ---- 底部折叠按钮 ----
         self._fold_btn = QPushButton("◀ 收起")
@@ -105,6 +108,7 @@ class NavSidebar(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addWidget(self.menu_list, 1)
+        layout.addWidget(self.settings_button)
         layout.addWidget(self._fold_btn)
 
         # ---- 状态 ----
@@ -118,7 +122,15 @@ class NavSidebar(QWidget):
         self._retract_timer.setInterval(NAV_RETRACT_MS)
         self._retract_timer.timeout.connect(self._retract)
 
-        self._apply_state()
+        self.set_items(NAV_ITEMS)
+        language.changed.connect(self._refresh_labels)
+
+    def _sync_settings(self, row):
+        self.settings_button.setChecked(row == self._settings_row)
+
+    def _open_settings(self):
+        self.menu_list.setCurrentRow(self._settings_row)
+        self._sync_settings(self.menu_list.currentRow())
 
     # ---- 查询 ----
 
@@ -161,7 +173,7 @@ class NavSidebar(QWidget):
         """
         clean: dict[str, bool] = {}
         for key, val in (prefs or {}).items():
-            if key in PAGE_ORDER:
+            if key in {item[0] for item in self._items}:
                 clean[key] = bool(val)
         self._prefs = clean
         self._apply_state()
@@ -173,7 +185,7 @@ class NavSidebar(QWidget):
         （用完即走，鼠标离开照常 300ms 收回）；目标页展开 → 直接真展开。
         由此引入的临时态变化**静默**（最终收回经 hover_expand_changed(False) 表达）。
         """
-        if key not in PAGE_ORDER or key == self._current_key:
+        if key not in {item[0] for item in self._items} or key == self._current_key:
             return
         prev_effective_collapsed = not self.is_effectively_expanded()
         self._current_key = key
@@ -240,15 +252,7 @@ class NavSidebar(QWidget):
         顺序刻意先宽度约束后属性刷样式：宿主随后的 resizeDocks 永远合法。
         """
         collapsed = self.is_collapsed()
-        expanded_visual = self.is_effectively_expanded()
-        for row, (_key, name, emoji) in enumerate(NAV_ITEMS):
-            item = self.menu_list.item(row)
-            if expanded_visual:
-                item.setText(name)
-                item.setToolTip("")
-            else:
-                item.setText(emoji)
-                item.setToolTip(name)
+        self._refresh_labels()
         if collapsed and not self._temp_expanded:
             self.setFixedWidth(NAV_COLLAPSED_WIDTH)
         else:
@@ -257,14 +261,49 @@ class NavSidebar(QWidget):
         prev_prop = self.menu_list.property("navCollapsed")
         self.menu_list.setProperty("navCollapsed", collapsed)
         if bool(prev_prop) != collapsed:
-            # 动态属性变了才 repolish（悬停展开/收回不刷，免闪烁）
             st = self.menu_list.style()
             st.unpolish(self.menu_list)
             st.polish(self.menu_list)
         self.menu_list.update()
-        if collapsed and not self._temp_expanded:
+
+    def _refresh_labels(self):
+        expanded_visual = self.is_effectively_expanded()
+        for row, (key, name, emoji) in enumerate(self._items):
+            item = self.menu_list.item(row)
+            name = tr(name)
+            if key == 'settings':
+                self.settings_button.setText(name if expanded_visual else emoji)
+                self.settings_button.setAccessibleName(name)
+                self.settings_button.setToolTip(name)
+            if expanded_visual:
+                item.setText(name)
+                item.setToolTip("")
+            else:
+                item.setText(emoji)
+                item.setToolTip(name)
+        if not expanded_visual:
             self._fold_btn.setText("▶")
-            self._fold_btn.setToolTip("展开导航 (Ctrl+B)")
+            self._fold_btn.setToolTip(tr("展开导航 (Ctrl+B)"))
         else:
-            self._fold_btn.setText("◀ 收起")
-            self._fold_btn.setToolTip("收起导航 (Ctrl+B)")
+            self._fold_btn.setText(tr("◀ 收起"))
+            self._fold_btn.setToolTip(tr("收起导航 (Ctrl+B)"))
+
+    def set_items(self, items):
+        """Update extension entries without changing a user's selected page by row."""
+        current = self._current_key
+        self._items = list(items)
+        blocked = self.menu_list.blockSignals(True)
+        self.menu_list.clear()
+        for key, name, _icon in self._items:
+            item = QListWidgetItem(name)
+            item.setData(Qt.ItemDataRole.UserRole, key)
+            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.menu_list.addItem(item)
+        keys = [item[0] for item in self._items]
+        self._settings_row = keys.index('settings')
+        self.menu_list.setRowHidden(self._settings_row, True)
+        self._current_key = current if current in keys else 'start'
+        self.menu_list.setCurrentRow(keys.index(self._current_key))
+        self.menu_list.blockSignals(blocked)
+        self._sync_settings(self.menu_list.currentRow())
+        self._apply_state()

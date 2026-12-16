@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 from ui.main_window import MainWindow
+from ui.workbench_plugins import PluginPage
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QMainWindow, QTabWidget, QWidget
 
@@ -60,7 +61,14 @@ class WorkProductsProjectSyncTests(unittest.TestCase):
         window = MainWindow.__new__(MainWindow)
         QMainWindow.__init__(window)
         self.addCleanup(window.deleteLater)
-        window.work_products_panel = self.panel
+        # Exercise the shared panel's workspace callbacks independently of the
+        # per-tab products entry, which has its own integration test.
+        host = PluginPage(None, SimpleNamespace(name='工作产出'), window)
+        self.addCleanup(host.deleteLater)
+        host.page = self.panel
+        self.panel.on_workspace_deactivated = lambda: self.panel.set_workspace('')
+        window._plugin_pages = {'test-panel': host}
+        window.file_browser = Mock()
         window._workspaces = {}
         window._active_key = None
         window._ai_output_stack = Mock()

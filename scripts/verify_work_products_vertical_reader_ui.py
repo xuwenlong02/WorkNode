@@ -24,7 +24,7 @@ from core.project.product_document_sources import save_directory_selection
 from ui.work_products.document_directories import DocumentDirectoriesDialog
 from ui.components.directory_multi_select import DirectoryMultiSelectDialog
 from ui.work_products.panel import WorkProductsPanel
-from ui.theme import apply_theme
+from ui.widgets.theme import apply_theme
 from utils.qt_shutdown import dispose_windows
 
 

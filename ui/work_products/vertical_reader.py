@@ -2,7 +2,7 @@
 from PyQt6 import sip
 from PyQt6.QtCore import QObject,QEvent,Qt,QTimer,pyqtSignal
 from PyQt6.QtGui import QKeySequence,QShortcut
-from PyQt6.QtWidgets import QMainWindow,QToolBar
+from ui.widgets.qt import QMainWindow,QToolBar
 
 
 class VerticalReader(QObject):

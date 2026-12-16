@@ -69,6 +69,9 @@ class _SpyAction:
     def setObjectName(self, name):
         self.name = name
 
+    def setToolTip(self, _text):
+        pass
+
     def fire(self):
         for cb in self.triggered.callbacks:
             cb()
@@ -86,7 +89,10 @@ class _SpyMenu:
     def addSeparator(self):
         pass
 
-    def setStyleSheet(self, _css):
+    def setToolTipsVisible(self, _visible):
+        pass
+
+    def deleteLater(self):
         pass
 
     def exec(self, pos):
@@ -144,7 +150,7 @@ def main() -> int:
         item.setData(0, Qt.ItemDataRole.UserRole, path)
         tree.tree.addTopLevelItem(item)
         spy = _SpyMenu()
-        import ui.components.local_path_menu as menu_module
+        from ui.widgets import file_menu as menu_module
         orig_qmenu = menu_module.QMenu
         orig_item_at = tree.tree.itemAt
         menu_module.QMenu = lambda parent=None: spy
@@ -276,7 +282,7 @@ def main() -> int:
     check("4f 预览工厂注入点 + 路径登记表",
           "_preview_factory" in ep_src and "_preview_tabs" in ep_src)
     check("4g 复用标准 MarkdownPreview",
-          "from ui.markdown_preview import MarkdownPreview" in ep_src)
+          "from ui.widgets.markdown_preview import MarkdownPreview" in ep_src)
     check("4h open_preview 公共入口 + 保存刷新",
           "def open_preview(" in ep_src and "_refresh_preview_if_open" in ep_src)
 

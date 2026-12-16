@@ -9,7 +9,7 @@ from unittest.mock import Mock
 
 from core.ai_module import pending_questions as store
 from ui.main_window import MainWindow
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.pending_questions_window import PendingQuestionsWindow
 
 

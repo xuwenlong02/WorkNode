@@ -1,7 +1,8 @@
 """Manifest-driven optional packages; the host contains no vendor-specific form."""
+from ui.i18n import tr
 from copy import deepcopy
 
-from PyQt6.QtWidgets import QCheckBox, QFormLayout, QGroupBox, QLabel, QPushButton
+from ui.widgets.qt import QCheckBox, QFormLayout, QGroupBox, QLabel, QPushButton
 
 from core.ai_module.extensions import load_symbol, manifests
 from .tool_directory_picker import ToolDirectoryPicker
@@ -41,10 +42,10 @@ class ExtensionPanel:
         form.addRow(description(manifest.get('description', '')))
         self.feature_text = description('\n'.join(manifest.get('features', [])))
         form.addRow(self.feature_text)
-        self.enabled = QCheckBox('启用此扩展')
+        self.enabled = QCheckBox(tr('启用此扩展'))
         self.controls['enabled'] = self.enabled
         form.addRow(self.enabled)
-        self.body = QGroupBox('功能与工具环境')
+        self.body = QGroupBox(tr('功能与工具环境'))
         body = QFormLayout(self.body)
         for capability in manifest.get('capabilities', []):
             field = capability['key'] + '.enabled'
@@ -68,7 +69,7 @@ class ExtensionPanel:
             control.setToolTip(field.get('description', ''))
             if field.get('description'):
                 body.addRow(description(field['description']))
-        refresh = QPushButton('重新检测工具环境')
+        refresh = QPushButton(tr('重新检测工具环境'))
         refresh.clicked.connect(self.refresh_environment)
         body.addRow(refresh)
         form.addRow(self.body)
@@ -125,6 +126,24 @@ class AIExtensions:
     def __init__(self, dialog, layout):
         self.panels = {name: ExtensionPanel(dialog, layout, manifest)
                        for name, manifest in manifests().items()}
+        from core.workbench_plugins import PluginContext, PluginRegistry
+        registry = PluginRegistry()
+        for spec in registry.discover(include_disabled=False):
+            if spec.kind != 'ai_tool' or spec.metadata.get('adapter') == 'mcp':
+                continue
+            group = QGroupBox(spec.name)
+            form = QFormLayout(group)
+            try:
+                page = registry.create(spec, PluginContext(parent=group,
+                    workspace=getattr(dialog, '_project_dir', ''), config_dialog=dialog))
+                from ui.widgets.qt import QWidget
+                if not isinstance(page, QWidget):
+                    raise ValueError('create(context) 必须返回 QWidget')
+                form.addRow(page)
+                self.panels[spec.id] = WidgetExtensionPanel(spec.id, page)
+            except Exception as error:
+                form.addRow(description('扩展加载失败：' + str(error)))
+            layout.addWidget(group)
 
     def load(self, config):
         for panel in self.panels.values():
@@ -135,3 +154,29 @@ class AIExtensions:
         for name, panel in self.panels.items():
             result[name] = panel.collect(result.get(name, {}))
         config.extensions = result
+
+    def shutdown(self):
+        return all(panel.shutdown() for panel in self.panels.values() if hasattr(panel, 'shutdown'))
+
+
+class WidgetExtensionPanel:
+    """Adapt a polymorphic configuration widget to the existing load/collect lifecycle."""
+    def __init__(self, plugin_id, page):
+        self.plugin_id, self.page = plugin_id, page
+        self.config = None
+
+    def load(self, config):
+        self.config = deepcopy(config)
+        if callable(getattr(self.page, 'load_config', None)):
+            self.page.load_config(config)
+
+    def collect(self, original):
+        config = deepcopy(self.config)
+        config.extensions[self.plugin_id] = deepcopy(original)
+        if callable(getattr(self.page, 'save_config', None)):
+            self.page.save_config(config)
+        return config.extensions.get(self.plugin_id, original)
+
+    def shutdown(self):
+        method = getattr(self.page, 'shutdown', None)
+        return not callable(method) or method() is not False

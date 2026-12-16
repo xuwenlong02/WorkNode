@@ -561,6 +561,7 @@ class _FakePipe:
     def __init__(self, pid: str, phase: str):
         self.pid = pid
         self.runner = _FakeRunner(phase)
+        self.local_job = None
 
 
 class _AlivePanel:
@@ -579,6 +580,11 @@ _CLIENT_ALIVE = {"fn": lambda key: False}
 _ORIG_IS_RUNNING = _sw_mod.is_claude_running
 _sw_mod.is_claude_running = lambda key=None: _CLIENT_ALIVE["fn"](key)
 try:
+    local = _FakePipe("local", WAITING)
+    local.local_job = object()
+    local_panel = _AlivePanel([local], client_alive=False)
+    check("脚本或用户节点运行时也须持有会话", local_panel._any_run_alive() is True)
+    check("本地任务可以排除自身", local_panel._any_run_alive(exclude_pid="local") is False)
     # 节点间隙：注册表空(is_claude_running=False)，但有流水线在 RUNNING → 仍在飞
     gap = _AlivePanel([_FakePipe("p1", RUNNING)], client_alive=False)
     check("★ 节点间隙：注册表空但流水线在 RUNNING → 判为在飞",
@@ -655,7 +661,7 @@ check("上下文镜镜像分支归属（所见即所发）",
 
 # 在飞判定必须把「节点间隙」和「排除自身」都算上（见 3b 节的真实方法验证）
 check("_any_run_alive 读 pr.runner.is_between_nodes（节点间隙算在飞）",
-      "if pr.runner.is_between_nodes:" in sw)
+      "if pr.local_job or pr.runner.is_between_nodes:" in sw)
 check("_any_run_alive 支持 exclude_pid（自愈判定可排除被检查的那条）",
       "def _any_run_alive(self, exclude_pid: str = \"\") -> bool:" in sw
       and "if pr.pid == exclude_pid or pr.runner is None:" in sw)
@@ -693,8 +699,8 @@ check("_launch_pending_card: 每张卡都是隔离子会话（session_resume_id 
       and "report_parent_session_id=session_id" in _lp_body)
 check("_launch_pending_card: card_scope 标记 + 会话回执交 CardRun.session",
       "card_scope=True" in _lp_body and "session_sink=run.session" in _lp_body)
-check("残留执行器的自愈分支：节点间隙不算残留 + 排除自身",
-      "if existing.runner.is_between_nodes or self._any_run_alive(exclude_pid=existing.pid):" in sw)
+check("残留执行器的自愈分支：本地任务和节点间隙不算残留 + 排除自身",
+      "if existing.local_job or existing.runner.is_between_nodes or self._any_run_alive(exclude_pid=existing.pid):" in sw)
 
 # 写回 project.session_id 的只有主线那一处（防将来把回写也复制进分支路径）
 check("全文件只有一处写回 project.session_id",

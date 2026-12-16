@@ -3,7 +3,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QWidget, QVBoxLayout, QTreeWidget, QTreeWidgetItem,
     QAbstractItemView, QMenu, QMessageBox, QInputDialog,
     QFileDialog, QHBoxLayout,
@@ -120,8 +120,6 @@ class FileTreeWidget(QWidget):
         }
         /* 树项 */
         QTreeWidget::item {
-            padding: 4px 8px;
-            border-radius: 2px;
             color: #cccccc;
         }
         /* 选中（焦点态） */

@@ -1,4 +1,5 @@
 """Code-understanding map with semantic zoom and a separately installed LSP analyzer."""
+from ui.i18n import tr
 import json
 import math
 from collections import deque
@@ -7,8 +8,8 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, Qt, QUrl, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QDesktopServices, QPalette
-from PyQt6.QtWidgets import (
-    QComboBox,
+from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.qt import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -31,7 +32,7 @@ from core.code_map.service import cache_path, code_roots, load_map
 from core.code_map.architecture import (accept_architecture, accept_region, architecture_prompt,
     prepare_architecture, prepare_region, region_prompt, write_json)
 from ui.components.ai_assistant import AIAssistant
-from ui.markdown_preview import MarkdownPreview
+from ui.widgets.markdown_preview import MarkdownPreview
 from ui.work_products.ai_runner import ProductsAIRunner
 from ui.work_products.ai_requests import ensure_ai_output, prune_ai_outputs, run_document_ai, run_file_edit, sync_assistant_choices
 from utils.async_worker import run_cpu
@@ -133,28 +134,28 @@ class CodeMapPage(QWidget):
         self.header = QWidget()
         row = QHBoxLayout(self.header)
         row.setContentsMargins(0, 0, 0, 0)
-        self.config_button = QPushButton('项目设置')
+        self.config_button = QPushButton(tr('项目设置'))
         self.config_button.clicked.connect(self.open_config)
         row.addWidget(self.config_button)
-        self.build_button = QPushButton('AI 建立 / 更新架构')
+        self.build_button = QPushButton(tr('AI 建立 / 更新架构'))
         self.build_button.clicked.connect(self.rebuild)
         row.addWidget(self.build_button)
-        self.file_ai_button = QPushButton('✨ AI 文件任务')
-        self.file_ai_button.setToolTip('直接指定需要修改的一个或多个文件；代码地图分析仍独立执行。')
+        self.file_ai_button = QPushButton(tr('✨ AI 文件任务'))
+        self.file_ai_button.setToolTip(tr('直接指定需要修改的一个或多个文件；代码地图分析仍独立执行。'))
         self.file_ai_button.clicked.connect(self.modify_files)
         row.addWidget(self.file_ai_button)
-        self.stop_button = QPushButton('停止')
+        self.stop_button = QPushButton(tr('停止'))
         self.stop_button.clicked.connect(self.stop)
         row.addWidget(self.stop_button)
-        self.back_button = QPushButton('↑ 上一级粒度')
+        self.back_button = QPushButton(tr('↑ 上一级粒度'))
         self.back_button.clicked.connect(self.up)
         row.addWidget(self.back_button)
-        home = QPushButton('架构全景')
+        home = QPushButton(tr('架构全景'))
         home.clicked.connect(lambda: self.navigate('project'))
         row.addWidget(home)
-        fit = QPushButton('适配视图')
+        fit = QPushButton(tr('适配视图'))
         row.addWidget(fit)
-        self.roads = QComboBox()
+        self.roads = ChoiceBox()
         for title, value in [('数据流道路', 'flow'), ('调用与依赖', 'dependencies'), ('全部关系', 'all')]:
             self.roads.addItem(title, value)
         self.roads.currentIndexChanged.connect(lambda: self._render())
@@ -164,7 +165,7 @@ class CodeMapPage(QWidget):
         self.scope = QLabel()
         self.scope.setWordWrap(True)
         layout.addWidget(self.scope)
-        self.breadcrumbs = QLabel('架构全景')
+        self.breadcrumbs = QLabel(tr('架构全景'))
         self.breadcrumbs.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.breadcrumbs)
         self.tabs = QTabWidget()
@@ -178,7 +179,7 @@ class CodeMapPage(QWidget):
         side.setMinimumWidth(260)
         side_layout = QVBoxLayout(side)
         self.search = QLineEdit()
-        self.search.setPlaceholderText('搜索已理解的模块、文件、类或方法…')
+        self.search.setPlaceholderText(tr('搜索已理解的模块、文件、类或方法…'))
         self.search.textChanged.connect(self._search)
         side_layout.addWidget(self.search)
         self.results = QListWidget()
@@ -187,29 +188,29 @@ class CodeMapPage(QWidget):
         self.details = QTextBrowser()
         self.details.setMinimumHeight(150)
         self.info_tabs = QTabWidget()
-        self.info_tabs.addTab(self.details, '职责 / 数据走向 / 证据')
+        self.info_tabs.addTab(self.details, tr('职责 / 数据走向 / 证据'))
         self.coverage = QTreeWidget()
-        self.coverage.setHeaderLabels(['语言', '已读 / 文件', '符号', '状态'])
+        self.coverage.setHeaderLabels([tr('语言'), tr('已读 / 文件'), tr('符号'), tr('状态')])
         self.coverage.setRootIsDecorated(False)
         self.coverage.header().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
         self.coverage.itemClicked.connect(self._coverage_selected)
-        self.info_tabs.addTab(self.coverage, '语言服务覆盖')
+        self.info_tabs.addTab(self.coverage, tr('语言服务覆盖'))
         side_layout.addWidget(self.info_tabs, 2)
-        self.analyze_button = QPushButton('深入理解选中区域 / 重试')
+        self.analyze_button = QPushButton(tr('深入理解选中区域 / 重试'))
         self.analyze_button.clicked.connect(lambda: self._expand(self._selected, retry=True))
         side_layout.addWidget(self.analyze_button)
-        self.open_button = QPushButton('查看源码')
+        self.open_button = QPushButton(tr('查看源码'))
         self.open_button.clicked.connect(self.open_source)
         side_layout.addWidget(self.open_button)
         split.addWidget(side)
         split.setStretchFactor(0, 4)
         split.setStretchFactor(1, 1)
         split.setSizes([900, 300])
-        self.tabs.addTab(split, '代码地图')
+        self.tabs.addTab(split, tr('代码地图'))
         layout.addWidget(self.tabs, 1)
-        self.granularity = QLabel('粒度：架构 → 子系统 / 模块 → 文件 → 类 / 结构体 → 方法；滚轮放大，拖动平移。')
+        self.granularity = QLabel(tr('粒度：架构 → 子系统 / 模块 → 文件 → 类 / 结构体 → 方法；滚轮放大，拖动平移。'))
         layout.addWidget(self.granularity)
-        self.status = QLabel('先由 AI 理解分层架构；放大后按需理解局部，地图位置保持不变。')
+        self.status = QLabel(tr('先由 AI 理解分层架构；放大后按需理解局部，地图位置保持不变。'))
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
         self.ai_assistant = AIAssistant(self)
@@ -330,7 +331,7 @@ class CodeMapPage(QWidget):
         project = self._project_dir
         self._cancel = threading.Event()
         try:
-            self.scope.setText('代码关注目录：' + '；'.join(str(path) for path in code_roots(project)))
+            self.scope.setText(tr('核心目录') + '：' + '；'.join(str(path) for path in code_roots(project)))
         except (OSError, ValueError) as error:
             self._report(str(error))
             return

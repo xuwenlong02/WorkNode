@@ -16,8 +16,9 @@
   顶到独立一行的根因）；QTabWidget 空时不收标签栏，corner 里的 ➕ 恒可见。
 """
 
+from ui.i18n import tr
 from PyQt6.QtCore import QPoint, Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from ui.widgets.qt import (
     QLabel,
     QMenu,
     QTabWidget,
@@ -51,7 +52,7 @@ class TerminalTabs(QWidget):
         # 空状态覆盖层：挂在 _tabs 里的 QLabel，盖在标签栏下方页区上、
         # 仅 0 个终端时显示（几何由 _relayout_empty 维护，勿盖到标签栏——
         # ➕ 在标签栏里，盖住会吃掉它的点击）
-        self._empty_label = QLabel("尚无终端——点击右上角 ➕ 新建终端", self._tabs)
+        self._empty_label = QLabel(tr("尚无终端——点击右上角 ➕ 新建终端"), self._tabs)
         self._empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._empty_label.setObjectName("mutedText")
         self._empty_label.hide()
@@ -61,7 +62,7 @@ class TerminalTabs(QWidget):
         # aboutToShow 时按最新 available_types 重建（宿主注入前/注入后都能用）
         self._plus_btn = QToolButton()
         self._plus_btn.setText("➕")
-        self._plus_btn.setToolTip("新建终端")
+        self._plus_btn.setToolTip(tr("新建终端"))
         self._plus_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self._plus_btn.setMenu(QMenu(self._plus_btn))
         self._plus_btn.menu().aboutToShow.connect(self._rebuild_plus_menu)  # type: ignore[union-attr]
@@ -161,16 +162,18 @@ class TerminalTabs(QWidget):
         menu.clear()
         for key, label in self._available_types:
             act = menu.addAction(label)
+            act.setProperty('menuIconKind', 'terminal')
+            act.setProperty('menuLiteralLabel', True)
             act.triggered.connect(lambda _=False, k=key: self.terminal_create_requested.emit(k))
         if self._discovering:
-            menu.addAction("正在检测可用终端…").setEnabled(False)
+            menu.addAction(tr("正在检测可用终端…")).setEnabled(False)
         elif not self._available_types:
-            menu.addAction("尚未发现可用终端").setEnabled(False)
+            menu.addAction(tr("尚未发现可用终端")).setEnabled(False)
         menu.addSeparator()
-        refresh = menu.addAction("重新检测终端")
+        refresh = menu.addAction(tr("重新检测终端"))
         refresh.setEnabled(not self._discovering)
         refresh.triggered.connect(lambda _=False: self.terminal_refresh_requested.emit())
-        menu.addAction("自定义终端…").triggered.connect(lambda _=False: self.terminal_profiles_requested.emit())
+        menu.addAction(tr("自定义终端…")).triggered.connect(lambda _=False: self.terminal_profiles_requested.emit())
 
     def _on_tab_close_requested(self, index: int) -> None:
         """标签 ✕ → 关闭请求（停 PTY 由宿主做，本控件不碰终端生命周期）。"""
