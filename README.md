@@ -6,15 +6,42 @@
 
 ## 宣传视频
 
-点击封面或片名打开横版 MP4，手机观看可选竖版。片中的截图生成插件、跨平台提交周报和[任务自动排产](docs/任务计划与多任务自动排产需求-未实现.md)为未来功能演示。
+点击封面或片名观看完整视频。若 GitCode 提示跳转，选择「继续前往」，等播放器显示片长后按播放键。右侧的《从笔记生成周报》有 20 秒无声预览。
+
+视频存放在 GitCode，由外部开源播放器 player.html 在线播放。若加载缓慢，可直接下载 MP4。克隆仓库后，用浏览器打开 `docs/video/index.html` 即可离线观看全部短片。
+
+截图生成插件、跨平台提交周报和[任务自动排产](docs/任务计划与多任务自动排产需求-未实现.md)为未来功能演示。
 
 | 把工具放进笔记 | 用笔记完成工作 |
 | --- | --- |
-| [![常用工具汇入同一份笔记](docs/video/covers/overview.jpg)](docs/video/worknode-overview.mp4)<br>**[一个会执行的笔记](docs/video/worknode-overview.mp4)** · 1:14<br>把安卓和鸿蒙投屏放在同一页，边对照边记录。 | [![将周报同步到公司平台](docs/video/covers/weekly-report.jpg)](docs/video/worknode-weekly-report.mp4)<br>**[周报，从整理到提交](docs/video/worknode-weekly-report.mp4)** · 1:06 · [竖版](docs/video/worknode-weekly-report-portrait.mp4)<br>汇总一周进展，确认后提交到公司平台或发送邮件，回执留在笔记里。 |
-| [![在笔记里点击 DevEco 的编译按钮](docs/video/covers/lessons.jpg)](docs/video/worknode-lessons.mp4)<br>**[把常用操作变成 Lesson](docs/video/worknode-lessons.mp4)** · 1:01<br>把工具里的常用操作存成可复用的经验，在笔记中直接编译、安装并查看结果。 | [![三个任务并发执行的时间线](docs/video/covers/task-planning.jpg)](docs/video/worknode-task-planning.mp4)<br>**[让任务有序并发](docs/video/worknode-task-planning.mp4)** · 1:10 · [竖版](docs/video/worknode-task-planning-portrait.mp4)<br>用 `tasklist` 拆分活动准备工作，用 `loop` 并发制作五份客户资料。临时插入急件时，看看计划如何调整。 |
-| [![手机投屏和远程终端两个插件](docs/video/covers/plugin-design.jpg)](docs/video/worknode-plugin-design.mp4)<br>**[截一张图，做两个插件](docs/video/worknode-plugin-design.mp4)** · 0:45 · [竖版](docs/video/worknode-plugin-design-portrait.mp4)<br>框选投屏和远程终端，粘贴到插件设计页。用生成的插件上架新品，在手机上查看效果。 | [![从本周笔记提取进展，整理下周计划](docs/video/covers/promo-example.jpg)](docs/video/worknode-promo-example.mp4)<br>**[从笔记生成周报](docs/video/worknode-promo-example.mp4)** · 0:20<br>这是「工作产出 → 宣传视频」的成片示例。输入提示词，也能为自己的项目制作短片。 |
+| [![常用工具汇入同一份笔记](docs/video/covers/overview.jpg)][play-overview]<br>**[一个会执行的笔记][play-overview]** · 1:14 · [下载 MP4][save-overview]<br>把安卓和鸿蒙投屏放在同一页，边对照边记录。 | [![从本周笔记提取进展，整理下周计划（20 秒无声预览）](https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/2a87e846-fa0d-4416-b10d-26d835762b2c/promo-example.gif)][play-promo-example]<br>**[从笔记生成周报][play-promo-example]** · 0:20 · [下载 MP4][save-promo-example]<br>在「工作产出 → 宣传视频」输入提示词，就能制作这样的短片。 |
+| [![在笔记里点击 DevEco 的编译按钮](docs/video/covers/lessons.jpg)][play-lessons]<br>**[把常用操作变成 Lesson][play-lessons]** · 1:01 · [下载 MP4][save-lessons]<br>把常用操作存成经验，在笔记中直接编译、安装并查看结果。 | [![将周报同步到公司平台](docs/video/covers/weekly-report.jpg)][play-weekly-report]<br>**[周报，从整理到提交][play-weekly-report]** · 1:06<br>[播放竖版][play-weekly-report-portrait] · [下载横版][save-weekly-report] · [下载竖版][save-weekly-report-portrait]<br>汇总一周进展，确认后提交到公司平台或发送邮件，回执留在笔记里。 |
+| [![手机投屏和远程终端两个插件](docs/video/covers/plugin-design.jpg)][play-plugin-design]<br>**[截一张图，做两个插件][play-plugin-design]** · 0:45<br>[播放竖版][play-plugin-design-portrait] · [下载横版][save-plugin-design] · [下载竖版][save-plugin-design-portrait]<br>框选投屏和远程终端，用生成的插件上架新品，在手机上查看效果。 | [![三个任务并发执行的时间线](docs/video/covers/task-planning.jpg)][play-task-planning]<br>**[让任务有序并发][play-task-planning]** · 1:10<br>[播放竖版][play-task-planning-portrait] · [下载横版][save-task-planning] · [下载竖版][save-task-planning-portrait]<br>用 `tasklist` 拆分任务，用 `loop` 并发准备五份资料，插入急件后自动重排。 |
 
-**周报不必每周重做** · 0:59 · [横版](docs/video/worknode-weekly-report-v1.mp4) · [竖版](docs/video/worknode-weekly-report-v1-portrait.mp4)　这部早期短片演示了如何保存整理步骤，下周换一批资料就能复用。
+**[周报不必每周重做][play-weekly-report-v1]** · 0:59 · [播放横版][play-weekly-report-v1] · [播放竖版][play-weekly-report-v1-portrait] · [下载横版][save-weekly-report-v1] · [下载竖版][save-weekly-report-v1-portrait]　这部早期短片演示了如何保存整理步骤，下周换一批资料就能复用。
+
+[play-lessons]: https://pseudosavant.github.io/player.html/player.html#url=https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/b0141564-ee25-48e1-a8de-fb8de572c814/worknode-lessons.mp4
+[save-lessons]: https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/b0141564-ee25-48e1-a8de-fb8de572c814/worknode-lessons.mp4
+[play-overview]: https://pseudosavant.github.io/player.html/player.html#url=https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/08e3f558-c105-42b4-8bbc-5caf632ceb49/worknode-overview.mp4
+[save-overview]: https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/08e3f558-c105-42b4-8bbc-5caf632ceb49/worknode-overview.mp4
+[play-plugin-design-portrait]: https://pseudosavant.github.io/player.html/player.html#url=https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/42208631-e680-4e8e-a4c1-f61f3290feca/worknode-plugin-design-portrait.mp4
+[save-plugin-design-portrait]: https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/42208631-e680-4e8e-a4c1-f61f3290feca/worknode-plugin-design-portrait.mp4
+[play-plugin-design]: https://pseudosavant.github.io/player.html/player.html#url=https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/aad29853-e625-428f-84fe-df032113ae66/worknode-plugin-design.mp4
+[save-plugin-design]: https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/aad29853-e625-428f-84fe-df032113ae66/worknode-plugin-design.mp4
+[play-promo-example]: https://pseudosavant.github.io/player.html/player.html#url=https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/e6d6228b-5b5c-4ea4-8c72-0f91a785c3f1/worknode-promo-example.mp4
+[save-promo-example]: https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/e6d6228b-5b5c-4ea4-8c72-0f91a785c3f1/worknode-promo-example.mp4
+[play-task-planning-portrait]: https://pseudosavant.github.io/player.html/player.html#url=https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/fd1744b2-e839-4afb-ade8-b701afe4f302/worknode-task-planning-portrait.mp4
+[save-task-planning-portrait]: https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/fd1744b2-e839-4afb-ade8-b701afe4f302/worknode-task-planning-portrait.mp4
+[play-task-planning]: https://pseudosavant.github.io/player.html/player.html#url=https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/a75cd369-a5b4-4949-8c48-55a2746292cb/worknode-task-planning.mp4
+[save-task-planning]: https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/a75cd369-a5b4-4949-8c48-55a2746292cb/worknode-task-planning.mp4
+[play-weekly-report-portrait]: https://pseudosavant.github.io/player.html/player.html#url=https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/781bc4b9-b395-4169-ac81-6c740ade4921/worknode-weekly-report-portrait.mp4
+[save-weekly-report-portrait]: https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/781bc4b9-b395-4169-ac81-6c740ade4921/worknode-weekly-report-portrait.mp4
+[play-weekly-report-v1-portrait]: https://pseudosavant.github.io/player.html/player.html#url=https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/eaca14b3-0303-4c91-bbae-7a13b8bf8aba/worknode-weekly-report-v1-portrait.mp4
+[save-weekly-report-v1-portrait]: https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/eaca14b3-0303-4c91-bbae-7a13b8bf8aba/worknode-weekly-report-v1-portrait.mp4
+[play-weekly-report-v1]: https://pseudosavant.github.io/player.html/player.html#url=https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/7bfdac05-d67e-4752-b032-a46a23d46dd0/worknode-weekly-report-v1.mp4
+[save-weekly-report-v1]: https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/7bfdac05-d67e-4752-b032-a46a23d46dd0/worknode-weekly-report-v1.mp4
+[play-weekly-report]: https://pseudosavant.github.io/player.html/player.html#url=https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/876fb5e8-11cc-4cda-bd72-4a22223422f6/worknode-weekly-report.mp4
+[save-weekly-report]: https://raw.gitcode.com/thirdparty-transplant/WorkNode/attachment/uploads/876fb5e8-11cc-4cda-bd72-4a22223422f6/worknode-weekly-report.mp4
 
 ## 已有功能
 
