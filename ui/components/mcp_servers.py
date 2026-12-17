@@ -71,7 +71,6 @@ class McpServersPanel(QWidget):
         configure_described_list(self.list,description_role=Qt.ItemDataRole.UserRole+1)
         self.list.setMinimumHeight(150)
         self.list.setMaximumHeight(350)
-        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list.currentRowChanged.connect(self._selection_changed)
         self.list.itemChanged.connect(lambda _:self._checks_changed())
         self.list.itemDoubleClicked.connect(lambda _:self.edit())

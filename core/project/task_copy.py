@@ -23,9 +23,8 @@ def _step_at(lines, spans, line):
     return normalize_title(re.sub(r'\s*\[(未开始|正在进行|已完成|阻塞)\]\s*$', '', title))
 
 
-def copy_task_runtime(source, destination, document, path, child_document, target, on_log=None):
+def copy_task_runtime(source, destination, document, path, plan, target, on_log=None):
     """Prepare a staged task snapshot; no source file or source session is changed."""
-    from .subproject import task_snapshot
     from .predefined_tasks import project_definition_document
     from core.md_plugins.loop import item_directory, loop_sites
     from core.md_plugins.params import parse_info_rest
@@ -33,11 +32,10 @@ def copy_task_runtime(source, destination, document, path, child_document, targe
     from core.md_plugins.workflow_library import named_template
     source, destination, target = Path(source), Path(destination), Path(target)
     source_meta, copied_meta = source / '.worknode', destination / '.worknode'
-    spans, child_spans = heading_spans(document), heading_spans(child_document)
-    lines, child_lines = document.splitlines(), child_document.splitlines()
+    spans, child_spans = heading_spans(document), heading_spans(plan.text)
+    lines, child_lines = document.splitlines(), plan.text.splitlines()
     start, end, level = spans[tuple(path)]
     body_start = start + bool(level)
-    snapshot = task_snapshot(document, path, include_title=False)
     lookup = project_definition_document(document, str(source))
     sessions, definitions, owners, flow_folders = {}, {}, {}, {}
     main_id = ''
@@ -52,8 +50,8 @@ def copy_task_runtime(source, destination, document, path, child_document, targe
                 str(source), provider or 'claude', candidate) not in ('cleared', 'deleted'):
             main_id = candidate
             sessions[main_id] = (source, target)
-    # build_subproject_schedule adds two lines before the body and keeps its line count.
-    new_step = lambda line: _step_at(child_lines, child_spans, line - body_start + 2)
+    def new_step(line):
+        return _step_at(child_lines, child_spans, plan.line_map[line - body_start])
     step_map = {}
     for line in {body_start, *(span[0] for span in spans.values() if body_start <= span[0] < end)}:
         if line < end:
@@ -102,7 +100,7 @@ def copy_task_runtime(source, destination, document, path, child_document, targe
 
     loop_files = {}
     target_work_dir = None
-    for _, match, spec in loop_sites(snapshot, lookup):
+    for _, match, spec in loop_sites(plan.snapshot, lookup):
         if match['info'] == 'loopref':
             args, _ = parse_info_rest(match['args'])
             name = str(args.get('name') or '').strip()
@@ -171,7 +169,8 @@ def copy_task_runtime(source, destination, document, path, child_document, targe
         for sid, (cwd, child_cwd) in sessions.items():
             if on_log:
                 on_log(f'复制任务 AI 会话：{sid}\n')
-            result[sid] = await copy_session(source, destination, sid, source_cwd=cwd, target_cwd=child_cwd)
+            result[sid] = await copy_session(source, destination, sid, source_cwd=cwd,
+                                             target_cwd=child_cwd, target_project=target)
         return result
     copied_ids = asyncio.run(copy_sessions())
     if main_id:
@@ -195,7 +194,7 @@ def copy_task_runtime(source, destination, document, path, child_document, targe
     external = {}
     for (kind, name), raw in definitions.items():
         try:
-            named_template(child_document, kind, name)
+            named_template(plan.text, kind, name)
         except ValueError:
             external[kind, name] = raw
     return external

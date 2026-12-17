@@ -431,11 +431,13 @@ QListView {
     selection-color: @@BADGE_INFO_TEXT@@;
 }
 QListView[widgetRole="borderless"], QTreeView[widgetRole="borderless"] { border: none; }
-/* Default list density; custom delegates keep their own geometry, not their own colors. */
+/* Leave explicit gaps, icon grids and Qt's private combo/completer views alone.
+   A Qt spacing of 2 leaves four real pixels between adjacent hit rectangles. */
+QListWidget[viewMode="ListMode"][spacing="0"] { qproperty-spacing: 2; }
 QListView::item {
-    padding: 8px 10px; margin: 2px 4px; border-radius: 6px; color: @@TEXT@@;
+    padding: 11px 10px; margin: 0 2px; border-radius: 6px; color: @@TEXT@@;
 }
-QListView[describedRows="true"]::item { padding: 0; }
+QListView[describedRows="true"]::item { padding: 0 8px; margin: 0; }
 QTreeView::item { padding: 7px 10px; margin: 1px 2px; border-radius: 4px; color: @@TEXT@@; }
 QListView::item:hover:!selected, QTreeView::item:hover:!selected { background-color: @@TAB_HOVER_BG@@; }
 QListView::item:selected { background-color: @@BADGE_INFO_BG@@; color: @@BADGE_INFO_TEXT@@; }
@@ -678,7 +680,6 @@ QFrame#settingsRule { background-color: @@BORDER@@; }
 QWidget#settingsPanel QLineEdit { min-height: 22px; }
 QLineEdit#settingsSearch { padding: 7px 12px; border-radius: 6px; }
 QListWidget#settingsNav { background-color: transparent; border: none; padding: 0; }
-QListWidget#settingsNav::item { padding: 0 10px; border-radius: 6px; }
 QListWidget#settingsNav::item:hover { background-color: @@TAB_HOVER_BG@@; }
 QListWidget#settingsNav::item:selected {
     background-color: @@MENU_SELECTED_BG@@; color: @@MENU_SELECTED_TEXT@@; font-weight: bold;
@@ -686,7 +687,7 @@ QListWidget#settingsNav::item:selected {
 QWidget#settingsPanel QPushButton[widgetRole="primary"] { color: @@DESIGNER_PRIMARY_TEXT@@; }
 
 /* Dialog navigation uses the same list palette, with roomier row geometry. */
-QListView[listDensity="navigation"]::item { padding: 0 10px; }
+QListView[listDensity="navigation"]::item { padding: 13px 10px; }
 QListView[listDensity="navigation"]::item:selected { font-weight: bold; }
 
 /* ---- 分组框 ---- */

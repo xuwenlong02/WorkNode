@@ -23,6 +23,9 @@ def main():
     for name in modules:
         importlib.import_module(name)
         print('OK: '+name, flush=True)
+    if not mirror and manifest.get('format') == 'msix':
+        from docx import Document
+        Document()  # Check the packaged default template without writing a file.
     resources = ('assets/icon.ico','ui/terminal/xterm.html','tools/device_bridge/HarmonyMirrorBridge.java') if mirror else (
                  'assets/icon.ico','ui/flowchart_assets/index.html','ui/flowchart_assets/editor.js',
                  'ui/flowchart_assets/editor.wasm','ui/markdown_assets/flow_routing.js','ui/markdown_assets/flow-routing.wasm',

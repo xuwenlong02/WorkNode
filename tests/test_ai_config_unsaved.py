@@ -13,6 +13,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox, QWidget
 
 from core.ai_module import ai_config
+from tests.test_flowchart_editor_ui import FakeCanvas
 from ui.ai_config_dialog import AIConfigDialog, close_ai_config_dialogs
 
 BUTTONS = QMessageBox.StandardButton
@@ -36,7 +37,7 @@ class UnsavedConfigTests(unittest.TestCase):
             self.addCleanup(manager.stop)
         self.parent = QWidget()
         self.addCleanup(self.parent.deleteLater)
-        self.dialog = AIConfigDialog(self.folder.name, parent=self.parent)
+        self.dialog = AIConfigDialog(self.folder.name, parent=self.parent, workflow_canvas_factory=FakeCanvas)
         self.addCleanup(self.dismiss)
         self.dialog.show()
         self.app.processEvents()
@@ -55,6 +56,38 @@ class UnsavedConfigTests(unittest.TestCase):
 
     def choose(self, button):
         return patch.object(self.dialog._changes, 'ask', return_value=button)
+
+    def test_fullscreen_and_maximize_restore_the_window_without_closing_or_saving(self):
+        dialog = self.dialog
+        self.assertTrue(dialog.windowFlags() & Qt.WindowType.WindowMaximizeButtonHint)
+        expected = self.parent.screen().availableSize() * 0.9
+        normal = dialog.size()
+        self.assertEqual(normal, expected.expandedTo(dialog.minimumSizeHint()))
+        with patch.object(dialog._changes, 'ask') as ask:
+            dialog.fullscreen_button.click()
+            self.assertTrue(dialog.isFullScreen())
+            self.assertEqual(dialog.fullscreen_button.accessibleName(), '退出全屏')
+            self.edit()
+            self.app.processEvents()
+            self.assertTrue(dialog.isFullScreen())
+            QTest.keyClick(dialog.nav, Qt.Key.Key_Escape)
+            self.app.processEvents()
+            self.assertFalse(dialog.isFullScreen())
+            self.assertEqual(dialog.size(), normal)
+            dialog.showMaximized()
+            self.app.processEvents()
+            QTest.keyClick(dialog.nav, Qt.Key.Key_F11)
+            self.assertTrue(dialog.isFullScreen())
+            QTest.keyClick(dialog.nav, Qt.Key.Key_F11)
+            self.assertFalse(dialog.isFullScreen())
+            self.assertTrue(dialog.isMaximized())
+            dialog.showNormal()
+            self.app.processEvents()
+        ask.assert_not_called()
+        self.assertTrue(dialog.isVisible())
+        self.assertEqual(dialog.size(), normal)
+        self.assertEqual(dialog.spec_text.toPlainText(), 'pending specification')
+        self.assertFalse(self.saved().exists())
 
     def test_clean_open_navigation_service_switch_and_close_do_not_prompt(self):
         with patch.object(self.dialog._changes, 'ask') as ask:
@@ -94,6 +127,35 @@ class UnsavedConfigTests(unittest.TestCase):
         self.dialog._changes.discard()
         self.assertEqual(library.document_source(), saved)
         self.assertNotIn('invalid unfinished source', library.selected_source.toPlainText())
+
+    def test_paste_between_projects_reserves_the_target_policy_and_only_saves_on_apply(self):
+        from core.md_plugins.flowchart_edit import new_flowchart_source
+        from core.project.predefined_tasks import definitions
+        from core.project.workflow_policy import INITIAL_WORKFLOW
+
+        original = new_flowchart_source('项目流程')
+        self.dialog.predefined_text.setPlainText(original)
+        self.assertTrue(self.dialog._save_changes())
+        self.dialog.workflow_list.copy_button.click()
+        self.assertFalse(self.dialog._changes.refresh())
+        with tempfile.TemporaryDirectory() as folder:
+            target = AIConfigDialog(folder, initial_page='预定义工作流', workflow_canvas_factory=FakeCanvas)
+            try:
+                target.project_panel.workflow.set_draft(INITIAL_WORKFLOW)
+                target.workflow_list.paste_button.click()
+                self.assertEqual(target.workflow_list.list.currentItem().text(), '项目流程副本')
+                self.assertTrue(target._changes.refresh())
+                self.assertFalse(Path(ai_config.project_config_path(folder)).exists())
+                self.assertTrue(target._save_changes())
+                saved = ai_config.load_config(folder)
+                self.assertEqual(saved.project_context['workflow'], INITIAL_WORKFLOW)
+                imported = definitions(saved.predefined_tasks)['flowchart', '项目流程副本']
+                self.assertEqual(imported.splitlines()[1:], original.splitlines()[1:])
+            finally:
+                target._changes.ready = False
+                target.reject()
+                target.deleteLater()
+        self.assertEqual(ai_config.load_config(self.folder.name).predefined_tasks, original)
 
     def test_loop_workflow_source_save_and_discard_follow_the_ai_config_transaction(self):
         from core.project.workflow_source import new_source

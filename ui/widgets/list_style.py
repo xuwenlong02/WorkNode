@@ -1,5 +1,5 @@
 """Shared list variants that keep native selection, editing and keyboard behavior."""
-from PyQt6.QtCore import QSize
+from PyQt6.QtCore import Qt
 
 
 def configure_navigation_list(view):
@@ -7,9 +7,8 @@ def configure_navigation_list(view):
     view.setProperty('listDensity', 'navigation')
     view.setProperty('listFocus', 'perimeter')
     view.setSpacing(2)
-    height = max(38, view.fontMetrics().height() + 12)
-    for index in range(view.count()):
-        view.item(index).setSizeHint(QSize(0, height))
+    # Let Qt measure every row when its text or font changes, including rows added later.
+    view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
 
 def configure_list_table(view):
@@ -19,4 +18,6 @@ def configure_list_table(view):
     view.setAlternatingRowColors(True)
     header = view.verticalHeader()
     header.hide()
-    header.setDefaultSectionSize(max(34, view.fontMetrics().height() + 14))
+    height = max(34, view.fontMetrics().height() + 14)
+    header.setMinimumSectionSize(height)
+    header.setDefaultSectionSize(height)

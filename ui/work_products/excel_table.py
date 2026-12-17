@@ -307,7 +307,9 @@ class ColumnFilter(QDialog):
         view = QListView()
         view.setItemDelegate(_CheckRowDelegate(view))
         view.setSelectionMode(QListView.SelectionMode.NoSelection)
-        view.setUniformItemSizes(True)
+        # A pasted cell may span several lines. Only reuse a single row measurement
+        # when all distinct values occupy one line.
+        view.setUniformItemSizes(not any('\n' in value or '\r' in value for value in self.values.items))
         view.setSpacing(2)
         view.setModel(self.values)
         layout.addWidget(view, 1)

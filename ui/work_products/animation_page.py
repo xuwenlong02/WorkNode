@@ -14,7 +14,7 @@ from ui.widgets.qt import (QFileDialog, QFormLayout, QHBoxLayout, QLabel,
 
 from core.handdraw import jobs, runtime
 from ui.components.ai_assistant import AIAssistant
-from ui.components.video_player import VideoPlayer
+from ui.components.video_player import VideoPlayer, export_movie
 from ui.widgets.markdown_preview import MarkdownPreview
 from ui.work_products.ai_runner import ProductsAIRunner
 from ui.work_products.ai_requests import ensure_ai_output, prune_ai_outputs, run_document_ai, sync_assistant_choices
@@ -446,11 +446,5 @@ class AnimationPage(QWidget):
         if not self._selected_job or not runtime.video_path(self._selected_job).is_file():
             self._report('请先生成并选择一条视频。')
             return
-        target, _ = QFileDialog.getSaveFileName(self, tr('导出动画讲解'), str(Path(self._project_dir) / '动画讲解.mp4'), 'MP4 视频 (*.mp4)')
-        if target:
-            import shutil
-            try:
-                shutil.copy2(runtime.video_path(self._selected_job), target if target.lower().endswith('.mp4') else target + '.mp4')
-                self._report('成片已导出。')
-            except OSError as error:
-                self._report('导出失败：' + str(error))
+        export_movie(self, runtime.video_path(self._selected_job), Path(self._project_dir) / '动画讲解.mp4',
+                     tr('导出动画讲解'), self._report)

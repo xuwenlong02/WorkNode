@@ -83,6 +83,7 @@ class AIConfigServices(QObject):
         self.hint = QLabel()
         self.hint.setWordWrap(True)
         root.addWidget(self.hint)
+        return row
 
     def build_codex_options(self, form):
         self.cli_path = ToolDirectoryPicker()

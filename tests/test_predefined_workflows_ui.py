@@ -78,14 +78,85 @@ class PredefinedWorkflowsUITests(unittest.TestCase):
         self.assertFalse(self.manager.selected_source.isReadOnly())
         self.assertEqual(self.manager.selected_source.toPlainText(), self.manager._selected())
 
-    def test_copy_is_one_action_and_selects_a_unique_new_draft(self):
+    def test_duplicate_is_one_action_and_selects_a_unique_new_draft(self):
         original = self.source.toPlainText()
-        self.manager.copy()
+        self.manager.duplicate()
         self.assertTrue(self.source.toPlainText().startswith(original))
         self.assertEqual(self.manager.list.currentItem().text(), '检查流程副本')
-        self.manager.copy()
+        self.manager.duplicate()
         self.assertEqual(len(definitions(self.source.toPlainText())), 4)
         self.assertEqual(self.manager.list.currentItem().text(), '检查流程副本副本')
+
+    def test_copy_and_paste_buttons_transfer_nested_loop_into_empty_library(self):
+        loop = new_source('loop', '批量检查', execution=new_flowchart_source('检查'))
+        loop = loop.replace('- 待处理对象', '- repo-a\n- repo-b').replace('concurrency: 1', 'concurrency: 2')
+        self.source.setPlainText(loop)
+        self.show()
+        self.manager.copy_button.click()
+        self.assertEqual(QApplication.clipboard().text(), loop)
+        self.assertEqual(self.source.toPlainText(), loop)
+        self.source.clear()
+        self.assertFalse(self.manager.copy_button.isEnabled())
+        self.assertTrue(self.manager.paste_button.isVisible())
+        self.manager.paste_button.click()
+        self.assertEqual(self.source.toPlainText(), loop)
+        self.assertEqual(self.manager.list.currentItem().text(), '批量检查')
+        self.assertTrue(self.manager.loop_summary.isVisible())
+
+    def test_shortcuts_copy_the_selected_draft_and_paste_without_overwriting_names(self):
+        self.show()
+        self.manager.set_source_mode(True)
+        original = self.source.toPlainText()
+        edited = self.manager._selected().replace('检查问题原因', '核对工作流输入')
+        self.manager.selected_source.setPlainText(edited)
+        self.manager.list.setFocus()
+        QTest.keyClick(self.manager.list, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(QApplication.clipboard().text(), edited)
+        self.assertEqual(self.source.toPlainText(), original)
+        self.manager.search.setText('发布')
+        for name in ('检查流程副本', '检查流程副本2'):
+            QTest.keyClick(self.manager.list, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+            self.assertEqual(self.manager.list.currentItem().text(), name)
+        saved = definitions(self.source.toPlainText())
+        self.assertEqual(len(saved), 4)
+        self.assertEqual(saved['flowchart', '检查流程'], edited)
+        self.assertIn('核对工作流输入', saved['flowchart', '检查流程副本2'])
+
+    def test_text_fields_keep_normal_copy_and_paste_shortcuts(self):
+        self.show()
+        original = self.source.toPlainText()
+        self.manager.set_source_mode(True)
+        edit = self.manager.selected_source
+        edit.setFocus()
+        edit.selectAll()
+        QApplication.clipboard().setText('源码草稿')
+        QTest.keyClick(edit, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(edit.toPlainText(), '源码草稿')
+        self.assertEqual(self.source.toPlainText(), original)
+        self.manager.search.setFocus()
+        self.manager.search.setText('检查')
+        self.manager.search.selectAll()
+        QTest.keyClick(self.manager.search, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(QApplication.clipboard().text(), '检查')
+
+    def test_invalid_clipboard_or_destination_never_discards_source_drafts(self):
+        before = self.source.toPlainText()
+        self.manager.set_source_mode(True)
+        edited = self.manager._selected().replace('检查问题原因', '检查所有输入')
+        self.manager.selected_source.setPlainText(edited)
+        for raw in ('', 'text', '```flowref { name: 检查 }\n```', edited[:-3], edited + '\n\n' + edited):
+            QApplication.clipboard().setText(raw)
+            self.manager.paste()
+            self.assertTrue(self.manager.notice.property('error'))
+            self.assertEqual(self.source.toPlainText(), before)
+            self.assertEqual(self.manager.selected_source.toPlainText(), edited)
+        self.manager.selected_source.setPlainText('未完成的草稿')
+        QApplication.clipboard().setText(edited)
+        self.manager.paste()
+        self.manager.copy()
+        self.assertEqual(self.manager.selected_source.toPlainText(), '未完成的草稿')
+        self.assertEqual(self.source.toPlainText(), before)
+        self.assertEqual(QApplication.clipboard().text(), edited)
 
     def test_copy_call_is_ready_to_paste_and_never_changes_definition(self):
         original = self.source.toPlainText()
@@ -139,7 +210,8 @@ class PredefinedWorkflowsUITests(unittest.TestCase):
 
     def test_compact_layout_keeps_search_and_primary_actions_in_bounds(self):
         self.show(width=620)
-        for widget in (self.manager.add_button, self.manager.search, self.manager.edit_button, self.manager.reference_button):
+        for widget in (self.manager.add_button, self.manager.search, self.manager.edit_button,
+                       self.manager.copy_button, self.manager.paste_button, self.manager.reference_button):
             self.assertTrue(widget.isVisible())
             point = widget.mapTo(self.manager, widget.rect().bottomRight())
             self.assertLessEqual(point.x(), self.manager.width())
@@ -283,7 +355,7 @@ class PredefinedWorkflowsUITests(unittest.TestCase):
         self.assertNotEqual(copied.key, find_loops(loop)[0].key)
         self.assertEqual(copied.execution, find_loops(loop)[0].execution)
         self.assertEqual(self.source.toPlainText(), original)
-        self.manager.copy()
+        self.manager.duplicate()
         self.assertEqual(self.manager.list.currentItem().text(), '批量验证副本')
         self.assertEqual(len(definitions(self.source.toPlainText())), 4)
         before = self.source.toPlainText()

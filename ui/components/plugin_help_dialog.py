@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from ui.i18n import tr
 from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.list_style import configure_navigation_list
 from ui.widgets.qt import (
     QDialog,
     QHBoxLayout,
@@ -94,10 +95,8 @@ class PluginHelpDialog(QDialog):
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
         self.plugin_list = QListWidget()
-        self.plugin_list.setAlternatingRowColors(True)
+        configure_navigation_list(self.plugin_list)
         self.plugin_list.setMinimumWidth(_LIST_MIN_WIDTH)
-        # 行间留隙（用户拍板「行高、间距都要拉大」）：QSS ::item padding 只管
-        # 行内高度，相邻行矩形仍紧贴，setSpacing 才是真间隙
         for tpl in TEMPLATES:
             # 列表只列名称（说明在 tooltip + 右侧详情页，对齐右键子菜单
             # 「菜单标签只有名称」的既定形态）——「名称 — 说明」长文本把

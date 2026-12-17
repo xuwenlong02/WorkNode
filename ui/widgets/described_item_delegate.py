@@ -39,8 +39,10 @@ class DescribedItemDelegate(QStyledItemDelegate):
     def sizeHint(self, option, index):
         native = super().sizeHint(option, index)
         if index.data(self.description_role) is None:
-            return native
-        return QSize(native.width(), max(native.height(), self.row_height(option.font)))
+            # Placeholders and live status rows have no second line. The view's
+            # zero-padding style would otherwise leave only the text height.
+            return QSize(native.width(), max(native.height(), option.fontMetrics.height() + 20))
+        return QSize(0, max(native.height(), self.row_height(option.font)))
 
     def paint(self, painter, option, index):
         description = index.data(self.description_role)
@@ -53,12 +55,12 @@ class DescribedItemDelegate(QStyledItemDelegate):
         painter.setClipRect(option.rect)
         self._paint_marks(painter, opt, style)
         text_rect = style.subElementRect(QStyle.SubElement.SE_ItemViewItemText, opt, opt.widget)
-        text_rect = text_rect.adjusted(8, 0, -6, 0)
+        text_rect = text_rect.adjusted(6, 0, -4, 0)
         group = QPalette.ColorGroup.Normal if opt.state & _STATE.State_Enabled else QPalette.ColorGroup.Disabled
         title_color = opt.palette.color(group, QPalette.ColorRole.Text)
-        detail_color = opt.palette.color(group, QPalette.ColorRole.PlaceholderText)
+        theme = THEMES[getattr(QApplication.instance(), '_wb_theme_name', DEFAULT_THEME)]
+        detail_color = QColor(theme.badge_idle_text)
         if opt.state & _STATE.State_Selected and group == QPalette.ColorGroup.Normal:
-            theme = THEMES[getattr(QApplication.instance(), '_wb_theme_name', DEFAULT_THEME)]
             title_color = detail_color = QColor(theme.badge_info_text)
         self._draw_line(painter, text_rect, opt.font, title_color, opt.text, opt.direction)
         text_rect.setTop(opt.rect.bottom() + 2)
@@ -115,4 +117,7 @@ class DescribedItemDelegate(QStyledItemDelegate):
 
 def configure_described_list(widget, *, description_role=Qt.ItemDataRole.UserRole):
     widget.setProperty('describedRows', True)
+    widget.setSpacing(2)
+    widget.setVerticalScrollMode(widget.ScrollMode.ScrollPerPixel)
+    widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     widget.setItemDelegate(DescribedItemDelegate(widget, description_role=description_role))

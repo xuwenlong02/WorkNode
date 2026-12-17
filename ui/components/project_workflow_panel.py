@@ -5,7 +5,7 @@ from ui.widgets.qt import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from core.ai_module.project_workflow import KEY, workflow_source
 from core.md_plugins.flowchart_edit import canvas_document
-from core.project.workflow_policy import EMPTY_WORKFLOW, INITIAL_WORKFLOW, current_workflow, update_project_source
+from core.project.workflow_policy import EMPTY_WORKFLOW, INITIAL_WORKFLOW, current_workflow, policy_chart, update_project_source
 
 
 def _node_origins(nodes, origins):
@@ -18,7 +18,6 @@ def _node_origins(nodes, origins):
 
 class ProjectWorkflowPanel(QWidget):
     changed = pyqtSignal()
-    edit_spec = pyqtSignal(str)
 
     def __init__(self, parent=None, *, canvas_factory=None):
         super().__init__(parent)
@@ -66,8 +65,6 @@ class ProjectWorkflowPanel(QWidget):
             canvas.editor_context = 'project-policy'
             canvas.changed.connect(self._changed)
             canvas.error.connect(self.summary.setText)
-            if hasattr(canvas, 'edit_spec'):
-                canvas.edit_spec.connect(self.edit_spec)
             self.canvas = canvas
             self.layout().insertWidget(0, canvas, 1)
             self._render()
@@ -115,6 +112,9 @@ class ProjectWorkflowPanel(QWidget):
 
     def load(self, context):
         self.set_draft(current_workflow(context))
+
+    def workflow_name(self):
+        return policy_chart(self._draft).name if self._draft else ''
 
     def collect(self, context):
         if self._invalid:

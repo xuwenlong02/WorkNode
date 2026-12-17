@@ -45,6 +45,8 @@ class LoopEditorUITests(unittest.TestCase):
         dialog = self.dialog(save_callback=saved.append)
         dialog.name.setText('新循环')
         dialog.items.setPlainText('repo-c\nrepo-d\nrepo-e')
+        self.assertTrue(dialog.items.bulk.isChecked())
+        dialog.items.bulk.click()
         dialog.items._move(2, 1)
         dialog.concurrency.setText('2')
         dialog.prompt.setPlainText('验证 {{item}}')

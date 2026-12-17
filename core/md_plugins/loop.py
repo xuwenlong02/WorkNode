@@ -76,6 +76,18 @@ def loop_section_spans(content):
     return {name: tuple(span) for name, span in sections.items()}
 
 
+def loop_items(lines):
+    """Normalize plain text and Markdown list entries from both loop editors."""
+    return tuple(line.strip().removeprefix('- ').strip() for line in lines if line.strip())
+
+
+def loop_concurrency(value):
+    raw = str(value)
+    if not re.fullmatch(r'[1-9][0-9]*', raw):
+        raise ValueError('concurrency 必须为正整数，默认 1')
+    return min(int(raw), MAX_CONCURRENCY)
+
+
 def parse_loop(content, args):
     unknown = set(args) - {'name', 'container', 'concurrency', 'executor', 'target'}
     if unknown:
@@ -94,9 +106,7 @@ def parse_loop(content, args):
         raise ValueError('container 必须是 queue、stack 或 list')
     if executor not in ('task', 'skill', 'flowchart'):
         raise ValueError('executor 必须是 task、skill 或 flowchart')
-    raw = str(args.get('concurrency', '1'))
-    if not re.fullmatch(r'[1-9][0-9]*', raw):
-        raise ValueError('concurrency 必须为正整数，默认 1')
+    concurrency = loop_concurrency(args.get('concurrency', 1))
     sections = {name: content[a:b].splitlines() for name, (a, b) in loop_section_spans(content).items()}
     items = []
     for line in sections['容器']:
@@ -120,7 +130,7 @@ def parse_loop(content, args):
         raise ValueError('技能执行器必须指定 target 技能名')
     if executor == 'flowchart' and not target and not execution:
         raise ValueError('流程执行器需要 target 流程名，或在执行章节内嵌 flowchart')
-    return LoopSpec(name, container, min(int(raw), MAX_CONCURRENCY), tuple(items), prompt, executor, target, execution)
+    return LoopSpec(name, container, concurrency, tuple(items), prompt, executor, target, execution)
 
 
 def substitute(text, item, index, total):
@@ -241,7 +251,7 @@ def render_loop(content, ctx, *, spec=None, reference=False):
     notice = ('<p>流程引用已按执行区解析，可删除循环参数中的 executor 和 target。</p>'
               if spec.executor == 'task' and ('executor' in ctx.args or 'target' in ctx.args) else '')
     if reference:
-        notice = '<p>引用预定义循环；处理列表和并发数可在本次引用的插件设置中调整。</p>'
+        notice = '<p>按处理列表逐项执行引用的工作流。可在插件设置中调整列表和并发数。</p>'
     buttons = ''.join(f'<button type="button" class="flow-run-btn" data-loop-key="{spec.key}" data-loop-action="{action}" '
                       f'title="{tip}" aria-label="{tip}"{attrs} onclick="event.stopPropagation(); onLoopActionClick(this)">{icon}</button>'
                       for action, icon, tip, attrs in [('resume', '▶', '继续上次运行', ''),

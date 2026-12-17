@@ -4,7 +4,7 @@ The catalogue owns reusable templates, never runtime state. Both kinds produce
 named calls; loop call identities keep inputs and resumable progress isolated.
 """
 from core.md_plugins import flowchart_edit, loop_edit
-from core.md_plugins.editing import plugin_source
+from core.md_plugins.editing import plugin_source, update_plugin
 from core.md_plugins.params import format_fence_info, parse_info_rest
 
 
@@ -28,6 +28,25 @@ def canvas_source(raw):
 def validate_source(raw):
     kind, _ = identity(raw)
     return (loop_edit if kind == 'loop' else flowchart_edit).validate_source(raw)
+
+
+def unique_name(base, names):
+    name, number = base, 1
+    while name in names:
+        number += 1
+        name = base + str(number)
+    return name
+
+
+def import_source(raw, names):
+    """Import one complete definition. Rename only the outer fence on collision."""
+    validate_source(raw)
+    _, name = identity(raw)
+    if name in names:
+        name = unique_name(name + '副本', names)
+        params, _ = parse_info_rest(plugin_source(raw)['args'])
+        raw = update_plugin(raw, {**params, 'name': name})
+    return name, raw
 
 
 def new_source(kind, name, *, execution=''):

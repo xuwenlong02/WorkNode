@@ -120,7 +120,6 @@ function EditorTools() {
     <div className="workspace">
       <div className="canvas" aria-label="流程画布" onDragOver={acceptDrop} onDrop={dropNode}><EditorRenderer /><RoutingNotice ctx={ctx} /></div>
       <TaskInspector key={view.selected} data={data} readonly={view.readonly} context={view.context} change={change}>
-        {policy && editing && view.editSpec && data && <button onClick={()=>view.editSpec(data.name)}>编辑项目规格</button>}
         {editing && <details className="connection-disclosure"><summary>依赖连线 ({view.graph.edges.length})</summary>
           <div className="connection-form"><strong>连接依赖</strong><label>前置节点<select aria-label="前置节点" value={from} onChange={e => setFrom(e.target.value)}><option value="">请选择</option>{view.graph.nodes.map(n=><option key={n.id} value={n.id}>{n.data.name}</option>)}</select></label>
           <label>后续节点<select aria-label="后续节点" value={to} onChange={e => setTo(e.target.value)}><option value="">请选择</option>{view.graph.nodes.map(n=><option key={n.id} value={n.id}>{n.data.name}</option>)}</select></label>
@@ -189,8 +188,7 @@ function App({ document:initial, readonly=false, context='run' }) {
     ? (context === 'run' ? '运行视图 · 进度属于当前引用' : '定义预览 · 编辑时可拖动节点和调整接线')
     : (context === 'project-policy' ? '拖入节点开始设计 · 保存后可在笔记中引用' :
         context === 'loop' ? '保存后应用到当前循环的执行区' : '编辑后保存到流程定义');
-  return <ViewContext.Provider value={{graph,selected,select,changed,readonly,context,
-    editSpec:initial.projectRevision && bridge ? name=>bridge.editSpec(name) : null}}>
+  return <ViewContext.Provider value={{graph,selected,select,changed,readonly,context}}>
     {context !== 'catalogue' && <header><label>{context === 'loop' ? '每项流程名称' : '流程名称'}<input aria-label="流程名称" value={name} readOnly={readonly} onChange={e => {setName(e.target.value);metadata.current.name=e.target.value;changed();}} /></label>
       <label>布局方向<select aria-label="布局方向" value={direction} disabled={readonly} onChange={e => changeDirection(e.target.value)}>{['TD','TB','LR','RL','BT'].map(d=><option key={d}>{d}</option>)}</select></label>
       <span className="hint">{contextHint}</span></header>}

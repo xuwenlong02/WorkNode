@@ -65,7 +65,7 @@ def smoke(directory, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--report', type=Path, default=ROOT/'dist/WorkNodeMirror-Setup-0.1.0-windows-x64.exe.json')
+    parser.add_argument('--report', type=Path)
     parser.add_argument('--directory', type=Path, default=ROOT/'.worknode/ai_work/standalone-mirror/installation')
     parser.add_argument('--output', type=Path, default=ROOT/'.worknode/ai_work/standalone-mirror/ui')
     parser.add_argument('--skip-install', action='store_true')
@@ -75,6 +75,10 @@ def main():
     if args.child:
         smoke(directory, args.output)
         return
+    if args.report is None:
+        sys.path.insert(0, str(ROOT))
+        from tools.packaging.build import default_exe_report
+        args.report = default_exe_report('WorkNodeMirror')
     report = json.loads(args.report.read_text(encoding='utf-8'))
     shutil.copytree(report['stage'], directory, dirs_exist_ok=True)
     env = dict(os.environ, LOCALAPPDATA=str(directory/'test-profile'), PYTHONUTF8='1', QT_API='pyqt6')

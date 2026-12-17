@@ -40,12 +40,14 @@ from ui.i18n import tr
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+from uuid import uuid4
 
 from PyQt6.QtCore import Qt, pyqtSignal, QSize
 from PyQt6.QtGui import QTextDocument, QPalette, QShortcut, QKeySequence
 from ui.widgets.buttons import set_primary
 from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.line_items_editor import LineItemsEditor
+from .workflow_reference_picker import ITEMS_HINT, WorkflowReferencePicker
 from ui.widgets.list_style import configure_navigation_list
 from ui.widgets.qt import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
@@ -104,12 +106,12 @@ class FormField:
 # 共用一套「命令多行框」；未列出的插件走「直接编辑模板原文」的兜底形态。
 PLUGIN_FORMS: dict[str, list[FormField]] = {
     "loopref": [
-        FormField("name", "预定义循环工作流名称", "仓库巡检"),
-        FormField("id", "本次调用标识（留空自动生成，同一循环的多次调用应不同）", required=False),
-        FormField("items", "本次处理列表（每行一项，留空沿用模板）", multiline=True, required=False),
-        FormField("container", "容器类型（留空沿用模板）", choices=('', 'queue', 'stack', 'list'), required=False),
+        FormField("name", "工作流名称"),
+        FormField("items", "本次处理列表", ITEMS_HINT, multiline=True, required=False),
         FormField("concurrency", "并发数（留空沿用模板）", required=False),
+        FormField("container", "容器类型（留空沿用模板）", choices=('', 'queue', 'stack', 'list'), required=False),
         FormField("prompt", "本次补充目标（追加到模板提示词）", multiline=True, required=False),
+        FormField("id", "本次调用标识（留空自动生成，同一循环的多次调用应不同）", required=False),
     ],
     "loop": [
         FormField("name", "循环名称", default="仓库巡检"),
@@ -178,7 +180,7 @@ PLUGIN_FORMS: dict[str, list[FormField]] = {
             "build --> test", multiline=True, required=False),
     ],
     "flowref": [
-        FormField("name", "要引用的流水线名", "适配补全流程"),
+        FormField("name", "工作流名称"),
         FormField("task", "归属任务标题（可选；跨任务引用同一流水线时区分状态）",
                   "引用该流水线的任务标题", required=False),
         FormField("prompt", "私有提示词（可选；执行时作为「本次目标」，只归这个引用）",
@@ -300,9 +302,9 @@ def build_fence(name: str, values: dict[str, str]) -> tuple[str, str]:
 
     if name == "loopref":
         from core.md_plugins.loop_reference import reference_args
-        from uuid import uuid4
         params = {k: val(k) for k in ('name', 'id', 'container', 'concurrency') if val(k)}
-        params.setdefault('id', uuid4().hex[:12])
+        if 'id' not in params:
+            params['id'] = uuid4().hex[:12]
         if val('items'):
             params['items'] = _lines(val('items'))
         try:
@@ -592,8 +594,11 @@ class TaskItemsEditor(QWidget):
 class PluginInsertDialog(QDialog):
     """「添加插件」引导式填写对话框（左选插件 → 右填字段 → 底部源码/渲染预览）。"""
 
-    def __init__(self, parent=None, plugin_name: str = "", preview_factory=None, tester_factory=None):
+    def __init__(self, parent=None, plugin_name: str = "", preview_factory=None, tester_factory=None,
+                 *, definition_provider=None):
         super().__init__(parent)
+        self._definition_provider = definition_provider or getattr(parent, 'definition_document', None)
+        self._loopref_id = uuid4().hex[:12]  # One identity for preview and insertion.
         self.setWindowTitle(tr("添加插件"))
         self.resize(760, 680)
         self.setMinimumSize(620, 520)
@@ -637,7 +642,7 @@ class PluginInsertDialog(QDialog):
         body.addWidget(self.template_list)
 
         # 右：插件说明 + 引导表单（按插件动态重建；标签独占一行、输入框占满全宽）
-        right = QVBoxLayout()
+        right = self._right_layout = QVBoxLayout()
         right.setSpacing(8)
         self.summary_label = QLabel("")
         self.summary_label.setWordWrap(True)
@@ -694,9 +699,6 @@ class PluginInsertDialog(QDialog):
         btn_row.addWidget(self.cancel_btn)
         self.insert_btn = QPushButton(tr("✅ 插入"))
         self.insert_btn.setMinimumHeight(_BTN_MIN_H)
-        self.insert_btn.setStyleSheet(
-            "background-color: #10a37f; color: white; font-weight: bold; "
-            "padding: 4px 18px;")
         self.insert_btn.clicked.connect(self._on_insert)
         btn_row.addWidget(self.insert_btn)
         root.addLayout(btn_row)
@@ -722,6 +724,7 @@ class PluginInsertDialog(QDialog):
 
     def _update_tasklist_layout(self, *_):
         is_tasks = self._form_plugin == 'tasklist'
+        self._right_layout.setStretchFactor(self.form_scroll, 2 if self._form_plugin in ('loopref', 'flowref') else 1)
         advanced = not is_tasks or self.advanced_preview.isChecked()
         self.template_list.setVisible(not self._direct_tasklist)
         self.advanced_preview.setVisible(is_tasks)
@@ -805,13 +808,16 @@ class PluginInsertDialog(QDialog):
                         edit.preview.setCurrentRow(selected)
                     else:
                         edit._new()
+                elif isinstance(edit, WorkflowReferencePicker):
+                    if initial:
+                        edit.setCurrentIndex(edit.findData(initial))
                 elif isinstance(edit, ChoiceBox):
                     edit.setCurrentText(initial)
                 elif isinstance(edit, (QPlainTextEdit, LineItemsEditor)):
                     edit.setPlainText(initial)
                 else:
                     edit.setText(initial)
-                label = QLabel(f.label)
+                label = QLabel(tr(f.label))
                 label.setVisible(not isinstance(edit, TaskItemsEditor))
                 self._form_box.addWidget(label)
                 self._form_box.addWidget(edit, 1 if isinstance(edit, TaskItemsEditor) else 0)
@@ -856,11 +862,14 @@ class PluginInsertDialog(QDialog):
         """造一个输入控件（多行 QPlainTextEdit / 单行 QLineEdit），挂变更刷新。
 
         字号跟随应用默认（不硬编码小字，用户抱怨「太窄了字显示不下」）。"""
-        if field.key == 'tasks':
+        if field.key == 'name' and self._form_plugin in ('loopref', 'flowref'):
+            edit = WorkflowReferencePicker(self._form_plugin, self._definition_provider)
+            edit.currentIndexChanged.connect(self._refresh_preview)
+        elif field.key == 'tasks':
             edit = TaskItemsEditor()
             edit.textChanged.connect(self._refresh_preview)
         elif field.key == 'items' and self._form_plugin in ('loop', 'loopref'):
-            edit = LineItemsEditor(placeholder=field.placeholder)
+            edit = LineItemsEditor(placeholder=tr(field.placeholder))
             edit.textChanged.connect(self._refresh_preview)
         elif field.choices:
             edit = ChoiceBox()
@@ -916,6 +925,8 @@ class PluginInsertDialog(QDialog):
                 values[key] = w.toPlainText()
             elif isinstance(w, QLineEdit):
                 values[key] = w.text()
+            elif isinstance(w, WorkflowReferencePicker):
+                values[key] = w.currentData() or ''
             elif isinstance(w, ChoiceBox):
                 values[key] = w.currentText()
         return values
@@ -929,12 +940,15 @@ class PluginInsertDialog(QDialog):
         if not fields:
             return []  # 兜底原文框：有内容即可（_on_insert 里校验非空）
         values = self.collect_values()
+        picker = self._field_widget('name')
+        if isinstance(picker, WorkflowReferencePicker) and picker.requires_items() and not values.get('items', '').strip():
+            return [tr('本次处理列表')]
         for i in range(self._form_box.count()):
             widget = self._form_box.itemAt(i).widget()
             if isinstance(widget, TaskItemsEditor):
                 if widget._selected >= 0 and not widget.editor.toPlainText().strip():
                     return ['任务内容不能为空；如不需要该任务，请点击「删除任务」']
-        return [f.label for f in fields
+        return [tr(f.label) for f in fields
                 if f.required and not (any(t.strip() for t in values[f.key])
                     if isinstance(values.get(f.key), list) else (values.get(f.key) or "").strip())]
 
@@ -946,7 +960,10 @@ class PluginInsertDialog(QDialog):
         if self._raw_edit is not None:
             text = self._raw_edit.toPlainText().strip()
             return (text, "") if text else ("", "")
-        return build_fence(tpl.name, self.collect_values())
+        values = self.collect_values()
+        if tpl.name == 'loopref' and not _field(values, 'id'):
+            values['id'] = self._loopref_id
+        return build_fence(tpl.name, values)
 
     def _toggle_preview_mode(self) -> None:
         """源码 ↔ 渲染切换（渲染页**惰性**创建：首次切过去才经工厂建真件）。"""
@@ -1017,7 +1034,15 @@ class PluginInsertDialog(QDialog):
         """把当前围栏原文喂给渲染页（仅渲染页可见时才喂，避免逐键重渲空页）。"""
         if self._render_page is None or self.preview_stack.currentIndex() != 1:
             return
-        fence, _anchor = self._current_fence()
+        fence = self.preview_edit.toPlainText()
+        if hasattr(self._render_page, 'set_document_provider'):
+            picker = self._field_widget('name')
+            # The new invocation isn't in the note yet. Include it only for preview lookup.
+            provider = None
+            if isinstance(picker, WorkflowReferencePicker) and fence:
+                document = picker.document + '\n\n' + fence
+                provider = lambda: document
+            self._render_page.set_document_provider(provider)
         self._render_page.set_markdown(fence)
 
     def _field_widget(self, key: str):
@@ -1047,6 +1072,7 @@ class PluginInsertDialog(QDialog):
         fence, _anchor = self._current_fence()
         missing = self._missing_required()
         self.insert_btn.setEnabled(bool(fence) and not missing)
+        set_primary(self.insert_btn, self.insert_btn.isEnabled())
         if self._form_plugin == 'tasklist':
             count = len(self.collect_values().get('tasks', []))
             self.insert_btn.setText(f'插入任务列表（{count} 项）' if count else tr('插入任务列表'))
@@ -1060,7 +1086,7 @@ class PluginInsertDialog(QDialog):
             # 参数写错了（JSONPath 无效、地址不像地址…）：插入是灰的，原因写在这里
             problem = "参数有误：" + web_form_spec(self.collect_values()).error
         self.preview_edit.setPlaceholderText(problem)
-        self.preview_edit.setPlainText(fence if fence else "")
+        self.preview_edit.setPlainText(fence if not missing else "")
         self._push_render_preview()
 
     def done(self, result: int) -> None:

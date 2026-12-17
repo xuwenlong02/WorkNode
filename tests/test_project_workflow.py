@@ -14,6 +14,7 @@ from core.project.schedule_parser import parse_schedule
 from core.project.workflow_policy import INITIAL_WORKFLOW, project_schedule, sync_project_schedule
 
 PHASES = ['需求分析', '开发设计', '代码实现', '测试验证', '验收交付']
+DEFAULT_STAGES = ['需求分析', '开发设计', '测试验证', '交付']
 CUSTOM = '''```flowchart { name: "定制流程" }
 [] 设计: 核对方案
 [] 实现: 修改代码
@@ -35,6 +36,8 @@ LEGACY = '''```flowchart { name: "项目流程", direction: "LR" }
 开发设计 -.-> 需求设计
 ```'''
 LEGACY_NOTE = '# 我的笔记\n\n写下想法，添加任务，或插入一条可以执行的 Lesson。\n\n'
+FIVE_STAGE = '\n'.join(line.replace(' --> 开发流程', '') for line in LEGACY.splitlines()
+                      if not line.startswith(('[] 开发流程:', '开发流程 -.->')))
 
 
 class ProjectWorkflowTests(TestCase):
@@ -84,8 +87,7 @@ class ProjectWorkflowTests(TestCase):
             plan = meta / 'schedule.md'
             plan.write_bytes((LEGACY_NOTE + project_schedule('', LEGACY)).replace('\n', '\r\n').encode('utf-8-sig'))
             loaded = load_project(folder, initialize_ai=False)
-            self.assertEqual([s.title for s in loaded.root_step.children],
-                             ['需求内容', '项目AI规格', '验收标准', '需求设计', '开发设计'])
+            self.assertEqual([s.title for s in loaded.root_step.children], DEFAULT_STAGES)
             self.assertEqual(load_config(folder).project_context['workflow'], INITIAL_WORKFLOW)
             self.assertEqual(plan.read_bytes(), default_schedule().replace('\n', '\r\n').encode('utf-8-sig'))
             self.assertTrue(settings.read_text(encoding='utf8').startswith('# 保留注释\n'))
@@ -93,6 +95,27 @@ class ProjectWorkflowTests(TestCase):
             with patch('core.project.workflow_policy.atomic_write') as write:
                 load_project(folder, initialize_ai=False)
                 write.assert_not_called()
+
+    def test_five_stage_upgrade_keeps_specifications_and_edited_notes(self):
+        with TemporaryDirectory() as folder:
+            acceptance = {'text': '实际验收要求', 'file': 'acceptance.md'}
+            save_config(folder, AIProjectConfig(project_spec='自定义规则', project_context={
+                'workflow': FIVE_STAGE, 'acceptance': acceptance, 'ai_spec_file': 'rules.md'}))
+            plan = Path(folder) / '.worknode/schedule.md'
+            plan.write_text(project_schedule('', FIVE_STAGE), encoding='utf8')
+            loaded = load_project(folder, initialize_ai=False)
+            self.assertEqual([s.title for s in loaded.root_step.children], DEFAULT_STAGES)
+            saved = load_config(folder)
+            self.assertEqual(saved.project_context['workflow'], INITIAL_WORKFLOW)
+            self.assertEqual(saved.project_spec, '自定义规则')
+            self.assertEqual(saved.project_context['ai_spec_file'], 'rules.md')
+            self.assertEqual(saved.project_context['acceptance'], acceptance)
+            self.assertFalse(sync_project_schedule(plan, saved.project_context))
+
+        note = '# 项目AI规格 [已完成]\n## 记录\n保留正文\n\n'
+        result = project_schedule(note + '# 验收标准 [未开始]\n', INITIAL_WORKFLOW, previous=FIVE_STAGE)
+        self.assertEqual(result, note + default_schedule())
+        self.assertEqual(project_schedule(project_schedule('', FIVE_STAGE), INITIAL_WORKFLOW), default_schedule())
 
     def test_custom_stages_and_handwritten_notes_survive_upgrade(self):
         custom = LEGACY.replace('需求内容', '我的笔记')
@@ -108,8 +131,12 @@ class ProjectWorkflowTests(TestCase):
             self.assertEqual(load_config(folder).project_context['workflow'], custom)
             original = LEGACY_NOTE + '手写记录\n\n' + project_schedule('', LEGACY) + '## 发布\n交付清单\n'
             path.write_bytes(original.encode())
+            self.assertTrue(sync_project_schedule(path, {'workflow': LEGACY}))
+            updated = path.read_text(encoding='utf8')
+            self.assertTrue(updated.startswith(LEGACY_NOTE + '手写记录\n'))
+            self.assertIn('# 开发流程 [未开始]\n## 发布\n交付清单\n', updated)
+            self.assertNotIn('# 项目AI规格', updated)
             self.assertFalse(sync_project_schedule(path, {'workflow': LEGACY}))
-            self.assertEqual(path.read_bytes(), original.encode())
 
     def test_old_notebook_does_not_keep_template_placeholders_after_switching_policy(self):
         template = LEGACY_NOTE + project_schedule('', LEGACY)

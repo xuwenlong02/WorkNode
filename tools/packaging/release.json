@@ -1,5 +1,9 @@
 {
-  "version": "0.1.0",
+  "store": {
+    "name": "Picker.WorkNode",
+    "publisher": "CN=A72B71B3-7F36-41ED-8846-C6C6BD9A0678",
+    "publisher_display_name": "Picker"
+  },
   "python": "3.14.6",
   "index_url": "https://mirrors.aliyun.com/pypi/simple/",
   "uv": {

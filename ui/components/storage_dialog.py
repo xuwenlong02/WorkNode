@@ -10,6 +10,7 @@ from ui.i18n import tr
 import os
 
 from PyQt6.QtCore import QObject, Qt, pyqtSignal
+from ui.widgets.list_style import configure_list_table
 from ui.widgets.qt import (
     QAbstractItemView,
     QDialog,
@@ -211,11 +212,10 @@ class StorageDialog(QDialog):
         self.table = QTableWidget(0, len(STORAGE_COLUMNS))
         self.table.setObjectName("storageTable")
         self.table.setHorizontalHeaderLabels(STORAGE_COLUMNS)
-        self.table.setAlternatingRowColors(True)
+        configure_list_table(self.table)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.table.verticalHeader().setVisible(False)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(PROJECT_COL, QHeaderView.ResizeMode.Stretch)

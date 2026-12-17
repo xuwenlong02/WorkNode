@@ -8,6 +8,7 @@
 
 from ui.i18n import tr
 from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.list_style import configure_navigation_list
 from ui.widgets.qt import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QLabel, QMessageBox, QSplitter, QListView, QTableView,
@@ -79,6 +80,7 @@ class DevelopmentRepositoriesPage(QWidget):
         left_layout.addWidget(self.repo_search)
 
         self.repo_list = QListView()
+        configure_navigation_list(self.repo_list)
         self.repo_list.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.repo_list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.repo_list.setUniformItemSizes(True)  # 性能优化

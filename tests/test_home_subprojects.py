@@ -168,6 +168,18 @@ class HomeSubprojectsTests(unittest.TestCase):
         self.assertFalse(opened)
         self.assertFalse((second / '.worknode/schedule.md').exists())
 
+    def test_long_child_menu_shows_leaf_and_opens_the_absolute_directory(self):
+        from ui.components.work_tree_menu import add_subproject_menu
+        child = self.child(self.root / ('nested-' * 9) / '末端项目')
+        opened = []
+        parent = QMenu()
+        menu = add_subproject_menu(parent, project_subprojects(self.parent), opened.append)
+        action = menu.actions()[0]
+        self.assertEqual(action.text(), child.name)
+        self.assertIn(str(child), action.toolTip())
+        action.trigger()
+        self.assertEqual(opened, [str(child)])
+
     def test_corrupt_links_have_a_visible_error_without_breaking_parent_navigation(self):
         (self.parent / '.worknode/subprojects.json').write_text('[', encoding='utf-8')
         page = self.page()

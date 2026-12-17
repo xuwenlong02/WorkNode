@@ -3,7 +3,8 @@ from dataclasses import replace
 import json
 from uuid import uuid4
 
-from .params import format_fence_info
+from .loop import LoopSpec, loop_concurrency, loop_items, parse_loop
+from .params import format_fence_info, parse_info_rest
 
 
 def reference_args(args):
@@ -12,7 +13,7 @@ def reference_args(args):
         raise ValueError('未知循环引用参数：' + ', '.join(sorted(unknown)))
     name = str(args.get('name') or '').strip()
     if not name:
-        raise ValueError('loopref 必须填写 name，指向预定义循环工作流')
+        raise ValueError('loopref 必须填写 name，指向单次或循环工作流')
     site = str(args.get('id') or '').strip()
     if len(site) > 128 or '\n' in site or '\r' in site:
         raise ValueError('循环引用 id 必须为不超过 128 字符的单行标识')
@@ -23,9 +24,7 @@ def reference_args(args):
     if 'container' in args and args['container'] not in ('queue', 'stack', 'list'):
         raise ValueError('container 必须是 queue、stack 或 list')
     if 'concurrency' in args:
-        import re
-        if not re.fullmatch(r'[1-9][0-9]*', str(args['concurrency'])):
-            raise ValueError('concurrency 必须为正整数')
+        loop_concurrency(args['concurrency'])
     return name, site
 
 
@@ -34,31 +33,33 @@ def new_reference(name, *, site=None):
     return '```' + info + '\n```'
 
 
-def resolve_reference(content, args, document):
-    from . import loop_edit
+def _template(document, name, items):
+    """Prefer a loop's own defaults. A single-run chart needs a list at the call site."""
     from .editing import plugin_source
-    from .loop import parse_loop
-    from .params import parse_info_rest
-    from .prompt_context import task_prose
     from .workflow_library import named_template
+    block = plugin_source(named_template(document, 'loop', name, fallback='flowchart'))
+    if block['info'] == 'loop':
+        params, _ = parse_info_rest(block['args'])
+        return parse_loop(block['body'], params)
+    if not items:
+        raise ValueError(f'「{name}」是单次工作流，请在插件设置中填写处理列表，每行一项')
+    return LoopSpec(name=name, container='queue', concurrency=1, items=items,
+                    prompt='处理 {{item}}（第 {{index}} / {{total}} 项）。',
+                    executor='flowchart', target=name, execution='')
+
+
+def resolve_reference(content, args, document):
+    from .prompt_context import task_prose
     name, site = reference_args(args)
-    raw = named_template(document, 'loop', name)
-    config = loop_edit.configuration(raw)
-    for field in ('container', 'concurrency'):
-        if field in args:
-            config[field] = str(args[field])
-    if 'items' in args:
-        config['items'] = '\n'.join(value.strip() for value in args['items'])
+    items = loop_items(args.get('items', ()))
+    spec = _template(document, name, items)
     extra = task_prose(content)
-    if extra:
-        config['prompt'] += '\n\n' + extra
-    updated = loop_edit.update_configuration(raw, config)
-    block = plugin_source(updated)
-    params, _ = parse_info_rest(block['args'])
-    spec = parse_loop(block['body'], params)
     # The stable call identity is independent of its template's changing graph.
     # Empty ids are supported for one handwritten call; generated calls use ids.
-    return replace(spec, instance_id='loopref:' + json.dumps([name, site], ensure_ascii=False, separators=(',', ':')))
+    return replace(spec, items=items or spec.items, container=args.get('container', spec.container),
+                   concurrency=loop_concurrency(args.get('concurrency', spec.concurrency)),
+                   prompt=spec.prompt + ('\n\n' + extra if extra else ''),
+                   instance_id='loopref:' + json.dumps([name, site], ensure_ascii=False, separators=(',', ':')))
 
 
 def render_reference(content, ctx):

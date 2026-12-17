@@ -6,6 +6,7 @@ from PyQt6.QtCore import Qt
 from ui.widgets.buttons import set_primary
 from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.line_items_editor import LineItemsEditor
+from .workflow_reference_picker import ITEMS_HINT, WorkflowReferencePicker
 from ui.widgets.qt import (
     QDialog, QDialogButtonBox, QLabel, QLineEdit, QPlainTextEdit,
     QPushButton, QScrollArea, QTabWidget, QVBoxLayout, QWidget,
@@ -60,13 +61,13 @@ PARAMETER_FIELDS = {
         ParameterField('name', '流水线名称'),
         ParameterField('direction', '图方向', choices=('TD', 'TB', 'LR', 'RL', 'BT')),
     ),
-    'flowref': (_NAME, _TASK),
+    'flowref': (ParameterField('name', '工作流名称', required=True), _TASK),
     'loopref': (
-        ParameterField('name', '预定义循环工作流名称', required=True),
-        ParameterField('id', '本次调用标识', '同一循环的每次调用应使用不同标识'),
-        ParameterField('items', '本次循环队列（处理列表）', '每行一项；留空沿用模板', multiline=True),
-        ParameterField('container', '容器类型', '留空沿用模板', choices=('queue', 'stack', 'list'), choice_labels=_CONTAINER_LABELS),
+        ParameterField('name', '工作流名称', required=True),
+        ParameterField('items', '本次处理列表', ITEMS_HINT, multiline=True),
         ParameterField('concurrency', '并发数', '留空沿用模板'),
+        ParameterField('container', '容器类型', '留空沿用模板', choices=('queue', 'stack', 'list'), choice_labels=_CONTAINER_LABELS),
+        ParameterField('id', '本次调用标识', '同一循环的每次调用应使用不同标识'),
     ),
     'flow_status': (_NAME, _TASK),
     # 下拉框的第一项（placeholder）= 不写这个参数；地址自带协议时「协议」自动跟着走（见 _sync_web_protocol）
@@ -108,8 +109,9 @@ PARAMETER_FIELDS = {
 
 class PluginEditDialog(QDialog):
     def __init__(self, raw, save_callback, parent=None, *, edit_content=False, lesson_path='', section='',
-                 tester_factory=None):
+                 tester_factory=None, definition_provider=None):
         super().__init__(parent)
+        self._definition_provider = definition_provider or getattr(parent, 'definition_document', None)
         match = plugin_source(raw)
         self.raw = raw
         self.params, _ = parse_info_rest(match['args'])
@@ -239,18 +241,20 @@ class PluginEditDialog(QDialog):
             self.tabs.blockSignals(False)
 
     def _add_parameter(self, form, field, value):
-        label = QLabel(field.label + ('（必填）' if field.required else ''))
+        label = QLabel(tr(field.label) + ('（' + tr('必填') + '）' if field.required else ''))
         label.setTextFormat(Qt.TextFormat.PlainText)
         form.addWidget(label)
-        if self.plugin_name == 'loopref' and field.key == 'items':
-            widget = LineItemsEditor(placeholder=field.placeholder)
+        if self.plugin_name in ('loopref', 'flowref') and field.key == 'name':
+            widget = WorkflowReferencePicker(self.plugin_name, self._definition_provider, current=value)
+        elif self.plugin_name == 'loopref' and field.key == 'items':
+            widget = LineItemsEditor(placeholder=tr(field.placeholder))
             self._set_input_value(widget, value)
         else:
             widget = self._make_input(field, value)
         widget.setObjectName('pluginParameter_' + field.key)
         label.setBuddy(widget)
         self.inputs[field.key] = widget
-        self.initial[field.key] = self._input_value(widget)
+        self.initial[field.key] = value if isinstance(widget, WorkflowReferencePicker) else self._input_value(widget)
         form.addWidget(widget)
         return label, widget
 
@@ -393,6 +397,8 @@ class PluginEditDialog(QDialog):
         if self.plugin_name == 'loopref':
             from core.md_plugins.loop_reference import reference_args
             reference_args(params)
+            if self.inputs['name'].requires_items() and not params.get('items'):
+                raise ValueError(tr('单次工作流需要填写处理列表，每行一项'))
         if self.plugin_name == 'web':
             parse_web(body, params)          # 参数写错不落盘（与 loop 一致）：原因显示在窗口底部
         return updated

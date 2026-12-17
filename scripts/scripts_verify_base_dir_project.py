@@ -91,7 +91,7 @@ assert os.path.exists(os.path.join(raw, ".worknode", "schedule.md")), "应补 sc
 assert os.path.exists(project_config_path(raw)), "应补 settings.yaml"
 assert os.path.exists(os.path.join(raw, ".worknode", "session_id.txt")), "应补 session_id"
 assert os.path.exists(os.path.join(raw, ".worknode", ".base_dir_project")), "应补哨兵"
-assert open(os.path.join(raw, ".worknode", "schedule.md"), encoding="utf-8").read() == pm._DEFAULT_SCHEDULE_MD
+assert open(os.path.join(raw, ".worknode", "schedule.md"), encoding="utf-8").read() == pm.default_schedule()
 # 工作产出目录四件套（docs×3 + diagrams）随 ensure 幂等创建
 for d in (os.path.join("docs", "requirements"), os.path.join("docs", "design"),
           os.path.join("docs", "artifacts"), "diagrams"):
@@ -141,7 +141,8 @@ open_dir_body = mw_src.split("def open_project_dir")[-1].split("def _project_dir
 for token in ["ensure_project(path)", "StartWorkPanel(path, main_window=self, project_dir=path)",
               "_create_workspace(key, panel=panel)", "panel.set_workspace(ctx)",
               "_bind_workspace_project(ctx, path)", "tab_view._workspace = ctx",
-              "self.project_tabs.addTab(tab_view, path)"]:
+              "directory_label(path,", "self.project_tabs.addTab(tab_view, label",
+              "self.project_tabs.setTabToolTip(index, path)"]:
     assert token in open_dir_body, f"open_project_dir 应包含: {token}"
 # 去重：已存在则切回（tab_view 优先——panel 已挂进 Tab 容器不是直接页）
 assert "self.project_tabs.setCurrentWidget(existing.tab_view or existing.panel)" in open_dir_body
@@ -152,8 +153,8 @@ print("[OK] main_window 连接新信号 + open_project_dir/_on_editor_base_dir_a
 # ── 7. 源码断言：start_work 接受 project_dir 显式目录 ──
 sw_src = _read("ui/start_work.py")
 assert "project_dir: str | None = None" in sw_src or "project_dir=None" in sw_src
-assert "self._load_initial_project(project_name, project_dir)" in sw_src
-assert "def _load_initial_project(self, name: str, project_dir: str | None = None) -> None:" in sw_src
+assert "self._load_initial_project(project_name, project_dir," in sw_src
+assert "def _load_initial_project(self, name: str, project_dir: str | None = None," in sw_src
 assert "if not project_dir:" in sw_src.split("def _load_initial_project")[-1].split("def _")[0]
 print("[OK] start_work 支持 project_dir 显式目录")
 

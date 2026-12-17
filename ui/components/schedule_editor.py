@@ -9,9 +9,9 @@ from ui.widgets.qt import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QTextEdit, QLabel, QTabWidget, QDialog, QListWidget,
     QListWidgetItem, QLineEdit, QMessageBox, QMenu, QFrame,
-    QGridLayout, QScrollArea, QApplication, QAbstractItemView,
+    QGridLayout, QScrollArea, QApplication,
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QSize, QEvent
+from PyQt6.QtCore import Qt, pyqtSignal, QEvent
 from PyQt6.QtGui import QTextCursor, QFont, QKeySequence, QShortcut
 
 from models.data_models import WorkStep, WorkStatus
@@ -32,7 +32,7 @@ from core.md_plugins.flowchart_ai import (
 )
 from core.md_plugins.fences import FenceState as _FenceState
 from core.md_plugins.lesson import lesson_description, list_lessons
-from ui.widgets.described_item_delegate import DescribedItemDelegate, configure_described_list
+from ui.widgets.described_item_delegate import configure_described_list
 from core.md_plugins.task_list import (
     fence_mark_len,
     parse_task_sections,
@@ -1143,8 +1143,7 @@ class ScheduleEditor(QWidget):
         lw = QListWidget()
         lw.setObjectName("lessonPickerList")
         configure_described_list(lw)
-        lw.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
-        lw.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        lw.setUniformItemSizes(True)
         lw.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         lw.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
         for name, lesson_file in lessons:
@@ -1155,7 +1154,6 @@ class ScheduleEditor(QWidget):
             except (OSError, UnicodeError):
                 description = "无法读取描述"
             item.setData(Qt.ItemDataRole.UserRole, description)
-            item.setSizeHint(QSize(0, DescribedItemDelegate.row_height(lw.font())))
             item.setToolTip(f"{name}\n{description}")
             lw.addItem(item)
         lw.setCurrentRow(0)

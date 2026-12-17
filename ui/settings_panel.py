@@ -47,7 +47,6 @@ class SettingsPanel(QWidget):
         self.nav = QListWidget()
         self.nav.setObjectName('settingsNav')
         self.nav.setFrameShape(QFrame.Shape.NoFrame)
-        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         body.addWidget(self.nav)
         rule = QFrame()
         rule.setObjectName('settingsRule')

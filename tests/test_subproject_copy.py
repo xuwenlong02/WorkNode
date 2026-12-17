@@ -15,10 +15,13 @@ from core.ai_module.ai_config import AIProjectConfig, load_config, save_config
 from core.ai_module.claude.session_store import build_session_store, project_key_for_directory
 from core.ai_module.session_providers import record_session_provider, session_provider
 from core.analysis_owner import owner_key
-from core.project.subproject import create_subproject
+from core.project.subproject import build_subproject_schedule, create_subproject
+from core.project.workflow_policy import INITIAL_WORKFLOW
 
 
 CHART = '```flowchart {name: 发布}\ngraph LR\n[] A: 检查\n[] B: 发布\nA --> B\n```'
+EDITORIAL = ('```flowchart {name: 编辑流程}\n[] 出版: 发布\n[] 选题: 收集素材\n[] 审稿: 核对资料\n'
+             '选题 --> 审稿 --> 出版\n审稿 -.-> 选题\n```')
 DOCUMENT = ('# 任务甲\n任务正文\n```flowref {name: 发布}\n```\n'
     '```flow_status {name: 发布}\n- [🤖] A\n- [!] B\n```\n'
     '## 子任务\n```flowref {name: 发布}\n```\n'
@@ -32,7 +35,7 @@ class SubprojectCopyTests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.parent, self.child = self.root / 'parent', self.root / 'child'
         self.parent.mkdir(); self.child.mkdir()
-        save_config(str(self.parent), AIProjectConfig())
+        save_config(str(self.parent), AIProjectConfig(project_context={'workflow': INITIAL_WORKFLOW}))
         (self.parent / '.worknode/schedule.md').write_text(DOCUMENT, encoding='utf-8')
         initializer = patch('core.project.project_manager._init_claude_session')
         initializer.start(); self.addCleanup(initializer.stop)
@@ -70,6 +73,71 @@ class SubprojectCopyTests(unittest.TestCase):
         flows.save_node_conclusion(str(self.parent), '发布', '', 'A', '原节点结论', site)
         return Path(flows.run_folder(str(self.parent), '发布', '', site))
 
+    def test_custom_parent_workflow_maps_task_and_conversation_to_first_stage(self):
+        from core.project.project_manager import ensure_project
+        save_config(str(self.parent), AIProjectConfig(project_context={'workflow': EDITORIAL}))
+        sid, _ = self.session()
+        self.seed_flow(sid)
+        project = create_subproject(self.parent, self.child, DOCUMENT, (0,))
+        self.assertEqual(load_config(str(self.child)).project_context['workflow'], EDITORIAL)
+        self.assertEqual([s.title for s in project.root_step.children], ['选题', '审稿', '出版'])
+        self.assertEqual(project.root_step.children[0].children[0].title, '子任务')
+        self.assertIn('任务正文', project.root_step.children[0].content)
+        self.assertEqual(flows.read_node_conclusion(str(self.child), '发布', '', 'A', '选题'), '原节点结论')
+        copied = flows.read_session_id(str(self.child), '发布', '', '选题')
+        self.assertTrue(copied and copied != sid)
+        before = Path(project.schedule_path).read_bytes()
+        ensure_project(str(self.child), initialize_ai=False)
+        self.assertEqual(Path(project.schedule_path).read_bytes(), before)
+
+    def test_whole_project_reorders_stage_bodies_without_duplicate_stages(self):
+        save_config(str(self.parent), AIProjectConfig(project_context={'workflow': EDITORIAL}))
+        sid, _ = self.session()
+        self.seed_flow(sid, site='审稿')
+        document = ('前言\n# 审稿 [正在进行]\n审稿记录\n```flowref {name: 发布}\n```\n'
+                    '# 选题 [已完成]\n选题记录\n## 采访 [已完成]\n内容\n'
+                    '# 灵感\n保留这条笔记\n# 出版\n排期\n' + CHART)
+        project = create_subproject(self.parent, self.child, document)
+        steps = project.root_step.children
+        self.assertEqual([s.title for s in steps], ['选题', '审稿', '出版'])
+        self.assertTrue(all(s.status.value == '未开始' for s in steps))
+        self.assertEqual([s.title for s in steps[0].children], ['采访', '灵感'])
+        self.assertEqual(steps[0].children[0].status.value, '已完成')
+        for step, content in zip(steps, ['选题记录', '审稿记录', '排期']):
+            self.assertIn(content, step.content)
+        self.assertEqual(flows.read_node_conclusion(str(self.child), '发布', '', 'A', '审稿'), '原节点结论')
+        self.assertTrue(flows.read_session_id(str(self.child), '发布', '', '审稿'))
+        self.assertIn('前言', steps[0].content)
+        self.assertNotIn('## 审稿', Path(project.schedule_path).read_text(encoding='utf-8'))
+
+    def test_free_notes_parent_adds_no_headings_and_keeps_root_flow_history(self):
+        save_config(str(self.parent), AIProjectConfig(project_context={'workflow': ''}))
+        sid, _ = self.session()
+        self.seed_flow(sid)
+        project = create_subproject(self.parent, self.child, DOCUMENT, (0,))
+        self.assertEqual(Path(project.schedule_path).read_text(encoding='utf-8'),
+                         DOCUMENT.split('\n', 1)[1].split('# 任务乙')[0])
+        self.assertEqual(flows.read_node_conclusion(str(self.child), '发布', '', 'A', ''), '原节点结论')
+        self.assertTrue(flows.read_session_id(str(self.child), '发布', '', ''))
+
+    def test_invalid_workflow_is_rejected_before_writing_child_configuration(self):
+        bad = EDITORIAL.replace('-.->', '-->')
+        save_config(str(self.parent), AIProjectConfig(project_context={'workflow': bad}))
+        with self.assertRaisesRegex(ValueError, '循环依赖'):
+            create_subproject(self.parent, self.child, DOCUMENT, (0,))
+        self.assertFalse((self.child / '.worknode').exists())
+
+    def test_single_stage_preserves_crlf_and_fenced_headings(self):
+        workflow = '```flowchart {name: 存档}\n[] 归档: 收集文件\n```'
+        original = '正文\r\n```markdown\r\n# 示例\r\n```\r\n'
+        self.assertEqual(build_subproject_schedule(original, workflow), '# 归档 [未开始]\r\n\r\n' + original)
+
+    def test_existing_local_workflow_override_does_not_append_a_second_flow(self):
+        save_config(str(self.child), AIProjectConfig(project_context={'workflow': EDITORIAL}))
+        project = create_subproject(self.parent, self.child, DOCUMENT, (0,))
+        self.assertEqual([s.title for s in project.root_step.children], ['选题', '审稿', '出版'])
+        self.assertIn('任务正文', project.root_step.children[0].content)
+
     def test_actual_sdk_fork_copies_history_tools_outputs_and_remaps_removed_heading(self):
         sid, transcript = self.session()
         self.seed_flow(sid)
@@ -85,7 +153,7 @@ class SubprojectCopyTests(unittest.TestCase):
         (analysis / (identity + '.md')).write_text('📡 会话已建立: ' + sid + '\n完整分析', encoding='utf-8')
         before = {p.relative_to(self.parent): p.read_bytes() for p in (self.parent / '.worknode').rglob('*') if p.is_file()}
         project = create_subproject(self.parent, self.child, DOCUMENT, (0,))
-        copied_id = flows.read_session_id(str(self.child), '发布', '', '1. 了解项目')
+        copied_id = flows.read_session_id(str(self.child), '发布', '', '需求分析')
         self.assertTrue(copied_id)
         self.assertNotEqual(copied_id, sid)
         self.assertEqual(session_provider(str(self.child), copied_id), 'claude')
@@ -102,11 +170,11 @@ class SubprojectCopyTests(unittest.TestCase):
         self.assertIn('子代理完整证据', (copied_path.with_suffix('') / 'subagents/agent-one.jsonl').read_text(encoding='utf-8'))
         for kind in ('results', 'ai_out'):
             self.assertEqual((self.child / '.worknode' / kind / (copied_id + '.md')).read_text(encoding='utf-8'), kind + ' 完整记录')
-        self.assertEqual(flows.read_node_conclusion(str(self.child), '发布', '', 'A', '1. 了解项目'), '原节点结论')
+        self.assertEqual(flows.read_node_conclusion(str(self.child), '发布', '', 'A', '需求分析'), '原节点结论')
         self.assertNotEqual(flows.read_session_id(str(self.child), '发布', '', '子任务'), sub_id)
         self.assertFalse(Path(flows.run_folder(str(self.child), '发布', '', '任务乙')).exists())
         self.assertNotIn(other_id, (self.child / '.worknode/sessions/.providers.json').read_text(encoding='utf-8'))
-        child_owner = owner_key('flow', '发布', '', '1. 了解项目')
+        child_owner = owner_key('flow', '发布', '', '需求分析')
         copied_index = json.loads((self.child / '.worknode/source-analysis/index.json').read_text(encoding='utf-8'))
         self.assertIn('完整分析', (self.child / '.worknode/source-analysis' / (copied_index[child_owner] + '.md')).read_text(encoding='utf-8'))
         self.assertIn(CHART, load_config(str(self.child)).predefined_tasks)
@@ -119,7 +187,7 @@ class SubprojectCopyTests(unittest.TestCase):
         self.assertEqual(flows.read_session_id(str(self.parent), '发布', '', '任务甲'), sid)
         # Only the explicit child link is written to the source project.
         self.assertEqual({p: (self.parent / p).read_bytes() for p in before}, before)
-        flows.save_node_conclusion(str(self.child), '发布', '', 'A', '子项目修改', '1. 了解项目')
+        flows.save_node_conclusion(str(self.child), '发布', '', 'A', '子项目修改', '需求分析')
         copied_path.unlink()
         self.assertEqual(flows.read_node_conclusion(str(self.parent), '发布', '', 'A', '任务甲'), '原节点结论')
         self.assertTrue(transcript.is_file())
@@ -142,6 +210,87 @@ class SubprojectCopyTests(unittest.TestCase):
         self.assertEqual(main_session(str(self.child), '', 'claude'), project.session_id)
         self.assertEqual((self.parent / '.worknode/session_id.txt').read_text(encoding='utf-8'), sid)
         self.assertTrue(transcript.is_file())
+
+    def test_long_child_path_uses_leaf_and_sdk_can_resume_the_complete_copy(self):
+        from claude_agent_sdk import ClaudeAgentOptions
+        from claude_agent_sdk._internal.session_resume import materialize_resume_session
+        from core.ai_module.claude import project_runtime
+        from core.ai_module.claude.session_paths import transcript_path
+        from core.project.subproject_links import project_subprojects
+        child = self.root / ('a' * 70) / '末端项目'
+        child.mkdir(parents=True)
+        sid, source = self.session()
+        before = source.read_bytes()
+        (self.parent / '.worknode/session_id.txt').write_text(sid, encoding='utf-8')
+        project = create_subproject(self.parent, child, '# 任务\n正文\n', (0,))
+        self.assertEqual(project.local_path, str(child))
+        self.assertEqual(project_subprojects(self.parent)[0]['directory'], str(child))
+        self.assertNotEqual(project.session_id, sid)
+        store = build_session_store(str(child))
+        key = dict(project_key=project_key_for_directory(str(child)), session_id=project.session_id)
+        self.assertEqual(transcript_path(str(child), project.session_id).parent.name, child.name)
+        self.assertEqual(asyncio.run(store.list_subkeys(key)), ['subagents/agent-one'])
+        self.assertEqual(asyncio.run(store.list_sessions(key['project_key']))[0]['session_id'], project.session_id)
+        self.assertEqual(asyncio.run(store.list_session_summaries(key['project_key']))[0]['session_id'], project.session_id)
+        rows = asyncio.run(store.load(key))
+        self.assertEqual({row['cwd'] for row in rows if 'cwd' in row}, {str(child)})
+        self.assertIn('原始用户要求', json.dumps(rows, ensure_ascii=False))
+
+        @project_runtime.project_runtime
+        async def resume(_, prompt, options):
+            restored = await materialize_resume_session(options)
+            try:
+                folder = restored.config_dir / 'projects' / key['project_key']
+                self.assertTrue((folder / (project.session_id + '.jsonl')).is_file())
+                agent = folder / project.session_id / 'subagents/agent-one.jsonl'
+                message = json.loads(agent.read_text(encoding='utf-8'))
+                self.assertEqual(message['message']['content'], '子代理完整证据')
+                self.assertEqual(message['sessionId'], project.session_id)
+            finally:
+                await restored.cleanup()
+
+        options = ClaudeAgentOptions(cwd=str(child), resume=project.session_id, session_store=store,
+                                     env={'CLAUDE_CONFIG_DIR': str(self.root / 'empty-config')})
+        with patch.object(project_runtime, '_start_cleanup_thread', lambda work: work()):
+            asyncio.run(resume(None, '', options))
+        self.assertFalse(list((child / '.worknode').glob('.subproject-*')))
+        asyncio.run(store.delete(key))
+        self.assertIsNone(asyncio.run(store.load(key)))
+        self.assertEqual(asyncio.run(store.list_subkeys(key)), [])
+        self.assertEqual(asyncio.run(store.list_session_summaries(key['project_key'])), [])
+        self.assertEqual(source.read_bytes(), before)
+
+    def test_copy_exposes_the_write_error_without_publishing_a_broken_child(self):
+        sid, _ = self.session()
+        (self.parent / '.worknode/session_id.txt').write_text(sid, encoding='utf-8')
+        from core.ai_module.claude.session_store import WorkNodeSessionStore
+        failure = PermissionError(13, '没有写入权限', 'session.jsonl')
+        with patch.object(WorkNodeSessionStore, 'append_required', side_effect=failure):
+            with self.assertRaisesRegex(OSError, 'Claude 会话副本未能保存.*没有写入权限') as error:
+                create_subproject(self.parent, self.child, '# 任务\n正文\n', (0,))
+        self.assertIs(error.exception.__cause__, failure)
+        self.assertFalse((self.child / '.worknode/schedule.md').exists())
+        self.assertFalse((self.parent / '.worknode/subprojects.json').exists())
+        self.assertFalse(list((self.child / '.worknode').glob('.subproject-*')))
+        retry = create_subproject(self.parent, self.child, '# 任务\n正文\n', (0,))
+        self.assertTrue(Path(retry.schedule_path).is_file())
+
+    def test_existing_long_sdk_folder_remains_readable_in_place(self):
+        from core.ai_module.claude.resume_temp import extended_path
+        from core.ai_module.claude.session_paths import transcript_path
+        child = self.root / ('z' * max(1, 92 - len(str(self.root))))
+        sid = str(uuid4())
+        key = dict(project_key=project_key_for_directory(str(child)), session_id=sid)
+        legacy = child / '.worknode/sessions' / key['project_key']
+        original = Path(extended_path(legacy)) / (sid + '.jsonl')
+        original.parent.mkdir(parents=True)
+        original.write_text('{"uuid":"first"}\n', encoding='utf-8')
+        store = build_session_store(str(child))
+        self.assertEqual(asyncio.run(store.load(key)), [{'uuid': 'first'}])
+        asyncio.run(store.append(key, [{'uuid': 'second'}]))
+        self.assertEqual(len(original.read_text(encoding='utf-8').splitlines()), 2)
+        self.assertEqual(transcript_path(str(child), sid).parent.name, key['project_key'])
+        self.assertFalse((legacy.parent / child.name).exists())
 
     def test_codex_paginated_main_session_forks_by_id_from_staging_into_final_workspace(self):
         from core.ai_module.local_transcripts import append_message, messages
@@ -182,7 +331,7 @@ class SubprojectCopyTests(unittest.TestCase):
         create_subproject(self.parent, self.child, DOCUMENT, (0,))
         self.assertEqual(session_provider(str(self.child), 'ses_existing'), 'opencode')
         self.assertEqual(messages(str(self.child), 'ses_existing', 'opencode')[0].message['content'][0]['text'], '目标目录原有记录')
-        copied_id = flows.read_session_id(str(self.child), '发布', '', '1. 了解项目')
+        copied_id = flows.read_session_id(str(self.child), '发布', '', '需求分析')
         self.assertEqual(session_provider(str(self.child), copied_id), 'claude')
 
     def test_loop_reference_and_external_graph_definition_remain_resolvable_with_the_same_plan(self):

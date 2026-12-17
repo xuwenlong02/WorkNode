@@ -98,12 +98,19 @@ def inherited_project_context(value, parent):
 
 
 def inherit_parent_config(project_dir: str, parent_dir: str | None = None) -> Path | None:
-    from core.ai_module.ai_config import default_config, to_dict, merge_config
     parent = Path(parent_dir).resolve() if parent_dir is not None else find_parent_project(project_dir)
     if parent is None:
         return None
     if not (parent / '.worknode').is_dir() and parent_dir is None:
         return None  # A detached child remains independently usable with its saved snapshot.
+    data = inherited_config(project_dir, parent, explicit=parent_dir is not None)
+    write_inherited_config(project_dir, data)
+    return parent
+
+
+def inherited_config(project_dir, parent, *, explicit):
+    """Resolve local overrides before generating or writing a new child's notebook."""
+    from core.ai_module.ai_config import default_config, to_dict, merge_config
     if parent == Path(project_dir).resolve() or not (parent / '.worknode').is_dir():
         raise ValueError('父项目不可用：' + str(parent))
     source = _read(parent / '.worknode/settings.yaml')
@@ -124,15 +131,19 @@ def inherit_parent_config(project_dir: str, parent_dir: str | None = None) -> Pa
         overrides = _track([], {}, local)
     effective = _apply(source, overrides)
     metadata = {'parent': str(parent), 'effective': copy.deepcopy(effective), 'overrides': overrides}
-    if parent_dir is not None or isinstance(meta, dict) and meta.get('explicit_parent'):
+    if explicit or isinstance(meta, dict) and meta.get('explicit_parent'):
         metadata['explicit_parent'] = True
-    data = dict(effective, **{_META: metadata})
+    return dict(effective, **{_META: metadata})
+
+
+def write_inherited_config(project_dir, data):
+    destination = Path(project_dir) / '.worknode/settings.yaml'
     content = yaml.safe_dump(data, allow_unicode=True, sort_keys=False).encode('utf-8')
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists():
         previous = destination.read_bytes()
         if previous == content:
-            return parent
+            return
         backups = destination.parent / 'config_backups'
         backups.mkdir(exist_ok=True)
         (backups / f'settings-{uuid.uuid4().hex}.yaml').write_bytes(previous)
@@ -146,4 +157,3 @@ def inherit_parent_config(project_dir: str, parent_dir: str | None = None) -> Pa
     finally:
         if temporary is not None:
             os.unlink(temporary)
-    return parent

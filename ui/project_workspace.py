@@ -126,6 +126,7 @@ class ProjectWorkspace(QObject):
     ):
         super().__init__(parent or main_window)
         self.key = key
+        self.registered_name = ""  # 独立目录和子项目按绝对路径恢复，不依赖标签文字
         self.main_window = main_window
         self.panel = panel
         self.lightweight = lightweight

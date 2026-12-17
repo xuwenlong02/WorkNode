@@ -14,7 +14,7 @@ from core.md_plugins.loop_reference import new_reference, resolve_reference
 from core.md_plugins.loop_state import fresh_rows, history_paths, plan_fingerprint, restore_rows
 from core.md_plugins.params import parse_info_rest
 from core.md_plugins.prompt_context import task_prose
-from core.md_plugins.workflow_library import append_library
+from core.md_plugins.workflow_library import append_library, reference_choices
 from core.project.predefined_tasks import project_definition_document
 from core.project.workflow_source import new_source
 
@@ -45,6 +45,51 @@ class LoopReferenceTests(unittest.TestCase):
         self.assertTrue(spec.prompt.endswith('仅检查兼容性'))
         self.assertIn('处理 {{item}}', spec.prompt)
         self.assertEqual(find_loops(TEMPLATE)[0].items, ('待处理对象',))
+
+    def test_batch_list_repeats_a_single_project_chart_without_copying_its_nodes(self):
+        chart = new_source('flowchart', '仓库检测提交')
+        raw = ('```loopref { name: 仓库检测提交, id: batch, items: ["repo-a", "repo-b"], '
+               'container: list, concurrency: 3 }\n只做检查\n```')
+        with tempfile.TemporaryDirectory() as project:
+            save_config(project, AIProjectConfig(predefined_tasks=chart))
+            lookup = project_definition_document(raw, project)
+        spec, = find_loops(raw, lookup)
+        self.assertEqual((spec.target, spec.executor, spec.execution), ('仓库检测提交', 'flowchart', ''))
+        self.assertEqual((spec.items, spec.container, spec.concurrency), (('repo-a', 'repo-b'), 'list', 3))
+        self.assertIn('{{item}}', spec.prompt)
+        self.assertTrue(spec.prompt.endswith('只做检查'))
+        plan = execution_plan(spec, lookup)
+        self.assertEqual(plan['edges'], [('分析问题', '执行任务'), ('执行任务', '验证结果')])
+        html = render_markdown(raw, PluginContext(document=lookup))
+        self.assertIn('data-loop-action="resume"', html)
+        self.assertEqual(html.count('class="loop-item-heading"'), 2)
+        self.assertNotIn('围栏插件语法错误', html)
+        updated, edited = change_concurrency(raw, spec.key, 2, lookup)
+        self.assertEqual((edited.items, edited.instance_id), (spec.items, spec.instance_id))
+        self.assertNotIn('flowchart', updated)
+
+    def test_single_chart_requires_items_and_duplicate_definitions_are_not_offered(self):
+        chart = new_source('flowchart', '发布')
+        ref = new_reference('发布')
+        with self.assertRaisesRegex(ValueError, '处理列表'):
+            resolve_reference('', {'name': '发布'}, chart)
+        duplicate = chart + '\n\n' + chart
+        with self.assertRaisesRegex(ValueError, '唯一匹配'):
+            resolve_reference('', {'name': '发布', 'items': ['a']}, duplicate)
+        for kind in ('flowref', 'loopref'):
+            self.assertEqual(reference_choices(duplicate + '\n' + ref, kind), {})
+
+    def test_picker_honors_loop_precedence_and_ignores_examples_and_private_charts(self):
+        chart = new_source('flowchart', '批量验证')
+        example = '````text\n' + new_source('flowchart', '仅示例') + '\n````'
+        lookup = append_library(chart + '\n' + example, [TEMPLATE])
+        self.assertEqual(reference_choices(lookup, 'flowref'), {'批量验证': 'flowchart'})
+        self.assertEqual(reference_choices(lookup, 'loopref'), {'批量验证': 'loop'})
+        self.assertEqual(resolve_reference('', {'name': '批量验证'}, lookup).items, ('待处理对象',))
+        ambiguous = append_library(chart, [TEMPLATE, TEMPLATE])
+        self.assertEqual(reference_choices(ambiguous, 'loopref'), {})
+        with self.assertRaisesRegex(ValueError, '唯一匹配'):
+            resolve_reference('', {'name': '批量验证', 'items': ['a']}, ambiguous)
 
     def test_invalid_args_missing_template_and_ambiguous_templates_fail_closed(self):
         for params in ('', 'name: 未定义', 'name: 批量验证, concurrency: 0',

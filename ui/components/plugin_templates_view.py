@@ -14,6 +14,7 @@ MarkdownPreview / QWebEngine**：渲染重，且 Bash 沙箱 / 离屏环境里 `
 from __future__ import annotations
 
 from ui.i18n import bind, language, tr
+from ui.widgets.described_item_delegate import configure_described_list
 from ui.widgets.qt import (
     QHBoxLayout,
     QLabel,
@@ -48,10 +49,10 @@ class PluginTemplatesView(QWidget):
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
         self.template_list = QListWidget()
-        self.template_list.setAlternatingRowColors(True)
+        configure_described_list(self.template_list, description_role=Qt.ItemDataRole.AccessibleDescriptionRole)
         self.template_list.setMinimumWidth(240)
         for tpl in TEMPLATES:
-            item = QListWidgetItem()
+            item = QListWidgetItem(tpl.name)
             item.setData(Qt.ItemDataRole.UserRole, tpl.name)
             self.template_list.addItem(item)
         self.template_list.currentRowChanged.connect(self._on_selection_changed)
@@ -82,10 +83,15 @@ class PluginTemplatesView(QWidget):
     def _retranslate(self):
         for row, tpl in enumerate(TEMPLATES):
             item = self.template_list.item(row)
-            item.setText(f"{tpl.name} — {tr(tpl.summary)}")
-            item.setToolTip(tr(tpl.summary))
-        if self.template_list.currentRow() >= 0:
-            self.summary_label.setText(self.template_list.currentItem().text())
+            summary = tr(tpl.summary)
+            item.setData(Qt.ItemDataRole.AccessibleDescriptionRole, summary)
+            item.setToolTip(summary)
+        self._show_summary()
+
+    def _show_summary(self):
+        item = self.template_list.currentItem()
+        if item is not None:
+            self.summary_label.setText(f"{item.text()} — {item.data(Qt.ItemDataRole.AccessibleDescriptionRole)}")
 
     # ---- 公共接口 ----
 
@@ -112,5 +118,5 @@ class PluginTemplatesView(QWidget):
             self.summary_label.setText("")
             self.preview_edit.setPlainText("")
             return
-        self.summary_label.setText(self.template_list.currentItem().text())
+        self._show_summary()
         self.preview_edit.setPlainText(tpl.fence)

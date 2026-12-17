@@ -744,7 +744,7 @@ class StartWorkPanel(QWidget):
         if tpl is None:
             self.ai_output_signal.emit(f"🧩 找不到插件模板 `{name}`，未插入\n")
             return
-        dlg = PluginInsertDialog(self, plugin_name=tpl.name,
+        dlg = PluginInsertDialog(self, plugin_name=tpl.name, definition_provider=self.editor.definition_document,
                                  **({'with_reference': True} if tpl.name == 'flowchart' else {}))
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return

@@ -11,7 +11,7 @@ from .fences import validate_nested_fences
 from .flowchart_edit import update_canvas_source as update_graph_source
 from .flowchart_ai import parse_flowchart_content
 from .flowchart_graph import validated_node_order
-from .loop import loop_section_spans, parse_loop
+from .loop import loop_items, loop_section_spans, parse_loop
 from .params import format_fence_info, parse_info_rest
 
 EDITOR_CONTEXT = 'loop'
@@ -127,7 +127,7 @@ def update_configuration(raw, values):
         if value != previous[name]:
             params[name] = value
     sections = {}
-    items = tuple(line.strip().removeprefix('- ').strip() for line in values['items'].splitlines() if line.strip())
+    items = loop_items(values['items'].splitlines())
     if items != spec.items:
         sections['容器'] = '\n'.join('- ' + item for item in items)
     if values['prompt'].strip() != spec.prompt:

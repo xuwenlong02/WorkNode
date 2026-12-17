@@ -1,6 +1,16 @@
 """A one-line label that keeps its full value accessible when space is limited."""
+import os
+
 from PyQt6.QtCore import QEvent, Qt
 from ui.widgets.qt import QLabel, QSizePolicy
+
+
+def directory_label(path, metrics, max_width=320, *, prefix=''):
+    """Keep a short path readable, and show only its last folder when it overflows."""
+    title = prefix + path
+    if metrics.horizontalAdvance(title) > max_width:
+        return os.path.basename(os.path.normpath(path)) or path
+    return title
 
 
 class ElidedLabel(QLabel):

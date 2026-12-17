@@ -1,4 +1,4 @@
-"""Two initial tasks, copied content, independent workspaces and menu/dialog routing."""
+"""Inherited workflows, copied content, independent workspaces and menu/dialog routing."""
 import os
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from pathlib import Path
@@ -9,13 +9,14 @@ import unittest
 from unittest.mock import Mock, patch
 import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from PyQt6.QtWidgets import QApplication, QDialog, QPushButton
+from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QPushButton
 from core.ai_module.ai_config import AIProjectConfig, load_config, save_config
 from core.project.config_inheritance import find_parent_project, inherit_parent_config
 from core.project.ai_config_sync import read_parent_section
 from core.project.project_manager import ensure_project, BASE_DIR_PROJECT_SENTINEL
 from core.project.schedule_parser import parse_schedule
-from core.project.subproject import create_subproject, task_snapshot, validate_directory, build_subproject_schedule
+from core.project.subproject import create_subproject, task_snapshot, validate_directory
+from core.project.workflow_policy import INITIAL_WORKFLOW
 from ui.components.create_subproject_dialog import CreateSubprojectDialog
 from ui.components.work_tree_menu import build_menu
 from ui.widgets.menu_icons import menu_entry
@@ -53,7 +54,8 @@ class SubprojectTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.parent = self.root / 'parent'
         self.parent.mkdir()
-        save_config(str(self.parent), AIProjectConfig(model='parent-model', project_spec='parent spec', skills=['release']))
+        save_config(str(self.parent), AIProjectConfig(model='parent-model', project_spec='parent spec',
+                    skills=['release'], project_context={'workflow': INITIAL_WORKFLOW}))
         (self.parent / '.worknode/schedule.md').write_text(DOCUMENT, encoding='utf-8')
         (self.parent / '.worknode/session_id.txt').write_text('parent-session', encoding='utf-8')
         (self.parent / '.worknode/results').mkdir()
@@ -78,7 +80,7 @@ class SubprojectTests(unittest.TestCase):
         original = (self.parent / '.worknode/schedule.md').read_bytes()
         source_settings = (self.parent / '.worknode/settings.yaml').read_bytes()
         project = create_subproject(self.parent, self.target, DOCUMENT)
-        self.assertEqual([step.title for step in project.root_step.children], ['1. 了解项目', '2. 开始工作'])
+        self.assertEqual([step.title for step in project.root_step.children], ['需求分析', '开发设计', '测试验证', '交付'])
         self.assertTrue(all(step.level == 1 for step in project.root_step.children))
         self.assertTrue(all(step.status.value == '未开始' for step in project.root_step.children))
         initial = Path(project.schedule_path).read_text(encoding='utf-8')
@@ -111,15 +113,15 @@ class SubprojectTests(unittest.TestCase):
         self.assertIn('```flowref name="release"\nPrivate prompt.\n```', initial)
         self.assertNotIn('Duplicate', initial)
         self.assertNotIn('Second task only.', initial)
-        self.assertEqual([step.title for step in project.root_step.children], ['1. 了解项目', '2. 开始工作'])
+        self.assertEqual([step.title for step in project.root_step.children], ['需求分析', '开发设计', '测试验证', '交付'])
         self.assertEqual(project.root_step.children[0].children[0].title, 'Nested')
         self.assertEqual(project.root_step.children[0].children[0].level, 2)
 
     def test_level_three_task_is_nested_and_code_fence_headings_are_unchanged(self):
         document = '### Source task [已完成]\nDescription.\n````markdown\n# Sample\n```gitbash\n# Shell\n```\n````\n'
         project = create_subproject(self.parent, self.target, document, (0,))
-        self.assertEqual(len(project.root_step.children), 2)
-        intro, work = project.root_step.children
+        self.assertEqual(len(project.root_step.children), 4)
+        intro, work = project.root_step.children[:2]
         self.assertEqual(intro.children, [])
         self.assertEqual(work.level, 1)
         raw = Path(project.schedule_path).read_text(encoding='utf-8')
@@ -135,7 +137,7 @@ class SubprojectTests(unittest.TestCase):
         self.assertEqual(task_snapshot(document, (), include_title=False), document)
         self.assertEqual(task_snapshot('# Title only', (0,), include_title=False), '')
 
-    def test_unclosed_fence_cannot_swallow_second_initial_task(self):
+    def test_unclosed_fence_cannot_swallow_later_stages(self):
         with self.assertRaises(ValueError):
             create_subproject(self.parent, self.target, '# Source\n```gitbash\necho test\n')
         self.assertFalse((self.target / '.worknode').exists())
@@ -189,6 +191,9 @@ class SubprojectTests(unittest.TestCase):
     def test_dialog_cancel_is_read_only_and_confirm_requires_valid_directory(self):
         dialog = CreateSubprojectDialog(str(self.parent), 'Main plan', whole_project=True)
         self.addCleanup(dialog.close)
+        labels = '\n'.join(label.text() for label in dialog.findChildren(QLabel))
+        self.assertIn('需求分析 → 开发设计 → 测试验证 → 交付', labels)
+        self.assertNotIn('了解项目', labels)
         dialog._accept()
         self.assertNotEqual(dialog.result(), QDialog.DialogCode.Accepted)
         self.assertTrue(dialog.error.text())

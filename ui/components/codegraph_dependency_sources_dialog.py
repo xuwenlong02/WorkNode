@@ -3,6 +3,7 @@ from ui.i18n import tr
 from copy import deepcopy
 from PyQt6.QtCore import pyqtSignal
 from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.list_style import configure_list_table
 from ui.widgets.qt import (QDialog, QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QLineEdit,
                             QPlainTextEdit, QPushButton, QFileDialog, QStyle, QScrollArea,
                             QTableWidget, QTableWidgetItem, QAbstractItemView)
@@ -132,7 +133,7 @@ class DependencySourcesPanel(QWidget):
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.verticalHeader().hide()
+        configure_list_table(self.table)
         self.table.cellDoubleClicked.connect(lambda *_: self._edit())
         layout.addWidget(self.table, 1)
         row = QHBoxLayout()

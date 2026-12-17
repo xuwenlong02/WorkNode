@@ -680,8 +680,9 @@ ok(len(empty_parts) == 2 and all(not p["text"] for p in empty_parts),
 
 svd = StepAIViewDialog()
 svd.set_step("步骤甲", 1, parts)
-ok(svd.part_list.spacing() == 0,
-   "查看任务：左列沿用全局普通列表的行高和间隙，不叠加额外间距")
+first, second = (svd.part_list.visualItemRect(svd.part_list.item(i)) for i in range(2))
+ok(first.height() >= 52 and second.top() - first.bottom() - 1 >= 4,
+   "查看任务：标题与用量分两行，两个选项间留出真实间隔")
 ok(svd.part_count() == 2, "查看任务：左列两条 = 两段")
 ok(all("tok" in lbl for lbl in svd.part_labels()), "查看任务：每条标签带 token 数")
 ok("步骤：# 步骤甲" in svd.step_label.text(), "查看任务：标题行给出层级与步骤名")
@@ -734,7 +735,7 @@ ok(f"运行 {agg['runs']} 次" in ud.total_text(), "token消费：累计行与 a
 ok(f"{agg['total_input_tokens']:,}" in ud.total_text(),
    "token消费：累计输入含新增+缓存读写")
 ok(ud.table.item(0, 3).text() == f"{100:,}", "token消费：首行输入列格式化")
-ok(ud.table.item(0, 8).text() == "配置单价计算", "token消费：单价来源列透出")
+ok(ud.table.item(0, USAGE_COLUMNS.index("单价来源")).text() == "配置单价计算", "token消费：单价来源列透出")
 
 # ============================================================
 # D. 源码断言（接线不回归）
@@ -803,7 +804,8 @@ ok("def _open_ai_config(self, initial_page" in src,
 ok('self._open_ai_config("技能")' in src, "「技能列表」跳到 AI 配置的技能页")
 ok("editor.insert_plugin_template(" in src, "「添加插件」走 schedule_editor 的插入方法")
 ins_tree_body = code_only(func_src(src, "_on_tree_insert_plugin"))
-ok("PluginInsertDialog(self, plugin_name=tpl.name)" in ins_tree_body
+ok("PluginInsertDialog(self, plugin_name=tpl.name," in ins_tree_body
+   and "definition_provider=self.editor.definition_document" in ins_tree_body
    and "dlg.exec()" in ins_tree_body,
    "「添加插件」弹引导式填写对话框（不再裸插模板原文）")
 ok("template_for(name)" in ins_tree_body,
@@ -847,7 +849,7 @@ ok("def toggle_view(" in se_src and "view_mode_changed = pyqtSignal(bool)" in se
 ok("QShortcut(QKeySequence.StandardKey.Save" in se_src
    and "WidgetWithChildrenShortcut" in se_src,
    "编辑器挂 Ctrl+S 保存快捷键（含子控件焦点）")
-ok("self.view_toggle_btn = QPushButton" in src
+ok("self.view_toggle_btn = bind(QPushButton()" in src
    and "insert_leading_widget(self.view_toggle_btn)" in src,
    "「源码/渲染切换」按钮插在 AI 面板最前（「📋 会话管理」左侧）")
 ok("self.editor.view_mode_changed.connect(self._sync_view_toggle_btn)" in src
@@ -886,7 +888,7 @@ ok("show_plugin_help()" in help_body,
    "右键「❓ 插件使用帮助」转主窗 show_plugin_help（两入口共用一份）")
 ok("build_plugin_submenu(" in s_body and "self._on_tree_plugin_help" in s_body,
    "「添加插件」子菜单装配时接了帮助入口")
-ok('QAction("📖 围栏插件使用帮助"' in mw and "self.show_plugin_help" in mw,
+ok('bind(QAction(self), "📖 围栏插件使用帮助")' in mw and "act_plugin_help.triggered.connect(self.show_plugin_help)" in mw,
    "「帮助」菜单加了围栏插件使用帮助入口")
 show_help_body = code_only(func_src(mw, "show_plugin_help"))
 ok("PluginHelpDialog(self)" in show_help_body and "self._plugin_help_dialog" in show_help_body,

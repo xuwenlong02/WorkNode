@@ -3,14 +3,12 @@
 用户明确要的语义：右键某个任务节点 → 想确认的是「这一步发给 AI 的是什么」，
 不是整份载荷（技能定义、系统提示词、会话历史那些他不需要在这个入口看）。
 
-一个步骤真正进入 AI 提示词的内容只有三段（与 `ui/start_work.py: _build_ai_prompt`
+一个步骤真正进入 AI 提示词的内容有两段（与 `ui/start_work.py: _build_ai_prompt`
 逐字同源，宿主按同一套函数现算，不另写平行实现）：
 
 1. **步骤正文** —— `_process_step_content(..., skip_task_sections=True)` 的输出
    （任务章节、所有围栏插件及旧经验引用已剥离，普通代码保留）；
-2. **任务列表（AI 版）** —— `render_tasks_for_ai(tasks_for_ai(...))`
-   （只含未解决/进行中的中括号任务；阻塞任务、正文中的插件与旧经验引用剥净）；
-3. **待确认答复** —— 非阻塞提问中用户已确认、尚未消费的答复段。
+2. **任务列表（AI 版）** —— `render_tasks_for_ai(tasks_for_ai(...))` 的输出。
 
 流水线（flowchart_ai / flow_status）**不进提示词**——由宿主本地逐节点执行，
 定义与状态清单都不投递（用户明确要求）。
@@ -22,6 +20,7 @@
 from __future__ import annotations
 
 from ui.i18n import tr
+from ui.widgets.described_item_delegate import configure_described_list
 from ui.widgets.qt import (
     QDialog,
     QHBoxLayout,
@@ -44,7 +43,7 @@ def fmt_tokens(n: int) -> str:
 
 
 class StepAIViewDialog(QDialog):
-    """左列 = 该步骤贡献给提示词的三段，右侧 = 该段**原文**。"""
+    """左列为提示词分段和各段用量，右侧显示选中段的原文。"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -67,6 +66,7 @@ class StepAIViewDialog(QDialog):
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
         self.part_list = QListWidget()
+        configure_described_list(self.part_list, description_role=Qt.ItemDataRole.AccessibleDescriptionRole)
         self.part_list.setMinimumWidth(280)
         self.part_list.currentRowChanged.connect(self._on_part_changed)
         splitter.addWidget(self.part_list)
@@ -112,15 +112,16 @@ class StepAIViewDialog(QDialog):
         return self.part_list.count()
 
     def part_labels(self) -> list[str]:
-        """左列各项文本。"""
-        return [self.part_list.item(i).text() for i in range(self.part_list.count())]
+        """按原有单行格式返回左列各项及用量。"""
+        items = (self.part_list.item(i) for i in range(self.part_list.count()))
+        return [f"{item.text()}  ({item.data(Qt.ItemDataRole.AccessibleDescriptionRole)})" for item in items]
 
     def current_text(self) -> str:
         """右侧当前显示的原文。"""
         return self.text_edit.toPlainText()
 
     def total_tokens(self) -> int:
-        """三段 token 合计。"""
+        """各段 token 合计。"""
         return sum(int(p.get("tokens") or 0) for p in self._parts)
 
     # ---- 内部 ----
@@ -129,11 +130,13 @@ class StepAIViewDialog(QDialog):
         self.part_list.blockSignals(True)
         self.part_list.clear()
         for i, part in enumerate(self._parts):
-            label = f"{part['label']}  ({fmt_tokens(int(part.get('tokens') or 0))} tok)"
-            item = QListWidgetItem(label)
+            item = QListWidgetItem(part["label"])
             item.setData(Qt.ItemDataRole.UserRole, i)
+            item.setData(Qt.ItemDataRole.AccessibleDescriptionRole, f"{fmt_tokens(int(part.get('tokens') or 0))} tok")
             if not (part.get("text") or "").strip():
                 item.setToolTip(part.get("hint", ""))
+            else:
+                item.setToolTip(item.text())
             self.part_list.addItem(item)
         self.part_list.blockSignals(False)
         if self._parts:

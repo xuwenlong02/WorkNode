@@ -58,7 +58,6 @@ class LineItemsEditor(QWidget):
         tools.addWidget(self.remove)
         tools.addWidget(self.bulk)
         layout.addLayout(tools)
-        self.setFocusProxy(self.items)
         self.text.textChanged.connect(self.textChanged)
         self.items.itemChanged.connect(self._store_rows)
         self.items.currentItemChanged.connect(self._enable_buttons)
@@ -71,6 +70,7 @@ class LineItemsEditor(QWidget):
         self.add.clicked.connect(self._add)
         self.remove.clicked.connect(self._remove)
         self.bulk.toggled.connect(self._change_mode)
+        self.bulk.setChecked(True)
         self._enable_buttons()
 
     def toPlainText(self):
@@ -79,7 +79,8 @@ class LineItemsEditor(QWidget):
     def setPlainText(self, value):
         with QSignalBlocker(self.text):
             self.text.setPlainText(value)
-        self._load_rows()
+        if not self.bulk.isChecked():
+            self._load_rows()
         self.textChanged.emit()
 
     def clear(self):
@@ -110,12 +111,13 @@ class LineItemsEditor(QWidget):
         self.stack.setCurrentIndex(int(editing_text))
         for control in (self.entry, self.add, self.remove):
             control.setVisible(not editing_text)
-        self.bulk.setText(tr('返回列表') if editing_text else tr('批量编辑'))
+        self.bulk.setText(tr('列表编辑') if editing_text else tr('批量编辑'))
         if not editing_text:
             self._load_rows()
         active = self.text if editing_text else self.items
         self.setFocusProxy(active)
-        active.setFocus()
+        if self.isVisible():
+            active.setFocus()
 
     def _enable_buttons(self, *_):
         self.add.setEnabled(bool(self.entry.text().strip()))

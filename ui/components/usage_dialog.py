@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from ui.i18n import tr
 import os
+from ui.widgets.list_style import configure_list_table
 
 from ui.widgets.qt import (
     QDialog,
@@ -56,9 +57,8 @@ class UsageDialog(QDialog):
 
         self.table = QTableWidget(0, len(USAGE_COLUMNS))
         self.table.setHorizontalHeaderLabels(USAGE_COLUMNS)
-        self.table.setAlternatingRowColors(True)
+        configure_list_table(self.table)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.verticalHeader().setVisible(False)
         self.table.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.ResizeToContents
         )

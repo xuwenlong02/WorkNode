@@ -140,6 +140,20 @@ class ProviderUITests(unittest.TestCase):
         window._on_model_selected(window._cmd_popup.item(1))
         self.assertEqual(window.get_run_options()['model'], 'new-model')
 
+    def test_completion_popup_fits_whole_rows_when_the_prefix_changes(self):
+        from ui.widgets.theme import apply_theme
+        apply_theme(self.app, 'light', persist=False)
+        window = FloatingAIWindow()
+        self.addCleanup(window.deleteLater)
+        popup = window._cmd_popup
+        self.addCleanup(popup.hide)
+        for prefix in ('/', '/m', '/'):
+            window._show_cmd_popup(prefix)
+            popup.doItemsLayout()
+            last = popup.visualItemRect(popup.item(popup.count() - 1))
+            self.assertTrue(popup.viewport().rect().contains(last))
+            self.assertEqual(last.bottom() + 1 + popup.spacing(), popup.viewport().height())
+
     def test_codex_profile_is_separate_and_does_not_change_project_settings(self):
         config = ai_config.default_config()
         config.model, config.max_turns, config.max_budget_usd = 'glm-project', 7, 2
@@ -234,6 +248,7 @@ class ProviderUITests(unittest.TestCase):
             captured = {}
             host = SimpleNamespace(run_ai=lambda **kw: captured.update(kw) or 'doc-run')
             page = SimpleNamespace(_ai_runner=ProductsAIRunner(host), _project_dir=folder,
+                file_list=SimpleNamespace(checked_paths=lambda: []), _current_file='',
                 _kind='design', _project_name='Fixture', KIND_TITLES=DocPage.KIND_TITLES,
                 _ensure_ai_output=lambda: object(), tabs=SimpleNamespace(setCurrentWidget=lambda _: None))
             with patch('ui.work_products.doc_page.build_doc_prompt', return_value='doc request'), \

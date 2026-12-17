@@ -96,7 +96,8 @@ class PluginContextDeleteTests(unittest.TestCase):
             def choose(dialog):
                 lessons = dialog.findChild(QListWidget, 'lessonPickerList')
                 self.assertEqual(lessons.spacing(), skill_list.spacing())
-                self.assertEqual(lessons.item(0).sizeHint().height(), skill_list.item(0).sizeHint().height())
+                self.assertGreaterEqual(lessons.sizeHintForRow(0), 52)
+                self.assertEqual(lessons.sizeHintForRow(0), skill_list.sizeHintForRow(0))
                 self.assertTrue(lessons.uniformItemSizes())
                 self.assertGreaterEqual(dialog.width(), skills.minimumWidth())
                 self.assertGreater(dialog.maximumWidth(), dialog.minimumWidth())
