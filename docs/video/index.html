@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>WorkNode 宣传视频</title>
+<link rel="icon" href="../../assets/logo.png">
+<style>
+* { box-sizing: border-box }
+body { margin: 0 auto; padding: 0 4vw 32px; max-width: 1680px; color: #192138; background: #f7f8fc; font: 15px/1.55 system-ui, sans-serif }
+header, .bar, nav a, .formats { display: flex; align-items: center; gap: 10px }
+header { padding: 24px 0; font-size: 20px; font-weight: 700 }
+header span, small { color: #616c81; font-size: 14px; font-weight: 400 }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px }
+video { display: block; width: 100%; aspect-ratio: 16/9; max-height: 76vh; background: #070911; border-radius: 14px }
+video.portrait { height: 75vh }
+.bar { margin-top: 16px; flex-wrap: wrap }
+h1 { font-size: clamp(20px, 2vw, 28px); margin: 0 auto 0 0 }
+h2 { font-size: 16px; margin: 0 0 10px 8px }
+a { color: #473bc6; text-decoration: none }
+a:hover { text-decoration: underline }
+.formats { gap: 2px; padding: 3px; border-radius: 9px; background: #e8eaf3 }
+[hidden] { display: none }
+.formats a { padding: 4px 12px; border-radius: 6px; font-size: 14px; color: #535f76 }
+.formats [aria-current] { background: white; color: #4834bf; font-weight: 600 }
+nav a { padding: 8px; border-radius: 10px; color: inherit; font-weight: 600 }
+nav a:hover { background: #eceef5; text-decoration: none }
+nav [aria-current] { color: #412cb8; background: #e9e6ff }
+nav img { width: 104px; border-radius: 6px }
+small { display: block; font-variant-numeric: tabular-nums; margin-top: 3px }
+@media (max-width: 960px) {
+  main { grid-template-columns: 1fr; gap: 22px }
+  header { padding: 16px 0 }
+  h1 { width: 100% }
+  video.portrait { height: 60vh }
+}
+</style>
+</head>
+<body>
+<header><img width="32" height="32" src="../../assets/logo.png" alt="">WorkNode <span>一个会执行的笔记</span></header>
+<main>
+<section>
+  <video controls playsinline preload="metadata" aria-labelledby="title"></video>
+  <p id="error" role="alert" hidden>视频加载失败。请尝试下载 MP4，或下载仓库后用浏览器打开 docs/video/index.html。</p>
+  <div class="bar">
+    <h1 id="title"></h1>
+    <div class="formats"><a>横版</a><a>竖版</a></div>
+    <a id="download" download>下载 MP4 ↓</a>
+  </div>
+  <small>截图生成插件、跨平台提交周报和任务自动排产为未来功能演示。</small>
+</section>
+<nav aria-label="宣传视频">
+  <h2>全部短片</h2>
+  <a href="#overview"><img src="covers/overview.jpg" alt=""><span>一个会执行的笔记<small>1:14</small></span></a>
+  <a href="#lessons"><img src="covers/lessons.jpg" alt=""><span>把常用操作变成 Lesson<small>1:01</small></span></a>
+  <a href="#plugin-design" data-portrait><img src="covers/plugin-design.jpg" alt=""><span>截一张图，做两个插件<small>0:45</small></span></a>
+  <a href="#weekly-report" data-portrait><img src="covers/weekly-report.jpg" alt=""><span>周报，从整理到提交<small>1:06</small></span></a>
+  <a href="#task-planning" data-portrait><img src="covers/task-planning.jpg" alt=""><span>让任务有序并发<small>1:10</small></span></a>
+  <a href="#promo-example"><img src="covers/promo-example.jpg" alt=""><span>从笔记生成周报<small>0:20</small></span></a>
+  <a href="#weekly-report-v1" data-portrait><img src="covers/weekly-report.jpg" alt=""><span>周报不必每周重做<small>0:59 · 早期版</small></span></a>
+</nav>
+</main>
+<script>
+const video = document.querySelector('video');
+const films = [...document.querySelectorAll('nav a')];
+const formats = document.querySelector('.formats');
+const error = document.querySelector('#error');
+const download = document.querySelector('#download');
+function selectFilm() {
+  const film = films.find(a => a.hash === location.hash.replace(/-portrait$/, '')) || films[0];
+  const portrait = film.hasAttribute('data-portrait') && location.hash === film.hash + '-portrait';
+  const same = film.hasAttribute('aria-current');
+  const position = same ? video.currentTime : 0;
+  const resume = same && !video.paused;
+  for (const link of films) {
+    if (link === film) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  formats.hidden = !film.hasAttribute('data-portrait');
+  formats.children[0].href = film.hash;
+  formats.children[1].href = film.hash + '-portrait';
+  formats.children[Number(!portrait)].removeAttribute('aria-current');
+  formats.children[Number(portrait)].setAttribute('aria-current', 'true');
+  const title = film.querySelector('span').firstChild.textContent;
+  document.title = title + ' · WorkNode';
+  document.querySelector('h1').textContent = title;
+  const file = 'worknode-' + film.hash.slice(1) + (portrait ? '-portrait' : '') + '.mp4';
+  download.href = file;
+  error.hidden = true;
+  video.classList.toggle('portrait', portrait);
+  video.poster = portrait ? '' : film.querySelector('img').src;
+  video.onloadedmetadata = () => {
+    if (position) video.currentTime = Math.min(position, video.duration);
+    if (resume) video.play().catch(() => {});
+  };
+  video.src = file;
+}
+video.onerror = () => { error.hidden = false; };
+window.addEventListener('hashchange', selectFilm);
+selectFilm();
+</script>
+</body>
+</html>
