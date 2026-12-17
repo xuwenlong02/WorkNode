@@ -226,7 +226,7 @@ class AIAssistant(QWidget):
     def set_scope(self, scope) -> None:
         """Select the task whose run state is displayed."""
         if scope != self._current_scope and self._execution_callback is not None:
-            self._on_window_closed(force=True)
+            self._clear_execution_target()
         self._current_scope = scope
         self._refresh_running_state()
 
@@ -313,18 +313,24 @@ class AIAssistant(QWidget):
         self.window_opened.emit()
         self._request_session_usage()
 
-    def _on_window_closed(self, *, force=False) -> None:
-        if not force and self._visible_runs():
-            self._set_active(False)
-            return  # Hiding the composer keeps its running task available when reopened.
+    def _clear_execution_target(self) -> None:
+        """恢复任务输入，不中断已启动的执行。"""
         self._execution_callback = None
         self._execution_scope = None
+        self._execution_title = ''
         if self._ai_window:
             self._ai_window.set_execution_target()
             if self._assist_draft is not None:
                 self._ai_window.set_text(self._assist_draft)
                 self._assist_draft = None
-        self._set_active(False)
+
+    def _on_window_closed(self) -> None:
+        # 围栏请求只属于这次弹窗。文件等独立窗口仍可重开后追加到在跑的任务。
+        if self._execution_scope is not None or (self._execution_callback is not None and not self._visible_runs()):
+            self._clear_execution_target()
+            self._refresh_running_state()
+        else:
+            self._set_active(False)
 
     def _toggle_ai_window(self) -> None:
         if not self._ensure_ai_window():
@@ -384,6 +390,11 @@ class AIAssistant(QWidget):
 
     def _on_ai_button_clicked(self) -> None:
         """The AI button always opens input; stopping has its own button."""
+        if self._execution_scope is not None:
+            # 围栏确认窗尚未关闭时，直接切回普通任务，不能沿用围栏的发送目标。
+            self._clear_execution_target()
+            self._show_ai_window()
+            return
         self._toggle_ai_window()
 
     def _on_session_manage_clicked(self) -> None:

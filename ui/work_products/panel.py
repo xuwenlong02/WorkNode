@@ -50,6 +50,7 @@ PAGE_DEFS = [
     ("artifacts", "📦", "开发产物", "变更清单 · PR 记录 · 运行产出"),
     ("code_map", "🗺️", "代码理解", "AI 分层架构 · 按粒度缩放 · 数据走向"),
     ("animation", "🎬", "动画讲解", "指定功能点 · 手绘配音视频 · Token 消耗 · 直接播放"),
+    ("promo", "🎞️", "宣传视频", "输入提示词 · AI 分镜 · 配音字幕 · 导出 MP4"),
     ("excel", "📊", "Excel 导入", "本地或在线表格 · 筛选后导入 Markdown"),
 ]
 DOCUMENT_KINDS = ('requirements', 'design', 'artifacts')
@@ -159,6 +160,8 @@ class WorkProductsPanel(QWidget):
             slot, body = self._build_page_slot(title)
             self._page_indices[kind] = self.stack.addWidget(slot)
             self._page_bodies[kind] = body
+        self.stack.currentChanged.connect(self._size_current_page)
+        self._size_current_page(self.stack.currentIndex())
 
         self.review_workspace = ReviewWorkspace()
         self.review_workspace.changed.connect(self._reviews_changed)
@@ -176,6 +179,13 @@ class WorkProductsPanel(QWidget):
         self.scroll.viewport().installEventFilter(self)
         outer.addWidget(self.scroll, 1)
         outer.addWidget(self.review_workspace)
+
+    def _size_current_page(self, current):
+        # 隐藏的入口卡片或视频页不能撑高正在阅读的文档，导致滚动条挤占列宽。
+        for index in range(self.stack.count()):
+            policy = QSizePolicy.Policy.Preferred if index == current else QSizePolicy.Policy.Ignored
+            self.stack.widget(index).setSizePolicy(policy, policy)
+        self.stack.updateGeometry()
 
     def _build_cards_page(self) -> QWidget:
         """卡片入口页：随可用宽度排列，铺满模式等宽伸展。"""
@@ -338,6 +348,9 @@ class WorkProductsPanel(QWidget):
             from .animation_page import AnimationPage
             page = AnimationPage(main_window=self._main_window)
             page.check_environment()
+        elif kind == 'promo':
+            from .promo_page import PromoPage
+            page = PromoPage(main_window=self._main_window)
         elif kind == 'code_map':
             from .code_map_page import CodeMapPage
             page = CodeMapPage(main_window=self._main_window, ai_runner=self.ai_runner)
@@ -473,7 +486,7 @@ class WorkProductsPanel(QWidget):
         if not project:
             return
         page = self._current_viewer()
-        if page is None or page is self._pages.get('excel'):
+        if not getattr(page, 'ai_assistant', None) and not isinstance(page, ArtifactsPage):
             self._enter_page('requirements')
             page = self._current_viewer()
         if isinstance(page, ArtifactsPage):

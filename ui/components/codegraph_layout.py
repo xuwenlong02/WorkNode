@@ -3,6 +3,7 @@ from ui.i18n import tr
 from PyQt6.QtCore import Qt
 from ui.widgets.buttons import set_primary
 from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.list_style import configure_list_table, configure_navigation_list
 from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
                             QPushButton, QSpinBox, QSplitter, QTableWidget,
                             QAbstractItemView, QTabWidget, QGroupBox, QStyle,
@@ -29,8 +30,7 @@ class GraphWorkspaceLayout:
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        table.setAlternatingRowColors(True)
-        table.verticalHeader().hide()
+        configure_list_table(table)
         table.horizontalHeader().setStretchLastSection(True)
         return table
 
@@ -75,6 +75,7 @@ class GraphWorkspaceLayout:
         root.addWidget(banner)
         self._shell = QSplitter(Qt.Orientation.Horizontal)
         self._navigation = QListWidget()
+        configure_navigation_list(self._navigation)
         self._navigation.setObjectName('graphNavigation')
         self._navigation.setMinimumWidth(130)
         self._navigation.setMaximumWidth(170)

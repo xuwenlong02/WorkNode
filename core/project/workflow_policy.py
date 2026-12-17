@@ -22,25 +22,28 @@ INITIAL_SPECS = {
 }
 EMPTY_WORKFLOW = '```flowchart {name: "项目流程", direction: "LR"}\n```'
 INITIAL_WORKFLOW = """```flowchart { name: "项目流程", direction: "LR" }
-[] 需求内容: 梳理本次需求、范围和依据，列出待确认的问题。
-[] 项目AI规格: 核对项目 AI 规格、核心目录和操作边界，确认任务约束。
-[] 验收标准: 把目标拆成可核对的验收项，明确验证方法。
-[] 需求设计: 根据使用场景设计操作流程和预期结果。
-[] 开发设计: 核对依赖、接口和现有实现，制订实施与验证方案。
-需求内容 --> 项目AI规格 --> 验收标准 --> 需求设计 --> 开发设计
-开发设计 -.-> 需求设计
+[] 需求分析: 对照需求规格和已有资料，明确使用场景、目标、范围和待确认事项。
+[] 开发设计: 根据需求分析确定实现方案、接口与约束，完成相应开发并记录变更。
+[] 测试验证: 按验收标准验证主要场景与边界情况，记录结果和问题，必要时返回开发设计。
+[] 交付: 核对验证结果，整理交付物、使用说明与未完成事项。
+需求分析 --> 开发设计 --> 测试验证 --> 交付
+测试验证 -.-> 开发设计
 ```"""
 
 
-# Fingerprint of the unedited six-stage template. A custom stage called
-# 开发流程 is a valid user choice and must not trigger a migration.
-_LEGACY_DIGEST = '95c277977789740e20fca88d30b67d688f52e625468aa2e1b87c0407562da6df'
+# Only exact shipped templates migrate. A user-defined stage may legitimately
+# have the same name as a specification or a previous default stage.
+_LEGACY_DIGESTS = {
+    '95c277977789740e20fca88d30b67d688f52e625468aa2e1b87c0407562da6df',  # six stages
+    '303d38f32c21066ca563a48ae0faca80d7f6b4e1bb0f061c95e55c1066b24cad',  # five stages
+}
+_LEGACY_TITLES = ('需求内容', '项目AI规格', '验收标准', '需求设计', '开发设计')
 _LEGACY_NOTE = '# 我的笔记\n\n写下想法，添加任务，或插入一条可以执行的 Lesson。'
 
 
 def current_workflow(context):
     source = workflow_source(context)
-    if sha256(source.replace('\r\n', '\n').encode()).hexdigest() == _LEGACY_DIGEST:
+    if sha256(source.replace('\r\n', '\n').encode()).hexdigest() in _LEGACY_DIGESTS:
         return INITIAL_WORKFLOW
     return source
 
@@ -126,43 +129,49 @@ def policy_chart(raw):
     return chart
 
 
-def _stages(raw):
+def workflow_stages(raw):
+    """Map normalized task identities to stage names in dependency order."""
     if not raw or not raw.strip():
         return {}
     nodes = validated_node_order(policy_chart(raw), feedback=True)
     return {normalize_title(n.id): n.id for n in nodes}
 
 
-def _blank_schedule(stages, newline):
-    return (newline * 2).join(f'# {name} [未开始]' for name in stages.values()) + newline if stages else ''
+def stage_heading(name):
+    return f'# {name} [未开始]'
+
+
+def _blank_schedule(titles, newline):
+    return (newline * 2).join(map(stage_heading, titles)) + newline if titles else ''
 
 
 def _previous_stages(previous, raw, legacy, existing):
     old = {}
     if previous and previous != raw:
         try:
-            old = _stages(previous)
+            old = workflow_stages(previous)
         except ValueError:
             # A repaired workflow can still be applied. Keep unidentified tasks.
             pass
-    if legacy:
-        # Older builds appended stages when switching away from the default.
-        template = {**_stages(INITIAL_WORKFLOW), '开发流程': '开发流程'}
-        if template.keys() <= existing:
-            old.update(template)
+    # Older builds appended stages when switching away from the default.
+    if legacy and set(_LEGACY_TITLES) <= existing:
+        old.update((title, title) for title in (*_LEGACY_TITLES, '开发流程'))
     return old
 
 
 def project_schedule(text, raw, *, previous='', renames=None):
     """Reorder whole stage subtrees. Handwritten sections keep their own slots."""
-    stages = _stages(raw)
+    stages = workflow_stages(raw)
     newline = '\r\n' if '\r\n' in text else '\n'
     if not text:
-        return _blank_schedule(stages, newline)
+        return _blank_schedule(stages.values(), newline)
     if not stages and not previous and not text.startswith('# 我的笔记'):
         return text
-    if not previous and raw != INITIAL_WORKFLOW and text == _blank_schedule(_stages(INITIAL_WORKFLOW), newline):
-        return _blank_schedule(stages, newline)
+    if not previous and (
+        text == _blank_schedule(_LEGACY_TITLES, newline)
+        or (raw != INITIAL_WORKFLOW and text == _blank_schedule(workflow_stages(INITIAL_WORKFLOW).values(), newline))
+    ):
+        return _blank_schedule(stages.values(), newline)
     prefix, sections = schedule_sections(text)
     existing = {title for title, _ in sections}
     legacy = bool(sections and sections[0][1].strip().replace('\r\n', '\n') == _LEGACY_NOTE)
@@ -176,13 +185,13 @@ def project_schedule(text, raw, *, previous='', renames=None):
             title = target
             section = rename_section(section, stages[title])
         if title in stages and title not in blocks:
-            if section.strip() == f'# {stages[title]} [未开始]':
+            if section.strip() == stage_heading(stages[title]):
                 section = section.rstrip('\r\n') + newline
             blocks[title] = section
             slots.append(None)
         elif index == 0 and legacy and title not in stages:
             continue
-        elif title not in stages and title in old and section.strip() == f'# {old[title]} [未开始]':
+        elif title not in stages and title in old and section.strip() == stage_heading(old[title]):
             continue
         else:
             slots.append(section)
@@ -190,7 +199,7 @@ def project_schedule(text, raw, *, previous='', renames=None):
         return text
     if any(not fence.closed for fence in iter_fences(text)):
         raise ValueError('工作计划中有未闭合的围栏，补齐围栏后才能同步阶段')
-    ordered = iter(blocks.get(key, f'# {name} [未开始]{newline}') for key, name in stages.items())
+    ordered = iter(blocks.get(key, stage_heading(name) + newline) for key, name in stages.items())
     result = [prefix] + [next(ordered) if slot is None else slot for slot in slots]
     result.extend(ordered)
     for i, part in enumerate(result[:-1]):

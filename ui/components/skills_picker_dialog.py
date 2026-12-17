@@ -17,12 +17,12 @@ from __future__ import annotations
 from ui.i18n import tr
 from typing import Callable
 
-from PyQt6.QtCore import Qt, QSize, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 from ui.widgets.qt import (
     QDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
-    QVBoxLayout, QLineEdit, QAbstractItemView,
+    QVBoxLayout, QLineEdit,
 )
-from ui.widgets.described_item_delegate import DescribedItemDelegate, configure_described_list
+from ui.widgets.described_item_delegate import configure_described_list
 
 
 class SkillsPickerDialog(QDialog):
@@ -100,15 +100,12 @@ class SkillsPickerDialog(QDialog):
         from ui.components.skill_copy import attach_skill_list_copy
         attach_skill_list_copy(self._list)
         configure_described_list(self._list)
-        self._list.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
-        self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         picked_set = set(picked)
         for name in dict.fromkeys(skills):
             item = QListWidgetItem(name)
             description = " ".join(str((descriptions or {}).get(name) or "暂无描述").split())
             item.setData(Qt.ItemDataRole.UserRole, description)
-            item.setSizeHint(QSize(0, DescribedItemDelegate.row_height(self._list.font())))
             item.setToolTip(f"{name}\n{description}")
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(

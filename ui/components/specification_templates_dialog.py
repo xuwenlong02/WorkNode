@@ -5,6 +5,7 @@ from copy import deepcopy
 from PyQt6.QtCore import Qt
 from ui.widgets.buttons import set_primary
 from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.described_item_delegate import configure_described_list
 from ui.widgets.qt import (QDialog,QFileDialog,QFormLayout,QHBoxLayout,
     QLabel,QLineEdit,QListWidget,QListWidgetItem,QMessageBox,QPlainTextEdit,QPushButton,
     QSplitter,QTabWidget,QVBoxLayout,QWidget)
@@ -43,6 +44,7 @@ class SpecificationTemplatesDialog(QDialog):
         self.search.textChanged.connect(self._filter)
         side.addWidget(self.search)
         self.list = QListWidget()
+        configure_described_list(self.list, description_role=Qt.ItemDataRole.AccessibleDescriptionRole)
         self.list.currentItemChanged.connect(self._select)
         side.addWidget(self.list,1)
         self.clone_button = QPushButton(tr('复制为自定义模板'))
@@ -134,7 +136,8 @@ class SpecificationTemplatesDialog(QDialog):
         for index,value in enumerate(entries):
             digest = preset_digest(value)
             marker = '当前功能版本' if digest==current_digest else '自定义' if value['id'].startswith('custom-') else '内置'
-            item = QListWidgetItem(value['name']+'\n'+marker+' · '+value['version'])
+            item = QListWidgetItem(value['name'])
+            item.setData(Qt.ItemDataRole.AccessibleDescriptionRole, marker+' · '+value['version'])
             item.setData(Qt.ItemDataRole.UserRole,value)
             item.setToolTip(value['summary'])
             self.list.addItem(item)

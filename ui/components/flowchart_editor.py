@@ -28,11 +28,6 @@ class _Bridge(QObject):
     connected = pyqtSignal()
     changed = pyqtSignal(dict)
     error = pyqtSignal(str)
-    edit_spec = pyqtSignal(str)
-
-    @pyqtSlot(str)
-    def editSpec(self, name):
-        self.edit_spec.emit(name)
 
     @pyqtSlot()
     def ready(self):
@@ -63,7 +58,6 @@ class _CanvasPage(QWebEnginePage):
 class FlowchartCanvas(QWidget):
     changed = pyqtSignal(dict)
     error = pyqtSignal(str)
-    edit_spec = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -81,7 +75,6 @@ class FlowchartCanvas(QWidget):
         self.bridge.connected.connect(self._ready)
         self.bridge.changed.connect(self.changed)
         self.bridge.error.connect(self.error)
-        self.bridge.edit_spec.connect(self.edit_spec)
         self.web.loadFinished.connect(lambda ok: self.error.emit('流程画布加载失败，请重新打开窗口') if not ok else None)
         layout.addWidget(self.web)
         self.web.setUrl(QUrl.fromLocalFile(str(_ASSET)))

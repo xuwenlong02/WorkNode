@@ -56,7 +56,7 @@ class StartupProjectTests(unittest.TestCase):
         self.append(path, label)
 
     def append(self, path, label):
-        context = SimpleNamespace(ai_out_project_dir=str(path))
+        context = SimpleNamespace(ai_out_project_dir=str(path), registered_name="" if os.path.isabs(label) else label)
         tabs = self.window.project_tabs
         tabs.entries.append((label, SimpleNamespace(_workspace=context)))
         tabs.setCurrentIndex(tabs.count() - 1)
@@ -128,6 +128,18 @@ class StartupProjectTests(unittest.TestCase):
         self.restore()
         self.window.open_project_dir.assert_called_once_with(str(path))
         self.window.open_project.assert_not_called()
+
+    def test_shortened_same_name_tabs_restore_distinct_child_directories(self):
+        children = [self.project(f"{parent}/module") for parent in ("one", "two")]
+        for child in children:
+            self.append(child, str(child))
+            tabs = self.window.project_tabs
+            tabs.entries[-1] = (child.name, tabs.widget(tabs.currentIndex()))
+        MainWindow._save_startup_project(self.window)
+        self.restore()
+        self.assertEqual(self.window.open_project_dir.call_args_list, [call(str(child)) for child in children])
+        self.window.open_project.assert_not_called()
+        self.assertEqual(self.window.project_tabs.currentIndex(), 2)
 
     def test_missing_project_or_removed_metadata_falls_back_home(self):
         path = self.project("deleted")

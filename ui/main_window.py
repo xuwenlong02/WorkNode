@@ -45,6 +45,7 @@ from ui.components.nav_sidebar import (
 from ui.editor import EditorPanel
 from ui.project_workspace import ProjectWorkspace
 from ui.components.project_work_tab import ProjectWorkTab, VIEW_CODE
+from ui.widgets.elided_label import directory_label
 from core.ai_module import (
     run_claude,
     stop_claude,
@@ -481,9 +482,7 @@ class MainWindow(QMainWindow):
             if key in seen:
                 continue
             seen.add(key)
-            label = self.project_tabs.tabText(index)
-            # 独立目录/子项目必须按路径恢复，不能把它注册为列表项目。
-            records.append({"path": path, "name": "" if os.path.isabs(label) else label})
+            records.append({"path": path, "name": ctx.registered_name})
         settings = self._session_settings()
         settings.setValue("startup_projects", json.dumps(
             {"projects": records, "active_path": active_path}, ensure_ascii=False))
@@ -1268,6 +1267,7 @@ class MainWindow(QMainWindow):
         options = {} if initialize_ai else {'initialize_ai': False}
         panel = StartWorkPanel(name, main_window=self, **options)
         ctx = self._create_workspace(key, panel=panel)
+        ctx.registered_name = name
         panel.set_workspace(ctx)
         self._bind_workspace_project(ctx, settings_path)
         # Tab 页 = ProjectWorkTab 容器（顶部「任务/代码」切换，默认任务）；
@@ -1286,7 +1286,7 @@ class MainWindow(QMainWindow):
         - 项目目录 = 传入的绝对路径（不要求 workspace_dir 已配置）；
         - workspace key = normcase(abspath(path))，与 open_project 一致，既是
           _workspaces 键也是 AI client_key —— 同一目录重复设置为独立项目直接切回；
-        - Tab 标签用完整路径；项目的 .worknode 契约由 ensure_project 幂等补齐。
+        - 长路径标签只显示末级目录，悬停查看完整路径。
         """
         if not path or not os.path.isdir(path):
             return
@@ -1305,11 +1305,13 @@ class MainWindow(QMainWindow):
         ctx = self._create_workspace(key, panel=panel)
         panel.set_workspace(ctx)
         self._bind_workspace_project(ctx, path)
-        # Tab 页 = ProjectWorkTab 容器（同 open_project；标签用完整路径）
+        # 标签仅用于显示，打开、去重及重启恢复始终以完整路径为准。
         tab_view = ProjectWorkTab(panel)
         tab_view._workspace = ctx
         ctx.tab_view = tab_view
-        self.project_tabs.addTab(tab_view, path)  # 标签用完整路径
+        label = directory_label(path, self.project_tabs.tabBar().fontMetrics())
+        index = self.project_tabs.addTab(tab_view, label.replace("&", "&&"))
+        self.project_tabs.setTabToolTip(index, path)
         self.project_tabs.setCurrentWidget(tab_view)  # 触发 _on_tab_changed → activate_workspace
 
     def _project_dir(self, name: str) -> str | None:

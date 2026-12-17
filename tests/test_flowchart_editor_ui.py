@@ -124,7 +124,7 @@ class FlowchartEditorUITests(unittest.TestCase):
         dialog.save()
         save.assert_not_called()
 
-    def test_catalogue_copy_updates_unsaved_source_and_preserves_original(self):
+    def test_catalogue_copy_then_paste_updates_unsaved_source_and_preserves_original(self):
         from ui.components.predefined_workflows import PredefinedWorkflowsList
         value=[SOURCE]
         class Editor:
@@ -136,6 +136,8 @@ class FlowchartEditorUITests(unittest.TestCase):
         self.addCleanup(manager.close)
         manager.refresh()
         manager.copy()
+        self.assertEqual(value[0], SOURCE)
+        manager.paste()
         self.assertTrue(value[0].startswith(SOURCE))
         self.assertIn('name: 检查副本',value[0])
         self.assertEqual(len(parse_flowchart_fences(value[0])),2)

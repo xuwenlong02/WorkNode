@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import Mock, patch
 from types import SimpleNamespace
 
-from PyQt6.QtCore import QObject, QPoint, Qt, pyqtSignal
+from PyQt6.QtCore import QCoreApplication, QEvent, QObject, QPoint, Qt, pyqtSignal
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QPushButton, QWidget
 from core.handdraw import jobs
@@ -55,6 +55,9 @@ class AnimationUiTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
+        # Finish deleteLater() for the page and its popups before a later
+        # test starts another Qt event loop with a different window.
+        self.addCleanup(QCoreApplication.sendPostedEvents, None, QEvent.Type.DeferredDelete)
         self.project = Path(folder.name)
         self.runner = Runner()
         with patch.object(video, 'AIAssistant', Assistant):

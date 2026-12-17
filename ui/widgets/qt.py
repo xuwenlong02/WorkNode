@@ -55,6 +55,7 @@ from PyQt6.QtWidgets import (
     QStyle as QStyle,
     QStyleOptionButton as QStyleOptionButton,
     QStyleOptionComboBox as QStyleOptionComboBox,
+    QStyleOptionFrame as QStyleOptionFrame,
     QStyleOptionHeader as QStyleOptionHeader,
     QStyleOptionMenuItem as QStyleOptionMenuItem,
     QStyleOptionViewItem as QStyleOptionViewItem,

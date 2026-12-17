@@ -738,6 +738,10 @@ class MarkdownPreview(QWidget):
         except Exception:
             return text
 
+    def definition_document(self) -> str:
+        """Supply note and project definitions to plugin dialogs without exposing the editor."""
+        return self._lookup_document(self._buffer)
+
     # ------------------------------------------------------------------
     # Typora 式双击就地编辑（仅 enable_inline_edit 开启的预览实例生效）
     # ------------------------------------------------------------------

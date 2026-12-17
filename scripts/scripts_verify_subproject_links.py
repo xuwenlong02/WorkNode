@@ -84,12 +84,19 @@ class LinkTests(unittest.TestCase):
         discover_subprojects(self.parent, fixtures.DOCUMENT, [str(external)])
         self.assertEqual(len(linked_subprojects(self.parent, fixtures.DOCUMENT, (0, 1))), 1)
 
-    def test_current_two_task_template_is_recovered_if_association_record_is_missing(self):
+    def test_workflow_copy_is_recovered_if_association_record_is_missing(self):
         create_subproject(self.parent, self.target, fixtures.DOCUMENT, (0, 0))
-        from core.project.subproject import build_subproject_schedule
+        (self.parent / '.worknode/subprojects.json').unlink()
+        discover_subprojects(self.parent, fixtures.DOCUMENT, [])
+        rows = linked_subprojects(self.parent, fixtures.DOCUMENT, (0, 0))
+        self.assertEqual([row['directory'] for row in rows], [str(self.target)])
+
+    def test_legacy_two_task_template_is_recovered_if_association_record_is_missing(self):
+        create_subproject(self.parent, self.target, fixtures.DOCUMENT, (0, 0))
+        from core.project.subproject_links import _legacy_schedule
         for include_title in (False, True):
             with self.subTest(include_title=include_title):
-                schedule = build_subproject_schedule(task_snapshot(
+                schedule = _legacy_schedule(task_snapshot(
                     fixtures.DOCUMENT, (0, 0), include_title=include_title))
                 (self.target / '.worknode/schedule.md').write_text(schedule, encoding='utf-8')
                 (self.parent / '.worknode/subprojects.json').unlink()

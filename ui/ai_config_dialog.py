@@ -17,7 +17,8 @@ import json
 import os
 from copy import deepcopy
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QSize
+from PyQt6.QtCore import QEvent, Qt, QTimer, pyqtSignal, QSize
+from PyQt6.QtGui import QKeySequence, QShortcut
 from ui.widgets.combo_box import ChoiceBox
 from ui.widgets.qt import (
     QApplication,
@@ -52,6 +53,7 @@ import core.ai_module.ai_config as ai_config
 from core.ai_module.ai_config import AIProjectConfig
 from core.ai_module.constants import ALL_BUILTIN_TOOLS, DEFAULT_AUTO_HANDOFF_TOKENS
 from ui.widgets.list_style import configure_navigation_list
+from ui.widgets.menu_icons import menu_icon
 from ui.widgets.scroll_wrap import wrap_scroll
 
 # 工具页候选 = Claude 自带工具全集（docs/claude-agent-sdk使用.md 工具参考章节）。
@@ -178,7 +180,8 @@ class AIConfigDialog(QDialog):
         self._services = AIConfigServices(self)
 
         self.setWindowTitle(f"{tr('AI 配置')} — {os.path.basename(project_dir)}")
-        self.resize(920, 660)
+        self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
+        self.resize((parent or self).screen().availableSize() * 0.9)
 
         self._build_ui()
         self._load_pages()
@@ -198,7 +201,12 @@ class AIConfigDialog(QDialog):
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        self._services.build_selector(root)
+        top = self._services.build_selector(root)
+        self.fullscreen_button = QToolButton()
+        self.fullscreen_button.clicked.connect(self._toggle_fullscreen)
+        top.addWidget(self.fullscreen_button)
+        QShortcut(QKeySequence('F11'), self, self._toggle_fullscreen)
+        self._sync_fullscreen_button()
 
         # ——— 顶部 header ———
         header = QHBoxLayout()
@@ -229,6 +237,9 @@ class AIConfigDialog(QDialog):
 
         self.dirty_label = QLabel("●")
         self.dirty_label.setToolTip(tr("有未保存更改"))
+        policy = self.dirty_label.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        self.dirty_label.setSizePolicy(policy)
         self.dirty_label.setVisible(False)
         header.addWidget(self.dirty_label)
 
@@ -279,6 +290,28 @@ class AIConfigDialog(QDialog):
         self.nav.currentRowChanged.connect(self._on_nav_changed)
         body.addWidget(self.stack, 1)
         root.addLayout(body, 1)
+
+    def _toggle_fullscreen(self):
+        # Preserve the maximized flag when returning from full screen.
+        self.setWindowState(self.windowState() ^ Qt.WindowState.WindowFullScreen)
+
+    def _sync_fullscreen_button(self):
+        full = self.isFullScreen()
+        title = tr('退出全屏') if full else tr('全屏')
+        self.fullscreen_button.setIcon(menu_icon('restore' if full else 'expand'))
+        self.fullscreen_button.setToolTip(f'{title} (F11)')
+        self.fullscreen_button.setAccessibleName(title)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            self._sync_fullscreen_button()
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape and self.isFullScreen():
+            self._toggle_fullscreen()
+            return
+        super().keyPressEvent(event)
 
     def _on_nav_changed(self, row: int) -> None:
         previous = self.stack.currentIndex()
@@ -564,7 +597,8 @@ class AIConfigDialog(QDialog):
         from ui.components.predefined_workflows import PredefinedWorkflowsList
         self.workflow_list = PredefinedWorkflowsList(
             self.predefined_text.toPlainText, self.predefined_text.setPlainText, self,
-            source_editor=self.predefined_text, canvas_factory=self._workflow_canvas_factory)
+            source_editor=self.predefined_text, canvas_factory=self._workflow_canvas_factory,
+            project_name=self.project_panel.workflow.workflow_name)
         self.finished.connect(self.workflow_list.shutdown)
         self.workflow_list.changed.connect(self._mark_dirty)
         layout.addWidget(self.workflow_list, 1)

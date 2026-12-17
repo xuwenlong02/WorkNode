@@ -1,4 +1,5 @@
-"""Create a base-directory workspace with an introduction task and a work task."""
+"""Create an independent workspace using the parent project's workflow."""
+from dataclasses import dataclass
 from pathlib import Path
 import json
 import re
@@ -39,10 +40,9 @@ def task_snapshot(document, path, *, include_title=True):
     return text
 
 
-def build_subproject_schedule(task_text):
-    """Nest copied headings under the introduction, leaving fence contents untouched."""
+def _nested_lines(task_text):
+    """Nest copied headings below a stage, leaving fenced content untouched."""
     from core.md_plugins.fences import FenceState
-    newline = '\r\n' if '\r\n' in task_text else '\n'
     lines = task_text.splitlines(keepends=True)
     fence = FenceState()
     headings = []
@@ -57,27 +57,98 @@ def build_subproject_schedule(task_text):
     offset = 2 - min((level for _, level in headings), default=2)
     for index, level in headings:
         lines[index] = '#' * min(6, level + offset) + lines[index][level:]
-    copied = ''.join(lines)
-    if copied and not copied.endswith(('\n', '\r')):
-        copied += newline
-    if not copied.endswith(newline * 2):
-        copied += newline
-    return (f'# 1. 了解项目 [未开始]{newline}{newline}' + copied
-            + f'# 2. 开始工作 [未开始]{newline}{newline}> 从相关文件入手，逐步推进。{newline}')
+    return lines
+
+
+@dataclass
+class SubprojectPlan:
+    snapshot: str
+    text: str
+    # One destination line per source line, including stage headings that moved.
+    line_map: list[int]
+
+
+def subproject_plan(task_text, stages, *, whole_project=False):
+    from .schedule_edit import heading_spans
+    from .schedule_parser import match_heading, normalize_title
+    from .workflow_policy import stage_heading
+
+    nested = _nested_lines(task_text)
+    if not stages:
+        return SubprojectPlan(task_text, task_text, list(range(len(nested))))
+
+    lines = task_text.splitlines(keepends=True)
+    first = next(iter(stages))
+    # A whole notebook can already contain the parent's stages. Keep their bodies
+    # under the corresponding headings instead of nesting the entire flow twice.
+    matched = {}
+    spans = heading_spans(task_text) if whole_project else {}
+    sections = [(start, end) for start, end, level in spans.values() if level == 1]
+    preamble = range(sections[0][0] if sections else len(lines))
+    extras = []
+    for start, end in sections:
+        title = normalize_title(match_heading(lines[start])['title'])
+        if title in stages and title not in matched:
+            matched[title] = (start, end)
+        else:
+            extras.extend(range(start, end))
+
+    newline = '\r\n' if '\r\n' in task_text else '\n'
+    output, positions = [], [0] * len(lines)
+
+    def append_lines(source, indices):
+        if not indices:
+            return
+        if output[-1] != newline and source[indices[0]] != newline:
+            output.append(newline)
+        for index in indices:
+            positions[index] = len(output)
+            output.append(source[index])
+        if not output[-1].endswith(('\r', '\n')):
+            output[-1] += newline
+
+    for title, name in stages.items():
+        if output and output[-1] != newline:
+            output.append(newline)
+        heading_line = len(output)
+        output.append(stage_heading(name) + newline)
+        if title == first:
+            append_lines(nested, preamble)
+        if title in matched:
+            start, end = matched[title]
+            positions[start] = heading_line
+            append_lines(lines, range(start + 1, end))
+        if title == first:
+            append_lines(nested, extras)
+    return SubprojectPlan(task_text, ''.join(output), positions)
+
+
+def build_subproject_schedule(task_text, workflow=None, *, whole_project=False):
+    from .workflow_policy import INITIAL_WORKFLOW, workflow_stages
+    stages = workflow_stages(INITIAL_WORKFLOW if workflow is None else workflow)
+    return subproject_plan(task_text, stages, whole_project=whole_project).text
 
 
 def create_subproject(parent_dir, directory, document, path=(), on_log=None):
     target = validate_directory(parent_dir, directory)
-    text = build_subproject_schedule(task_snapshot(document, path, include_title=False))
+    from .config_inheritance import inherited_config, write_inherited_config
+    from .workflow_policy import current_workflow, workflow_stages
+    snapshot = task_snapshot(document, path, include_title=False)
+    parent = Path(parent_dir).resolve()
+    settings = inherited_config(target, parent, explicit=True)
+    stages = workflow_stages(current_workflow(settings['project_context']))
+    plan = subproject_plan(snapshot, stages, whole_project=not path)
     from .subproject_links import register_subproject, validate_links
     validate_links(parent_dir)
-    from .config_inheritance import inherit_parent_config
     from .project_manager import ensure_project
-    inherit_parent_config(str(target), parent_dir=str(parent_dir))
+    write_inherited_config(target, settings)
     from .task_copy import copy_task_runtime
-    with tempfile.TemporaryDirectory(prefix='.subproject-', dir=target / '.worknode') as temporary:
+    from core.ai_module.claude.resume_temp import extended_path
+    # 仅文件操作使用 Windows 扩展路径，项目关联和会话 cwd 始终保留原始绝对路径。
+    target_meta = Path(extended_path(target / '.worknode'))
+    with tempfile.TemporaryDirectory(prefix='.subproject-', dir=target_meta) as temporary:
         staged = Path(temporary)
-        definitions = copy_task_runtime(Path(parent_dir).resolve(), staged, document, path, text, target, on_log)
+        definitions = copy_task_runtime(parent, staged, document, path, plan, target, on_log)
         if definitions:
             from core.ai_module.ai_config import load_config, save_config
             from .predefined_tasks import definitions as parse_definitions, replace_definition
@@ -91,21 +162,19 @@ def create_subproject(parent_dir, directory, document, path=(), on_log=None):
         provider_index = copied_meta / 'sessions/.providers.json'
         providers = json.loads(provider_index.read_text(encoding='utf-8')) if provider_index.is_file() else {}
         analysis_index = copied_meta / 'source-analysis/index.json'
-        existing_index = target / '.worknode/source-analysis/index.json'
+        existing_index = target_meta / 'source-analysis/index.json'
         if analysis_index.is_file() and existing_index.is_file():
             old = json.loads(existing_index.read_text(encoding='utf-8'))
             copied = json.loads(analysis_index.read_text(encoding='utf-8'))
             if any(key in old and old[key] != value for key, value in copied.items()):
                 raise ValueError('目标目录已有同名任务的 AI 分析记录，未覆盖')
             analysis_index.write_text(json.dumps(dict(old, **copied), ensure_ascii=False), encoding='utf-8')
-        files = [p for p in copied_meta.rglob('*') if p.is_file()
+        files = [(p, target_meta / p.relative_to(copied_meta)) for p in copied_meta.rglob('*') if p.is_file()
                  and p != provider_index and p.suffix != '.lock'] if copied_meta.is_dir() else []
-        for original in files:
-            copied = target / '.worknode' / original.relative_to(copied_meta)
+        for original, copied in files:
             if copied.exists() and original != analysis_index:
                 raise ValueError('目标目录已有工作记录，未覆盖：' + str(copied))
-        for original in files:
-            copied = target / '.worknode' / original.relative_to(copied_meta)
+        for original, copied in files:
             copied.parent.mkdir(parents=True, exist_ok=True)
             if original == analysis_index:
                 from core.ai_module.file_snapshots import _atomic_write
@@ -120,7 +189,7 @@ def create_subproject(parent_dir, directory, document, path=(), on_log=None):
     schedule = target / '.worknode/schedule.md'
     # Exclusive creation also protects against a project created after validation.
     with schedule.open('x', encoding='utf-8', newline='') as stream:
-        stream.write(text)
+        stream.write(plan.text)
     project = ensure_project(str(target), on_log=on_log, initialize_ai=False)
     if project is None:
         raise ValueError('子项目初始化失败，任务已保存在：' + str(schedule))

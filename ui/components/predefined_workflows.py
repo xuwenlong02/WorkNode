@@ -8,12 +8,10 @@ from ui.widgets.qt import (
     QListWidgetItem, QMenu, QPlainTextEdit, QPushButton, QSizePolicy, QSplitter, QStackedWidget,
     QToolButton, QVBoxLayout, QWidget,
 )
-from core.md_plugins.editing import plugin_source, update_plugin
 from core.md_plugins import loop_edit
 from core.md_plugins.flowchart_edit import canvas_document
-from core.md_plugins.params import parse_info_rest
 from core.project.predefined_tasks import definitions, replace_definition
-from core.project.workflow_source import canvas_source, identity, invocation, new_source
+from core.project.workflow_source import canvas_source, identity, import_source, invocation, new_source, unique_name, validate_source
 from core.project.workflow_drafts import WorkflowSourceDrafts
 from ui.widgets.described_item_delegate import configure_described_list
 from ui.widgets.elided_label import ElidedLabel
@@ -23,10 +21,12 @@ from ui.widgets.menu_icons import menu_icon
 class PredefinedWorkflowsList(QWidget):
     changed = pyqtSignal()
 
-    def __init__(self, source, update, parent=None, *, editor_factory=None, canvas_factory=None, source_editor=None):
+    def __init__(self, source, update, parent=None, *, editor_factory=None, canvas_factory=None,
+                 source_editor=None, project_name=None):
         super().__init__(parent)
         self.setObjectName('workflowLibrary')
         self._source, self._update = source, update
+        self._project_name = project_name
         self._editor_factory, self._canvas_factory = editor_factory, canvas_factory
         self.preview, self._preview_source = None, None
         self._creating_preview = False
@@ -48,7 +48,9 @@ class PredefinedWorkflowsList(QWidget):
             source_editor.setObjectName('workflowSource')
             self.views.addWidget(source_editor)
         self._build_footer(layout)
-        for key, callback in (('Ctrl+N', self.add), ('Ctrl+F', self.search.setFocus)):
+        for key, callback in (('Ctrl+N', self.add), ('Ctrl+F', self.search.setFocus),
+                              (QKeySequence.StandardKey.Copy, self.copy),
+                              (QKeySequence.StandardKey.Paste, self.paste)):
             shortcut = QShortcut(QKeySequence(key), self)
             shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             shortcut.activated.connect(callback)
@@ -74,6 +76,18 @@ class PredefinedWorkflowsList(QWidget):
                 self.mode_group.addButton(button, index)
                 self.mode_buttons.append(button)
                 heading.addWidget(button)
+        self.copy_button, self.paste_button = QToolButton(), QToolButton()
+        for button, icon, text, title, key, action in (
+            (self.copy_button, 'copy', tr('复制'), tr('复制工作流'), 'Ctrl+C', self.copy),
+            (self.paste_button, 'paste', tr('粘贴'), tr('粘贴工作流'), 'Ctrl+V', self.paste),
+        ):
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            button.setIcon(menu_icon(icon))
+            button.setText(text)
+            button.setToolTip(f'{title} ({key})')
+            button.setAccessibleName(title)
+            button.clicked.connect(action)
+            heading.addWidget(button)
         self.add_button = QPushButton(tr('新建工作流'))
         self.add_button.setAutoDefault(False)
         set_primary(self.add_button)
@@ -111,8 +125,6 @@ class PredefinedWorkflowsList(QWidget):
         self.list = QListWidget()
         self.list.setObjectName('workflowList')
         configure_described_list(self.list, description_role=Qt.ItemDataRole.UserRole + 1)
-        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.list.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.list.itemActivated.connect(lambda _: self.edit())
         self.list.currentItemChanged.connect(self._selection_changed)
         side.addWidget(self.list, 1)
@@ -142,7 +154,7 @@ class PredefinedWorkflowsList(QWidget):
         self.more_button.setToolTip(tr('更多操作'))
         self.more_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self.more_button)
-        menu.addAction(menu_icon('copy'), tr('复制工作流'), self.copy)
+        menu.addAction(menu_icon('copy'), tr('创建副本'), self.duplicate)
         self.create_loop_action = menu.addAction(tr('基于此流程创建循环…'), self.create_loop)
         menu.addSeparator()
         menu.addAction(menu_icon('delete'), tr('删除工作流'), self.remove)
@@ -329,6 +341,7 @@ class PredefinedWorkflowsList(QWidget):
                                     self.source_editor if self._source_mode and self.source_editor is not None else self.empty)
         self.add_button.setVisible(bool(self._entries) or self.views.currentWidget() is self.source_editor)
         self.add_button.setEnabled(not self._parse_error)
+        self.paste_button.setEnabled(not self._parse_error)
         self._filter()
 
     def _filter(self):
@@ -368,6 +381,7 @@ class PredefinedWorkflowsList(QWidget):
 
     def _selection_changed(self, *_):
         raw = self._selected()
+        self.copy_button.setEnabled(bool(raw) and not self._full_source_mode)
         self.selection_header.setVisible(bool(raw))
         self.selection_footer.setVisible(bool(raw))
         self.apply_source_button.setVisible(self._source_mode and bool(self._drafts.values))
@@ -440,12 +454,11 @@ class PredefinedWorkflowsList(QWidget):
         self._update(text)
         self.refresh()
 
-    def _unique_name(self, base):
-        names, name, number = {name for _, name in definitions(self._source())}, base, 1
-        while name in names:
-            number += 1
-            name = base + str(number)
-        return name
+    def _names(self, text):
+        names = {name for _, name in definitions(text)}
+        if self._project_name:
+            names.add(self._project_name())
+        return names
 
     def _open(self, raw='', *, kind='flowchart', execution=''):
         if raw:
@@ -467,7 +480,7 @@ class PredefinedWorkflowsList(QWidget):
         kwargs = dict(raw=raw, save_callback=save, noun='循环工作流' if kind == 'loop' else '工作流')
         if not raw:
             base = identity(execution)[1] + '循环' if execution else '新循环工作流' if kind == 'loop' else '新工作流'
-            kwargs['initial_source'] = new_source(kind, self._unique_name(base), execution=execution)
+            kwargs['initial_source'] = new_source(kind, unique_name(base, self._names(before)), execution=execution)
         dialog = factory(self, **kwargs)
         dialog.exec()
 
@@ -484,13 +497,42 @@ class PredefinedWorkflowsList(QWidget):
             self._open(raw)
 
     def copy(self):
-        if self.apply_source() and (raw := self._selected()):
-            params, _ = parse_info_rest(plugin_source(raw)['args'])
-            name = self._unique_name(str(params['name']) + '副本')
-            updated = update_plugin(raw, {**params, 'name': name})
-            self.search.clear()
-            self._publish(replace_definition(self._source(), '', updated), name)
-            self._set_notice('已复制工作流，可直接编辑')
+        if not self.copy_button.isEnabled() or not (raw := self._selected()):
+            return
+        raw = self._drafts.value(raw)
+        try:
+            validate_source(raw)
+        except ValueError as exc:
+            self._set_notice(str(exc), error=True)
+            return
+        QApplication.clipboard().setText(raw)
+        self._set_notice(tr('已复制完整工作流，可粘贴到其他项目'))
+
+    def paste(self):
+        if not self._parse_error:
+            self._insert_workflow(QApplication.clipboard().text().strip())
+
+    def duplicate(self):
+        if raw := self._selected():
+            self._insert_workflow(self._drafts.value(raw))
+
+    def _insert_workflow(self, raw):
+        try:
+            before = self.document_source()
+            names = self._names(before)
+        except ValueError as exc:
+            self._set_notice(str(exc), error=True)
+            return
+        try:
+            name, imported = import_source(raw, names)
+            updated = replace_definition(before, '', imported)
+        except ValueError:
+            self._set_notice(tr('请复制一个完整的单次或循环工作流，不能使用调用代码'), error=True)
+            return
+        self.search.clear()
+        self._full_source_mode = False
+        self._publish(updated, name)
+        self._set_notice(tr('已添加「{name}」，点击「应用更改」保存').format(name=name))
 
     def copy_reference(self):
         if self.apply_source() and (raw := self._selected()):

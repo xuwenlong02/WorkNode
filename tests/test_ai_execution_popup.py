@@ -114,6 +114,85 @@ class ExecutionPopupTests(unittest.TestCase):
         normal.assert_called_once_with('normal request', 'acceptEdits')
         self.panel._start_flow_run.assert_called_once()
 
+    def test_task_assistance_cannot_replay_a_finished_flowref(self):
+        self.source = ('```flowchart {name: flow}\n[] A: inspect\n```\n'
+                       '```flowref {name: flow, task: task}\nprivate goal\n```')
+        ai = self.panel.ai_assistant
+        ai.set_scope(('project', 'step'))
+        normal = Mock()
+        ai.ai_run_requested.connect(normal)
+        # A real pipeline registers itself before the send handler closes the window.
+        def start(name, task, text, permission, options):
+            ai.add_run('pipeline', scope=options['_assistant_scope'])
+        self.panel._start_flow_run.side_effect = start
+        w = self.open_flow()
+        w.exec_btn.click()
+        ai.remove_run('pipeline')
+        ai.ai_float_btn.click()
+        self.assertEqual(ai.get_run_options()['_assistant_scope'], ('project', 'step'))
+        w.set_text('explain the task')
+        w.exec_btn.click()
+        self.panel._start_flow_run.assert_called_once()
+        normal.assert_called_once_with('explain the task', 'acceptEdits')
+
+    def test_task_assistance_does_not_append_to_a_running_flow_node(self):
+        ai = self.panel.ai_assistant
+        ai.set_scope(('project', 'step'))
+        normal, append, stop = Mock(), Mock(return_value=True), Mock()
+        ai.ai_run_requested.connect(normal)
+        ai.trigger()
+        ai._ai_window.set_text('task draft')
+        def start(name, task, text, permission, options):
+            ai.bind_prompt_run('node', scope=options['_assistant_scope'], append=append, stop=stop)
+        self.panel._start_flow_run.side_effect = start
+        w = self.open_flow()
+        w.exec_btn.click()
+        ai.trigger()
+        self.assertEqual(w.get_text(), 'task draft')
+        self.assertTrue(w.use_task_cb.isEnabled())
+        w.exec_btn.click()
+        normal.assert_called_once_with('task draft', 'acceptEdits')
+        append.assert_not_called()
+        stop.assert_not_called()
+        self.assertEqual(ai._active_runs, {'node'})
+        self.open_flow()
+        w.set_text('for the node')
+        w.exec_btn.click()
+        append.assert_called_once_with('for the node')
+        self.panel._start_flow_run.assert_called_once()
+
+    def test_task_button_switches_away_from_pending_flow_restart(self):
+        ai = self.panel.ai_assistant
+        normal = Mock()
+        ai.ai_run_requested.connect(normal)
+        self.panel._on_flow_run_requested('flow', 'task', restart=True)
+        w = ai._ai_window
+        w.set_text('private instruction')
+        ai.ai_float_btn.click()
+        self.assertTrue(w.isVisible())
+        self.assertEqual(w.get_text(), '')
+        w.set_text('task question')
+        w.exec_btn.click()
+        normal.assert_called_once_with('task question', 'acceptEdits')
+        self.panel._start_flow_run.assert_not_called()
+
+    def test_cancel_flow_restores_only_the_tasks_own_append_target(self):
+        ai = self.panel.ai_assistant
+        scope = ('project', 'step')
+        ai.set_scope(scope)
+        task_append, flow_append = Mock(return_value=True), Mock(return_value=True)
+        ai.bind_prompt_run('task', scope=scope, append=task_append, stop=Mock())
+        w = self.open_flow()
+        ai.bind_prompt_run('node', scope=ai.get_run_options()['_assistant_scope'],
+                           append=flow_append, stop=Mock())
+        w.close_btn.click()
+        ai.ai_float_btn.click()
+        w.set_text('task follow-up')
+        w.exec_btn.click()
+        task_append.assert_called_once_with('task follow-up')
+        flow_append.assert_not_called()
+        self.panel._start_flow_run.assert_not_called()
+
     def test_changed_project_step_or_source_cannot_launch_old_target(self):
         for mutate in (lambda: setattr(self.panel, '_project', SimpleNamespace(local_path=str(self.root))),
                        lambda: setattr(self.panel.editor.current_step, 'title', 'other step'),

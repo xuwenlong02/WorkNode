@@ -46,7 +46,8 @@ class PopupMenuStyle(QProxyStyle):
         return super().styleHint(hint, option, widget, returnData)
 
     def sizeFromContents(self, kind, opt, size, widget=None):
-        if kind != QStyle.ContentsType.CT_MenuItem or not isinstance(widget, QMenu):
+        if (kind != QStyle.ContentsType.CT_MenuItem or not isinstance(widget, QMenu)
+                or not isinstance(opt, QStyleOptionMenuItem)):
             return super().sizeFromContents(kind, opt, size, widget)
         if opt.menuItemType == TYPE.Separator and not opt.text:
             return QSize(0, 9)
@@ -70,7 +71,8 @@ class PopupMenuStyle(QProxyStyle):
         super().drawPrimitive(kind, opt, painter, widget)
 
     def drawControl(self, kind, opt, painter, widget=None):
-        if kind != QStyle.ControlElement.CE_MenuItem or not isinstance(widget, QMenu):
+        if (kind != QStyle.ControlElement.CE_MenuItem or not isinstance(widget, QMenu)
+                or not isinstance(opt, QStyleOptionMenuItem)):
             return super().drawControl(kind, opt, painter, widget)
         painter.save()
         try:

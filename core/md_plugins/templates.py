@@ -75,15 +75,16 @@ TEMPLATES: list[PluginTemplate] = [
     ),
     PluginTemplate(
         name="loopref",
-        menu_description="引用并执行预定义循环工作流",
-        summary="按名称引用循环；默认沿用模板，处理列表、并发数和补充目标可单独设置",
+        menu_description="按列表循环执行预定义工作流",
+        summary="按列表逐项执行单次或循环工作流，可单独设置并发数和补充目标",
         fence='```loopref { name: "仓库巡检", id: "巡检一" }\n```',
         anchor="仓库巡检",
         usage=(
-            'name 指向 AI 配置中的预定义循环工作流；id 区分同一循环的不同调用，运行进度各自独立。自动插入时生成唯一 id。\n'
-            '可选参数 items: ["E:/repos/a", "E:/repos/b"]、container: queue/stack/list、concurrency: 2 覆盖本次参数；留空沿用模板。\n'
+            'name 指向 AI 配置中的预定义工作流。id 区分不同调用，运行进度各自独立。自动插入时生成唯一 id。\n'
+            '引用单次工作流时必须填写处理列表，例如 items: ["E:/repos/a", "E:/repos/b"]。引用循环工作流时留空沿用模板列表。\n'
+            '可选参数 container: queue/stack/list、concurrency: 2 设置本次处理顺序与并发数。\n'
             '正文是本次补充目标，追加到模板提示词。模板节点在预览和执行时按最新配置解析；已有进度须通过定义兼容性校验才可继续。\n'
-            '工作区右键“预定义工作流”或 AI 配置“复制调用”均生成 loopref；旧 loop 围栏继续可用。'
+            '循环工作流的“复制调用”会生成 loopref。要批量运行单次工作流，可插入 loopref，从列表选择工作流并填写处理列表。'
         ),
     ),
     PluginTemplate(

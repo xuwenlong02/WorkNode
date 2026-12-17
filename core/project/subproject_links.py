@@ -173,14 +173,44 @@ def linked_subprojects(project, document, task_path):
     return result
 
 
+def _legacy_schedule(body):
+    """Reproduce the original two-heading format only for matching old notebooks."""
+    from .subproject import _nested_lines
+    copied = ''.join(_nested_lines(body)).replace('\r\n', '\n')
+    if copied and not copied.endswith(('\n', '\r')):
+        copied += '\n'
+    if not copied.endswith('\n\n'):
+        copied += '\n'
+    return '# 1. 了解项目 [未开始]\n\n' + copied + '# 2. 开始工作 [未开始]\n\n> 从相关文件入手，逐步推进。\n'
+
+
+def _schedule_matches(document, tasks, workflow):
+    from .subproject import subproject_plan, task_snapshot
+    from .workflow_policy import workflow_stages
+    stages = workflow_stages(workflow)
+    matches = {}
+    for path in tasks:
+        try:
+            body = task_snapshot(document, path, include_title=False)
+            variants = [subproject_plan(body, stages, whole_project=not path).text,
+                        _legacy_schedule(body), _legacy_schedule(task_snapshot(document, path))]
+        except ValueError:
+            continue
+        for text in variants:
+            digest = hashlib.sha256(text.replace('\r\n', '\n').encode()).hexdigest()
+            matches.setdefault(digest, set()).add(path)
+    return matches
+
+
 def discover_subprojects(project, document, candidates):
     """Migrate older children visible in open tabs or immediate subdirectories, without a repo crawl."""
     import yaml
     from .config_inheritance import _read as read_config
+    from .workflow_policy import current_workflow
     root = Path(project).resolve()
     known = {_key(row['directory']) for row in _read(root)}
     tasks = _tasks(document)
-    wrapped = None
+    wrapped = {}
     paths = {Path(path).resolve() for path in candidates if isinstance(path, (str, Path))}
     # Existing pre-link children inside the parent can be recovered after restarting.
     paths.update(path for path in root.iterdir() if path.is_dir() and path.name not in ('.worknode', '.git'))
@@ -188,7 +218,8 @@ def discover_subprojects(project, document, candidates):
         if directory == root or _key(directory) in known:
             continue
         try:
-            metadata = read_config(directory / '.worknode/settings.yaml').get('__worknode_inheritance__', {})
+            config = read_config(directory / '.worknode/settings.yaml')
+            metadata = config.get('__worknode_inheritance__', {})
             if not isinstance(metadata, dict) or not metadata.get('explicit_parent') or not isinstance(metadata.get('parent'), str) or _key(metadata['parent']) != _key(root):
                 continue
             raw = (directory / '.worknode/schedule.md').read_text(encoding='utf-8').replace('\r\n', '\n')
@@ -200,27 +231,17 @@ def discover_subprojects(project, document, candidates):
         else:
             matches = [path for path, task in tasks.items() if path and task['content'] == digest]
             if len(matches) != 1:
-                # Current children wrap the copied task in two initial level-one tasks.
-                if wrapped is None:
-                    from .subproject import task_snapshot, build_subproject_schedule
-                    wrapped = {}
-                    for task_path in tasks:
-                        # Recognize both older title-inclusive copies and body-only copies.
-                        for include_title in (True, False):
-                            try:
-                                schedule = build_subproject_schedule(task_snapshot(
-                                    document, task_path, include_title=include_title))
-                            except ValueError:
-                                continue
-                            key = hashlib.sha256(schedule.replace('\r\n', '\n').encode()).hexdigest()
-                            paths_for_key = wrapped.setdefault(key, [])
-                            if task_path not in paths_for_key:
-                                paths_for_key.append(task_path)
-                matches_wrapped = wrapped.get(digest, [])
+                try:
+                    workflow = current_workflow(config.get('project_context') or {})
+                    if workflow not in wrapped:
+                        wrapped[workflow] = _schedule_matches(document, tasks, workflow)
+                except (ValueError, AttributeError):
+                    continue
+                matches_wrapped = wrapped[workflow].get(digest, set())
                 if () in matches_wrapped:
                     matched = ()
                 elif len(matches_wrapped) == 1:
-                    matched = matches_wrapped[0]
+                    matched = next(iter(matches_wrapped))
                 else:
                     continue  # Never attach ambiguous same-name tasks by guessing.
             else:

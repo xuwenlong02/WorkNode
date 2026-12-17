@@ -10,6 +10,7 @@ import uuid
 from PyQt6.QtCore import QObject, Qt, QUrl, QSignalBlocker, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QPainter, QColor
 from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.described_item_delegate import configure_described_list
 from ui.widgets.qt import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                             QLineEdit, QSpinBox, QSplitter, QListWidget,
                             QListWidgetItem, QPlainTextEdit, QTabWidget, QTableWidget,
@@ -243,6 +244,7 @@ class ProfilerPanel(QWidget):
         buttons.addWidget(self.open_button)
         layout.addLayout(buttons)
         self.records = QListWidget()
+        configure_described_list(self.records, description_role=Qt.ItemDataRole.AccessibleDescriptionRole)
         self.records.currentItemChanged.connect(self._selection_changed)
         layout.addWidget(self.records, 1)
         return records
@@ -625,7 +627,10 @@ class ProfilerPanel(QWidget):
         statuses = {'ready': '已分析', 'needs_analysis': '待分析', 'starting': '启动采集', 'recording': '采集中', 'failed': '失败', 'cancelled': '已取消', 'analyzing': '分析中', 'preparing': '准备中'}
         for record in values:
             label = record.get('source_name') or (_MODE_LABELS.get(record.get('mode'), '记录') + ' · ' + record.get('application', '系统'))
-            item = QListWidgetItem(f"{record['created_at'][:19].replace('T', ' ')}\n{label} · {statuses.get(record['status'], record['status'])}")
+            item = QListWidgetItem(record['created_at'][:19].replace('T', ' '))
+            detail = f"{label} · {statuses.get(record['status'], record['status'])}"
+            item.setData(Qt.ItemDataRole.AccessibleDescriptionRole, detail)
+            item.setToolTip(detail)
             item.setData(Qt.ItemDataRole.UserRole, record)
             self.records.addItem(item)
             if record['id'] == select_id:

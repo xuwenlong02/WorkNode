@@ -33,7 +33,7 @@
 
 ## 安装与启动
 
-需要在其他 Windows 电脑安装时，双击 `Build-WorkNode.cmd` 生成 `dist/WorkNode-Setup-0.1.0-windows-x64.exe`。安装程序自动下载专用 Python 和依赖，目标电脑无需预装 Python；向量检索组件可选。构建、联网要求及升级说明见 [Windows 安装包](docs/Windows安装包.md)。
+Windows 安装包默认使用 `mobile/pubspec.yaml` 中的 Android 版本名。双击 `Build-WorkNode.cmd` 可生成联网安装的 EXE，双击 `Build-WorkNode-MSIX.cmd` 可生成自带运行环境的本地安装包。提交 Microsoft Store 时请使用 `.\Build-WorkNode-MSIX.cmd --store`。详见 [Windows 安装包](docs/Windows安装包.md)。
 
 当前主要开发与验证环境为 Windows、Python 3.14。需要 Git；WSL、Node.js/npm、Docker 按使用的终端或外部服务安装。使用 `npx` 启动 MCP 服务时需要 Node.js/npm。
 

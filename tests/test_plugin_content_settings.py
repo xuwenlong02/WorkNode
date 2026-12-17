@@ -47,6 +47,8 @@ class ContentSettingsUITests(unittest.TestCase):
         from ui.widgets.line_items_editor import LineItemsEditor
         self.assertIsInstance(controls['items'], LineItemsEditor)
         controls['items'].setPlainText('repo-c\nrepo-d')
+        self.assertTrue(controls['items'].bulk.isChecked())
+        controls['items'].bulk.click()
         controls['items'].entry.setText('repo-e')
         controls['items'].add.click()
         controls['prompt'].setPlainText(prompt)
@@ -136,6 +138,8 @@ class ContentSettingsUITests(unittest.TestCase):
         raw = '```loopref { name: "检查", items: ["repo-a", "repo-b", "repo-c", "repo-d"] }\n```'
         dialog = self.dialog(raw, save_callback=Mock())
         dialog.resize(700, 720)
+        self.assertTrue(dialog.inputs['items'].bulk.isChecked())
+        dialog.inputs['items'].bulk.click()
         view = dialog.inputs['items'].items
         dialog.show()
         try:

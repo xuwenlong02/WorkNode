@@ -626,8 +626,7 @@ class AIComposer(QWidget):
         # ===== 命令补全弹出框 =====
         self._cmd_popup = QListWidget(self)
         self._cmd_popup.setWindowFlags(Qt.WindowType.Popup)
-        self._cmd_popup.setMaximumHeight(180)
-        self._cmd_popup.setMaximumWidth(260)
+        self._cmd_popup.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._cmd_popup.itemClicked.connect(self._on_cmd_selected)
         self._cmd_popup.hide()
         self._cmd_list = [
@@ -1337,32 +1336,30 @@ class AIComposer(QWidget):
             return
         for cmd in matched:
             QListWidgetItem(cmd, self._cmd_popup)
-        self._cmd_popup.setCurrentRow(0)
-        # 定位弹出框到光标下方，确保不超出屏幕边界
-        cursor = self.ai_prompt.textCursor()
-        cursor_rect = self.ai_prompt.cursorRect(cursor)
-        global_pos = self.ai_prompt.mapToGlobal(cursor_rect.bottomLeft())
-        self._adjust_popup_position(global_pos, len(matched))
-        self._cmd_popup.show()
+        self._show_completion_list()
 
-    def _adjust_popup_position(self, global_pos: QPoint, item_count: int) -> None:
-        """调整弹出框位置，确保不超出屏幕边界"""
-        screen = QApplication.primaryScreen()
-        if not screen:
-            self._cmd_popup.move(global_pos)
+    def _show_completion_list(self) -> None:
+        """两种补全都按实际行高定位，最多显示八个完整选项。"""
+        popup = self._cmd_popup
+        if not popup.count():
+            popup.hide()
             return
-        screen_geo = screen.availableGeometry()
-        popup_w = self._cmd_popup.maximumWidth()
-        popup_h = min(item_count, 8) * 24 + 4
-        x = global_pos.x()
-        y = global_pos.y()
-        # 右侧超出 → 向左偏移
-        if x + popup_w > screen_geo.right():
-            x = screen_geo.right() - popup_w
-        # 底部超出 → 显示在光标上方
-        if y + popup_h > screen_geo.bottom():
-            y = global_pos.y() - popup_h - 20
-        self._cmd_popup.move(x, y)
+        popup.ensurePolished()
+        popup.setCurrentRow(0)
+        height = 2 * popup.frameWidth() + sum(
+            popup.sizeHintForRow(i) + 2 * popup.spacing() for i in range(min(popup.count(), 8))
+        )
+        cursor = self.ai_prompt.cursorRect()
+        pos = self.ai_prompt.viewport().mapToGlobal(cursor.bottomLeft())
+        area = (QApplication.screenAt(pos) or self.ai_prompt.screen()).availableGeometry()
+        width = min(260, area.width())
+        height = min(height, area.height())
+        x = min(pos.x(), area.right() + 1 - width)
+        y = pos.y() + 1
+        if y + height > area.bottom() + 1:
+            y -= cursor.height() + height
+        popup.setGeometry(max(area.left(), x), max(area.top(), y), width, height)
+        popup.show()
 
     def _on_cmd_selected(self, item: QListWidgetItem) -> None:
         """选择命令补全项：如果是 /model 则弹出模型选择，其它命令直接执行"""
@@ -1403,12 +1400,8 @@ class AIComposer(QWidget):
         for model_id, desc in choices:
             item = QListWidgetItem(f"{model_id}  {desc}", self._cmd_popup)
             item.setData(Qt.ItemDataRole.UserRole, model_id)
-        self._cmd_popup.setCurrentRow(0)
-        # 定位到编辑框下方，确保不超出屏幕边界
-        cursor_rect = self.ai_prompt.cursorRect(self.ai_prompt.textCursor())
-        global_pos = self.ai_prompt.mapToGlobal(cursor_rect.bottomLeft())
-        self._adjust_popup_position(global_pos, len(choices))
-        self._cmd_popup.show()
+            item.setToolTip(item.text())
+        self._show_completion_list()
         # 断开所有连接，再连接模型选择槽
         try:
             self._cmd_popup.itemClicked.disconnect()

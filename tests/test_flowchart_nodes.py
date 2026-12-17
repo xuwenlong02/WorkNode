@@ -70,7 +70,8 @@ class NodeExecutionTests(unittest.TestCase):
             self.assertNotIn('-.->', raw)
             self.assertIn('-.->', config.project_context['workflow'])
             titles = [n.id for n in read_chart(raw).nodes]
-            self.assertEqual(titles, ['需求内容', '项目AI规格', '验收标准', '需求设计', '开发设计'])
+            self.assertEqual(titles, ['需求分析', '开发设计', '测试验证', '交付'])
+            self.assertEqual(config.project_context['acceptance']['text'], INITIAL_SPECS['acceptance'])
             self.assertEqual([s.title for s in project.root_step.children], titles)
 
     def test_child_keeps_its_own_default_cwd_and_explicit_parent_references(self):

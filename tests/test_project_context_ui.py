@@ -71,7 +71,12 @@ class ProjectContextUiTests(unittest.TestCase):
         self.assertNotIn('项目规格', self.dialog._pages)
         panel = self.dialog.project_panel
         self.assertFalse(hasattr(panel, 'tabs'))
-        self.assertEqual(panel.spec_stack.count(), 5)
+        self.assertEqual(panel.spec_button.text(), '需求规格')
+        self.assertEqual(panel.materials_button.text(), '项目资料')
+        self.assertEqual({key for key, fields in panel.documents.items() if fields['text'].window() is panel.specs},
+                         {'ai_spec', 'acceptance'})
+        self.assertEqual({key for key, fields in panel.documents.items() if fields['text'].window() is panel.materials},
+                         {'requirements', 'requirements_design', 'development_design'})
         self.assertEqual(panel.directories_button.text(), '核心目录')
         self.assertIs(panel.code_roots.window(), panel.directories)
         self.assertIs(self.dialog.spec_text.window(), panel.specs)
@@ -79,6 +84,22 @@ class ProjectContextUiTests(unittest.TestCase):
         self.assertEqual(self.dialog.project_panel.code_roots.item(0).text(), '.')
         self.assertIn('不限制其他目录的读写权限', self.dialog.project_panel.code_roots.toolTip())
         self.assertFalse(self.dialog._changes.refresh())
+
+    def test_specs_are_independent_of_stage_names_and_cancel_restores_references(self):
+        from core.project.workflow_policy import INITIAL_WORKFLOW
+        panel = self.dialog.project_panel
+        panel.workflow.set_draft(INITIAL_WORKFLOW)
+        panel.documents['requirements']['text'].setPlainText('资料草稿')
+        def edit():
+            panel.documents['ai_spec']['text'].setPlainText('新规格')
+            panel.documents['acceptance']['file'].setText('requirements.md')
+            return QDialog.DialogCode.Rejected
+        with patch.object(panel.specs, 'exec', side_effect=edit):
+            panel.spec_button.click()
+        self.assertEqual(panel.documents['ai_spec']['text'].toPlainText(), 'Existing AI specification')
+        self.assertEqual(panel.documents['acceptance']['file'].text(), '')
+        self.assertEqual(panel.documents['requirements']['text'].toPlainText(), '资料草稿')
+        self.assertEqual(panel.workflow.collect({})['workflow'], INITIAL_WORKFLOW)
 
     def test_show_during_webengine_construction_creates_one_canvas(self):
         from PyQt6.QtCore import pyqtSignal
@@ -107,7 +128,8 @@ class ProjectContextUiTests(unittest.TestCase):
         flow.showEvent(QShowEvent())
         self.assertEqual(calls, [flow])
         self.assertEqual(flow.findChildren(Canvas), [flow.canvas])
-        self.assertEqual(len(flow.canvas.document['nodes']), 5)
+        self.assertEqual([n['data']['name'] for n in flow.canvas.document['nodes']],
+                         ['需求分析', '开发设计', '测试验证', '交付'])
 
     def test_apply_replaces_empty_stages_and_clears_only_the_placeholders(self):
         from core.project.workflow_policy import INITIAL_WORKFLOW
@@ -241,6 +263,8 @@ class ProjectContextUiTests(unittest.TestCase):
         self.assertTrue(self.dialog._changes.refresh())
 
     def test_shared_project_fields_survive_service_switch_save_and_reload(self):
+        from core.ai_module.project_context import build_project_context
+
         panel = self.dialog.project_panel
         panel.code_roots.clear()
         panel.code_roots.addItem('src')
@@ -256,6 +280,10 @@ class ProjectContextUiTests(unittest.TestCase):
         self.assertEqual(saved.project_context['code_roots'], ['src'])
         self.assertEqual(saved.project_context['requirements']['file'], 'requirements.md')
         self.assertEqual(saved.project_context['development_design']['text'], 'Saved development_design')
+        instructions = build_project_context(self.root)['text']
+        self.assertIn('Saved ai_spec', instructions)
+        self.assertIn('Saved acceptance', instructions)
+        self.assertIn('Requirement source', instructions)
         self.assertFalse(self.dialog._changes.refresh())
 
     def test_discard_restores_all_project_fields_and_bad_reference_cannot_save(self):

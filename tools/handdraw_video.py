@@ -70,19 +70,13 @@ def adapt_subprocesses(engine):
     subprocess.run = run
 
 
-def system_voice(directory):
-    if os.name != 'nt':
-        raise ValueError('系统中文配音适配仅适用于 Windows；请选择原库配音后端')
-    import numpy as np
-    from narration_master import build_master
-    root = Path(directory).resolve()
-    manifest = json.loads((root / 'job.json').read_text(encoding='utf-8'))
-    def synthesize(text, seed):
-        with tempfile.TemporaryDirectory(prefix='worknode-voice-') as folder:
-            source, target = Path(folder) / 'text.txt', Path(folder) / 'voice.wav'
-            source.write_text(text, encoding='utf-8')
-            # Paths and text are data arguments, never interpolated into PowerShell source.
-            script = '''Add-Type -AssemblyName System.Speech
+def windows_speech_pcm(text, *, timeout=180):
+    """Return the system voice as interleaved 16-bit PCM without requiring NumPy."""
+    with tempfile.TemporaryDirectory(prefix='worknode-voice-') as folder:
+        source, target = Path(folder) / 'text.txt', Path(folder) / 'voice.wav'
+        source.write_text(text, encoding='utf-8')
+        # Paths and text are data arguments, never interpolated into PowerShell source.
+        script = '''Add-Type -AssemblyName System.Speech
 $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
 try {
  $chinese = $voice.GetInstalledVoices() | Where-Object {$_.Enabled -and $_.VoiceInfo.Culture.Name -like 'zh-*'} | Select-Object -First 1
@@ -93,17 +87,30 @@ try {
  $voice.Speak([System.IO.File]::ReadAllText($env:WORKNODE_VOICE_TEXT, [System.Text.Encoding]::UTF8))
 } finally { $voice.Dispose() }
 '''
-            result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', script],
-                env={**os.environ, 'WORKNODE_VOICE_TEXT': str(source), 'WORKNODE_VOICE_OUTPUT': str(target)},
-                capture_output=True, text=True, timeout=180)
-            if result.returncode:
-                raise ValueError('系统配音失败：' + result.stderr[-1200:])
-            with wave.open(str(target), 'rb') as audio:
-                rate, channels, width = audio.getframerate(), audio.getnchannels(), audio.getsampwidth()
-                if width != 2:
-                    raise ValueError('系统配音返回了不支持的音频格式')
-                samples = np.frombuffer(audio.readframes(audio.getnframes()), dtype='<i2').astype(float) / 32768
-                return samples.reshape(-1, channels).mean(axis=1), rate
+        result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', script],
+            env={**os.environ, 'WORKNODE_VOICE_TEXT': str(source), 'WORKNODE_VOICE_OUTPUT': str(target)},
+            capture_output=True, text=True, timeout=timeout, errors='replace',
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        if result.returncode:
+            raise ValueError('系统配音失败：' + result.stderr[-1200:])
+        with wave.open(str(target), 'rb') as audio:
+            rate, channels, width = audio.getframerate(), audio.getnchannels(), audio.getsampwidth()
+            if width != 2:
+                raise ValueError('系统配音返回了不支持的音频格式')
+            return audio.readframes(audio.getnframes()), rate, channels
+
+
+def system_voice(directory):
+    if os.name != 'nt':
+        raise ValueError('系统中文配音适配仅适用于 Windows；请选择原库配音后端')
+    import numpy as np
+    from narration_master import build_master
+    root = Path(directory).resolve()
+    manifest = json.loads((root / 'job.json').read_text(encoding='utf-8'))
+    def synthesize(text, seed):
+        pcm, rate, channels = windows_speech_pcm(text)
+        samples = np.frombuffer(pcm, dtype='<i2').astype(float) / 32768
+        return samples.reshape(-1, channels).mean(axis=1), rate
     master, alignment = build_master(root, manifest, synthesize,
                                     {'engine': 'Windows System.Speech', 'voice': 'installed Chinese voice'},
                                     {'asr': False})

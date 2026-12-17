@@ -17,9 +17,9 @@ def append_library(document, templates):
     return document + '\n\n' + mark + _LIBRARY + '\n' + body + '\n' + mark
 
 
-def named_template(document, kind, name):
-    """Look inside source containers and the opaque catalogue, shielding code."""
-    hits, catalogue = [], []
+def _templates(document):
+    """Index public definitions once, shielding code and private per-item graphs."""
+    hits, catalogue = {}, {}
     def visit(source, depth=0, library=False):
         if depth > 12:
             raise ValueError('工作流定义嵌套超过 12 层')
@@ -29,16 +29,46 @@ def named_template(document, kind, name):
                 continue
             if not block.closed or not block['mark'].startswith('`'):
                 continue
-            if block['info'] == kind:
-                args, _ = parse_info_rest(block['args'])
-                if str(args.get('name') or '').strip() == name:
-                    (catalogue if library else hits).append(block[0])
-            else:
-                plugin = get(block['info'])
-                if plugin and plugin.container and plugin.name != 'loop':
-                    visit(block['body'], depth + 1, library)
+            plugin = get(block['info'])
+            if not plugin:
+                continue
+            if plugin.name in ('loop', 'flowchart'):
+                try:
+                    args, _ = parse_info_rest(block['args'])
+                except ValueError:
+                    continue  # A malformed fence is reported by its own renderer.
+                name = str(args.get('name') or '').strip()
+                if name:
+                    target = catalogue if library else hits
+                    target.setdefault((plugin.name, name), []).append(block[0])
+            elif plugin.container:
+                visit(block['body'], depth + 1, library)
     visit(document)
-    hits = catalogue or hits
+    return {**hits, **catalogue}
+
+
+def reference_choices(document, reference):
+    """Offer only names that resolve unambiguously for this reference type."""
+    templates = _templates(document)
+    result = {}
+    for (kind, name), hits in templates.items():
+        if kind == 'loop' and reference != 'loopref':
+            continue
+        if reference == 'loopref' and kind == 'flowchart' and ('loop', name) in templates:
+            continue
+        if len(hits) == 1:
+            result[name] = kind
+    return result
+
+
+def named_template(document, kind, name, *, fallback=None):
+    templates = _templates(document)
+    if fallback and (kind, name) not in templates:
+        kind = fallback
+    hits = templates.get((kind, name), ())
+    if fallback and not hits:
+        raise ValueError(f'未找到工作流「{name}」，请核对本项目「AI 配置 → 预定义工作流」中的名称')
     if len(hits) != 1:
-        raise ValueError(f'循环定义需唯一匹配：{name}（找到 {len(hits)} 个）')
+        label = '循环' if kind == 'loop' else '流程'
+        raise ValueError(f'{label}定义需唯一匹配：{name}（找到 {len(hits)} 个）')
     return hits[0]

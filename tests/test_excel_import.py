@@ -144,6 +144,7 @@ class ExcelImportTests(unittest.TestCase):
     def test_filter_clicking_label_and_space_toggle_the_same_checkbox(self):
         picker = ColumnFilter('区域', {'华东', '华南'}, None, self.page)
         view = picker.findChild(QListView)
+        self.assertTrue(view.uniformItemSizes())
         picker.show()
         view.doItemsLayout()
         rect = view.visualRect(picker.values.index(0))
@@ -152,6 +153,22 @@ class ExcelImportTests(unittest.TestCase):
         QTest.keyClick(view, Qt.Key.Key_Space)
         self.assertIn('华东', picker.chosen())
         picker.reject()
+
+    def test_filter_measures_multiline_values_after_search(self):
+        picker = ColumnFilter('进展', {'A\nB\nC', '完成'}, None, self.page)
+        self.addCleanup(picker.reject)
+        view = picker.findChild(QListView)
+        picker.show()
+        for query in ('', 'B', ''):
+            picker.search.setText(query)
+            view.doItemsLayout()
+            first = view.visualRect(picker.values.index(0))
+            self.assertGreaterEqual(first.height(), view.sizeHintForRow(0))
+            if not query:
+                second = view.visualRect(picker.values.index(1))
+                self.assertGreater(first.height(), second.height())
+                self.assertLess(first.bottom(), second.top())
+            self.assertIn('A\nB\nC', picker.chosen())
 
     def test_header_checks_keep_columns_in_place_and_are_separate_from_filter_clicks(self):
         self.load()

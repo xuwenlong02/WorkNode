@@ -398,7 +398,7 @@ class ProductFeatureUiTests(unittest.TestCase):
             map_factory.return_value = map_page
             panel = WorkProductsPanel()
             self.addCleanup(panel.close)
-            self.assertEqual([kind for kind, *_ in PAGE_DEFS], ['requirements', 'design', 'artifacts', 'code_map', 'animation', 'excel'],
+            self.assertEqual([kind for kind, *_ in PAGE_DEFS], ['requirements', 'design', 'artifacts', 'code_map', 'animation', 'promo', 'excel'],
                              '「按模板生成文件」页已去掉，变成各文档页的「按模板生成」')
             map_factory.assert_not_called()
             panel.set_workspace(str(self.root))

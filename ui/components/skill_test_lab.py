@@ -18,6 +18,7 @@ from pathlib import Path
 from PyQt6.QtCore import pyqtSignal
 from ui.widgets.buttons import set_primary
 from ui.widgets.combo_box import ChoiceBox
+from ui.widgets.list_style import configure_list_table
 from ui.widgets.qt import (
     QDialog, QDialogButtonBox, QHBoxLayout, QHeaderView, QLabel,
     QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QAbstractItemView,
@@ -159,7 +160,7 @@ class SkillTestLab(QWidget):
         self.table.horizontalHeader().setStretchLastSection(False)
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
-        self.table.verticalHeader().setVisible(False)
+        configure_list_table(self.table)
         self.table.itemDoubleClicked.connect(self._on_item_double_clicked)
         return self.table
 

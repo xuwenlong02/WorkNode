@@ -18,6 +18,7 @@ from typing import Callable
 
 from PyQt6.QtGui import QAction
 from PyQt6.QtCore import Qt
+from ui.widgets.elided_label import directory_label
 from ui.widgets.qt import QMenu
 
 from core.md_plugins.templates import TEMPLATES
@@ -109,7 +110,7 @@ def add_subproject_menu(menu, projects, on_open, on_link=None):
     metrics = sub.fontMetrics()
     for project in projects:
         directory = project['directory']
-        title = f'{project["name"]} · {directory}'
+        title = directory_label(directory, metrics, min(320, text_width), prefix=f'{project["name"]} · ')
         if not project['available']:
             title += '（' + project['reason'] + '）'
         title = metrics.elidedText(title, Qt.TextElideMode.ElideMiddle, text_width)

@@ -1,12 +1,23 @@
 """Qt media playback on an ordinary widget, safe inside scroll areas and docks."""
 from ui.i18n import tr
 from pathlib import Path
+import shutil
 
 from PyQt6.QtCore import Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import QColor, QImage, QPainter
 from PyQt6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoSink
 from ui.widgets.qt import (QFileDialog, QHBoxLayout, QLabel, QPushButton,
                             QSizePolicy, QSlider, QVBoxLayout, QWidget)
+
+
+def export_movie(parent, source, destination, title, report):
+    target, _ = QFileDialog.getSaveFileName(parent, title, str(destination), 'MP4 视频 (*.mp4)')
+    if target:
+        try:
+            shutil.copy2(source, target if target.lower().endswith('.mp4') else target + '.mp4')
+            report(tr('成片已导出。'))
+        except OSError as error:
+            report(tr('导出失败：') + str(error))
 
 
 class VideoSurface(QWidget):

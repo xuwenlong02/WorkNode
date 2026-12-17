@@ -83,6 +83,7 @@ async def main():
     from core.ai_module.options_builder import build_options
     with tempfile.TemporaryDirectory() as tmp:
         proj = os.path.join(tmp, "proj")
+        os.mkdir(proj)
         cfg = ClaudeConfig(cwd=proj, resume=False, session_id=None)
         opts = build_options(cfg, None)
         assert opts.session_store is not None

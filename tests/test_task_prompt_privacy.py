@@ -25,6 +25,7 @@ SOURCE = ('# Build\npublic_step_prose\n'
           '```lesson { name: hidden_lesson, param: private_project }\nsecret_lesson\n```\n'
           '`````tasklist { name: tasks }\n'
           '- [] ai_pending\npublic_pending\n'
+          '```flowref { name: private_flow }\nprivate_flow_goal\n```\n'
           '```lesson { name: inner_lesson }\nsecret_nested_lesson\n```\n'
           '```powershell { output: secret_output }\nsecret_shell\n```\n'
           '@LESSON hidden_task_legacy\n'
@@ -38,7 +39,7 @@ SOURCE = ('# Build\npublic_step_prose\n'
           '````loop { name: secret_container }\n'
           '```tasklist\n- [] secret_hidden_child\nsecret_hidden_body\n```\n````\n')
 PRIVATE = ('hidden_legacy', 'secret_project', 'hidden_lesson', 'private_project', 'secret_lesson',
-           'inner_lesson', 'secret_nested_lesson', 'secret_output', 'secret_shell', 'hidden_task_legacy',
+           'private_flow', 'inner_lesson', 'secret_nested_lesson', 'secret_output', 'secret_shell', 'hidden_task_legacy',
            'secret_local', 'secret_ai_done', 'secret_done', 'secret_container', 'secret_hidden_child',
            'secret_hidden_body', 'ai_blocked', 'public_blocked')
 
@@ -157,6 +158,7 @@ class TaskPromptPrivacyTests(unittest.TestCase):
         updated = write_task_ai_result(SOURCE, task, '完成并验证。')
         self.assertIn('- [🤖] ai_pending', updated)
         self.assertIn('secret_shell', updated)
+        self.assertIn('private_flow_goal', updated)
         self.assertIn('secret_nested_lesson', updated)
         self.assertEqual(SOURCE.count('secret_local'), updated.count('secret_local'))
 

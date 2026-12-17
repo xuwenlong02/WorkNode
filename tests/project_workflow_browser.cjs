@@ -60,12 +60,13 @@ async function checkMainChain(page,graph,direction) {
       await checkMainChain(page,graph,direction);
     }
     await page.locator('.connection-disclosure summary').click();
-    await page.getByLabel('前置节点',{exact:true}).selectOption('node-4');
+    const lastNode = graph.nodes.at(-1).id;
+    await page.getByLabel('前置节点',{exact:true}).selectOption(lastNode);
     await page.getByLabel('后续节点',{exact:true}).selectOption('node-1');
     await page.getByLabel('连线类型',{exact:true}).selectOption('feedback');
     await page.getByRole('button',{name:'添加连线',exact:true}).click();
     const data = await page.evaluate(()=>window.worknodeFlowchart.snapshot());
-    assert(data.edges.some(e=>e.sourceNodeID==='node-4' && e.targetNodeID==='node-1' && e.data.style==='-.->'));
+    assert(data.edges.some(e=>e.sourceNodeID===lastNode && e.targetNodeID==='node-1' && e.data.style==='-.->'));
     assert.deepEqual(errors,[]);
     console.log('PASS: feedback shares port centres without bending the main chain in all five directions');
   } finally {await browser.close();}

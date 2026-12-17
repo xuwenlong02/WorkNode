@@ -1,8 +1,30 @@
 # Windows 安装包
 
-WorkNode 提供 Windows 10/11 x64 在线安装包。程序源码和离线界面资源随包提供，Python、Qt 和 Python 依赖在安装时下载。目标电脑不需要预装 Python，也不需要 Node.js 来构建界面。
+WorkNode 提供 Windows 10/11 x64 的 MSIX 和 EXE 安装包。MSIX 自带 Python、Qt 和主程序依赖，EXE 安装时联网下载运行环境。两种方式都无需预装 Python。
 
-## 生成安装包
+## 提交 Microsoft Store
+
+运行 `.\Build-WorkNode-MSIX.cmd --store` 生成 `WorkNode-Store-<版本>-windows-x64.msix`。只把文件名含 `-Store-` 的商店包上传到 WorkNode 的「程序包」页面。之前验证失败的包需要从本次提交中移除。上传商店包无需导入本机证书。
+
+商店构建使用 `tools/packaging/release.json` 中的 `store` 配置。包名、发布者 ID 和发布者显示名必须与[合作伙伴中心的产品标识](https://partner.microsoft.com/zh-cn/dashboard/products/9MX4JZ7NL5Z9/identity)逐项相同。Windows 桌面版默认沿用 `mobile/pubspec.yaml` 的 Android 版本名。例如 Android 0.4.1+9 对应 EXE 0.4.1、MSIX 0.4.1.0。商店包的第四段为零，Android 构建号只用于 APK。构建默认使用当前用户个人证书库中与该发布者 ID 匹配的专用自签名证书，首次构建自动生成，私钥不可导出。商店审核通过后由微软重新签名。
+
+WorkNode 的入口是完整信任的 Win32 桌面应用。首次提交时在「提交选项」中说明 `runFullTrust` 用途，供微软审核。可使用以下说明。
+
+> WorkNode is a Win32 desktop notebook and workflow application. Its launcher starts the bundled Python and Qt runtime. Users open and edit files in local workspaces and run tasks that launch desktop tools such as PowerShell, Git, and device debugging utilities. WorkNode needs full trust to start these child processes, exchange input and output with them, and read and write project files. These operations run under the signed-in user's Windows account. The application does not request administrator privileges at startup.
+
+参见微软的[包版本要求](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/package-version-numbering)和[受限功能申报说明](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations#restricted-capabilities)。
+
+## 生成和安装本地 MSIX
+
+在已安装 Windows SDK 的开发机上双击 `Build-WorkNode-MSIX.cmd`，或运行 `.\Build-WorkNode.cmd --format msix`。默认输出到 `dist`，可通过 `--output-dir` 指定目录。构建缓存位于 `%LOCALAPPDATA%\WorkNodeBuild\msix`，首次构建需要联网。MSIX 包含主程序和设备投屏，EXE 安装器中可选的本地向量检索组件未包含在内。
+
+未提供签名证书时，构建脚本在当前用户的「个人」证书库中创建或复用 WorkNode 本地测试证书。私钥不可导出，输出目录只包含公钥证书、安装包和构建报告。脚本不会自动信任证书。
+
+首次安装本地测试版时，请先核对证书指纹，确认来源可信。双击同名 `.cer`，选择「安装证书 → 本地计算机 → 将所有的证书都放入下列存储 → 受信任的人」，然后双击 `.msix` 安装。导入证书需要管理员权限。仅将自行构建或已核实来源的证书放入该存储。升级时使用相同的发布者和更高的四段版本号，例如 `--version 0.4.1.1`。
+
+正式分发时可用 `--signing-thumbprint` 指定当前用户个人证书库中受目标电脑信任的代码签名证书。MSIX 最低系统版本为 Windows 10 2004 x64。通过 Windows「已安装的应用」管理或卸载。
+
+## 生成 EXE 在线安装包
 
 在当前开发环境双击仓库根目录的 `Build-WorkNode.cmd`，或运行：
 
@@ -10,10 +32,10 @@ WorkNode 提供 Windows 10/11 x64 在线安装包。程序源码和离线界面�
 .\.venv\Scripts\python.exe -X utf8 scripts/build_installer.py
 ```
 
-输出位于 `dist/WorkNode-Setup-0.1.0-windows-x64.exe`，旁边的 JSON 记录安装包 SHA256、大小、发布标识和构建目录。版本号可指定：
+输出位于 `dist/WorkNode-Setup-0.4.1-windows-x64.exe`，旁边的 JSON 记录安装包 SHA256、大小、发布标识和构建目录。版本号可指定：
 
 ```powershell
-.\Build-WorkNode.cmd --version 0.1.1
+.\Build-WorkNode.cmd --version 0.4.2
 ```
 
 首次构建会下载校验后的 NSIS 编译器和 uv，存入 `.worknode/packaging/downloads`，不全局安装。项目子模块必须已初始化；编辑器前端资源修改后，先在 `ui/flowchart_editor_web` 执行 `npm ci`、`npm run build`。
@@ -32,7 +54,7 @@ WorkNode 提供 Windows 10/11 x64 在线安装包。程序源码和离线界面�
 .\.venv\Scripts\python.exe -X utf8 scripts/build_installer.py --app mirror
 ```
 
-生成 `dist/WorkNodeMirror-Setup-0.1.0-windows-x64.exe`。它可单独安装到 `%LOCALAPPDATA%\Programs\WorkNodeMirror`，不依赖主程序，也不安装 AI、文档编辑器或知识库依赖；运行依赖来自 `requirements-mirror.txt`，安装时下载。设备工具路径与主程序共用。Android 需要 ADB/scrcpy；HarmonyOS 仍需要本机 DevEco/JDK 和 HDC，可在「更多操作 → 自动发现工具」配置。
+生成 `dist/WorkNodeMirror-Setup-0.4.1-windows-x64.exe`。它可单独安装到 `%LOCALAPPDATA%\Programs\WorkNodeMirror`，不依赖主程序，也不安装 AI、文档编辑器或知识库依赖；运行依赖来自 `requirements-mirror.txt`，安装时下载。设备工具路径与主程序共用。Android 需要 ADB/scrcpy；HarmonyOS 仍需要本机 DevEco/JDK 和 HDC，可在「更多操作 → 自动发现工具」配置。
 
 设备占用通过操作系统文件锁在各进程间协调。同一设备已有其他 WorkNode 进程、Hypium 或 DevEco 会话时不接管、不终止它；关闭独立窗口只清理该窗口拥有的操作、投屏和录屏，等待录屏保存后退出。
 
@@ -78,6 +100,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\
 
 - 安装器：[NSIS](https://nsis.sourceforge.io/)，使用上游编译器和标准安装向导。
 - Python 与依赖：[uv](https://docs.astral.sh/uv/guides/install-python/)，在应用目录创建专用环境。
-- 构建入口：`scripts/build_installer.py`；发布清单和版本：`tools/packaging/release.json`。
+- 构建入口：`scripts/build_installer.py`；发布清单：`tools/packaging/release.json`，版本来自 `mobile/pubspec.yaml`。
 - 发布目录采用白名单收集；构建工具、安装依赖均进行 SHA256 校验；用户数据路径由 `config/runtime_paths.py` 管理。
 - 独立投屏包的发布自检：`tools/packaging/payload.py` 的 `unshipped_dependencies`（纯静态，构建时调用），安装时的导入检查在 `tools/packaging/check_runtime.py`。

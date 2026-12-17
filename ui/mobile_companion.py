@@ -4,11 +4,11 @@ from dataclasses import dataclass
 from pathlib import Path
 import time
 
-from PyQt6.QtCore import QSize, Qt, QTimer
+from PyQt6.QtCore import Qt, QTimer
 from ui.widgets.buttons import set_primary
 from ui.widgets.described_item_delegate import DescribedItemDelegate, configure_described_list
 from ui.widgets.scroll_wrap import wrap_scroll
-from ui.widgets.qt import (QAbstractItemView, QApplication, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+from ui.widgets.qt import (QApplication, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                            QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QTabWidget,
                            QVBoxLayout, QWidget)
 
@@ -59,16 +59,13 @@ def _described(name):
     listing = QListWidget()
     listing.setObjectName(name)   # its row style is attached by object name
     configure_described_list(listing, description_role=DESCRIPTION)
-    listing.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
-    listing.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     return listing
 
 
-def _row(listing, row):
+def _row(row):
     item = QListWidgetItem(row.title)
     item.setData(DESCRIPTION, row.description)
     item.setData(Qt.ItemDataRole.UserRole, row.data)
-    item.setSizeHint(QSize(0, DescribedItemDelegate.row_height(listing.font())))
     if row.tooltip:
         item.setToolTip(row.tooltip)
     return item
@@ -220,12 +217,12 @@ class CompanionDialog(QDialog):
                 row = Row('WorkNode（本机）', '开发 WorkNode 自身；手机任务仍需电脑端确认', str(path))
             else:
                 row = Row(path.name, '', str(path))
-            item = _row(self.projects, row)
+            item = _row(row)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Checked if path in selected else Qt.CheckState.Unchecked)
             self.projects.addItem(item)
         if not paths:
-            item = _row(self.projects, Row('工作区里没有可共享的项目', '在「设置」里选好工作区后，这里会列出项目', None))
+            item = _row(Row('工作区里没有可共享的项目', '在「设置」里选好工作区后，这里会列出项目', None))
             item.setFlags(Qt.ItemFlag.NoItemFlags)
             self.projects.addItem(item)
         self.projects.setMinimumHeight(3 * DescribedItemDelegate.row_height(self.projects.font()) + 14)
@@ -427,11 +424,11 @@ class CompanionDialog(QDialog):
         keep = _identity(current.data(Qt.ItemDataRole.UserRole)) if current is not None else None
         listing.clear()
         if not rows:
-            item = _row(listing, Row(*empty, None))
+            item = _row(Row(*empty, None))
             item.setFlags(Qt.ItemFlag.NoItemFlags)   # says what is missing; cannot be picked
             listing.addItem(item)
         for row in rows:
-            item = _row(listing, row)
+            item = _row(row)
             listing.addItem(item)
             if _identity(row.data) == keep:
                 listing.setCurrentItem(item)
