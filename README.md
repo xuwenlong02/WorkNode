@@ -1,18 +1,31 @@
 ﻿# WorkNode
 
-![WorkNode 功能界面](feat.PNG)
+**一个会执行的笔记。** 写下要做的事，把常用软件、网页和文件里的操作做成按钮，按自己的习惯自由组合。下次打开这页，点一下就能执行，过程和结果都留在笔记里。
 
-一个会执行的笔记：记录想法，把软件、网页和文件的能力接进来，调用工具、查看过程，把结果留在同一处。开放式，随心所欲。基于 PyQt6，支持 Claude Agent SDK、ChatGPT/Codex 和 OpenCode 执行后端。
+[宣传视频](#宣传视频) · [使用帮助](docs/使用帮助.md) · [安装与启动](#安装与启动) · [文档导航](docs/README.md) · [AI 运行选项](docs/AI运行选项说明.md) · [技能管理](docs/技能管理.md) · [外部 MCP](docs/外部MCP接入.md)
 
-固定入口为工作台、文件浏览、插件设计、设置。项目栏、左侧菜单、AI 扩展工具和笔记中的 Lesson 均可通过 externals 插件扩展；在插件设计页完成提示词开发、源码编辑、预览调试与安装。新笔记不预设软件开发阶段，已有工作流程可继续使用。见[笔记工作台与插件开发](docs/笔记工作台与插件开发.md)。
+## 宣传视频
 
-[使用帮助](docs/使用帮助.md) · [文档导航](docs/README.md) · [AI 运行选项](docs/AI运行选项说明.md) · [技能管理](docs/技能管理.md) · [外部 MCP](docs/外部MCP接入.md)
+点击封面或片名打开横版 MP4，手机观看可选竖版。片中的截图生成插件、跨平台提交周报和[任务自动排产](docs/任务计划与多任务自动排产需求-未实现.md)为未来功能演示。
+
+| 把工具放进笔记 | 用笔记完成工作 |
+| --- | --- |
+| [![常用工具汇入同一份笔记](docs/video/covers/overview.jpg)](docs/video/worknode-overview.mp4)<br>**[一个会执行的笔记](docs/video/worknode-overview.mp4)** · 1:14<br>把安卓和鸿蒙投屏放在同一页，边对照边记录。 | [![将周报同步到公司平台](docs/video/covers/weekly-report.jpg)](docs/video/worknode-weekly-report.mp4)<br>**[周报，从整理到提交](docs/video/worknode-weekly-report.mp4)** · 1:06 · [竖版](docs/video/worknode-weekly-report-portrait.mp4)<br>汇总一周进展，确认后提交到公司平台或发送邮件，回执留在笔记里。 |
+| [![在笔记里点击 DevEco 的编译按钮](docs/video/covers/lessons.jpg)](docs/video/worknode-lessons.mp4)<br>**[把常用操作变成 Lesson](docs/video/worknode-lessons.mp4)** · 1:01<br>把工具里的常用操作存成可复用的经验，在笔记中直接编译、安装并查看结果。 | [![三个任务并发执行的时间线](docs/video/covers/task-planning.jpg)](docs/video/worknode-task-planning.mp4)<br>**[让任务有序并发](docs/video/worknode-task-planning.mp4)** · 1:10 · [竖版](docs/video/worknode-task-planning-portrait.mp4)<br>用 `tasklist` 拆分活动准备工作，用 `loop` 并发制作五份客户资料。临时插入急件时，看看计划如何调整。 |
+| [![手机投屏和远程终端两个插件](docs/video/covers/plugin-design.jpg)](docs/video/worknode-plugin-design.mp4)<br>**[截一张图，做两个插件](docs/video/worknode-plugin-design.mp4)** · 0:45 · [竖版](docs/video/worknode-plugin-design-portrait.mp4)<br>框选投屏和远程终端，粘贴到插件设计页。用生成的插件上架新品，在手机上查看效果。 | [![从本周笔记提取进展，整理下周计划](docs/video/covers/promo-example.jpg)](docs/video/worknode-promo-example.mp4)<br>**[从笔记生成周报](docs/video/worknode-promo-example.mp4)** · 0:20<br>这是「工作产出 → 宣传视频」的成片示例。输入提示词，也能为自己的项目制作短片。 |
+
+**周报不必每周重做** · 0:59 · [横版](docs/video/worknode-weekly-report-v1.mp4) · [竖版](docs/video/worknode-weekly-report-v1-portrait.mp4)　这部早期短片演示了如何保存整理步骤，下周换一批资料就能复用。
 
 ## 已有功能
+
+![WorkNode 功能界面](feat.PNG)
+
+WorkNode 基于 PyQt6，支持 Claude Agent SDK、ChatGPT/Codex 和 OpenCode 执行后端。左侧固定入口为工作台、文件浏览、插件设计和设置。项目栏、左侧菜单、AI 扩展工具和笔记中的 Lesson 均可通过 `externals` 插件扩展。在插件设计页可以用提示词开发插件、编辑源码、预览调试和安装。新笔记不预设软件开发阶段，已有工作流程可继续使用。见[笔记工作台与插件开发](docs/笔记工作台与插件开发.md)。
 
 | 功能 | 当前能力 |
 | --- | --- |
 | 多项目工作区 | 项目标签页内切换任务与代码；编辑器、AI 输出、终端及日志按项目管理 |
+| 宣传视频制作 | 在「工作产出」输入提示词或逐行编写分镜，可加入截图、旁白与配乐，预览后导出横版或竖版 MP4 |
 | [Android 手机协作](mobile/README.md) | 左侧菜单单选任务、底部配置 AI，在任务正文添加围栏插件并实时同步 schedule.md；复用 Windows 渲染与执行，查看 AI 日志和结论 |
 | 任务与工作流 | 通过 `schedule.md` 管理任务；围栏插件支持任务列表、流程图、流程引用、循环和嵌套执行，网络请求围栏可在预览里直接发送 HTTP/HTTPS 请求 |
 | AI 协助 | 技能与工具多选；选择模型、思考深度、运行预设及扩展思考；按次勾选代码图谱；围栏 AI 执行前配置；会话续接、分叉和压缩交接 |
